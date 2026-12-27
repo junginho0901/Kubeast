@@ -36,6 +36,8 @@ export interface NavEnv {
   filterLabels?: FilterLabels
   // the panel's one visible query when it is a metric name alone, variables written
   expr?: string
+  // the registered name of the store that query reads; none = the cluster's default
+  source?: string
   // opens a trace in the trace view; none where a trace of this cluster cannot be opened
   openTrace?: (traceId: string) => void
 }
@@ -60,13 +62,13 @@ const TRACE_LABELS = ['trace_id', 'traceID']
 const STORE_ID: Partial<Record<QueryStore, NavId>> = { prometheus: 'cpu', loki: 'logs', victorialogs: 'logs', tempo: 'traces' }
 
 /** The store a panel reads and, when it has one shown query that is a metric name alone, that query with the variables written (none where a `$` is left). */
-export function panelNavSource(queries: ReadonlyArray<{ store?: string; hide?: boolean; expr?: string }> | undefined, write: (text: string) => string): { from: QueryStore; expr?: string } {
+export function panelNavSource(queries: ReadonlyArray<{ store?: string; hide?: boolean; expr?: string; source?: string }> | undefined, write: (text: string) => string): { from: QueryStore; expr?: string; source?: string } {
   const shown = (queries ?? []).filter((q) => !q.hide)
   const store = shown[0]?.store || 'prometheus'
   const from: QueryStore = store === 'loki' || store === 'victorialogs' || store === 'prometheus' ? store : 'tempo'
   if (shown.length !== 1 || from !== 'prometheus') return { from }
   const expr = write(shown[0].expr ?? '')
-  return expr.includes('$') ? { from } : { from, expr }
+  return expr.includes('$') ? { from } : { from, expr, ...(shown[0].source ? { source: shown[0].source } : {}) }
 }
 
 /** The spacing of a series' times (seconds) in milliseconds: its smallest gap; undefined with fewer than two. */
@@ -111,6 +113,7 @@ function breakdownHref(labels: Record<string, string>, nav: NavEnv, range: { fro
   if (own.length === 0) return null
   const expr = `${subject.name}{${[...kept, ...own].join(',')}}`
   const p = new URLSearchParams({ expr, from: String(range.fromMs), to: String(range.toMs) })
+  if (nav.source) p.set('source', nav.source)
   return `${METRICS_PATH}?${p.toString()}`
 }
 

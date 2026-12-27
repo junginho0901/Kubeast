@@ -51,6 +51,24 @@ const frame = async (panel: Partial<Panel>, title: string, description?: string,
 }
 
 describe('the header of a panel frame', () => {
+  it('says a time shift it cannot read is not applied', async () => {
+    const m = await frame({ ext: { timeShift: '1d/d' } }, 'CPU')
+    expect(m.find('panel-shift-unread')).not.toBeNull()
+    await m.unmount()
+    expect((await frame({ ext: { timeShift: '1d' } }, 'CPU')).find('panel-shift-unread')).toBeNull()
+  })
+
+  it('says a relative time it cannot read is not applied', async () => {
+    const m = await frame({ ext: { timeFrom: 'abc' } }, 'CPU')
+    expect(m.find('panel-from-unread')).not.toBeNull()
+    await m.unmount()
+    for (const ok of ['6h', 'now/d']) {
+      const read = await frame({ ext: { timeFrom: ok } }, 'CPU')
+      expect(read.find('panel-from-unread')).toBeNull()
+      await read.unmount()
+    }
+  })
+
   it('is left out for a panel with no title and no description, which is named by its key instead', async () => {
     const m = await frame({}, '')
     const section = m.find('dashboard-panel')

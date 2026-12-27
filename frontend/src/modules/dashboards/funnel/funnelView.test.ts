@@ -114,3 +114,21 @@ describe('the trace funnel', () => {
     expect(m.find('trace-funnel-example')).not.toBeNull()
   })
 })
+
+describe('the trace funnel of a chosen store', () => {
+  it('searches that store and opens its example there', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    mounted = await mount(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(TraceFunnel, { cluster: 'c1', fromMs: 0, toMs: 1000, source: 'second' }))))
+    const m = mounted
+    await m.click(m.find('trace-funnel-toggle'))
+    for (const [id, i, v] of [['trace-funnel-service', 0, 'web'], ['trace-funnel-name', 0, 'op'], ['trace-funnel-service', 1, 'db'], ['trace-funnel-name', 1, 'q']] as const) {
+      await m.change(m.findAll((n) => n.attributes?.['data-testid'] === id)[i], v)
+    }
+    const onSubmit = m.props(m.findAll((n) => n.nodeName === 'FORM')[0]).onSubmit as (e: { preventDefault: () => void }) => void
+    const { act } = await import('react')
+    await act(async () => { onSubmit({ preventDefault() {} }) })
+    await m.settle()
+    expect(state.search.mock.calls[0][7]).toBe('second')
+    expect(String(m.find('trace-funnel-example')!.attributes?.href)).toContain('traceSource=second')
+  })
+})

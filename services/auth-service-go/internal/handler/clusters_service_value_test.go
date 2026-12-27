@@ -40,10 +40,55 @@ func TestTheOldPrometheusServiceTakesNoClusterValueOrTenant(t *testing.T) {
 		{"", svc, "", "", ""},
 		{"https://m.example", svc, "alpha", "team-a", ""},
 		{"", "", "alpha", "", ""},
+		{"", "", "", "team-a", "prometheus_tenant: "},
 	} {
 		got := metricsServiceValueProblem(c.url, c.service, c.label, c.tenant)
 		if (c.want == "") != (got == "") || !strings.HasPrefix(got, c.want) {
 			t.Errorf("url %q service %q label %q tenant %q: %q, want %q", c.url, c.service, c.label, c.tenant, got, c.want)
 		}
+	}
+}
+
+// A tenant already saved with no URL and no Service does not stop a change of the other fields; a change that makes
+// that state, or sends the tenant, is refused.
+func TestATenantSavedAloneDoesNotStopOtherChanges(t *testing.T) {
+	str := func(s string) *string { return &s }
+	orphan := &cluster.Meta{PrometheusTenant: "team-a"}
+	named := &cluster.Meta{PrometheusURL: "https://m.example", PrometheusTenant: "team-a"}
+	for i, c := range []struct {
+		before                      *cluster.Meta
+		url, service, label, tenant *string
+		refused                     bool
+	}{
+		{before: orphan, label: str("alpha")},
+		{before: orphan, service: str("")},
+		{before: orphan, tenant: str("team-a"), refused: true},
+		{before: orphan, service: str("monitoring/p:9090"), refused: true},
+		{before: named, url: str(""), refused: true},
+		{before: &cluster.Meta{}, tenant: str("team-a"), refused: true},
+	} {
+		if got := metricsChangeProblem(c.before, c.url, c.service, c.label, c.tenant); (got != "") != c.refused {
+			t.Errorf("%d: %q", i, got)
+		}
+	}
+}
+
+// The update handler lets a change of another field past the rule when a tenant was saved alone. With no registry
+// behind the handler, the save itself is not reached.
+func TestUpdateClusterPassesATenantSavedAlone(t *testing.T) {
+	ch := &ClustersHandler{auditStore: &memAuditStore{}, getMeta: func(context.Context, cluster.ID) (*cluster.Meta, error) {
+		return &cluster.Meta{PrometheusTenant: "team-a"}, nil
+	}}
+	r := httptest.NewRequest(http.MethodPatch, "/api/v1/clusters/c1", strings.NewReader(`{"prometheus_cluster_label":"alpha"}`))
+	r = r.WithContext(auth.WithPayload(r.Context(), auth.TokenPayload{
+		UserID: "a1", Email: "a1@example.com", Perms: auth.PermissionMatrix{"*": {auth.PermClustersUpdate}},
+	}))
+	w := httptest.NewRecorder()
+	func() {
+		defer func() { _ = recover() }()
+		ch.UpdateCluster(w, r)
+	}()
+	if strings.Contains(w.Body.String(), "prometheus_tenant: ") {
+		t.Errorf("%d %s", w.Code, w.Body)
 	}
 }

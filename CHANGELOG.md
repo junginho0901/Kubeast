@@ -31,9 +31,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Profiles: a Parca server can be registered as a cluster's profiles store (Admin → Clusters → Stores, kind `parca`, a URL and the value of its cluster attribute, no tenant). A limit to namespaces is not served from it. Database migration 00067 adds the kind; rolling it back deletes the Parca store rows.
 - Profiles: the k8s-service side of a flame chart of one pod from a Parca store, `GET /api/v1/profiles/flamechart` (one lane per thread, at most 15 minutes), and its button on the Profiles screen. The button shows where the cluster has a registered Parca store.
 - `GET …/logsearch/labels` can answer the level of the newest 100 log lines (`levels=true`, `levels=only&q=`): names and counts, no line text.
+- With `alerting.mode: b`, the server side of alert rules kept as PrometheusRule objects of each cluster: where they are written is stored per cluster, and `/api/v1/alerting/` lists them with their state, checks a new one and exports it as YAML. Where the write target is direct, it also saves and deletes the objects Kubeast made, as the signed-in user, with audit rows `alert.rule.apply` and `alert.rule.delete`; an object Flux applies, or Argo CD manages in `block` mode, is refused, and so is one holding fields Kubeast does not edit. `GET /api/v1/alerting/rules/{namespace}/{name}` reads one object for editing. `auth.impersonation.alertEditor` (off) renders the ClusterRole `kubeast:alert-editor` for the Write group, also for registered clusters. With the dashboards module on, the Alerts screen's Rules tab then lists these objects and, for who holds `resource.alertrule.write` on the whole cluster, creates, checks, edits and deletes them or downloads the YAML; a panel's rule draft gets the same Check and Save. Where the receivers target is `alertmanagerconfig`, `/api/v1/alerting/receivers` lists AlertmanagerConfig objects and saves and deletes those Kubeast made (Slack, webhook, PagerDuty, email; values go to a Secret `kubeast-am-<name>` and are never answered), with audit rows `alert.receiver.apply`; `auth.impersonation.alertReceiverEditor` (off) renders the ClusterRole `kubeast:alert-receiver-editor`, bound to no group. The Alerts screen's **Receivers & routes** tab lists, creates, edits and deletes them; where a delete or an unanswered save may have left a Secret, it offers to delete again until the browser tab is closed.
 
 ### Changed
 
+- Admin > Clusters: replacing a kubeconfig asks first when Kubeast cannot compare the new cluster with the registered one. `PATCH /api/v1/clusters/{id}` answers 409 `cluster_not_compared` until the request has `accept_uncompared_kubeconfig: true`.
 - On a metrics store shared by several clusters, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again.
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
@@ -51,6 +53,26 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
+- AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
+- A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
+- Data conditions: the same query on two metrics stores of a cluster is read from each, and a read already made still answers a row when the view's 12 reads are reached.
+- A list turned away by the rate limit says too many requests (429), not a server error.
+- A StorageClass's window says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
+- A trace read through a store Service that is not in the cluster says so, not that the trace was not found.
+- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, or a 503 to try again while the cluster's stores cannot be read. The change checks and the connection check say the same. Drill down says so and reads nothing.
+- The annotations list says which events or rollouts could not be read, also when the whole read failed.
+- The Namespaces screen has an Unreadable card when some state could not be read, so the cards add up.
+- The storage window says when no Prometheus is set up or found, and when the growth trend behind "Full in" could not be read.
+- An App Map address in other letter case drops the app it names when its cluster cannot be viewed.
+- A panel says when its time shift (such as `1d/d`) or its relative time cannot be read and is not applied.
+- The prepared Traces queries and the RED table's rows keep the namespace of the address.
+- Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
+- Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
+- Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
+- A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
+- Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
+- Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -213,9 +235,19 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
 - A release page's address written in other letter case keeps its cluster like any other.
 - Helm: a values save is refused when another revision arrives while it is being made (409 `release_moved`), and so are values that turn on by `<name>.enabled` a subchart the release was made without, which were saved and created nothing.
+- A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
+- A discovered Prometheus says how many other Services also looked like one in the search step that found it, in the cluster's connection check and settings.
+- An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
+- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
+- A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so. One saved before does not stop changes of other fields.
+- A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
+- Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
+- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
+- The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 
 ### Security
 
+- Redirects of the metrics, log, trace, profile and alert stores: a request with authentication or a tenant for the store follows one only on the same host and port, or from http to https on the default ports (80 to 443), and never from https to http. This also holds for stores set in chart values. With such a setup, set the URL the store answers on; until then its screens say the redirect was not followed. Without authentication or a tenant nothing changes.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27

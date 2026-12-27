@@ -30,6 +30,20 @@ export function parseCreatedDays(createdAt?: string | null): number {
   return Math.floor(diffMs / 86400000)
 }
 
+/** The numbers of the screen's cards. unreadable: the state could not be read, which is neither active nor terminating. */
+export function namespaceCardCounts(list: Pick<NamespaceInfo, 'status'>[]) {
+  let active = 0
+  let terminating = 0
+  let unreadable = 0
+  for (const ns of list) {
+    const status = String(ns.status || '').toLowerCase()
+    if (status === 'active') active += 1
+    if (status.includes('terminating')) terminating += 1
+    if (status === 'unreadable') unreadable += 1
+  }
+  return { total: list.length, active, terminating, unreadable }
+}
+
 export function getStatusTone(status: string): Tone {
   const lower = (status || '').toLowerCase()
   if (lower === 'active') return 'positive'

@@ -146,3 +146,28 @@ func TestOptimizationWithoutARefusedMetricsStore(t *testing.T) {
 		t.Errorf("refused %v source %q rows %d", res.StoreRefused, res.Source, len(res.Rows))
 	}
 }
+
+// The usage of a workload's earlier pods counts, so a table read just after a rollout does not size from minutes of
+// use; a pod of another workload whose name starts the same, or one still listed, is not taken.
+func TestOptimizationRowsCountEarlierPodsOfTheWorkload(t *testing.T) {
+	pods := []corev1.Pod{
+		optPod("web-7d9f8b6c5d-x2x4k", "Deployment", "web", "app", corev1.PodRunning, rl("500m", "512Mi"), nil),
+		optPod("web-db-0", "StatefulSet", "web-db", "app", corev1.PodRunning, rl("500m", "512Mi"), nil),
+	}
+	usage := map[usageKey]usageSample{
+		{"web-7d9f8b6c5d-x2x4k", "app"}: {cpuM: 10, memBytes: 100 << 20, hasCPU: true, hasMem: true},
+		{"web-6c5b4d7f9b-q8m2z", "app"}: {cpuM: 300, memBytes: 400 << 20, hasCPU: true, hasMem: true},
+		{"web-v2-q8m2z", "app"}:         {cpuM: 900, memBytes: 900 << 20, hasCPU: true, hasMem: true},
+		{"web-db-0", "app"}:             {cpuM: 800, memBytes: 800 << 20, hasCPU: true, hasMem: true},
+	}
+	a := newOptimizationAcc(testOwner, usage)
+	for i := range pods {
+		a.add(&pods[i])
+	}
+	a.addEarlier()
+	for _, r := range a.rows() {
+		if r.Name == "web" && (r.Pods != 1 || *r.CPUUsageM != 10 || *r.MemUsageBytes != 400<<20) {
+			t.Errorf("web: pods %d cpu %d mem %dMi", r.Pods, *r.CPUUsageM, *r.MemUsageBytes>>20)
+		}
+	}
+}

@@ -61,6 +61,19 @@ export function ownTimeWritten(panel: Panel, fromMs: number, toMs: number, timez
   return { from, shift: own.shiftMs > 0 ? text(ext(panel).timeShift) : '' }
 }
 
+/** A panel's time shift as written when it cannot be read (1d/d), so it is not applied; '' otherwise. */
+export function unreadShift(panel: Panel): string {
+  const shift = text(ext(panel).timeShift)
+  return shift && parseSpan(shift) === null ? shift : ''
+}
+
+/** A panel's relative time as written when it cannot be read (abc), so the dashboard's range is read; '' otherwise. */
+export function unreadFrom(panel: Panel, toMs: number, timezone = ''): string {
+  const rel = text(ext(panel).timeFrom)
+  if (!rel || parseSpan(rel) !== null) return ''
+  return parseTime(rel.startsWith('now') ? rel : `now-${rel}`, toMs, false, timezone) === null ? rel : ''
+}
+
 /** What Explain reads a panel with: the dashboard's context and range, or the panel's own where it has a time of its own. */
 export function ownExplainTime<C extends Pick<PanelContext, 'fromMs' | 'toMs' | 'range'>>(panel: Panel, dash: C, range: { from: string; to: string }, timezone = ''): { ctx: C; time: { from: string; to: string } } {
   const ctx = ownContext(panel, dash, timezone)

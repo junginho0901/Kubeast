@@ -27,6 +27,10 @@ var ErrNotConfigured = errors.New("trace store is not configured for this cluste
 // not be read: it is not read with the installation's names instead.
 var ErrNamesUnreadable = errors.New("the cluster's settings could not be read or its client could not be made")
 
+// ErrStoresUnlisted is a read that names a trace store while the cluster's stores could not be read: whether it has one of
+// that name is not known.
+var ErrStoresUnlisted = errors.New("the cluster's trace stores cannot be read now: try again shortly")
+
 // ErrInvalidRequest is a request the store is not asked (a bad trace ID, tag or scope name).
 var ErrInvalidRequest = errors.New("invalid request")
 
@@ -63,6 +67,9 @@ type Store struct {
 	// NamesUnreadable says cluster id's settings could not be read, so whether it has names is not known: its reads
 	// are refused (ErrNamesUnreadable). nil = never.
 	NamesUnreadable func(ctx context.Context, id string) bool
+	// StoresUnlisted reports that cluster id's registered stores could not be read, so their names are not known
+	// (ErrStoresUnlisted for a read that names one). nil = never.
+	StoresUnlisted func(ctx context.Context, id string) bool
 
 	// collided are the names already warned about, so a read logs them once per process.
 	collided sync.Map
@@ -117,7 +124,8 @@ type reader struct {
 	value  string
 }
 
-// own is the store cluster id names for itself, when it names one with a cluster value.
+// own is the store cluster id names for itself, when it names one with a cluster value. A read that names a store
+// gets that one or none.
 func (s *Store) own(ctx context.Context, id string) *Place {
 	if sourceOf(ctx) == pkgcluster.InstallStoreName {
 		return nil
@@ -127,10 +135,10 @@ func (s *Store) own(ctx context.Context, id string) *Place {
 			if n, ok, _ := s.pickOwn(ctx, id, stores); ok {
 				return &n.Place
 			}
-			if sourceOf(ctx) != "" {
-				return nil
-			}
 		}
+	}
+	if sourceOf(ctx) != "" {
+		return nil
 	}
 	if s.OwnStore == nil {
 		return nil
@@ -150,6 +158,12 @@ func (s *Store) at(ctx context.Context, id string) (reader, error) {
 		switch p.Kind {
 		case BackendTempo, BackendJaeger, BackendVictoriaTraces:
 			return s.named(ctx, id, s.readerOf(*p))
+		}
+		return reader{}, ErrNotConfigured
+	}
+	if missingSource(ctx) {
+		if err := s.SourceProblem(ctx, id); err != nil {
+			return reader{}, err
 		}
 		return reader{}, ErrNotConfigured
 	}
@@ -403,8 +417,18 @@ func (s *Store) Configured(ctx context.Context, id string) bool {
 	if s.own(ctx, id) != nil {
 		return true
 	}
+	if missingSource(ctx) {
+		return false
+	}
 	_, ok := s.cfg.Clusters[id]
 	return ok
+}
+
+// missingSource reports whether a read that found no store of the cluster's own had named one: the install's store
+// answers only a read that names none, or names it.
+func missingSource(ctx context.Context) bool {
+	source := sourceOf(ctx)
+	return source != "" && source != pkgcluster.InstallStoreName
 }
 
 // Kind is the kind of store cluster id reads: its own, else the install's.

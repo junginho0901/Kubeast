@@ -27,7 +27,11 @@ type SourceMissingError struct {
 }
 
 func (e *SourceMissingError) Error() string {
-	return fmt.Sprintf("log store %q is not registered on this cluster (it has: %s)", e.Source, strings.Join(e.Have, ", "))
+	msg := fmt.Sprintf("log store %q is not registered on this cluster", e.Source)
+	if len(e.Have) > 0 {
+		msg += " (it has: " + strings.Join(e.Have, ", ") + ")"
+	}
+	return msg
 }
 
 type sourceKey struct{}
@@ -92,6 +96,13 @@ func (s *Searcher) pickOwn(ctx context.Context, own []NamedStore, installFirst b
 func (s *Searcher) SourceProblem(ctx context.Context, id string) error {
 	if s == nil || s.OwnStores == nil || sourceOf(ctx) == "" || sourceOf(ctx) == cluster.InstallStoreName {
 		return nil
+	}
+	// neither is "the cluster has no store of that name"
+	if s.NamesUnreadable != nil && s.NamesUnreadable(ctx, id) {
+		return ErrNamesUnreadable
+	}
+	if s.StoresUnlisted != nil && s.StoresUnlisted(ctx, id) {
+		return ErrStoresUnlisted
 	}
 	_, _, err := s.pickOwn(ctx, s.OwnStores(ctx, id), false)
 	return err

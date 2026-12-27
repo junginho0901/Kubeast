@@ -232,7 +232,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
   return (
     <>
       {/* Prometheus Backend Pod Metrics */}
-      <PrometheusSection available={backendSection.available} failure={backendSection.failure} title="Backend Pod resource usage">
+      <PrometheusSection available={backendSection.available} failure={backendSection.failure} read={podsPastQuery ? undefined : promSvcMetrics.read} title="Backend Pod resource usage">
         {podsPastQuery && serverSums.data?.past_queries ? (
           <p className="text-xs text-fg-neutral-muted" data-testid="service-backend-pods-past-query">
             <Tx text="Not shown: the {{n}} pods behind this Service would take {{queries}} Prometheus queries." values={{ n: serverSums.data.pods, queries: serverSums.data.queries }} />
