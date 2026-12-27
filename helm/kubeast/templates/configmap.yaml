@@ -512,6 +512,11 @@ data:
   {{- fail (printf "features.helmReleases.maxHistory must be a whole number, 0 (every revision kept) or more (got %v)" $helmMaxHistory) }}
 {{- end }}
   HELM_MAX_HISTORY: {{ $helmMaxHistory | int | quote }}
+{{- $helmHookTimeout := dig "helmReleases" "hookTimeout" "5m" .Values.features | toString }}
+{{- if not (regexMatch "^([1-9][0-9]*(h|m|s))+$" $helmHookTimeout) }}
+  {{- fail (printf "features.helmReleases.hookTimeout must be a duration above 0 such as 5m or 90s (got %v)" $helmHookTimeout) }}
+{{- end }}
+  HELM_HOOK_TIMEOUT: {{ $helmHookTimeout | quote }}
 {{- with .Values.features.logFiles }}
   LOG_FILES_ENABLED: {{ .enabled | quote }}
 {{- if .enabled }}
