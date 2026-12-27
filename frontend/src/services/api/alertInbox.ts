@@ -369,11 +369,11 @@ export const alertInboxApi = {
     await client.delete(`/alertstore/silences/${encodeURIComponent(id)}`)
   },
 
-  listAlertStoreAlerts: async (): Promise<{ alerts: AlertStoreAlert[]; total: number; truncated: boolean }> => {
+  listAlertStoreAlerts: async (): Promise<{ alerts: AlertStoreAlert[]; total: number; truncated: boolean; filter?: string[] }> => {
     const { data } = await client.get('/alertstore/alerts', { params: { state: 'all' } })
     // anything but the store's answer (an older gateway serving the page) says nothing about the alerts
     if (!data || typeof data !== 'object' || !Array.isArray(data.alerts)) throw new Error('not an alert store answer')
-    return { alerts: data.alerts, total: Number(data.total ?? data.alerts.length), truncated: !!data.truncated }
+    return { alerts: data.alerts, total: Number(data.total ?? data.alerts.length), truncated: !!data.truncated, ...(Array.isArray(data.filter) ? { filter: data.filter } : {}) }
   },
 
   // Incidents: alerts grouped as one problem by a fixed rule (same group key: grouped; close in time, same workload:
@@ -381,7 +381,8 @@ export const alertInboxApi = {
   // the most recently updated first, up to 200; `total` counts all that match
   listAlertIncidents: async (cluster: string, state = ''): Promise<{ items: AlertIncidentSummary[]; total: number }> => {
     const { data } = await client.get('/alerts/incidents', { params: { cluster, ...(state ? { state } : {}), limit: 200 } })
-    return Array.isArray(data?.items) ? data.items : []
+    const items: AlertIncidentSummary[] = Array.isArray(data?.items) ? data.items : []
+    return { items, total: Number(data?.total ?? items.length) }
   },
 
   getAlertIncident: async (id: string): Promise<AlertIncidentDetail> => {

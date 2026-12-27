@@ -6602,6 +6602,7 @@
     },
     "liveLabel": "Alertmanager 지금 상태",
     "liveUnknown": {
+      "filtered": "모름: 알림 저장소에는 {{condition}} 알림만 물었고, 이 알림은 그 레이블 값이 아닙니다",
       "cut": "모름: 알림 저장소가 이 클러스터 알림 {{total}}건 중 {{listed}}건만 보냈고 이 알림은 없음",
       "loading": "알림 저장소에 묻는 중…",
       "failed": "모름: 알림 저장소가 답하지 않음",

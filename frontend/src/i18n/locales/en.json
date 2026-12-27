@@ -5905,6 +5905,7 @@
     },
     "liveLabel": "Alertmanager now",
     "liveUnknown": {
+      "filtered": "Unknown: the alert store was asked only for alerts with {{condition}}, and this alert does not carry that label value",
       "cut": "Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one",
       "loading": "Asking the alert store…",
       "failed": "Unknown: the alert store did not answer",
