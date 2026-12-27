@@ -11,16 +11,16 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 )
 
-// A pods/page or pods/nodes answer of the informer path depends on the rows, the clock, the revision, the caller's access
+// A pods/page, pods/nodes or pods/map answer of the informer path depends on the rows, the clock, the revision, the caller's access
 // decision and the query only, so the callers with the same last three at one moment wait on one build (flight.Group).
 
-// podAnswers are the builds under way of an informer set's pods/page and pods/nodes answers, by podShareKey.
-type podAnswers struct{ page, nodes flight.Group[*podAnswer] }
+// podAnswers are the builds under way of an informer set's pods/page, pods/nodes and pods/map answers, by podShareKey.
+type podAnswers struct{ page, nodes, mapped flight.Group[*podAnswer] }
 
 // podAnswer is one build's answer, which everyone who waited on it gets; no one changes it.
 type podAnswer struct{ raw []byte }
 
-// podShareKey is all a pods/page or pods/nodes answer depends on besides the rows and the clock.
+// podShareKey is all a shared pods answer depends on besides the rows and the clock.
 type podShareKey struct {
 	Revision   string   `json:"r"`
 	All        bool     `json:"a"`

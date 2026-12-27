@@ -399,7 +399,7 @@
   (권한이 없는 클러스터는 목록에도 표시하지 않습니다.)
 - 부하/장애 격리 — 클러스터별 클라이언트 풀(LRU) · 서킷 브레이커 · 헬스체크 ·
   rate limit · Prometheus 쿼리 캐시를 사용합니다.
-- Fleet — Core → Fleet(클러스터가 둘 이상일 때)은 접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 상태, 버전, Node, Pod, CPU, 메모리, 울리는 알림입니다. 클러스터 이름을 누르면 그 클러스터로 바꾸고 개요를 엽니다(읽지 못한 줄도 같습니다). 읽을 권한이 없는 칸은 "권한 필요", 답하지 않는 클러스터는 "연결 안 됨", 답하지 않는 메트릭 저장소는 "응답 없음"으로 표시하며 0으로 보이지 않습니다. 울리는 알림은 Kubeast가 받은 알림의 수라서, 알림을 Kubeast로 보내지 않는 클러스터도 0입니다. 화면을 열거나 Refresh를 누를 때 읽고, `≈`는 API 서버가 추정한 수입니다.
+- Fleet — Core → Fleet(클러스터가 둘 이상일 때)은 접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 상태, 버전, Node, Pod, CPU, 메모리, 울리는 알림입니다. 클러스터 이름을 누르면 그 클러스터로 바꾸고 개요를 엽니다(읽지 못한 줄도 같습니다). 읽을 권한이 없는 칸은 "권한 필요", 답하지 않는 클러스터는 "연결 안 됨", 답하지 않는 메트릭 저장소는 "응답 없음"으로 표시하며 0으로 보이지 않습니다. 울리는 알림은 Kubeast가 받은 알림의 수라서, 알림을 Kubeast로 보내지 않는 클러스터도 0입니다. 화면을 열거나 Refresh를 누를 때 읽고, `≈`는 API 서버가 추정한 수, `≥`는 읽을 권한이 없는 Namespace를 뺀 수입니다. 표는 다른 목록처럼 페이지로 나뉘고, 아래 줄의 전체 수는 모든 클러스터를 셉니다.
 - 클러스터 스위처 — UI 상단에서 클러스터를 전환하며, 탭마다 URL 쿼리를 기반으로 독립적으로 동작합니다.
 - 커스텀 역할 — 리소스 단위 권한(`resource.*.read/create/edit/delete`)을 설정합니다. 목록·상세만 필요하면 `resource.objects.read`를 사용하고,
   메뉴 가시성(`menu.*`)과 AI 툴(`ai.tool.*`)도 설정합니다.
@@ -436,7 +436,7 @@
   - `k8s_apply_manifest`와 미리 보기 `k8s_diff`에는 `resource.<kind>.edit`이 필요합니다. `kubectl apply`는 없는 객체를 만들기도 하므로, 아직 없는 객체에는 `resource.<kind>.create`도 필요합니다. 이 권한이 없으면 먼저 사용자 권한으로 객체를 조회하고, 객체가 없거나 클러스터가 답하지 않으면 거절합니다.
   - `k8s_execute_command`는 `resource.pod.exec`, undo의 `k8s_rollout`은 `resource.workload.rollback`이 필요합니다.
   - `k8s_cordon_node`, `k8s_cronjob_suspend`, `k8s_cronjob_trigger`는 Cordon, Suspend, Run now 버튼을 해당 라우트로 누르며 `resource.node.cordon`, `resource.cronjob.suspend`, `resource.cronjob.trigger`가 필요합니다. 버튼 권한만 가진 역할도 화면에서 가능한 작업을 AI로 수행할 수 있습니다. Node의 YAML 적용은 화면과 AI 모두 `resource.node.edit`을 확인하며, 클러스터 RBAC이 해당 역할의 그룹에 노드 patch를 허용하면(`edit`은 허용하지 않습니다) 다른 필드처럼 `spec.unschedulable`도 바꿀 수 있습니다.
-  - `<kind>`는 화면이 사용하는 이름(`permResource`)입니다. kind를 소문자로 쓴 경우, `hpa`·`vpa`·`pdb`·`pv`·`pvc`·`crd`, 자체 이름이 없는 kind는 `customresource`입니다.
+  - `<kind>`는 화면이 사용하는 이름(`permResource`)입니다. kind를 소문자로 쓴 경우, `hpa`·`vpa`·`pdb`·`pv`·`pvc`·`crd`, 자체 이름이 없는 kind는 `customresource`입니다. 커스텀 리소스 API는 Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다루며, 자기 권한이 있는 종류(Gateway API, VPA, Policy Reports)는 그 권한을 묻습니다.
   - 호출이 가리키는 kind를 모두 확인합니다. 쉼표로 나열한 kind, 매니페스트의 각 문서, List의 items가 모두 해당합니다. `all`·`api-extensions`·`gateway-api`와 읽을 수 없는 매니페스트에는 `resource.*.<verb>`가 필요합니다. CRD가 정한 짧은 이름이나 카테고리는 `customresource`로 확인합니다.
   - 화면에서 권한을 묻는 읽기에는 다음 권한이 필요합니다. `k8s_get_pod_logs`, `logsearch`, `loki_*` 도구, `alerts_list`: `resource.pod.read`; `helm_read`: `resource.helm.read`; `cost`: `resource.cost.read`; `policy_reports`: `resource.policyreport.read`; `network_policy_check`, `network_policy_effective`: `resource.networkpolicy.read`; `network_*` 흐름 도구: `resource.networkflow.read`; `logfiles`: `resource.pod.logfile`; `alerts_inbox`: `resource.pod.read`; `hygiene`, `hygiene_history`: `admin.hygiene.read`; `audit_search`·`ai_usage`·`audit_integrity`: `admin.audit.read`; `access_review`: `admin.review.read`; `access_requests`: `admin.users.update`; `investigations`: `admin.investigations.read`; `ai_models`: `admin.ai_models.*`; `session_recordings`: `admin.sessions.read`; `nodes_*` 도구: `admin.nodes.read`. `alert_investigate`에는 버튼이 묻는 `resource.alert.investigate`와 `resource.pod.read`가 모두 필요합니다.
   - 나머지 읽기 도구에는 뒤의 목록·상세와 같이 `resource.objects.read`가 필요합니다(아래 읽기 API). 이후 요건은 클러스터 RBAC이 정합니다. `resource.*.read`에는 이 권한이 포함됩니다. Secret 값은 AI로 전달하지 않습니다.
@@ -454,7 +454,7 @@
     - 둘 다 없는 커스텀 역할은 클러스터에서 무엇을 바인딩했는지와 관계없이 목록을 읽지 못하고, 권한 없음 안내에 필요한 권한이 표시됩니다. 역할 화면에서 만드는 새 역할은 만든 사람이 부여할 수 있으면 `resource.objects.read`를 선택한 상태로 시작하고, API로 만드는 역할은 입력한 내용 그대로 만듭니다.
     - v0.7.6으로 올리면 권한은 있지만 위 와일드카드가 없는 커스텀 역할에 `resource.objects.read`가 추가됩니다(마이그레이션 22). 기존에 읽을 수 있던 항목은 그대로 읽고 로그·Helm·Cost는 새로 열리지 않습니다. `admin.*` 키만 있는 역할은 클러스터에 부여된 경우에만 추가됩니다. 이 키는 클러스터가 아니라 페이지를 열기 때문입니다. 추가된 역할을 클러스터에서 받은 사람은 한 번 다시 로그인해야 합니다. 기존 토큰에는 이 권한이 없기 때문입니다.
   - `menu.*`는 사이드바 그룹별 메뉴 표시만 제어합니다. 역할 창에도 이 범위가 표시됩니다. 메뉴가 숨겨져도 주소로 화면을 열거나 AI로 읽을 수 있으며, 실제 접근은 앞서 설명한 읽기 권한과 클러스터가 허용하는 범위로 제한됩니다. 기본 역할은 모두 `menu.*`를 가지므로 메뉴 그룹을 숨길 수 있는 대상은 커스텀 역할뿐입니다.
-    - Core(Overview·Cluster View·Monitoring·Alerts·Cost·AI Chat·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
+    - Core(Overview·Cluster View·Infra Map·Monitoring·Alerts·Cost·AI Chat·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
     - Cluster와 Custom resources에는 `menu.cluster`가 필요합니다.
     - Workloads·Storage·Network·Gateway·GPU·Security·Configuration·Helm에는 각각 같은 이름의 키가 필요합니다.
     - Admin은 각 관리 화면의 권한이 있는 사람에게 표시됩니다(`frontend/src/utils/adminAccess.ts`: User Management `admin.users.read`, Audit Logs `admin.audit.read`, Role Management `admin.roles.create/update/delete` 중 하나 …). 따라서 관리 권한 일부만 가진 커스텀 역할은 해당 화면만 보고 엽니다. 관리 권한은 화면만 열고 클러스터는 열지 않습니다. 모든 클러스터에 접근하는 권한은 `*`뿐입니다. 권한이 없는 클러스터에서 전역 관리 키로 열리는 것은 해당 화면이 읽는 내용뿐입니다. `admin.hygiene.*`는 Cluster Hygiene, `admin.clusters.create`·`.update`는 클러스터 편집 창의 저장소 상태와 `/cluster/features`를 엽니다. 세션 녹화는 클러스터를 넘는 예외입니다([자세히](security-audit.md#세션-기록-exec--노드-셸)).
@@ -465,6 +465,11 @@
   - 줄을 보내기 전에 사용자 신원이 파드를 list할 수 있는지(SelfSubjectAccessReview, 60초 캐시) 확인합니다. 모든 네임스페이스에서 불가능하면 선택한 네임스페이스, 또는 네임스페이스로 제한된 권한이 있는 각 네임스페이스에 대해 확인합니다. 클러스터가 거부한 네임스페이스는 제외하고, 모두 거부하면 403을 반환합니다.
   - 검색·정렬·요약 카드·페이지는 서버가 계산합니다. 화면은 3초마다 다시 요청하고, 화면에서 세는 파드(선택한 네임스페이스, 전체를 선택하면 사용자가 볼 수 있는 모든 네임스페이스의 파드)가 1만 개를 넘으면 10초마다 요청합니다. 따라서 k8s-service가 받은 변경은 3초 안에, 1만 개를 넘으면 10초 안에 화면에 표시됩니다. 볼 수 있는 줄이 바뀔 때만 줄을 다시 받습니다. 이 요청에는 클러스터가 아니라 캐시가 응답합니다.
   - 캐시가 동기화되기 전이거나 `kubeast:cache`가 파드를 watch할 수 없을 때는 사용자 신원으로 500개씩 나눠 받고, 화면은 30초마다 다시 요청합니다.
+- **Infra Map**(beta)은 클러스터 전체나 Namespace 하나를 3D로 그립니다. 위에서부터 Ingress와 HTTPRoute, Service, 존별 노드와 그 위에 쌓인 Pod입니다. 오류는 빨강과 둥근 고리, 주의는 노랑과 삼각 고리이며 Ingress·HTTPRoute도 같습니다. 정상 Pod·Service·Ingress는 Namespace 색이고, 노드와 상태를 모르는 대상은 회색입니다(읽을 수 없는 노드는 더 옅고 글자로도 말합니다).
+  - 대상을 고르면 이어진 대상이 밝아지고 선이 그려집니다. **Details**는 목록 화면과 같은 상세 창을 열고, 노드에는 Cluster View 링크가 있습니다. 고른 대상은 주소(`?selected=`)에 남습니다.
+  - 옆 목록에 같은 대상(문제, Namespace, Ingress·HTTPRoute, Service, 노드, 고른 대상의 연결)이 있어 키보드와 화면 읽기 프로그램으로 쓸 수 있습니다.
+  - 화면을 열 때, Namespace를 바꿀 때, Refresh를 누를 때만 읽습니다. Pod 3,000개, 노드 300개, Service 1,000개, Ingress·HTTPRoute 300개까지 그리고, 넘으면 무엇이 넘었는지 말하고 Namespace를 고르게 합니다. 배치되지 않은 Pod은 오류·주의부터 세 줄까지 그리고 나머지는 수로 보여 줍니다.
+  - 그래픽 칩이 없는 브라우저에서는 그리기 전에 묻습니다(**Open 3D anyway**). 목록은 3D 없이도 동작합니다.
 - **Cluster View**는 노드 지도에 노드마다 칸 하나, 파드마다 점 하나를 카드와 같은 색(오류·주의·정상)으로 그립니다. 서버가 같은 줄과 같은 사용자 확인으로 세므로 큰 클러스터에서도 전체 파드를 브라우저로 받지 않고 한눈에 볼 수 있습니다. 점의 모양도 상태를 나타내므로 색 없이도 구별됩니다. 오류는 X, 주의는 세모, 정상은 네모입니다(4px보다 작은 점은 네모로 남습니다).
   - 지도 아래 노드 상자는 화면에 들어올 때 해당 노드의 파드를 받고 그 노드를 watch합니다(`fieldSelector=spec.nodeName`). 따라서 화면에 보이는 상자에서 파드가 뜨고, 끝나고, 다른 노드에 다시 뜨는 변화가 바로 보이며 지도는 2초 안에 따라갑니다.
   - 검색 결과는 서버가 셉니다(파드 이름·네임스페이스·노드·IP, Pods 목록의 검색과 같음). 일치하는 파드가 있는 노드는 위치와 관계없이 지도와 상자에 표시됩니다.

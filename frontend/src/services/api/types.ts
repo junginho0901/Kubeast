@@ -593,6 +593,8 @@ export interface GatewayPoliciesResponse {
   namespace: string
   kinds: GatewayPolicyKindInfo[]
   items: GatewayPolicyItem[]
+  // why the labelled CRDs could not be listed ("forbidden" or the failure): their kinds are not in the answer
+  labelled_error?: string
 }
 
 // GPU / DRA types
@@ -1554,6 +1556,8 @@ export interface OptimizationResponse {
   }
   // Set when the cluster has an OpenCost: the rows then carry cost_month_usd / saving_month_usd.
   pricing?: CostUnitPrices
+  // an OpenCost is there but its prices could not be read
+  pricing_unread?: boolean
   // The row kinds "Apply without restart" takes (k8s ResizeKindAllowed).
   resize_kinds?: string[]
 }
@@ -1959,6 +1963,28 @@ export interface PodNodeSummary {
   total: number
   /** pods of the namespace choice before the search */
   all: number
+  revision: string
+  unchanged?: boolean
+  source: 'index' | 'list'
+}
+
+/** One pod of the Infra Map: name, namespace, node, owner and label set (places in PodMap's lists, -1 = none), health (0 ok, 1 warn, 2 error), reason (a place), restarts and ended (1 = Succeeded or Failed). */
+export type PodMapRow = [name: string, namespace: number, node: number, owner: number, labels: number, health: 0 | 1 | 2, reason: number, restarts: number, ended: 0 | 1]
+
+export interface PodMap {
+  /** "" is the pods not yet scheduled */
+  nodes: string[]
+  namespaces: string[]
+  owners: Array<{ kind: string; name: string }>
+  labels: Array<Record<string, string>>
+  reasons: string[]
+  pods: PodMapRow[]
+  /** the namespaces whose pods were read, null = every namespace */
+  read_namespaces: string[] | null
+  total: number
+  limit: number
+  /** more pods than `limit`: only `total` is sent */
+  over: boolean
   revision: string
   unchanged?: boolean
   source: 'index' | 'list'

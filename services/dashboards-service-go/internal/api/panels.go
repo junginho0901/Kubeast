@@ -34,7 +34,7 @@ type panelMatch struct {
 }
 
 // panels answers the stored panels of the dashboards of a cluster, and of every cluster, that read the metrics of a
-// PromQL query (what an AI answer read), at most three: one list read of the candidates the metric index names, their documents read here and
+// PromQL query (what an AI answer read), at most three (more: others were found, or dashboards were not looked into): one list read of the candidates the metric index names, their documents read here and
 // not sent, nothing run. A panel matches when one of its Prometheus queries reads every metric name the asked query
 // reads, alone or beside others (names the parser reads, so a `{__name__=~"a|b"}` of plain names counts as a and b, a recording rule is
 // its name, and a query that reads no name or cannot be read matches nothing). Its labels are not a condition. A panel
@@ -63,7 +63,7 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 	if may(p, PermRead, "*") && !limitedToNone(p, "*") {
 		clusters = append(clusters, "*", "") // "" is stored for "*" too (readableClusters)
 	}
-	rows, _, err := a.Store.List(r.Context(), store.ListQuery{Viewer: p.UserID, Clusters: store.Clusters{Only: clusters},
+	rows, next, err := a.Store.List(r.Context(), store.ListQuery{Viewer: p.UserID, Clusters: store.Clusters{Only: clusters},
 		Search: search.Query{Metrics: names}, Limit: panelCandidates, ByTeam: a.Teams != nil})
 	if err != nil {
 		response.InternalError(w, r, err)
@@ -102,10 +102,15 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 		}
 		return items[i].Panel < items[j].Panel
 	})
+	more := len(items) > panelMax || next != "" || teamsUnread(r.Context())
 	if len(items) > panelMax {
 		items = items[:panelMax]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	answer := map[string]any{"items": items, "more": more}
+	if teamsUnread(r.Context()) {
+		answer["teams_unread"] = true
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // reading is how a panel's best query reads the asked one: exact when it reads no other metric, overlap the label

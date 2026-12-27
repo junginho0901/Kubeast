@@ -169,7 +169,7 @@ export default function Policies() {
     const failedKinds = kinds.filter((k) => k.error && k.error !== 'forbidden').map((k) => ({ kind: kindLabel(k), reason: k.error }))
     return {
       source: 'base' as const,
-      summary: `Gateway policies: ${items.length}${kindFilter ? ` · ${kindFilter}` : ''}${kindGapsText(forbiddenKinds, failedKinds.map((f) => f.kind))}`,
+      summary: `Gateway policies${data.labelled_error ? ' (kinds registered by label were not listed)' : ''}: ${items.length}${kindFilter ? ` · ${kindFilter}` : ''}${kindGapsText(forbiddenKinds, failedKinds.map((f) => f.kind))}`,
       data: {
         filters: { kind: kindFilter || undefined, namespace: namespaceFilter || undefined, search: searchQuery || undefined },
         stats: { total: items.length, kinds: kinds.map((k) => `${kindLabel(k)} (${k.source}, ${k.error ? (k.error === 'forbidden' ? 'no permission' : 'not read') : k.count})`) },
@@ -278,6 +278,13 @@ export default function Policies() {
           </Badge>
         ))}
       </div>
+      {data?.labelled_error && (
+        <p className="text-xs text-fg-warning shrink-0" role="status" data-testid="policy-labelled-unread">
+          {data.labelled_error === 'forbidden'
+            ? tr('policiesPage.kinds.labelledForbidden', 'You may not list CustomResourceDefinitions, so policy kinds registered by label are not looked for.')
+            : tr('policiesPage.kinds.labelledFailed', 'Policy kinds registered by label could not be listed: {{reason}}', { reason: data.labelled_error })}
+        </p>
+      )}
 
       {searchQuery && (
         <p className="text-sm text-fg-neutral-muted shrink-0">

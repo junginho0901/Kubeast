@@ -62,6 +62,8 @@ interface StorageClassDescribeResponse {
   usage_error?: string
   claims_counted_in?: string[]
   claims_not_read_in?: string[]
+  // the refusal in one sentence, with its reason; the screen shows claims_not_read_in instead
+  usage_partial?: string
 }
 
 export default function StorageClassDetail({ name, rawJson }: { name: string; rawJson?: Record<string, unknown> }) {
@@ -107,7 +109,8 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
   const pvcBoundCount = Number(usage.pvc_bound_count || 0)
   // no count because a read failed is "—", not the "-" of a class nothing uses
   const noCount = describe?.usage_error ? '—' : '-'
-  const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : noCount
+  // the volumes may be counted where only the claims were not
+  const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : describe?.usage ? '-' : noCount
   const pvcRatio = pvcCount > 0 ? `${pvcBoundCount}/${pvcCount}` : noCount
   const successRate = pvCount > 0 ? Math.round((pvBoundCount / pvCount) * 100) : null
   const successTone = successRate == null
@@ -137,7 +140,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
             <p className="text-xs text-fg-warning" data-testid="storageclass-claims-refused"><Tx text="The claims of these namespaces are not counted, as the cluster refused the read: {{namespaces}}" values={{ namespaces: describe.claims_not_read_in.join(', ') }} /></p>
           ) : null}
           {describe?.usage_error && (
-            <SectionFailed><Tx text="Could not count the volumes and claims of this StorageClass: {{error}}" values={{ error: describe.usage_error }} /></SectionFailed>
+            <SectionFailed><Tx text={describe.usage ? 'Could not count the claims of this StorageClass: {{error}}' : 'Could not count the volumes and claims of this StorageClass: {{error}}'} values={{ error: describe.usage_error }} /></SectionFailed>
           )}
           {successRate !== null && (
             <InfoRow

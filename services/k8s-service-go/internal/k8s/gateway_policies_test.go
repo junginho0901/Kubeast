@@ -2,8 +2,10 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -11,6 +13,7 @@ import (
 	fakediscovery "k8s.io/client-go/discovery/fake"
 	fakedynamic "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 func obj(apiVersion, kind, ns, name string, spec, status map[string]interface{}) *unstructured.Unstructured {
@@ -182,5 +185,33 @@ func TestGetGatewayPolicies_LimitedGrantReadsItsNamespaces(t *testing.T) {
 		if it["namespace"] != "web" {
 			t.Errorf("listed %s/%s", it["namespace"], it["name"])
 		}
+	}
+}
+
+// A CRD list that was refused or failed is said: policy kinds registered by label may be missing from the answer.
+func TestGetGatewayPolicies_SaysTheLabelledKindsWereNotRead(t *testing.T) {
+	for name, want := range map[string]error{
+		"forbidden": apierrors.NewForbidden(crdGVR.GroupResource(), "", errors.New("no")),
+		"failed":    errors.New("the API server is away"),
+	} {
+		s := newPolicyService(t)
+		s.defaultBundle.Load().dynamic.(*fakedynamic.FakeDynamicClient).PrependReactor("list", "customresourcedefinitions", func(k8stesting.Action) (bool, runtime.Object, error) {
+			return true, nil, want
+		})
+		out, err := s.GetGatewayPolicies(context.Background(), "", nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got, _ := out["labelled_error"].(string)
+		if got == "" || (name == "forbidden") != (got == "forbidden") {
+			t.Errorf("%s: labelled_error = %q", name, got)
+		}
+	}
+	out, err := newPolicyService(t).GetGatewayPolicies(context.Background(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := out["labelled_error"]; ok {
+		t.Errorf("a list that was read says %v", v)
 	}
 }

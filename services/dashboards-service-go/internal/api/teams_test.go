@@ -41,6 +41,8 @@ func newTeamHarness(t *testing.T) *teamHarness {
 		hs.ids++
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", hs.ids)
 	}}
+	hs.bin = newMemTrash(hs.store, hs.lib)
+	a.Trash, a.Marks = hs.bin, newMemMarks(hs.store)
 	r := chi.NewRouter()
 	a.Routes(r, func(next http.Handler) http.Handler { return next })
 	hs.h = r
@@ -385,5 +387,79 @@ func TestTheTeamsSearchIsCutByCharactersNotBytes(t *testing.T) {
 	th.teams.searches = nil
 	if rec := th.do(infraOne, http.MethodGet, "/teams?q=%ff%fe", nil); rec.Code != http.StatusBadRequest || len(th.teams.searches) != 0 {
 		t.Fatalf("bytes that are no text: %d %s searches %d", rec.Code, rec.Body.String(), len(th.teams.searches))
+	}
+}
+
+// A list that could not read the caller's teams says so: team dashboards are not in it.
+func TestAListThatCouldNotReadTheCallersTeamsSaysSo(t *testing.T) {
+	th := newTeamHarness(t)
+	th.shareWithInfra()
+	list := func() (n int, unread bool) {
+		rec := th.do(infraTwo, http.MethodGet, "/", nil)
+		var out struct {
+			Items       []summary `json:"items"`
+			TeamsUnread bool      `json:"teams_unread"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return len(out.Items), out.TeamsUnread
+	}
+	if n, unread := list(); n != 1 || unread {
+		t.Fatalf("teams read: %d rows, unread %v", n, unread)
+	}
+	th.teams.fail = true
+	if n, unread := list(); n != 0 || !unread {
+		t.Fatalf("teams not read: %d rows, unread %v", n, unread)
+	}
+}
+
+// The trash, the recent views and the panel search say so too when the caller's teams could not be read.
+func TestTrashRecentAndPanelsSayTheCallersTeamsWereNotRead(t *testing.T) {
+	th := newTeamHarness(t)
+	id := th.shareWithInfra().Dashboard.Metadata.ID
+	th.store.userTeam[dataOne.UserID] = []int{2}
+	answer := func(who auth.TokenPayload, path string) (n int, unread, more bool) {
+		t.Helper()
+		rec := th.do(who, http.MethodGet, path, nil)
+		var out struct {
+			Items       []json.RawMessage `json:"items"`
+			TeamsUnread bool              `json:"teams_unread"`
+			More        bool              `json:"more"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		return len(out.Items), out.TeamsUnread, out.More
+	}
+	const panels = "/panels?cluster=c1&expr=secret_metric_in_a_query_total"
+	if rec := th.do(infraTwo, http.MethodGet, "/"+id+"?opened=1", nil); rec.Code != http.StatusOK {
+		t.Fatalf("open: %d", rec.Code)
+	}
+	if n, unread, _ := answer(infraTwo, "/recent"); n != 1 || unread {
+		t.Fatalf("recent, teams read: %d rows, unread %v", n, unread)
+	}
+	if _, _, more := answer(infraTwo, panels); more {
+		t.Fatal("panels, teams read: more")
+	}
+	th.teams.fail = true
+	if n, unread, _ := answer(infraTwo, "/recent"); n != 0 || !unread {
+		t.Errorf("recent, teams not read: %d rows, unread %v", n, unread)
+	}
+	if _, unread, more := answer(infraTwo, panels); !more || !unread {
+		t.Errorf("panels, teams not read: unread %v, more %v", unread, more)
+	}
+	th.teams.fail = false
+	// the trash shows a team's deleted dashboard to its people when a file source made it
+	th.store.rows[id].Provision = &store.Provision{Source: "git"}
+	if rec := th.do(infraOne, http.MethodDelete, "/"+id, nil); rec.Code >= 300 {
+		t.Fatalf("delete: %d %s", rec.Code, rec.Body.String())
+	}
+	if n, unread, _ := answer(dataOne, "/trash"); n != 1 || unread {
+		t.Fatalf("trash, teams read: %d rows, unread %v", n, unread)
+	}
+	th.teams.fail = true
+	if n, unread, _ := answer(dataOne, "/trash"); n != 0 || !unread {
+		t.Errorf("trash, teams not read: %d rows, unread %v", n, unread)
 	}
 }

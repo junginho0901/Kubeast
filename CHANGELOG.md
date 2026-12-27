@@ -37,6 +37,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Profiles: a Parca server can be registered as a cluster's profiles store (Admin → Clusters → Stores, kind `parca`, a URL and the value of its cluster attribute, no tenant). A limit to namespaces is not served from it. Database migration 00067 adds the kind; rolling it back deletes the Parca store rows.
 - Profiles: the k8s-service side of a flame chart of one pod from a Parca store, `GET /api/v1/profiles/flamechart` (one lane per thread, at most 15 minutes), and its button on the Profiles screen. The button shows where the cluster has a registered Parca store.
 - `GET …/logsearch/labels` can answer the level of the newest 100 log lines (`levels=true`, `levels=only&q=`): names and counts, no line text.
+- With `alerting.mode: b`, the server side of alert rules kept as PrometheusRule objects of each cluster: where they are written is stored per cluster, and `/api/v1/alerting/` lists them with their state, checks a new one and exports it as YAML. Where the write target is direct, it also saves and deletes the objects Kubeast made, as the signed-in user, with audit rows `alert.rule.apply` and `alert.rule.delete`; an object Flux applies, or Argo CD manages in `block` mode, is refused, and so is one holding fields Kubeast does not edit. `GET /api/v1/alerting/rules/{namespace}/{name}` reads one object for editing. `auth.impersonation.alertEditor` (off) renders the ClusterRole `kubeast:alert-editor` for the Write group, also for registered clusters. With the dashboards module on, the Alerts screen's Rules tab then lists these objects and, for who holds `resource.alertrule.write` on the whole cluster, creates, checks, edits and deletes them or downloads the YAML; a panel's rule draft gets the same Check and Save. Where the receivers target is `alertmanagerconfig`, `/api/v1/alerting/receivers` lists AlertmanagerConfig objects and saves and deletes those Kubeast made (Slack, webhook, PagerDuty, email; values go to a Secret `kubeast-am-<name>` and are never answered), with audit rows `alert.receiver.apply`; `auth.impersonation.alertReceiverEditor` (off) renders the ClusterRole `kubeast:alert-receiver-editor`, bound to no group. The Alerts screen's **Receivers & routes** tab lists, creates, edits and deletes them; where a delete or an unanswered save may have left a Secret, it offers to delete again until the browser tab is closed.
+- **Infra Map** (beta, Core group): the cluster or one namespace in 3D, with Ingresses and HTTPRoutes over Services over the pods on their nodes, and a list beside it with the same objects. It reads when the screen opens, when another namespace is chosen and on Refresh, through the new `GET /api/v1/cluster/pods/map`, and draws up to 3,000 pods, 300 nodes, 1,000 Services and 300 Ingresses and HTTPRoutes.
+- Fleet: the table has pages and the list footer like the other lists, so it stays within the screen with many clusters.
 
 ### Changed
 
@@ -58,6 +61,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as a value to check.
 - Asking the AI in the chat to change a dashboard draft that waits for approval changes only the panels you name. A new draft on the dashboards screen starts with the cluster's metric, label and template names already read, with one audit row a turn as `ai.dashboard.material`.
 - AI chat on logs: `loki_labels` also says which field holds the lines' level and how to filter it, or that none of the lines read has one, and a `loki_query` on a level that finds nothing says whether the selected lines have a level. The AI is no longer told to find errors by searching lines for the word.
+- The custom resource API (`/api/v1/custom-resources/{group}/{version}/{plural}`: list, describe, delete) serves the resources of groups that are not Kubernetes' own, and asks a Kind's own permission where it has one: Gateway API, VPA and Policy Reports ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#custom-resource-api)).
 
 ### Fixed
 
@@ -270,6 +274,23 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
 - Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
 - The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
+- Dashboards: a save that would leave a panel empty because its library panel was not read for its size (`tooLarge`) is refused, as a patch already was.
+- Dashboards: "Dashboards using this metric" says when there may be more panels than the three it lists, and that library panels' queries are not checked.
+- Dashboards: the list, the trash and the recent views say when your teams could not be read, so dashboards shared with your teams are not in them.
+- Gateway → Policies says when CustomResourceDefinitions could not be listed, so kinds registered by label may be missing.
+- A NetworkPolicy check says other policy kinds were not read when API discovery fails, the optimization table says when OpenCost prices could not be read, and the check's name list says when the names could not be read.
+- A PersistentVolume's window says its claim or the pods using it were not read, instead of leaving the sections out.
+- API: a Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
+- Fleet: a pod count that leaves out namespaces you may not list reads `≥`, and the API names it in `partial`.
+- A StorageClass's window shows the PV counts when the claims cannot be read, says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
+- Connection check: a Prometheus or trace store that is there and does not answer is labelled "No answer", not "Missing" (the row carries `unanswered`).
+- An error shown for a response that is not a Kubernetes Status shows `<address>` where it named one.
+- Namespace and workload windows and the Kubernetes workloads, pod health, cluster overview and network templates read pods, restarts and requests under their own names where kube-state-metrics is scraped without `honor_labels`; the workloads template offers the containers' namespaces; the Kubernetes network template leaves out series of no namespace; a workload's per-Pod CPU bars are drawn against its busiest Pod. A dashboard saved from a template keeps its queries.
+- The cluster overview and pod health templates count a Pod, a Node and a short Deployment once where both kinds of kube-state-metrics scrape meet.
+- "Dashboards using this metric" says your teams could not be read instead of that nothing was found.
+- API: a Service's or Deployment's topology is an error, not a graph without them, when the Deployments or Pods could not be listed.
+- A PersistentVolume's window and the NetworkPolicy check say their own reasons in the screen's language.
+- A DRA list asked while the cluster's API discovery fails answers an error instead of an empty list, and discovery is asked again after 5 seconds.
 
 ### Security
 

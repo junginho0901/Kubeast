@@ -72,6 +72,8 @@ tests:
       - matchSnapshot: {}
         template: impersonation-alert-engine.yaml
       - matchSnapshot: {}
+        template: impersonation-alert-receiver-editor.yaml
+      - matchSnapshot: {}
         template: impersonation-custom-roles.yaml
       - matchSnapshot: {}
         template: impersonation-investigator.yaml

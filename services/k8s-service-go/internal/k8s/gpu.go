@@ -41,6 +41,12 @@ func (s *Service) isDRAUnavailable(ctx context.Context) bool {
 	return s.resolveDRAAPIVersion(ctx) == "unavailable"
 }
 
+// draUnread is the error of a DRA list that cannot be answered because discovery did not say whether the API is
+// served; nil when it said.
+func (s *Service) draUnread(ctx context.Context) error {
+	return s.resolveError(ctx, draAPIGroup, "deviceclasses")
+}
+
 // draRows turns a DRA list into its rows (internal/drarow), the same the live updates send.
 func draRows(list *unstructured.UnstructuredList, row func(*unstructured.Unstructured) map[string]interface{}) []map[string]interface{} {
 	out := []map[string]interface{}{}

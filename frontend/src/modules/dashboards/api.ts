@@ -289,12 +289,14 @@ export const LIST_ROWS_READ = 50_000
 export async function readList(params: Omit<ListParams, 'after'>, signal?: AbortSignal, list = dashboardsApi.list): Promise<DashboardList> {
   const items: DashboardList['items'] = []
   let after: string | undefined
+  let unread = false
   for (;;) {
     const page = await list(after ? { ...params, after } : params, signal)
     items.push(...page.items)
+    unread ||= page.teams_unread === true
     // a next the service gave twice would read the same page again
     if (!page.next || page.next === after || items.length >= LIST_ROWS_READ) {
-      return { items, total: items.length, more: !!page.next, ...(page.next ? { next: page.next } : {}) }
+      return { items, total: items.length, more: !!page.next, ...(page.next ? { next: page.next } : {}), ...(unread ? { teams_unread: true } : {}) }
     }
     after = page.next
   }

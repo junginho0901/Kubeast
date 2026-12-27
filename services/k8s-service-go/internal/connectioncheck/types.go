@@ -70,6 +70,8 @@ type Row struct {
 	State  State  `json:"state"`
 	Detail string `json:"detail"`
 	Fix    *Fix   `json:"fix,omitempty"`
+	// Unanswered marks a missing row of a thing that is there and did not answer: the screen's word is not "Missing".
+	Unanswered bool `json:"unanswered,omitempty"`
 	// Suggest is the value of the label_names field of a PATCH of this cluster (admin.clusters.update) that makes the
 	// row right for this cluster alone, as the body takes it: {"logs": {...}}, or {"logs": null} to give the install's
 	// names back. Fix is the same change for every cluster.

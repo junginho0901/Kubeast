@@ -37,6 +37,9 @@ describe('netpolText', () => {
     expect(reasonText('something-new', tr)).toBe('something-new')
     expect(unevaluatedText([{ kind: 'CiliumNetworkPolicy', group: 'cilium.io', count: -1 }, { kind: 'AdminNetworkPolicy', group: 'policy.networking.k8s.io', count: 2 }], tr))
       .toBe('CiliumNetworkPolicy (cilium.io, count unknown), AdminNetworkPolicy (policy.networking.k8s.io, 2)')
+    const failed = [{ kind: 'other policy kinds', group: 'discovery failed', count: -1 }]
+    expect(unevaluatedText(failed, tr)).toBe('other policy kinds (discovery failed, count unknown)')
+    expect(unevaluatedText(failed, trFor(ko))).not.toMatch(/other policy kinds|discovery failed/)
   })
 
   it('writes a LabelSelector as apimachinery does, and reads peers and ports of the object', () => {
