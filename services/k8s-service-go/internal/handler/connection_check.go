@@ -635,6 +635,9 @@ func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connection
 		c.promOK = true
 		c.mu.Unlock()
 		row := connectioncheck.Row{ID: "prometheus", State: connectioncheck.Ok, Detail: "Prometheus answers at " + statusText(status, "endpoint")}
+		if refused, _ := status["unverified"].(bool); refused {
+			row.State, row.Detail = connectioncheck.Warn, "Prometheus is at "+statusText(status, "endpoint")+"; the API server refused Kubeast's health read, so whether it answers is not checked"
+		}
 		// the other registered stores are judged by their registration alone: no read goes out to them
 		if notes := c.h.svc.PrometheusStoreNotes(c.ctx); len(notes) > 0 {
 			row.State, row.Detail = connectioncheck.Warn, row.Detail+". "+strings.Join(notes, ". ")

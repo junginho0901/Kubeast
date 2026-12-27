@@ -5496,6 +5496,7 @@
         "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "클러스터 안에서 찾음: {{endpoint}}",
         "resultProxyDown": "{{endpoint}}: 클러스터에서 찾았지만 답하지 않음",
+        "resultProxyRefused": "{{endpoint}}: API 서버가 Kubeast의 상태 확인을 거절해 답하는지는 확인하지 못했습니다",
         "resultNone": "Prometheus 없음: {{message}}",
         "ok": "정상",
         "fail": "실패: {{message}}",

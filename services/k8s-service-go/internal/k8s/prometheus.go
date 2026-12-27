@@ -79,7 +79,7 @@ type promServiceInfo struct {
 	valueNotApplied bool
 	// refused: the discovery counted it found on the API server's 403 alone, with no answer of its own
 	refused bool
-	// unanswered: marked for Kubeast and not answering, taken all the same so that its reads say why
+	// unanswered: not answering (marked for Kubeast, or the only one there), taken all the same so that its reads say why
 	unanswered bool
 }
 
@@ -243,10 +243,17 @@ func (s *Service) PrometheusStatus(ctx context.Context) map[string]interface{} {
 	// A discovered Service was verified when found; a named one is checked here,
 	// so a typo shows up instead of empty charts.
 	if src.configured {
-		if ok, msg := checkConfiguredService(ctx, s.discoveryClient(ctx), src.proxy); !ok {
+		ok, refused, msg := checkConfiguredService(ctx, s.discoveryClient(ctx), src.proxy)
+		if !ok {
 			out["available"] = false
 			out["message"] = msg
 		}
+		if refused {
+			out["unverified"] = true
+		}
+	} else if src.proxy.refused {
+		// "there" on the API server's refusal alone: nothing says it answers
+		out["unverified"] = true
 	}
 	return out
 }
@@ -255,26 +262,27 @@ func (s *Service) PrometheusStatus(ctx context.Context) map[string]interface{} {
 // with that port and answers /-/healthy. Existence comes first: the proxy check
 // alone counts a refusal (403) as "there", which only holds for a Service the
 // discovery listed.
-func checkConfiguredService(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) (bool, string) {
+func checkConfiguredService(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) (ok, refused bool, msg string) {
 	ref := info.ref()
 	if cs == nil {
-		return false, "no client for this cluster"
+		return false, false, "no client for this cluster"
 	}
 	svc, err := cs.CoreV1().Services(info.Namespace).Get(ctx, info.Name, metav1.GetOptions{})
 	if err != nil {
-		return false, fmt.Sprintf("Prometheus Service %s: %v", ref, err)
+		return false, false, fmt.Sprintf("Prometheus Service %s: %v", ref, err)
 	}
 	hasPort := false
 	for _, p := range svc.Spec.Ports {
 		hasPort = hasPort || p.Port == info.Port
 	}
 	if !hasPort {
-		return false, fmt.Sprintf("Prometheus Service %s/%s has no port %d", info.Namespace, info.Name, info.Port)
+		return false, false, fmt.Sprintf("Prometheus Service %s/%s has no port %d", info.Namespace, info.Name, info.Port)
 	}
-	if !verifyPrometheusProxy(ctx, cs, info) {
-		return false, fmt.Sprintf("Prometheus Service %s does not answer through the API server proxy", ref)
+	found, refused := probePrometheus(ctx, cs, info)
+	if !found {
+		return false, false, fmt.Sprintf("Prometheus Service %s does not answer through the API server proxy", ref)
 	}
-	return true, ""
+	return true, refused, ""
 }
 
 // PrometheusQuery runs an instant query and returns parsed results.
@@ -572,9 +580,9 @@ func (s *Service) getPromService(ctx context.Context) *promServiceInfo {
 		found := s.discoverPrometheus(ctx)
 		// a Service found before that no longer answers is down, not gone: the queries go on saying it did not answer.
 		// Another one the API server only refused to reach is no reason to leave one that did answer.
-		if prev != nil && (found == nil || found.refused && !prev.refused && !found.same(prev)) && !s.serviceGone(ctx, prev) {
+		if prev != nil && (found == nil || (found.unanswered || found.refused && !prev.refused) && !found.same(prev)) && !s.serviceGone(ctx, prev) {
 			// a refused one is found only when the search met none that answers, and it may not have met prev
-			if found != nil {
+			if found != nil && !found.unanswered {
 				if ok, refused := s.askPrometheus(ctx, prev); ok && !refused {
 					c.keep(prev, time.Now())
 					return
@@ -637,7 +645,7 @@ func (s *Service) discoverPrometheus(ctx context.Context) *promServiceInfo {
 
 	// A Service that answers is taken over one the API server only refused to reach: the first of those is kept for when
 	// none answers. The one marked for Kubeast was chosen by the operator, so it is taken whether it answers or not.
-	var refused *promServiceInfo
+	var refused, silent *promServiceInfo
 	answered := func(info *promServiceInfo, how string) bool {
 		if info == nil {
 			return false
@@ -658,21 +666,21 @@ func (s *Service) discoverPrometheus(ctx context.Context) *promServiceInfo {
 			"namespace", info.Namespace, "service", info.Name, "port", info.Port)
 		return info
 	}
-	if info := probeServiceLabels(ctx, cs, PrometheusServiceLabels[1:]); answered(info, "Prometheus discovered by label via K8s API proxy") {
+	if info := probeServiceLabels(ctx, cs, PrometheusServiceLabels[1:], &silent); answered(info, "Prometheus discovered by label via K8s API proxy") {
 		return info
 	}
 	// One listing of the common namespaces gives the candidates by name for both.
 	byName := namespaceCandidates(ctx, cs, isPrometheusPort, isVictoriaMetricsPort)
-	if info := firstVerified(ctx, cs, byName[0]); answered(info, "Prometheus discovered via K8s API proxy") {
+	if info := firstVerified(ctx, cs, byName[0], &silent); answered(info, "Prometheus discovered via K8s API proxy") {
 		return info
 	}
 	// No Prometheus that answers: a single-node VictoriaMetrics (the operator's vmsingle, the
 	// victoria-metrics-single chart). A VictoriaMetrics cluster's vmselect needs
 	// its tenant path, so it is named in the settings instead.
-	if info := probeServiceLabels(ctx, cs, VictoriaMetricsServiceLabels); answered(info, "VictoriaMetrics discovered by label via K8s API proxy") {
+	if info := probeServiceLabels(ctx, cs, VictoriaMetricsServiceLabels, &silent); answered(info, "VictoriaMetrics discovered by label via K8s API proxy") {
 		return info
 	}
-	if info := firstVerified(ctx, cs, byName[1]); answered(info, "VictoriaMetrics discovered via K8s API proxy") {
+	if info := firstVerified(ctx, cs, byName[1], &silent); answered(info, "VictoriaMetrics discovered via K8s API proxy") {
 		return info
 	}
 
@@ -680,6 +688,13 @@ func (s *Service) discoverPrometheus(ctx context.Context) *promServiceInfo {
 		slog.Info("Prometheus discovered via K8s API proxy, which refuses the health read",
 			"namespace", refused.Namespace, "service", refused.Name, "port", refused.Port)
 		return refused
+	}
+	// one is there and does not answer: down, not none
+	if silent != nil {
+		silent.unanswered = true
+		slog.Warn("Prometheus Service does not answer",
+			"namespace", silent.Namespace, "service", silent.Name, "port", silent.Port)
+		return silent
 	}
 	slog.Warn("Prometheus not found in target cluster")
 	return nil
@@ -721,11 +736,15 @@ func namespaceCandidates(ctx context.Context, cs kubernetes.Interface, matchers 
 }
 
 // firstVerified returns the first candidate that answers through the API server proxy, or else the first the API
-// server refused to reach (its refused is set).
-func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*promServiceInfo) *promServiceInfo {
+// server refused to reach (its refused is set). silent, unless nil, takes the first that did not answer at all.
+func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*promServiceInfo, silent **promServiceInfo) *promServiceInfo {
 	var held *promServiceInfo
 	for _, info := range candidates {
-		if ok, refused := probePrometheus(ctx, cs, info); ok {
+		ok, refused, quiet := probeProxy(ctx, cs, info)
+		if quiet && silent != nil && *silent == nil {
+			*silent = info
+		}
+		if ok {
 			info.refused = refused
 			if !refused {
 				return info
@@ -765,7 +784,7 @@ var VictoriaMetricsServiceLabels = []string{
 // order) that answers on one of its ports, else the first the API server refused
 // to reach, or nil (listing every namespace refused counts as nothing found: the
 // namespace probe follows).
-func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors []string) *promServiceInfo {
+func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors []string, silent **promServiceInfo) *promServiceInfo {
 	var held *promServiceInfo
 	for _, selector := range selectors {
 		list, err := cs.CoreV1().Services("").List(ctx, metav1.ListOptions{LabelSelector: selector})
@@ -779,7 +798,7 @@ func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors 
 				candidates = append(candidates, &promServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port})
 			}
 		}
-		info := firstVerified(ctx, cs, candidates)
+		info := firstVerified(ctx, cs, candidates, silent)
 		if info != nil && !info.refused {
 			return info
 		}
@@ -808,7 +827,7 @@ func markedPrometheus(ctx context.Context, cs kubernetes.Interface) *promService
 	if len(candidates) == 0 {
 		return nil
 	}
-	if info := firstVerified(ctx, cs, candidates); info != nil {
+	if info := firstVerified(ctx, cs, candidates, nil); info != nil {
 		return info
 	}
 	info := candidates[max(0, slices.IndexFunc(candidates, func(c *promServiceInfo) bool { return c.Port == 9090 }))]
@@ -828,19 +847,26 @@ func verifyPrometheusProxy(ctx context.Context, cs kubernetes.Interface, info *p
 
 // probePrometheus is verifyPrometheusProxy, saying too whether "found" is the refusal and not an answer.
 func probePrometheus(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) (found, refused bool) {
+	found, refused, _ = probeProxy(ctx, cs, info)
+	return found, refused
+}
+
+// probeProxy is probePrometheus, saying too whether nothing answered: no endpoint behind the Service, a time out or no
+// answer at all. Any other failure (404, the Service's own 401) is not a Prometheus that is down.
+func probeProxy(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) (found, refused, silent bool) {
 	rc, err := proxyClient(cs)
 	if err != nil {
-		return false, false
+		return false, false, false
 	}
 	a := proxyGet(ctx, rc.Get().AbsPath(info.proxyBase()).Suffix("-", "healthy"))
 	if a.err != nil {
 		if a.cluster && a.code == http.StatusForbidden {
-			return true, true
+			return true, true, false
 		}
 		slog.Debug("Prometheus verify failed", "status", a.code, "err", a.err)
-		return false, false
+		return false, false, a.code == 0 || a.code == http.StatusServiceUnavailable || a.code == http.StatusGatewayTimeout
 	}
-	return true, false
+	return true, false, false
 }
 
 // prometheusViaProxyUncached queries Prometheus through the K8s API server service

@@ -740,6 +740,8 @@ export interface PrometheusStatus {
   configured?: boolean
   // proxy, found by discovery: it did not answer the last search (absent = not said)
   unanswered?: boolean
+  // proxy: the API server refused the health read, so nothing says it answers (absent = it answered)
+  unverified?: boolean
   message?: string
   // source none: why, as a catalog key for message (not_found, discover_off)
   reason?: string

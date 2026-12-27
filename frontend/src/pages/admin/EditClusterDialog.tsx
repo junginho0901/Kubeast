@@ -221,6 +221,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         state: s.available ? tr('cluster.edit.prometheus.ok', 'OK') : tr('cluster.edit.prometheus.fail', 'failed: {{message}}', { message: s.message ?? '' }),
       })
     }
+    if (s.source === 'proxy' && s.unverified && s.available && !s.unanswered) return tr('cluster.edit.prometheus.resultProxyRefused', "{{endpoint}}: the API server refused Kubeast's health check, so whether it answers is not checked", { endpoint: s.endpoint })
     if (s.source === 'proxy' && s.configured) {
       return tr('cluster.edit.prometheus.resultConfigured', 'Service {{endpoint}}: {{state}}', {
         endpoint: s.endpoint,
