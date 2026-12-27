@@ -17,6 +17,7 @@ import { alertingReceiverApi, type AlertingListedReceiver, type AlertingReceiver
 import { useConfirm } from '@/services/confirm'
 import { refusal } from '@/utils/alertingAnswer'
 import { failureText } from '@/utils/failureText'
+import { lastTabPerson } from '@/services/personStorage'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import ReceiverEditDialog from './ReceiverEditDialog'
 import { readLeft, sameLeft, withLeft, writeLeft, type LeftSecret } from './receiverLeft'
@@ -61,8 +62,11 @@ export default function ReceiversTab() {
   const since = (object: LeftSecret) => !!object.made && !read.isFetching && read.dataUpdatedAt >= object.made
   const here = left.filter((x) => x.cluster === cluster)
   const again = here.filter((x) => !x.made || (since(x) && !holds(x)))
-  // written to the store first: an answer that comes after the tab was left is kept too
+  // written to the store first: an answer that comes after the tab was left is kept too, unless the tab is another
+  // person's by then
+  const who = lastTabPerson()
   const change = (next: (was: LeftSecret[]) => LeftSecret[]) => {
+    if (lastTabPerson() !== who) return
     writeLeft(next(readLeft()))
     setLeft(next)
   }

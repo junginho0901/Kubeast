@@ -289,7 +289,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Helm: after the same values fail a second time, the values window names the new failed revision.
 - Coverage: a panel or rule that filters by a `job` or `container` not named as the workload no longer makes the cell "Nothing looks at it"; the cell reads as unknown and is not counted as a gap.
 - The Templates tab says when your dashboards could not be read, so a template in use is not marked; a graph group's Pod list that could not be read shows no count instead of 0.
-- Receivers & routes: the object an Alertmanager takes as its global configuration is shown as seeing every alert, not its namespace's alone.
 
 ### Security
 

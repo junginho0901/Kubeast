@@ -16,7 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { mount, type Mounted } from '@/testing/renderTest'
 import ConfirmProvider from '@/components/ui/AlertDialog'
 import { ClusterProvider } from '@/contexts/ClusterProvider'
-import { holdPerson } from '@/services/personStorage'
+import { forgetPerson, holdPerson } from '@/services/personStorage'
 import ReceiversTab from './ReceiversTab'
 import { emptyReceiver, formOfRow, inputOfForm, keepTyped, storedOf, storedValue } from './receiverForm'
 
@@ -169,6 +169,19 @@ describe('the Receivers & routes tab', () => {
     await act(async () => { done({}) })
     await m.settle()
     expect(m.find('alert-receivers-again')).toBeNull()
+  })
+
+  it('keeps nothing of a delete whose answer comes after another person signed in', async () => {
+    let done: (v: object) => void = () => {}
+    api.remove.mockImplementationOnce(() => new Promise((resolve) => { done = resolve }))
+    const m = await tab()
+    await press(m, 'alert-receivers-delete')
+    await press(m, 'confirm-dialog-ok')
+    forgetPerson(true)
+    holdPerson('b')
+    await act(async () => { done({ warnings: ['secret_left'] }) })
+    await m.settle()
+    expect(kept.get('kubeast.alerts.receivers.left') ?? '[]').not.toContain('team')
   })
 
   it('names the role where the list itself is refused', async () => {
@@ -547,6 +560,13 @@ describe('the Receivers & routes tab, reviewed', () => {
     await press(m, 'receiver-edit-keep')
     expect(m.find('receiver-edit-lost')?.textContent).toContain('oncall')
     expect(m.find('receiver-edit-lost')?.textContent).not.toContain('mail')
+  })
+
+  it('says of an object in the list which alerts its own row says it sees', async () => {
+    api.list.mockResolvedValue(list({ receivers: [{ ...row, scope: 'all' }] }))
+    const m = await tab()
+    await press(m, 'alert-receivers-edit')
+    expect(m.find('receiver-edit-scope')?.textContent).toContain('every alert')
   })
 
   it('says which alerts an object of this namespace sees, and that a mail needs a sender', async () => {
