@@ -3,8 +3,12 @@ import type { Panel } from '../model'
 import { attributeFilter } from './waterfall'
 import type { WaterfallStart } from './TraceWaterfall'
 
-// a value written as text or as a list of texts, without the empty ones
-const texts = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === 'string' && x !== '')
+// a value written as text, a number or a list of them, without the empty ones
+const texts = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).filter((x) => (typeof x === 'string' && x !== '') || typeof x === 'number').map(String)
+
+// the option keys read here; any other one with a value is named as not applied
+const KEYS = new Set(['serviceName', 'serviceNameOperator', 'spanName', 'spanNameOperator', 'tags', 'matchesOnly', 'criticalPathOnly', 'from', 'fromOperator', 'to', 'toOperator'])
+const hasValue = (v: unknown): boolean => v !== undefined && v !== null && v !== false && v !== '' && !(typeof v === 'object' && Object.keys(v).length === 0)
 
 /**
  * Where a traces panel's waterfall starts, from the span filters its dashboard saved (`options.spanFilters`): the equal
@@ -12,7 +16,8 @@ const texts = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).filter((x):
  * keeps the matching rows, and "critical path only" turns the critical path marking on. A value may be text or a list of
  * one text and holds the dashboard's variables (`write` writes them in, as Grafana's "supports variable interpolation"
  * says; none: the text as saved). The search is a words search, not Grafana's filter, so a condition that is not
- * "equals", a list of several values and a duration bound are listed as not applied. The option keys are not in Grafana's
+ * "equals", a list of several values, a value with a double quote, a tag with no value, a duration bound and a key
+ * this does not know are listed as not applied. The option keys are not in Grafana's
  * published docs (it names the fields, not the JSON keys), so they are as this reader guessed them.
  */
 export function waterfallStart(panel: Panel, write: (text: string) => string = (s) => s): WaterfallStart | undefined {
@@ -25,7 +30,8 @@ export function waterfallStart(panel: Panel, write: (text: string) => string = (
   const read = (field: string, v: unknown, operator: unknown): string | undefined => {
     const values = texts(v).map((x) => write(x).trim()).filter(Boolean)
     const op = typeof operator === 'string' ? operator : '='
-    if (values.length === 1 && op === '=') return values[0]
+    // a search word cannot hold a double quote
+    if (values.length === 1 && op === '=' && !values[0].includes('"')) return values[0]
     if (values.length > 0) notApplied.push(`${field} ${op} ${values.join(', ')}`)
     return undefined
   }
@@ -37,6 +43,10 @@ export function waterfallStart(panel: Panel, write: (text: string) => string = (
     o.tags.forEach((t, i) => {
       const k = t as Record<string, unknown>
       if (!k || typeof k.key !== 'string' || k.key === '') return
+      if (texts(k.value).length === 0) {
+        notApplied.push(`${k.key} ${typeof k.operator === 'string' ? k.operator : '='}`)
+        return
+      }
       const value = read(k.key, k.value, k.operator)
       if (!value) return
       if (i < 10) words.push(attributeFilter(k.key, value))
@@ -44,8 +54,9 @@ export function waterfallStart(panel: Panel, write: (text: string) => string = (
     })
   }
   for (const [bound, operator] of [['from', '>'], ['to', '<']] as const) {
-    for (const v of texts(o[bound])) notApplied.push(`duration ${typeof o[`${bound}Operator`] === 'string' ? o[`${bound}Operator`] : operator} ${write(v)}`)
+    for (const v of texts(o[bound]).map((x) => write(x).trim()).filter(Boolean)) notApplied.push(`duration ${typeof o[`${bound}Operator`] === 'string' ? o[`${bound}Operator`] : operator} ${v}`)
   }
+  notApplied.push(...Object.keys(o).filter((k) => !KEYS.has(k) && hasValue(o[k])))
   const start: WaterfallStart = {}
   if (words.length > 0) start.query = words.join(' ')
   if (o.matchesOnly === true) start.matchesOnly = true

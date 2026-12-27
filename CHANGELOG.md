@@ -48,7 +48,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
 - Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
 - Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
-- A traces panel names the saved span filters it does not apply (not "equals", several values, a duration bound).
+- A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
 - Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
 - Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
