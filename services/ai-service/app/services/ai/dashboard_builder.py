@@ -1761,7 +1761,7 @@ async def _alert_rules(client, cluster: str, deadline: float) -> List[str]:
 
 
 async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], filled: set, values, range_s: int,
-                     cluster: str, at: float, deadline: float, made: int) -> set:
+                     cluster: str, at: float, deadline: float, made: int, scrape: Optional[Dict[str, str]] = None) -> set:
     """Each query the code gave the 1m step that then answered nothing, read once more in the 5m step's window, as the
     check's other reads are and counted with the `made` ones: those that answer there, as (panel, refId). Their row keeps
     that answer and an empty one keeps the first; one that was not made leaves the query empty, as the 1m step the draft
@@ -1776,10 +1776,11 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
             if made + len(again) >= MAX_CHECKED_QUERIES:
                 query.message += f"; not read at the 5m step: past the {MAX_CHECKED_QUERIES} queries one check reads"
                 continue
-            expr = next((str(q.get("expr") or "") for q in map(plans._obj, plans._list(panels[query.panel].get("queries")))
-                         if str(q.get("refId") or "") == query.ref), "")
+            saved = next((q for q in map(plans._obj, plans._list(panels[query.panel].get("queries")))
+                          if str(q.get("refId") or "") == query.ref), {})
             try:
-                sent = plans.written(expr, values, query.span or range_s, title, SLOW_WINDOW_STEP)
+                sent = plans.written(str(saved.get("expr") or ""), values, query.span or range_s, title, SLOW_WINDOW_STEP,
+                                     (scrape or {}).get(str(saved.get("source") or ""), ""))
             except (plans.Unchecked, plans.Undeclared):
                 continue
             again.append((query, query.sent, query.message))
@@ -1987,7 +1988,11 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             pid for pid, mark in plans.changed_ids(was, doc).items() if mark in ("added", "changed")}
     backend = await _log_backend(service, reads_on, deadline) if _names_log_store(doc) else "loki"
     # feeds: the hidden queries a formula draws from are read too, within the check's own reads and time
-    rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times)
+    from app.services.ai import features
+
+    scrape = await features.scrape_intervals(getattr(service, "k8s_service", None), reads_on, deadline - time.monotonic(), checked)
+    rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times,
+                        scrape=scrape)
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
     _set_selections(rows, sources.selections, values, range_s)
@@ -2011,7 +2016,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     log_range = await _log_range(service, cluster, deadline) if logs else MAX_LOG_RANGE_SECONDS
     shortened = await _read_all(client, rows, reads_on, range_s, at, deadline, log_range)
     stepped = {(n["panel"], n["ref"]) for n in notes if n["code"] == "min_step"}
-    if slow := await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read)):
+    if slow := await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read), scrape):
         completion.slow = slow
         again, said_again = completion()
         if before is None or len(given or []) + len(again) <= MAX_OPERATIONS:

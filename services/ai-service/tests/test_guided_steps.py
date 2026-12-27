@@ -204,3 +204,9 @@ def test_the_pods_selected_are_the_workloads_own_and_not_one_whose_name_begins_l
     sel = _selection(case["workload"])
     assert all(re.fullmatch(sel, pod) for pod in case["matches"])
     assert not any(re.fullmatch(sel, pod) for pod in case["rejects"])
+
+
+@pytest.mark.parametrize("every, window", [("", "[5m]"), ("1m", "[5m]"), ("2m", "[8m0s]")])
+def test_a_steps_rate_window_holds_four_scrapes_of_a_store_that_says_how_often(every, window):
+    exprs = [q["expr"] for q in g.queries_of("errors", "rates", "shop", "web", every)]
+    assert all(window in expr for expr in exprs), exprs

@@ -19,6 +19,22 @@ def test_the_rate_window_is_the_screens(case):
     assert filling.go_duration(filling.rate_window(case["minStep"], case["intervalMs"])) == case["window"]
 
 
+# scrapeInterval.test.ts holds the screens' requests to the same file
+SCRAPED = json.loads((SCREENS / "scrapeRateWindow.cases.json").read_text())
+
+
+@pytest.mark.parametrize("case", SCRAPED, ids=[f"{c['every']}-{c['minStep']}" for c in SCRAPED])
+def test_the_rate_window_of_a_scraped_store_is_the_screens(case):
+    sent = plans.written("rate(x_total[$__rate_interval])", {}, 3600, min_step=case["minStep"], every=case["every"])
+    assert sent == f"rate(x_total[{case['window']}])"
+
+
+def test_a_query_takes_the_interval_of_the_store_it_names():
+    queries = [{"refId": "A", "expr": "rate(x_total[$__rate_interval])"}, {"refId": "B", "source": "slow", "expr": "rate(x_total[$__rate_interval])"}]
+    (row,) = plans.panels(doc({"a": {"kind": "timeseries", "queries": queries}}), {}, 3600, scrape={"slow": "2m"})
+    assert [q.sent for q in row.queries] == ["rate(x_total[1m0s])", "rate(x_total[8m0s])"]
+
+
 def panel(expr="rate(x_total[$__rate_interval])", kind="timeseries", **more):
     return {"kind": kind, "queries": [{"refId": "A", "expr": expr}], **more}
 

@@ -10,6 +10,8 @@ list_clusters all go through here. Features are cached a minute per cluster.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional
@@ -221,6 +223,20 @@ async def fetch_features(k8s_client, cluster: Optional[str]) -> Optional[Dict[st
     ttl = TTL_MISSING_STORE_SECONDS if _store_registrable(features, key) else TTL_SECONDS
     _cache[key] = (now + ttl, features)
     return features
+
+
+async def scrape_intervals(k8s_client, cluster: Optional[str], seconds: float, doc: Any) -> Dict[str, str]:
+    """How often the cluster's metrics stores are scraped, by source (features.prometheus.scrapeIntervals), for a document
+    that uses $__rate_interval; empty when none is set or the features were not read in time."""
+    if k8s_client is None or "__rate_interval" not in json.dumps(doc, default=str):
+        return {}
+    try:
+        found = await asyncio.wait_for(fetch_features(k8s_client, cluster), max(0.0, seconds))
+    except Exception:
+        return {}
+    prometheus = found.get("prometheus") if isinstance(found, dict) else None
+    every = prometheus.get("scrapeIntervals") if isinstance(prometheus, dict) else None
+    return {k: v for k, v in every.items() if isinstance(v, str)} if isinstance(every, dict) else {}
 
 
 def gated(name: str) -> bool:

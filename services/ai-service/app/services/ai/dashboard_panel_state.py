@@ -318,7 +318,8 @@ async def run_state(tool: module_ai_tools.ModuleTool, args: Any, *, authorizatio
     def times(panel: Dict[str, Any]) -> Tuple[int, int]:
         return pq.read_window(pq.so_far(dashboard_time.panel_range(panel, rng), now))
 
-    rows = {r.id: r for r in plans.panels(doc, values, span, check=set(ids), times=times)}
+    every = await pq.scrape_of(authorization, cluster, doc)
+    rows = {r.id: r for r in plans.panels(doc, values, span, check=set(ids), times=times, scrape=every)}
     # which queries are read: the Prometheus ones of the panels asked, in order, at most MAX_READS in all
     jobs: List[Tuple[str, plans.Query]] = []
     for pid in ids:
@@ -446,7 +447,8 @@ async def run_analysis(tool: module_ai_tools.ModuleTool, args: Any, *, authoriza
     rng, said = pq.window(args, doc, now)
     own = pq.so_far(dashboard_time.panel_range(known[panel], rng), now)
     end, span = pq.read_window(own)
-    row = next((r for r in plans.panels(doc, values, span, check={panel}) if r.id == panel), None)
+    every = await pq.scrape_of(authorization, cluster, doc)
+    row = next((r for r in plans.panels(doc, values, span, check={panel}, scrape=every) if r.id == panel), None)
     queries = [{"ref_id": q.ref, "expr": q.sent, "store": q.store, **plans.source_params(q.source)} for q in (row.queries if row else [])
                if q.check == "pending" and q.store == "prometheus" and q.sent.strip()]
     out: Dict[str, Any] = {"status": "ok", "dashboard": plans._words(plans._obj(doc.get("metadata")).get("title")), "panel": panel,

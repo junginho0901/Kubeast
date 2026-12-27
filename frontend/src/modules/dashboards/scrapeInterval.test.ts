@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
 import { obsSourcesOf } from '@/utils/obsSources'
+import scraped from './scrapeRateWindow.cases.json'
 
 // A metrics store that scrapes a counter once a minute: a rate() draws a point only where its window holds two samples.
 
@@ -83,6 +84,14 @@ describe('a store that scrapes once a minute', () => {
   it('counts a hidden query a formula reads', () => {
     const read = { kind: 'timeseries', queries: [{ refId: 'A', source: 'fast', expr: 'rate(x_total[$__rate_interval])' }, { refId: 'B', source: 'slow', expr: 'up', hide: true }, { refId: 'X', expr: '', ext: { datasource: '__expr__', type: 'math', expression: '$B*2' } }] } as unknown as Panel
     expect(drawn(read, ctx({ slow: '2m' }), 15).step).toBe(120)
+  })
+})
+
+// ai-service writes the same windows for the queries it reads (test_dashboard_fill.py)
+describe('the rate window the AI reads with', () => {
+  it.each(scraped)('is the screen\'s over an hour: every $every, min step $minStep', ({ every, minStep, window }) => {
+    const [, m, s] = /^(\d+)m(\d+)s$/.exec(window)!
+    expect(drawn(panel({ minStep }), ctx(every ? { '': every } : undefined), 15).window).toBe(Number(m) * 60 + Number(s))
   })
 })
 

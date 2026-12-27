@@ -17,10 +17,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_time
+from app.services.ai import features
 from app.services.ai import module_ai_tools
 from app.services.ai.masked_cut import clipped, masked_cut, numbered
+from app.services.k8s_client import K8sServiceClient
 
 TOOL = "dashboards_panel_query"
+FEATURES_SECONDS = 5.0  # for the stores' scrape intervals; without them the windows are those of no interval
 RANGE_PATH = "/api/v1/obs/prometheus/query_range"
 INSTANT_PATH = "/api/v1/obs/prometheus/query"
 MAX_SERIES = 12
@@ -255,6 +258,12 @@ def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+async def scrape_of(authorization: Optional[str], cluster: str, doc: Any) -> Dict[str, str]:
+    """features.scrape_intervals of the cluster, read as the person."""
+    k8s = K8sServiceClient(authorization=authorization, cluster_name=cluster)
+    return await features.scrape_intervals(k8s, cluster, FEATURES_SECONDS, doc)
+
+
 @numbered
 async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,
               now: float, numbers: Any = None, statuses: Optional[List[int]] = None,
@@ -273,7 +282,7 @@ async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Opt
         return json.dumps({"error": str(e)}, ensure_ascii=False), None
     headers = {"Authorization": authorization.strip()} if authorization and authorization.strip() else {}
     client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
-    value = await _answer(client, path, args, cluster, now, readable)
+    value = await _answer(client, path, args, cluster, now, readable, authorization)
     if statuses is not None:
         statuses.append(_CODES.get(value.get("status"), 200))
     masked, stats = redact.redact_object(value, redact.from_env(), numbers=numbers)
@@ -284,7 +293,7 @@ async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Opt
 
 
 async def _answer(client, path: str, args: Dict[str, Any], cluster: str, now: float,
-                  readable: Optional[Callable[[str], bool]] = None) -> Dict[str, Any]:
+                  readable: Optional[Callable[[str], bool]] = None, authorization: Optional[str] = None) -> Dict[str, Any]:
     try:
         response = await client.request("GET", path)
     except Exception as e:  # the gateway did not answer
@@ -319,7 +328,8 @@ async def _answer(client, path: str, args: Dict[str, Any], cluster: str, now: fl
     rng, said = window(args, doc, now)
     own = so_far(dashboard_time.panel_range(panels[panel], rng), now)
     end, span = read_window(own)
-    rows = plans.panels(doc, values, span, check={panel})
+    every = await scrape_of(authorization, cluster, doc)
+    rows = plans.panels(doc, values, span, check={panel}, scrape=every)
     row = next((r for r in rows if r.id == panel), None)
     out: Dict[str, Any] = {"status": "ok", "dashboard": plans._words(plans._obj(doc.get("metadata")).get("title")),
                            "panel": panel, "title": row.title if row else "", "kind": row.kind if row else "",

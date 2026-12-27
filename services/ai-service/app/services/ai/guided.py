@@ -13,6 +13,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.services.ai import dashboard_fill
 from app.services.ai import screen_assist as sa
 from app.services.prompt_fence import inside_arrows
 
@@ -103,15 +104,19 @@ _Q = {
 PLAYBOOKS: Dict[str, List[str]] = {p: list(steps) for p, steps in _Q.items()}
 
 
+RATE_WINDOW_NS = 5 * 60 * 1_000_000_000  # the [5m] the queries above are written with
+
+
 class Refused(Exception):
     def __init__(self, status: int, reason: str):
         super().__init__(reason)
         self.status, self.reason = status, reason
 
 
-def queries_of(playbook: str, step: str, namespace: str, workload: str) -> List[Dict[str, Any]]:
+def queries_of(playbook: str, step: str, namespace: str, workload: str, every: str = "") -> List[Dict[str, Any]]:
     """The step's queries with the namespace and the workload written in; Refused when the step is not one or a name is
-    not a Kubernetes name."""
+    not a Kubernetes name. `every`: how often the default metrics store is scraped, "" when it is not set; the 5 minute
+    rate window is made longer where it does not hold four scrapes."""
     rows = _Q.get(playbook, {}).get(step)
     if rows is None:
         raise Refused(422, "no such step")
@@ -121,8 +126,10 @@ def queries_of(playbook: str, step: str, namespace: str, workload: str) -> List[
     # workload whose name begins like another's ("api" and "api-gateway") is not mixed with it; the screen's podWorkload
     # (ai/guided/playbooks.ts) holds the same shapes
     sel = f"{workload}(-{SAFE}{{6,10}}-{SAFE}{{5}}|-[0-9]+|-{SAFE}{{5}})"
+    four = 4 * (dashboard_fill.parse_interval(every) or 0) if every else 0
+    window = f"[{dashboard_fill.go_duration(four)}]" if four > RATE_WINDOW_NS else "[5m]"
     return [{"ref_id": ref, "store": "prometheus", "hidden": False,
-             "expr": expr.replace("@NS@", namespace).replace("@SEL@", sel).replace("@WL@", workload)} for ref, _, expr in rows]
+             "expr": expr.replace("[5m]", window).replace("@NS@", namespace).replace("@SEL@", sel).replace("@WL@", workload)} for ref, _, expr in rows]
 
 
 def what_of(playbook: str, step: str) -> Dict[str, str]:

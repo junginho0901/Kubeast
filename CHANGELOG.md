@@ -6,6 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
+- AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no interval set they ask as before.
 - Explore runs a query the AI wrote once, where that is cheap and safe, and a card says what came back, what the query counts and what looks wrong with the answer. A query you typed while the answer was awaited is not written over. A time range longer than the one on screen that an answer sets waits for your press, and nothing back with a store warning is said as such.
 - Explore has "Write new" and "Refine this query": a new query no longer carries the one in the box, and a refinement shows what changed.
 - The panel editor's AI help shows the same card for the query it wrote, and has "Write new" and "Refine this query" for a panel of one query.

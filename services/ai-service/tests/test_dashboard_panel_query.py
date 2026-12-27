@@ -1,10 +1,15 @@
 """The dashboards module's version tools and its panel query tool (helm/kubeast/files/modules/dashboards.yaml): versions
 and one version are reads, a restore is a write the approval card is made for, and a panel query runs a panel's
 Prometheus queries through the gateway as the person and answers a summary of the series, for the chat's cluster only."""
+import copy
 import json
+
+import pytest
 from pathlib import Path
 
+from app import api_screen_assist
 from app.services import redact
+from app.services.ai import features
 from app.services.ai import dashboard_builder, dashboard_panel_query, dashboard_zero, masked_cut, module_ai_tools, screen_assist
 from tests.module_tools_on import modules_off, modules_on  # noqa: F401
 from tests.test_dashboard_builder import AUTH, DOC, ERRORS, _person
@@ -307,3 +312,28 @@ def test_a_cut_inside_a_command_list_leaves_the_list_out():
         assert masked_cut._before_open_list(whole) == whole, text
     words = "the args: none\nrun the command: now {"
     assert masked_cut._before_open_list(words) == words
+
+
+@pytest.mark.parametrize("every, window", [({}, "[1m0s]"), ({"": "2m"}, "[8m0s]")])
+async def test_a_panel_is_read_with_the_window_the_screen_draws_it_with(modules_on, gateway, monkeypatch, every, window):
+    async def found(_k8s, _cluster):
+        return {"prometheus": {"enabled": True, "scrapeIntervals": every}}
+    monkeypatch.setattr(features, "fetch_features", found)
+    analysed = []
+
+    async def ranges(_authorization):
+        async def fetch(query, *_args, **_kwargs):
+            analysed.append(query)
+            return 200, b"{}"
+        return fetch
+    monkeypatch.setattr(api_screen_assist, "fetch_range", ranges)
+    dashboard = copy.deepcopy(DASHBOARD)
+    dashboard["spec"]["panels"]["rate"]["queries"] = [{"refId": "A", "expr": "rate(up[$__rate_interval])"}]
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": dashboard})
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    for name, args in (("dashboards_panel_query", {"id": D1, "panel": "rate"}), ("dashboards_panel_state", {"id": D1, "panels": ["rate"]}),
+                       ("dashboards_analysis", {"id": D1, "panel": "rate"})):
+        gateway.seen.clear()
+        await _service(WRITER)._call_tool_server(name, args)
+        sent = analysed if name == "dashboards_analysis" else [r.url.params["query"] for r in gateway.seen if "query" in r.url.params]
+        assert sent and all(window in q for q in sent), (name, sent)

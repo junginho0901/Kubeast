@@ -57,6 +57,20 @@ def rate_window(min_step: str = "", interval_ms: int = 0) -> int:
     return max(interval_ms * 1_000_000 + d, 4 * d)
 
 
+def rate_min_step(min_step: str, every: str) -> str:
+    """The min step the screen works $__rate_interval out from on a store that says how often it is scraped
+    (storeScrape.ts rateMinStep): the longer of the two. With no interval, min_step as it was."""
+    if not every:
+        return min_step
+    written = "" if re.fullmatch(r"\$\{?__(rate_interval|interval)(_ms)?\}?", min_step or "") else min_step
+    if not written:
+        return every
+    step, scraped = parse_interval(written), parse_interval(every)
+    if step is None or scraped is None:
+        return min_step
+    return every if step < scraped else min_step
+
+
 def go_duration(ns: int) -> str:
     """A whole number of seconds as Go writes it (4m0s), as the screen writes $__rate_interval."""
     seconds = ns // _SECOND

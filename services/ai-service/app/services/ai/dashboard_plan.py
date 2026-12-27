@@ -340,11 +340,11 @@ _MATCHER_REF = re.compile(
     rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"', re.A)
 
 
-def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optional[str]:
+def _builtin(name: str, range_s: int, title: str, min_step: str = "", every: str = "") -> Optional[str]:
     if name == "__rate_interval":
         from app.services.ai import dashboard_fill  # it imports this module
 
-        window = dashboard_fill.rate_window(min_step)
+        window = dashboard_fill.rate_window(dashboard_fill.rate_min_step(min_step, every))
         return dashboard_fill.go_duration(window) if window else None
     if name in _BUILTINS_FIXED:
         return _BUILTINS_FIXED[name]
@@ -363,7 +363,7 @@ def _logsql_exact(m: "re.Match[str]") -> bool:
     return m.group("op") == "=" and m.string[max(0, m.start() - 1):m.start()] == ":"
 
 
-def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "") -> str:
+def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "", every: str = "") -> str:
     """expr as the check sends it: each variable given its value, a value of several or of all as a regular expression
     with its matcher made one (= to =~, != to !~), a query variable with no value as any value, and the built-in
     $__rate_interval, $__interval and $__range a value of the dashboard's time. Undeclared for a variable the dashboard
@@ -396,7 +396,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
     def other(m: "re.Match[str]") -> str:
         name = m.group("a") or m.group("b") or m.group("c")
         if name.startswith("__"):
-            text = _builtin(name, range_s, title, min_step)
+            text = _builtin(name, range_s, title, min_step, every)
             if text is None:
                 raise Unchecked(f"${name} is a built-in variable the check does not give a value")
             return text
@@ -724,11 +724,13 @@ def _panel_problem(pid: str, panel: Dict[str, Any], placed_ids: set) -> str:
 
 def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check: Optional[set] = None,
            backend: str = "loki", counters: bool = False, before: Any = None, feeds: bool = False,
-           times: Optional[Callable[[Dict[str, Any]], Tuple[Optional[int], int]]] = None) -> List[Panel]:
+           times: Optional[Callable[[Dict[str, Any]], Tuple[Optional[int], int]]] = None,
+           scrape: Optional[Dict[str, str]] = None) -> List[Panel]:
     """The panels of doc in their order with their queries written as the check sends them, each query "pending" (to
     read), already found ("error" for an undeclared variable, "unchecked") or, for a panel outside `check`, "kept".
     Hidden queries are left out, but with `feeds` those a shown formula reads are in. `times` answers (end, seconds) of a
-    panel's own range, the end None for now; without it every panel reads `range_s` up to now."""
+    panel's own range, the end None for now; without it every panel reads `range_s` up to now. `scrape`: how often each
+    metrics store is scraped, by source (features.scrape_intervals)."""
     title = _words(_obj(_obj(doc).get("metadata")).get("title"))
     placed_ids = placed(doc)
     kept = panels_of(before) if before is not None else {}
@@ -770,7 +772,8 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 query.check, query.message = "error", wrong
             else:
                 try:
-                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")))
+                    every = (scrape or {}).get(str(q.get("source") or ""), "") if query.store == "prometheus" else ""
+                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")), every)
                 except Undeclared as e:
                     query.check, query.message = "error", str(e)
                 except Unchecked as e:

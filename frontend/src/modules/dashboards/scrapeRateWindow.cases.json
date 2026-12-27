@@ -1,0 +1,12 @@
+[
+  {"every": "", "minStep": "", "window": "1m0s"},
+  {"every": "", "minStep": "1m", "window": "4m0s"},
+  {"every": "1m", "minStep": "", "window": "4m0s"},
+  {"every": "1m", "minStep": "15s", "window": "4m0s"},
+  {"every": "1m", "minStep": "5m", "window": "20m0s"},
+  {"every": "15s", "minStep": "", "window": "1m0s"},
+  {"every": "30s", "minStep": "1m", "window": "4m0s"},
+  {"every": "10m", "minStep": "", "window": "40m0s"},
+  {"every": "2m", "minStep": "$__interval", "window": "8m0s"},
+  {"every": "1m", "minStep": "$__rate_interval", "window": "4m0s"}
+]
