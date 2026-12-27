@@ -21,13 +21,13 @@ const maskedHeadBytes = 8000
 func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	cut := false
 	if len(s) > most {
-		s, cut = strings.ToValidUTF8(s[:most], ""), true
+		s, cut = readable(s[:most]), true
 	} else if strings.HasSuffix(s, "…") {
 		s, cut = strings.TrimSuffix(s, "…"), true
 	}
 	closing := ""
 	if cut {
-		head, found := atBreak(maskFirst(s))
+		head, found := atBreak(maskFirst(closedPart(s)))
 		if !found {
 			head = ""
 		}
@@ -41,18 +41,23 @@ func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	return masked
 }
 
+// closedPart is s up to what the cut left unfinished; all of s where nothing is.
+func closedPart(s string) string {
+	broken, _ := atBreak(s)
+	if kept := beforeOpenList(broken); len(kept) < len(broken) {
+		return kept
+	}
+	return s
+}
+
 // maskFirst is s, a text cut at its end, with the secrets that are whole before the cut masked: what is left out for the
 // cut takes the closing quote or `]` of a value with it. Personal data is left to the mask that follows.
 func maskFirst(s string) string {
-	from := max(0, len(s)-maskedQuoteBytes)
-	if from > 0 {
-		if i := strings.IndexByte(s[from:], '\n'); i >= 0 {
-			from += i + 1
-		}
-	}
+	// from the start of a line: read from its middle, a quote that closes there is taken for one that opens
+	from := strings.LastIndexByte(s[:max(0, len(s)-maskedQuoteBytes)], '\n') + 1
 	o := redactOpts
 	o.PII = false
-	masked, _ := redact.TextNumbered(strings.ToValidUTF8(s[from:], ""), o, nil)
+	masked, _ := redact.TextNumbered(readable(s[from:]), o, nil)
 	return s[:from] + masked
 }
 
@@ -178,7 +183,29 @@ func withoutEnd(masked, closing string) string {
 }
 
 // maskedQuoteBytes bounds the end of a last line that is masked for a quote the cut left open.
-const maskedQuoteBytes = 2 * openListBytes
+var maskedQuoteBytes = 2 * openListBytes // a var for the tests
+
+// readable is s, a text cut at its end, without the half of a character the cut left there, and with U+FFFD where it is
+// not UTF-8.
+func readable(s string) string {
+	for i := len(s) - 1; i >= 0 && i >= len(s)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(s[i]) {
+			if !utf8.FullRuneInString(s[i:]) {
+				s = s[:i]
+			}
+			break
+		}
+	}
+	return strings.ToValidUTF8(s, "\uFFFD")
+}
+
+// runeStart is the first place at or behind i where a character of s starts.
+func runeStart(s string, i int) int {
+	for i < len(s) && !utf8.RuneStart(s[i]) {
+		i++
+	}
+	return i
+}
 
 // maskOpenQuote is s, a text cut at its end, with the secrets of a quoted value the cut left open masked; the last mask
 // of an answer would not find them without the closing quote. Personal data is left to that mask.
@@ -187,13 +214,13 @@ func maskOpenQuote(s string) string {
 	if closing == "" {
 		return s
 	}
-	from := max(0, len(s)-maskedQuoteBytes)
+	from := runeStart(s, max(0, len(s)-maskedQuoteBytes))
 	if i := strings.LastIndexByte(s[from:], '\n'); i >= 0 {
 		from += i + 1
 	}
 	o := redactOpts
 	o.PII = false
-	masked, _ := redact.TextNumbered(strings.ToValidUTF8(s[from:], "")+closing, o, nil)
+	masked, _ := redact.TextNumbered(readable(s[from:])+closing, o, nil)
 	return s[:from] + withoutEnd(masked, closing)
 }
 
