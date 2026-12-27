@@ -76,6 +76,8 @@ func TestAClusterRefusingItsCredentialsIsNamedNotASignOut(t *testing.T) {
 		"/api/v1/cluster/overview": h.GetOverview,
 		"/api/v1/cluster-counts":   h.GetClusterCounts,
 		"/api/v1/namespaces":       h.GetNamespaces,
+		// the metrics APIs' failures are said inside a 200, but not a refused credential: the dashboard stops asking again
+		"/api/v1/cluster/metrics/top-resources": h.GetTopResources,
 	} {
 		req := httptest.NewRequest(http.MethodGet, target+"?cluster=c1", nil)
 		req = req.WithContext(auth.WithPayload(req.Context(), everything))

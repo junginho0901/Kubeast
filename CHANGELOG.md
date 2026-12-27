@@ -284,6 +284,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - On a narrow screen a long time range no longer makes the dashboard pages scroll sideways; the range button cuts its words.
 - The two warnings about a metrics store's registration (several clusters in one store, a Service with a cluster value or tenant) are in the screen's language, not always English.
 - Helm: the audit row of a rollback that failed names the revision it was sent from and the revision it made, instead of 0; a revision that is not known is left out.
+- Dashboard: a cluster that refuses the credential is asked for its top pods and nodes once a minute, not every few seconds, and that read answers 502 `cluster_credentials_refused` like the others.
 
 ### Security
 
