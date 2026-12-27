@@ -740,6 +740,10 @@ export interface PrometheusStatus {
   configured?: boolean
   // proxy, found by discovery: it did not answer the last search (absent = not said)
   unanswered?: boolean
+  // proxy: the API server refused the health read, so nothing says it answers (absent = it answered)
+  unverified?: boolean
+  // proxy, found by discovery: how many other Services also looked like a Prometheus (absent = none)
+  others?: number
   message?: string
   // source none: why, as a catalog key for message (not_found, discover_off)
   reason?: string
@@ -750,6 +754,9 @@ export interface PrometheusStatus {
 export interface PrometheusQueryResponse {
   available: boolean
   results: PrometheusQueryResult[]
+  // the store's words about an answer that holds part of the data, and the series left out past the server's limit
+  warnings?: string[]
+  more?: number
 }
 
 // GET /cluster/namespaces/{ns}/services/{name}/backend-usage — the Service drawer's three sums, added up on the server
@@ -1458,6 +1465,8 @@ export interface CostUnitPrices {
   ram_byte_hour_usd: number
   window: string
   source: 'opencost'
+  // absent = US dollars; the *_usd amounts are in this currency
+  currency?: string
 }
 
 // GET /api/v1/cluster/cost/status
@@ -1528,6 +1537,8 @@ export interface OptimizationResponse {
   store_refused?: boolean // the metrics store is not read for this person
   store_failed?: boolean // the metrics store could not be read: usage is metrics-server's, or none
   store_failed_reason?: string
+  // the store holds several clusters and this one has no cluster value, so the usage may be another's
+  store_mixes_clusters?: boolean
   generated_at: string
   rows: OptimizationRow[]
   totals: {

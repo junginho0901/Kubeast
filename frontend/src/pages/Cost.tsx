@@ -164,7 +164,7 @@ export default function Cost() {
     }
     if (notInstalled) {
       // not found where Kubeast looks, which is not "not installed": the chat gets what the screen says
-      return { source: 'base' as const, summary: 'Cost — OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost', data: { not_found: 'opencost', looked_for: { service_name_contains: 'opencost', port: 9003, namespaces: ['opencost', 'kubecost', 'monitoring', 'cost'] }, message: status.data?.message || undefined } }
+      return { source: 'base' as const, summary: 'Cost — OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost, then for one labelled app.kubernetes.io/name=opencost in any namespace', data: { not_found: 'opencost', looked_for: { service_name_contains: 'opencost', port: 9003, namespaces: ['opencost', 'kubecost', 'monitoring', 'cost'] }, message: status.data?.message || undefined } }
     }
     if (!cost.data) return cost.isError ? { source: 'base' as const, summary: classifyReadFailure(cost.error).refused ? `Cost — the cost table read was refused: ${classifyReadFailure(cost.error).reason}` : `Cost — could not read the cost table: ${classifyReadFailure(cost.error).reason}`, data: failureFields('', cost.error) } : null
     return {
@@ -249,7 +249,7 @@ export default function Cost() {
       ) : notInstalled ? (
         <Card data-testid="cost-not-installed">
           <p className="text-fg-neutral">
-            {tr('cost.notInstalled', "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.")}
+            {tr('cost.notInstalled', "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost, then for one labelled app.kubernetes.io/name=opencost in any namespace. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.")}
           </p>
           {status.data?.message && <p className="mt-2 text-xs text-fg-neutral-subtle">{status.data.message}</p>}
         </Card>
