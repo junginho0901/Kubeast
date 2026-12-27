@@ -49,6 +49,8 @@ export interface ClusterStoreUpdate {
   cluster_value?: string
   auth?: StoreAuthRequest
   is_default?: boolean
+  // the URL the form showed, sent with new credentials
+  url_seen?: string
 }
 
 const base = (id: string) => `/clusters/${encodeURIComponent(id)}/stores`

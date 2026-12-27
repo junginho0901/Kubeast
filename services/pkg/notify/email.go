@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"net/textproto"
@@ -89,12 +90,29 @@ func (c EmailConfig) server(v EmailValues) (EmailValues, error) {
 	return v, nil
 }
 
-// Message is the mail of a batch that has Items, dated now.
+// maxLine is the longest line of a mail before its CRLF (RFC 5321 4.5.3.1.6).
+const maxLine = 998
+
+// Message is the mail of a batch that has Items, dated now. A body with a line
+// over maxLine goes quoted-printable, which the reader's client undoes.
 func (e *Email) Message(b Batch, now time.Time) []byte {
+	body := mailBody(b)
+	encoding := "8bit"
+	if slices.ContainsFunc(bytes.Split(body, []byte("\r\n")), func(l []byte) bool { return len(l) > maxLine }) {
+		var q bytes.Buffer
+		w := quotedprintable.NewWriter(&q)
+		_, _ = w.Write(body) // a bytes.Buffer takes every write
+		_ = w.Close()
+		body, encoding = q.Bytes(), "quoted-printable"
+	}
 	var m bytes.Buffer
 	header := func(k, v string) { fmt.Fprintf(&m, "%s: %s\r\n", k, v) }
 	header("From", e.cfg.From)
-	header("To", strings.Join(e.cfg.To, ", "))
+	to := strings.Join(e.cfg.To, ", ")
+	if len("To: ")+len(to) > maxLine {
+		to = strings.Join(e.cfg.To, ",\r\n ")
+	}
+	header("To", to)
 	header("Subject", mime.QEncoding.Encode("utf-8", b.Title(0, len(b.Items))))
 	header("Date", now.UTC().Format(time.RFC1123Z))
 	if b.MessageID != "" {
@@ -102,8 +120,15 @@ func (e *Email) Message(b Batch, now time.Time) []byte {
 	}
 	header("MIME-Version", "1.0")
 	header("Content-Type", `text/plain; charset="utf-8"`)
-	header("Content-Transfer-Encoding", "8bit")
+	header("Content-Transfer-Encoding", encoding)
 	m.WriteString("\r\n")
+	m.Write(body)
+	return m.Bytes()
+}
+
+// mailBody is a line for each item and then each record as one line of JSON.
+func mailBody(b Batch) []byte {
+	var m bytes.Buffer
 	for _, it := range b.Items {
 		m.WriteString("- " + OneLine(it.Line) + "\r\n")
 	}

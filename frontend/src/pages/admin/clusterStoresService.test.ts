@@ -68,7 +68,7 @@ describe('what the screen sends', () => {
     const r = row({ auth: true, display_name: 'M', tenant: 't', cluster_value: 'c' })
     expect(updateBody(r, formOfStore(r))).toEqual({})
     expect(updateBody(r, { ...formOfStore(r), authType: 'none' })).toEqual({ auth: { type: 'none' } })
-    expect(updateBody(r, { ...formOfStore(r), authType: 'bearer', token: 'x' })).toEqual({ auth: { type: 'bearer', token: 'x' } })
+    expect(updateBody(r, { ...formOfStore(r), authType: 'bearer', token: 'x' })).toEqual({ auth: { type: 'bearer', token: 'x' }, url_seen: r.url ?? '' })
   })
   it('sends what changed, an empty string for a cleared field, and the default flag', () => {
     const r = row({ is_default: false, tenant: 't' })

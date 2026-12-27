@@ -93,6 +93,7 @@ export function useTraceStoreForm(cluster: ClusterMeta) {
   if (authType === 'none' && cluster.trace_store_auth) patch.trace_store_auth = { type: 'none' }
   if (authType === 'bearer') patch.trace_store_auth = { type: 'bearer', token: token.trim() }
   if (authType === 'basic') patch.trace_store_auth = { type: 'basic', username, password }
+  if (authType === 'bearer' || authType === 'basic') patch.trace_store_url_seen = cluster.trace_store_url ?? ''
 
   const authComplete = authType === 'bearer' ? token.trim() !== '' : authType === 'basic' ? username !== '' && password !== '' : true
   const problem = traceStoreProblem({ kind, url, service, authType, tenant, value })

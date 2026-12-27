@@ -109,16 +109,20 @@ export interface ClusterPatch {
   prometheus_url?: string
   prometheus_cluster_label?: string
   prometheus_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
+  // the URL the window showed, sent with new credentials: the server refuses them when it holds another
+  prometheus_url_seen?: string
   prometheus_tenant?: string
   prometheus_service?: string
   log_search_url?: string
   log_search_tenant?: string
   log_search_cluster_label?: string
   log_search_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
+  log_search_url_seen?: string
   log_search_service?: string
   trace_store_url?: string
   trace_store_service?: string
   trace_store_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
+  trace_store_url_seen?: string
   trace_store_tenant?: string
   trace_store_cluster_value?: string
   label_names?: ClusterLabelNamesPatch

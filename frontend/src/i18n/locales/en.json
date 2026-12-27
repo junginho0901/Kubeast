@@ -5150,6 +5150,9 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "addressChanged": "The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.",
+      "addressChangedKubeconfigSaved": "The new kubeconfig was saved, but the address changed meanwhile and the rest was not. Read the cluster again, then check the address before entering the credentials.",
+      "readAgain": "Read again",
       "notCompared": {
         "title": "Replace the kubeconfig without comparing the clusters?",
         "message": "Kubeast could not tell whether this kubeconfig points to the cluster registered as {{id}}.",

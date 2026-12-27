@@ -5530,6 +5530,9 @@
       "removed": "{{user}} 접근을 뺐습니다."
     },
     "edit": {
+      "addressChanged": "주소가 그 사이 바뀌어 아무것도 저장하지 않았습니다. 다시 읽고 창을 다시 열어 주소를 확인한 뒤 인증 정보를 넣으세요.",
+      "addressChangedKubeconfigSaved": "새 kubeconfig는 저장했지만, 주소가 그 사이 바뀌어 나머지는 저장하지 않았습니다. 다시 읽고 창을 다시 열어 주소를 확인한 뒤 인증 정보를 넣으세요.",
+      "readAgain": "다시 읽기",
       "notCompared": {
         "title": "클러스터를 비교하지 않고 kubeconfig를 바꿀까요?",
         "message": "이 kubeconfig가 {{id}}로 등록된 클러스터를 가리키는지 Kubeast가 확인하지 못했습니다.",

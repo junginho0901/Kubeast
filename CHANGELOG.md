@@ -227,6 +227,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
 - A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
+- A mail (audit email sink, alert email) with a line over 998 bytes, such as a long audit row, is sent quoted-printable, so no line passes the SMTP limit.
+- New store credentials are not saved for an address that changed meanwhile: a cluster window sends the address it showed (`prometheus_url_seen`, `log_search_url_seen`, `trace_store_url_seen`, a store's `url_seen`), and when the server holds another one it changes nothing and answers 409 (`store_address_changed`; a kubeconfig replaced by the same save stays saved, and the answer says so). A change without these fields is refused with a plain 409 only when the address changes while it is being saved.
+- For a CronJob cause with a name over 42 characters, the AI no longer counts another CronJob's indexed pod as its own when the name reads like a k9s "run now" Job.
+- The AI no longer counts a Deployment's pod as a pod of a DaemonSet of the same name.
+- The AI dashboard check reads a VictoriaLogs zero as a true zero when the query also has a `_time:` filter beside its level filter.
+- Cluster Hygiene finds kube-proxy in ipvs mode on k3s, from each Node's `k3s.io/node-args` annotation.
+- Resource Graph no longer freezes when one TLS Secret is named by many Ingresses: the layout is given the first 10 lines to each Secret, and all are drawn.
 - A workload drawer's usage sums and the AI's reading of names no longer take the pods of a sibling such as `web-v2`, `web-grpc` or `web-k8s` for a Deployment's `web`: a template hash is read as the ten characters Kubernetes makes it of.
 - A bulk delete, a drawer, a custom resource's view and a Helm release's page no longer read "cluster not found" as the object being gone.
 - A list whose own address answers 404 now says it could not be loaded, and a Fleet cell and a revision diff no longer read "cluster not found" as nothing there.
@@ -242,12 +249,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
 - Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
 - The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
+- The AI no longer counts the pod of a sibling named like `cart-oauth2` or `cart-redis7` as a pod of the Deployment `cart`: a pod template hash is read by the same rule as in the rest of Kubeast.
+- A save with a new kubeconfig that is refused for another field no longer replaces the kubeconfig first. When the refusal comes only from a change made meanwhile, the answer says the new kubeconfig was saved (`kubeconfig_replaced`). Every replacement of a kubeconfig now has its own row in the audit log.
 
 ### Security
 
 - AI and MCP tools under a grant limited to namespaces answer of those namespaces (and their Namespace objects). Other objects of no namespace are answered as "cannot be seen in this scope": the storage, GPU and resource graph tools keep only what belongs to the namespaces, and the timeline's changes keep the nodes their pods are on now. What is tied to one's own objects is still said, such as a pod's node, a claim's volume and class, or the ClusterRole bound to its ServiceAccount. With `TOOL_SERVER_KUBECTL_PROXY=false` the kubectl tools refuse such a grant.
 - Redirects of the metrics, log, trace, profile and alert stores: a request with authentication or a tenant for the store follows one only on the same host and port, or from http to https on the default ports (80 to 443), and never from https to http. This also holds for stores set in chart values. With such a setup, set the URL the store answers on; until then its screens say the redirect was not followed. Without authentication or a tenant nothing changes.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
+- The BuildKit image of the CI build Job is v0.35.2 (was v0.35.0), which [fixes security advisories in BuildKit](https://github.com/moby/buildkit/releases/tag/v0.35.2).
 
 ## [0.9.1] - 2026-12-27
 

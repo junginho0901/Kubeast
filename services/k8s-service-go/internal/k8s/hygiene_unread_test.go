@@ -80,3 +80,30 @@ func TestHygiene_UnreadCRDsAreSaid(t *testing.T) {
 		t.Errorf("%+v", f)
 	}
 }
+
+// k3s runs kube-proxy in its own process and writes the arguments it started with on the Node.
+func TestHygiene_KubeProxyIPVSByK3sNodeArgs(t *testing.T) {
+	for name, c := range map[string]struct {
+		args string
+		want int
+	}{
+		"ipvs":                {`["server","--kube-proxy-arg","proxy-mode=ipvs"]`, 1},
+		"with dashes":         {`["agent","--kube-proxy-arg","--proxy-mode=ipvs"]`, 1},
+		"split at both":       {`["server","--kube-proxy-arg","--proxy-mode","ipvs"]`, 1},
+		"the last one wins":   {`["server","--kube-proxy-arg","proxy-mode=ipvs","--kube-proxy-arg","proxy-mode=nftables"]`, 0},
+		"kube-proxy disabled": {`["server","--disable-kube-proxy","--kube-proxy-arg","proxy-mode=ipvs"]`, 0},
+		"another argument":    {`["server","--kubelet-arg","proxy-mode=ipvs"]`, 0},
+		"not a list":          {`x`, 0},
+	} {
+		node := corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "n1", Annotations: map[string]string{"k3s.io/node-args": c.args}}}
+		n := 0
+		for _, f := range EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0", Nodes: []corev1.Node{node}}, HygieneOptions{}).Findings {
+			if f.Check == "upgrade.kube-proxy.ipvs" && f.Kind == "Node" && f.Name == "n1" {
+				n++
+			}
+		}
+		if n != c.want {
+			t.Errorf("%s: %d findings, want %d", name, n, c.want)
+		}
+	}
+}

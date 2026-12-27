@@ -130,7 +130,10 @@ export function updateBody(before: ClusterStore, f: StoreFormValue): ClusterStor
   if (f.isDefault !== before.is_default) out.is_default = f.isDefault
   if (f.authType === 'none' && before.auth) out.auth = { type: 'none' }
   const auth = authOf(f)
-  if (auth) out.auth = auth
+  if (auth) {
+    out.auth = auth
+    out.url_seen = before.url ?? ''
+  }
   return out
 }
 
