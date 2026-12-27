@@ -65,6 +65,20 @@ func capAnswer(output []byte) string {
 	return maskOpenQuote(beforeOpenList(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
 }
 
+// placedAnswer is capAnswer of output, masking one past the cap holding a place for big answers. The place is given
+// back before the answer's last mask takes one, so no call holds two.
+func placedAnswer(ctx context.Context, output []byte) (string, error) {
+	if len(output) <= outputMaxBytes {
+		return string(output), nil
+	}
+	release, err := bigAnswerSlots.Take(ctx)
+	if err != nil {
+		return "", fmt.Errorf("tool-server is busy: this answer (%d bytes) waited for one of the %d places for big answers until the call ended, so it was not read; ask again", len(output), bigAnswerSlots.Cap())
+	}
+	defer release()
+	return capAnswer(output), nil
+}
+
 // endBuffer keeps the last max bytes written to it, holding at most about twice that.
 type endBuffer struct {
 	max int
@@ -169,7 +183,7 @@ func runKubectl(ctx context.Context, headers http.Header, args ...string) (strin
 		return "", kubectlFailed(errText)
 	}
 
-	return capAnswer(output), nil
+	return placedAnswer(ctx, output)
 }
 
 func runKubectlWithInput(ctx context.Context, headers http.Header, input string, args ...string) (string, error) {
@@ -186,7 +200,7 @@ func runKubectlWithInput(ctx context.Context, headers http.Header, input string,
 		}
 		return "", kubectlFailed(errText)
 	}
-	return capAnswer(output), nil
+	return placedAnswer(ctx, output)
 }
 
 // errNoPerson refuses a kubectl run whose context names no person while impersonationEnabled, proxy or direct, with a
