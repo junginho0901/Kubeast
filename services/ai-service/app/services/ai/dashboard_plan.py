@@ -1108,6 +1108,15 @@ def _read_names(text: Any) -> List[str]:
     return variables_named(_FIELD_REF.sub(r"${\1}", str(text or "")))
 
 
+def defined_links(doc: Any) -> Any:
+    """doc without the linked variables that hold neither a definition nor missing: a card's document holds bare links."""
+    if not isinstance(doc, dict):
+        return None
+    kept = [v for v in _list(spec_of(doc).get("variables"))
+            if _link_of(v) is None or _definition(v) or _obj(_obj(v).get("libraryVariable")).get("missing")]
+    return {**doc, "spec": {**spec_of(doc), "variables": kept}}
+
+
 def _same_variable(a: Any, b: Any) -> bool:
     """_equal of two variables, a link compared by its id alone: a read adds the library's name, version and uses."""
     return _equal(*({**_obj(v), "libraryVariable": _link_of(v)} if _link_of(v) is not None else v for v in (a, b)))

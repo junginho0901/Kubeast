@@ -120,8 +120,17 @@ export interface DashboardPlan {
   // the templates the cluster has every metric of and this dashboard's queries share names with (dashboard_builder.template_hints)
   templates: { id: string; title: string; shared: string[] }[]
   removed?: { id: string; title: string }[]
+  // the panels and variables that lose a value the AI was given only hidden, by name (dashboard_draft.hidden_change)
+  hidden_gone?: string[]
   // an import's plan: what the conversion did with each key of the Grafana document (the queries are not run)
   report?: PlanReport
+}
+
+// the most names a line of them shows; the rest are counted
+export const NAMES_SHOWN = 40
+export const namesLine = (t: (key: string, o: Record<string, unknown>) => string, names: readonly string[]): string => {
+  const shown = names.slice(0, NAMES_SHOWN).join(', ')
+  return names.length > NAMES_SHOWN ? t('aiChat.plan.hiddenGoneMore', { names: shown, count: names.length - NAMES_SHOWN, defaultValue: '{{names}} and {{count}} more' }) : shown
 }
 
 /** A length of time as a dashboard's time writes it: 30d, 6h, 15m or 45s (dashboard_builder.span_words). */
@@ -249,6 +258,7 @@ export function planOf(value: unknown): DashboardPlan | null {
       : [],
     more_panels: count(value.more_panels) || undefined,
     removed: Array.isArray(value.removed) ? value.removed.filter(isObject).map((p) => ({ id: text(p.id), title: text(p.title) })) : undefined,
+    hidden_gone: Array.isArray(value.hidden_gone) ? value.hidden_gone.filter((n): n is string => typeof n === 'string') : undefined,
     report: reportOf(value.report),
     filled: Array.isArray(value.filled) ? value.filled.map(filledOf).filter((f): f is PlanFilled => f !== null) : undefined,
     checklist: checklistOf(value.checklist),

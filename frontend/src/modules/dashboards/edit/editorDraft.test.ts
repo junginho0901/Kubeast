@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 
 const FULL = { id: 'u1', permissions_matrix: { c1: ['resource.dashboard.read', 'resource.dashboard.write', 'ai.tool.dashboards_create'] } }
-const ai = vi.hoisted(() => ({ state: 'on' as string, modules: ['dashboards'] as string[], me: null as unknown }))
+const ai = vi.hoisted(() => ({ state: 'on' as string, modules: ['dashboards'] as string[], me: null as unknown, confirm: vi.fn(async (..._a: unknown[]) => true) }))
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -19,7 +19,7 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => ai.state }))
 vi.mock('@/services/clusterRef', () => ({ getCurrentClusterID: () => 'c1' }))
 vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: ai.modules, known: true }) }))
-vi.mock('@/services/confirm', () => ({ useConfirm: () => vi.fn() }))
+vi.mock('@/services/confirm', () => ({ useConfirm: () => ai.confirm }))
 vi.mock('@/services/api', () => ({ api: { me: vi.fn() } }))
 vi.mock('../api', () => ({ dashboardsApi: { temporaryLimits: vi.fn() } }))
 vi.mock('./LayoutEditor', () => ({ default: () => null }))
@@ -48,6 +48,7 @@ beforeEach(() => {
   ai.state = 'on'
   ai.modules = ['dashboards']
   ai.me = FULL
+  ai.confirm.mockClear()
   vi.stubGlobal('window', { sessionStorage, addEventListener: () => undefined, removeEventListener: () => undefined })
 })
 afterEach(() => {
@@ -96,7 +97,7 @@ describe('the start buttons of a new dashboard with no panel', () => {
   })
 
   it('are not there once the new dashboard has a panel', () => {
-    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001', {})
     expect(byId(draw(), 'editor-start')).toBeUndefined()
   })
 })
@@ -118,21 +119,22 @@ describe('the AI box on a new dashboard', () => {
   })
 
   it('puts the draft in as one AI change, which one Undo takes out and the box comes back', () => {
-    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001', {})
     const tree = draw()
     expect(one(tree, Tabs)!.props.value).toBe('layout')
     expect(Object.keys(one(tree, LayoutEditor)!.props.panels as object)).toEqual(['a', 'b'])
     expect(byId(tree, 'editor-undo')!.props['data-by']).toBe('ai')
-    expect(one(tree, DraftBox)).toBeUndefined()
+    // the box stays, to change what is there
+    expect(one(tree, DraftBox)!.props.fix).toBe(true)
     expect(byId(tree, 'ai-draft-loaded')).toBeDefined()
     call(byId(tree, 'editor-undo')!, 'onClick')
     const back = draw()
-    expect(one(back, DraftBox)).toBeDefined()
+    expect(one(back, DraftBox)!.props.fix).toBe(false)
     expect(byId(back, 'ai-draft-loaded')).toBeUndefined()
   })
 
   it('says in the Save dialog where the document came from and fills the message once', () => {
-    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001', {})
     call(byId(draw(), 'editor-save')!, 'onClick')
     const tree = draw()
     expect(byId(tree, 'save-ai-draft')).toBeDefined()
@@ -140,7 +142,7 @@ describe('the AI box on a new dashboard', () => {
   })
 
   it('keeps the card id in the tab draft and a restored tab draft still names it in the Save dialog', () => {
-    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001', {})
     draw()
     const kept = [...store.entries()].filter(([k]) => k.startsWith('kubeast.dashboards.draft.'))
     expect(kept).toHaveLength(1)
@@ -158,5 +160,113 @@ describe('the AI box on a new dashboard', () => {
     store.set('kubeast.dashboards.draft.new', JSON.stringify({ v: 1, base: 0, doc: drafted.dashboard, visibility: 'private' }))
     call(byId(draw(), 'editor-save')!, 'onClick')
     expect(byId(draw(), 'save-ai-draft')).toBeUndefined()
+  })
+})
+
+describe('a change of a dashboard that has panels', () => {
+  const put = (tree: unknown, draft: DashboardEnvelope, card: object) => call(one(tree, DraftBox)!, 'onUse', draft, '00000000-e2e-draft-0002', card)
+  const fewer: DashboardEnvelope = { ...drafted, dashboard: { ...drafted.dashboard, spec: { ...drafted.dashboard.spec, panels: { a: drafted.dashboard.spec.panels.a }, layout: { items: [drafted.dashboard.spec.layout.items![0]] } } } }
+  const stored = () => fakeRender(() => DashboardEditor({ envelope: drafted }))
+  const may = (tree: unknown, card: object) => call(one(tree, DraftBox)!, 'mayUse', card) as Promise<boolean>
+
+  it('goes in as one AI change that one Undo takes out, and the Save dialog then names no card', () => {
+    const before = one(stored(), DraftBox)!.props.doc
+    put(stored(), fewer, { origin: before })
+    openLayout(stored())
+    let tree = stored()
+    expect(Object.keys(one(tree, LayoutEditor)!.props.panels as object)).toEqual(['a'])
+    call(byId(tree, 'editor-undo')!, 'onClick')
+    tree = stored()
+    expect(Object.keys(one(tree, LayoutEditor)!.props.panels as object)).toEqual(['a', 'b'])
+    expect(byId(tree, 'ai-draft-loaded')).toBeUndefined()
+    call(byId(tree, 'editor-save')!, 'onClick')
+    expect(byId(stored(), 'save-ai-draft')).toBeUndefined()
+  })
+
+  it('asks before writing over a change made since the request, and only then', async () => {
+    const since = one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    const card = { since, origin: since, envelope: fewer }
+    await expect(may(stored(), card)).resolves.toBe(true)
+    expect(ai.confirm).not.toHaveBeenCalled()
+    ai.confirm.mockResolvedValueOnce(false)
+    await expect(may(stored(), { ...card, since: { ...since, spec: { ...since.spec, panels: {} } } })).resolves.toBe(false)
+    expect(ai.confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('is not offered on a dashboard of another cluster', () => {
+    const other = { ...drafted, dashboard: { ...drafted.dashboard, metadata: { ...drafted.dashboard.metadata, scope: { cluster: 'c2' } } } }
+    expect(one(fakeRender(() => DashboardEditor({ envelope: other })), DraftBox)).toBeUndefined()
+  })
+})
+
+describe('what an editor keeps of the card a document came from', () => {
+  const put = (tree: unknown, id: string, draft: DashboardEnvelope, card: object = {}) => call(one(tree, DraftBox)!, 'onUse', draft, id, card)
+  const named = (title: string): DashboardEnvelope => ({ ...drafted, dashboard: { ...drafted.dashboard, metadata: { ...drafted.dashboard.metadata, title } } })
+  const lineAndMessage = () => {
+    call(byId(draw(), 'editor-save')!, 'onClick')
+    const tree = draw()
+    return [byId(tree, 'save-ai-draft') !== undefined, messageBox(tree).props.value]
+  }
+
+  it('brings the line back after a Redo', () => {
+    put(draw(), '00000000-e2e-draft-0001', drafted)
+    call(byId(draw(), 'editor-undo')!, 'onClick')
+    call(byId(draw(), 'editor-redo')!, 'onClick')
+    expect(lineAndMessage()[0]).toBe(true)
+  })
+
+  it('names the first card once the second is undone', () => {
+    put(draw(), 'aaaaaaaa-first', drafted)
+    put(draw(), 'bbbbbbbb-second', named('Nodes two'))
+    call(byId(draw(), 'editor-undo')!, 'onClick')
+    draw()
+    const kept = [...store.entries()].find(([k]) => k.startsWith('kubeast.dashboards.draft.'))!
+    expect(JSON.parse(kept[1]).ai).toBe('aaaaaaaa-first')
+  })
+
+  it('takes the title a change made, against the document it was asked of', () => {
+    const stored = () => fakeRender(() => DashboardEditor({ envelope: drafted }))
+    const before = one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    put(stored(), '00000000-e2e-draft-0003', named('Renamed'), { origin: before, since: before })
+    expect((one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']).metadata.title).toBe('Renamed')
+  })
+
+  it('offers no change of a locked dashboard', () => {
+    const locked = { ...drafted, dashboard: { ...drafted.dashboard, spec: { ...drafted.dashboard.spec, ext: { editable: false } } } }
+    expect(one(fakeRender(() => DashboardEditor({ envelope: locked })), DraftBox)).toBeUndefined()
+  })
+
+  it('asks before a draft made from no document writes over what was put into the new one, and not over a title alone', async () => {
+    const since = one(draw(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    const typed = { ...since, spec: { ...since.spec, variables: [{ name: 'env', kind: 'custom' as const, options: [] }] } }
+    const may = (doc: DashboardEnvelope['dashboard']) => {
+      fakeUnmount()
+      store.set('kubeast.dashboards.draft.new', JSON.stringify({ v: 1, base: 0, doc, visibility: 'private', owner: 'u1' }))
+      return call(one(draw(), DraftBox)!, 'mayUse', { since: doc, envelope: drafted }) as Promise<boolean>
+    }
+    await may({ ...since, metadata: { ...since.metadata, title: 'Mine' } })
+    expect(ai.confirm).not.toHaveBeenCalled()
+    await may(typed)
+    expect(ai.confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps naming the card after the person changes the document further', () => {
+    put(draw(), 'cccccccc-third', drafted)
+    openLayout(draw())
+    const layout = one(draw(), LayoutEditor)!
+    call(layout, 'onLayout', { items: [...drafted.dashboard.spec.layout.items!].reverse() })
+    expect(lineAndMessage()[0]).toBe(true)
+  })
+
+  it('asks before a draft made from no document takes the place of a stored one\'s', async () => {
+    // a stored dashboard holding nothing a new one does not
+    const blank = one(draw(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    fakeUnmount()
+    store.clear()
+    const empty = { ...drafted, dashboard: { ...blank, metadata: drafted.dashboard.metadata } }
+    const stored = () => fakeRender(() => DashboardEditor({ envelope: empty }))
+    const since = one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    await (call(one(stored(), DraftBox)!, 'mayUse', { since, envelope: drafted }) as Promise<boolean>)
+    expect(ai.confirm).toHaveBeenCalledTimes(1)
   })
 })

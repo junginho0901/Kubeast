@@ -35,11 +35,12 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals
+from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
@@ -1152,9 +1153,8 @@ def link_ok(url: Any) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
-def link_problems(doc: Any) -> List[Dict[str, Any]]:
-    """The problems of the links a new dashboard holds that the screens would not draw: the dashboard's, each panel's
-    fieldDefaults, its overrides' and its ext's."""
+def _links_of(doc: Any) -> List[tuple]:
+    """(place, its links) of the dashboard, of each panel's fieldDefaults, its overrides and its ext."""
     spec = doc.get("spec") if isinstance(doc, dict) else None
     if not isinstance(spec, dict):
         return []
@@ -1170,11 +1170,21 @@ def link_problems(doc: Any) -> List[Dict[str, Any]]:
         for i, over in enumerate(panel.get("overrides") or []):
             put = over.get("set") if isinstance(over, dict) else None
             places.append((f"{base}.overrides[{i}].set.links", put.get("links") if isinstance(put, dict) else None))
+    return places
+
+
+def link_problems(doc: Any, base: Any = None) -> List[Dict[str, Any]]:
+    """The problems of the links a new dashboard holds that the screens would not draw. A link base already holds in the
+    same place is not this change's."""
+    had = [(path, link.get("url")) for path, links in _links_of(base) for link in (links if isinstance(links, list) else [])
+           if isinstance(link, dict)]
     found: List[Dict[str, Any]] = []
-    for path, links in places:
+    for path, links in _links_of(doc):
         for i, link in enumerate(links if isinstance(links, list) else []):
             if isinstance(link, dict) and link.get("type") == "dashboards":
                 continue  # a link to the dashboards that carry tags has no address
+            if isinstance(link, dict) and (path, link.get("url")) in had:
+                continue
             if not link_ok(link.get("url") if isinstance(link, dict) else None):
                 found.append({"path": f"{path}[{i}].url", "message": LINK_PROBLEM})
     return found
@@ -1619,11 +1629,42 @@ def _completed(doc: Dict[str, Any], ops: List[Dict[str, Any]]) -> Dict[str, Any]
     return plans.apply_patch(doc, ops) if ops else doc
 
 
+# What a dashboard keeps of a panel linked to the library (the screen's asLinks); the rest is the library's.
+_LINKED_OWN = ("kind", "libraryPanel", "repeat", "show")
+
+
+def _linked_panels_changed(base: Any, document: Any) -> List[str]:
+    """The panels linked to the library before and after, whose content differs."""
+    old, new = plans.panels_of(base), plans.panels_of(document)
+    content = lambda panel: {k: v for k, v in panel.items() if k not in _LINKED_OWN}
+    return sorted(pid for pid, panel in new.items() if panel.get("libraryPanel") and (old.get(pid) or {}).get("libraryPanel")
+                  and not plans._equal(content(old[pid]), content(panel)))
+
+
+# threads of their own: large comparisons at once would else fill the pool the other turns mask their text on
+_HIDDEN_PIECES_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="dashboard-compare")
+
+
+def _same_dashboard(service, doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The document the turn holds, when a whole document sent in its place is of the same name and folder."""
+    held = getattr(service, "dashboard_base", None)
+    if not isinstance(held, dict):
+        return None
+    of = lambda d: ((d.get("metadata") or {}).get("name") or (d.get("metadata") or {}).get("title"), (d.get("metadata") or {}).get("folder") or "")
+    return held if of(held) == of(doc) else None
+
+
 def _from_base(service, tool, args: Any) -> tuple:
     """A dashboards_create that sends operations in place of a document: applied to the document this answer sent last,
     else to the one the turn holds (the draft's or the editor's: service.dashboard_base). (the held base, to check only
     what differs from it; the arguments with the whole document; the answer when there is nothing to check)."""
     base, sent = getattr(service, "dashboard_base", None), getattr(service, "dashboard_sent", None)
+    # the screen sent the document it shows: a whole document written again would lose what the model did not copy
+    from_screen = base is not None and getattr(service, "dashboard_base_from_screen", False) is True
+    if from_screen and tool.name == "dashboards_create" and isinstance(args, dict) and args.get("dashboard"):
+        return None, args, {"status": "invalid", "error": "operations_needed",
+                            "message": "Nothing was saved and the user got no card: a document is on the person's screen. Call "
+                                       "dashboards_create again with operations on it, only what the request changes, and no dashboard."}
     if (tool.name != "dashboards_create" or not isinstance(args, dict) or not isinstance(args.get("operations"), list)
             or (isinstance(args.get("dashboard"), dict) and args["dashboard"])):  # {} beside operations is no document
         return None, args, None
@@ -1637,10 +1678,15 @@ def _from_base(service, tool, args: Any) -> tuple:
         on = ("the document you were given" if sent is None else
               "the document as your last call left it: what that call changed is in it already, so leave it out")
         return None, args, {"status": "invalid", "error": e.code,
-                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to {on}, "
-                                       "or the whole document in dashboard."}
+                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to {on}"
+                                       f"{'' if from_screen else ', or the whole document in dashboard'}."}
     if edited.unchanged:
         return None, args, {"status": "unchanged", "message": "No card was made: the operations change nothing in the document. Tell the user so."}
+    if linked := _linked_panels_changed(base, edited.document):
+        return None, args, {"status": "invalid", "error": "library_panel",
+                            "message": f"Nothing was saved and the user got no card: {', '.join(linked[:5])} is linked to a library panel, "
+                                       "whose content this dashboard does not keep. Leave its content as it is and tell the user to "
+                                       "change it in the library or unlink it first."}
     return base, {**{k: v for k, v in args.items() if k != "operations"}, "dashboard": edited.document}, None
 
 
@@ -1814,6 +1860,26 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             return Card(named, _answer({"status": "invalid", "message": message, "error": str(e)}, numbers), None)
     if not isinstance(doc, dict):
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
+    # what the model was given of this document hid some of it: a text written again must still hold those pieces
+    changed_from = before if before is not None else base if base is not None else _same_dashboard(service, doc)
+    lost, hidden_gone = [], []
+    if changed_from is not None:
+        # a saved dashboard is compared with itself; a card changed again also says what the card before it said
+        told = getattr(service, "dashboard_told", None) if before is None else None
+        # off the loop: a large document takes seconds to mask. Both documents are this turn's own and are only read.
+        lost, hidden_gone = await asyncio.get_running_loop().run_in_executor(
+            _HIDDEN_PIECES_POOL, dashboard_draft.hidden_change, changed_from, doc, told or ())
+    if lost:
+        where = ("here in this editor" if before is None and getattr(service, "dashboard_base_from_screen", False) is True
+                 else "in the dashboard's editor" if before is not None
+                 else "in the dashboard's editor after approving the card")
+        places = ", ".join(lost[:5])
+        return Card(named, _answer({"status": "invalid", "error": "hidden_value",
+                                    "message": f"Nothing was saved and the user got no card: {places} holds a value you were not given, "
+                                               "and what you sent leaves it out. Leave that text as it is and tell the user to change "
+                                               f"it {where}.",
+                                    "problems": [{"path": path, "message": "holds a value you were not given"} for path in lost[:5]]},
+                                   numbers), None)
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
         # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
         service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
@@ -1877,7 +1943,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
     # person; the write still sends the link. A document without a link is left as it is and nothing is read.
-    ids, too_many = plans.links_to_read(doc, before)
+    # the links the document already held before this change: a base's only where it holds the definition or says missing
+    held = before if before is not None else plans.defined_links(base)
+    ids, too_many = plans.links_to_read(doc, held)
     found, unread = await _library_variables(client, ids, deadline) if ids else ({}, None)
     if unread is not None:
         return Card(named, json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}), None)
@@ -1887,7 +1955,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         visibility = (read.get("visibility") if isinstance(read, dict) else None) if before is not None else (
             (args or {}).get("visibility") or "private")
         owner = (read.get("owner_user_id") if isinstance(read, dict) else None) if before is not None else None
-        checked, link_refusals = plans.fill_links(doc, found, before=before, cluster=_cluster_of(doc) or "*",
+        checked, link_refusals = plans.fill_links(doc, found, before=held, cluster=_cluster_of(doc) or "*",
                                                   visibility=visibility or "", owner=owner or "")
     # The code completes the document before it is checked: the steps, units, places, shared reads and thresholds.
     words: Sequence[str] = ()
@@ -1932,7 +2000,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if refused is not None:
         return Card(named, module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0], None)
     if before is None and schema is not None:
-        schema = schema + link_problems(doc)
+        schema = schema + link_problems(doc, base)
     if link_refusals:
         schema = (schema or []) + link_refusals
     answered, checks = _kept(service, "_dashboard_builder_answered"), _kept(service, "_dashboard_builder_checks")
@@ -1985,6 +2053,10 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         from_templates.append({"code": "first_value_unset", "before": ", ".join("$" + n for n in open_at_first)})
     if from_templates or notes:
         plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
+    if hidden_gone:
+        # every one of them: the screen shows the first and counts the rest, and the next card says them all again
+        plan["hidden_gone"] = list(dict.fromkeys(entry["name"] for entry in hidden_gone))
+        plan["hidden_had"] = hidden_gone
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)
     if expanded and completed is None:

@@ -29,7 +29,7 @@ const events: string[] = []
 beforeEach(() => {
   fakeUnmount()
   h.start.mockReset(); h.navigate.mockReset(); h.use.mockReset()
-  h.state = { phase: 'idle', step: 'start', count: 0, queued: false, say: '', plan: null, card: null, usage: null, error: '', sessionId: null }
+  h.state = { phase: 'idle', step: 'start', count: 0, queued: false, say: '', plan: null, card: null, usage: null, error: '', sessionId: null, hiddenGone: [], hiddenRefused: [] }
   h.location.state = null
   h.sources = { metrics: { state: 'on' }, logs: { state: 'off' }, traces: { state: 'off' } }
   events.length = 0
@@ -233,5 +233,72 @@ describe('the draft folder', () => {
     expect(text).not.toMatch(/approveToolCall/)
     expect(text).not.toMatch(/Sparkles/)
     expect(text).not.toMatch(/openFloatingChatWith/)
+  })
+})
+
+describe('"Change with the AI" of a dashboard that has panels', () => {
+  const doc = { metadata: {}, spec: { panels: { a: {} } } } as never
+  const fixRender = () => fakeRender(() => DraftBox({ cluster: 'c1', scopeCluster: 'c1', names: null, onUse: vi.fn(), doc, fix: true }))
+  const box = (tree: unknown) => find(tree, 'ai-fix')[0]
+
+  it('is folded, with no examples, and sends the words with the editor document', () => {
+    let tree = fixRender()
+    expect(box(tree).props.open).toBe(false)
+    expect(find(tree, 'ai-draft')).toHaveLength(0)
+    expect(find(tree, 'ai-draft-examples')).toHaveLength(0)
+    ;(find(tree, 'ai-draft-text')[0].props.onChange as (e: unknown) => void)({ target: { value: 'drop the memory panel' } })
+    tree = fixRender()
+    ;(find(tree, 'ai-draft-run')[0].props.onClick as () => void)()
+    expect(h.start).toHaveBeenCalledWith('drop the memory panel', doc)
+  })
+
+  it('is opened by the view\'s button, which sends nothing', () => {
+    h.location.state = { ai: true }
+    fixRender()
+    expect(box(fixRender()).props.open).toBe(true)
+    expect(h.start).not.toHaveBeenCalled()
+    expect(h.navigate).toHaveBeenCalledWith('/dashboards/new', { replace: true, state: null })
+  })
+
+  it('says a document is too large', () => {
+    h.state = { ...h.state, tooBig: true }
+    expect(find(fixRender(), 'ai-draft-too-big')).toHaveLength(1)
+  })
+})
+
+describe('a change that touches a value the AI was given only hidden', () => {
+  const card = { id: 'k', envelope: { dashboard: {} }, plan: { panels: [], hidden_gone: ['Notes'] }, raw: { spec: { panels: { m: { title: 'Wiki panel' } } } } }
+
+  it('says which panels lose one above the put button', () => {
+    h.state = { ...h.state, phase: 'done', card, plan: card.plan, hiddenGone: ['Notes'] }
+    const tree = render()
+    expect(String(find(tree, 'ai-draft-hidden-gone')[0].props.children)).toContain('Notes')
+    expect(find(tree, 'ai-draft-use')).toHaveLength(1)
+  })
+
+  it('on a refusal says to change it in the editor, names the panel and offers no second send', () => {
+    h.state = { ...h.state, phase: 'done', request: 'change the link', hiddenRefused: ['panels/m/fieldDefaults/links/0/url', 'variables/note/label'] }
+    const tree = render()
+    const said = String(find(tree, 'ai-draft-hidden-refused')[0].props.children)
+    expect(said).toContain('dashboards.ai.draft.hiddenValue')
+    expect(said).toContain('m, note')
+    expect(find(tree, 'ai-draft-retry')).toHaveLength(0)
+  })
+
+  it('without a refusal the second send is offered as before', () => {
+    h.state = { ...h.state, phase: 'done', request: 'change the link' }
+    const tree = render()
+    expect(find(tree, 'ai-draft-retry')).toHaveLength(1)
+    expect(find(tree, 'ai-draft-hidden-refused')).toHaveLength(0)
+  })
+})
+
+describe('the line above the put button past forty names', () => {
+  it('counts the rest', () => {
+    const names = Array.from({ length: 41 }, (_, i) => `P${i}`)
+    h.state = { ...h.state, phase: 'done', card: { id: 'k', envelope: { dashboard: {} }, plan: null, raw: { spec: { panels: {} } } }, hiddenGone: names }
+    const said = String(find(render(), 'ai-draft-hidden-gone')[0].props.children)
+    expect(said).toContain('aiChat.plan.hiddenGoneMore')
+    expect(said).not.toContain('P40')
   })
 })

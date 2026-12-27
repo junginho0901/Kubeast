@@ -99,7 +99,7 @@ import PanelFrame from './PanelFrame'
 import { AlarmOnlyContext } from './alarmContext'
 import ShortcutHelp from './ShortcutHelp'
 import { useShortcuts } from './useShortcuts'
-import { draftOffered } from './ai/draft/draft'
+import { draftOffered, fixOffered } from './ai/draft/draft'
 import { useViewAssistAccess } from './ai/useViewAssist'
 import { AskNoteScope } from './ai/AskNote'
 import { clearPicked, hasPicked, writeView, type ViewWrite } from './ai/viewParams'
@@ -439,9 +439,10 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   }, [setParams])
 
   // a value the person picks is one step of the browser's history, so Back undoes it; what the page writes itself replaces
+  const movesOf = (name: string) => movedBy([...variables, ...(spec.layout.rows ?? []).flatMap((r) => r.variables ?? [])], name)
   const chooseVariable = (name: string, values: string[]) => {
     delete left.current[name]
-    for (const below of movedBy([...variables, ...(spec.layout.rows ?? []).flatMap((r) => r.variables ?? [])], name)) left.current[below] = selections[below] ?? []
+    for (const below of movesOf(name)) left.current[below] = selections[below] ?? []
     setParams((before) => {
       const next = new URLSearchParams(before)
       writeView(next, { variables: { [name]: values } })
@@ -1488,9 +1489,19 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
           <Suspense fallback={null}>
             <ViewActionsBar input={{
               cluster, dashboardId: d.metadata.id, time: range, apply: applyView,
+              timeZone: timezone, clusters: clusterRows.map((c) => ({ id: c.id, display_name: c.name })),
+              moves: movesOf, loading: !vars.data || vars.isPlaceholderData,
+              search: (name, word) => {
+                const found = resolvedVars.find((v) => v.name === name)
+                return found && searchOf(found)?.run(word, new AbortController().signal).then((read) => ({ names: read.values, truncated: read.truncated }))
+              },
               screen: { filters: adhocVariable ? givenOf(adhocVariable) : viewerFilters, base: menuBase, targets: viewTargets },
             }} />
           </Suspense>
+        )}
+        {/* the editor's "Change with the AI", for a dashboard that has panels; unsaved changes of the view go along */}
+        {mayWrite && !kiosk && !editing && !preview && !lockedOf(envelope.dashboard) && d.metadata.id && fixOffered({ ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount, dashboardCluster: d.metadata.scope.cluster || '*' }) && (
+          <LinkActionButton size="small" className="max-[640px]:hidden" to={`/dashboards/${encodeURIComponent(d.metadata.id)}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-fix-link">{t('dashboards.ai.draft.viewFixLink')}</LinkActionButton>
         )}
         {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} unread={marksUnread} cut={marksCut} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
         {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}

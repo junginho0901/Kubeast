@@ -9,6 +9,7 @@ import pytest
 from app.database import utcnow
 from app.services.ai import dashboard_base, dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_writes import masked_write_refusal
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway, reads  # noqa: F401
 from tests.test_dashboard_builder_zero import _levels
@@ -196,6 +197,15 @@ async def test_operations_with_no_document_to_change_are_answered_with_why(modul
     assert made.plan is None and answer["error"] == "no_document" and "in dashboard" in answer["message"]
 
 
+@pytest.mark.parametrize("value", ["<REDACTED:password>", "x <REDACTED:token>"])
+async def test_a_placeholder_written_back_is_answered_with_what_to_do_inside_a_longer_text(modules_on, gateway, value):
+    service = _person(ADMIN)
+    service.dashboard_base = _base()
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/title", "value": value}]})
+    assert "do not write that text again" in json.loads(made.answer)["message"]
+    assert "do not write that text again" in masked_write_refusal("dashboards_patch", {"title": value})
+
+
 async def test_a_turns_material_is_five_reads_where_the_names_fit_one_answer():
     calls = []
 
@@ -304,3 +314,51 @@ async def test_a_log_or_trace_name_over_80_characters_is_left_out():
     answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=["a" * 80, "b" * 81], levels=_levels())
     out = await _gather(_Stores(answers))
     assert "a" * 80 in out.text and "b" * 81 not in out.text
+
+
+async def test_a_change_of_the_screens_document_is_taken_as_operations_only(modules_on, gateway):
+    service = _person(ADMIN)
+    service.dashboard_base, service.dashboard_base_from_screen = _base(), True
+    whole = await _card(service, {"dashboard": _doc({"cpu": _panel("timeseries", "CPU", "up", unit="ops")})})
+    assert whole.plan is None and json.loads(whole.answer)["error"] == "operations_needed"
+    refused = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels", "value": {}}]})
+    assert "whole document" not in json.loads(refused.answer)["message"].split(". Send")[1]
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}]})
+    assert made.answer is None and set(made.args["dashboard"]["spec"]["panels"]) == {"cpu", "mem"}
+
+
+@pytest.mark.parametrize("operations, refused", [
+    ([{"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}], True),
+    ([{"op": "add", "path": "/spec/panels/cpu/description", "value": "x"}], True),
+    ([{"op": "add", "path": "/spec/panels/cpu/repeat", "value": {"variable": "namespace"}}], False),
+    ([{"op": "remove", "path": "/spec/panels/cpu/libraryPanel"},
+      {"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}], False),
+])
+async def test_the_content_of_a_linked_panel_is_not_changed_here(operations, refused):
+    base = _base()
+    base["spec"]["panels"]["cpu"]["libraryPanel"] = {"id": "l1", "version": 1}
+    _held, _args, answer = dashboard_builder._from_base(
+        SimpleNamespace(dashboard_base=base), SimpleNamespace(name="dashboards_create"), {"operations": operations})
+    assert (answer is not None and answer["error"] == "library_panel") is refused
+
+
+async def test_what_the_document_already_held_does_not_keep_a_change_from_its_card(modules_on, gateway):
+    base = _base()
+    base["spec"]["links"] = [{"title": "old", "url": "javascript:x"}]
+    base["spec"]["variables"] = [{"name": "gone", "kind": "query",
+                                  "libraryVariable": {"id": "11111111-1111-1111-1111-111111111111", "missing": True}}]
+    service = _person(ADMIN)
+    service.dashboard_base = base
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}]})
+    assert made.answer is None, made.answer
+    service = _person(ADMIN)
+    service.dashboard_base = _base()
+    added = await _card(service, {"operations": [{"op": "add", "path": "/spec/links", "value": [{"title": "n", "url": "javascript:x"}]}]})
+    assert "spec.links[0].url" in added.answer
+
+
+def test_a_bare_link_of_a_cards_document_is_not_a_link_it_already_has():
+    linked = {"name": "n", "kind": "query", "libraryVariable": {"id": "11111111-1111-1111-1111-111111111111"}}
+    doc = {"spec": {"variables": [linked]}}
+    ids, problem = dashboard_builder.plans.links_to_read(doc, dashboard_builder.plans.defined_links(doc))
+    assert ids == [linked["libraryVariable"]["id"]] and problem is None

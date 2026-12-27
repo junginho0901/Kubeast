@@ -137,6 +137,7 @@ async def dashboard_draft(
         document = body.base.document if body.base is not None else None
         visibility = None
         note = ""
+        held = None
         try:
             db = await conversation()
             if document is None:
@@ -144,6 +145,9 @@ async def dashboard_draft(
             elif body.base.origin == "card":  # who sees it, only when the sent document is the waiting card's own
                 held, seen = await draft.waiting_card(db, session_id, payload.user_id, cluster)
                 visibility = seen if held == document else None
+            # the waiting card is what changes: what its plan said it drops is said again on the next card
+            if body.base is None or (body.base.origin == "card" and held == document):
+                service.dashboard_told = await draft.told_of_waiting_card(db, session_id, payload.user_id, cluster)
             if draft.made_no_draft(await db.get_messages(session_id)):
                 note = draft.NO_DRAFT_BEFORE
         except Exception as e:  # the conversation could not be read: the turn goes on without what it holds
@@ -159,16 +163,17 @@ async def dashboard_draft(
             )
         if document is not None:
             service.dashboard_base, service.dashboard_visibility = document, visibility
-        block = "\n\n".join(part for part in (
-            note, material.text if material is not None else "", draft.base_block(document) if document is not None else "") if part)
+            service.dashboard_base_from_screen = body.base is not None
+        parts = [part for part in (note, material.text if material is not None else "") if part]
         def tool_filter(tools):
-            return draft.with_fields(draft.tool_filter(tools))
+            return draft.with_fields(draft.tool_filter(tools), from_screen=body.base is not None)
 
         def context(numbers):
-            return redact_text(block, None, numbers)[0]
+            said = [redact_text(part, None, numbers)[0] for part in parts]
+            return "\n\n".join(said + ([draft.base_block(document, numbers)] if document is not None else []))
 
         async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter, system_prompt_override=draft.SYSTEM,
-                                                        **({"extra_context_block": context} if block else {}), **stream_args):
+                                                        **({"extra_context_block": context} if parts or document is not None else {}), **stream_args):
             yield event
 
     return StreamingResponse(
