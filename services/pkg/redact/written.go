@@ -73,14 +73,33 @@ func hasAnyPrefix(s string, prefixes ...string) bool {
 	return false
 }
 
-func isWrittenValue(key, value string) bool {
+var (
+	// A reference that is closed stands for a value kept elsewhere: ${NAME}, $(NAME), {{ template }}.
+	reference = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}\}|\$\([A-Za-z_][A-Za-z0-9_.\-]{0,64}\)|\{\{[^{}\n]{0,128}\}\}`)
+	// A note or a placeholder that opens with a bracket: (the, [optional], [REDACTED
+	bracketed = regexp.MustCompile(`^[(\[][A-Za-z]*[)\]]?$`)
+)
+
+// Flags whose names end in "pass" and hold a password; the rules for such a key would read a result.
+var passFlags = []string{"pass", "passphrase", "requirepass", "masterauth"}
+
+// isWrittenValue reports whether what stands where a value would is one. In quotes a first character says nothing about it.
+func isWrittenValue(key, value string, quoted bool) bool {
 	v := strings.Trim(value, "*_`~\"'.,;:!()")
-	if v == "" || strings.HasPrefix(value, "(") || hasAnyPrefix(v, "<", "[", "http://", "https://", "/", "./", "~/") || !isASCII(v) ||
-		strings.Contains(value, "${") || strings.Contains(value, "$(") || strings.Contains(value, "{{") {
+	if v == "" || !isASCII(v) || reference.MatchString(value) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
+		return false
+	}
+	if !quoted && (bracketed.MatchString(value) || hasAnyPrefix(v, "http://", "https://", "/", "./", "~/")) {
+		return false
+	}
+	if hasAnyPrefix(v, "http://", "https://") || (strings.HasPrefix(v, "/") && strings.Contains(v[1:], "/")) {
 		return false
 	}
 	l := strings.ToLower(v)
-	return !states[l] && !inlineNotAValue[l] && !inlineValueStays(key, v)
+	if states[l] || inlineNotAValue[l] {
+		return false
+	}
+	return endsWithAny(strings.ToLower(key), passFlags) || !inlineValueStays(key, v)
 }
 
 // endsThere reports whether a value ends its line, cell or sentence. Korean written right against a short one, or against
@@ -102,8 +121,8 @@ func onlyLetters(s string) bool {
 }
 
 var (
-	wordsOnly    = regexp.MustCompile(`^(?:(?:[A-Z]?[a-z]+)+|[A-Z]+)$`)
-	variableName = regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:[_\-][A-Z0-9]+)+$`)
+	wordsOnly    = regexp.MustCompile(`^(?:[A-Z]?[a-z]+(?:[A-Z][a-z]+)*|[A-Z]+)$`)
+	variableName = regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$`)
 	countShaped  = regexp.MustCompile(`^[0-9][0-9,.]*[KMkm]?$`)
 	fileName     = regexp.MustCompile(`^[a-z0-9_.\-]+\.(?:crt|cert|key|pem|json|yaml|yml|conf|txt|env)$`)
 	// A Kubernetes object's name: lower-case parts, one of them a word no hexadecimal id spells (spellsNoHex).
@@ -128,17 +147,23 @@ func namesOrStates(key, value string) bool {
 		return true
 	}
 	k := strings.ToLower(key)
-	if endsWithAny(k, []string{"password", "passwords", "passwd", "pwd"}) {
+	if endsWithAny(k, []string{"password", "passwords", "passwd", "pwd"}) || endsWithAny(k, passFlags) {
 		return false
 	}
 	if strings.Contains(k, "token") && countShaped.MatchString(v) {
 		return true
 	}
-	return wordsOnly.MatchString(v) || fileName.MatchString(v) || (objectName.MatchString(v) && spellsNoHex(v))
+	return wordsOnly.MatchString(v) || fileName.MatchString(baseName(v)) || (objectName.MatchString(v) && spellsNoHex(v))
 }
 
-// trimmedValue is a bare value without the sentence punctuation and decoration behind it.
-func trimmedValue(v string) string { return strings.TrimRight(v, "*_`~.,;:)]}") }
+// trimmedValue is a bare value without the sentence punctuation and decoration behind it. A reference keeps what closes it.
+func trimmedValue(v string) string {
+	end := len(strings.TrimRight(v, "*_`~.,;:)]}"))
+	for _, r := range reference.FindAllStringIndex(v, -1) {
+		end = max(end, r[1])
+	}
+	return v[:end]
+}
 
 func endsWithAny(s string, ends []string) bool {
 	for _, e := range ends {
@@ -255,7 +280,7 @@ func maskLabels(s string, st *Stats) string {
 				end = start + len(value)
 			}
 		}
-		if !isWrittenValue(key, value) || (!bare && strings.ContainsAny(value, " \t")) || !endsThere(s[after:], value) ||
+		if !isWrittenValue(key, value, !bare) || (!bare && strings.ContainsAny(value, " \t")) || !endsThere(s[after:], value) ||
 			namesOrStates(key, value) {
 			continue
 		}
@@ -327,7 +352,7 @@ func maskTables(s string, st *Stats) string {
 				continue
 			}
 			value := strings.Trim(cells[j], " \t\r*`~\"'")
-			if value == "" || strings.ContainsAny(value, " \t") || cellName(value) != "" || !isWrittenValue(key, value) || namesOrStates(key, value) {
+			if value == "" || strings.ContainsAny(value, " \t") || cellName(value) != "" || !isWrittenValue(key, value, false) || namesOrStates(key, value) {
 				continue
 			}
 			cells[j] = strings.Replace(cells[j], value, "<REDACTED:"+key+">", 1)
@@ -359,7 +384,7 @@ func maskNextLine(s string, st *Stats) string {
 		}
 		m := valueAlone.FindStringSubmatch(lines[i])
 		if m == nil || len(m[1]) <= len(head[1]) || strings.IndexByte("-#*&!|>[{<", m[2][0]) >= 0 ||
-			strings.HasSuffix(m[2], ":") || !isWrittenValue(head[2], m[2]) || namesOrStates(head[2], m[2]) {
+			strings.HasSuffix(m[2], ":") || !isWrittenValue(head[2], m[2], false) || namesOrStates(head[2], m[2]) {
 			continue
 		}
 		lines[i] = m[1] + "<REDACTED:" + head[2] + ">" + m[3]
@@ -370,8 +395,14 @@ func maskNextLine(s string, st *Stats) string {
 
 // --- command lines ---
 
-var spacedFlag = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_.\-])(--[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key))` +
+var spacedFlag = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_.\-])(--(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)` +
+	`|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))` +
 	`((?:[ \t]|\\\r?\n){1,16})(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*))`)
+
+// turnsOff reports a flag that turns something off: --no-password takes no value.
+func turnsOff(name string) bool {
+	return hasAnyPrefix(strings.ToLower(name), "no-", "skip-", "disable-", "allow-empty-")
+}
 
 // maskFlags masks --password x. In a help text or a sentence a word follows too, so a word of letters alone stays.
 func maskFlags(s string, st *Stats) string {
@@ -380,13 +411,14 @@ func maskFlags(s string, st *Stats) string {
 		key := strings.TrimLeft(m[sub[4]:sub[5]], "-")
 		var start int
 		var value string
-		if sub[8] >= 0 {
+		quoted := sub[8] >= 0
+		if quoted {
 			start, value = sub[10], m[sub[10]:sub[11]]
 		} else {
 			start, value = sub[12], trimmedValue(m[sub[12]:sub[13]])
 		}
-		if value == "" || plainWord.MatchString(value) || strings.HasPrefix(value, "$") || !isWrittenValue(key, value) ||
-			fileAfterAKey("", value) || strings.HasPrefix(value, "id=") {
+		if turnsOff(key) || value == "" || plainWord.MatchString(value) || inlineReference.MatchString(value) ||
+			!isWrittenValue(key, value, quoted) || namesOrStates(key, value) || fileAfterAKey("", value) || strings.HasPrefix(value, "id=") {
 			return m
 		}
 		st.add("key_name", 1)
@@ -463,13 +495,23 @@ func commandEnd(s string, at int) int {
 }
 
 // password reports whether what a program's flag holds is a password, not the text that closes around the flag or a
-// variable.
-func password(value string) bool {
-	switch strings.ToLower(value) {
-	case "", "password", "passwd", "pass", "pwd", "secret", "token": // an example writes the word itself: curl -u user:password
+// reference. In quotes it may begin with any character a closing quote is not read as.
+func password(value string, quoted bool) bool {
+	if value == "" || strings.IndexByte(" \t,;:)]}", value[0]) >= 0 || strings.HasPrefix(value, "//") ||
+		inlineReference.MatchString(value) || reference.MatchString(value) {
 		return false
 	}
-	return !hasAnyPrefix(value, "<", "$", "{", "*", "%", " ", ",", ";", ":", ")", "]", "}", "`", ".", "//")
+	if strings.HasPrefix(value, "<") && strings.Contains(value, ">") {
+		return false
+	}
+	if !quoted && hasAnyPrefix(value, "<", "$", "{", "*", "%", "`", ".") {
+		return false
+	}
+	switch strings.ToLower(value) {
+	case "password", "passwd", "pass", "pwd", "secret", "token": // an example writes the word itself: curl -u user:password
+		return false
+	}
+	return true
 }
 
 // maskFlagValues masks the password group of one program's flag. A match holds it in one of two groups: quoted is the
@@ -486,8 +528,13 @@ func maskFlagValues(re *regexp.Regexp, line, family string, quoted, bare int, st
 		value := line[start:end]
 		if g == bare {
 			value = strings.TrimRight(value, ",;)")
+		} else if strings.IndexByte(".<`", value[0]) >= 0 {
+			// the quote closed a sentence or a string
+			if quote := line[m[2*g-2]:m[2*g-1]]; strings.Contains(value, " ") || !strings.HasPrefix(line[end:], quote[len(quote)-1:]) {
+				continue
+			}
 		}
-		if !password(value) || (family == "mysql" && portsShaped.MatchString(value)) {
+		if !password(value, g == quoted) || (family == "mysql" && portsShaped.MatchString(value)) {
 			continue
 		}
 		out.WriteString(line[written:start])
@@ -541,6 +588,10 @@ func maskPrograms(s string, st *Stats) string {
 		start := max(strings.LastIndexByte(s[:m[0]], '\n')+1, end, 0)
 		end = commandEnd(s, m[1])
 		line := s[start:end]
+		// every one of these flags stands behind a blank: a line without one has nothing to read
+		if !slices.ContainsFunc([]string{" -", "\t-", "\n-"}, func(mark string) bool { return flagFollows(line, mark) }) {
+			continue
+		}
 		var masked strings.Builder
 		at := 0
 		for _, sep := range commandSeparators.FindAllStringSubmatchIndex(line, -1) {
@@ -620,7 +671,9 @@ var (
 )
 
 func isHeaderValue(value string) bool {
-	return !hasAnyPrefix(value, "<", "$", "{", "*", "%", "...") && !states[strings.ToLower(value)]
+	l := strings.ToLower(value)
+	return !hasAnyPrefix(value, "<", "$", "{", "*", "%", "...") && !states[l] && !inlineNotAValue[l] && l != "fetch" &&
+		!variableName.MatchString(value)
 }
 
 // maskSentHeaders masks a header a command sends whose name says it holds a credential.
@@ -667,6 +720,10 @@ func maskCookies(value string, st *Stats) string {
 		}
 		held := value[m[4]:m[5]]
 		if cookieAttributes[strings.ToLower(value[m[2]:m[3]])] || utf8.RuneCountInString(held) < 6 || hasAnyPrefix(held, "$", "{", "*", "%", "...") {
+			continue
+		}
+		// letters or digits alone say a state, a name or a number: session=expired, name=INGRESSCOOKIE
+		if onlyLetters(held) || strings.Trim(held, "0123456789") == "" {
 			continue
 		}
 		out.WriteString(value[written:m[4]])

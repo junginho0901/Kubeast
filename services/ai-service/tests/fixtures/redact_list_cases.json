@@ -44,6 +44,51 @@
    "name": "curl in a list",
    "input": "[\"curl\", \"-u\", \"admin:xxxxxxxx\", \"http://x\"]",
    "want": "[\"curl\", \"-u\", \"admin:<REDACTED:password>\", \"http://x\"]"
+  },
+  {
+   "name": "block args before command",
+   "input": "containers:\n- args:\n  - -uroot\n  - -pQz7demo-pw\n  command:\n  - mysql",
+   "want": "containers:\n- args:\n  - -uroot\n  - -p<REDACTED:password>\n  command:\n  - mysql"
+  },
+  {
+   "name": "JSON args before command",
+   "input": "{\"args\":[\"-a\",\"Qz7demo-pw\",\"ping\"],\"command\":[\"redis-cli\"]}",
+   "want": "{\"args\":[\"-a\",\"<REDACTED:password>\",\"ping\"],\"command\":[\"redis-cli\"]}"
+  },
+  {
+   "name": "flow args before command",
+   "input": "args: [\"-pQz7demo-pw\"]\ncommand: [\"mysql\"]",
+   "want": "args: [\"-p<REDACTED:password>\"]\ncommand: [\"mysql\"]"
+  },
+  {
+   "name": "block args before a flow command",
+   "input": "args:\n- -pQz7demo-pw\ncommand: [\"mysql\"]",
+   "want": "args:\n- -p<REDACTED:password>\ncommand: [\"mysql\"]"
+  },
+  {
+   "name": "unquoted flow list",
+   "input": "[app, --password, Qz7demo-pw]",
+   "want": "[app, --password, <REDACTED:password>]"
+  },
+  {
+   "name": "passphrase in a list",
+   "input": "[\"gpg\", \"--passphrase\", \"Qz7demo-pw\"]",
+   "want": "[\"gpg\", \"--passphrase\", \"<REDACTED:passphrase>\"]"
+  },
+  {
+   "name": "curl joined flags in a list",
+   "input": "[\"curl\", \"-su\", \"a:xxxxxxxx\"]",
+   "want": "[\"curl\", \"-su\", \"a:<REDACTED:password>\"]"
+  },
+  {
+   "name": "sshpass glued in a list",
+   "input": "[\"sshpass\", \"-pQz7demo-pw\", \"ssh\", \"h\"]",
+   "want": "[\"sshpass\", \"-p<REDACTED:password>\", \"ssh\", \"h\"]"
+  },
+  {
+   "name": "sshpass behind its own flags",
+   "input": "[\"sshpass\", \"-v\", \"-p\", \"Qz7demo-pw\", \"ssh\", \"h\"]",
+   "want": "[\"sshpass\", \"-v\", \"-p\", \"<REDACTED:password>\", \"ssh\", \"h\"]"
   }
  ],
  "kept": [
@@ -57,7 +102,19 @@
   "command: [\"mysql\", \"-p\", \"db\"]",
   "args: [\"-p\", \"8080\"]",
   "command: [\"ls\"]\nargs: [\"-p3306\"]",
-  "[\"--secret\", \"my-tls\"]"
+  "[\"--secret\", \"my-tls\"]",
+  "[\"sshpass\",\"-e\",\"ssh\",\"-p\",\"2222\",\"a@b\"]",
+  "[\"app\",\"--no-password\",\"db\"]",
+  "[\"app\",\"--allow-empty-password\",\"db1\"]",
+  "[\"app\",\"--token\",\"kube-system\"]",
+  "[\"etcd\",\"--initial-cluster-token\",\"etcd-cluster-1\"]",
+  "[\"app\",\"--auth-token\",\"jwt\"]",
+  "[\"app\",\"--api-key\",\"API_KEY\"]",
+  "[\"app\",\"--private-key\",\"certs/tls.key\"]",
+  "command: [\"mysql\"]\n---\nargs: [\"-p3x9\"]",
+  "command:\n- mysql\n---\nargs:\n- -p3x9",
+  "see [the --password, flag] below",
+  "10.0.0.1 - - [27/Dec/2026] \"GET / HTTP/1.1\" 200 1 \"-\" \"curl/8\""
  ],
  "objects": [
   {
@@ -176,6 +233,59 @@
      "run",
      "-p",
      "8080:80"
+    ]
+   }
+  },
+  {
+   "name": "sshpass leaves the command's port",
+   "input": {
+    "command": [
+     "sshpass",
+     "-e",
+     "ssh",
+     "-p",
+     "2222",
+     "a@b"
+    ]
+   },
+   "want": {
+    "command": [
+     "sshpass",
+     "-e",
+     "ssh",
+     "-p",
+     "2222",
+     "a@b"
+    ]
+   }
+  },
+  {
+   "name": "a flag that takes no value",
+   "input": {
+    "args": [
+     "--no-password",
+     "db1"
+    ]
+   },
+   "want": {
+    "args": [
+     "--no-password",
+     "db1"
+    ]
+   }
+  },
+  {
+   "name": "an object's name behind a token flag",
+   "input": {
+    "args": [
+     "--token",
+     "kube-system"
+    ]
+   },
+   "want": {
+    "args": [
+     "--token",
+     "kube-system"
     ]
    }
   }

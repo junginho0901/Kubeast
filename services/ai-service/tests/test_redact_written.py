@@ -36,6 +36,33 @@ def test_first_message_of_an_investigation_masks_a_table_in_an_annotation():
     assert "Qz7demo-pw" in alert["annotations"]["runbook"]
 
 
+# A long run a rule reads to its end and then does not take.
+_RUNS = [
+    "API key: ", "토큰: ", "**password**: ", "| password | ", "| token | ", "app --password ", "app --token ", "curl -u ",
+    "curl -u a:", "mysql -p", "Cookie: ", "Cookie: a=", "Authorization: ", "curl -H x-token:", "password:\n  ",
+    "token:\n  ", '["app","--token","', "- --token\n- ",
+]
+_TAILS = ["a", "A", "Aa", "a-", "aA", "1", " ", "-", "_", "=", ":", ".", "\t"]
+
+
+@pytest.mark.parametrize("head", _RUNS)
+def test_time_on_a_run_that_fails_at_its_end(head):
+    for unit in _TAILS:
+        for size in (40, 20_000):
+            text = head + unit * (size // len(unit)) + "1!"
+            started = time.perf_counter()
+            redact_text(text, Options())
+            assert time.perf_counter() - started < 2, (unit, size)
+
+
+@pytest.mark.parametrize("head", ["", "| x |\n", "[", "command:\n"])
+def test_time_on_a_long_blank_line(head):
+    text = head + " " * 200_000 + "x |"
+    started = time.perf_counter()
+    redact_text("| a |\n" + text, Options())
+    assert time.perf_counter() - started < 10
+
+
 _UNITS = [
     "password: ", "**password**: ", "비밀번호: ", ":", "a", " ", "| password ", "| password | x |\n", "curl -u ", "curl ",
     "curl -u a", "-u a:", "mysql -p", " --password ", "--a-", "Authorization: ", "password:\n", "`token`: `", "\\\n",

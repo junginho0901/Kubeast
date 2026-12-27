@@ -299,6 +299,61 @@
    "name": "cookie behind -H",
    "input": "curl -H 'Cookie: theme=dark; sid=Qz7demo-pw' http://x",
    "want": "curl -H 'Cookie: theme=dark; sid=<REDACTED:cookie>' http://x"
+  },
+  {
+   "name": "unclosed brace reference",
+   "input": "**password**: Qz7${demo1",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "unclosed parenthesis reference",
+   "input": "비밀번호: Qz7$(demo1",
+   "want": "비밀번호: <REDACTED:password>"
+  },
+  {
+   "name": "unclosed template in a flag",
+   "input": "app --password 'Qz7{{demo1'",
+   "want": "app --password '<REDACTED:password>'"
+  },
+  {
+   "name": "capitals joined by a hyphen",
+   "input": "**password**: WINTER-2026",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "key in groups",
+   "input": "API key: AB12-CD34-EF56",
+   "want": "API key: <REDACTED:API_key>"
+  },
+  {
+   "name": "value behind a parenthesis",
+   "input": "**password**: (Qz7demo1",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "quoted password with a leading dot",
+   "input": "mysql -uroot -p'.Qz7demo1'",
+   "want": "mysql -uroot -p'<REDACTED:password>'"
+  },
+  {
+   "name": "quoted password with a leading percent",
+   "input": "mysql -uroot -p'%Qz7demo1'",
+   "want": "mysql -uroot -p'<REDACTED:password>'"
+  },
+  {
+   "name": "quoted curl password with a leading dot",
+   "input": "curl -u 'admin:.xxxxxxx' http://x",
+   "want": "curl -u 'admin:<REDACTED:password>' http://x"
+  },
+  {
+   "name": "passphrase flag",
+   "input": "gpg --passphrase Qz7demo-pw -d f",
+   "want": "gpg --passphrase <REDACTED:passphrase> -d f"
+  },
+  {
+   "name": "pass flag",
+   "input": "tool --pass Qz7demo-pw",
+   "want": "tool --pass <REDACTED:pass>"
   }
  ],
  "kept": [
@@ -398,7 +453,30 @@
   "**password**: `e2e-${tag}-1`",
   "curl -u user:password http://x",
   "kubectl's --token (the caller's) is used",
-  "curl -H \"--password: \\\"[x\" x"
+  "curl -H \"--password: \\\"[x\" x",
+  "Cookie: session=expired",
+  "affinity=cookie; name=INGRESSCOOKIE",
+  "Set-Cookie: name=INGRESSCOOKIE; Max-Age=172800",
+  "curl -H 'X-Csrf-Token: Fetch' x",
+  "curl -H 'X-Api-Key: YOUR_API_KEY' x",
+  "curl -H 'X-Api-Key: missing' x",
+  "curl -H 'X-Api-Key: required' x",
+  "app --token kube-system",
+  "app --initial-cluster-token etcd-cluster-1",
+  "app --auth-token jwt",
+  "app --api-key API_KEY",
+  "app --private-key certs/tls.key",
+  "app --no-password db1",
+  "app --allow-empty-password db1",
+  "app --skip-token db1",
+  "tool --bypass cache-1",
+  "**password**: `${DB_PASSWORD}`",
+  "**password**: {{ .Values.password }}",
+  "**password**: $(DB_PASSWORD)",
+  "app --password '<your-password>'",
+  "kubectl's --token (the caller's)",
+  "run \"mysql -p\". Then \"go\"",
+  "app --password [REDACTED]"
  ],
  "objects": [
   {

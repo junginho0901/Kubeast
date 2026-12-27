@@ -83,3 +83,24 @@ func TestWrittenFormsTimeGrowsWithLength(t *testing.T) {
 		}
 	}
 }
+
+// A long run a rule reads to its end and then does not take.
+func TestWrittenFormsTimeOnARunThatFailsAtItsEnd(t *testing.T) {
+	heads := []string{
+		"API key: ", "토큰: ", "**password**: ", "| password | ", "| token | ", "app --password ", "app --token ", "curl -u ",
+		"curl -u a:", "mysql -p", "Cookie: ", "Cookie: a=", "Authorization: ", "curl -H x-token:", "password:\n  ",
+		"token:\n  ", `["app","--token","`, "- --token\n- ",
+	}
+	for _, head := range heads {
+		for _, unit := range []string{"a", "A", "Aa", "a-", "aA", "1", " ", "-", "_", "=", ":", ".", "\t"} {
+			for _, size := range []int{40, 20_000} {
+				text := head + strings.Repeat(unit, size/len(unit)) + "1!"
+				started := time.Now()
+				Text(text, Options{Enabled: true})
+				if took := time.Since(started); took > 2*time.Second {
+					t.Errorf("%q + %q x %d: %s", head, unit, size, took)
+				}
+			}
+		}
+	}
+}

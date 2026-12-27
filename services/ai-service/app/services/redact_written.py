@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from app.services.redact import (
-    Stats, _file_after_a_key, _holds_credential_word, _inline_value_stays, _INLINE_NOT_A_VALUE, _key_is_sensitive, _may_read_fold,
+    Stats, _file_after_a_key, _holds_credential_word, _inline_value_stays, _INLINE_NOT_A_VALUE, _INLINE_REFERENCE, _key_is_sensitive, _may_read_fold,
     _reads_as_a_name,
 )
 
@@ -66,20 +66,40 @@ def _ends_there(text: str, at: int, value: str) -> bool:
     return bool(_LABEL_END.match(text, at))
 
 
-def _is_value(key: str, value: str) -> bool:
+# A reference that is closed stands for a value kept elsewhere: ${NAME}, $(NAME), {{ template }}.
+_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}+\}|\$\([A-Za-z_][A-Za-z0-9_.\-]{0,64}+\)|\{\{[^{}\n]{0,128}+\}\}")
+# A note or a placeholder that opens with a bracket: (the, [optional], [REDACTED
+_BRACKETED = re.compile(r"[(\[][A-Za-z]*+[)\]]?")
+# Flags whose names end in "pass" and hold a password; the rules for such a key would read a result.
+_PASS_FLAGS = ("pass", "passphrase", "requirepass", "masterauth")
+
+
+def _is_value(key: str, value: str, quoted: bool = False) -> bool:
+    """Whether what stands where a value would is one. In quotes a first character says nothing about it."""
     v = value.strip("*_`~\"'.,;:!()")
-    if not v or value.startswith("(") or v.startswith(("<", "[", "http://", "https://", "/", "./", "~/")) or not v.isascii() \
-            or any(mark in value for mark in ("${", "$(", "{{")):
+    if not v or not v.isascii() or _REFERENCE.search(value) or (value.startswith("<") and ">" in value):
         return False
-    return v.lower() not in _STATES and not _inline_value_stays(key, v)
+    if not quoted and (_BRACKETED.fullmatch(value) or v.startswith(("http://", "https://", "/", "./", "~/"))):
+        return False
+    if v.startswith(("http://", "https://")) or (v.startswith("/") and "/" in v[1:]):
+        return False
+    if v.lower() in _STATES:
+        return False
+    return key.lower().endswith(_PASS_FLAGS) or not _inline_value_stays(key, v)
 
 
-_WORDS = re.compile(r"(?:[A-Z]?[a-z]+)+|[A-Z]+")
-_VARIABLE_NAME = re.compile(r"[A-Z][A-Z0-9]*(?:[_\-][A-Z0-9]+)+")
+# One way to split a run of letters into words, so a run that ends otherwise is read once.
+_WORDS = re.compile(r"[A-Z]?[a-z]+(?:[A-Z][a-z]+)*|[A-Z]+")
+_VARIABLE_NAME = re.compile(r"[A-Z][A-Z0-9]*+(?:_[A-Z0-9]++)++")
 _COUNT = re.compile(r"[0-9][0-9,.]*[KMkm]?")
 _FILE_NAME = re.compile(r"[a-z0-9_.\-]+\.(?:crt|cert|key|pem|json|yaml|yml|conf|txt|env)")
-# A Kubernetes object's name: lower-case parts, one of them a word no hexadecimal id spells.
-_OBJECT_NAME = re.compile(r"(?=(?:[a-z0-9]*-)*[a-z]*[g-z][a-z]*(?:-|$))[a-z][a-z0-9]*(?:-[a-z0-9]+)+")
+# A Kubernetes object's name: lower-case parts joined by hyphens.
+_OBJECT_NAME = re.compile(r"[a-z][a-z0-9]*+(?:-[a-z0-9]++)++")
+
+
+def _object_name(v: str) -> bool:
+    """One part of the name is a word no hexadecimal id spells."""
+    return bool(_OBJECT_NAME.fullmatch(v)) and any(part.isalpha() and part.strip("abcdef") for part in v.split("-"))
 
 
 def _names_or_states(key: str, value: str) -> bool:
@@ -89,16 +109,19 @@ def _names_or_states(key: str, value: str) -> bool:
     if v == "-" or _VARIABLE_NAME.fullmatch(v):
         return True
     k = key.lower()
-    if k.endswith(("password", "passwords", "passwd", "pwd")):
+    if k.endswith(("password", "passwords", "passwd", "pwd") + _PASS_FLAGS):
         return False
     if "token" in k and _COUNT.fullmatch(v):
         return True
-    return bool(_WORDS.fullmatch(v) or _FILE_NAME.fullmatch(v) or _OBJECT_NAME.fullmatch(v))
+    return bool(_WORDS.fullmatch(v) or _FILE_NAME.fullmatch(v.rsplit("/", 1)[-1])) or _object_name(v)
 
 
 def _trimmed(value: str) -> str:
-    """A bare value without the sentence punctuation and decoration behind it."""
-    return value.rstrip("*_`~.,;:)]}")
+    """A bare value without the sentence punctuation and decoration behind it. A reference keeps what closes it."""
+    end = len(value.rstrip("*_`~.,;:)]}"))
+    for reference in _REFERENCE.finditer(value):
+        end = max(end, reference.end())
+    return value[:end]
 
 
 def _label_name(before: str, decorated_after: bool):
@@ -145,7 +168,7 @@ def _mask_labels(text: str, stats: Stats) -> str:
             value = _trimmed(value)
         start = m.start(group)
         end = start + len(value)
-        if not _is_value(key, value) or (group != 5 and any(c in value for c in " \t")) or not _ends_there(text, m.end(), value) \
+        if not _is_value(key, value, group != 5) or (group != 5 and any(c in value for c in " \t")) or not _ends_there(text, m.end(), value) \
                 or _names_or_states(key, value):
             continue
         out.append(text[written:start])
@@ -174,7 +197,7 @@ def _cell_name(cell: str):
 
 
 # A markdown table's line under its head, or a border as a database's client draws it.
-_DIVIDER = re.compile(r"[ \t]*[|+]?[ \t:]*-{3}[ \t:|+\-]*\r?$")
+_DIVIDER = re.compile(r"[ \t]*+[|+]?+[ \t:]*+-{3}[ \t:|+\-]*+\r?$")
 
 
 def _mask_cell(cells: list, i: int, key: str, stats: Stats) -> bool:
@@ -239,7 +262,8 @@ def _mask_next_line(text: str, stats: Stats) -> str:
 # --- command lines ---------------------------------------------------------------
 
 _FLAG = re.compile(
-    r"(?<![A-Za-z0-9_.\-])(--[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key))"
+    r"(?<![A-Za-z0-9_.\-])(--(?!-*+(?:no|skip|disable|allow-empty)-)(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)"
+    r"|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))(?![A-Za-z0-9_.\-])"
     r"""((?:[ \t]|\\\r?\n){1,16}+)(?:(\\?["'])([^"'\\\n]{1,256}+)|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*+))""",
     re.I | re.A,
 )
@@ -252,8 +276,8 @@ def _mask_flags(text: str, stats: Stats) -> str:
         key = m.group(1).lstrip("-")
         group = 4 if m.group(3) else 5
         value = m.group(group) if group == 4 else _trimmed(m.group(group))
-        if not value or _PLAIN_WORD.fullmatch(value) or value.startswith("$") or not _is_value(key, value) \
-                or _file_after_a_key("", value) or value.startswith("id="):
+        if not value or _PLAIN_WORD.fullmatch(value) or _INLINE_REFERENCE.match(value) or not _is_value(key, value, group == 4) \
+                or _names_or_states(key, value) or _file_after_a_key("", value) or value.startswith("id="):
             return m.group(0)
         stats.add("key_name", 1)
         head = m.group(0)[:m.start(group) - m.start()]
@@ -300,11 +324,17 @@ def _line_end(text: str, at: int) -> int:
         at = end + 1
 
 
-def _password(value: str) -> bool:
-    """Whether what a program's flag holds is a password, not the text that closes around the flag or a variable."""
+def _password(value: str, quoted: bool = False) -> bool:
+    """Whether what a program's flag holds is a password, not the text that closes around the flag or a reference. In
+    quotes it may begin with any character a closing quote is not read as."""
+    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _REFERENCE.search(value):
+        return False
+    if value.startswith("<") and ">" in value:
+        return False
+    if not quoted and value.startswith(("<", "$", "{", "*", "%", "`", ".")):
+        return False
     # an example writes the word itself: curl -u user:password
-    return not value.startswith(("<", "$", "{", "*", "%", " ", ",", ";", ":", ")", "]", "}", "`", ".", "//")) \
-        and value.lower() not in ("password", "passwd", "pass", "pwd", "secret", "token")
+    return value.lower() not in ("password", "passwd", "pass", "pwd", "secret", "token")
 
 
 def _mask_command(command: str, stats: Stats) -> str:
@@ -316,9 +346,12 @@ def _mask_command(command: str, stats: Stats) -> str:
 
         def _sub(m: re.Match, family: str = family) -> str:
             value = m.group(3)
-            if not m.group(2):
+            quoted = bool(m.group(2))
+            if not quoted:
                 value = value.rstrip(",;)")
-            if not value or not _password(value) or (family == "mysql" and _PORTS.fullmatch(value)):
+            elif value[:1] in (".", "<", "`") and (" " in value or not m.string.startswith(m.group(2)[-1], m.end(3))):
+                return m.group(0)  # the quote closed a sentence or a string
+            if not _password(value, quoted) or (family == "mysql" and _PORTS.fullmatch(value)):
                 return m.group(0)
             stats.add("key_name", 1)
             return m.group(1) + "<REDACTED:password>" + m.group(3)[len(value):]
@@ -392,7 +425,8 @@ _HEADER_LINE = re.compile(r"(" + _SECRET_HEADER + r"[ \t]*+:[ \t]*+)([^\r\n]++)"
 
 
 def _header_value(value: str) -> bool:
-    return not value.startswith(("<", "$", "{", "*", "%", "...")) and value.lower() not in _STATES
+    return not value.startswith(("<", "$", "{", "*", "%", "...")) and value.lower() not in _STATES | {"fetch"} \
+        and not _VARIABLE_NAME.fullmatch(value)
 
 
 def _header_line(item: str, stats: Stats) -> str:
@@ -427,7 +461,9 @@ def mask_cookies(value: str, stats: Stats) -> str:
 
     def _sub(m: re.Match) -> str:
         held = m.group(2)
-        if m.group(1).lower() in _COOKIE_ATTRIBUTES or len(held) < 6 or held.startswith(("$", "{", "*", "%", "...")):
+        # letters or digits alone say a state, a name or a number: session=expired, name=INGRESSCOOKIE
+        if m.group(1).lower() in _COOKIE_ATTRIBUTES or len(held) < 6 or held.startswith(("$", "{", "*", "%", "...")) \
+                or held.isalpha() or held.isdigit():
             return m.group(0)
         stats.add("key_name", 1)
         return m.group(1) + "<REDACTED:cookie>"
