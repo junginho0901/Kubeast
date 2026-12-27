@@ -100,7 +100,7 @@ export function PrometheusSection({
   const partly = !namespaceLimited && available && read?.partialFailure ? failureText(read.partialFailure) : null
   const notes = available && read ? [
     partly ? dl('Part of this could not be read from Prometheus: {{reason}}', { reason: partly }) : '',
-    read.empty ? dl('Prometheus has no series for this object: its queries look for the usual labels (such as namespace and pod), which a collector may name otherwise.') : '',
+    read.empty ? dl('Prometheus has no series for this object. It may not be running, its metrics may not be collected, or the collector may name the labels otherwise.') : '',
     ...read.warnings.slice(0, 2),
     read.more > 0 ? dl('{{n}} more series are not shown.', { n: read.more }) : '',
   ].filter(Boolean) : []

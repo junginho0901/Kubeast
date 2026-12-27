@@ -12,6 +12,7 @@ import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import type { PrometheusReadState } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { podsShown } from './podsShown'
+import { useDetailLabel } from '@/components/resource-detail/useDetailLabel'
 
 interface Props {
   title: string
@@ -83,6 +84,7 @@ export function PrometheusClusterMetricsFailure({ title, failure }: { title: str
 
 export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, podCapacity = null, failures = {}, read }: Props) {
   const { t } = useTranslation()
+  const dl = useDetailLabel()
   // a slot whose query failed says why, not that there is no data
   const missing = (what: string, ...names: string[]) => {
     const failed = names.map((n) => failures[n]).find(Boolean)
@@ -95,6 +97,8 @@ export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, p
     read && read.more > 0 ? t('dashboard.prometheusMore', { defaultValue: '{{n}} more series are not shown.', n: read.more }) : '',
   ].filter(Boolean)
   const said = [...Object.entries(failures).map(([name, e]) => `${name}: ${failureText(e)}`), ...notes]
+  // numbers read before stay up when their queries fail now, so the card says it
+  const partly = read?.partialFailure ? dl('Part of this could not be read from Prometheus: {{reason}}', { reason: failureText(read.partialFailure) }) : ''
   const pods = podsShown(podCount, podCapacity)
   return (
     <Card>
@@ -104,7 +108,7 @@ export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, p
         <h2 className="text-section-title text-fg-neutral">{title}</h2>
         <span className="text-xs text-fg-neutral-subtle">{t('dashboard.live', 'Live')}</span>
       </div>
-      {notes.map((note) => <p key={note} className="mb-2 text-xs text-fg-neutral-muted" data-testid="prometheus-note">{note}</p>)}
+      {[partly, ...notes].filter(Boolean).map((note) => <p key={note} className="mb-2 text-xs text-fg-neutral-muted" data-testid="prometheus-note">{note}</p>)}
       <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         <Slot testId="cluster-metric-cpu" label="CPU" value={cpu} missing={missing('CPU', 'cpu')} />
         <Slot testId="cluster-metric-memory" label={t('dashboard.memory', 'Memory')} value={memory} missing={missing(t('dashboard.memory', 'Memory'), 'memory')} />
