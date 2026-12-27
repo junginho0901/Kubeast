@@ -1,6 +1,5 @@
 # Changelog
 
-- Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
 ## [Unreleased]
@@ -57,6 +56,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.
 - Helm: after a write runs out of time, the values and rollback windows offer it again only once the release reads as failed (the values window after a new preview, which can send the same values again). The Values tab offers the preview for unchanged values while the release is failed. The row a Helm write leaves before it runs is not taken by an audit sink's `failure` filter or raised to `error` at PagerDuty, and the AI's audit search pairs it with the outcome. Messages name the History tab as the screen does.
 - The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
