@@ -312,7 +312,7 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 		if resp != nil {
 			rel = resp.Release
 		}
-		if values == nil && rel != nil {
+		if rel != nil {
 			values = rel.Config
 		}
 		err = actionFailed(deletedWithErrors(err, s.timedOut(translateSDKError(err), started, rel)))

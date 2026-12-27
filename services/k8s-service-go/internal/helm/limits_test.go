@@ -264,3 +264,39 @@ func TestAWaitThatEndedDoesNotQuoteStoredValues(t *testing.T) {
 		})
 	}
 }
+
+// The read before the delete fails: the release the SDK gives back names the values.
+func TestAnUninstallWhoseFirstReadFailedHidesTheValues(t *testing.T) {
+	svc, _, _, hang := hookedRelease(t, map[string]interface{}{"auth": map[string]interface{}{"password": "fake-old-password"}})
+	hang.says = "fake-old-password"
+	old, calls := svc.configOverride, 0
+	svc.configOverride = func(ctx context.Context, ns string) (*action.Configuration, error) {
+		if calls++; calls == 2 {
+			return nil, errors.New("one read failed")
+		}
+		return old(ctx, ns)
+	}
+	_, err := svc.Uninstall(identity("admin"), testNS, testRelease, false, false)
+	if calls != 2 || !errors.Is(err, ErrHookTimeout) {
+		t.Fatalf("calls %d, err %v", calls, err)
+	}
+	if strings.Contains(err.Error(), "fake-old-password") {
+		t.Fatalf("text: %s", err)
+	}
+}
+
+// base stays through both, whichever revision it is.
+func TestTheComparedRevisionsValuesStayWithTheError(t *testing.T) {
+	base := map[string]interface{}{"password": "fake-base-value"}
+	err := error(&recordedError{error: errors.New("cannot use fake-base-value"), base: base, recorded: errors.New("x")})
+	k := &keptValues{texts: []string{"cannot"}}
+	for name, got := range map[string]error{
+		"answeredTo then scrubBoth": k.scrubBoth(answeredTo(err, releaseRef{"web", testNS}, nil, nil)),
+		"scrubBoth then answeredTo": answeredTo(k.scrubBoth(err), releaseRef{"web", testNS}, nil, nil),
+	} {
+		var both *recordedError
+		if !errors.As(got, &both) || both.base["password"] != "fake-base-value" || strings.Contains(got.Error(), "fake-base-value") {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
