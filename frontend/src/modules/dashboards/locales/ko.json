@@ -261,6 +261,7 @@
             "no-hostnames": "HTTPRoute {{name}}에 hostnames가 없어서 Gateway 리스너의 모든 호스트와 맞습니다.",
             "backend-missing": "HTTPRoute {{name}}의 대상 Service가 이 Namespace에 없습니다: {{detail}}.",
             "not-accepted": "HTTPRoute {{name}}: 부모가 받아들이지 않았습니다({{detail}}).",
+            "partially-invalid": "HTTPRoute {{name}}에 컨트롤러가 유효하지 않다고 본 규칙이 있습니다({{detail}}).",
             "refs-unresolved": "HTTPRoute {{name}}에 컨트롤러가 해석하지 못한 참조가 있습니다({{detail}}).",
             "no-status": "HTTPRoute {{name}}에 컨트롤러가 쓴 상태가 아직 없습니다."
           },

@@ -152,9 +152,24 @@ type containerRun struct {
 	ended             *runEnd
 }
 
+// podContainerStatus is what containerRuns reads of one container's status.
+type podContainerStatus struct {
+	Name  string `json:"name"`
+	State struct {
+		Running *struct {
+			StartedAt time.Time `json:"startedAt"`
+		} `json:"running"`
+		Terminated *terminatedState `json:"terminated"`
+	} `json:"state"`
+	LastState struct {
+		Terminated *terminatedState `json:"terminated"`
+	} `json:"lastState"`
+}
+
 // containerRuns reads the runs of the containers of pods (namespace → names) with one kubectl get per namespace, as the
 // caller: pod/container → the run now and the one before. A read that fails says why.
-func containerRuns(ctx context.Context, headers http.Header, pods map[string][]string) (map[string][]containerRun, string) {
+// defaults, when given, gets pod (namespace/name) → the container its default-container annotation names.
+func containerRuns(ctx context.Context, headers http.Header, pods map[string][]string, defaults map[string]string) (map[string][]containerRun, string) {
 	out := map[string][]containerRun{}
 	var failed []string
 	namespaces := make([]string, 0, len(pods))
@@ -172,21 +187,12 @@ func containerRuns(ctx context.Context, headers http.Header, pods map[string][]s
 		var list struct {
 			Items []struct {
 				Metadata struct {
-					Name string `json:"name"`
+					Name        string            `json:"name"`
+					Annotations map[string]string `json:"annotations"`
 				} `json:"metadata"`
 				Status struct {
-					ContainerStatuses []struct {
-						Name  string `json:"name"`
-						State struct {
-							Running *struct {
-								StartedAt time.Time `json:"startedAt"`
-							} `json:"running"`
-							Terminated *terminatedState `json:"terminated"`
-						} `json:"state"`
-						LastState struct {
-							Terminated *terminatedState `json:"terminated"`
-						} `json:"lastState"`
-					} `json:"containerStatuses"`
+					ContainerStatuses     []podContainerStatus `json:"containerStatuses"`
+					InitContainerStatuses []podContainerStatus `json:"initContainerStatuses"`
 				} `json:"status"`
 			} `json:"items"`
 		}
@@ -198,7 +204,11 @@ func containerRuns(ctx context.Context, headers http.Header, pods map[string][]s
 			continue
 		}
 		for _, p := range list.Items {
-			for _, c := range p.Status.ContainerStatuses {
+			if name := p.Metadata.Annotations["kubectl.kubernetes.io/default-container"]; name != "" && defaults != nil {
+				defaults[ns+"/"+p.Metadata.Name] = name
+			}
+			// init containers and sidecars have runs too
+			for _, c := range append(p.Status.ContainerStatuses, p.Status.InitContainerStatuses...) {
 				var runs []containerRun
 				switch {
 				case c.State.Running != nil:
@@ -253,7 +263,7 @@ func addLogShapes(ctx context.Context, headers http.Header, reply map[string]int
 		pods[s.namespace] = append(pods[s.namespace], s.pod)
 		n++
 	}
-	runs, failed := containerRuns(ctx, headers, pods)
+	runs, failed := containerRuns(ctx, headers, pods, nil)
 	for _, s := range shapes {
 		start := startOf(runs[s.namespace+"/"+s.pod+"/"+s.container], s.first)
 		if start.IsZero() {

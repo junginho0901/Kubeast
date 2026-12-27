@@ -44,6 +44,15 @@ def _namespaced_type(resource_type: str) -> bool:
     return False
 
 
+def _custom_group(word: str) -> bool:
+    """A type word that names a group no built-in kind has (kind.group, kind.version.group)."""
+    group = word.strip().lower().partition(".")[2]
+    head, _, rest = group.partition(".")
+    if rest and head[:1] == "v" and head[1:2].isdigit():
+        group = rest
+    return "." in group and not group.endswith(".k8s.io")
+
+
 def _documents(args: Dict[str, Any]) -> List[dict]:
     """The objects of a manifest, the items of a List too. A text that does not parse is kubectl's to refuse."""
     raw = args.get("yaml_content") or args.get("manifest") or args.get("resource_manifest")
@@ -88,6 +97,11 @@ def refusal(function_name: str, args: Any) -> Optional[str]:
     elif function_name in _BY_NAME and not named and _namespaced_type(str(args.get("resource_type") or "")):
         kind = str(args.get("resource_type"))
         what = f"{kind} {args['resource_name']}" if args.get("resource_name") else f"every {kind}"
+    elif function_name in _BY_NAME and not named and "," in str(args.get("resource_type") or "") \
+            and any(_custom_group(word) for word in str(args.get("resource_type")).split(",")):
+        # tool-server refuses one run over several types of unknown scope; only a custom group is known here to be one
+        return (f"no namespace was given, so nothing was changed: one run over {args['resource_type']} could change some of these "
+                "types and leave the others without saying so. Call one type at a time, or give the namespace the user named")
     else:
         return None
     return (f"no namespace was given, so nothing was changed: {what} lives in a namespace (or may), and none is picked for you. "

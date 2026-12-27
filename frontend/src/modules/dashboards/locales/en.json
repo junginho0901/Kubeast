@@ -263,6 +263,7 @@
             "no-hostnames": "HTTPRoute {{name}} lists no hostnames, so it matches every host of its Gateway listener.",
             "backend-missing": "HTTPRoute {{name}} sends traffic to Service {{detail}}, which does not exist in this namespace.",
             "not-accepted": "HTTPRoute {{name}} is not accepted by its parent ({{detail}}).",
+            "partially-invalid": "HTTPRoute {{name}} has rules its controller found invalid ({{detail}}).",
             "refs-unresolved": "HTTPRoute {{name}} has a reference its controller could not resolve ({{detail}}).",
             "no-status": "HTTPRoute {{name}} has no status from a controller yet."
           },

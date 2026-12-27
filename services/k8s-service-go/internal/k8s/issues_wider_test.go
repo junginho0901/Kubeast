@@ -198,6 +198,8 @@ func TestOperatorIssue(t *testing.T) {
 		{"app progressing", "Application", operatorObj("argoproj.io/v1alpha1", "Application", "x", map[string]interface{}{"health": map[string]interface{}{"status": "Progressing"}}), false},
 		{"gateway not accepted", "Gateway", operatorObj("gateway.networking.k8s.io/v1", "Gateway", "g", map[string]interface{}{"conditions": conds("Accepted", "False", "Invalid")}), true},
 		{"route unresolved", "HTTPRoute", operatorObj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("ResolvedRefs", "False", "BackendNotFound")}}}), true},
+		{"route partially invalid", "HTTPRoute", operatorObj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("PartiallyInvalid", "True", "UnsupportedValue")}}}), true},
+		{"route not partially invalid", "HTTPRoute", operatorObj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("PartiallyInvalid", "False", "Accepted")}}}), false},
 		{"route fine", "HTTPRoute", operatorObj("gateway.networking.k8s.io/v1", "HTTPRoute", "r", map[string]interface{}{"parents": []interface{}{map[string]interface{}{"conditions": conds("Accepted", "True", "Accepted")}}}), false},
 		{"no status yet", "ScaledObject", operatorObj("keda.sh/v1alpha1", "ScaledObject", "s", nil), false},
 		{"keda not ready", "ScaledObject", operatorObj("keda.sh/v1alpha1", "ScaledObject", "s", map[string]interface{}{"conditions": conds("Ready", "False", "ScaleTargetNotFound")}), true},

@@ -70,10 +70,38 @@ func (h *Handler) openTraceDoor(w http.ResponseWriter, r *http.Request, namespac
 // openTraceDoorIn is openTraceDoor with the query pool's part of the door (nil: none), as a log read's.
 func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namespace, action string, prepare func() error, after func() json.RawMessage, pool *logDoorPool) bool {
 	var limit int
+	var source string
 	if h.traceStore != nil {
+		// a source this cluster does not have: neither "no trace store" nor the install's store answering in its name
+		id, _ := cluster.FromContext(r.Context())
+		if err := h.traceStore.SourceProblem(r.Context(), string(id)); err != nil {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return false
+		}
 		limit = h.traceStore.Config().PerUserPerMinute
+		if stores := h.traceStore.Stores(r.Context(), string(id)); len(stores) > 1 {
+			source = readTraceStore(r.Context(), stores)
+		}
 	}
-	return h.openReadDoorIn(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after, pool)
+	if !h.openReadDoorIn(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after, pool) {
+		return false // refused before any store was read
+	}
+	if source != "" {
+		w.Header().Set(traceSourceHeader, source)
+	}
+	return true
+}
+
+// traceSourceHeader names the store a trace read was read from, on a cluster with two or more.
+const traceSourceHeader = "X-Kubeast-Trace-Source"
+
+// readTraceStore is the store the read names, else the first of stores: Stores lists the default first and then by name,
+// which is the order a read picks in where no store is the default (its default was removed).
+func readTraceStore(ctx context.Context, stores []traces.StoreInfo) string {
+	if named := traces.SourceFrom(ctx); named != "" {
+		return named
+	}
+	return stores[0].Name
 }
 
 // traceWindow reads start/end (RFC 3339) or since and checks them; optional

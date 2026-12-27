@@ -39,9 +39,9 @@ export function conditionSummary(conditions: Condition[] | undefined, ...first: 
   return no ? `${String(no.type)}(False)` : 'Unknown'
 }
 
-// Whether the Status column says a condition does not hold.
+// Whether the Status column says a condition does not hold, or that some of a route's rules were dropped.
 export function statusBroken(status: unknown): boolean {
-  return MUST_HOLD.some((type) => status === `${type}(False)`)
+  return status === 'PartiallyInvalid' || MUST_HOLD.some((type) => status === `${type}(False)`)
 }
 
 // The broken rows counted by the word their column shows and, apart from them, the rows it calls Unknown: no controller

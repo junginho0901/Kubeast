@@ -155,6 +155,21 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The AI chats know the current time in the screen's time zone, and say why a metrics, log, trace or profile tool is missing (permission, no store that Kubeast reads, or not checked).
 - AI chat: the model is told when each earlier answer was written, which cluster it read, whether it was cut, which approval cards have no result, and that older messages are missing (AI Chat says so too). A run report or a rejection no longer sits above the answer that asked for it.
 - AI chat: an answer that was cut at its length or by a full context, stopped by the provider's filter, closed early or empty says so. A result of an approved run over 4,000 characters says it is cut and keeps its start and its end.
+- A log search without a match says how many of the lines read hold a hidden value, where any do; on a cluster with two or more trace stores a trace answer names the store read; a name search that filled its list before reading every namespace says it was cut; and the AI's tools read the cluster's list of kinds less often.
+- Gateway API: an HTTPRoute with `PartiallyInvalid` is an issue and a route-check finding, and an HTTPRoute or GRPCRoute that is partially invalid counts among the broken routes of its list and is told to the chat as a problem row.
+- The AI is no longer told that an unknown cluster status means never checked (health checks may be off), is told the StatefulSet exception and an unread metrics store of the optimization table, is told when the table or suggestion it gets is not whole, and no longer hears that a Prometheus that does not answer is connected.
+- AI approval cards of a write that names no namespace say so. Several types of a custom API group with no namespace are now refused before a card.
+- The AI no longer says no resource has a name when the lists it looked in could not be read.
+- On a cluster with two or more trace stores, the AI's trace tools take which one to read. With one store their definitions are unchanged.
+- AI reads: an empty trace search says only `resource.` and `span.` attributes were checked; a log search for a value that is hidden in logs says it cannot be found; a Pod's default-container and init containers have their restarts again; and with the Alert Inbox read only in part, one match no longer starts an investigation.
+- AI answers no longer say a namespace does not exist when it could not be read, give a cut Pod usage table as whole, or give the sums of a namespace-limited grant without saying they are of its namespaces alone.
+- The AI no longer writes by a resource type that two API groups both have, nor, with no namespace named, by a word the cluster lists as no kind (it may be a category); a read of such a two-group kind says it holds one of them. `k8s_find_resource` that stopped at its limit lists the kinds it did not search.
+- For a grant of several namespaces, the AI's name search names the namespaces whose list was cut, in one note for each kind.
+- An AI read that does not find an object, with no namespace named, no longer says only `default` was looked in when every namespace's names were listed and none matched, and says so when the list of similar names could not be read or was cut. It reported no similar names.
+- The AI's pointers to past logs no longer search lines for the word "error" or name one setup's labels: they ask for the level filter `loki_labels` gives.
+- An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.
+- A failed AI write of a custom object with no namespace named no longer asks for the namespace when kubectl failed for another reason, and a refused manifest says whether the cluster's kinds could not be read, the kind is not listed, or it lives in a namespace.
+- AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
 
 ### Security
 
