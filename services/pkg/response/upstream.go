@@ -7,6 +7,9 @@ import (
 	"regexp"
 	"strings"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
 
@@ -88,6 +91,10 @@ func PublicWith(err error, attrs ...any) string {
 	msg := err.Error()
 	timedOut := typedTimeout(err)
 	public := failedCall.ReplaceAllStringFunc(msg, func(call string) string { return outcome(call, timedOut) })
+	// a body that was no Status is not the API server's own words: it reads as a store's answer does
+	if apierrors.HasStatusCause(err, metav1.CauseTypeUnexpectedServerResponse) {
+		public = answerText(msg)
+	}
 	logChanged(msg, public, attrs...)
 	return public
 }
