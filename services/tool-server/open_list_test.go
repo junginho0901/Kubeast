@@ -82,3 +82,12 @@ func TestACommandListFurtherBackThanTheLookStays(t *testing.T) {
 		}
 	}
 }
+
+func TestAKeyAtTheStartOfTheLookIsFound(t *testing.T) {
+	list := "args: [" + strings.Repeat("y", openListBytes-len("args: ["))
+	for _, before := range []string{"a ", "a\n", ""} {
+		if got := beforeOpenList(before + list); got != before {
+			t.Fatalf("%q: %d", before, len(got))
+		}
+	}
+}

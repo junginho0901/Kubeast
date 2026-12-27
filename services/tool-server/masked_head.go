@@ -76,9 +76,11 @@ func beforeOpenList(s string) string {
 				k := keys[next]
 				open, skip, slashes = k[0], k[1], k[3]-k[2]
 				// the key's column is that of its opening quote, where it has one
-				for column = k[0] - line; column > 0 && strings.IndexByte(`"'\`, tail[line+column-1]) >= 0; {
-					column--
+				quoted := k[0]
+				for quoted > max(0, line) && strings.IndexByte(`"'\`, tail[quoted-1]) >= 0 {
+					quoted--
 				}
+				column = quoted - line
 				flow, depth, quote = tail[k[1]-1] == '[', 0, 0
 			}
 		}
