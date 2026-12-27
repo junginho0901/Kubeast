@@ -27,3 +27,15 @@ def test_the_last_message_that_says_a_language_counts():
     assert spoken("ledger-worker", []) == "ledger-worker"
     assert spoken("ledger-worker", ["quartz"]) == "ledger-worker"
     assert spoken("원장", ["show logs"]) == "원장"
+
+
+def test_the_cause_mode_answers_in_the_conversations_language(monkeypatch):
+    from app.services.ai import cause_mode
+    from tests.test_cause_mode import ALL_TOOLS
+
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    question = "`why does the ledger pod keep crashing`"
+    assert only_names(question)
+    turn = cause_mode.chat_turn(question, ALL_TOOLS, said=spoken(question, ["원장 쪽 좀 봐줘"]))
+    assert turn.korean and turn.language == "Korean"
+    assert not cause_mode.chat_turn(question, ALL_TOOLS).korean

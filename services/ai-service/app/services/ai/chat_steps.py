@@ -74,6 +74,13 @@ def cut_note(question: str, finish_reason: Optional[str]) -> str:
     return said[0] if detect_response_language(question) == "Korean" else said[1]
 
 
+def unread_note(question: str) -> str:
+    """The line under an answer that says it will check something and called no tool, in the language of the question."""
+    if detect_response_language(question) == "Korean":
+        return "※ 확인하겠다고만 하고 아무것도 읽지 않았습니다. 이어서 확인해 달라고 하세요."
+    return "Note: this answer only says what it will check, and nothing was read. Ask it to go on."
+
+
 def no_answer(question: str, setting: str, finish_reason: Optional[str] = None, *, used_all: bool = True) -> str:
     """What the chat shows when an answer has no text, in the language of the question: that the calls are used up,
     unless the answer ended at its length or the provider's filter stopped it (the last finish reason), or the run that

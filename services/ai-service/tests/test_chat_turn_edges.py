@@ -58,7 +58,7 @@ def parsed(events):
 
 
 async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
-                   said=("well?",), directed=None):
+                   said=("well?",), directed=None, reply=None):
     """A turn whose model calls the tool once, gets `answer` and writes one sentence."""
     from app.services.ai import streaming
 
@@ -102,6 +102,8 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
     monkeypatch.setattr("app.services.ai.features.gate_tools", same_tools)
 
     replies = [stream([tool_call_chunk(name, json.dumps(args))]), stream([text_chunk("Read it.")])]
+    if reply is not None:  # the model writes this and calls nothing
+        replies = [stream([text_chunk(reply)])]
 
     async def create(**kwargs):
         calls.append(json.loads(json.dumps(kwargs["messages"], default=str)))
@@ -211,7 +213,27 @@ async def test_a_bare_name_is_told_the_language_of_the_question_before(monkeypat
 @pytest.mark.asyncio
 @pytest.mark.parametrize("said,told", [(("well?",), False), (("is anything wrong in depot?", "quartz"), True)])
 async def test_the_rule_about_earlier_turns_is_told_when_there_are_some(monkeypatch, said, told):
-    from app.services.ai.language import EARLIER_TURNS_RULE
+    from app.services.ai.language import EARLIER_TURNS_RULE, NAME_RULE, build_language_directive
 
     _, _, calls = await one_turn(monkeypatch, "k8s_get_resources", {"resource_type": "pods"}, {"items": []}, said=said)
-    assert (EARLIER_TURNS_RULE in json.dumps(calls[0], ensure_ascii=False).replace('\\"', '"')) is told
+    asked = json.dumps(calls[0], ensure_ascii=False)
+    assert NAME_RULE in build_language_directive(said[-1])  # in the first question too
+    assert (EARLIER_TURNS_RULE in asked) is told
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said,reply,noted", [
+    ("depot 파드 봐줘", "depot 파드를 확인하겠습니다.", "아무것도 읽지 않았습니다"),
+    ("look at depot", "Let me check the pods in depot.", "nothing was read"),
+    ("look at depot", "The depot namespace has two pods.", None),
+])
+async def test_an_answer_that_only_says_it_will_read_has_a_line_saying_nothing_was(monkeypatch, said, reply, noted):
+    events, saved, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=(said,), reply=reply)
+
+    shown = "".join(e.get("content", "") for e in events if isinstance(e, dict))
+    stored = [row["content"] for row in saved if row["role"] == "assistant"][-1]
+    assert len(calls) == 1  # no second model call
+    if noted:
+        assert noted in shown and noted in stored
+    else:
+        assert shown.strip() == reply

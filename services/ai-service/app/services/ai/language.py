@@ -64,11 +64,15 @@ def spoken(message: str, earlier: Sequence[str]) -> str:
     return next((said for said in reversed(earlier) if said and not only_names(said)), message)
 
 
-# told after the history of a conversation that has earlier messages of the person's
+# part of the line after the history, in every turn of AI Chat
+NAME_RULE = (
+    "Names: if a name the user gives is not found, say first that it is not found; do not put another name in its "
+    "place, or read it as every namespace, without saying so."
+)
+# and, in a conversation that has earlier messages of the person's
 EARLIER_TURNS_RULE = (
     "Earlier turns: if you narrow a read to a namespace the current message does not name, say in the answer which "
-    "namespace you looked in. If a name the user gives is not found, say first that it is not found; do not put a name "
-    "from an earlier turn in its place, or read it as everywhere, without saying so."
+    "namespace you looked in."
 )
 
 
@@ -80,6 +84,7 @@ def build_language_directive(user_message: str) -> str:
         f"You MUST write your entire response in {lang}, regardless of the language used "
         f"in earlier turns or the rest of this system prompt. Keep command names, code, "
         f"and Kubernetes resource identifiers verbatim."
+        + (f"\n{NAME_RULE}" if NAME_RULE else "")
     )
 
 

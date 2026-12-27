@@ -36,6 +36,38 @@ sys.modules["app.config"] = _stub_module
 import pytest
 
 
+# These hold a chat's requests byte for byte as they were; the rule about names (language.NAME_RULE), which every turn
+# has had since, is left out of them. test_chat_turn_edges.py and test_answer_language.py hold the rule.
+_PINNED_BEFORE_THE_NAME_RULE = frozenset((
+    "test_ask_once_more_subscription", "test_ask_once_more_with_cause_naming", "test_cause_mode_off",
+    "test_cause_naming_switch", "test_cause_questions_switch", "test_chat_steps", "test_dashboard_builder",
+    "test_fault_onset_switch", "test_service_knowledge", "test_v079_switches_off"))
+
+
+@pytest.fixture(autouse=True)
+def _pinned_before_the_name_rule(request, monkeypatch):
+    if request.module.__name__.rsplit(".", 1)[-1] not in _PINNED_BEFORE_THE_NAME_RULE:
+        return
+    from app.services.ai import language
+
+    monkeypatch.setattr(language, "NAME_RULE", "")
+
+
+# The same for the line under an answer that only says what it will read (chat_steps.unread_note), which the tests of
+# ai.askOnceMore hold their answers without; test_chat_turn_edges.py holds the line.
+_PINNED_BEFORE_THE_UNREAD_NOTE = frozenset((
+    "test_ask_once_more", "test_ask_once_more_subscription", "test_ask_once_more_with_cause_naming"))
+
+
+@pytest.fixture(autouse=True)
+def _pinned_before_the_unread_note(request, monkeypatch):
+    if request.module.__name__.rsplit(".", 1)[-1] not in _PINNED_BEFORE_THE_UNREAD_NOTE:
+        return
+    from app.services.ai import chat_steps
+
+    monkeypatch.setattr(chat_steps, "unread_note", lambda question: "")
+
+
 @pytest.fixture(autouse=True)
 def _fresh_audit_readiness():
     """감사 준비 확인(audit_writer)은 결과를 READY_TTL_SEC 동안 모듈 전역에 기억한다 — 앞 시험이 남긴 "불가"가

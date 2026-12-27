@@ -1230,7 +1230,7 @@ async def _session_chat_turn(
                 messages.append({"role": "system", "content": note})
         offered_names = [t.get("function", {}).get("name") for t in tools]  # before the cause mode picks its own
         # ai.causeMode: a cause question in AI Chat gets its tools and prompt, and the axes its calls read are counted.
-        cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service))
+        cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service), said=spoken)
                  if system_prompt_override is None and not dashboard_builder.builds(message, tools) else None)
         limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
         if cause is not None:
@@ -2063,10 +2063,15 @@ async def _session_chat_turn(
                     assistant_content += more
 
         cut = ended if not explained and chat_steps.cut_note(spoken, ended) else None
-        if cut:
-            in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
-            line = _under(str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content,
-                          chat_steps.cut_note(spoken, cut))
+        in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
+        last_text = str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content
+        note = chat_steps.cut_note(spoken, cut) if cut else ""
+        # an answer that only says what it will read, with nothing read: said under it, as nothing more is coming
+        if not note and not explained and system_prompt_override is None and tools and not tool_calls_log \
+                and once_more.announces(last_text):
+            note = chat_steps.unread_note(spoken)
+        if note:
+            line = _under(last_text, note)
             yield f"data: {json.dumps({'content': line}, ensure_ascii=False)}\n\n"
             if in_parts:
                 parts.append(("text", line))

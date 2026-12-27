@@ -1637,11 +1637,13 @@ class Screen:
         return self._first(rest)
 
 
-def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = ()) -> Optional[Turn]:
+def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = (),
+              said: Optional[str] = None) -> Optional[Turn]:
     """The mode for one AI Chat answer (the API-key loop and a Claude subscription's), or None: off, no tool offered or not
     a cause question. Its tools and prompt take the place of the turn's; its answer keeps its hypotheses (cause_ledger).
     `grant`: the namespaces the person's grant is limited to (grant_of), whose axes outside it are neither noted nor
-    counted, the prompt saying so after its rules."""
+    counted, the prompt saying so after its rules. `said`: the message whose language the answer is in
+    (language.spoken), `message` when not given."""
     if not on() or not tools or not is_cause_question(message):
         return None
     from app.services.ai import value_question
@@ -1694,8 +1696,8 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
         prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + rule, 1)
     prompt = tuned_rules(prompt)  # ai.causeTimeMatch, ai.causeDefectNamed
     turn = Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
-                ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
-                language=detect_response_language(message),
+                ledger=True, korean=detect_response_language(said or message) == "Korean", outside=outside,
+                language=detect_response_language(said or message),
                 asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path,
                 trace_axis=trace_first.axis(offered, message or ""))
     turn.limited = bool(grant)
