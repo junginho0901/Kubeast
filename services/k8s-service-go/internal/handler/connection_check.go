@@ -45,7 +45,9 @@ const (
 // answered from before it.
 type connectionCheckKey struct {
 	cluster, who string
-	version      int64
+	// source is the store name the request asked for ("" the default)
+	source  string
+	version int64
 }
 
 type connectionCheckEntry struct {
@@ -78,7 +80,7 @@ func (h *Handler) ConnectionCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := cluster.FromContext(r.Context())
-	key := connectionCheckKey{cluster: string(id), who: payload.CacheIdentity(string(id)), version: h.svc.ConfigVersionOf(r.Context(), string(id))}
+	key := connectionCheckKey{cluster: string(id), who: payload.CacheIdentity(string(id)), version: h.svc.ConfigVersionOf(r.Context(), string(id)), source: logsearch.SourceName(r.Context())}
 	now := time.Now()
 	connectionChecks.mu.Lock()
 	if e, hit := connectionChecks.entries[key]; hit && now.Sub(e.at) < connectionCheckTTL {
@@ -90,7 +92,7 @@ func (h *Handler) ConnectionCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	connectionChecks.mu.Unlock()
 	// The run is shared by whoever asks the same thing at once; it goes on when the first asker leaves.
-	v, _, _ := connectionChecks.flight.Do(key.cluster+"|"+key.who+"|"+strconv.FormatInt(key.version, 10), func() (interface{}, error) {
+	v, _, _ := connectionChecks.flight.Do(key.cluster+"|"+key.who+"|"+key.source+"|"+strconv.FormatInt(key.version, 10), func() (interface{}, error) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), connectionCheckDeadline)
 		defer cancel()
 		resp := h.runConnectionCheck(ctx, id, payload)
@@ -673,6 +675,9 @@ func (c *connCheck) logRows() []connectioncheck.Row {
 	if h.logSearch == nil {
 		return []connectioncheck.Row{{ID: "log_store", State: connectioncheck.Off, Detail: "features.logSearch.enabled is off"}}
 	}
+	if err := h.logSearch.SourceProblem(c.ctx, c.id); err != nil {
+		return []connectioncheck.Row{{ID: "log_store", State: connectioncheck.Missing, Detail: err.Error()}}
+	}
 	status := h.logSearch.Status(c.ctx, c.id)
 	if ref, ok := logServiceOf(status); ok {
 		c.mu.Lock()
@@ -723,6 +728,9 @@ func (c *connCheck) traceRows() []connectioncheck.Row {
 	h := c.h
 	if h.traceStore == nil {
 		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Off, Detail: "features.traceStore.enabled is off"}}
+	}
+	if err := h.traceStore.SourceProblem(c.ctx, c.id); err != nil {
+		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Missing, Detail: err.Error()}}
 	}
 	if !h.traceStore.Configured(c.ctx, c.id) {
 		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Missing, Detail: "no trace store for this cluster: list it in features.traceStore.clusters or name its own store in Admin → Clusters",

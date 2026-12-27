@@ -24,7 +24,7 @@ import { traceLayer, type SpanLinksState, type TraceViewState } from './traceLay
 import { TRACE_SPANS_ASKED } from './waterfallWindow'
 import type { PathState } from './criticalPath'
 import { traceClusterOf, traceIdOf, traceSourceOf, withoutTrace } from './traceParam'
-import { traceReadView } from './traceReadView'
+import { isTraceNotFound, traceReadView } from './traceReadView'
 import { formatTime } from '@/utils/time'
 import { addressNamespace } from '../explore/exploreAddress'
 
@@ -59,7 +59,7 @@ export function TraceView({ cluster, traceId, namespace, source }: { cluster: st
   const [open, setOpen] = useState<SpanLinksState | null>(null)
   const [valueLinks, setValueLinks] = useState(0)
   const [path, setPath] = useState<PathState | null>(null)
-  const view = traceReadView({ cluster, hasData: !!read.data, failed: !!read.error, notFound: !!read.error && statusOf(read.error) === 404 })
+  const view = traceReadView({ cluster, hasData: !!read.data, failed: !!read.error, notFound: !!read.error && isTraceNotFound(statusOf(read.error), errorText(read.error)) })
   const state: TraceViewState = view === 'stale' ? 'shown' : view
   const reason = state === 'failed' ? errorText(read.error) : undefined
   // the longer read replaces the first once it is in; until then (and if it fails) the first stays on screen

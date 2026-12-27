@@ -2674,6 +2674,8 @@
     "notServedEmpty": "{{resource}} is not served by this cluster (a built-in Kubernetes API that its version does not have or that is turned off).",
     "loadErrorEmpty": "Could not load {{resource}} (server error {{code}}).",
     "loadErrorEmptyReason": "Could not load {{resource}} (server error {{code}}): {{reason}}",
+    "loadErrorEmpty_429": "Could not load {{resource}}: too many requests for now (429). Try again shortly.",
+    "loadErrorEmptyReason_429": "Could not load {{resource}}: too many requests for now (429): {{reason}}",
     "loadErrorEmptyNetwork": "Could not load {{resource}} (no response from the server).",
     "loadErrorEmptyNetworkReason": "Could not load {{resource}} (no response from the server): {{reason}}",
     "retry": "Retry",
@@ -2997,6 +2999,8 @@
       "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
       "usageRefused": "You are not allowed to read this cluster's Prometheus, so usage is not shown.",
       "usageFailed": "The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).",
+      "usageOff": "No Prometheus is set up or found for this cluster (or Prometheus reads are turned off), so usage is not shown.",
+      "trendUnread": "The growth trend could not be read from Prometheus, so no \"Full in\" estimate is shown.",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC status",
@@ -3371,7 +3375,8 @@
     "stats": {
       "total": "Total",
       "active": "Active",
-      "terminating": "Terminating"
+      "terminating": "Terminating",
+      "unreadable": "Unreadable"
     },
     "detail": {
       "title": "Namespace details",

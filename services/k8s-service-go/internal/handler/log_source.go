@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -64,7 +65,7 @@ func storeFeature(name, display, kind string, isDefault, shared, install, nodeGr
 // anything else is the old answer.
 func (h *Handler) logNotConfigured(w http.ResponseWriter, r *http.Request, id cluster.ID) {
 	if err := h.logSearch.SourceProblem(r.Context(), string(id)); err != nil {
-		response.Error(w, http.StatusNotFound, err.Error())
+		sourceProblemAnswer(w, err)
 		return
 	}
 	response.Error(w, http.StatusNotFound, "log search is not configured for this cluster")
@@ -83,4 +84,16 @@ func withSource(r *http.Request, after json.RawMessage) json.RawMessage {
 	m["source"] = source
 	b, _ := json.Marshal(m)
 	return b
+}
+
+// sourceProblemAnswer answers a read that names a log or trace store it cannot be given: 404 for a name the cluster does
+// not have, 503 with when to ask again while its settings or stores cannot be read.
+func sourceProblemAnswer(w http.ResponseWriter, err error) {
+	if errors.Is(err, logsearch.ErrNamesUnreadable) || errors.Is(err, logsearch.ErrStoresUnlisted) ||
+		errors.Is(err, traces.ErrNamesUnreadable) || errors.Is(err, traces.ErrStoresUnlisted) {
+		w.Header().Set("Retry-After", retryAfterBusy)
+		response.Error(w, http.StatusServiceUnavailable, response.Public(err))
+		return
+	}
+	response.Error(w, http.StatusNotFound, response.Public(err))
 }

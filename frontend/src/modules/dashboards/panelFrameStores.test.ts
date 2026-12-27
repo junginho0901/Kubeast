@@ -108,6 +108,29 @@ describe('a traces panel before the cluster has said what it has', () => {
   })
 })
 
+describe('a traces panel whose trace read answered 404', () => {
+  const traces = { kind: 'traces', queries: [{ refId: 'A', store: 'tempo', expr: 'abcdef0123456789abcdef0123456789' }] }
+  const answered = async (detail: string) => {
+    state.features = { prometheus: { enabled: true }, traceStore: { enabled: true, clusters: ['kind-a'] } }
+    state.read = { result: null, loading: false, refreshing: false, unavailable: false, error: Object.assign(new Error('x'), { response: { status: 404, data: { detail } } }) }
+    return frame(traces)
+  }
+
+  it('says the trace is missing only where the store answered that', async () => {
+    const m = await answered('trace not found')
+    expect(m.find('panel-trace-not-found')).not.toBeNull()
+  })
+
+  it.each([
+    'trace store "gone" is not registered on this cluster (it has: main)',
+    "the trace store's Service tempo/tempo is not in this cluster: not served by this trace store",
+  ])('says why no store was read, not that the trace is missing: %s', async (detail) => {
+    const m = await answered(detail)
+    expect(m.find('panel-trace-not-found')).toBeNull()
+    expect(m.find('panel-error')).not.toBeNull()
+  })
+})
+
 describe('a canvas panel of fixed shapes', () => {
   const canvas = (queries: unknown) => ({ kind: 'canvas', queries, options: { root: { elements: [] } } })
 

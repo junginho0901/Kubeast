@@ -319,3 +319,20 @@ func withTraceID(r *http.Request, id string) *http.Request {
 	chi.RouteContext(r.Context()).URLParams.Add("traceID", id)
 	return r
 }
+
+func TestATraceReadThatNamesAStoreTheClusterLacksIsNotFound(t *testing.T) {
+	f := newTraceFixture(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"traces":[]}`)) })
+	f.h.traceStore.OwnStores = func(context.Context, string) []traces.NamedPlace { return nil }
+	ask := func(payload auth.TokenPayload) *httptest.ResponseRecorder {
+		r := logSearchRequestAs(traceTarget("/api/v1/namespaces/shop/traces/search", "{}"), "self", "shop", payload)
+		return f.serve(f.h.TraceSearchNamespace, r.WithContext(traces.WithSource(r.Context(), "gone")))
+	}
+	w := ask(podReader)
+	if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "gone") || len(f.requests) != 0 {
+		t.Fatalf("status %d %s, store asked %d times", w.Code, w.Body, len(f.requests))
+	}
+	// the store's names are not told to a person who may not read there
+	if w := ask(auth.TokenPayload{UserID: "u9", Perms: auth.PermissionMatrix{"*": {"resource.deployment.read"}}}); w.Code != http.StatusForbidden {
+		t.Fatalf("status %d %s", w.Code, w.Body)
+	}
+}
