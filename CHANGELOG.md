@@ -41,6 +41,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
+- AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as a value to check.
+- Asking the AI in the chat to change a dashboard draft that waits for approval changes only the panels you name. A new draft on the dashboards screen starts with the cluster's metric, label and template names already read, with one audit row a turn as `ai.dashboard.material`.
 - AI chat on logs: `loki_labels` also says which field holds the lines' level and how to filter it, or that none of the lines read has one, and a `loki_query` on a level that finds nothing says whether the selected lines have a level. The AI is no longer told to find errors by searching lines for the word.
 
 ### Fixed
@@ -172,6 +174,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.
 - A failed AI write of a custom object with no namespace named no longer asks for the namespace when kubectl failed for another reason, and a refused manifest says whether the cluster's kinds could not be read, the kind is not listed, or it lives in a namespace.
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
+- A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
+- Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
 
 ### Security
 

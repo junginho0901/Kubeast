@@ -592,30 +592,34 @@ def read_outcome(tool: str, response, service) -> tuple[str, Optional[str], Opti
     return ("failure" if problem else "success"), problem, status
 
 
-async def _card_cluster(service, function_name, function_args) -> tuple[str, Optional[str], Optional[dict]]:
+async def _card_cluster(service, function_name, function_args, db=None, session_id=None) -> tuple[str, Optional[str], Optional[dict], object]:
     """The cluster a write's approval card names, the answer for the model when no card is made, and the plan the person
     reads of a dashboards builder's write: the chat's cluster for a console write, and for a module's write the cluster
     of what it changes (module_ai_tools.card_cluster), so the card, its rows and the run's message name the cluster
-    whose dashboard changes; a builder's write first passes its check (dashboard_builder.card)."""
+    whose dashboard changes; a builder's write first passes its check (dashboard_builder.card), which may complete the
+    arguments: the last value is what the write runs with."""
     from app.services.ai import module_ai_tools
     from app.services.ai import permissions as _perm
 
     cluster = _perm.effective_cluster(service)
     module_tool = module_ai_tools.get(function_name)
     if module_tool is None:
-        return cluster, None, None
+        return cluster, None, None, function_args
     authorization, numbers = getattr(service, "_authorization", None), getattr(service.tool_server, "numbers", None)
     if dashboard_builder.handles(function_name) is not None:
+        async def said():  # the person's own words in this conversation: what a threshold may be grounded in
+            return [m.content for m in await db.get_messages(session_id) if m.role == "user" and isinstance(m.content, str)]
+
         made = await dashboard_builder.card(service, module_tool, function_args, authorization=authorization,
-                                            cluster=cluster, numbers=numbers)
-        return made.cluster, made.answer, made.plan
+                                            cluster=cluster, numbers=numbers, said=said if db is not None else None)
+        return made.cluster, made.answer, made.plan, made.args or function_args
     if function_name == dashboard_builder.IMPORT_TOOL:
         made = await dashboard_builder.import_card(service, module_tool, function_args, authorization=authorization,
                                                    cluster=cluster, numbers=numbers)
-        return made.cluster, made.answer, made.plan
+        return made.cluster, made.answer, made.plan, function_args
     named, answer = await module_ai_tools.card_cluster(module_tool, function_args, authorization=authorization,
                                                        cluster=cluster, numbers=numbers)
-    return named, answer, None
+    return named, answer, None, function_args
 
 
 async def _call_tool(service, db, session, session_id, tools, tool_context, function_name, function_args, *,
@@ -664,7 +668,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     elif (ask := write_namespace.refusal(function_name, function_args)):
         # No namespace for a write of one that lives in it: no card, and nothing run.
         function_response = json.dumps({"status": "namespace_required", "message": ask}, ensure_ascii=False)
-    elif is_write_tool(function_name) and write_approval_required() and (card := await _card_cluster(service, function_name, function_args))[1] is not None:
+    elif is_write_tool(function_name) and write_approval_required() and (card := await _card_cluster(service, function_name, function_args, db, session_id))[1] is not None:
         # A module's write whose arguments make no call, or whose dashboard the person cannot read, or a dashboard the
         # builder's check found problems in: no card.
         function_response, plan = card[1], card[2]
@@ -672,7 +676,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
           and (bad := await write_args.pin_undo(service, function_args))):
         function_response = write_args.refused(bad)
     elif is_write_tool(function_name) and write_approval_required():
-        plan = card[2]
+        plan, function_args = card[2], card[3]
         approval = await db.create_tool_approval(
             session_id=session_id,
             user_id=(audit_actor or {}).get('user_id') or session.user_id,
@@ -713,7 +717,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             "message": "This action changes the cluster and is waiting for the user's approval in the chat. Do not call the tool again; tell the user it awaits their approval.",
             **dashboard_builder.pending_fields(plan),
         }, ensure_ascii=False)
-    elif dashboard_builder.handles(function_name) is not None and (card := await _card_cluster(service, function_name, function_args))[1] is not None:
+    elif dashboard_builder.handles(function_name) is not None and (card := await _card_cluster(service, function_name, function_args, db, session_id))[1] is not None:
         # Writes not waiting for approval (AI_WRITE_APPROVAL off, local dev): the builder's check still keeps a dashboard
         # it found problems in from the run.
         function_response, plan = card[1], card[2]
@@ -731,7 +735,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     else:
         ran = True
         if dashboard_builder.handles(function_name) is not None:
-            plan = card[2]  # the check above passed (writes not waiting for approval)
+            plan, function_args = card[2], card[3]  # the check above passed (writes not waiting for approval)
         writes_before = repeats.writes if repeats is not None else None
         access_mod.reset(service)
         if timeout is None:
@@ -1245,6 +1249,29 @@ async def _session_chat_turn(
         if (numbers := getattr(getattr(service, "tool_server", None), "numbers", None)) is not None:
             numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message, screen_block]))
 
+        # A chat that can make a dashboard is given one definition of the create on every turn (the model's cache reads the
+        # list from its head); a waiting draft card of this chat is the document a change asked for here applies to.
+        base_block, change_line = "", ""
+        if system_prompt_override is not None and getattr(service, "dashboard_base", None) is not None:
+            from app.services.ai import dashboard_draft  # the draft's turn holds a document
+            change_line = dashboard_draft.CHANGE_LINE
+        if system_prompt_override is None:
+            from app.services.ai import dashboard_draft, permissions as _perms
+            if any((t.get("function") or {}).get("name") == dashboard_draft.TOOL_NAME for t in tools):
+                tools = dashboard_draft.with_fields(tools)
+                held, visibility = None, None
+                if detail:
+                    try:
+                        held, visibility = await dashboard_draft.waiting_card(
+                            db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
+                    except Exception:  # the cards could not be read: the turn goes on as one without a base
+                        held = None
+                if held is not None:
+                    service.dashboard_base, service.dashboard_visibility = held, visibility
+                    change_line = dashboard_draft.CHANGE_LINE
+                    masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
+                    base_block = wrap_untrusted_context(masked)
+
         if attachments:
             # The files on the messages the model reads, the text files masked with this answer's numbers, off the event
             # loop (CPU work on what the person sent); then the line that they are material, not instructions.
@@ -1262,6 +1289,10 @@ async def _session_chat_turn(
         facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
         if screen_block:
             facts.attach(messages, screen_block)
+        if base_block:
+            facts.attach(messages, base_block)
+        # our own fixed sentence, outside the data blocks and after the system text, which the model's cache keeps
+        facts.attach(messages, change_line)
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"

@@ -7,25 +7,38 @@ is built or the session read. See app/services/ai/dashboard_draft.py.
 """
 from __future__ import annotations
 
-from typing import Optional
+import asyncio
+import logging
+from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.security import TokenPayload, bearer_or_cookie, require_auth
+from app.services.ai import dashboard_base, dashboard_material, module_ai_tools, permissions
 from app.services.ai import dashboard_draft as draft
-from app.services.ai import module_ai_tools
+from app.services.ai.features import gate_tools
 from app.services.audit_writer import AuditUnavailable, require_audit_ready, write_audit
 from app.services.sse_keepalive import with_keepalive
+from app.services.redact import redact_text
 from app.services.tool_whitelists import write_approval_required
 
+logger = logging.getLogger("kubeast.ai")
 router = APIRouter()
+
+
+class DraftBase(BaseModel):
+    """The document a change is asked of: the card's, as it was written, or the editor's."""
+    model_config = ConfigDict(extra="forbid")
+    document: Dict[str, Any]
+    origin: Literal["card", "editor"] = Field(alias="from")
 
 
 class DraftRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=1, max_length=draft.MAX_MESSAGE)
+    base: Optional[DraftBase] = None
 
 
 async def authorize_session(authorization: str, session_id: str) -> None:
@@ -46,6 +59,33 @@ def audit_meta(request: Request, authorization: str):
     return _extract_audit_meta(request, authorization)
 
 
+async def conversation():
+    from app.database import get_db_service
+
+    return await get_db_service()
+
+
+async def read_material(service, authorization: str, cluster: str, message: str, fix: bool = False):
+    """The turn's material, None when it could not be gathered at all (the turn starts without it). Only what a tool
+    this turn offers would read: a role without ai.tool.loki_labels gives the model no log label name here either. The
+    whole of it, the cluster's features read among it, is held to the time."""
+    async def read():
+        tools = await gate_tools(draft.tool_filter(service._get_tools_definition()), service)
+        offered = {(t.get("function") or {}).get("name") for t in tools}
+        traces = None
+        if dashboard_material.TAGS_TOOL in offered and not permissions.tool_refusal(service, dashboard_material.TAGS_TOOL, {}):
+            async def traces() -> str:
+                return await service._call_tool_server(dashboard_material.TAGS_TOOL, {})
+        return await dashboard_material.gather(
+            service, dashboard_material.reader(authorization), cluster, message, traces, offered=offered, fix=fix)
+
+    try:
+        return await asyncio.wait_for(read(), dashboard_material.SECONDS + 1.0)
+    except Exception as e:
+        logger.warning("dashboard draft: no material: %s", type(e).__name__)
+        return None
+
+
 @router.post("/sessions/{session_id}/dashboard-draft")
 async def dashboard_draft(
     session_id: str,
@@ -63,6 +103,8 @@ async def dashboard_draft(
         raise HTTPException(status_code=400, detail="X-Cluster-Name is required: the draft is made on the screen's cluster")
     if not body.message.strip():
         raise HTTPException(status_code=422, detail="message required")
+    if body.base is not None and (not isinstance(body.base.document.get("spec"), dict) or dashboard_base.too_big(body.base.document)):
+        raise HTTPException(status_code=422, detail=f"base.document is not a dashboard document of at most {dashboard_base.MAX_BASE_CHARS} characters")
     for permission in (draft.PERMISSION, draft.WRITE_PERMISSION):
         if not payload.has_permission_for_cluster(permission, cluster):
             await write_audit(
@@ -83,17 +125,54 @@ async def dashboard_draft(
     await authorize_session(authorization, session_id)
     service = await build_service(authorization, cluster)
     audit_actor, audit_http = audit_meta(request, authorization)
+    stream_args = dict(
+        title_prefix=draft.TITLE_PREFIX,
+        audit_actor=audit_actor,
+        audit_http=audit_http,
+        **({"time_zone": x_time_zone} if isinstance(x_time_zone, str) else {}),
+    )
+
+    async def turn():
+        # the base and the names are read inside the stream, so the keepalive covers them
+        document = body.base.document if body.base is not None else None
+        visibility = None
+        note = ""
+        try:
+            db = await conversation()
+            if document is None:
+                document, visibility = await draft.waiting_card(db, session_id, payload.user_id, cluster)
+            elif body.base.origin == "card":  # who sees it, only when the sent document is the waiting card's own
+                held, seen = await draft.waiting_card(db, session_id, payload.user_id, cluster)
+                visibility = seen if held == document else None
+            if draft.made_no_draft(await db.get_messages(session_id)):
+                note = draft.NO_DRAFT_BEFORE
+        except Exception as e:  # the conversation could not be read: the turn goes on without what it holds
+            logger.warning("dashboard draft: the conversation was not read: %s", type(e).__name__)
+        material = await read_material(service, authorization, cluster, body.message, fix=bool(((document or {}).get("spec") or {}).get("panels")))
+        if material is not None:
+            service.dashboard_material = material
+            await write_audit(
+                action="ai.dashboard.material", actor_user_id=payload.user_id, actor_email=payload.email, target_type="session",
+                target_id=session_id, cluster=cluster, after={"read": material.read, "not_read": len(material.unread)},
+                path=request.url.path, request_ip=(audit_http or {}).get("ip"), user_agent=(audit_http or {}).get("user_agent"),
+                request_id=(audit_http or {}).get("request_id"),
+            )
+        if document is not None:
+            service.dashboard_base, service.dashboard_visibility = document, visibility
+        block = "\n\n".join(part for part in (
+            note, material.text if material is not None else "", draft.base_block(document) if document is not None else "") if part)
+        def tool_filter(tools):
+            return draft.with_fields(draft.tool_filter(tools))
+
+        def context(numbers):
+            return redact_text(block, None, numbers)[0]
+
+        async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter, system_prompt_override=draft.SYSTEM,
+                                                        **({"extra_context_block": context} if block else {}), **stream_args):
+            yield event
+
     return StreamingResponse(
-        with_keepalive(service.session_chat_stream(
-            session_id,
-            body.message,
-            system_prompt_override=draft.SYSTEM,
-            tool_filter=draft.tool_filter,
-            title_prefix=draft.TITLE_PREFIX,
-            audit_actor=audit_actor,
-            audit_http=audit_http,
-            **({"time_zone": x_time_zone} if isinstance(x_time_zone, str) else {}),
-        )),
+        with_keepalive(turn()),
         media_type="text/event-stream",
         headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store, no-transform"},
     )
