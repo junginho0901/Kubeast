@@ -38,3 +38,11 @@ describe('the per-pod CPU list\'s limit', () => {
     expect(draw(199)).not.toContain('data-testid="per-pod-cpu-limit"')
   })
 })
+
+describe('the per-pod CPU bars', () => {
+  it('say what they are drawn against, and read as millicores', () => {
+    const html = draw(3)
+    expect(html).toContain('Bars compare with the busiest pod.')
+    expect(html).toContain('aria-valuetext="898m"')
+  })
+})

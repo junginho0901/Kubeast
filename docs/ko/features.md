@@ -399,7 +399,7 @@
   (권한이 없는 클러스터는 목록에도 표시하지 않습니다.)
 - 부하/장애 격리 — 클러스터별 클라이언트 풀(LRU) · 서킷 브레이커 · 헬스체크 ·
   rate limit · Prometheus 쿼리 캐시를 사용합니다.
-- Fleet — Core → Fleet(클러스터가 둘 이상일 때)은 접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 상태, 버전, Node, Pod, CPU, 메모리, 울리는 알림입니다. 클러스터 이름을 누르면 그 클러스터로 바꾸고 개요를 엽니다(읽지 못한 줄도 같습니다). 읽을 권한이 없는 칸은 "권한 필요", 답하지 않는 클러스터는 "연결 안 됨", 답하지 않는 메트릭 저장소는 "응답 없음"으로 표시하며 0으로 보이지 않습니다. 울리는 알림은 Kubeast가 받은 알림의 수라서, 알림을 Kubeast로 보내지 않는 클러스터도 0입니다. 화면을 열거나 Refresh를 누를 때 읽고, `≈`는 API 서버가 추정한 수입니다.
+- Fleet — Core → Fleet(클러스터가 둘 이상일 때)은 접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 상태, 버전, Node, Pod, CPU, 메모리, 울리는 알림입니다. 클러스터 이름을 누르면 그 클러스터로 바꾸고 개요를 엽니다(읽지 못한 줄도 같습니다). 읽을 권한이 없는 칸은 "권한 필요", 답하지 않는 클러스터는 "연결 안 됨", 답하지 않는 메트릭 저장소는 "응답 없음"으로 표시하며 0으로 보이지 않습니다. 울리는 알림은 Kubeast가 받은 알림의 수라서, 알림을 Kubeast로 보내지 않는 클러스터도 0입니다. 화면을 열거나 Refresh를 누를 때 읽고, `≈`는 API 서버가 추정한 수, `≥`는 읽을 권한이 없는 Namespace를 뺀 수입니다.
 - 클러스터 스위처 — UI 상단에서 클러스터를 전환하며, 탭마다 URL 쿼리를 기반으로 독립적으로 동작합니다.
 - 커스텀 역할 — 리소스 단위 권한(`resource.*.read/create/edit/delete`)을 설정합니다. 목록·상세만 필요하면 `resource.objects.read`를 사용하고,
   메뉴 가시성(`menu.*`)과 AI 툴(`ai.tool.*`)도 설정합니다.
@@ -436,7 +436,7 @@
   - `k8s_apply_manifest`와 미리 보기 `k8s_diff`에는 `resource.<kind>.edit`이 필요합니다. `kubectl apply`는 없는 객체를 만들기도 하므로, 아직 없는 객체에는 `resource.<kind>.create`도 필요합니다. 이 권한이 없으면 먼저 사용자 권한으로 객체를 조회하고, 객체가 없거나 클러스터가 답하지 않으면 거절합니다.
   - `k8s_execute_command`는 `resource.pod.exec`, undo의 `k8s_rollout`은 `resource.workload.rollback`이 필요합니다.
   - `k8s_cordon_node`, `k8s_cronjob_suspend`, `k8s_cronjob_trigger`는 Cordon, Suspend, Run now 버튼을 해당 라우트로 누르며 `resource.node.cordon`, `resource.cronjob.suspend`, `resource.cronjob.trigger`가 필요합니다. 버튼 권한만 가진 역할도 화면에서 가능한 작업을 AI로 수행할 수 있습니다. Node의 YAML 적용은 화면과 AI 모두 `resource.node.edit`을 확인하며, 클러스터 RBAC이 해당 역할의 그룹에 노드 patch를 허용하면(`edit`은 허용하지 않습니다) 다른 필드처럼 `spec.unschedulable`도 바꿀 수 있습니다.
-  - `<kind>`는 화면이 사용하는 이름(`permResource`)입니다. kind를 소문자로 쓴 경우, `hpa`·`vpa`·`pdb`·`pv`·`pvc`·`crd`, 자체 이름이 없는 kind는 `customresource`입니다.
+  - `<kind>`는 화면이 사용하는 이름(`permResource`)입니다. kind를 소문자로 쓴 경우, `hpa`·`vpa`·`pdb`·`pv`·`pvc`·`crd`, 자체 이름이 없는 kind는 `customresource`입니다. 커스텀 리소스 API는 Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다루며, 자기 권한이 있는 종류(Gateway API, VPA, Policy Reports)는 그 권한을 묻습니다.
   - 호출이 가리키는 kind를 모두 확인합니다. 쉼표로 나열한 kind, 매니페스트의 각 문서, List의 items가 모두 해당합니다. `all`·`api-extensions`·`gateway-api`와 읽을 수 없는 매니페스트에는 `resource.*.<verb>`가 필요합니다. CRD가 정한 짧은 이름이나 카테고리는 `customresource`로 확인합니다.
   - 화면에서 권한을 묻는 읽기에는 다음 권한이 필요합니다. `k8s_get_pod_logs`, `logsearch`, `loki_*` 도구, `alerts_list`: `resource.pod.read`; `helm_read`: `resource.helm.read`; `cost`: `resource.cost.read`; `policy_reports`: `resource.policyreport.read`; `network_policy_check`, `network_policy_effective`: `resource.networkpolicy.read`; `network_*` 흐름 도구: `resource.networkflow.read`; `logfiles`: `resource.pod.logfile`; `alerts_inbox`: `resource.pod.read`; `hygiene`, `hygiene_history`: `admin.hygiene.read`; `audit_search`·`ai_usage`·`audit_integrity`: `admin.audit.read`; `access_review`: `admin.review.read`; `access_requests`: `admin.users.update`; `investigations`: `admin.investigations.read`; `ai_models`: `admin.ai_models.*`; `session_recordings`: `admin.sessions.read`; `nodes_*` 도구: `admin.nodes.read`. `alert_investigate`에는 버튼이 묻는 `resource.alert.investigate`와 `resource.pod.read`가 모두 필요합니다.
   - 나머지 읽기 도구에는 뒤의 목록·상세와 같이 `resource.objects.read`가 필요합니다(아래 읽기 API). 이후 요건은 클러스터 RBAC이 정합니다. `resource.*.read`에는 이 권한이 포함됩니다. Secret 값은 AI로 전달하지 않습니다.

@@ -181,7 +181,7 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (map[strin
 	var quotas *corev1.ResourceQuotaList
 	var limits *corev1.LimitRangeList
 	var nsErr, eventsErr, quotasErr, limitsErr error
-	svcCount, depCount, cmCount, secretCount := 0, 0, 0, 0
+	var svcCount, depCount, cmCount, secretCount *int
 	var pods namespacePodSummary
 	var podsErr error
 
@@ -200,43 +200,43 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (map[strin
 	}()
 	go func() {
 		defer wg.Done()
-		svcCount, _ = countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
+		svcCount = counted(countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
 			l, err := cs.CoreV1().Services(name).List(ctx, o)
 			if err != nil {
 				return 0, metav1.ListMeta{}, err
 			}
 			return len(l.Items), l.ListMeta, nil
-		})
+		}))
 	}()
 	go func() {
 		defer wg.Done()
-		depCount, _ = countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
+		depCount = counted(countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
 			l, err := cs.AppsV1().Deployments(name).List(ctx, o)
 			if err != nil {
 				return 0, metav1.ListMeta{}, err
 			}
 			return len(l.Items), l.ListMeta, nil
-		})
+		}))
 	}()
 	go func() {
 		defer wg.Done()
-		cmCount, _ = countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
+		cmCount = counted(countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
 			l, err := cs.CoreV1().ConfigMaps(name).List(ctx, o)
 			if err != nil {
 				return 0, metav1.ListMeta{}, err
 			}
 			return len(l.Items), l.ListMeta, nil
-		})
+		}))
 	}()
 	go func() {
 		defer wg.Done()
-		secretCount, _ = countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
+		secretCount = counted(countList(func(o metav1.ListOptions) (int, metav1.ListMeta, error) {
 			l, err := cs.CoreV1().Secrets(name).List(ctx, o)
 			if err != nil {
 				return 0, metav1.ListMeta{}, err
 			}
 			return len(l.Items), l.ListMeta, nil
-		})
+		}))
 	}()
 	go func() {
 		defer wg.Done()
@@ -274,8 +274,9 @@ func (s *Service) DescribeNamespace(ctx context.Context, name string) (map[strin
 		"uid":              string(ns.UID),
 		"resource_version": ns.ResourceVersion,
 		"finalizers":       ns.Finalizers,
-		"resource_counts": map[string]int{
-			"pods":        pods.Total,
+		// a kind that could not be listed has no count (null)
+		"resource_counts": map[string]*int{
+			"pods":        counted(pods.Total, podsErr),
 			"services":    svcCount,
 			"deployments": depCount,
 			"configmaps":  cmCount,
@@ -553,4 +554,12 @@ func buildLimitRangeList(items []corev1.LimitRange) []map[string]interface{} {
 // buildLimitItems converts limit range items to map representation.
 func buildLimitItems(items []corev1.LimitRangeItem) []map[string]interface{} {
 	return limitrangerow.Items(items)
+}
+
+// counted is n, or nil when the list it counts failed.
+func counted(n int, err error) *int {
+	if err != nil {
+		return nil
+	}
+	return &n
 }

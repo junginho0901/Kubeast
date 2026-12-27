@@ -488,6 +488,7 @@
     "noAnswer": "No answer",
     "failed": "Could not read",
     "notCounted": "Not counted",
+    "partial": "At least this many: some of your namespaces could not be listed",
     "estimated": "About this many",
     "notRead": "Not read",
     "notReadNote": "Alert counts are read for {{shown}} clusters at once.",
@@ -1147,7 +1148,9 @@
     "kinds": {
       "title": "Scanned kinds",
       "none": "No policy kinds are installed on this cluster.",
-      "forbidden": "no permission"
+      "forbidden": "no permission",
+      "labelledForbidden": "You may not list CustomResourceDefinitions, so policy kinds registered by label are not looked for.",
+      "labelledFailed": "Policy kinds registered by label could not be listed: {{reason}}"
     },
     "source": {
       "label": "labelled CRD",
@@ -2458,6 +2461,7 @@
     }
   },
   "netpolCheck": {
+    "namesUnread": "The names could not be read",
     "open": "Check a connection",
     "title": "Check a connection",
     "subtitle": "Whether NetworkPolicy allows it, and which policy and rule decide.",
@@ -2485,6 +2489,8 @@
     "hostNetwork": "This pod uses the host network: whether policies apply to it depends on the network plugin.",
     "unevaluated": "Not part of this view: {{list}}. These can also allow or block connections.",
     "unevaluatedCheck": "Not part of this check: {{list}}. These can also allow or block the connection.",
+    "otherKinds": "other policy kinds",
+    "discoveryFailed": "discovery failed",
     "countUnknown": "count unknown",
     "direction": "Direction",
     "directionOut": "From {{name}} to the other end",
@@ -2779,6 +2785,7 @@
   },
   "dashboard": {
     "optimization": {
+      "pricingUnread": "OpenCost prices could not be read: no cost shown",
       "missingMeta": "Server did not send meta (finish reason). ai-service may not be rebuilt/restarted.",
       "title": "Optimization suggestions",
       "subtitle": "Requests and limits of each workload container against its usage; recommendation = CPU 95th percentile, memory peak + 15%.",

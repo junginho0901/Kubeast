@@ -10,7 +10,7 @@ import (
 // A Prometheus kept although it does not answer is not "answers".
 func TestConnectionCheck_APrometheusThatDoesNotAnswerIsNotOk(t *testing.T) {
 	row := promDownRow(map[string]interface{}{"available": true, "unanswered": true, "endpoint": "monitoring/prometheus:9090"})
-	if row.State != connectioncheck.Missing || row.Fix == nil {
+	if row.State != connectioncheck.Missing || row.Fix == nil || !row.Unanswered {
 		t.Fatalf("row = %+v", row)
 	}
 }

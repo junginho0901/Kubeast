@@ -100,6 +100,7 @@ export default function TrashTab() {
             </TableBody>
           </Table>
         </div>
+        {list.data?.teams_unread && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-critical" role="alert" data-testid="dashboards-teams-unread">{t('dashboards.list.teamsUnread')}</p>}
         {list.data?.more && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral-muted" data-testid="trash-more">{t('dashboards.trash.more', { rows: items.length.toLocaleString() })}</p>}
       </Card>
     </div>

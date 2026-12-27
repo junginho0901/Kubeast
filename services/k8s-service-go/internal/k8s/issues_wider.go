@@ -395,7 +395,7 @@ func (w *wantedRefs) missing(exists func(namespace, resource string) (map[string
 		for _, kind := range kinds {
 			have, err := exists(ns, refResources[kind])
 			if err != nil {
-				notRead = append(notRead, fmt.Sprintf("%s in %s: %s", refResources[kind], ns, err.Error()))
+				notRead = append(notRead, fmt.Sprintf("%s in %s: %s", refResources[kind], ns, response.Public(err)))
 				continue
 			}
 			names := make([]string, 0, len(w.by[ns][kind]))
@@ -716,7 +716,7 @@ func operatorScoped(scope []string, read func(ns string) ([]Issue, error)) (foun
 	ctx, notes := noteRefusedNamespaces(context.Background())
 	found, err = fanOutNamespaces(scope, read, noteRefusedTo(ctx))
 	if names, why := notes.refused(); len(names) > 0 {
-		notRead = notReadIn(names, why.Error())
+		notRead = notReadIn(names, response.Public(why))
 	}
 	return found, notRead, err
 }
@@ -785,7 +785,7 @@ func (s *Service) widerIssues(ctx context.Context, opts IssuesOptions, in widerI
 		unread("ingresses", response.Public(err), nil)
 	} else {
 		if names, why := ingressRefused.refused(); len(names) > 0 {
-			unread("ingresses", notReadIn(names, why.Error()), names)
+			unread("ingresses", notReadIn(names, response.Public(why)), names)
 		}
 		services, refused, refusedWhy, skipped := ingressServices(ingresses, func(ns string) (map[string]bool, error) {
 			return s.existingNames(ctx, ns, "services")

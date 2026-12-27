@@ -52,6 +52,7 @@ export default function RecentTab() {
           </TableBody>
         </Table>
         {recent.error ? <p className="px-4 py-2 text-xs text-fg-critical">{errorText(recent.error)}</p> : null}
+        {recent.data?.teams_unread && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-critical" role="alert" data-testid="dashboards-teams-unread">{t('dashboards.list.teamsUnread')}</p>}
       </div>
     </Card>
   )

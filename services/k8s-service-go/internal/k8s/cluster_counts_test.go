@@ -77,6 +77,7 @@ func TestGetClusterCounts_FromOneItemOfEachList(t *testing.T) {
 		scope              []string
 		pods, nodes        string
 		refused, estimated []string
+		partial            []string
 	}{
 		{name: "the server says how many more", pods: "42", nodes: "1", estimated: []string{"pods"},
 			lists: map[string]string{"/api/v1/pods": onePodOfMany, "/api/v1/nodes": `{"kind":"NodeList","apiVersion":"v1","metadata":{},"items":[{}]}`}},
@@ -85,7 +86,7 @@ func TestGetClusterCounts_FromOneItemOfEachList(t *testing.T) {
 				"/api/v1/nodes": `{"kind":"NodeList","apiVersion":"v1","metadata":{},"items":[]}`}},
 		{name: "refused nodes", pods: "42", nodes: "?", refused: []string{"nodes"}, estimated: []string{"pods"},
 			lists: map[string]string{"/api/v1/pods": onePodOfMany}},
-		{name: "a grant of namespaces", scope: []string{"a", "b", "c"}, pods: "43", nodes: "?", refused: []string{"nodes"}, estimated: []string{"pods"},
+		{name: "a grant of namespaces", scope: []string{"a", "b", "c"}, partial: []string{"pods"}, pods: "43", nodes: "?", refused: []string{"nodes"}, estimated: []string{"pods"},
 			lists: map[string]string{"/api/v1/namespaces/a/pods": onePodOfMany, "/api/v1/namespaces/b/pods": `{"kind":"PodList","apiVersion":"v1","metadata":{},"items":[{}]}`}},
 		{name: "a grant of namespaces refused in all", scope: []string{"a"}, pods: "?", nodes: "?", refused: []string{"pods", "nodes"}, lists: map[string]string{}},
 	} {
@@ -104,6 +105,9 @@ func TestGetClusterCounts_FromOneItemOfEachList(t *testing.T) {
 			}
 			if !slices.Equal(got.Refused, c.refused) || !slices.Equal(got.Estimated, c.estimated) {
 				t.Errorf("refused %v estimated %v, want %v %v", got.Refused, got.Estimated, c.refused, c.estimated)
+			}
+			if !slices.Equal(got.Partial, c.partial) {
+				t.Errorf("partial %v, want %v", got.Partial, c.partial)
 			}
 			for _, call := range api.asked {
 				if !strings.HasSuffix(call, "?limit=1") {
@@ -159,6 +163,9 @@ func TestGetClusterCounts_FromRunningInformersWithoutKeepingThem(t *testing.T) {
 	}
 	if lineCount(got.Pods) != "2" || !slices.Equal(got.Refused, []string{"nodes"}) {
 		t.Errorf("scoped counts = pods %s refused %v, want a's 2", lineCount(got.Pods), got.Refused)
+	}
+	if !slices.Equal(got.Partial, []string{"pods"}) {
+		t.Errorf("b was refused: partial = %v", got.Partial)
 	}
 	if !ci.lastUsed().Equal(before) {
 		t.Error("the counts must not put off the informers' idle stop")

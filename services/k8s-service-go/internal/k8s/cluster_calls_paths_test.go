@@ -52,7 +52,7 @@ func TestReadsMadeApartFromTheRequestCountForIt(t *testing.T) {
 		},
 		"the discovery lists": func(ctx context.Context, s *Service) { _, _, _ = s.apiResources(ctx) },
 		"a kind's served versions": func(ctx context.Context, s *Service) {
-			_, _ = s.discoverResource(ctx, "apps", "deployments")
+			_, _, _ = s.discoverResource(ctx, "apps", "deployments")
 		},
 		"a config whose callers send their own contexts": func(ctx context.Context, s *Service) {
 			cfg, err := s.UserRESTConfigFor(ctx)

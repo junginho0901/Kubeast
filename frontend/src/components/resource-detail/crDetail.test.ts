@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CRDInfo } from '@/services/api/types'
 import { apiParam, fromParam, toParam } from '../detailParam'
 import drawerSource from '../ResourceDetailDrawer.tsx?raw'
-import { customResourceTarget, detailTarget, drawerObjectKey, drawerResourceType, needsCustomResourceLookup, objectResourceType, otherFields } from './crDetail'
+import { customResourceTarget, detailTarget, drawerObjectKey, drawerResourceType, needsCustomResourceLookup, objectResourceType, otherFields, deletePermissionName } from './crDetail'
 
 // test2 serves Widget from two groups (its own qa.example.com and the number check's), and the number check's
 // BackendTLSPolicy of another group than Gateway API's
@@ -162,5 +162,18 @@ describe('otherFields', () => {
     expect(otherFields(undefined)).toEqual([])
     expect(otherFields(null)).toEqual([])
     expect(otherFields([['a', 1]])).toEqual([])
+  })
+})
+
+describe('the permission a drawer\'s delete asks', () => {
+  const of = (group: string, kind: string) => deletePermissionName('CustomResourceInstance', { group, kind })
+  it('is the Kind\'s own where the console has screens for the Kind in that group', () => {
+    expect(of('gateway.networking.k8s.io', 'HTTPRoute')).toBe('httproute')
+    expect(of('gateway.networking.k8s.io', 'Gateway')).toBe('gateway')
+    expect(of('autoscaling.k8s.io', 'VerticalPodAutoscaler')).toBe('vpa')
+    expect(of('wgpolicyk8s.io', 'ClusterPolicyReport')).toBe('policyreport')
+    expect(of('networking.istio.io', 'Gateway')).toBe('customresource')
+    expect(of('example.com', 'Widget')).toBe('customresource')
+    expect(deletePermissionName('Deployment')).toBe('deployment')
   })
 })

@@ -882,7 +882,8 @@ func lowerLibraryIDs(doc model.Dashboard) model.Dashboard {
 
 // emptiedUnread refuses a save that unlinks a panel whose library panel the caller may not read, or that is not there,
 // into a panel that holds nothing: the read gave none of its content, so there is none to keep, and the save would empty
-// the panel for everyone. Both cases are answered alike. The store is read only when such a panel is sent.
+// the panel for everyone. Both cases are answered alike. So is one the read left out for its size (tooLarge), with its
+// own message. The store is read only when such a panel is sent.
 func (a *API) emptiedUnread(ctx context.Context, p auth.TokenPayload, doc, current model.Dashboard) ([]model.Problem, error) {
 	keys, ids := store.LibraryRefs(current)
 	var emptied, links []string
@@ -904,13 +905,31 @@ func (a *API) emptiedUnread(ctx context.Context, p auth.TokenPayload, doc, curre
 		}
 	}
 	var problems []model.Problem
+	var readable []string
 	for i, k := range emptied {
 		if l, ok := found[links[i]]; !ok || !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
 			problems = append(problems, model.Problem{Path: "spec.panels." + k + ".libraryPanel", Message: "you may not read the library panel of this panel, or it is not there, so unlinking it would leave the panel empty: leave the link as it is, give the panel its content or remove the panel"})
+		} else {
+			readable = append(readable, k)
+		}
+	}
+	if len(readable) == 0 || a.Library == nil {
+		return problems, nil
+	}
+	shown, err := a.resolveLibrary(ctx, p, current)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range readable {
+		if was := shown.Spec.Panels[k]; was.Library != nil && was.Library.TooLarge {
+			problems = append(problems, model.Problem{Path: "spec.panels." + k + ".libraryPanel", Message: tooLargeUnlinked})
 		}
 	}
 	return problems, nil
 }
+
+// tooLargeUnlinked is what a write that would unlink a tooLarge panel into an empty one is told.
+const tooLargeUnlinked = "the library panel of this panel was not read (tooLarge), so unlinking it would leave the panel empty: give the panel its content or remove the panel"
 
 // readsNoQueries are the panel kinds that are whole without a query (the screen's readsNoQueries, the AI's
 // NO_QUERY_KINDS). A new kind left out of it is refused where it could have been saved, never the other way.
