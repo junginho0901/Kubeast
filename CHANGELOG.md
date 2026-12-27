@@ -287,7 +287,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboard: a cluster that refuses the credential is asked for its top pods and nodes once a minute, not every few seconds, and that read answers 502 `cluster_credentials_refused` like the others.
 - Flame chart: the two ends of a step shorter than a second no longer read as the same time.
 - Helm: after the same values fail a second time, the values window names the new failed revision.
-- Coverage: a panel or rule that filters by a `job` or `container` not named as the workload no longer makes the cell "Nothing looks at it"; the cell reads as unknown and is not counted as a gap.
+- Coverage: a panel or rule that filters by the job of kube-state-metrics, kubelet or cadvisor, or by another container of a workload it names, is no longer left out of the map.
 - The Templates tab says when your dashboards could not be read, so a template in use is not marked; a graph group's Pod list that could not be read shows no count instead of 0.
 
 ### Security

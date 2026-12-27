@@ -2,8 +2,7 @@ import type { Signal, Via, Workload } from './model'
 
 // What a query looks at, read from its text alone (no read of the store): the signals it speaks of and the workloads it
 // names. A reading of text is a guess: a query it cannot place covers nothing, so the map errs toward showing a gap that
-// the person can dismiss, never toward calling a workload watched. Where a filter may or may not pick the workload, the
-// answer is "unclear": neither a cover nor a gap.
+// the person can dismiss, never toward calling a workload watched.
 
 const MATCHER = /([A-Za-z_][\w.]*)\s*(=~|!~|!=|=)\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g
 const STRING = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g
@@ -19,8 +18,8 @@ export const NAMESPACE_LABELS = ['namespace', 'kubernetes_namespace', 'k8s_names
 const NAME_LABELS = ['deployment', 'statefulset', 'daemonset', 'workload', 'app', 'app_kubernetes_io_name', 'k8s_app', 'container', 'service', 'service_name', 'service.name', 'resource.service.name', 'destination_workload', 'destination_service_name', 'job', 'k8s_deployment_name', 'k8s_statefulset_name', 'k8s_daemonset_name', 'k8s_container_name']
 const POD_LABELS = ['pod', 'pod_name', 'kubernetes_pod_name', 'k8s_pod_name']
 const WORKLOAD_LABELS = [...NAME_LABELS, ...POD_LABELS]
-// a value of these that is not the workload's name does not rule the workload out: a scrape job or a container is often
-// named otherwise. The jobs of the cluster's exporters are no workload's at all.
+// a job or a container is often named otherwise than its workload, so where a pod or a workload label names the workload a
+// miss here is no "no". The jobs of the cluster's exporters are no workload's: the query is read without them.
 const LOOSE_LABELS = ['job', 'container', 'k8s_container_name']
 const EXPORTER_JOB = /^(kube-state-metrics|kubelet|cadvisor)$/
 
@@ -86,12 +85,12 @@ const exporterJob = (m: Matcher) => m.label === 'job' && (m.op === '=' || m.op =
 
 /**
  * Whether the expression looks at the workload, and how. The namespace matchers must let its namespace through and every
- * matcher on a workload label must let it through, but a job or container matcher that misses only makes the answer
- * "unclear" (an exporter's job is left out altogether when the rest still places the query). Then a positive one that picks workloads by name (not ".*", not ".+")
+ * matcher on a workload label must let it through; an exporter's job is left out, and another job or container that misses
+ * is let by only where a pod or a workload label names the workload. Then a positive one that picks workloads by name (not ".*", not ".+")
  * is "named", or "variable" when a dashboard variable stands in its place; with none an expression that groups by a
  * workload label draws every workload of the namespaces it keeps ("grouped", which is a hint and not a cover); anything else is not a reading of it.
  */
-export function looksAt(expr: string, w: Workload): Via | 'unclear' | null {
+export function looksAt(expr: string, w: Workload): Via | null {
   const ms = matchersOf(expr)
   if (!ms.filter((m) => NAMESPACE_LABELS.includes(m.label)).every((m) => accepts(m, [w.namespace]))) return null
   const onWorkload = ms.filter((m) => WORKLOAD_LABELS.includes(m.label))
@@ -99,9 +98,8 @@ export function looksAt(expr: string, w: Workload): Via | 'unclear' | null {
   if (missed.some((m) => !LOOSE_LABELS.includes(m.label))) return null
   const read = onWorkload.filter((m) => !missed.includes(m))
   const picking = read.filter((m) => (m.op === '=' && m.value !== '') || (m.op === '=~' && !MATCH_ALL.test(m.value) && m.value !== ''))
+  if (!missed.every(exporterJob) && !picking.some((m) => !isVariable(m.value) && !LOOSE_LABELS.includes(m.label))) return null
   if (picking.length > 0) return picking.every((m) => isVariable(m.value)) ? 'variable' : 'named'
-  // an exporter's job says nothing of a workload, so a total over it looks at none; its bare series may be this one's
-  if (missed.length > 0 && !(missed.every(exporterJob) && (AGGREGATE.test(expr) || read.length > 0))) return 'unclear'
   return groupsByWorkload(expr, read) ? 'grouped' : null
 }
 

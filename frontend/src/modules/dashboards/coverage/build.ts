@@ -3,7 +3,7 @@ import { SIGNALS, type Cell, type PanelFacts, type PanelHit, type Row, type Rule
 
 // The workloads x signals table: for each cell, the panels of the stored dashboards and the alerting rules that look at
 // that workload for that signal. A cell nothing looks at is a gap, unless the rules could not be read: a cell no panel
-// draws is then "unknown", not a gap, because a rule may watch it. So is a cell a query may or may not look at.
+// draws is then "unknown", not a gap, because a rule may watch it.
 
 export interface CoverageInput {
   workloads: Workload[]
@@ -39,17 +39,12 @@ export function buildCoverage(i: CoverageInput): Row[] {
   return i.workloads.map((workload) => {
     const panels = new Map<Signal, PanelHit[]>()
     const rules = new Map<Signal, RuleHit[]>()
-    const unclear = new Set<Signal>()
     i.panels.forEach((p, pi) => {
       for (const { q, signals } of panelSignals[pi]) {
         if (signals.length === 0) continue
         const via = looksAt(q.expr, workload)
         if (via === null) continue
         for (const s of signals) {
-          if (via === 'unclear') {
-            unclear.add(s)
-            continue
-          }
           const list = panels.get(s) ?? []
           if (!list.some((h) => h.dashboardId === p.dashboardId && h.panel === p.panel)) list.push({ dashboardId: p.dashboardId, dashboardTitle: p.dashboardTitle, panel: p.panel, title: p.title, via })
           panels.set(s, list)
@@ -63,14 +58,9 @@ export function buildCoverage(i: CoverageInput): Row[] {
       // a rule that sets its own namespace or workload label for its alerts is that one's alone
       const says = labelsSay(r, workload)
       if (says === false) return
-      const found = says ?? via
       for (const s of ruleSignals[ri]) {
-        if (found === 'unclear') {
-          unclear.add(s)
-          continue
-        }
         const list = rules.get(s) ?? []
-        if (!list.some((h) => h.name === r.name)) list.push({ name: r.name, via: found })
+        if (!list.some((h) => h.name === r.name)) list.push({ name: r.name, via: says ?? via })
         rules.set(s, list)
       }
     })
@@ -84,12 +74,11 @@ export function buildCoverage(i: CoverageInput): Row[] {
       const pointed = [...p, ...r].some((h) => h.via !== 'grouped')
       // an alert on logs is the log store's ruler's, which is not read: a log cell is a gap by its panels alone
       const blind = !(i.panelsRead ?? true) || !(i.rulesRead || s === 'logs')
-      const untellable = blind || unclear.has(s)
-      const state: Cell['state'] = pointed ? 'covered' : !empty ? 'grouped' : untellable ? 'unknown' : 'gap'
+      const state: Cell['state'] = pointed ? 'covered' : !empty ? 'grouped' : blind ? 'unknown' : 'gap'
       // a cell only grouped queries draw is a gap that may be a cover: it counts as one unless what could cover it was not read
-      if ((state === 'gap' || (state === 'grouped' && !untellable)) && i.columns[s]) gaps++
-      if (untellable && state !== 'covered' && i.columns[s]) untold.push(s)
-      cells[s] = { panels: p, rules: r, state, ...(state === 'unknown' && !blind ? { filtered: true } : {}) }
+      if ((state === 'gap' || (state === 'grouped' && !blind)) && i.columns[s]) gaps++
+      if (blind && state !== 'covered' && i.columns[s]) untold.push(s)
+      cells[s] = { panels: p, rules: r, state }
     }
     return { workload, cells, gaps, untold }
   })

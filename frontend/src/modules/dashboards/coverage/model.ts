@@ -49,15 +49,13 @@ export interface Cell {
   // a workload label draw it (a hint, not a cover); gap: nothing looks at it; unknown: nothing draws it and what could
   // have covered it (the rules or the dashboards) could not be read, so it is not called a gap
   state: 'covered' | 'grouped' | 'gap' | 'unknown'
-  // unknown because a query's job or container filter may or may not pick the workload, with everything read
-  filtered?: boolean
 }
 
 export interface Row {
   workload: Workload
   cells: Record<Signal, Cell>
   gaps: number
-  // cells with a column that are neither covered nor a known gap: what could cover them was not read or cannot be told
+  // cells with a column that are neither covered nor a known gap: what could cover them was not read
   untold?: Signal[]
 }
 

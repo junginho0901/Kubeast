@@ -99,22 +99,17 @@ describe('the table of workloads and signals', () => {
   })
 })
 
-describe('a query that filters by a job or a container it cannot place', () => {
-  const restarts = { name: 'Restarts', query: 'kube_pod_container_status_restarts_total{job="kube-state-metrics"} > 3', labels: {} }
-  const throttled = panel('cpu', 'timeseries', 'prometheus', 'sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{container="nginx"}[5m]))')
-
-  it('leaves the cell unknown, not a gap, and counts nothing for it', () => {
-    const [row] = buildCoverage({ workloads: [web], panels: [throttled], rules: [restarts], rulesRead: true, columns: all })
-    expect(row.cells.errors).toMatchObject({ state: 'unknown', filtered: true, rules: [] })
-    expect(row.cells.saturation).toMatchObject({ state: 'unknown', filtered: true, panels: [] })
-    expect(row.cells.requests.state).toBe('gap')
-    expect(row.untold).toEqual(['errors', 'saturation'])
-    expect(row.gaps).toBe(4)
-  })
-
-  it('takes the workload a rule\'s own labels name', () => {
-    const [row] = buildCoverage({ workloads: [web], panels: [], rules: [{ ...restarts, labels: { namespace: 'shop', deployment: 'web' } }], rulesRead: true, columns: all })
-    expect(row.cells.errors.state).toBe('covered')
+describe('a query that filters by a job or a container of something else', () => {
+  it('neither covers a workload nor makes its cell unknown', () => {
+    const alone = panel('app', 'timeseries', 'prometheus', 'sum(rate(http_requests_total{job="checkout", pod=~"$pod"}[5m]))')
+    const [row] = buildCoverage({
+      workloads: [web], panels: [alone], rulesRead: true, columns: all,
+      rules: [
+        { name: 'NodeCPU', query: 'avg by (instance) (rate(node_cpu_seconds_total{job="node-exporter"}[5m])) > 0.9', labels: {} },
+        { name: 'APIErrors', query: 'sum(rate(apiserver_request_total{job="apiserver", code=~"5.."}[5m])) > 1', labels: {} },
+      ],
+    })
+    expect([row.cells.requests.state, row.cells.errors.state, row.cells.saturation.state]).toEqual(['gap', 'gap', 'gap'])
     expect(row.untold).toEqual([])
   })
 })
