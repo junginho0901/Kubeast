@@ -464,16 +464,17 @@ func (s *Service) callerPodRowsIn(ctx context.Context, chosen []string, revision
 		return nil, err
 	}
 	var rows []*podRow
+	var refused []string // of a grant's namespaces, those the list left out
 	if len(chosen) > 1 {
 		rows, err = listPodRowsChosen(ctx, cs.CoreV1(), namespaces)
 	} else {
-		rows, err = listPodRows(ctx, cs.CoreV1(), namespaces)
+		rows, err = listPodRows(ctx, cs.CoreV1(), namespaces, func(ns string, _ error) { refused = append(refused, ns) })
 	}
 	if err != nil {
 		release()
 		return nil, err
 	}
-	return &podRowSet{rows: rows, source: "list", release: release}, nil
+	return &podRowSet{rows: rows, source: "list", release: release, all: len(namespaces) == 0, namespaces: namesNotIn(namespaces, refused)}, nil
 }
 
 // callerNamespaces is what a list as the caller covers: the namespace chosen

@@ -19,6 +19,7 @@ import {
   IdCard,
   Info,
   Layers,
+  Box,
   LayoutDashboard,
   MemoryStick,
   MessageSquare,
@@ -57,6 +58,7 @@ function inOrder(items: Omit<MenuItem, 'order'>[]): MenuItem[] {
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const ClusterView = lazy(() => import('@/pages/ClusterView'))
 const Fleet = lazy(() => import('@/pages/Fleet'))
+const InfraMap = lazy(() => import('@/pages/InfraMap'))
 const Monitoring = lazy(() => import('@/pages/Monitoring'))
 const AlertInbox = lazy(() => import('@/pages/alerts/AlertInbox'))
 const Cost = lazy(() => import('@/pages/Cost'))
@@ -150,6 +152,7 @@ export const consoleModule: ModuleContract = {
         { label: 'nav.dashboard', href: '/', icon: LayoutDashboard, exact: true },
         { label: 'nav.clusterView', href: '/cluster-view', icon: Layers },
         { label: 'nav.fleet', defaultLabel: 'Fleet', href: '/fleet', icon: Cloud, testId: 'nav-fleet', when: 'fleet' },
+        { label: 'nav.infraMap', defaultLabel: 'Infra Map', href: '/infra-map', icon: Box, beta: true },
         { label: 'nav.monitoring', href: '/monitoring', icon: Activity },
         { label: 'nav.alerts', defaultLabel: 'Alerts', href: '/alerts', icon: BellRing, testId: 'nav-alerts', when: 'alerts' },
         { label: 'nav.cost', href: '/cost', icon: Coins, when: 'cost' },
@@ -336,6 +339,7 @@ export const consoleModule: ModuleContract = {
     { path: '', page: Dashboard },
     { path: 'cluster-view', page: ClusterView },
     { path: 'fleet', page: Fleet },
+    { path: 'infra-map', page: InfraMap },
     { path: 'monitoring', page: Monitoring },
     { path: 'alerts', page: AlertInbox },
     { path: 'cost', page: Cost },

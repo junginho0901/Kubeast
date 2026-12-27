@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import en from '../i18n/locales/en.json'
 import ko from '../i18n/locales/ko.json'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { readFailure } from './useRefresh'
+import { addressRead, readFailure } from './useRefresh'
 
 // the shared notices tell the floating chat; this test reads the screen
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
@@ -34,5 +34,15 @@ describe("a page's Refresh", () => {
     expect(html).toMatch(/Refresh failed at 2026-11-10 \d{2}:00:07: k8s-service unreachable</)
     expect(html).toContain('role="alert"')
     expect(renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(RefreshFailure, { failure: null })))).toBe('')
+  })
+})
+
+describe('addressRead', () => {
+  it('leaves out the parameters that read nothing again, and keeps the rest', () => {
+    const at = (search: string) => addressRead('/infra-map', search, ['selected'])
+    expect(at('?cluster=a&selected=Pod%2Fx')).toBe(at('?cluster=a'))
+    expect(at('?cluster=a&namespace=x')).not.toBe(at('?cluster=a'))
+    expect(at('?cluster=b')).not.toBe(at('?cluster=a'))
+    expect(addressRead('/pods', '?a=1&b=2')).toBe('/pods?a=1&b=2')
   })
 })

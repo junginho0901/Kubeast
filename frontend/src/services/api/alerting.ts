@@ -93,3 +93,98 @@ export const alertingApi = {
     await client.delete(object(namespace, name), on(cluster, { params: { cluster, resourceVersion } }))
   },
 }
+
+// The AlertmanagerConfig objects of the selected cluster (/alerting/receivers). A receiver's value (secretValue) is only
+// ever sent: no answer holds it, and keepSecret leaves the stored one where the receiver still sends to the same place.
+
+export type ReceiverType = 'slack' | 'webhook' | 'pagerduty' | 'email'
+
+export interface AlertingReceiver {
+  name: string
+  type: ReceiverType
+  secretValue?: string
+  keepSecret?: boolean
+  channel?: string
+  to?: string
+  from?: string
+  smarthost?: string
+  username?: string
+  sendResolved: boolean
+}
+
+export type MatchType = '=' | '!=' | '=~' | '!~'
+
+export interface AlertingMatcher {
+  name: string
+  value: string
+  matchType?: MatchType
+}
+
+export interface AlertingRoute {
+  receiver: string
+  groupBy?: string[]
+  groupWait?: string
+  groupInterval?: string
+  repeatInterval?: string
+  matchers?: AlertingMatcher[]
+}
+
+// namespace and name are the path's: the server refuses a body that names them
+export interface AlertingReceiverInput {
+  labels: Record<string, string>
+  receivers: AlertingReceiver[]
+  route: AlertingRoute
+  resourceVersion: string
+}
+
+export interface AlertingListedReceiver {
+  name: string
+  kinds: string[]
+  secrets?: string[]
+  // the rest only where the object is editable
+  type?: ReceiverType
+  channel?: string
+  to?: string
+  from?: string
+  smarthost?: string
+  username?: string
+  sendResolved?: boolean
+}
+
+export interface AlertingReceiverRow {
+  namespace: string
+  name: string
+  source: AlertingRuleRow['source']
+  editable: boolean
+  unsupported?: string
+  scope: 'namespace' | 'all' | 'unknown'
+  resourceVersion?: string
+  labels?: Record<string, string>
+  receivers: AlertingListedReceiver[]
+  route?: AlertingRoute
+}
+
+export interface AlertingReceiverList {
+  amTarget: string
+  strategy: string
+  receivers: AlertingReceiverRow[]
+  defaults: { namespace: string; labels: Record<string, string> }
+  truncated: boolean
+  warnings: string[]
+}
+
+export interface AlertingReceiverSaved {
+  namespace: string
+  name: string
+  resourceVersion: string
+  warnings?: string[]
+}
+
+const receiver = (namespace: string, name: string) => `/alerting/receivers/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`
+
+export const alertingReceiverApi = {
+  list: async (cluster: string, signal?: AbortSignal): Promise<AlertingReceiverList> => (await client.get('/alerting/receivers', on(cluster, { signal, listStatus: false }))).data,
+  put: async (namespace: string, name: string, body: AlertingReceiverInput, cluster: string): Promise<AlertingReceiverSaved> => (await client.put(receiver(namespace, name), body, on(cluster))).data,
+  remove: async (namespace: string, name: string, resourceVersion: string, cluster: string): Promise<{ warnings?: string[] }> =>
+    (await client.delete(receiver(namespace, name), on(cluster, { params: { cluster, resourceVersion } }))).data,
+}
