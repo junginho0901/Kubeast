@@ -1628,12 +1628,16 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
     # what the model was given of this document hid some of it: a text written again must still hold those pieces
     changed_from = before if before is not None else base if base is not None else _same_dashboard(service, doc)
-    if changed_from is not None and (lost := dashboard_draft.lost_hidden(changed_from, doc)):
+    lost, hidden_gone = dashboard_draft.hidden_change(changed_from, doc) if changed_from is not None else ([], [])
+    if lost:
+        where = ("here in this editor" if before is None and getattr(service, "dashboard_base_from_screen", False) is True
+                 else "in the dashboard's editor" if before is not None
+                 else "in the dashboard's editor after approving the card")
         places = ", ".join(lost[:5])
         return Card(named, _answer({"status": "invalid", "error": "hidden_value",
                                     "message": f"Nothing was saved and the user got no card: {places} holds a value you were not given, "
                                                "and what you sent leaves it out. Leave that text as it is and tell the user to change "
-                                               "it there on the screen.",
+                                               f"it {where}.",
                                     "problems": [{"path": path, "message": "holds a value you were not given"} for path in lost[:5]]},
                                    numbers), None)
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
@@ -1751,6 +1755,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             plan["checklist"] = checklist
     if notes:
         plan["filled"] = notes[:MAX_NOTES_SHOWN]
+    if hidden_gone:
+        plan["hidden_gone"] = hidden_gone[:MAX_NOTES_SHOWN]
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)
     if tool.name == "dashboards_create":

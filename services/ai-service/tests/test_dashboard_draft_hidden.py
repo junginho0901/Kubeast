@@ -2,6 +2,7 @@
 gets no card, on the editor's document, the chat's waiting card and a saved dashboard."""
 import copy
 import json
+import signal
 
 import pytest
 
@@ -109,3 +110,85 @@ async def test_a_bare_link_of_the_base_is_read_from_the_library(modules_on, gate
     base = _doc({"a": _panel("stat", "A", "up")}, [{"name": "linked", "kind": "query", "libraryVariable": {"id": link}}])
     await _screens([{"op": "replace", "path": "/spec/panels/a/title", "value": "B"}], base)
     assert any(r.url.path == dashboard_builder.LIBRARY_VARIABLE_PATH + link for r in gateway.seen)
+
+
+def test_a_long_text_that_does_not_line_up_is_answered_at_once():
+    text = "".join(f"password: value{i}\n" for i in range(40)) + "token: abcdef, "
+
+    def stop(*_):
+        raise TimeoutError
+
+    before = signal.signal(signal.SIGALRM, stop)
+    signal.alarm(5)
+    try:
+        lost = draft.lost_hidden(_doc({"t": {"kind": "text", "title": "T", "options": {"content": text}}}),
+                                 _doc({"t": {"kind": "text", "title": "T", "options": {"content": "keep"}}}))
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, before)
+    assert lost == ["panels/t/options/content"]
+
+
+@pytest.mark.parametrize("text, read, pieces", [
+    ("a: one, b: two.", "a: <REDACTED:x>, b: <REDACTED:x>.", ["one", "two"]),
+    ("onetwo", "<REDACTED:x><REDACTED:x>", ["onetwo"]),
+    ("a: one", "A: <REDACTED:x>", ["a: one"]),
+    ("a: one tail", "a: <REDACTED:x> end", ["a: one tail"]),
+    ("a: one, a: two", "a: <REDACTED:x>, gone <REDACTED:x>", ["a: one, a: two"]),
+    ("xx", "x<REDACTED:x>x", []),
+])
+def test_the_pieces_behind_the_placeholders(text, read, pieces):
+    assert draft._hidden(text, read) == pieces
+
+
+KEPT = 'count(kube_secret_info{namespace="$namespace"})'
+
+
+def _wide():
+    base = _base()
+    base["spec"]["panels"]["two"] = {**_panel("timeseries", "Two", "up"),
+                                     "queries": [{"refId": "A", "expr": QUERY}, {"refId": "B", "expr": "up"}]}
+    base["spec"]["variables"].append({"name": "note", "kind": "textbox", "label": f"password: {HIDDEN}", "current": {"text": "x", "value": "x"}})
+    return base
+
+
+def _replace(path, value):
+    return {"op": "replace", "path": path, "value": value}
+
+
+@pytest.mark.parametrize("operations, names", [
+    ([{"op": "move", "from": "/spec/panels/notes", "path": "/spec/panels/notes2"}, _replace("/spec/panels/notes2/options/content", "keep")], ["Notes"]),
+    ([{"op": "remove", "path": "/spec/panels/notes"},
+      {"op": "add", "path": "/spec/panels/login", "value": {"kind": "text", "title": "Notes", "options": {"content": "keep"}}}], ["Notes"]),
+    ([_replace("/spec/panels/two/queries", [{"refId": "B", "expr": "up"}, {"refId": "A", "expr": KEPT}])], ["Two"]),
+    ([{"op": "remove", "path": "/spec/panels/two/queries/0"}, {"op": "add", "path": "/spec/panels/two/queries/-", "value": {"refId": "C", "expr": KEPT}}], ["Two"]),
+    ([{"op": "remove", "path": LINK}, {"op": "add", "path": "/spec/panels/m/links", "value": [{"title": "wiki", "url": "https://wiki.example/x"}]}], ["M"]),
+    ([_replace("/spec/panels/two/queries/0/expr", "up")], ["Two"]),
+    ([_replace("/spec/variables/2/name", "memo"), _replace("/spec/variables/2/label", "Memo")], ["note"]),
+    ([{"op": "remove", "path": "/spec/panels/notes"}], ["Notes"]),
+    ([_replace("/spec/panels/m/title", "MM")], []),
+    ([{"op": "move", "from": "/spec/panels/notes", "path": "/spec/panels/notes2"}], []),
+], ids=["moved and rewritten", "removed and added", "list reordered", "removed and appended", "link moved", "another query's text",
+        "variable renamed", "panel removed", "another panel", "moved only"])
+async def test_the_plan_names_where_a_value_the_model_was_not_given_drops_out(modules_on, gateway, operations, names):
+    made = await _screens(operations, _wide())
+    assert made.answer is None, made.answer
+    assert made.plan.get("hidden_gone", []) == names
+    assert HIDDEN not in json.dumps(made.plan.get("hidden_gone", []))
+
+
+@pytest.mark.parametrize("from_screen, where", [(True, "it here in this editor."),
+                                                (False, "it in the dashboard's editor after approving the card.")])
+async def test_the_refusal_says_where_the_person_can_change_it(modules_on, gateway, from_screen, where):
+    person = _person(ADMIN)
+    person.dashboard_base, person.dashboard_base_from_screen = _base(), from_screen
+    made = await dashboard_builder.card(person, module_ai_tools.get("dashboards_create"), {"operations": LOSE},
+                                        authorization=AUTH, cluster="c1", now=1_800_000_000)
+    assert json.loads(made.answer)["message"].endswith(where)
+
+
+async def test_a_saved_dashboards_refusal_names_its_editor(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (200, {"id": SAVED_ID, "version": 3, "visibility": "private", "dashboard": _base()})
+    made = await dashboard_builder.card(_person(ADMIN), module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": LOSE},
+                                        authorization=AUTH, cluster="c1", now=1_800_000_000)
+    assert json.loads(made.answer)["message"].endswith("it in the dashboard's editor.")

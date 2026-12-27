@@ -151,30 +151,70 @@ def _places(document: Any) -> Dict[tuple, str]:
 
 
 def _hidden(text: str, read: str) -> List[str]:
-    """The pieces of text that stand behind the placeholders of what was read; all of it where the two do not line up."""
+    """The pieces of text that stand behind the placeholders of what was read; all of it where the two do not line up.
+    One pass: each literal of what was read is looked for once, after the one before it."""
     if text == read:
         return []
     literals = _NUMBERED_PLACEHOLDER.split(read)[::2]
-    found = re.fullmatch("(.*?)".join(map(re.escape, literals)), text, re.DOTALL) if len(literals) > 1 else None
-    return [piece for piece in found.groups() if piece] if found else [text]
+    if len(literals) > 1 and text.startswith(literals[0]) and text.endswith(literals[-1]):
+        at, end = len(literals[0]), len(text) - len(literals[-1])
+        pieces = []
+        for literal in literals[1:-1]:
+            found = text.find(literal, at, end)
+            if found < 0:
+                return [text]
+            pieces.append(text[at:found])
+            at = found + len(literal)
+        if at <= end:
+            return [piece for piece in (*pieces, text[at:end]) if piece]
+    return [text]
+
+
+def _by_owner(places: Dict[tuple, str]) -> Dict[tuple, List[str]]:
+    out: Dict[tuple, List[str]] = {}
+    for (owner, _), text in places.items():
+        out.setdefault(owner, []).append(text)
+    return out
+
+
+def _named(owner: tuple, path: tuple, shown: Any) -> str:
+    """A panel by the title the model was given of it, a variable by its name, the rest by where it stands."""
+    kind, name = owner
+    if kind == "panels":
+        panel = ((shown.get("spec") or {}).get("panels") or {}).get(name)
+        return str((panel or {}).get("title") or name) if isinstance(panel, dict) else name
+    return name or "/".join(path)
+
+
+def hidden_change(before: Dict[str, Any], after: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    """What after does to the pieces of before the model was never given.
+    (the places whose text it writes anew without one: a place, panel or variable taken out, and a text moved within
+    its panel or variable, are not ones;
+    the names of the panels and variables that hold fewer of one now, as the document as a whole does)."""
+    was, now, shown = _places(before), _places(after), _read_as(before)
+    read = _places(shown)
+    held, holds = _by_owner(was), _by_owner(now)
+    held_sets, holds_sets = {o: set(t) for o, t in held.items()}, {o: set(t) for o, t in holds.items()}
+    whole_before, whole_after = "\0".join(was.values()), "\0".join(now.values())
+    before_of, after_of = {o: "\0".join(t) for o, t in held.items()}, {o: "\0".join(t) for o, t in holds.items()}
+    lost, gone = [], []
+    for place, text in was.items():
+        owner, path = place
+        pieces = _hidden(text, read.get(place, ""))
+        if not pieces:
+            continue
+        new = now.get(place)
+        if (new is not None and new != text and new not in held_sets[owner] and text not in holds_sets.get(owner, set())
+                and any(piece not in new for piece in pieces)):
+            lost.append("/".join([*(p for p in owner if p), *path]))
+        if any(whole_after.count(piece) < whole_before.count(piece)
+               and after_of.get(owner, "").count(piece) < before_of[owner].count(piece) for piece in set(pieces)):
+            gone.append(_named(owner, path, shown))
+    return lost, list(dict.fromkeys(gone))
 
 
 def lost_hidden(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
-    """The places of before whose text after writes anew without a piece the model was never given. A place, panel or
-    variable taken out, and a text moved within its panel or variable, are not ones."""
-    was, now, read = _places(before), _places(after), _places(_read_as(before))
-    lost = []
-    for place, text in was.items():
-        owner, path = place
-        new = now.get(place)
-        if new is None or new == text:
-            continue
-        held = {t for (o, _), t in was.items() if o == owner}
-        if new in held or text in {t for (o, _), t in now.items() if o == owner}:
-            continue
-        if any(piece not in new for piece in _hidden(text, read.get(place, ""))):
-            lost.append("/".join([*(p for p in owner if p), *path]))
-    return lost
+    return hidden_change(before, after)[0]
 
 
 NO_DRAFT_BEFORE = "The previous answer of this conversation made no draft."
