@@ -352,7 +352,7 @@ func withoutSecretsOf(snapshot json.RawMessage, namespace string) (json.RawMessa
 	if len(out) == 0 {
 		return snapshot, nil
 	}
-	var counts map[string]int
+	var counts map[string]json.RawMessage
 	if err := json.Unmarshal(report["counts"], &counts); err != nil {
 		return nil, err
 	}
@@ -363,11 +363,11 @@ func withoutSecretsOf(snapshot json.RawMessage, namespace string) (json.RawMessa
 	for _, f := range out {
 		switch {
 		case f.exempt:
-			counts["exempt"]--
+			counts["exempt"] = addTo(counts["exempt"], -1)
 		case f.severity == k8s.HygieneCritical || f.severity == k8s.HygieneWarning:
-			counts[f.severity]--
+			counts[f.severity] = addTo(counts[f.severity], -1)
 		default:
-			counts[k8s.HygieneInfo]--
+			counts[k8s.HygieneInfo] = addTo(counts[k8s.HygieneInfo], -1)
 		}
 		for _, c := range checks {
 			var id string

@@ -71,7 +71,21 @@ func countsOf(v interface{}) map[string]interface{} {
 			out[name] = n
 		}
 	}
+	if notRead, ok := counts["not_read"]; ok {
+		out["not_read"] = notRead
+		blankNotRead(out)
+	}
 	return out
+}
+
+// blankNotRead: a 0 the report names in not_read is unknown, so it is told as null.
+func blankNotRead(counts map[string]interface{}) {
+	names, _ := counts["not_read"].([]interface{})
+	for _, name := range names {
+		if key, ok := name.(string); ok && counts[key] == float64(0) {
+			counts[key] = nil
+		}
+	}
 }
 
 func adminPage(args map[string]interface{}) (limit, offset int) {

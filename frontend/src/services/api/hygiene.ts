@@ -22,6 +22,8 @@ export interface HygieneCheck {
   // upgrade checks: the target minor the check starts at, and whether it ran for this report's target
   since?: number
   applies: boolean
+  // a list the check reads was not read: its 0 is not "none found"
+  not_read?: boolean
 }
 
 export interface HygieneFinding {
@@ -48,6 +50,8 @@ export interface HygieneCounts {
   warning: number
   info: number
   exempt: number
+  // the counts above that may be short: a check that gives them did not read all of its lists
+  not_read?: ('critical' | 'warning' | 'info' | 'exempt')[]
 }
 
 export interface HygieneReport {
@@ -84,6 +88,15 @@ export interface HygieneResponse {
   report: HygieneReport
 }
 
+// Servers up to 0.9.1 send null for a report with no finding, and sign-offs stored then keep it.
+const listed = (report: HygieneReport): HygieneReport => ({
+  ...report,
+  excluded_namespaces: report.excluded_namespaces ?? [],
+  checks: report.checks ?? [],
+  findings: report.findings ?? [],
+  collectors: report.collectors ?? [],
+})
+
 export const hygieneApi = {
   getHygieneConfig: async (): Promise<HygieneConfig> => {
     const { data } = await client.get('/cluster/hygiene/config')
@@ -92,7 +105,7 @@ export const hygieneApi = {
 
   getHygiene: async (cluster: string): Promise<HygieneResponse> => {
     const { data } = await client.get('/cluster/hygiene', { params: { cluster } })
-    return data
+    return { ...data, report: listed(data.report) }
   },
 
   // Taken with the session cookie (hooks/useDownload), so a refusal says why on the page; the server names the file.
@@ -113,6 +126,6 @@ export const hygieneApi = {
 
   getHygieneSnapshot: async (cluster: string, id: string): Promise<HygieneReview> => {
     const { data } = await client.get(`/cluster/hygiene/snapshot/${encodeURIComponent(id)}`, { params: { cluster } })
-    return data
+    return data.snapshot ? { ...data, snapshot: { ...data.snapshot, report: listed(data.snapshot.report) } } : data
   },
 }

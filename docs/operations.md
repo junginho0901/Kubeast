@@ -40,7 +40,7 @@ Policy engines such as Kyverno and Trivy Operator write a report for each resour
 
 Use Cluster Hygiene to find configuration risks in running workloads and other cluster resources, even when they appear healthy. Use Check issues for current failures. Cluster Hygiene also records sign-off on the monthly check for ISMS-P 2.10.2 security configuration monitoring and 2.11.2 periodic inspection.
 
-Select a cluster in Cluster → Cluster Hygiene to run the checks. k8s-service reads Pods, Namespaces, NetworkPolicies, RBAC and `kubernetes.io/tls` Secrets as the viewer (impersonation). It evaluates the resources immediately, without installing an external scanner or running a background job. Lists it can't read appear under "skipped checks".
+Select a cluster in Cluster → Cluster Hygiene to run the checks. k8s-service reads Pods, Namespaces, NetworkPolicies, RBAC and `kubernetes.io/tls` Secrets as the viewer (impersonation). It evaluates the resources immediately, without installing an external scanner or running a background job. Lists it can't read appear under "skipped checks". A count from a check that did not read all of its lists says "Not read" instead of 0, or `N+` where some were found; in the API it is named in `counts.not_read` and `checks[].not_read`.
 
 | Check | Basis | Severity |
 |---|---|---|

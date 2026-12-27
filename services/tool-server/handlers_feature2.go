@@ -148,6 +148,19 @@ func cutHygieneReport(report map[string]interface{}, args map[string]interface{}
 		report["filter"] = map[string]string{"severity": severity, "check": check}
 	}
 	capList(report, "findings", hygieneFindCap)
+	if counts, ok := report["counts"].(map[string]interface{}); ok {
+		blankNotRead(counts)
+	}
+	checks, _ := report["checks"].([]interface{})
+	for _, c := range checks {
+		if m, ok := c.(map[string]interface{}); ok && m["not_read"] == true {
+			for _, key := range []string{"findings", "exempt"} {
+				if m[key] == float64(0) {
+					m[key] = nil
+				}
+			}
+		}
+	}
 }
 
 // handlePolicyReports: the policy summary (per policy and namespace) or the

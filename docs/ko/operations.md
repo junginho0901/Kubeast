@@ -44,7 +44,7 @@ Kubeast는 정책을 만들거나 데이터를 저장하지 않습니다.
 
 - 외부 스캐너는 설치하지 않습니다.
 - Cluster → Cluster Hygiene에서 클러스터를 선택하면 k8s-service가 로그인한 사용자의 신원(impersonation)으로 파드·Namespace·NetworkPolicy·RBAC·`kubernetes.io/tls` Secret을 읽습니다. 점검은 조회 시점에 실행하며 별도의 백그라운드 작업은 없습니다.
-- 읽지 못한 목록은 숨기지 않고 "건너뛴 점검"으로 보여 줍니다.
+- 읽지 못한 목록은 숨기지 않고 "건너뛴 점검"으로 보여 줍니다. 목록을 다 읽지 못한 점검의 건수는 0 대신 "읽지 못함"으로, 일부를 찾았으면 `N+`로 보입니다. API에서는 `counts.not_read`와 `checks[].not_read`에 적힙니다.
 
 | 점검 | 근거 | 심각도 |
 |---|---|---|

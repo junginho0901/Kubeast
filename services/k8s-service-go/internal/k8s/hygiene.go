@@ -140,6 +140,8 @@ type HygieneCheckSummary struct {
 	// when this report's target is below it (the check did not run).
 	Since   int  `json:"since,omitempty"`
 	Applies bool `json:"applies"`
+	// NotRead: a list the check reads was not read, so its 0 is not "none found".
+	NotRead bool `json:"not_read,omitempty"`
 }
 
 // HygieneCollector is a list the report could not read (its checks are skipped).
@@ -153,6 +155,83 @@ type HygieneCounts struct {
 	Warning  int `json:"warning"`
 	Info     int `json:"info"`
 	Exempt   int `json:"exempt"`
+	// NotRead names the counts above that may be short: a check that gives them did not read all of its lists.
+	NotRead []string `json:"not_read,omitempty"`
+}
+
+// hygieneCheckReads are the lists (HygieneCollector.What) each check's findings come from.
+var hygieneCheckReads = map[string][]string{
+	"pss.privileged":                      {"pods"},
+	"pss.host-namespaces":                 {"pods"},
+	"pss.hostpath":                        {"pods"},
+	"pss.host-ports":                      {"pods"},
+	"pss.capabilities":                    {"pods"},
+	"pss.other-baseline":                  {"pods"},
+	"pss.restricted":                      {"pods"},
+	"image.latest":                        {"pods"},
+	"resources.memory-limit":              {"pods"},
+	"resources.requests":                  {"pods"},
+	"ns.pss-label":                        {"namespaces"},
+	"ns.network-policy":                   {"namespaces", "networkpolicies"},
+	"ns.default-used":                     {"pods"},
+	"sa.default-token":                    {"pods"},
+	"rbac.cluster-admin":                  {"clusterrolebindings", "rolebindings"},
+	"rbac.wildcard":                       {"clusterroles", "roles"},
+	"tls.expiry":                          {"secrets"},
+	"upgrade.removed-api.helm":            {"helm"},
+	"upgrade.removed-api.crd":             {"customresourcedefinitions"},
+	"upgrade.deprecated-api.requests":     {"metrics"},
+	"upgrade.webhook.fail-closed":         {"validatingwebhookconfigurations", "mutatingwebhookconfigurations", "services", "endpointslices"},
+	"upgrade.pdb.blocks-drain":            {"poddisruptionbudgets"},
+	"upgrade.node.skew":                   {"nodes"},
+	"upgrade.kube-proxy.ipvs":             {"pods", "nodes", "kube-proxy"},
+	"upgrade.pod.git-repo":                {"pods"},
+	"upgrade.service.external-ips":        {"services"},
+	"upgrade.scheduling.v1alpha2":         {"scheduling.k8s.io/v1alpha2"},
+	"upgrade.node.cgroup-v1":              {"nodes"},
+	"reliability.single-replica":          {"deployments", "statefulsets"},
+	"reliability.no-readiness-probe":      {"deployments", "statefulsets", "daemonsets"},
+	"reliability.terminating-stuck":       {"pods"},
+	"reliability.service-no-endpoints":    {"services", "endpointslices"},
+	"reliability.ingress-backend-missing": {"ingresses", "services"},
+	"efficiency.pv-released":              {"persistentvolumes"},
+	"efficiency.pvc-unused":               {"persistentvolumeclaims", "pods", "deployments", "statefulsets", "daemonsets", "cronjobs", "jobs"},
+	"reliability.no-pdb":                  {"deployments", "statefulsets", "poddisruptionbudgets"},
+	"reliability.no-topology-spread":      {"deployments", "statefulsets"},
+	"efficiency.orphan-configmap":         append([]string{"configmaps"}, orphanUseLists...),
+	"efficiency.orphan-secret":            append([]string{"secrets"}, orphanUseLists...),
+}
+
+// hygieneHigherSeverities are the severities a check's findings can have besides its own.
+var hygieneHigherSeverities = map[string]string{
+	"tls.expiry":                      HygieneCritical,
+	"upgrade.deprecated-api.requests": HygieneCritical,
+	"upgrade.webhook.fail-closed":     HygieneCritical,
+	"upgrade.node.skew":               HygieneCritical,
+}
+
+// markNotRead marks the checks that did not read their lists and the counts that those checks give.
+func markNotRead(rep *HygieneReport, failed map[string]bool, target int) {
+	short := map[string]bool{}
+	for i := range rep.Checks {
+		c := &rep.Checks[i]
+		// without the server version there is no target, and no upgrade check ran
+		c.NotRead = target == 0 && failed["serverversion"] && strings.HasPrefix(c.ID, "upgrade.")
+		if c.Applies {
+			for _, list := range hygieneCheckReads[c.ID] {
+				c.NotRead = c.NotRead || failed[list]
+			}
+		}
+		if c.NotRead {
+			short[c.Severity], short[hygieneHigherSeverities[c.ID]], short["exempt"] = true, true, true
+		}
+	}
+	rep.Counts.NotRead = nil
+	for _, key := range []string{HygieneCritical, HygieneWarning, HygieneInfo, "exempt"} {
+		if short[key] {
+			rep.Counts.NotRead = append(rep.Counts.NotRead, key)
+		}
+	}
 }
 
 type HygieneReport struct {
@@ -617,6 +696,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 		c.Since = hygieneCheckSince[c.ID]
 		c.Applies = target > 0 && hygieneCheckApplies(c.ID, target) || !strings.HasPrefix(c.ID, "upgrade.")
 	}
+	markNotRead(&rep, in.Failed, target)
 	return rep
 }
 
@@ -1247,7 +1327,7 @@ func (b *hygieneBuilder) report(now time.Time, excluded []string, collectors []H
 			rep.Counts.Info++
 		}
 	}
-	rep.Findings = b.findings
+	rep.Findings = append(rep.Findings, b.findings...)
 	if len(rep.Findings) > hygieneMaxFindings {
 		rep.Findings, rep.Truncated = rep.Findings[:hygieneMaxFindings], true
 	}
