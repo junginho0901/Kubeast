@@ -112,7 +112,7 @@ export interface AssistInput {
   drawn?: Facts['drawn']
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong'; params: Record<string, string> }
 
 // The query the answer card speaks of: the one query of the panel the AI last wrote, as long as the draft holds it
 export interface AnswerCardState {
@@ -183,6 +183,9 @@ export interface AssistState {
   undo: () => void
   forget: () => void
 }
+
+// facts.REF_MAX of the server: the longest query name a request takes, in characters
+const MAX_REF = 64
 
 const detailOf = (err: unknown): string => {
   const e = err as { response?: { data?: { detail?: unknown }; status?: number }; message?: string }
@@ -350,6 +353,12 @@ export function useAssist(i: AssistInput): AssistState {
       const unread = (failed: string | undefined) => {
         const key = failed === 'budget' ? 'namesBudget' : 'namesUnread'
         if (failed && !notes.some((n) => n.key === key)) notes.push({ key, params: { reason: failed } })
+      }
+      // a query whose name is past what a request takes is not sent, so a press about it asks nothing
+      const pressed = asked.find((q) => q.refId === extra?.ref) ?? head
+      if ((task === 'fix_query' || task === 'write_query') && pressed && [...pressed.refId].length > MAX_REF) {
+        setNotices([{ key: 'nameTooLong', params: {} }])
+        return
       }
       const writes = task === 'fix_query' || task === 'write_query' || task === 'adjust'
       // the namespace list is read beside the names

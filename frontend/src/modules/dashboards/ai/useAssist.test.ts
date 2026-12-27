@@ -900,6 +900,22 @@ describe('what the server held back, in the editor', () => {
     expect(hook({ obs, cluster: 'c2', scopeCluster: 'c2' }).notices.map((n) => n.key)).toEqual(['clusterMoved'])
   })
 
+  it.each([['fix_query', undefined], ['fix_query', 'n'.repeat(65)], ['write_query', 'n'.repeat(65)]] as const)('asks no model for %s on a query whose name is past 64 characters', async (task, ref) => {
+    const long = 'n'.repeat(65)
+    current = { ...first, form: { ...first.form, queries: [{ refId: long, store: 'prometheus', expr: 'down' }, { refId: 'A', store: 'prometheus', expr: 'up' }] } }
+    await hook({ obs }).run(task, 'x', {}, ref ? { ref } : undefined)
+    expect(post).not.toHaveBeenCalled()
+    expect(hook({ obs }).notices.map((n) => n.key)).toEqual(['nameTooLong'])
+    expect(hook({ obs }).busy).toBe(false)
+  })
+
+  it.each([['n'.repeat(65), 'A'], ['A', 'n'.repeat(64)]])('asks for the query pressed when its name is taken', async (other_, ref) => {
+    current = { ...first, form: { ...first.form, queries: [{ refId: other_, store: 'prometheus', expr: 'down' }, { refId: ref, store: 'prometheus', expr: 'up' }] } }
+    post.mockResolvedValue(answer())
+    await hook({ obs }).run('fix_query', 'x', {}, { ref })
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
   const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }
 
   it('puts the query in, says the name was kept, and swaps it on a press', async () => {

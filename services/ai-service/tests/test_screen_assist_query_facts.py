@@ -319,3 +319,44 @@ def test_a_query_with_a_name_past_the_limit_is_left_out_of_the_request_and_the_o
     words = _prompt(model)
     assert "past_it" not in words and "at_it" in words and f"- Query {'m' * 64} ran and returned 0 rows" in words
     assert [a["id"] for a in out["actions"]] == ["set_query"]
+
+
+def _queries(*refs):
+    return {"kind": "timeseries", "queries": [{"ref_id": ref, "store": "prometheus", "expr": "up"} for ref in refs]}
+
+
+def _fill(ref):
+    return {"say": "Done.", "actions": [{"id": "set_query", "args": {"ref_id": ref, "expr": "up == 0"}}], "ask": []}
+
+
+@pytest.mark.parametrize("name,written", [
+    ("CPU some", "<<<CPU some>>>"), ("A", "<<<A>>>"), ("a >>> b", facts_mod.ref_words("a >>> b")), ("x\ny", facts_mod.ref_words("x\ny")),
+])
+def test_a_name_written_with_its_marks_is_that_query(monkeypatch, name, written):
+    out, _, _ = _press(monkeypatch, _fill(written), panel=_queries("B", name))
+    assert [a["args"]["ref_id"] for a in out["actions"]] == [name]
+
+
+@pytest.mark.parametrize("written", ["<<<CPU>>>", "<<<CPU some> >>", "<<<CPU some", "CPU some>>>", "<<< CPU some >>>", "<<<<<<CPU some>>>>>>", "<<<>>>"])
+def test_a_name_that_only_partly_matches_is_of_no_query(monkeypatch, written):
+    out, _, _ = _press(monkeypatch, _fill(written), panel=_queries("CPU some"))
+    assert out["actions"] == [] and out["dropped"] == [{"id": "set_query", "reason": "unknown_query"}]
+
+
+def test_the_model_is_told_how_many_queries_it_is_not_shown(monkeypatch):
+    line = "Queries of this panel that are not shown, each with a name over 64 characters: 2."
+    _, model, _ = _press(monkeypatch, _answer("up"), panel=_queries("A", "n" * 65, "m" * 70))
+    assert line in _prompt(model) and "n" * 65 not in _prompt(model)
+    _, model, _ = _press(monkeypatch, _answer("up"), panel=_queries("A", "n" * 64))
+    assert "not shown" not in _prompt(model)
+
+
+def test_a_name_that_looks_like_a_secret_is_masked_and_still_that_query(monkeypatch):
+    name = "password=hunter2hunter2"
+    panel = {"kind": "timeseries", "queries": [{"ref_id": "B", "store": "loki", "expr": "", "hidden": True}, {"ref_id": name, "store": "loki", "expr": ""}]}
+    facts = {"labels_of": name, "lists": [{"of": "labels", "ref": name, "state": "ok", "names": ["app"]}]}
+    _, model, _ = _press(monkeypatch, _fill("B"), panel=panel, facts=facts, labels=["app"])
+    told = _prompt(model)
+    assert "hunter2" not in told and "the store of the first query holds" not in told
+    assert "the store of query <<<password=" in told
+    assert any(line.startswith("- ") and "password=" in line and "app" in line for line in told.split("FACTS (")[1].splitlines())
