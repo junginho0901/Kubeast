@@ -312,6 +312,9 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 		if resp != nil {
 			rel = resp.Release
 		}
+		if values == nil && rel != nil {
+			values = rel.Config
+		}
 		err = actionFailed(deletedWithErrors(err, s.timedOut(translateSDKError(err), started, rel)))
 		return nil, maskedError(err, releaseRef{name, namespace}, values)
 	}
@@ -447,7 +450,7 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if err != nil {
 		err = actionFailed(s.timedOut(translateSDKError(err), started, newRel))
 		if !errors.Is(err, ErrNotFound) {
-			err = &recordedError{error: err, recorded: maskedError(err, releaseRef{name, namespace}, current.Config, vals)}
+			err = &recordedError{error: err, base: base.Config, recorded: maskedError(err, releaseRef{name, namespace}, current.Config, base.Config, vals)}
 		}
 		if deleted := pruned.deleted(); len(deleted) > 0 {
 			return &UpgradeResult{DeletedRevisions: deleted}, err

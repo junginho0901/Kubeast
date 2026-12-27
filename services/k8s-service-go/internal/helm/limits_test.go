@@ -69,6 +69,31 @@ func hookedRelease(t *testing.T, values ...map[string]interface{}) (*Service, *s
 	return svc, store, cs, hang
 }
 
+// After a failed upgrade the SDK compares with the deployed revision, whose values the newest one need not hold.
+func TestAnUpgradeAfterAFailedOneQuotesNeitherRevisionsValues(t *testing.T) {
+	ctx := identity("admin")
+	password := func(v string) map[string]interface{} {
+		return map[string]interface{}{"auth": map[string]interface{}{"password": v}}
+	}
+	svc, store, _, hang := hookedRelease(t, password("fake-deployed-password"))
+	if _, err := svc.UpgradeValues(ctx, testNS, testRelease, "auth:\n  password: fake-failed-password\n", false); !errors.Is(err, ErrHookTimeout) {
+		t.Fatalf("first: %v", err)
+	}
+	if status(t, store, 1) != release.StatusDeployed || status(t, store, 2) != release.StatusFailed {
+		t.Fatal("the deployed revision is not the older one")
+	}
+	hang.says = "fake-deployed-password and fake-failed-password"
+	_, err := svc.UpgradeValuesWithoutReveal(ctx, testNS, testRelease, "v: changed\n", false)
+	if !errors.Is(err, ErrHookTimeout) {
+		t.Fatalf("err: %v", err)
+	}
+	for _, text := range []string{err.Error(), Recorded(err).Error()} {
+		if strings.Contains(text, "fake-deployed-password") || strings.Contains(text, "fake-failed-password") {
+			t.Fatalf("text: %s", text)
+		}
+	}
+}
+
 func assertHookTimeout(t *testing.T, err error, hang *hangingHooks) {
 	t.Helper()
 	if !errors.Is(err, ErrHookTimeout) || !strings.Contains(err.Error(), "the hook migrate did not finish within 50ms") || !strings.Contains(err.Error(), "may still be in the cluster") {
