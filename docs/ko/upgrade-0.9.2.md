@@ -31,9 +31,9 @@
 
 ## 자기 밖을 가리키는 차트 스키마
 
-- **이런 release는 콘솔에서 값을 바꿀 수 없습니다.** 차트나 하위 차트의 `values.schema.json`에 `http`, `https`, `file` 주소나 `defs.json` 같은 다른 파일을 가리키는 `$ref`가 있으면, 미리보기와 저장이 400이 됩니다. 글은 `values don't meet the specifications of the schema(s)`로 시작하고 `external schema $ref resolution is not supported`가 들어 있습니다. 값이 틀린 것이 아닙니다. 같은 파일 안을 가리키는 `$ref`(`#/...`)는 전처럼 읽습니다.
-- 값을 바꾸려면 `helm upgrade <release> <chart> --version <설치된 버전> -n <namespace> -f values.yaml --skip-schema-validation`을 실행합니다. `values.yaml`에는 release의 값을 모두 담습니다. 이때 Helm은 값을 스키마와 대조하지 않습니다.
-- 콘솔에서 다시 바꾸려면 가리키는 내용을 파일 안에 담은 스키마(`#/$defs/...`)의 차트로 release를 올립니다.
+- **이런 release는 콘솔에서 값을 더 바꿀 수 없습니다.** 차트의 `values.schema.json`에 `http`, `https`, `file` 주소나 `defs.json` 같은 다른 파일을 가리키는 `$ref`가 있으면 미리보기와 저장이 400입니다. 글은 `values don't meet the specifications of the schema(s)`로 시작하고 `external schema $ref resolution is not supported`를 담습니다. 값이 틀린 것은 아닙니다. 같은 파일 안의 `$ref`(`#/...`)는 전처럼 읽습니다. 하위 차트가 있는 release는 전처럼 다른 글(`the values of a release with subcharts cannot be changed here`)로 거절합니다.
+- 가리키는 내용을 파일 안에 담은 스키마(`#/$defs/...`)의 차트가 있으면 release를 그 차트로 올립니다. 하위 차트가 없는 release는 그 뒤 콘솔에서 다시 바꿀 수 있습니다.
+- 그런 차트가 없는 동안에는 `helm get values <release> -n <namespace> -o yaml > values.yaml`로 지금 값을 모두 받아 고친 뒤 `helm upgrade <release> <chart> --version <설치된 버전> -n <namespace> -f values.yaml`을 실행합니다. Helm도 같은 글로 거절하고 차트를 믿을 때만 그 한 번에 `--skip-schema-validation`을 붙입니다. 밖을 가리키는 곳만이 아니라 차트와 하위 차트의 스키마 검사가 모두 꺼지므로, `--dry-run=server`로 먼저 보세요.
 
 ## ConfigMap 값의 일부를 가립니다
 

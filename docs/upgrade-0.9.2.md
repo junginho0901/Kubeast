@@ -31,9 +31,9 @@ On a metrics store that several clusters share, a rule without the cluster label
 
 ## A chart schema that refers outside itself
 
-- **The values of such a release can no longer be changed from the console.** When the chart's `values.schema.json`, or a subchart's, has a `$ref` to an `http`, `https` or `file` address, or to another file such as `defs.json`, the preview and the save are a 400 that starts `values don't meet the specifications of the schema(s)` and names `external schema $ref resolution is not supported`. Your values are not what is wrong. A `$ref` within the same file (`#/...`) is read as before.
-- To change the values, run `helm upgrade <release> <chart> --version <installed version> -n <namespace> -f values.yaml --skip-schema-validation`, with `values.yaml` holding all the values of the release. Helm then does not check the values against the schema.
-- To use the console again, upgrade the release to a chart whose schema holds what it refers to (`#/$defs/...`).
+- **The values of such a release can no longer be changed from the console.** When the chart's `values.schema.json` has a `$ref` to an `http`, `https` or `file` address, or to another file such as `defs.json`, the preview and the save are a 400 that starts `values don't meet the specifications of the schema(s)` and names `external schema $ref resolution is not supported`. Your values are not what is wrong. A `$ref` within the same file (`#/...`) is read as before. A release with subcharts is refused with other words, as before (`the values of a release with subcharts cannot be changed here`).
+- When there is a version of the chart whose schema holds what it refers to (`#/$defs/...`), upgrade the release to it. A release without subcharts can then be changed from the console again.
+- While there is no such chart, take all the current values with `helm get values <release> -n <namespace> -o yaml > values.yaml`, edit them and run `helm upgrade <release> <chart> --version <installed version> -n <namespace> -f values.yaml`. If Helm refuses it with the same message and you trust the chart, add `--skip-schema-validation` for that one run. It turns off every schema check of the chart and its subcharts, not only the outside reference, so look with `--dry-run=server` first.
 
 ## ConfigMap values are partly hidden
 
