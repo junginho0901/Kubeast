@@ -81,19 +81,19 @@ func maskArguments(items []string, programs map[string]bool, st *Stats) []string
 			masked = maskHeaderItem(item, st)
 		case programs["curl"] && (userArgument.MatchString(before) ||
 			hasAnyPrefix(item, "-u", "--user=", "--proxy-user=")):
-			if head, secret, found := strings.Cut(item, ":"); found && password(secret, false) {
+			if head, secret, found := strings.Cut(item, ":"); found && password(secret, true) {
 				masked = head + ":<REDACTED:password>"
 			}
 		case programs["mysql"] && strings.HasPrefix(item, "-p") && len(item) > 2:
-			if password(item[2:], false) && !portsShaped.MatchString(item[2:]) {
+			if password(item[2:], true) && !portsShaped.MatchString(item[2:]) {
 				masked = "-p<REDACTED:password>"
 			}
 		case i == sshpass && len(item) > 2:
-			if password(item[2:], false) {
+			if password(item[2:], true) {
 				masked = "-p<REDACTED:password>"
 			}
 		case (before == "-p" && (i-1 == sshpass || programs["login"])) || (before == "-a" && programs["redis-cli"]):
-			if password(item, false) {
+			if password(item, true) {
 				masked = "<REDACTED:password>"
 			}
 		}

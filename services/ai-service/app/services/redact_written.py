@@ -66,18 +66,38 @@ def _ends_there(text: str, at: int, value: str) -> bool:
     return bool(_LABEL_END.match(text, at))
 
 
-# A reference that is closed stands for a value kept elsewhere: ${NAME}, $(NAME), {{ template }}.
-_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}+\}|\$\([A-Za-z_][A-Za-z0-9_.\-]{0,64}+\)|\{\{[^{}\n]{0,128}+\}\}")
+# A reference that is closed stands for a value kept elsewhere: ${NAME}, $(a command), {{ template }}.
+_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}+\}|\$\((?:[^()\n]++|\([^()\n]*+\))++\)|\{\{[^{}\n]{0,128}+\}\}")
+# The references a name alone fills: a label's value that holds one is composed, as `e2e-${tag}-1` is.
+_NAMED_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}+\}|\$\([A-Za-z_][A-Za-z0-9_.\-]{0,64}+\)|\{\{[^{}\n]{0,128}+\}\}")
+_ALNUM = re.compile(r"[A-Za-z0-9]")
+# Behind a flag ending in "-pass": a number, a time, an address with its port or a file's name.
+_NOT_A_PASS = re.compile(r"[0-9]{1,4}+(?:ms|[smhd])?|[a-z][a-z0-9.\-]*+:[0-9]{1,5}|[\w\-]++\.(?:mp4|log|txt|json|ya?ml)")
+
+
+def _only_references(value: str) -> bool:
+    """A value is kept elsewhere when nothing but marks stands beside its references."""
+    rest, count = _REFERENCE.subn("", value)
+    return count > 0 and not _ALNUM.search(rest)
+
+
+def _quotes_a_reference(text: str, at: int, quote: str) -> bool:
+    """A reference fills the quotes that open before text[at]; it may hold quotes of the other kind."""
+    reference = _REFERENCE.match(text, at)
+    return bool(reference) and text.startswith(quote[-1], reference.end())
+
+
 # A note or a placeholder that opens with a bracket: (the, [optional], [REDACTED
 _BRACKETED = re.compile(r"[(\[][A-Za-z]*+[)\]]?")
 # Flags whose names end in "pass" and hold a password; the rules for such a key would read a result.
 _PASS_FLAGS = ("pass", "passphrase", "requirepass", "masterauth")
 
 
-def _is_value(key: str, value: str, quoted: bool = False) -> bool:
-    """Whether what stands where a value would is one. In quotes a first character says nothing about it."""
+def _is_value(key: str, value: str, quoted: bool = False, composed: bool = True) -> bool:
+    """Whether what stands where a value would is one. In quotes a first character says nothing about it. A value composed
+    around a named reference stays under a label; behind a flag only one that is all references does."""
     v = value.strip("*_`~\"'.,;:!()")
-    if not v or not v.isascii() or _REFERENCE.search(value) or (value.startswith("<") and ">" in value):
+    if not v or not v.isascii() or _only_references(value) or (composed and _NAMED_REFERENCE.search(value)) or (not quoted and value in ("{{", "{{-")) or (value.startswith("<") and ">" in value):
         return False
     if not quoted and (_BRACKETED.fullmatch(value) or v.startswith(("http://", "https://", "/", "./", "~/"))):
         return False
@@ -109,6 +129,8 @@ def _names_or_states(key: str, value: str) -> bool:
     if v == "-" or _VARIABLE_NAME.fullmatch(v):
         return True
     k = key.lower()
+    if k.endswith("-pass") and _NOT_A_PASS.fullmatch(v):
+        return True
     if k.endswith(("password", "passwords", "passwd", "pwd") + _PASS_FLAGS):
         return False
     if "token" in k and _COUNT.fullmatch(v):
@@ -276,8 +298,9 @@ def _mask_flags(text: str, stats: Stats) -> str:
         key = m.group(1).lstrip("-")
         group = 4 if m.group(3) else 5
         value = m.group(group) if group == 4 else _trimmed(m.group(group))
-        if not value or _PLAIN_WORD.fullmatch(value) or _INLINE_REFERENCE.match(value) or not _is_value(key, value, group == 4) \
-                or _names_or_states(key, value) or _file_after_a_key("", value) or value.startswith("id="):
+        if not value or _PLAIN_WORD.fullmatch(value) or _INLINE_REFERENCE.match(value) or not _is_value(key, value, group == 4, composed=False) \
+                or _names_or_states(key, value) or _file_after_a_key("", value) or value.startswith("id=") \
+                or (group == 4 and _quotes_a_reference(m.string, m.start(group), m.group(3))):
             return m.group(0)
         stats.add("key_name", 1)
         head = m.group(0)[:m.start(group) - m.start()]
@@ -327,7 +350,7 @@ def _line_end(text: str, at: int) -> int:
 def _password(value: str, quoted: bool = False) -> bool:
     """Whether what a program's flag holds is a password, not the text that closes around the flag or a reference. In
     quotes it may begin with any character a closing quote is not read as."""
-    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _REFERENCE.search(value):
+    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _only_references(value):
         return False
     if value.startswith("<") and ">" in value:
         return False
@@ -351,6 +374,8 @@ def _mask_command(command: str, stats: Stats) -> str:
                 value = value.rstrip(",;)")
             elif value[:1] in (".", "<", "`") and (" " in value or not m.string.startswith(m.group(2)[-1], m.end(3))):
                 return m.group(0)  # the quote closed a sentence or a string
+            if quoted and _quotes_a_reference(m.string, m.start(3), m.group(2)):
+                return m.group(0)
             if not _password(value, quoted) or (family == "mysql" and _PORTS.fullmatch(value)):
                 return m.group(0)
             stats.add("key_name", 1)

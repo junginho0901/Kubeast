@@ -30,7 +30,7 @@ def programs_of(items: list) -> set:
 def _list_value(key: str, value: str) -> bool:
     if not value or "\n" in value or value.startswith(("-", "@")):
         return False
-    return _is_value(key, value) and not _names_or_states(key, value)
+    return _is_value(key, value, composed=False) and not _names_or_states(key, value)
 
 
 # sshpass's flags that take no value, and those whose value is the next argument.
@@ -66,16 +66,16 @@ def mask_arguments(items: list, programs: set, stats: Stats) -> list:
             new = _header_line(item, stats)
         elif "curl" in programs and (_USER_ARGUMENT.fullmatch(before) or item.startswith(("-u", "--user=", "--proxy-user="))):
             head, colon, password = item.partition(":")
-            if colon and password and _password(password):
+            if colon and password and _password(password, True):
                 new = head + ":<REDACTED:password>"
         elif "mysql" in programs and item.startswith("-p") and len(item) > 2:
-            if _password(item[2:]) and not _PORTS.fullmatch(item[2:]):
+            if _password(item[2:], True) and not _PORTS.fullmatch(item[2:]):
                 new = "-p<REDACTED:password>"
         elif i == sshpass and len(item) > 2:
-            if _password(item[2:]):
+            if _password(item[2:], True):
                 new = "-p<REDACTED:password>"
         elif (before == "-p" and (i - 1 == sshpass or "login" in programs)) or (before == "-a" and "redis-cli" in programs):
-            if item and _password(item):
+            if item and _password(item, True):
                 new = "<REDACTED:password>"
         if new != item:
             out[i] = new

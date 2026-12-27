@@ -41,8 +41,9 @@ _RUNS = [
     "API key: ", "토큰: ", "**password**: ", "| password | ", "| token | ", "app --password ", "app --token ", "curl -u ",
     "curl -u a:", "mysql -p", "Cookie: ", "Cookie: a=", "Authorization: ", "curl -H x-token:", "password:\n  ",
     "token:\n  ", '["app","--token","', "- --token\n- ",
+    'app --password "$(', "mysql -p'$(", '["app","--password","$(',
 ]
-_TAILS = ["a", "A", "Aa", "a-", "aA", "1", " ", "-", "_", "=", ":", ".", "\t"]
+_TAILS = ["a", "A", "Aa", "a-", "aA", "1", " ", "-", "_", "=", ":", ".", "\t", "(", "(a)", "$(", "((", "{{", "${a}"]
 
 
 @pytest.mark.parametrize("head", _RUNS)

@@ -74,19 +74,44 @@ func hasAnyPrefix(s string, prefixes ...string) bool {
 }
 
 var (
-	// A reference that is closed stands for a value kept elsewhere: ${NAME}, $(NAME), {{ template }}.
-	reference = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}\}|\$\([A-Za-z_][A-Za-z0-9_.\-]{0,64}\)|\{\{[^{}\n]{0,128}\}\}`)
+	// A reference that is closed stands for a value kept elsewhere: ${NAME}, $(a command), {{ template }}.
+	reference        = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}\}|\$\((?:[^()\n]|\([^()\n]*\))+\)|\{\{[^{}\n]{0,128}\}\}`)
+	leadingReference = regexp.MustCompile(`^(?:\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}\}|\$\((?:[^()\n]|\([^()\n]*\))+\)|\{\{[^{}\n]{0,128}\}\})`)
 	// A note or a placeholder that opens with a bracket: (the, [optional], [REDACTED
 	bracketed = regexp.MustCompile(`^[(\[][A-Za-z]*[)\]]?$`)
 )
 
+var (
+	// The references a name alone fills: a label's value that holds one is composed, as `e2e-${tag}-1` is.
+	namedReference = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_.\-]{0,64}\}|\$\([A-Za-z_][A-Za-z0-9_.\-]{0,64}\)|\{\{[^{}\n]{0,128}\}\}`)
+	alnum          = regexp.MustCompile(`[A-Za-z0-9]`)
+	// Behind a flag ending in "-pass": a number, a time, an address with its port or a file's name.
+	notAPass = regexp.MustCompile(`^(?:[0-9]{1,4}(?:ms|[smhd])?|[a-z][a-z0-9.\-]*:[0-9]{1,5}|[0-9A-Za-z_\-]+\.(?:mp4|log|txt|json|ya?ml))$`)
+)
+
+// onlyReferences reports a value kept elsewhere: nothing but marks stands beside its references.
+func onlyReferences(value string) bool {
+	return reference.MatchString(value) && !alnum.MatchString(reference.ReplaceAllLiteralString(value, ""))
+}
+
+// quotesAReference reports a reference that fills the quotes opened before s[at]; it may hold quotes of the other kind.
+func quotesAReference(s string, at int, quote string) bool {
+	m := leadingReference.FindStringIndex(s[at:])
+	return m != nil && strings.HasPrefix(s[at+m[1]:], quote[len(quote)-1:])
+}
+
 // Flags whose names end in "pass" and hold a password; the rules for such a key would read a result.
 var passFlags = []string{"pass", "passphrase", "requirepass", "masterauth"}
+
+// isLabelValue is isWrittenValue for what a label holds, where a value composed around a named reference stays.
+func isLabelValue(key, value string, quoted bool) bool {
+	return !namedReference.MatchString(value) && isWrittenValue(key, value, quoted)
+}
 
 // isWrittenValue reports whether what stands where a value would is one. In quotes a first character says nothing about it.
 func isWrittenValue(key, value string, quoted bool) bool {
 	v := strings.Trim(value, "*_`~\"'.,;:!()")
-	if v == "" || !isASCII(v) || reference.MatchString(value) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
+	if v == "" || !isASCII(v) || onlyReferences(value) || (!quoted && (value == "{{" || value == "{{-")) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
 		return false
 	}
 	if !quoted && (bracketed.MatchString(value) || hasAnyPrefix(v, "http://", "https://", "/", "./", "~/")) {
@@ -147,6 +172,9 @@ func namesOrStates(key, value string) bool {
 		return true
 	}
 	k := strings.ToLower(key)
+	if strings.HasSuffix(k, "-pass") && notAPass.MatchString(v) {
+		return true
+	}
 	if endsWithAny(k, []string{"password", "passwords", "passwd", "pwd"}) || endsWithAny(k, passFlags) {
 		return false
 	}
@@ -280,7 +308,7 @@ func maskLabels(s string, st *Stats) string {
 				end = start + len(value)
 			}
 		}
-		if !isWrittenValue(key, value, !bare) || (!bare && strings.ContainsAny(value, " \t")) || !endsThere(s[after:], value) ||
+		if !isLabelValue(key, value, !bare) || (!bare && strings.ContainsAny(value, " \t")) || !endsThere(s[after:], value) ||
 			namesOrStates(key, value) {
 			continue
 		}
@@ -352,7 +380,7 @@ func maskTables(s string, st *Stats) string {
 				continue
 			}
 			value := strings.Trim(cells[j], " \t\r*`~\"'")
-			if value == "" || strings.ContainsAny(value, " \t") || cellName(value) != "" || !isWrittenValue(key, value, false) || namesOrStates(key, value) {
+			if value == "" || strings.ContainsAny(value, " \t") || cellName(value) != "" || !isLabelValue(key, value, false) || namesOrStates(key, value) {
 				continue
 			}
 			cells[j] = strings.Replace(cells[j], value, "<REDACTED:"+key+">", 1)
@@ -384,7 +412,7 @@ func maskNextLine(s string, st *Stats) string {
 		}
 		m := valueAlone.FindStringSubmatch(lines[i])
 		if m == nil || len(m[1]) <= len(head[1]) || strings.IndexByte("-#*&!|>[{<", m[2][0]) >= 0 ||
-			strings.HasSuffix(m[2], ":") || !isWrittenValue(head[2], m[2], false) || namesOrStates(head[2], m[2]) {
+			strings.HasSuffix(m[2], ":") || !isLabelValue(head[2], m[2], false) || namesOrStates(head[2], m[2]) {
 			continue
 		}
 		lines[i] = m[1] + "<REDACTED:" + head[2] + ">" + m[3]
@@ -406,24 +434,48 @@ func turnsOff(name string) bool {
 
 // maskFlags masks --password x. In a help text or a sentence a word follows too, so a word of letters alone stays.
 func maskFlags(s string, st *Stats) string {
-	return spacedFlag.ReplaceAllStringFunc(s, func(m string) string {
-		sub := spacedFlag.FindStringSubmatchIndex(m)
-		key := strings.TrimLeft(m[sub[4]:sub[5]], "-")
+	var out strings.Builder
+	written := 0
+	for at := 0; ; {
+		sub := spacedFlag.FindStringSubmatchIndex(s[at:])
+		if sub == nil {
+			break
+		}
+		for i := range sub {
+			if sub[i] >= 0 {
+				sub[i] += at
+			}
+		}
+		at = sub[1]
+		key := strings.TrimLeft(s[sub[4]:sub[5]], "-")
+		if turnsOff(key) {
+			// what follows it is not its value, and may be the next flag
+			at = sub[5]
+			continue
+		}
 		var start int
 		var value string
 		quoted := sub[8] >= 0
 		if quoted {
-			start, value = sub[10], m[sub[10]:sub[11]]
+			start, value = sub[10], s[sub[10]:sub[11]]
 		} else {
-			start, value = sub[12], trimmedValue(m[sub[12]:sub[13]])
+			start, value = sub[12], trimmedValue(s[sub[12]:sub[13]])
 		}
-		if turnsOff(key) || value == "" || plainWord.MatchString(value) || inlineReference.MatchString(value) ||
-			!isWrittenValue(key, value, quoted) || namesOrStates(key, value) || fileAfterAKey("", value) || strings.HasPrefix(value, "id=") {
-			return m
+		if value == "" || plainWord.MatchString(value) || inlineReference.MatchString(value) ||
+			!isWrittenValue(key, value, quoted) || namesOrStates(key, value) || fileAfterAKey("", value) || strings.HasPrefix(value, "id=") ||
+			(quoted && quotesAReference(s, start, s[sub[8]:sub[9]])) {
+			continue
 		}
 		st.add("key_name", 1)
-		return m[:start] + "<REDACTED:" + key + ">" + m[start+len(value):]
-	})
+		out.WriteString(s[written:start])
+		out.WriteString("<REDACTED:" + key + ">")
+		written = start + len(value)
+	}
+	if written == 0 {
+		return s
+	}
+	out.WriteString(s[written:])
+	return out.String()
 }
 
 const flagBlank = `(?:[ \t=]|\\\r?\n)`
@@ -498,7 +550,7 @@ func commandEnd(s string, at int) int {
 // reference. In quotes it may begin with any character a closing quote is not read as.
 func password(value string, quoted bool) bool {
 	if value == "" || strings.IndexByte(" \t,;:)]}", value[0]) >= 0 || strings.HasPrefix(value, "//") ||
-		inlineReference.MatchString(value) || reference.MatchString(value) {
+		inlineReference.MatchString(value) || onlyReferences(value) {
 		return false
 	}
 	if strings.HasPrefix(value, "<") && strings.Contains(value, ">") {
@@ -533,6 +585,9 @@ func maskFlagValues(re *regexp.Regexp, line, family string, quoted, bare int, st
 			if quote := line[m[2*g-2]:m[2*g-1]]; strings.Contains(value, " ") || !strings.HasPrefix(line[end:], quote[len(quote)-1:]) {
 				continue
 			}
+		}
+		if g == quoted && quotesAReference(line, start, line[m[2*g-2]:m[2*g-1]]) {
+			continue
 		}
 		if !password(value, g == quoted) || (family == "mysql" && portsShaped.MatchString(value)) {
 			continue

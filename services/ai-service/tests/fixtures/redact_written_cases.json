@@ -354,6 +354,46 @@
    "name": "pass flag",
    "input": "tool --pass Qz7demo-pw",
    "want": "tool --pass <REDACTED:pass>"
+  },
+  {
+   "name": "reference followed by text",
+   "input": "app --password '${A}Qz7demo1'",
+   "want": "app --password '<REDACTED:password>'"
+  },
+  {
+   "name": "reference inside a password",
+   "input": "mysql -uroot -p'Qz7${A}demo1'",
+   "want": "mysql -uroot -p'<REDACTED:password>'"
+  },
+  {
+   "name": "reference before text in a flag",
+   "input": "app --password \"$(cat /run/pw1)Qz7demo1\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "reference inside a curl password",
+   "input": "curl -u 'admin:Qz7$(A)demo1' http://x",
+   "want": "curl -u 'admin:<REDACTED:password>' http://x"
+  },
+  {
+   "name": "default value of a reference",
+   "input": "app --password \"${PW:-Qz7demo1}\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "digits behind the pass flag",
+   "input": "tool --pass 83920174",
+   "want": "tool --pass <REDACTED:pass>"
+  },
+  {
+   "name": "word behind a pass flag",
+   "input": "tool --db-pass Qz7demo-pw",
+   "want": "tool --db-pass <REDACTED:db-pass>"
+  },
+  {
+   "name": "flag behind one that turns something off",
+   "input": "tool --skip-token }}--password Qz7demo-pw",
+   "want": "tool --skip-token }}--password <REDACTED:password>"
   }
  ],
  "kept": [
@@ -476,7 +516,23 @@
   "app --password '<your-password>'",
   "kubectl's --token (the caller's)",
   "run \"mysql -p\". Then \"go\"",
-  "app --password [REDACTED]"
+  "app --password [REDACTED]",
+  "app --password \"$(cat /run/pw1)\"",
+  "mysql -uroot -p\"$(cat /run/pw1)\"",
+  "curl -u \"admin:$(cat /run/pw1)\" x",
+  "app --password \"$(cat '/run/pw1')\"",
+  "mysql -uroot -p\"$(cat '/run/pw1')\"",
+  "curl -u \"admin:$(cat '/run/pw1')\" x",
+  "app --password \"$(printf %s $(head -n1 /run/pw1))\"",
+  "app --password \"$(cat /run/pw1 | tr -d (x))\"",
+  "app --password {{ .Values.pw }}",
+  "app --token {{ token }}",
+  "app --password {{- .Values.pw }}",
+  "app --password \"${A}${B}\"",
+  "tool --max-pass 3",
+  "tool --health-pass 3s",
+  "tool --proxy-pass web:8080",
+  "tool --two-pass out-1.mp4"
  ],
  "objects": [
   {
