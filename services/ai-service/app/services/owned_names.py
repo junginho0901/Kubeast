@@ -10,7 +10,7 @@ import re
 # API server makes hashes and suffixes of letters without a vowel and of digits without 0, 1 and 3 (a template hash of
 # only the ten in _SAFE), so the next part of a sibling's name ("api", "worker", "v1", "oauth2") is none. A hash is
 # held to those ten, as tool-server and the frontend hold it; a suffix only has to be no word (a digit, or no vowel).
-# A hash without a digit is 4 or more long ("db" is a name).
+# A hash is 2 or more long, without a digit 4 or more ("db" is a name), and a short number alone is an ordinal.
 _SAFE = frozenset("bcdf456789")
 # the longest generateName base the API server keeps before its five letters (63 in all): a longer one is cut
 _BASE = 58
@@ -29,7 +29,7 @@ def _generated(part: str, least: int, most: int) -> bool:
 
 
 def _hash(part: str) -> bool:
-    return len(part) <= 10 and set(part) <= _SAFE and (len(part) >= 4 or any(c.isdigit() for c in part))
+    return 2 <= len(part) <= 10 and set(part) <= _SAFE and (len(part) >= 4 or any(c.isdigit() for c in part))
 
 
 def _suffix(part: str) -> bool:
@@ -71,7 +71,7 @@ def owned(name: str, owner: str, kind: str) -> bool:
         return one
     # "<part>-<digits>" with fewer digits than a random suffix has is a StatefulSet's pod (cart-mysql-0)
     pod = len(parts) == 2 and _suffix(parts[1]) and not (parts[1].isdigit() and len(parts[1]) < 5)
-    hashed = _hash(parts[0]) and (len(parts) == 1 or pod)
+    hashed = _hash(parts[0]) and (pod or len(parts) == 1 and not (ordinal and len(parts[0]) < 5))
     if kind == "deployment":
         return hashed
     indexed = len(parts) == 2 and parts[0].isdigit() and _suffix(parts[1])

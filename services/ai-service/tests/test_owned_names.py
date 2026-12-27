@@ -21,6 +21,8 @@ def test_names_a_controller_makes():
     for name, owner, kind, want in [
         (OWN, "cart", "deployment", True), (SIBLING, "cart", "deployment", False), (SIBLING, "cart", "any", False),
         ("cart-7d9f8b6c5d", "cart", "deployment", True), ("cart-api-7d9f8b6c5d", "cart", "deployment", False),
+        # one digit alone is a sibling's name part (DaemonSet cart-4), not a hash
+        ("cart-4-x2x4k", "cart", "deployment", False), ("cart-4", "cart", "any", True),
         ("cart-12", "cart", "statefulset", True), ("cart-api-0", "cart", "statefulset", False),
         ("cart-x2x4k", "cart", "daemonset", True), ("cart-api-x2x4k", "cart", "daemonset", False),
         ("load-3-x2x4k", "load", "job", True), ("sweep-29123456-x2x4k", "sweep", "cronjob", True),
