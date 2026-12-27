@@ -116,8 +116,8 @@ func openQuotes(s string) string {
 			open = open[:at]
 			continue
 		}
-		// a quote of fewer backslashes ends the strings written with more; an opening one stands behind a separator
-		for len(open) > 0 && open[len(open)-1].level > b {
+		// a double quote of fewer backslashes ends the strings written with more; an opening quote stands behind a separator
+		for c == '"' && len(open) > 0 && open[len(open)-1].level > b {
 			open = open[:len(open)-1]
 		}
 		if j := i - b; j == from || strings.IndexByte("=:([{, \t", s[j-1]) >= 0 {

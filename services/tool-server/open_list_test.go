@@ -148,7 +148,7 @@ func TestAQuotedValueCutInTwoIsLeftOut(t *testing.T) {
 			t.Fatalf("%q: %q", whole, got)
 		}
 	}
-	for text, closing := range map[string]string{`{"said":"{\"password\":\"a b `: `\""`, `msg="say 'a b `: `'"`, `{"msg":"the '90s "x`: ``} {
+	for text, closing := range map[string]string{`{"said":"{\"password\":\"a b `: `\""`, `msg="say 'a b `: `'"`, `{"msg":"the '90s "x`: ``, `{"msg":"login password=\"it's a b `: `\""`} {
 		if got := openQuotes(text); got != closing {
 			t.Fatalf("%q: %q", text, got)
 		}

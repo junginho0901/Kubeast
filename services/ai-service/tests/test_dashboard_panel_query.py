@@ -373,7 +373,8 @@ def test_a_quoted_value_cut_in_two_is_left_out():
         assert value not in said, (before, said)
     for whole in ('password="a b" said ', '{"a":"b: ","c":"d e"} ', "don't stop ", "a='x\ny z "):
         assert masked_cut._open_quotes(whole) == "", whole
-    for text, closing in (('{"said":"{\\"password\\":\\"a b ', '\\""'), ("msg=\"say 'a b ", "'\""), ('{"msg":"the \'90s "x', "")):
+    for text, closing in (('{"said":"{\\"password\\":\\"a b ', '\\""'), ("msg=\"say 'a b ", "'\""), ('{"msg":"the \'90s "x', ""),
+                          ('{"msg":"login password=\\"it\'s a b ', '\\""')):
         assert masked_cut._open_quotes(text) == closing, text
 
 

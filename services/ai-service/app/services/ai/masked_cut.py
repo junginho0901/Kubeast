@@ -70,8 +70,8 @@ def _open_quotes(head: str) -> str:
         if (b, c) in opened:
             del opened[len(opened) - 1 - opened[::-1].index((b, c)):]
             continue
-        # a quote of fewer backslashes ends the strings written with more; an opening one stands behind a separator
-        while opened and opened[-1][0] > b:
+        # a double quote of fewer backslashes ends the strings written with more; an opening quote stands behind a separator
+        while c == '"' and opened and opened[-1][0] > b:
             opened.pop()
         if i - b == start or head[i - b - 1] in "=:([{, \t":
             opened.append((b, c))
