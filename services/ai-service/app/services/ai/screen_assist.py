@@ -947,12 +947,15 @@ def _stores(panel: Dict[str, Any]) -> set:
     return {q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict) and not str(q.get("store")).startswith("__expr")}
 
 
-def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False) -> str:
+def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False, labels_of: str = "") -> str:
     """The task's words for the stores the panel's queries read."""
     stores = _stores(panel)
     if task not in OTHER_WORDS or not any(s in OTHER_STORES for s in stores):
         return TASK_WORDS[task]
     words = OTHER_WORDS[task] + (_CUT_NAMES if names_cut else "")
+    # the screen says whose label_names are when they are not the first query's (that one is hidden)
+    if labels_of:
+        words = words.replace("the store of the first query holds", f"the store of query {labels_of} holds")
     if all(s in OTHER_STORES for s in stores):
         return words
     return words + "For a query whose store is prometheus: " + TASK_WORDS[task]
@@ -1020,7 +1023,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     if facts and task in scope.TASKS:
         asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))
     user = (
-        f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES)}\n{asks}ACTIONS:\n{listing}\n"
+        f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES, facts.get('labels_of', ''))}\n{asks}ACTIONS:\n{listing}\n"
         f"Reply in the language of this interface: {body.get('lang') or 'en'}.\n"
         f"PERSON'S WORDS: <<<\n{_text(body.get('text'), MAX_TEXT)}\n>>>\n"
         f"SCREEN: <<<\n{inside_arrows(json.dumps(context, ensure_ascii=False, default=str))}\n>>>"

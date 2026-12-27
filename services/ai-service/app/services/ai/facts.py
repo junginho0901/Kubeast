@@ -212,6 +212,8 @@ def clean(raw: Any, sent: Optional[set] = None) -> Dict[str, Any]:
         out["lists"] = lists
     if levels := _levels(raw.get("levels")):
         out["levels"] = levels
+    if _str(raw.get("labels_of"), 16) and raw["labels_of"].isalnum():
+        out["labels_of"] = raw["labels_of"]
     result = raw.get("result")
     if isinstance(result, dict) and _str(result.get("ref"), 16) and result["ref"].isalnum() and _count(result.get("rows")):
         out["result"] = {"ref": result["ref"], "rows": result["rows"]}
