@@ -122,3 +122,13 @@ func TestStoreInfos_ApartFromTheWarningsAndCut(t *testing.T) {
 		t.Fatalf("blank infos:\n%s\nwant\n%s", same, base)
 	}
 }
+
+// A model reads a long result from its start and only so far: the store's remarks come before the series.
+func TestStoreInfos_BeforeTheSeries(t *testing.T) {
+	points := strings.TrimSuffix(strings.Repeat(`[1700000000,"1"],`, 60), ",")
+	series := strings.TrimSuffix(strings.Repeat(`{"metric":{"pod":"a"},"points":[`+points+`]},`, 3), ",")
+	out := storeQuery(t, `{"available":true,"results":[`+series+`],"infos":["PromQL info: metric might not be a counter"]}`)
+	if at := strings.Index(out, `"store_infos"`); at < 0 || at > strings.Index(out, `"results"`) {
+		t.Fatalf("store_infos after the results: %d", at)
+	}
+}

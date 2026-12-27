@@ -41,7 +41,7 @@ _STATE_OF_COLOR = {"state-ok": "ok", "green": "ok", "state-warn": "warning", "or
                    "state-crit": "critical", "red": "critical", "state-info": "info", "blue": "info"}
 _SEVERITY = {"ok": 1, "info": 2, "warning": 3, "critical": 4}
 # What a panel with no drawn query tells, the worse first when its queries differ.
-_WORSE_FIRST = ("refused", "limited", "failed", "no_prometheus", "out_of_scope", "no_data", "error", "not_read")
+_WORSE_FIRST = ("refused", "limited", "failed", "no_prometheus", "out_of_scope", "partial", "no_data", "error", "not_read")
 
 
 def _failure(status: str, message: str) -> Dict[str, Any]:
@@ -129,7 +129,8 @@ def _instant_series(item: Any) -> Any:
 
 
 async def _read(client, sent: str, cluster: str, span: int, now: float, source: str = "", instant: bool = False) -> Dict[str, Any]:
-    """One query's read through the pool: {state, series[, more, note]} with state shown, no_data, out_of_scope, no_prometheus,
+    """One query's read through the pool: {state, series[, more, note]} with state shown, no_data, partial (empty, and the
+    store warned that it answered with part of the data), out_of_scope, no_prometheus,
     limited, refused or failed. Every series the pool answered is kept; `more` counts the ones the pool cut. An instant
     query is read once at the end of the range, as the screen reads it, so a series gone before then is not counted."""
     end = int(now)
@@ -161,9 +162,9 @@ async def _read(client, sent: str, cluster: str, span: int, now: float, source: 
     if not any(s["points"] for s in series):
         if data.get("outOfScope"):
             return {"state": "out_of_scope", "reason": "its series carry no namespace label, so they are outside the namespaces this person may read", "series": []}
-        return {"state": "no_data", "series": []}
-    said = pq.store_infos(data)
-    return {"state": "shown", "series": series, **({"more": more} if more else {}), **({"store_infos": said} if said else {})}
+        said = pq.store_said(data)
+        return {"state": "partial" if "store_warnings" in said else "no_data", "series": [], **said}
+    return {"state": "shown", "series": series, **({"more": more} if more else {}), **pq.store_said(data)}
 
 
 def _worst(states: List[str]) -> str:
@@ -366,11 +367,10 @@ async def run_state(tool: module_ai_tools.ModuleTool, args: Any, *, authorizatio
                 entry["state"] = answer["state"]
                 if "reason" in answer:
                     entry["reason"] = answer["reason"]
+                entry.update({k: v for k, v in answer.items() if k.startswith("store_")})
                 if answer["state"] == "shown":
                     entry["series"] = len(answer["series"])
                     series += answer["series"]
-                    if answer.get("store_infos"):
-                        entry["store_infos"] = answer["store_infos"]
                     if answer.get("more"):
                         entry["series_more"] = answer["more"]
                         more += answer["more"]

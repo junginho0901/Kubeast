@@ -50,9 +50,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- The AI's `prometheus_query` and dashboard panel reads pass on what the metrics store remarks about a query (`infos`, such as a metric that may not be a counter), apart from its warnings.
-- A new dashboard draft's prompt takes names, level values and units read from a store only when they are shaped as such.
-- The AI no longer tells you to run Argo CD elsewhere, set a kubelet option or connect anything when `gitops_status` or `nodes_log` finds nothing to read.
+- The AI's `prometheus_query` and dashboard panel reads pass on what the metrics store remarks about a query (`infos`, such as a metric that may not be a counter), apart from its warnings, and the panel reads pass the warnings on too: an empty answer the store warned about is said to be partial, not empty.
+- A new dashboard draft's prompt takes names, level values and units read from a store only when they are shaped as such, and says how many were left out.
+- What `gitops_status` and `nodes_log` answer when they find nothing to read no longer says to run Argo CD elsewhere, set a kubelet option or connect anything.
 - A Jaeger trace search says that spans outside the searched scope are not listed or counted.
 - An investigation no longer reads the service context of the Pod beside an alert about a claim, an ingress or another attached object.
 - Admin → Data sources says that the receiver setting is stored and not used yet.

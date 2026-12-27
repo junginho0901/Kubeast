@@ -147,3 +147,23 @@ async def test_a_panel_query_and_a_panels_state_carry_the_stores_remarks_bounded
     assert len(entry["store_infos"]) == 2 and "hunter2secret" not in state
     gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
     assert "store_infos" not in await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})
+
+
+async def test_a_panel_reads_warnings_come_with_it_and_an_empty_warned_answer_is_partial(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    warnings = ["No StoreAPIs matched password=hunter2secret", "y" * 400, "a third"]
+    empty = {**RANGE, "results": [], "warnings": warnings, "infos": ["PromQL info: metric might not be a counter"]}
+    for reply, state in ((empty, "partial"), ({**RANGE, "warnings": warnings}, "shown"), ({**RANGE, "results": [], "infos": ["a remark"]}, "no_data")):
+        gateway.answers[("GET", RANGE_PATH)] = (200, reply)
+        text = await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})
+        query = json.loads(text)["queries"][0]
+        said = await _service(WRITER)._call_tool_server("dashboards_panel_state", {"id": D1, "panels": ["rate"]})
+        panel = json.loads(said)["panels"][0]
+        assert panel["state"] == state and panel["queries"][0]["state"] == state
+        for got in (query, panel["queries"][0]):
+            assert got.get("store_infos") == reply.get("infos")
+            if "warnings" in reply:
+                assert len(got["store_warnings"]) == 2 and len(got["store_warnings"][1]) == 201 and "part of the data" in got["store_warnings_note"]
+            else:
+                assert "store_warnings" not in got
+        assert "hunter2secret" not in text + said

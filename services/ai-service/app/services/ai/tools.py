@@ -1335,7 +1335,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "are listed first, at most limit (default 50, max 100). Use it for \"is the deploy in sync\", \"why is the app Degraded\", "
                 "\"what did the last sync fail on\". tool=flux (Kustomizations, HelmReleases, sources) and tool=rollouts (Argo Rollouts) answer items with a stage "
                 "(ok, warning, critical, unknown), counts by stage and the kinds that could not be read, problems first. {\"status\":\"unavailable\"} means this "
-                "cluster lacks that tool's kinds (for Argo CD, applications.argoproj.io): so nothing was read here; do not suggest installing or connecting it."
+                "cluster lacks that tool's kinds (for Argo CD, applications.argoproj.io), so nothing was read here; do not suggest installing or connecting it."
             ),
             "parameters": {
                 "type": "object",

@@ -206,18 +206,32 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
                            "series": [series_summary(r) for r in results[:MAX_SERIES]]}
     if len(results) > MAX_SERIES:
         out["series_cut"] = len(results) - MAX_SERIES
-    if said := store_infos(data):
-        out["store_infos"] = said
+    out.update(store_said(data))
     if data.get("outOfScope"):
         out["note"] = "its series carry no namespace label, so they are outside the namespaces this person may read"
     return out
 
 
-def store_infos(data: Dict[str, Any]) -> List[str]:
-    """The store's remarks on a query ("infos": not failures), bounded as tool-server's: they stay a data field."""
-    said = data.get("infos")
+# tool-server's sentence beside a store's warnings (services/tool-server/store_warnings.go storeWarningsPartial).
+STORE_PARTIAL = ("The store answered with part of the data: these series may be a part of what exists, so a missing series "
+                 "or a low value may come from that.")
+
+
+def _capped(said: Any) -> List[str]:
+    """A store's own lines as they reach the model, bounded as tool-server's: blank ones dropped, two of 200 characters."""
     lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
     return [i if len(i) <= 200 else i[:200] + "…" for i in lines[:2]]
+
+
+def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The data fields of what the store said of a query: its warnings with the sentence that the answer may be a part, and
+    its remarks ("infos": not failures)."""
+    out: Dict[str, Any] = {}
+    if warnings := _capped(data.get("warnings")):
+        out["store_warnings"], out["store_warnings_note"] = warnings, STORE_PARTIAL
+    if infos := _capped(data.get("infos")):
+        out["store_infos"] = infos
+    return out
 
 
 async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,

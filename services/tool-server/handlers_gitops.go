@@ -158,7 +158,7 @@ func handleGitopsStatus(ctx context.Context, args map[string]interface{}, header
 		out["notes"] = notes
 	}
 	if len(items) == 0 {
-		out["hint"] = fmt.Sprintf("No Argo CD Applications in %v."+gitopsElsewhere, scope)
+		out["hint"] = fmt.Sprintf("No Argo CD Applications in %v."+gitopsElsewhere+" The Application's own namespace is usually argocd.", scope)
 	}
 	return marshalJSON(out)
 }

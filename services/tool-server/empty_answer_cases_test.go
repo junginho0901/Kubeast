@@ -47,6 +47,8 @@ func emptyAnswerCaseSet(t *testing.T) []emptyAnswerCase {
 	sideGone, sideNever := aContainer{name: "side", words: goneFile}, aContainer{name: "side", never: true}
 	sideWaits := notYet("side", "waiting to start: PodInitializing")
 	everyGrepped := args{"pod_name": "web-1", "namespace": "shop", "all_containers": true, "grep": "refused"}
+	ranged := args{"promql": `rate(up{pod="web-1"}[5m])`, "range": true}
+	t.Setenv("AI_STORE_WARNINGS", "true")
 	names := args{"resource_type": "configmaps", "namespace": "shop", "output": "name"}
 	file := args{"namespace": "shop", "pod_name": "web-1", "path": "/var/log/web-1.log"}
 	type given struct {
@@ -118,6 +120,10 @@ func emptyAnswerCaseSet(t *testing.T) []emptyAnswerCase {
 		{name: "the applications", tool: "gitops_status", args: args{}, kubectl: kubectlSays(app), holds: "something"},
 		{name: "no application of the project", tool: "gitops_status", args: args{"project": "other", "only_problems": true}, kubectl: kubectlSays(app), holds: "nothing"},
 		{name: "no application", tool: "gitops_status", args: args{"only_problems": true}, kubectl: kubectlSays(noApps), holds: "nothing"},
+		{name: "a range of no series the store warned about", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[],"warnings":["No StoreAPIs matched"]}`, holds: "nothing"},
+		{name: "a range of no series with a remark", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[],"infos":["PromQL info: metric might not be a counter"]}`, holds: "nothing"},
+		{name: "a range of no series with both", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[],"warnings":["No StoreAPIs matched"],"infos":["PromQL info: metric might not be a counter"]}`, holds: "nothing"},
+		{name: "a range of no series", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[]}`, holds: "nothing"},
 	} {
 		for _, details := range []bool{false, true} {
 			withDetails(t, details)

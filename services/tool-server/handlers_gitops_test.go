@@ -160,7 +160,7 @@ func TestGitopsStatus_SingleAppScopeAndMissingCRD(t *testing.T) {
 
 	fakeKubectl(t, func(args []string) (string, error) { return `{"apiVersion":"v1","kind":"List","items":[]}`, nil })
 	out, _ = handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"namespace": "argocd"}, bearer())
-	if m := decode(t, out); m["applications_total"] != float64(0) || !strings.Contains(m["hint"].(string), "Do not suggest installing or connecting") {
+	if m := decode(t, out); m["applications_total"] != float64(0) || !strings.Contains(m["hint"].(string), "Do not suggest installing or connecting") || !strings.Contains(m["hint"].(string), "namespace is usually argocd") {
 		t.Fatalf("empty hint: %s", out)
 	}
 

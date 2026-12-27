@@ -360,7 +360,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		addDetails(result, seriesCut(len(reply.Results)+reply.More, len(results), false, 0, mostPoints), window, emptyReason)
 	}
 	// the warnings first: a model reads a long result from its start and only so far
-	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note"}, nil)
+	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note", "store_infos"}, nil)
 }
 
 // promWindow is a range query's span: since_time (24h, 7d or an RFC3339 time)

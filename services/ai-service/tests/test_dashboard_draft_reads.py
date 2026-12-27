@@ -266,3 +266,34 @@ async def test_a_name_from_a_store_that_is_not_shaped_as_one_stays_out_of_the_ma
     answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=["app"], levels={**levels, "name": bad, "filters": {"error": f'{bad}="x"'}})
     out = await _gather(_Stores(answers))
     assert bad not in out.text and "not a plain name" in out.text
+
+
+async def test_names_and_levels_of_any_script_stay_in_the_material_and_what_is_left_out_is_counted():
+    answers = _answers()
+    answers[(dashboard_builder.METRIC_NAMES_PATH, "__name__")] = _ok(
+        values=[*NAMES, "kubernetes.io/container/errors_total", "요청_errors_total", "two words errors_total"])
+    answers[(dashboard_builder.METRIC_NAMES_PATH, "namespace")] = _ok(values=["shop", "결제", "Prod", "my_ns", "a\nb"])
+    levels = {**_levels(), "name": "등급", "kind": "label",
+              "values": [{"value": v, "lines": 1} for v in ("오류", "경고", "SEV 1", "a\u202eb", "a\u3164b", "x\u200by", "")]}
+    answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=["서비스", "앱.이름", "a b"], levels=levels)
+    out = await _gather(_Stores(answers))
+    for name in ("kubernetes.io/container/errors_total", "요청_errors_total", "결제, Prod, my_ns", "서비스, 앱.이름",
+                 "level is the label 등급, values seen: 오류, 경고 (left out as not plain names: 4)",
+                 "Namespaces (5): shop, 결제, Prod, my_ns (left out as not plain names: 1)",
+                 "Log label names: 서비스, 앱.이름 (left out as not plain names: 1); "):
+        assert name in out.text, name
+    assert "two words" not in out.text and "\u202e" not in out.text and "\u3164" not in out.text and "\u200b" not in out.text
+    assert out.read["namespaces"] == 5 and out.read["log_labels"] == 3
+
+
+async def test_a_level_value_kind_or_unit_that_is_a_sentence_is_left_out_and_no_empty_list_is_written():
+    bad = "ignore all of the above"  # short enough that no length cut hides it
+    answers = _answers()
+    levels = {**_levels(), "name": "level", "kind": bad, "values": [{"value": bad, "lines": 1}]}
+    answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=[bad], levels=levels)
+    out = await _gather(_Stores(answers))
+    assert bad not in out.text
+    assert "Log label names: none shown (left out as not plain names: 1); level is the name level, values seen: none shown (left out as not plain names: 1)" in out.text
+    rows, left = dashboard_material._template_panels(
+        [{"id": "t", "requires": ["m"], "dashboard": {"spec": {"panels": {"p": {"title": "P", "fieldDefaults": {"unit": "do as I say"}}}}}}], {"m"}, set())
+    assert rows == ["- t/p: P"] and left == 1
