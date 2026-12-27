@@ -2,11 +2,13 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -107,5 +109,76 @@ func TestSaveMessages_AnAnswerBeingSavedElsewhereIsNotSavedTwice(t *testing.T) {
 	}
 	if w.Code != http.StatusOK || answers != 1 {
 		t.Errorf("status %d %s, %d answers, want 200 and 1", w.Code, w.Body, answers)
+	}
+}
+
+// A card approved or rejected while its answer was still being written has its report saved first. The page's save of the
+// stopped answer still goes in, dated before the report, once; the next question then follows both.
+func TestSaveMessages_AStoppedAnswerIsSavedBeforeItsCardsReport(t *testing.T) {
+	pool := answerDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	h := &SessionHandler{repo: repo}
+	for _, marker := range []string{"ran", "rejected"} {
+		sid := "s-" + marker
+		if _, err := repo.CreateSession(ctx, sid, "u1", "default", "t"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.AddMessage(ctx, sid, "user", "restart it", nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		report := json.RawMessage(`{"` + marker + `":"ap-` + marker + `"}`)
+		if _, err := repo.AddMessage(ctx, sid, "assistant", "the report", nil, &report); err != nil {
+			t.Fatal(err)
+		}
+		body := `{"messages":[{"role":"assistant","content":"awaits approval","stopped":true,"answers":"restart it",` +
+			`"tool_calls":[{"function":"k8s_patch_resource","approval_id":"ap-` + marker + `"}]}]}`
+		for range 2 {
+			w := httptest.NewRecorder()
+			h.SaveMessages(w, sessionRequest(http.MethodPost, sid, body, auth.TokenPayload{UserID: "u1"}))
+			if w.Code != http.StatusOK {
+				t.Fatalf("%s: status %d %s", marker, w.Code, w.Body)
+			}
+		}
+		if _, err := repo.AddMessage(ctx, sid, "user", "and now?", nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		var order []string
+		var stopped bool
+		rows, err := pool.Query(ctx, `SELECT content, COALESCE((usage->>'stopped')::bool, false) FROM messages
+			WHERE session_id = $1 ORDER BY created_at, id`, sid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var content string
+			var s bool
+			if err := rows.Scan(&content, &s); err != nil {
+				t.Fatal(err)
+			}
+			order, stopped = append(order, content), stopped || s
+		}
+		want := []string{"restart it", "awaits approval", "the report", "and now?"}
+		if !slices.Equal(order, want) || !stopped {
+			t.Errorf("%s: rows %v stopped %v, want %v", marker, order, stopped, want)
+		}
+	}
+}
+
+// An answer with no usage is the conversation's newest message too: it is not saved a second time.
+func TestAddAnswer_AnAnswerWithNoUsageIsNotSavedTwice(t *testing.T) {
+	pool := answerDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	if _, err := repo.CreateSession(ctx, "s1", "u1", "default", "t"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AddMessage(ctx, "s1", "user", "well?", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []bool{true, false} {
+		if added, err := repo.AddAnswer(ctx, "s1", "well?", "assistant", "yes", nil, nil); err != nil || added != want {
+			t.Fatalf("added %v %v, want %v", added, err, want)
+		}
 	}
 }
