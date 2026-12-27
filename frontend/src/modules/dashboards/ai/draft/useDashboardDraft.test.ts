@@ -391,3 +391,77 @@ describe('the new-dashboard AI draft hook', () => {
     expect(h.approveToolCall).not.toHaveBeenCalled()
   })
 })
+
+describe('a change of a document the screen holds', () => {
+  const panels = (ids: string[], title = 'Mine') => ({ apiVersion: 'kubeast.io/dashboards/v1alpha1', kind: 'Dashboard', metadata: { name: 'n', title, scope: { cluster: 'c1' } }, spec: { time: { from: 'now-6h', to: 'now' }, panels: Object.fromEntries(ids.map((i) => [i, {}])), layout: { items: [] } } }) as never
+  const bodies = () => h.manager.startSessionChat.mock.calls.map((c) => c[2])
+  const end = async (patch: Record<string, unknown>) => {
+    h.manager.emit({ sessionId: 's1', content: '', ...patch })
+    hook(); await tick(); return hook()
+  }
+
+  it('sends no base for an editor with no panels, and the editor document for one that has them', async () => {
+    await hook().start('nodes', panels([]))
+    await hook().start('drop b', panels(['a', 'b']))
+    expect(h.manager.startSessionChat.mock.calls[0]).toEqual(['s1', 'nodes'])
+    expect(bodies()[1]).toEqual({ base: { document: panels(['a', 'b']), from: 'editor' } })
+  })
+
+  it('sends the waiting card as written, not the editor, and keeps where the chain began', async () => {
+    const dashboard = approval.args.dashboard
+    const written = { ...dashboard, spec: { ...dashboard.spec, variables: [{ name: 'env', kind: 'custom', libraryVariable: { id: 'lib1' } }] } }
+    h.getToolApproval.mockResolvedValue({ ...approval, args: { dashboard: written } })
+    h.libraryGet.mockRejectedValue(new Error('x'))
+    const editor = panels(['mine'])
+    await hook().start('add one', editor)
+    const d = await end({ status: 'completed', isStreaming: false, toolCalls: [callWithCard] })
+    expect(d.card?.origin).toBe(editor)
+    await d.start('and drop it', panels(['mine', 'typed']))
+    expect(bodies()[1]).toEqual({ base: { document: written, from: 'card' } })
+    const next = { ...approval, id: 'second', args: { dashboard: written } }
+    h.getToolApproval.mockResolvedValue(next)
+    const after = await end({ status: 'completed', isStreaming: false, toolCalls: [{ ...callWithCard, approval_id: 'second' }] })
+    expect(after.card?.id).toBe('second')
+    expect(after.card?.since).toBe(editor)
+    expect(after.card?.origin).toBe(editor)
+  })
+
+  it('sends no base while a card that came is not read: the server holds it', async () => {
+    h.getToolApproval.mockRejectedValue(new Error('x'))
+    await hook().start('add one', panels(['a']))
+    const d = await end({ status: 'completed', isStreaming: false, toolCalls: [callWithCard] })
+    await d.start('drop a', panels(['a']))
+    expect(h.manager.startSessionChat.mock.calls[1]).toEqual(['s1', 'drop a'])
+  })
+
+  it('sends nothing for a document past the limit, and says so', async () => {
+    await hook().start('rename', panels(['a'], 'x'.repeat(60_000)))
+    expect(hook().tooBig).toBe(true)
+    expect(hook().phase).toBe('idle')
+    expect(h.createSession).not.toHaveBeenCalled()
+    expect(h.manager.startSessionChat).not.toHaveBeenCalled()
+  })
+
+  it('names an older server for a 422 of a request with a base, and sends it once', async () => {
+    h.manager.startSessionChat.mockImplementation(async () => {
+      h.manager.state = { ...h.manager.state, errorArgs: { status: 422 }, error: 'Unprocessable' }
+      return 'refused'
+    })
+    await hook().start('drop b', panels(['a', 'b']))
+    expect(hook().error).toBe('dashboards.ai.draft.refused.oldServer')
+    expect(h.manager.startSessionChat).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the card waiting and the editor alone when the person says no', async () => {
+    await hook().start('add one', panels(['a']))
+    const d = await end({ status: 'completed', isStreaming: false, toolCalls: [callWithCard] })
+    const onUse = vi.fn()
+    await d.use(onUse, async () => false)
+    expect(onUse).not.toHaveBeenCalled()
+    expect(h.rejectToolCall).not.toHaveBeenCalled()
+    expect(hook().card?.id).toBe(ID)
+    await hook().use(onUse, async () => true)
+    expect(onUse).toHaveBeenCalledWith(expect.anything(), ID, expect.objectContaining({ id: ID }))
+    expect(h.rejectToolCall).toHaveBeenCalledTimes(1)
+  })
+})

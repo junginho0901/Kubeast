@@ -45,7 +45,8 @@ import StaleDraftNotice from './StaleDraftNotice'
 import { SaveAiChanges } from '../ai/AssistParts'
 import DraftBox from '../ai/draft/DraftBox'
 import { metricNamesOfCache } from '../explore/source'
-import { draftOffered, mergeDraft, saveMessage } from '../ai/draft/draft'
+import { draftOffered, fixOffered, mergeDraft, overwrites, saveMessage } from '../ai/draft/draft'
+import type { DraftCard } from '../ai/draft/useDashboardDraft'
 import { useAiChanged, type AiApply } from '../ai/useAiChanged'
 import DuplicateQueriesNote from './DuplicateQueriesNote'
 import { shareDuplicate } from '../sharedQuery'
@@ -141,7 +142,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   // what the AI help changed in each panel, kept past the panel editor's Apply for the Save dialog
   const aiChanged = useAiChanged()
   // the AI draft put into this editor: its card, kept for the Save dialog (the save is the approval)
-  const [aiDraft, setAiDraft] = useState<{ id: string } | null>(() => (kept?.ai ? { id: kept.ai } : null))
+  const [aiDraft, setAiDraft] = useState<{ id: string; before?: Dashboard } | null>(() => (kept?.ai ? { id: kept.ai } : null))
   const aiState = useAIState()
   const [message, setMessage] = useState('')
   const [deleteError, setDeleteError] = useState('')
@@ -175,9 +176,13 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const logReads = Object.values(doc.spec.panels ?? {}).flatMap((p) => p.queries ?? []).filter((q) => !q.hide && ['loki', 'victorialogs', 'tempo'].includes(q.store ?? '')).length
   const consoleCluster = getCurrentClusterID()
   const draftShown = draftOffered({ ai: aiState, modulesOn: modulesOn.names, matrix, me: me.data, cluster: consoleCluster, panels: panelCount })
-  // the draft stays in the editor's mind only while its panels are there (Undo can take them out)
-  const fromDraft = aiDraft !== null && panelCount > 0
-  useEffect(() => { if (aiDraft && panelCount === 0) setAiDraft(null) }, [aiDraft, panelCount])
+  // a dashboard with panels is changed by words where it may be saved, or saved as a copy
+  const fixShown = mayChange && !locked && fixOffered({ ai: aiState, modulesOn: modulesOn.names, matrix, me: me.data, cluster: consoleCluster, panels: panelCount, dashboardCluster: cluster })
+  // the draft stays in the editor's mind only while it is in the document (Undo can take it out)
+  const fromDraft = aiDraft !== null && panelCount > 0 && doc !== aiDraft.before
+  useEffect(() => { if (aiDraft && (panelCount === 0 || doc === aiDraft.before)) setAiDraft(null) }, [aiDraft, panelCount, doc])
+  const docNow = useRef(doc)
+  docNow.current = doc
   // the floating chat is told the draft: which dashboard, its panels by title and kind, unsaved changes and the last save's answer
   useAIContext(
     editLayer({
@@ -284,13 +289,17 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
 
   // The AI draft's card was rejected when it came here: the document is the person's now, as one AI change (one Undo),
   // and the Save dialog is where it is approved. What the person chose in Settings stays (mergeDraft).
-  const putDraft = (draft: DashboardEnvelope, approvalId: string) => {
-    const merged = mergeDraft(doc, draft.dashboard)
+  const putDraft = (draft: DashboardEnvelope, approvalId: string, card: DraftCard) => {
+    const before = docNow.current
+    const merged = mergeDraft(before, draft.dashboard, card.origin)
     setDoc(merged, 'ai')
     setSettings((s) => settingsForm(merged, s.visibility, s.teams))
     setTab('layout')
-    setAiDraft({ id: approvalId })
+    setAiDraft({ id: approvalId, before })
   }
+  // what the person changed while the AI was asked is written over only after they say so
+  const mayPutDraft = async (card: DraftCard) => !card.since || !overwrites(docNow.current, card.since, card.envelope.dashboard, card.origin)
+    || confirm({ title: t('dashboards.ai.draft.lostTitle'), message: t('dashboards.ai.draft.lostMessage'), confirmLabel: t('dashboards.ai.draft.lostConfirm'), danger: true })
 
   const openSave = () => {
     setOutcome(null)
@@ -298,7 +307,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       setTab('settings')
       return
     }
-    if (aiDraft && fromDraft && message === '') setMessage(saveMessage(aiDraft.id, (short) => t('dashboards.ai.draft.saveMessage', { id: short })))
+    if (aiDraft && fromDraft && message === '') setMessage(saveMessage(aiDraft.id, (short) => t(isNew ? 'dashboards.ai.draft.saveMessage' : 'dashboards.ai.draft.saveMessageFix', { id: short })))
     setSaving(true)
   }
   const save = async () => {
@@ -445,7 +454,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       )}
       {settingsIssues.length > 0 && tab !== 'settings' && <p className="text-xs text-fg-warning-contrast">{t('dashboards.edit.settingsProblems')}</p>}
 
-      {draftShown && <DraftBox cluster={consoleCluster} scopeCluster={cluster} names={metricNamesOfCache(queryClient.getQueriesData({ queryKey: ['dashboards', 'explore', 'metrics', consoleCluster, ''] }))} onUse={putDraft} />}
+      {(draftShown || fixShown) && <DraftBox fix={fixShown} doc={doc} mayUse={mayPutDraft} cluster={consoleCluster} scopeCluster={cluster} names={metricNamesOfCache(queryClient.getQueriesData({ queryKey: ['dashboards', 'explore', 'metrics', consoleCluster, ''] }))} onUse={putDraft} />}
       {!draftShown && fromDraft && history.lastBy === 'ai' && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="ai-draft-loaded">{t('dashboards.ai.draft.loaded')}</p>}
 
       <Tabs
@@ -546,7 +555,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
             </>
           )}
         >
-          {fromDraft && <p className="text-xs text-fg-neutral-muted" data-testid="save-ai-draft">{t('dashboards.ai.draft.saveLine', { count: panelCount })}</p>}
+          {fromDraft && <p className="text-xs text-fg-neutral-muted" data-testid="save-ai-draft">{t(isNew ? 'dashboards.ai.draft.saveLine' : 'dashboards.ai.draft.saveLineFix', { count: panelCount })}</p>}
           <SaveAiChanges byPanel={aiChanged.byPanel} />
           <Field label={t('dashboards.edit.message')}>
             {(ids) => <TextField {...ids} value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} className="w-full min-w-0" placeholder={t('dashboards.edit.messageHint')} data-testid="editor-message" />}

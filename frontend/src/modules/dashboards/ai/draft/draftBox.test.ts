@@ -235,3 +235,33 @@ describe('the draft folder', () => {
     expect(text).not.toMatch(/openFloatingChatWith/)
   })
 })
+
+describe('"Change with the AI" of a dashboard that has panels', () => {
+  const doc = { metadata: {}, spec: { panels: { a: {} } } } as never
+  const fixRender = () => fakeRender(() => DraftBox({ cluster: 'c1', scopeCluster: 'c1', names: null, onUse: vi.fn(), doc, fix: true }))
+  const box = (tree: unknown) => find(tree, 'ai-fix')[0]
+
+  it('is folded, with no examples, and sends the words with the editor document', () => {
+    let tree = fixRender()
+    expect(box(tree).props.open).toBe(false)
+    expect(find(tree, 'ai-draft')).toHaveLength(0)
+    expect(find(tree, 'ai-draft-examples')).toHaveLength(0)
+    ;(find(tree, 'ai-draft-text')[0].props.onChange as (e: unknown) => void)({ target: { value: 'drop the memory panel' } })
+    tree = fixRender()
+    ;(find(tree, 'ai-draft-run')[0].props.onClick as () => void)()
+    expect(h.start).toHaveBeenCalledWith('drop the memory panel', doc)
+  })
+
+  it('is opened by the view\'s button, which sends nothing', () => {
+    h.location.state = { ai: true }
+    fixRender()
+    expect(box(fixRender()).props.open).toBe(true)
+    expect(h.start).not.toHaveBeenCalled()
+    expect(h.navigate).toHaveBeenCalledWith('/dashboards/new', { replace: true, state: null })
+  })
+
+  it('says a document is too large', () => {
+    h.state = { ...h.state, tooBig: true }
+    expect(find(fixRender(), 'ai-draft-too-big')).toHaveLength(1)
+  })
+})

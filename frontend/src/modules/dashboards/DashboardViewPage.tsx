@@ -99,7 +99,7 @@ import PanelFrame from './PanelFrame'
 import { AlarmOnlyContext } from './alarmContext'
 import ShortcutHelp from './ShortcutHelp'
 import { useShortcuts } from './useShortcuts'
-import { draftOffered } from './ai/draft/draft'
+import { draftOffered, fixOffered } from './ai/draft/draft'
 import { useViewAssistAccess } from './ai/useViewAssist'
 import { AskNoteScope } from './ai/AskNote'
 import { clearPicked, hasPicked, writeView, type ViewWrite } from './ai/viewParams'
@@ -1489,6 +1489,10 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
               screen: { filters: adhocVariable ? givenOf(adhocVariable) : viewerFilters, base: menuBase, targets: viewTargets },
             }} />
           </Suspense>
+        )}
+        {/* the editor's "Change with the AI", for a dashboard that has panels; unsaved changes of the view go along */}
+        {mayWrite && !editing && !preview && !lockedOf(envelope.dashboard) && d.metadata.id && fixOffered({ ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount, dashboardCluster: d.metadata.scope.cluster || '*' }) && (
+          <LinkActionButton size="small" to={`/dashboards/${encodeURIComponent(d.metadata.id)}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-fix-link">{t('dashboards.ai.draft.viewFixLink')}</LinkActionButton>
         )}
         {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
         {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}

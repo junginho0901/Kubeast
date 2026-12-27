@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { API_VERSION, type Dashboard } from '../../model'
 import type { DashboardPlan } from '@/components/dashboardPlan'
-import { DRAFT_PERMISSION, draftOffered, SESSION_GONE, failingPanels, fitPanels, mergeDraft, pickCard, refusalKey, saveMessage, stepOf, type DraftOffer } from './draft'
+import { DRAFT_PERMISSION, draftOffered, fixOffered, overwrites, SESSION_GONE, failingPanels, fitPanels, mergeDraft, pickCard, refusalKey, saveMessage, stepOf, type DraftOffer } from './draft'
 
 const WRITE = 'resource.dashboard.write'
 const ok: DraftOffer = {
@@ -117,5 +117,37 @@ describe('the message that leaves failing panels out', () => {
     const out = fitPanels(titles, build)
     expect(out.length).toBeLessThanOrEqual(1500)
     expect(out).toMatch(/ \+\d+$/)
+  })
+})
+
+describe('a change put into an editor', () => {
+  const dash = (title: string, tags: string[] | undefined, ids: string[] = ['a']) => ({ apiVersion: 'v', kind: 'Dashboard', metadata: { name: 'n', title, ...(tags ? { tags } : {}), scope: { cluster: 'c1' } }, spec: { panels: Object.fromEntries(ids.map((i) => [i, {}])) } }) as never as Dashboard
+  const was = dash('Old', ['x'])
+
+  it('takes a title and tags the change made, and keeps what the person typed where it made none', () => {
+    expect(mergeDraft(was, dash('New', ['y']), was).metadata).toMatchObject({ title: 'New', tags: ['y'] })
+    expect(mergeDraft(was, dash('Old', undefined), was).metadata.tags).toBeUndefined()
+    expect(mergeDraft(dash('Typed', ['mine']), dash('Old', ['x']), was).metadata).toMatchObject({ title: 'Typed', tags: ['mine'] })
+    // with no origin, a new draft: the editor's own stay
+    expect(mergeDraft(was, dash('New', ['y'])).metadata).toMatchObject({ title: 'Old', tags: ['x'] })
+  })
+
+  it('is asked about only when it would write over a change made since the request', () => {
+    const draft = dash('Old', ['x'], ['b'])
+    expect(overwrites(was, was, draft, was)).toBe(false)
+    expect(overwrites(dash('Old', ['x'], ['a', 'c']), was, draft, was)).toBe(true)
+    // a title typed since is kept by a change that did not rename, and lost to one that did
+    expect(overwrites(dash('Typed', ['x']), was, draft, was)).toBe(false)
+    expect(overwrites(dash('Typed', ['x']), was, dash('New', ['x']), was)).toBe(true)
+    expect(overwrites(dash('Old', ['mine']), was, dash('Old', ['y']), was)).toBe(true)
+  })
+
+  it('is offered on a dashboard with panels of the console\'s cluster or of every cluster', () => {
+    const offer = { ai: 'on' as const, modulesOn: ['dashboards'], matrix: ok.matrix, me: ok.me, cluster: 'c1', panels: 2 }
+    const yes = fixOffered({ ...offer, dashboardCluster: '*' })
+    expect(yes).toBe(draftOffered({ ...offer, panels: 0 }))
+    expect(fixOffered({ ...offer, dashboardCluster: 'c1' })).toBe(yes)
+    expect(fixOffered({ ...offer, dashboardCluster: 'c2' })).toBe(false)
+    expect(fixOffered({ ...offer, dashboardCluster: '*', panels: 0 })).toBe(false)
   })
 })

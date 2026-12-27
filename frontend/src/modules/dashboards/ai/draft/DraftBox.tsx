@@ -11,11 +11,11 @@ import { DashboardPlanTable } from '@/components/DashboardPlanTable'
 import { useObsSources } from '@/hooks/useObsSources'
 import { previewPath } from '@/utils/draftPreview'
 import { turnUsageText } from '@/utils/turnUsage'
-import type { DashboardEnvelope } from '../../model'
+import type { Dashboard, DashboardEnvelope } from '../../model'
 import { chipGridClass, chipShown } from '../../explore/metricChips'
 import type { CachedNames } from '../../explore/source'
 import { EXAMPLES, EXAMPLE_NEEDS, MAX_DRAFT_CHARS, failingPanels, fitPanels } from './draft'
-import { useDashboardDraft } from './useDashboardDraft'
+import { useDashboardDraft, type DraftCard } from './useDashboardDraft'
 
 // the view is not part of the editor's chunk, and the view loads the editor's parts the same way
 const DraftPreviewPane = lazy(() => import('./draftPreviewPane'))
@@ -23,6 +23,7 @@ const DraftPreviewPane = lazy(() => import('./draftPreviewPane'))
 // "AI로 만들기" on the new-dashboard screen, above the editor's tabs. An example only fills the box (no model call);
 // "Make a draft" is the one press that calls the model, and its answer stays on this screen as a plan, a read-only
 // preview link and one button that puts the draft into the editor. Nothing is saved here.
+// On a dashboard that has panels it is "Change with the AI": folded, no examples, and the words change the editor's document.
 
 export interface DraftBoxProps {
   // the console's cluster, where the queries are checked, and the dashboard's own cluster setting
@@ -30,10 +31,15 @@ export interface DraftBoxProps {
   scopeCluster: string
   // what the cache already holds of the metric names (null: none read yet); an example is left out only when they are the whole list and lack what it needs
   names: CachedNames | null
-  onUse: (envelope: DashboardEnvelope, approvalId: string) => void
+  onUse: (envelope: DashboardEnvelope, approvalId: string, card: DraftCard) => void
+  // asked before a draft is put in: false leaves the editor and the card as they are
+  mayUse?: (card: DraftCard) => Promise<boolean>
+  // the editor's document, and whether it has panels the words change
+  doc?: Dashboard
+  fix?: boolean
 }
 
-export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftBoxProps) {
+export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, doc, fix = false }: DraftBoxProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
@@ -42,6 +48,8 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement | null>(null)
   const arrived = useRef(false)
+  const [opened, setOpened] = useState(false)
+  const wantsFocus = useRef(false)
 
   // a place that sends the person here (Coverage, an empty dashboard) fills or focuses the box once, and sends nothing
   useEffect(() => {
@@ -50,9 +58,23 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
     if (!state || (typeof state.aiPrompt !== 'string' && state.ai !== true)) return
     arrived.current = true
     if (typeof state.aiPrompt === 'string') setText(state.aiPrompt.slice(0, MAX_DRAFT_CHARS))
-    field.current?.focus()
+    // a folded box is opened first: nothing inside it takes the focus before that
+    if (fix) {
+      wantsFocus.current = true
+      setOpened(true)
+    } else field.current?.focus()
     navigate(location.pathname, { replace: true, state: null })
-  }, [location, navigate])
+  }, [location, navigate, fix])
+  useEffect(() => {
+    if (!opened || !wantsFocus.current) return
+    wantsFocus.current = false
+    field.current?.focus()
+  }, [opened])
+  const press = (words: string) => {
+    setOpened(true)
+    void (doc ? draft.start(words, doc) : draft.start(words))
+  }
+  const put = () => void (mayUse ? draft.use(onUse, mayUse) : draft.use(onUse))
 
   const running = draft.phase === 'running'
   const usage = turnUsageText(t, draft.usage)
@@ -78,12 +100,11 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
     field.current?.focus()
   }
 
-  return (
-    <Callout tone="magic" role="region" aria-label={t('dashboards.ai.draft.title')} data-testid="ai-draft">
+  const body = (
     <div className="flex flex-col gap-2">
-      <h2 className="text-subsection-title text-fg-neutral">{t('dashboards.ai.draft.title')}</h2>
+      {!fix && <h2 className="text-subsection-title text-fg-neutral">{t('dashboards.ai.draft.title')}</h2>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-fg-neutral">
-        {draft.card ? t('dashboards.ai.draft.followLabel') : t('dashboards.ai.draft.label')}
+        {draft.card ? t('dashboards.ai.draft.followLabel') : fix ? t('dashboards.ai.draft.fixLabel') : t('dashboards.ai.draft.label')}
         <Textarea
           size="small"
           ref={field}
@@ -92,27 +113,30 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
           value={text}
           onChange={(e) => setText(e.target.value)}
           className="w-full min-w-0 resize-y"
-          placeholder={draft.card ? t('dashboards.ai.draft.followPlaceholder') : t('dashboards.ai.draft.placeholder')}
+          placeholder={draft.card || fix ? t('dashboards.ai.draft.followPlaceholder') : t('dashboards.ai.draft.placeholder')}
           disabled={running}
           data-testid="ai-draft-text"
         />
       </label>
-      <div className="flex flex-col gap-1">
-        <span className="text-xs text-fg-neutral-muted">{t('dashboards.ai.draft.examples')}</span>
-        <div className={`grid gap-2 ${chipGridClass(examples.length)}`} data-testid="ai-draft-examples">
-          {examples.map((k) => (
-            <ActionButton key={k} variant="ghost" size="xsmall" className="h-auto min-h-8 rounded-lg px-2.5! text-xs! min-w-0 justify-start whitespace-normal bg-bg-layer-default text-left hover:bg-bg-layer-default-pressed" onClick={() => fill(k)} disabled={running} data-testid={`ai-draft-example-${k}`}>
-              {t(`dashboards.ai.draft.example.${k}`)}
-            </ActionButton>
-          ))}
+      {!fix && (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-fg-neutral-muted">{t('dashboards.ai.draft.examples')}</span>
+          <div className={`grid gap-2 ${chipGridClass(examples.length)}`} data-testid="ai-draft-examples">
+            {examples.map((k) => (
+              <ActionButton key={k} variant="ghost" size="xsmall" className="h-auto min-h-8 rounded-lg px-2.5! text-xs! min-w-0 justify-start whitespace-normal bg-bg-layer-default text-left hover:bg-bg-layer-default-pressed" onClick={() => fill(k)} disabled={running} data-testid={`ai-draft-example-${k}`}>
+                {t(`dashboards.ai.draft.example.${k}`)}
+              </ActionButton>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <ActionButton size="small" loading={running} onClick={() => void draft.start(text)} disabled={running || text.trim() === ''} data-testid="ai-draft-run">
-          {draft.card ? t('dashboards.ai.draft.refine') : shown || draft.phase === 'failed' ? t('dashboards.ai.draft.again') : t('dashboards.ai.draft.run')}
+        <ActionButton size="small" loading={running} onClick={() => press(text)} disabled={running || text.trim() === ''} data-testid="ai-draft-run">
+          {draft.card ? t('dashboards.ai.draft.refine') : fix ? t('dashboards.ai.draft.fixRun') : shown || draft.phase === 'failed' ? t('dashboards.ai.draft.again') : t('dashboards.ai.draft.run')}
         </ActionButton>
-        <p className="text-xs text-fg-neutral-muted">{t('dashboards.ai.draft.hint')}</p>
+        <p className="text-xs text-fg-neutral-muted">{fix ? t('dashboards.ai.draft.fixHint') : t('dashboards.ai.draft.hint')}</p>
       </div>
+      {draft.tooBig && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-draft-too-big">{t('dashboards.ai.draft.tooBig')}</p>}
       {scopeCluster !== '*' && scopeCluster !== cluster && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-cluster">{t('dashboards.ai.draft.cluster', { cluster })}</p>}
 
       {running && (
@@ -138,7 +162,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
       {shown && draft.card && (
         <div className="flex flex-col items-start gap-2">
           {draft.kept === true && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
-          <ActionButton size="small" onClick={() => void draft.use(onUse)} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
+          <ActionButton size="small" onClick={put} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
         </div>
       )}
 
@@ -161,7 +185,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
           {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}
           {retry && (
             <div>
-              <ActionButton size="small" onClick={() => void draft.start(retry)} data-testid="ai-draft-retry">{t('dashboards.ai.draft.retry')}</ActionButton>
+              <ActionButton size="small" onClick={() => press(retry)} data-testid="ai-draft-retry">{t('dashboards.ai.draft.retry')}</ActionButton>
             </div>
           )}
           {failing.length > 0 && (
@@ -172,7 +196,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
           )}
           {failing.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <ActionButton size="small" onClick={() => void draft.start(fitPanels(failing, (panels) => t('dashboards.ai.draft.dropFailed', { panels })))} data-testid="ai-draft-drop-failed">{t('dashboards.ai.draft.dropFailedButton')}</ActionButton>
+              <ActionButton size="small" onClick={() => press(fitPanels(failing, (panels) => t('dashboards.ai.draft.dropFailed', { panels })))} data-testid="ai-draft-drop-failed">{t('dashboards.ai.draft.dropFailedButton')}</ActionButton>
             </div>
           )}
           {draft.card && (
@@ -190,6 +214,17 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
         </div>
       )}
     </div>
+  )
+  if (fix) {
+    return (
+      <Accordion title={t('dashboards.ai.draft.fixTitle')} open={opened} onOpenChange={setOpened} data-testid="ai-fix">
+        {body}
+      </Accordion>
+    )
+  }
+  return (
+    <Callout tone="magic" role="region" aria-label={t('dashboards.ai.draft.title')} data-testid="ai-draft">
+      {body}
     </Callout>
   )
 }
