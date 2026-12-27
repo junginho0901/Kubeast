@@ -175,6 +175,7 @@ NOT_SEEN = {"lines": 100, "with_level": 100, "name": "level", "values": [{"value
     ('{app="web"} level:=error | stats count() n', NOT_SEEN, "ok"),
     ('{app="web"} (level:=error or level:=fatal) | stats by (pod) count() n | sort by (n) desc | limit 5', NOT_SEEN, "ok"),
     ('{app="web"} level:~"(?i)^(error|fatal)$" | count() n', NOT_SEEN, "ok"),
+    ('{app="web"} _time:5m level:error | count() n', NOT_SEEN, "ok"),
 ])
 def test_a_victorialogs_zero_is_the_levels_only_when_nothing_else_could_leave_no_line(expr, levels, check):
     verdict = dashboard_zero.log_verdict(expr, levels, "the last 1h", "victorialogs", '{app="web"}')

@@ -159,7 +159,8 @@ def _covered(expr: str, selector: str) -> bool:
     if any(not _KEEPING_PIPE.match(p) or re.search(r"\bif\s*\(", p, re.I) for p in _pipes(expr)):
         return False
     held = set(_terms(selector))
-    return all(t in held or t == "*" or t.lower() in ("and", "not") or _only_level(t) for t in _terms(expr))
+    return all(t in held or t == "*" or t.lower() in ("and", "not") or t.startswith("_time:") or _only_level(t)
+               for t in _terms(expr))
 
 
 def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selector: str = "") -> Optional[Tuple[str, str]]:
