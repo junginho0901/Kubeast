@@ -65,6 +65,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Dashboards, AI draft of a variable: when nothing could be put in the form, the form says so and offers to ask again.
 - AI chat: in a conversation with earlier questions the model is told to say which namespace it narrowed to, and to say that a name was not found rather than put another in its place.
 - AI chat: a message that is only a name, a number or code is answered in the conversation's language.
 - AI `loki_query` that picks error lines by their words says these are not log levels and gives the level filter; the anomaly ranking says its error-line count is a count of words.

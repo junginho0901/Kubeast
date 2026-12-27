@@ -159,3 +159,28 @@ describe('what a press sends of the screen', () => {
     })
   })
 })
+
+describe('an answer that only says what it will do', () => {
+  it('says nothing was filled and asks the AI once more only when the person presses', async () => {
+    post.mockResolvedValue(answer({ say: 'I will make that variable.' }))
+    await press()
+    expect(textOf('variable-ai-say')).toBe('I will make that variable.')
+    expect(textOf('variable-ai-nothing')).toContain('dashboards.ai.cells.draftNothing')
+    expect(post).toHaveBeenCalledTimes(1)
+    ;(find('variable-ai-again')!.props.onClick as () => void)()
+    draw()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers it after an empty answer too, and not after a draft that was put in', async () => {
+    post.mockResolvedValue(answer({ say: '' }))
+    await press()
+    expect(find('variable-ai-again')).toBeDefined()
+    fakeUnmount()
+    props = base()
+    post.mockResolvedValue(answer({ actions: [{ id: 'draft_variable', args: { kind: 'custom', name: 'env', values: ['a'] } }] }))
+    await press()
+    expect(find('variable-ai-nothing')).toBeUndefined()
+  })
+})

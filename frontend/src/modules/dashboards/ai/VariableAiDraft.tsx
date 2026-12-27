@@ -59,6 +59,8 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
   const [busy, setBusy] = useState(false)
   const [say, setSay] = useState('')
   const [failure, setFailure] = useState('')
+  // an answer that put nothing in the form, whatever it says: the person may ask again
+  const [nothing, setNothing] = useState(false)
   const [summary, setSummary] = useState('')
   const [answer, setAnswer] = useState<AssistAnswer | null>(null)
   const [estimate, setEstimate] = useState<number | null>(null)
@@ -96,20 +98,21 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
       setNotes(unsent)
       const data = await postAssist(body, { cluster })
       setAnswer(data)
-      if (data?.invalid) { setFailure(t('dashboards.ai.unreadable')); return }
-      if (!data || !Array.isArray(data.actions) || typeof data.say !== 'string') { setFailure(t('dashboards.aiDraftView.unreadable')); return }
+      if (data?.invalid) { setNothing(true); setFailure(t('dashboards.ai.unreadable')); return }
+      if (!data || !Array.isArray(data.actions) || typeof data.say !== 'string') { setNothing(true); setFailure(t('dashboards.aiDraftView.unreadable')); return }
       const [first, ...rest] = data.actions
       // one draft fills the form: any other proposal is left out, as those the server's checks refused
       const left = (data.dropped?.length ?? 0) + rest.length
       if (left > 0) setNotes([...unsent, t('dashboards.ai.dropped', { count: left })])
       // the model's sentence may say it filled the form: not shown when a proposal was refused and nothing was put in
       if (!first) {
+        setNothing(true)
         if (data.cut) setFailure(t('dashboards.aiDraftView.cutNothing'))
         else if (left === 0) { if (data.say) setSay(data.say); else setFailure(t('dashboards.aiDraftView.unreadable')) }
         return
       }
       const done = draftVariable(first, latest.current, context)
-      if ('refused' in done) { setFailure(t('dashboards.ai.cells.draftRefused', { reason: t(`dashboards.ai.cells.refused.${done.refused}`, { defaultValue: done.refused }) })); return }
+      if ('refused' in done) { setNothing(true); setFailure(t('dashboards.ai.cells.draftRefused', { reason: t(`dashboards.ai.cells.refused.${done.refused}`, { defaultValue: done.refused }) })); return }
       const put = applyDraft(latest.current, pressed, done.patch)
       // every field was changed by the person meanwhile: nothing was filled, so nothing says it was
       if (put.applied.length === 0) { setFailure(t('dashboards.ai.cells.draftKept', { count: put.kept.length })); return }
@@ -139,6 +142,7 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
     ensure?.()
     setBusy(true)
     setFailure('')
+    setNothing(false)
     setSay('')
     setSummary('')
     setNotes([])
@@ -159,6 +163,12 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
       {notes.length > 0 && <div className="flex flex-col gap-1 text-xs text-fg-warning-contrast" role="status" data-testid="variable-ai-notes">{notes.map((n) => <p key={n}>{n}</p>)}</div>}
       {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="variable-ai-failure">{failure}</p>}
       {say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="variable-ai-say">{say}</p>}
+      {nothing && !busy && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral-muted" data-testid="variable-ai-nothing">
+          <span role="status">{t('dashboards.ai.cells.draftNothing')}</span>
+          <ActionButton size="xsmall" disabled={!text.trim()} onClick={run} data-testid="variable-ai-again">{t('dashboards.ai.cells.draftAgain')}</ActionButton>
+        </div>
+      )}
       {summary && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral" data-testid="variable-ai-done">
           <span className="font-mono [overflow-wrap:anywhere]">{summary}</span>

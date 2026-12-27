@@ -507,6 +507,8 @@
         "draftVariable": "Draft with AI",
         "variableAsk": "변수를 설명하세요.",
         "variablePlaceholder": "예: Namespace를 고르는 변수",
+        "draftNothing": "폼에 채운 것이 없습니다.",
+        "draftAgain": "AI에게 다시 요청",
         "draftRefused": "초안을 쓰지 않았습니다: {{reason}}",
         "refused": {
           "not_registered": "이 양식이 받는 동작이 아닙니다",

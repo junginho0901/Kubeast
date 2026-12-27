@@ -511,6 +511,8 @@
         "draftVariable": "Draft with AI",
         "variableAsk": "Describe the variable",
         "variablePlaceholder": "for example: pick a namespace",
+        "draftNothing": "Nothing was put in the form.",
+        "draftAgain": "Ask the AI again",
         "draftRefused": "The draft was not used: {{reason}}",
         "refused": {
           "not_registered": "that action is not one this form takes",
