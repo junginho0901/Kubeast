@@ -150,6 +150,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Reads and custom resource routes answer 400 to a name Kubernetes cannot have, and answer the error when the cluster's API list cannot be read.
 - A new scheme, host or port for a cluster's metrics, log, trace or profile store, or for a model, asks for the stored credentials or extra headers again, or removes them ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#a-new-store-or-model-address-asks-for-the-credentials-again)).
 - Emptying a model's Base URL in AI Models removes the stored address.
+- GPU Dashboard and the AI's GPU read say when DRA devices are held from a pool that no ResourceSlice publishes (the driver or its node may be gone, or the kubelet just restarted), or that the ResourceSlices were not read.
 
 ### Security
 
