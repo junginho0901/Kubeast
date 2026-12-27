@@ -74,6 +74,25 @@ describe('the Receivers & routes tab', () => {
     expect(m.find('alert-receivers-target')).not.toBeNull()
   })
 
+  it('has no New button where the cluster has no AlertmanagerConfig kind, and says so', async () => {
+    api.list.mockResolvedValue(list({ receivers: [], warnings: ['no_alertmanagerconfig_crd'] }))
+    const m = await tab()
+    expect(m.find('alert-receivers-warning-no_alertmanagerconfig_crd')).not.toBeNull()
+    expect(m.find('alert-receivers-new')).toBeNull()
+  })
+
+  it('keeps the New button where the list could not be read, and the save says why', async () => {
+    api.list.mockRejectedValue(refused(502, 'the cluster did not answer'))
+    api.put.mockRejectedValue(refused(403, 'forbidden'))
+    const m = await tab()
+    await press(m, 'alert-receivers-new')
+    await type(m, 'receiver-edit-namespace', 'mon')
+    await type(m, 'receiver-edit-object', 'new')
+    await press(m, 'receiver-edit-save')
+    expect(api.put).toHaveBeenCalledTimes(1)
+    expect(m.find('receiver-edit-refused')).not.toBeNull()
+  })
+
   it('says a value is stored and never draws one, and why a row cannot be edited', async () => {
     api.list.mockResolvedValue(list({ receivers: [row, { ...row, name: 'byhand', editable: false, source: 'other', resourceVersion: undefined }], warnings: ['strategy_unknown'] }))
     const m = await tab()

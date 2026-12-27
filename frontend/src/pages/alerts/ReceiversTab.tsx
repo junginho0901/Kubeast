@@ -73,6 +73,8 @@ export default function ReceiversTab() {
   const over = here.find((x) => (x.made ? since(x) && holds(x) : replaced(x)))
   useEffect(() => { if (over) drop(over.namespace, over.name) })
   const written = list?.amTarget === 'alertmanagerconfig'
+  // no new object where the cluster says it has no such kind; a list that could not be read says nothing of that, and the save answers
+  const mayMake = list ? written && !warnings.includes('no_alertmanagerconfig_crd') : read.isError
   // names, kinds and whether it may be edited: no address, mail server, user name or typed value goes to the chat
   useAIContext(list ? {
     source: 'ReceiversTab', part: true,
@@ -158,7 +160,7 @@ export default function ReceiversTab() {
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-fg-neutral-muted" data-testid="alert-receivers-about">{t('alertReceivers.about')}</p>
           <div className="ml-auto flex flex-wrap gap-2">
-            {canWrite && written && <ActionButton size="small" variant="brandSolid" onClick={() => setOpen({ row: null })} data-testid="alert-receivers-new">{t('alertReceivers.new')}</ActionButton>}
+            {canWrite && mayMake && <ActionButton size="small" variant="brandSolid" onClick={() => setOpen({ row: null })} data-testid="alert-receivers-new">{t('alertReceivers.new')}</ActionButton>}
             <ActionButton size="small" loading={read.isFetching} onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="alert-receivers-refresh" prefixIcon={<RefreshCw size={14} aria-hidden />}>
               {t('alertReceivers.refresh')}
             </ActionButton>
@@ -231,12 +233,12 @@ export default function ReceiversTab() {
           </>
         )}
       </div>
-      {open && list && (
+      {open && (
         <ReceiverEditDialog
           cluster={cluster}
           row={open.row}
-          defaults={list.defaults}
-          strategy={list.strategy}
+          defaults={list?.defaults ?? { namespace: '', labels: {} }}
+          strategy={list?.strategy ?? 'unknown'}
           // no object to read a version of: a delete of an object that is gone takes any, one that arrived late refuses it
           onUnansweredCreate={(made) => keep({ ...made, resourceVersion: '0', made: Date.now() })}
           onClose={(unanswered) => {
