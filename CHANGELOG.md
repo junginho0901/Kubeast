@@ -52,6 +52,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Masking of text bound for the model and the screen also reads credential names decorated in markdown, in tables and in Korean, a value on the line below its name, `curl -u`, a password or token flag followed by a space, the password flags of `mysql`, `sshpass`, `redis-cli` and registry logins, `Authorization` headers of the common schemes, `Cookie` headers, and headers sent with `-H` whose name says they hold a key or token.
+- The same masking reads a command written as a list: a container's `command` and `args`, a JSON array, and a YAML list with one argument a line.
 - The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
 - AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
 - A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.

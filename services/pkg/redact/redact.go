@@ -983,6 +983,13 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 	if o.on("key_name") || o.alertmanager {
 		s = maskAlertmanagerConfig(s, &st)
 	}
+	if o.on("authorization") {
+		s = maskHeaders(s, &st)
+	}
+	if o.on("key_name") {
+		s = maskWritten(s, &st)
+		s = maskListForms(s, &st)
+	}
 	return redactPII(s, o, &st, n), st
 }
 
@@ -1799,6 +1806,18 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 			maskSecretFields(t, st)
 		}
 		envName, _ := t["name"].(string) // the key is "value", so the name decides
+		for k, val := range t {
+			if held, ok := val.(string); ok {
+				t[k] = maskMember(k, held, o, st)
+				val = t[k]
+			}
+		}
+		if held, ok := t["value"].(string); ok && envName != "" {
+			t["value"] = maskMember(envName, held, o, st)
+		}
+		if o.on("key_name") {
+			maskCommandMembers(t, st)
+		}
 		for k, val := range t {
 			if secret && secretValueFields[k] {
 				continue
