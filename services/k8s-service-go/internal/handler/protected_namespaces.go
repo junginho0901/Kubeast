@@ -27,8 +27,12 @@ func routeAct(method, pattern string) protectedns.Act {
 // protectedAct is routeAct, and for the routes that take any kind by name what the kind says.
 func (h *Handler) protectedAct(r *http.Request, pattern string) protectedns.Act {
 	act := routeAct(r.Method, pattern)
-	if act == protectedns.ActRead && strings.HasPrefix(pattern, "/api/v1/resources") && h.isSecretResourceType(r, queryParam(r, "resource_type", "")) {
-		return protectedns.ActSecretRead
+	resourceType := queryParam(r, "resource_type", "")
+	if act == protectedns.ActRead && strings.HasPrefix(pattern, "/api/v1/resources") && resourceType != "" {
+		// a type that cannot be told is guarded as a Secret's
+		if resource, err := h.coreResource(r, resourceType); err != nil || resource == "secrets" {
+			return protectedns.ActSecretRead
+		}
 	}
 	return act
 }

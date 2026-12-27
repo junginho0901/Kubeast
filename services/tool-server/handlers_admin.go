@@ -315,7 +315,7 @@ func handleNodesStatsSummary(ctx context.Context, args map[string]interface{}, h
 // fetchStatsSummary returns the decoded summary, or a failure result (not
 // found, forbidden, kubelet unreachable) as JSON text.
 func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (map[string]interface{}, string, error) {
-	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+node+"/proxy/stats/summary")
+	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+url.PathEscape(node)+"/proxy/stats/summary")
 	if err != nil {
 		if res, ok := failureResult(ctx, headers, err, "Node", node, ""); ok {
 			return nil, res, nil
@@ -616,7 +616,7 @@ func handleNodesLog(ctx context.Context, args map[string]interface{}, headers ht
 	if b := argInt(args, "boot", 0); b != 0 {
 		q.Set("boot", strconv.Itoa(b))
 	}
-	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+node+"/proxy/logs/?"+q.Encode())
+	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+url.PathEscape(node)+"/proxy/logs/?"+q.Encode())
 	if err != nil {
 		if res, ok := failureResult(ctx, headers, err, "Node", node, ""); ok {
 			return res, nil
