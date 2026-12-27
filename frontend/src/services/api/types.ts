@@ -665,6 +665,9 @@ export interface GPUDashboardData {
   device_plugins?: GPUDevicePlugin[]
   // the pods an allocated DRA ResourceClaim is reserved for (they hold its devices)
   dra_pods?: { namespace: string; name: string }[]
+  // only when there is something to say: DRA pools devices are held from that no ResourceSlice publishes (at most 20 of
+  // total), or not_read when the slices could not be read
+  dra_publication?: { not_read?: boolean; total?: number; unpublished?: { driver: string; pool: string; devices: number }[] }
   mig_enabled: boolean
   // null: a ConfigMap that could turn it on could not be read, and no node label says
   time_slicing_enabled: boolean | null

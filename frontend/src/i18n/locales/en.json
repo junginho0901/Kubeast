@@ -5452,6 +5452,11 @@
     "title": "DeviceClasses"
   },
   "gpuDashboardPage": {
+    "dra": {
+      "unpublished": "DRA: no ResourceSlice publishes these pools, which devices are held from: {{pools}}. Their driver may not be running or their Node may be gone. The slices are also missing briefly after the Node's kubelet restarts.",
+      "more": "{{count}} more",
+      "notRead": "DRA devices are held, but the ResourceSlices were not read, so whether their drivers still publish them is unknown."
+    },
     "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "empty": "No GPU resources detected in this cluster.",
     "error": "Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.",
