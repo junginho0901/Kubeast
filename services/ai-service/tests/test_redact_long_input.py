@@ -185,6 +185,7 @@ WORST = {
     "env list, tabs in the head": lambda: _line("", "!", N),
     "env list, tabs inside the value": lambda: _line("name: password\nvalue: a", "b", N),
     "private key, begins with no end": lambda: ("-----BEGIN PRIVATE KEY-----" * (N // 27 + 1))[:N],
+    "a value of quotes and dots": lambda: "password=a" + '".' * (N // 2) + "a.",
     "jwt, starts with no dot after them": lambda: "eyJ-" * (N // 4),
     "jwt, starts after one dot": lambda: "eyJabcdefgh." + "eyJ-" * (N // 4),
     "url, a run of letters": lambda: "@://" + "A" * N,

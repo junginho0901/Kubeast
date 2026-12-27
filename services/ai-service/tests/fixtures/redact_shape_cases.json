@@ -1,5 +1,14 @@
 {
   "text": [
+    {"name": "the quote and colon after a password stay", "input": "exec: \"mysql -h db --password=fake-pass-1\": executable file not found", "want": "exec: \"mysql -h db --password=<REDACTED:password>\": executable file not found"},
+    {"name": "the quote and comma after a password stay", "input": "exec: \"mysql -h db --password=fake-pass-1\", retrying", "want": "exec: \"mysql -h db --password=<REDACTED:password>\", retrying"},
+    {"name": "the quote and full stop after a password stay", "input": "exec: \"mysql -h db --password=fake-pass-1\". Retry", "want": "exec: \"mysql -h db --password=<REDACTED:password>\". Retry"},
+    {"name": "the quote and bracket after a password stay", "input": "exec: \"mysql -h db --password=fake-pass-1\") failed", "want": "exec: \"mysql -h db --password=<REDACTED:password>\") failed"},
+    {"name": "an escaped quote and colon after a password stay", "input": "{\"msg\":\"run password=fake-pass-1\\\": failed\"}", "want": "{\"msg\":\"run password=<REDACTED:password>\\\": failed\"}"},
+    {"name": "a colon after a quoted password stays", "input": "login password=\"fake pass\": denied", "want": "login password=\"<REDACTED:password>\": denied"},
+    {"name": "a full stop after a quoted password stays", "input": "set token='fake-tok-1'. Then go", "want": "set token='<REDACTED:token>'. Then go"},
+    {"name": "a quote inside a password goes with it", "input": "run password=fake\"pa:ss next", "want": "run password=<REDACTED:password> next"},
+    {"name": "a quote and colon inside a password go with it", "input": "run password=fake\":pass-1 next", "want": "run password=<REDACTED:password> next"},
     {"name": "a URL password with no user name", "input": "redis://:fake-pass@cache:6379/0", "want": "redis://:<REDACTED:password>@cache:6379/0"},
     {"name": "a URL password that holds an at sign", "input": "amqp://app:fake@pass@mq:5672/x", "want": "amqp://app:<REDACTED:password>@mq:5672/x"},
     {"name": "a URL password that holds a slash and a percent escape", "input": "postgres://app:fa/ke%40pass@db/x", "want": "postgres://app:<REDACTED:password>@db/x"},

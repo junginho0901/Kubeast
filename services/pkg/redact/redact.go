@@ -755,6 +755,10 @@ var (
 	// These words also name an object: in a Kubernetes log secret=kube-system/my-tls is a Secret, not its value.
 	inlineNamesAnObject = regexp.MustCompile(`(secret|credentials?)$`)
 	nameShaped          = regexp.MustCompile(`^[a-z0-9._/\-]+$`)
+	// What closes the text a value stands in, at the end of the value: the quote and the ":" or "." of exec: "… x=y": …
+	// A quote with anything else after it is part of the value.
+	pairClosing   = regexp.MustCompile(`(?:["'\\]+[:.]+)+$`)
+	quotedClosing = regexp.MustCompile(`["'][:.]+$`)
 )
 
 // inlineNotAValue says a state, not a value (token=expired), or is the key every Ollama client sends for none.
@@ -789,24 +793,31 @@ func inlineValueStays(key, value string) bool {
 
 func maskInlinePair(m string) string {
 	sub := inlinePair.FindStringSubmatch(m)
-	if inlineValueStays(sub[2], sub[4]) || fileAfterAKey(sub[1], sub[4]) {
+	closing := pairClosing.FindString(sub[4])
+	value := strings.TrimSuffix(sub[4], closing)
+	if inlineValueStays(sub[2], value) || fileAfterAKey(sub[1], value) {
 		return m
 	}
-	return sub[1] + sub[2] + sub[3] + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">"
+	return sub[1] + sub[2] + sub[3] + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">" + closing
 }
 
 func maskInlineQuoted(m string) string {
 	sub := inlineQuoted.FindStringSubmatch(m)
-	if inlineValueStays(sub[2], sub[4]) || fileAfterAKey(sub[1], sub[4]) {
+	closing := ""
+	if at := quotedClosing.FindStringIndex(sub[4]); at != nil {
+		closing = sub[4][at[0]+1:]
+	}
+	value := strings.TrimSuffix(sub[4], closing)
+	if inlineValueStays(sub[2], value) || fileAfterAKey(sub[1], value) {
 		return m
 	}
-	quote := sub[4][:1]
+	quote := value[:1]
 	if quote == `\` {
 		quote = `\"`
-	} else if strings.HasPrefix(sub[4], "''") {
+	} else if strings.HasPrefix(value, "''") {
 		quote = "''"
 	}
-	return sub[1] + sub[2] + sub[3] + quote + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">" + quote
+	return sub[1] + sub[2] + sub[3] + quote + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">" + quote + closing
 }
 
 // --- value-pattern rules ---------------------------------------------------

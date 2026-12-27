@@ -877,19 +877,39 @@ def _file_after_a_key(before: str, value: str) -> bool:
     return before.lower().startswith("--from-file=") and ("/" in value or "." in value)
 
 
+# What closes the text a value stands in, at the end of the value: the quote and the ":" or "." of exec: "… x=y": …
+# A quote with anything else after it is part of the value.
+def _split_pair_closing(value: str) -> Tuple[str, str]:
+    """An unquoted value without what closes the text around it, and that: pairClosing in Go."""
+    if not value.endswith((":", ".")):
+        return value, ""
+    closing = value[len(value.rstrip("\"'\\:.")) :].lstrip(":.")
+    return value[: len(value) - len(closing)], closing
+
+
+def _split_quoted_closing(value: str) -> Tuple[str, str]:
+    """The same for a quoted value, whose own quote stays with it: quotedClosing in Go."""
+    bare = value.rstrip(":.")
+    if bare == value or not bare.endswith(('"', "'")):
+        return value, ""
+    return bare, value[len(bare) :]
+
+
 def _mask_inline_pair(m: re.Match) -> str:
-    key, value = m.group(2), m.group(4)
+    key = m.group(2)
+    value, closing = _split_pair_closing(m.group(4))
     if _inline_value_stays(key, value) or _file_after_a_key(m.group(1), value):
         return m.group(0)
-    return m.group(1) + key + m.group(3) + "<REDACTED:" + key.lstrip("-") + ">"
+    return m.group(1) + key + m.group(3) + "<REDACTED:" + key.lstrip("-") + ">" + closing
 
 
 def _mask_inline_quoted(m: re.Match) -> str:
-    key, value = m.group(2), m.group(4)
+    key = m.group(2)
+    value, closing = _split_quoted_closing(m.group(4))
     if _inline_value_stays(key, value) or _file_after_a_key(m.group(1), value):
         return m.group(0)
     quote = '\\"' if value.startswith("\\") else "''" if value.startswith("''") else value[0]
-    return m.group(1) + key + m.group(3) + quote + "<REDACTED:" + key.lstrip("-") + ">" + quote
+    return m.group(1) + key + m.group(3) + quote + "<REDACTED:" + key.lstrip("-") + ">" + quote + closing
 
 
 # --- value-pattern rules --------------------------------------------------------
