@@ -1,14 +1,16 @@
 """What the model is told of the earlier messages: when an answer was written, which cluster it read, whether it is
 whole, which writes it asked have not run, and that older messages are missing. The real chat stream, approval routes and
 database (tests.test_approval_kept_answers); the model is a script."""
+import asyncio
 import json
 from datetime import timedelta
 from types import SimpleNamespace as NS
 
+import pytest
 from sqlalchemy import update
 
 from app.database import Message, ToolApproval, utcnow
-from app.services.ai import history
+from app.services.ai import history, streaming
 from tests.test_approval_kept_answers import READ, Pod, world  # noqa: F401
 from tests.test_unreadable_args import Script, ask, call, chunk
 
@@ -124,3 +126,21 @@ async def test_no_reply_begins_with_a_note(world):
     report = asked[asked.index("the message after that reply"):]
     assert "the reply to this was written" in asked and "not recorded" not in report
     assert sum(m["content"].count("Console note") for m in sent if m["role"] == "user") >= 6
+
+
+@pytest.mark.parametrize("verdict", ["approve", "reject"])
+async def test_an_answer_stopped_after_its_card_was_decided_is_still_saved(world, monkeypatch, verdict):
+    monkeypatch.setattr(streaming, "SCREEN_SAVE_SECONDS", 0.0)
+    pod = Pod(world)
+    turn = await (await pod.turn([("k8s_scale", SCALE)], "The scale to 3 awaits your approval.")).until("approval_required")
+    await pod.decide(turn.approval, verdict)
+    await turn.until("content")  # the card's call is in the answer and its words have begun
+    with pod.running():
+        await turn.stream.aclose()
+    while streaming._background_tasks:
+        await asyncio.wait(list(streaming._background_tasks))
+    rows = await world.db.get_messages("s1")
+    assert [m.role for m in rows] == ["user", "assistant", "assistant"]
+    assert rows[1].tool_calls[0]["approval_id"] == turn.approval and not rows[1].tool_calls[0].get("approval_status")
+    assert ("was approved and executed" if verdict == "approve" else "was rejected") in rows[2].content
+
