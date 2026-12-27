@@ -67,10 +67,35 @@ def test_the_rate_window_of_a_panel_with_a_smallest_interval_is_the_screens(case
     assert row.queries[0].sent == f"rate(x_total[{case['window']}])"
 
 
+# scrapeInterval.test.ts holds the screens' requests to the same file
+STORES = json.loads((SCREENS / "panelStores.cases.json").read_text())
+
+
+# with and without `feeds`: the card's check reads a formula's hidden queries, the reads of one panel do not
+@pytest.mark.parametrize("feeds", [True, False])
+@pytest.mark.parametrize("case", STORES, ids=[c["name"] for c in STORES])
+def test_the_windows_of_a_panel_that_reads_two_stores_are_the_screens(case, feeds):
+    second = {"refId": "B", "source": "slow", "expr": "up", "hide": case["shape"] != "mixed"}
+    formula = {"refId": "X", "expr": "", "ext": {"datasource": "__expr__", "type": "math", "expression": "$B*2"}}
+    queries = [{"refId": "A", "expr": "rate(x_total[$__rate_interval]) / $__interval", "minStep": case["minStep"]}, second,
+               *([formula] if case["shape"] == "fed" else [])]
+    panel_ = {"kind": "timeseries", "queries": queries, **({"ext": {"interval": case["panel"]}} if case["panel"] else {})}
+    (row,) = plans.panels(doc({"a": panel_}), {}, 3600, scrape=case["scrape"], feeds=feeds)
+    assert row.queries[0].sent == f"rate(x_total[{case['window']}]) / {case['ai']}"
+
+
+@pytest.mark.parametrize("long", ["1" * 400 + "m", "9" * 5000 + "s", "9" * 5000, "1" * 400 + "d"], ids=["float", "int", "bare", "days"])
+def test_an_interval_too_long_to_work_out_is_not_read_and_the_panel_is(long):
+    panel_ = {"kind": "timeseries", "queries": [{"refId": "A", "expr": "up", "minStep": long}], "ext": {"interval": long}}
+    (row,) = plans.panels(doc({"a": panel_}), {}, 3600)
+    assert (row.queries[0].check, row.queries[0].sent) == ("pending", "up")
+
+
 def test_a_query_takes_the_interval_of_the_store_it_names():
     queries = [{"refId": "A", "expr": "rate(x_total[$__rate_interval])"}, {"refId": "B", "source": "slow", "expr": "rate(x_total[$__rate_interval])"}]
     (row,) = plans.panels(doc({"a": {"kind": "timeseries", "queries": queries}}), {}, 3600, scrape={"slow": "2m"})
-    assert [q.sent for q in row.queries] == ["rate(x_total[1m0s])", "rate(x_total[8m0s])"]
+    # the first takes the other store's interval as the screen's lower limit of the panel
+    assert [q.sent for q in row.queries] == ["rate(x_total[2m15s])", "rate(x_total[8m0s])"]
 
 
 def panel(expr="rate(x_total[$__rate_interval])", kind="timeseries", **more):

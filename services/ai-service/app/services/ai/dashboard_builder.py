@@ -378,6 +378,15 @@ def _features_of(service, cluster: str) -> tuple:
     return K8sServiceClient(authorization=getattr(service, "_authorization", None), cluster_name=cluster), cluster
 
 
+def _features_seconds(service, cluster: str, deadline: float) -> float:
+    """How long a read of `cluster`'s features is waited for: the check's time left, and for another cluster than the
+    chat's at most FEATURES_SECONDS, so one that does not answer is taken as not known and the card still comes."""
+    from app.services.ai.dashboard_panel_query import FEATURES_SECONDS
+
+    left = max(0.0, deadline - time.monotonic())
+    return left if cluster in ("", getattr(service, "cluster_name", None) or "") else min(left, FEATURES_SECONDS)
+
+
 async def _log_range(service, cluster: str, deadline: float) -> int:
     """The longest range a log query is read over: the log search's own (logSearch.maxRangeMinutes of the cluster's
     features, read as the chat reads them, within the check's time), else MAX_LOG_RANGE_SECONDS."""
@@ -388,7 +397,7 @@ async def _log_range(service, cluster: str, deadline: float) -> int:
         return MAX_LOG_RANGE_SECONDS
     try:
         found = await asyncio.wait_for(features.fetch_features(k8s, of),
-                                       max(0.0, deadline - time.monotonic()))
+                                       _features_seconds(service, cluster, deadline))
     except Exception:  # not within the check's time: the default
         return MAX_LOG_RANGE_SECONDS
     log_search = found.get("logSearch") if isinstance(found, dict) else None
@@ -414,7 +423,7 @@ async def _log_backend(service, cluster: str, deadline: float) -> str:
         return "loki"
     try:
         found = await asyncio.wait_for(features.fetch_features(k8s, of),
-                                       max(0.0, deadline - time.monotonic()))
+                                       _features_seconds(service, cluster, deadline))
     except Exception:
         found = None
     if found is None:
@@ -435,7 +444,7 @@ async def _trace_backend(service, cluster: str, deadline: float) -> str:
         return ""
     try:
         found = await asyncio.wait_for(features.fetch_features(k8s, of),
-                                       max(0.0, deadline - time.monotonic()))
+                                       _features_seconds(service, cluster, deadline))
     except Exception:
         return ""
     store = found.get("traceStore") if isinstance(found, dict) else None
@@ -1540,7 +1549,7 @@ async def _store_offered(service, tool: str, cluster: str, deadline: float) -> s
     k8s, of = _features_of(service, cluster)
     try:
         found = await asyncio.wait_for(features.fetch_features(k8s, of),
-                                       max(0.0, deadline - time.monotonic())) if k8s is not None else None
+                                       _features_seconds(service, cluster, deadline)) if k8s is not None else None
     except Exception:
         found = None
     if found is None:
@@ -1791,9 +1800,11 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
             saved = next((q for q in map(plans._obj, plans._list(panels[query.panel].get("queries")))
                           if str(q.get("refId") or "") == query.ref), {})
             try:
+                panel = panels[query.panel]
+                fed = plans.formula_feeds(plans._list(panel.get("queries")))
                 sent = plans.written(str(saved.get("expr") or ""), values, query.span or range_s, title, SLOW_WINDOW_STEP,
                                      (scrape or {}).get(str(saved.get("source") or ""), ""), SLOW_WINDOW_STEP,
-                                     str(plans._obj(panels[query.panel].get("ext")).get("interval") or ""))
+                                     str(plans._obj(panel.get("ext")).get("interval") or ""), plans._longest_scrape(panel, fed, scrape))
             except (plans.Unchecked, plans.Undeclared):
                 continue
             again.append((query, query.sent, query.message))
@@ -1822,7 +1833,7 @@ async def _stores(service, token, cluster: str, metrics: str, deadline: float) -
     if k8s is not None:
         try:
             found = await asyncio.wait_for(features.fetch_features(k8s, of),
-                                           max(0.0, deadline - time.monotonic()))
+                                           _features_seconds(service, cluster, deadline))
         except Exception:
             found = None
     out = {"metrics": metrics}
@@ -2005,7 +2016,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     from app.services.ai import features
 
     of_dashboard = K8sServiceClient(authorization=authorization, cluster_name=reads_on)
-    scrape = await features.scrape_intervals(of_dashboard, reads_on, deadline - time.monotonic(), checked)
+    scrape = await features.scrape_intervals(of_dashboard, reads_on, _features_seconds(service, reads_on, deadline), checked)
     rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times,
                         scrape=scrape)
     if was is not None:

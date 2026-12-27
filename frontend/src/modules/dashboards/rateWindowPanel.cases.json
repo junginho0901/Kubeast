@@ -12,5 +12,11 @@
   {"every": "", "minStep": "", "panel": "soon", "window": "1m0s"},
   {"every": "1m", "minStep": "$__rate_interval", "panel": "10m", "window": "11m0s"},
   {"every": "1m", "minStep": "$__interval", "panel": "10m", "window": "40m0s"},
-  {"every": "", "minStep": "$__interval", "panel": "10m", "window": "40m0s"}
+  {"every": "", "minStep": "$__interval", "panel": "10m", "window": "40m0s"},
+  {"every": "", "minStep": "1s", "panel": "soon", "window": "16s"},
+  {"every": "1m", "minStep": "", "panel": "1m30s", "window": "4m0s"},
+  {"every": "1m", "minStep": "", "panel": "1h30m", "window": "1h1m0s"},
+  {"every": "1m", "minStep": "", "panel": "<10m>", "window": "4m0s"},
+  {"every": "1m", "minStep": "$__interval_ms", "panel": "10m", "window": "11m0s"},
+  {"every": "", "minStep": "$__rate_interval_ms", "panel": "10m", "window": "10m15s"}
 ]
