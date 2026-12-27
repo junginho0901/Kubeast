@@ -13,7 +13,7 @@ _RULES = {
         "PromQL: apply rate or increase to a counter first and aggregate after; keep the raw counter only when the person asks "
         "for the running total; use neither on a gauge. The _bucket, _count and _sum series of a histogram and the _count and "
         "_sum of a summary are counters. A quantile is histogram_quantile over the rate of the _bucket series summed by le and "
-        "the grouping labels; for a histogram listed under its own name, over the summed rate of that name, without le. "
+        "the grouping labels; for a histogram listed under its own name, with none of those endings, over the summed rate of that name, without le. "
         "Quantiles are never averaged. The average of a histogram or summary is the summed rate of _sum divided by the summed "
         "rate of _count (for one listed under its own name, histogram_avg over its summed rate). A kind you were not given, "
         "under kind_unknown or kind_reports_disagree is not known: go by the ending (_total, _bucket, _count and _sum count up) "

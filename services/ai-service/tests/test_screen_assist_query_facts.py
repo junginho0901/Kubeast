@@ -129,7 +129,7 @@ def test_too_much_of_the_new_fields_is_left_out_and_said():
 
 
 # a changed word of a rule fails here: read it against the store's documentation before the value is taken anew
-RULES = {"prometheus": "79a0c9967937c0b6", "loki": "b1acec03decaad5f", "victorialogs": "0cbd6142130d6354", "tempo": "f8fb4ea29f29cfe6"}
+RULES = {"prometheus": "8490299ac7c2765b", "loki": "b1acec03decaad5f", "victorialogs": "0cbd6142130d6354", "tempo": "f8fb4ea29f29cfe6"}
 
 
 @pytest.mark.parametrize("store", sorted(RULES))
