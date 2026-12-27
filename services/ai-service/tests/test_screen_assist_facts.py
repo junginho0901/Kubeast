@@ -2,8 +2,9 @@
 cut, the unit held with a held query, and the explanation that reads nothing."""
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -449,3 +450,29 @@ def test_a_variable_list_that_was_not_read_is_said_with_a_view_answer_too():
     facts = {"lists": [{"of": "variable:env", "state": "failed", "cut": False}]}
     answer = {"actions": [{"id": "set_variable", "args": {"name": "env", "value": "qa"}}]}
     assert sa.notices_of(answer, task="adjust_view", panel={}, facts=facts, namespaces=None, log_label="namespace") == [{"id": "list_unread"}]
+
+
+def test_yesterday_is_dated_in_the_screens_zone_and_a_range_written_in_it_is_passed_on_as_written(monkeypatch):
+    seoul = ZoneInfo("Asia/Seoul")
+
+    def yesterday():
+        return datetime.now(seoul).date() - timedelta(days=1)
+
+    day = yesterday()
+    asked = {"from": f"{day}T14:00:00+09:00", "to": f"{day}T15:00:00+09:00"}
+    client, model, _, _ = _client(monkeypatch, answer={"say": "Set.", "actions": [{"id": "set_time_range", "args": asked}], "ask": []})
+    r = _post(client, {"task": "adjust", "panel": _panel(expr="up"), "actions": ["set_time_range"], "facts": {"time_zone": "Asia/Seoul"}})
+    assert r.status_code == 200, r.text
+    assert r.json()["actions"] == [{"id": "set_time_range", "args": asked}]
+    # the day may turn between the two readings
+    assert any(f"yesterday at {d}T00:00:00+09:00" in _prompt(model) for d in (day, yesterday()))
+
+
+def test_the_queries_an_explanation_did_not_read_are_named_to_the_model_and_the_screen(monkeypatch):
+    client, model, _, gateway = _client(monkeypatch, answer={"say": "Flat.", "actions": []})
+    panel = {"kind": "timeseries", "queries": [{"ref_id": r, "store": "prometheus", "expr": f"up_{r}"} for r in "ABCDEF"]}
+    r = _post(client, {"task": "explain_panel", "panel": panel, "actions": [],
+                       "window": {"start": 1_000, "end": 1_600, "step": 60}})
+    assert r.status_code == 200, r.text
+    assert len(gateway) == 4 and r.json()["summary"]["not_read_over_the_limit"] == ["E", "F"]
+    assert '"not_read_over_the_limit": ["E", "F"]' in _prompt(model)

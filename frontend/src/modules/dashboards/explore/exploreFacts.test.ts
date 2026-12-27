@@ -85,6 +85,16 @@ describe('what Explore\'s AI line says and sends', () => {
     expect(s.texts('explore-ai-notice')).toEqual(['dashboards.ai.namesUnread 500'])
   })
 
+  it('says why the log label names were refused, tells the model they were not received and leaves the box', async () => {
+    const attributeNames = async () => { throw Object.assign(new Error('403'), { response: { data: { detail: 'pods/log is forbidden for this user' } } }) }
+    post.mockResolvedValue(reply({ say: 'I could not read it.', actions: [] }))
+    const s = screen({ store: 'loki', draft: '{app="mine"}', source: reading(undefined, { attributeNames }) })
+    await s.press('lines with a timeout')
+    expect(s.texts('explore-ai-notice')).toContain('dashboards.ai.namesUnread pods/log is forbidden for this user')
+    expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ labels: [], facts: { lists: [expect.objectContaining({ of: 'labels', state: 'failed' })] } })
+    expect(s.onDraft).not.toHaveBeenCalled()
+  })
+
   it('E59: draws the model\'s questions as choices and sends the chosen values; a range goes to the time box', async () => {
     const onRange = vi.fn()
     post.mockResolvedValue(reply({ say: 'Which one?', actions: [], ask: [{ field: 'namespace', question: '' }, { field: 'metric', question: '' }, { field: 'range', question: '' }] }))

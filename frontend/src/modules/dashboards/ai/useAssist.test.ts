@@ -94,6 +94,7 @@ describe('the AI help hook', () => {
     current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '{app="a"}' }] } }
     await hook().run('fix_query')
     expect(post.mock.calls[0][1]).toMatchObject({ metrics: [], labels: [] })
+    expect(post.mock.calls[0][1]).toMatchObject({ facts: { lists: [expect.objectContaining({ of: 'labels', state: 'failed' })] } })
     expect(current.form.queries[0].expr).toBe('{app="a"}')
     expect(hook().notices.map((n) => n.key)).toEqual(['namesUnread', 'otherLanguage'])
   })
