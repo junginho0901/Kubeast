@@ -9,6 +9,7 @@ import { applyPodWatchEvent } from '@/pages/workloads/pods/podWatchNormalize'
 import { Tx } from './DetailCommon'
 import { drawerPodsKey, drawerPodsRead, pagerNav, useServerPodPage, type ServerPodFilter } from './useServerPods'
 import { PodPageNotFiltered, isClientError, podPageApplied, podTableNote, podTableReadEvery, podTableReadsPages, podTableReadsWhole, podTableShows } from './namespacePodTable'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 
 const PAGE_SIZE = 10
 
@@ -68,7 +69,7 @@ export function useNamespacePodTable(options: {
 
   const pageQuery = useServerPodPage(serverFilter, pagesWanted ? page : 1, PAGE_SIZE, {
     readEvery: (data, error) => podTableReadEvery(pagesWanted, data, error),
-    retry: (failures, error) => !isClientError(error) && !(error instanceof PodPageNotFiltered) && failures < 1,
+    retry: (failures, error) => !isClientError(error) && !(error instanceof PodPageNotFiltered) && !isClusterCredentialsRefused(error) && failures < 1,
     check: (answer) => {
       if (!podPageApplied(serverFilter ?? {}, answer)) throw new PodPageNotFiltered()
     },

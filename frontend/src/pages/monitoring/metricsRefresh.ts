@@ -1,4 +1,5 @@
 import { isForbiddenError, isMetricsUnavailableError } from '@/services/api'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 
 // A refresh that failed while earlier numbers are on screen. The numbers stay, so nothing flickers, and the screen and
 // the floating chat say how old they are; with no numbers to keep the tab shows the failure itself. A refusal is not a
@@ -53,7 +54,7 @@ export function metricsReadPace() {
       return isMetricsUnavailableError(error) ? METRICS_NOT_SERVED_MS : METRICS_POLL_MS
     },
     retry: (failureCount: number, error: unknown): boolean =>
-      !isMetricsUnavailableError(error) && !isForbiddenError(error) && failureCount < 2,
+      !isMetricsUnavailableError(error) && !isForbiddenError(error) && !isClusterCredentialsRefused(error) && failureCount < 2,
     retryDelay: (attemptIndex: number): number => Math.min(1000 * 2 ** attemptIndex, 5000),
   }
 }

@@ -142,3 +142,11 @@ describe('a refusal is not a failed refresh', () => {
     expect(metricsRefusal(null)).toBeNull()
   })
 })
+
+describe('the Nodes and Pods tabs of a cluster that refuses the credentials', () => {
+  it('does not try the read again at once', () => {
+    const { retry } = metricsReadPace()
+    expect(retry(0, httpError(502, { code: 'cluster_error' }))).toBe(true)
+    expect(retry(0, httpError(502, { code: 'cluster_credentials_refused' }))).toBe(false)
+  })
+})
