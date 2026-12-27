@@ -156,15 +156,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A new scheme, host or port for a cluster's metrics, log, trace or profile store, or for a model, asks for the stored credentials or extra headers again, or removes them ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#a-new-store-or-model-address-asks-for-the-credentials-again)).
 - Emptying a model's Base URL in AI Models removes the stored address.
 - GPU Dashboard and the AI's GPU read say when DRA devices are held from a pool that no ResourceSlice publishes (the driver or its node may be gone, or the kubelet just restarted), or that the ResourceSlices were not read.
-- A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
-- A discovered Prometheus says how many other Services also looked like one in the search step that found it, in the cluster's connection check and settings.
-- An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
-- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
-- A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so. One saved before does not stop changes of other fields.
-- A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
-- Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
-- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
-- The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 - A value change, rollback or uninstall that failed over something not found, such as a namespace or an object, said "release not found". It now gives the reason, and only a release that is not there is a 404.
 - The Values tab of a Helm release with subcharts now says that its values cannot be changed here when you start to edit, not after the preview.
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
@@ -221,6 +212,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
 - A release page's address written in other letter case keeps its cluster like any other.
 - Helm: a values save is refused when another revision arrives while it is being made (409 `release_moved`), and so are values that turn on by `<name>.enabled` a subchart the release was made without, which were saved and created nothing.
+- A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
+- A discovered Prometheus says how many other Services also looked like one in the search step that found it, in the cluster's connection check and settings.
+- An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
+- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
+- A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so. One saved before does not stop changes of other fields.
+- A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
+- Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
+- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
+- The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 
 ### Security
 
