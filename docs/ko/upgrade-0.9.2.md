@@ -43,6 +43,10 @@
 
 인증이나 테넌트를 설정한 지표, 로그, 트레이스, 프로파일, 알림 저장소가 다른 곳으로 리다이렉트하면 이제 답을 읽지 않습니다. 화면에는 저장소의 리다이렉트를 따라가지 않았다고 나옵니다(`the store's redirect was not followed`). 다른 port로 넘기는 경우(http에서 https, 80에서 443은 허용)와 https에서 http로 넘기는 경우가 해당하고, chart 값으로 정한 저장소는 다른 host나 하위 도메인으로 넘기는 경우도 해당합니다. 저장소 URL을 실제로 답하는 주소로 바꾸세요. 등록한 저장소는 관리자 → 클러스터에서, chart 값 저장소는 값(`features.*.url`)에서 바꿉니다. 인증과 테넌트가 둘 다 없으면 전처럼 따라갑니다. [클러스터 요구 사항](cluster-requirements.md)을 보세요.
 
+## kubeconfig 교체가 먼저 물을 수 있습니다
+
+- **kubeconfig를 바꾸는 대본은 이제 409를 받을 수 있습니다.** Kubeast가 새 클러스터를 등록된 클러스터와 비교할 수 없으면 `PATCH /api/v1/clusters/{id}`는 `code: cluster_not_compared`인 409로 답합니다. 같은 클러스터인지 확인한 뒤 `accept_uncompared_kubeconfig: true`를 넣어 다시 보냅니다. 새 자격 증명이 `kube-system` Namespace를 읽을(get) 수 있고(ClusterRole `kubeast-impersonator`가 줍니다) 등록된 클러스터의 UID를 알면 정기 교체는 묻지 않습니다. 그런 자격 증명으로 한 번 받아들여 바꾸면 UID가 기록됩니다. 이 필드를 늘 보내지 말고 그 권한을 주세요.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).

@@ -373,7 +373,7 @@ docker compose exec auth-service /app/server reset-admin
 - **Use this cluster** — Kubeast가 실행 중인 클러스터에 ServiceAccount 권한으로 자동 연결합니다. 이 방식으로 등록하면 Kubeast가 설치 클러스터를 식별해 [자체 Namespace의 보호 대상 작업을 전역 관리자에게만 허용](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)합니다.
   - kubeconfig로 등록할 때도 `kube-system` UID로 클러스터를 식별합니다. 이미 등록된 클러스터로 확인되면 Use this cluster와 kubeconfig 어느 방식으로 다시 등록해도 거절하고 이미 있는 이름을 알려 줍니다.
   - UID를 조회할 때는 등록할 kubeconfig의 자격 증명을 사용합니다. 이 자격 증명에는 `kube-system` Namespace의 `get` 권한이 필요합니다. ClusterRole `kubeast-impersonator`에 이 권한이 있습니다([클러스터 요구 사항](cluster-requirements.md) §1).
-  - UID를 읽을 수 없으면 중복 검사를 건너뛰고 UID 없이 등록하므로 같은 클러스터를 다시 등록할 수 있습니다. 등록된 클러스터의 kubeconfig를 교체할 때도 기존 UID와 새 UID를 모두 읽을 수 있어야 다른 클러스터를 가리키는지 확인하고 거절할 수 있습니다.
+  - UID를 읽을 수 없으면 중복 검사를 건너뛰고 UID 없이 등록하므로 같은 클러스터를 다시 등록할 수 있습니다. 등록된 클러스터의 kubeconfig를 교체할 때는 두 UID를 비교해(UID 없이 등록한 클러스터는 저장된 kubeconfig로 읽습니다) 다른 클러스터면 거절합니다. 비교할 수 없으면 바꾸기 전에 묻습니다. API는 요청에 `accept_uncompared_kubeconfig: true`가 있을 때까지 409 `cluster_not_compared`로 답합니다.
 - **Connect external cluster** — 다른 클러스터를 연결하려면 kubeconfig를 등록하세요(멀티클러스터). API 서버 주소를 비워 두면 연결 확인 과정에서 실제 접속 주소를 저장합니다. 이미 주소 없이 등록했다면 **Admin > Clusters**에서 연결 테스트를 실행하세요.
 
 Kubeast 설치 클러스터에 부여한 역할은 쿠버네티스에서 클러스터 전체에 적용됩니다. Write는 모든 Namespace에서 `edit` 권한을 갖고 Admin은 `cluster-admin` 권한을 갖습니다. 로그인 서명 키와 다른 클러스터의 자격 증명이 있는 자체 Namespace에서는 Kubeast 앱이 보호 대상 작업을 전역 관리자에게만 허용합니다. 쿠버네티스에 직접 접속하는 사용자의 접근은 RBAC으로 별도로 제한해야 합니다([자세히](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)).
