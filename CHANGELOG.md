@@ -286,6 +286,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Helm: the audit row of a rollback that failed names the revision it was sent from and the revision it made, instead of 0; a revision that is not known is left out.
 - Dashboard: a cluster that refuses the credential is asked for its top pods and nodes once a minute, not every few seconds, and that read answers 502 `cluster_credentials_refused` like the others.
 - Flame chart: the two ends of a step shorter than a second no longer read as the same time.
+- Helm: after the same values fail a second time, the values window names the new failed revision.
 
 ### Security
 
