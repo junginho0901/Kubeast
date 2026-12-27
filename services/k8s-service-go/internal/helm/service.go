@@ -16,9 +16,11 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"helm.sh/helm/v3/pkg/action"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
+	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
@@ -48,17 +50,25 @@ type Service struct {
 	// maxHistory is the revisions an upgrade or a rollback leaves of the release; 0 leaves every one, the SDK's default.
 	maxHistory int
 
+	// hookTimeout is each wait of an upgrade, rollback, uninstall or test (the SDK's Timeout).
+	hookTimeout time.Duration
+	// clientOverride, set by tests, is the client of the release Secrets when the storage is not the Secrets driver.
+	clientOverride kubernetes.Interface
+
 	mu sync.Mutex
 }
 
 // NewService constructs a Helm service. The underlying k8s.Service is
 // reused for namespace listing and shares the same kubeconfig hot-reload
 // semantics (main.go wires a single k8s.Service per process).
-func NewService(k8sSvc *k8s.Service, c *cache.Cache, maxHistory int) *Service {
+func NewService(k8sSvc *k8s.Service, c *cache.Cache, maxHistory int, hookTimeout ...time.Duration) *Service {
 	s := &Service{
 		k8s:        k8sSvc,
 		cache:      c,
 		maxHistory: maxHistory,
+	}
+	for _, d := range hookTimeout {
+		s.hookTimeout = d
 	}
 	s.getterFactory = s.defaultGetter
 	return s

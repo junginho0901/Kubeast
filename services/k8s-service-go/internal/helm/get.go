@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/release"
@@ -109,6 +110,9 @@ func (s *Service) fetchRelease(ctx context.Context, namespace, name string, revi
 // callers that want YAML should call GetSection(SectionValues).
 func buildDetail(rel *release.Release) *ReleaseDetail {
 	d := &ReleaseDetail{ReleaseSummary: toSummary(rel), Manifest: rel.Manifest}
+	subcharts := subchartsOf(rel)
+	slices.Sort(subcharts)
+	d.Subcharts = slices.Compact(subcharts)
 	if rel.Info != nil {
 		d.Description = rel.Info.Description
 		d.Notes = rel.Info.Notes

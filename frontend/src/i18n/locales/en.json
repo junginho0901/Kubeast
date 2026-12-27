@@ -4772,6 +4772,13 @@
     }
   },
   "helmReleaseDetail": {
+    "hookTimeout": "A hook did not finish in time.",
+    "pendingRollback": "This release is in pending-rollback. If no rollback is running now, roll back once more to free it.",
+    "stillRunning": {
+      "history": "The screen stopped waiting; the action may still be running. See the History tab for the result.",
+      "list": "The screen stopped waiting; the uninstall may still be running. See the release list for the result.",
+      "pods": "The screen stopped waiting; the test may still be running. See the Pods of the release for the result."
+    },
     "section": {
       "failed": "Could not read the {{section}}: {{reason}}",
       "refused": "You may not read the {{section}}: {{reason}}"
@@ -4838,6 +4845,9 @@
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",
+      "removesIntro": "Saving deletes these resources, although the stored chart and values do not create them. A post-renderer, a lookup, or a random or time-based name can cause this.",
+      "removesConfirm": "Delete these resources",
+      "subcharts": "The values of this release cannot be changed here: a release does not store its subcharts ({{names}}). Run helm upgrade with the original chart.",
       "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart.",
       "done": "Upgraded {{name}}."
     },
@@ -4852,6 +4862,7 @@
       "runFailed": "Could not run the test. Try again."
     },
     "uninstall": {
+      "deletedWithErrors": "The app was deleted, but what runs after the delete failed.",
       "button": "Uninstall",
       "title": "Uninstall release \"{{name}}\"",
       "warning": "This will delete {{count}} Kubernetes resources owned by this release. This cannot be undone.",
@@ -5441,6 +5452,11 @@
     "title": "DeviceClasses"
   },
   "gpuDashboardPage": {
+    "dra": {
+      "unpublished": "DRA: no ResourceSlice publishes these pools, which devices are held from: {{pools}}. Their driver may not be running or their Node may be gone. The slices are also missing briefly after the Node's kubelet restarts.",
+      "more": "{{count}} more",
+      "notRead": "DRA devices are held, but the ResourceSlices were not read, so whether their drivers still publish them is unknown."
+    },
     "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "empty": "No GPU resources detected in this cluster.",
     "error": "Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.",

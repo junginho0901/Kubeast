@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -668,5 +669,45 @@ func TestGPU_NoGPUsAreCountedNoneAndSaidSo(t *testing.T) {
 	}
 	if hint, _ := m["hint"].(string); !strings.Contains(hint, "No GPU") {
 		t.Errorf("hint = %q", hint)
+	}
+}
+
+// The dashboard's word on DRA pools reaches the tool's answer as sent, and no key is added without it.
+func TestGPUDashboardNumbers_DRAPublication(t *testing.T) {
+	said := jsonMap{"total": 1.0, "unpublished": []interface{}{jsonMap{"driver": "gpu.example.com", "pool": "n1", "devices": 1.0}}}
+	result := jsonMap{}
+	gpuDashboardNumbers(result, jsonMap{"dra_publication": said})
+	if !reflect.DeepEqual(result["dra_publication"], said) {
+		t.Fatalf("dra_publication %#v", result["dra_publication"])
+	}
+	// the reasons the driver is not to blame go with it
+	if note, _ := result["dra_publication_note"].(string); !strings.Contains(note, "kubelet just restarted") || !strings.Contains(note, "not always a GPU's") {
+		t.Errorf("note %q", note)
+	}
+	unread := jsonMap{}
+	gpuDashboardNumbers(unread, jsonMap{"dra_publication": jsonMap{"not_read": true}})
+	if note, _ := unread["dra_publication_note"].(string); !strings.Contains(note, "were not read") {
+		t.Errorf("not read: note %q", note)
+	}
+	none := jsonMap{}
+	gpuDashboardNumbers(none, jsonMap{})
+	if _, ok := none["dra_publication"]; ok {
+		t.Fatal("dra_publication added without one")
+	}
+	if _, ok := none["dra_publication_note"]; ok {
+		t.Fatal("a note added without dra_publication")
+	}
+}
+
+// The dashboard is asked for dra_publication, which k8s-service reads ResourceSlices for only then.
+func TestHandleGPU_AsksForDRAPublication(t *testing.T) {
+	empty := gpuFake{body: `[]`}
+	seen := fakeGPUService(t, map[string]gpuFake{gpuDashboardPath: {body: `{}`}, gpuMetricsPath: {body: `{}`}, gpuClassesPath: empty, gpuTemplatesPath: empty})
+	if _, err := handleGPU(context.Background(), nil, http.Header{}); err != nil {
+		t.Fatal(err)
+	}
+	r, ok := seen.Load(gpuDashboardPath)
+	if !ok || r.(*http.Request).URL.Query().Get("dra_publication") != "1" {
+		t.Fatalf("the dashboard was not asked for dra_publication")
 	}
 }

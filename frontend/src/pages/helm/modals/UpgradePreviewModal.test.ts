@@ -174,3 +174,25 @@ describe('the values upgrade preview', () => {
     expect(named(html)).toBeUndefined()
   })
 })
+
+describe('a values preview that deletes what the chart does not render', () => {
+  const removes = [{ kind: 'Service', namespace: 'team-a', name: 'sidecar' }]
+
+  it('lists the resources and keeps Apply off until they are confirmed, in both languages', () => {
+    for (const lng of ['en', 'ko'] as const) {
+      const html = render({ diff: '-x\n', removes }, lng)
+      expect(html).toContain('data-testid="helm-upgrade-removes"')
+      expect(html).toContain('Service team-a/sidecar')
+      expect(html).toContain((lng === 'en' ? en : ko).helmReleaseDetail.upgrade.removesConfirm)
+      expect(applyOff(html, lng)).toBe(true)
+    }
+    const snapshot = aiContext.mock.calls.at(-1)![0] as { data: Record<string, unknown> }
+    expect(snapshot.data.deletes_unrendered).toEqual(removes)
+  })
+
+  it('asks nothing when there are none', () => {
+    const html = render({ diff: '-x\n' })
+    expect(html).not.toContain('data-testid="helm-upgrade-removes"')
+    expect(applyOff(html)).toBe(false)
+  })
+})

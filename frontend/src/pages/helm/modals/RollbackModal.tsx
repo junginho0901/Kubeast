@@ -11,6 +11,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { api, type HelmRollbackResponse } from '@/services/api'
 import DiffView from './DiffView'
+import { helmWriteFailure } from './writeFailure'
 
 // An empty diff compares what this caller can read of two manifests: the rollback still writes a revision, and values the
 // chart does not render or that are hidden from this caller may differ.
@@ -76,7 +77,10 @@ export default function RollbackModal({
       onClose()
     },
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.rollbackFailed', 'The rollback failed. Check the release history.'))
+      // a failed or unfinished rollback has written a revision
+      queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
+      queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
+      setError(helmWriteFailure(err, 'rollback', t)?.text ?? err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.rollbackFailed', 'The rollback failed. Check the release history.'))
     },
   })
 
