@@ -39,6 +39,7 @@ var reasons = []struct {
 	has *regexp.Regexp
 	say string
 }{
+	{regexp.MustCompile(`the store redirected (to another|from https)`), "the store's redirect was not followed"},
 	{regexp.MustCompile(`getting credentials`), "credentials could not be obtained"},
 	{regexp.MustCompile(`certificate signed by unknown authority`), "certificate signed by unknown authority"},
 	{regexp.MustCompile(`certificate has expired or is not yet valid`), "certificate has expired or is not yet valid"},

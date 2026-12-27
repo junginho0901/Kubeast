@@ -155,3 +155,19 @@ func TestPublicOfNoErrorIsEmpty(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+// A redirect that was not followed is named as such, without either address.
+func TestARefusedRedirectIsNamed(t *testing.T) {
+	for _, say := range []string{
+		"the store redirected to another host (other.example), and its stored headers are for store.example only",
+		"the store redirected to another port (store.example:9091), and its stored headers are for store.example:9090 only",
+		"the store redirected from https to http, which would send its stored headers unencrypted",
+	} {
+		err := &url.Error{Op: "Get", URL: "http://store.example:9090/a", Err: errors.New(say)}
+		for _, got := range []string{Public(err), Answer(err.Error())} {
+			if got != "server unreachable (the store's redirect was not followed)" {
+				t.Errorf("%q shown as %q", say, got)
+			}
+		}
+	}
+}

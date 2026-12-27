@@ -322,7 +322,8 @@ func InstallerRedirect(req *http.Request, via []*http.Request) error {
 
 // ownHeaders are the headers a client here sets by itself. Any other one on a request was stored with the store's
 // address: its authentication or its tenant.
-var ownHeaders = map[string]bool{"Accept": true, "Content-Type": true, "User-Agent": true, "Connect-Protocol-Version": true}
+var ownHeaders = map[string]bool{"Accept": true, "Content-Type": true, "User-Agent": true, "Connect-Protocol-Version": true,
+	"X-Loki-Response-Encoding-Flags": true}
 
 func storesSomething(first *http.Request) bool {
 	if first.URL.User != nil {
@@ -357,7 +358,17 @@ func keepStored(req *http.Request, via []*http.Request, fix string) error {
 }
 
 func sameHost(a, b *url.URL) bool {
-	return strings.EqualFold(normalize(a.Hostname()), normalize(b.Hostname()))
+	return asciiLower(strings.TrimSuffix(a.Hostname(), ".")) == asciiLower(strings.TrimSuffix(b.Hostname(), "."))
+}
+
+// asciiLower folds ASCII letters only: a letter outside them that folds to an ASCII one names another host.
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
 }
 
 func portOf(u *url.URL) string {

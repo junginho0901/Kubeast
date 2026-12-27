@@ -391,6 +391,8 @@ func TestWhereStoredHeadersGo(t *testing.T) {
 		{"https://m.example/a", "http://m.example/a", false, false},
 		{"https://m.example/a", "https://other.example/a", false, false},
 		{"https://m.example/a", "https://sub.m.example/a", false, false},
+		{"https://m.example:9090/a", "http://m.example:9090/a", false, false},
+		{"http://mimir.example/a", "http://m\u0130mir.example/a", false, false},
 	}
 	for _, c := range cases {
 		for name, rule := range map[string]func(*http.Request, []*http.Request) error{"registered": stayOnHost, "installer": InstallerRedirect} {
