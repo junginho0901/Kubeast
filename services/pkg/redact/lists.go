@@ -113,6 +113,25 @@ func maskHeaderItem(item string, st *Stats) string {
 	return maskHeaders(item, st)
 }
 
+// maskListItems masks a decoded list of strings, read as arguments.
+func maskListItems(list []any, st *Stats) {
+	items := make([]string, len(list))
+	flagged := false
+	for i, v := range list {
+		s, ok := v.(string)
+		if !ok {
+			return
+		}
+		items[i], flagged = s, flagged || strings.HasPrefix(s, "-")
+	}
+	if !flagged {
+		return
+	}
+	for i, value := range maskArguments(items, programsOf(items, map[string]bool{}), st) {
+		list[i] = value
+	}
+}
+
 // maskCommandMembers masks the command and args of a decoded container, read together.
 func maskCommandMembers(t map[string]any, st *Stats) {
 	lists := map[string][]string{}
@@ -145,6 +164,8 @@ func maskCommandMembers(t map[string]any, st *Stats) {
 var (
 	flowList = regexp.MustCompile(`\[[^\[\]]*\]`)
 	flowItem = regexp.MustCompile(`^(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)')`)
+	// An item in escaped quotes, as a list inside a string writes it. Without the closing group the quote is open.
+	escapedItem = regexp.MustCompile(`^\\"((?:[^"\\\n]|\\\\\\"|\\[^"\n])*)(\\")?`)
 	// A quote its line never closes: it gives no item, and no quote inside it could close either.
 	openQuote = regexp.MustCompile(`^"(?:[^"'\\\n]|\\[^'\n])*`)
 	argsKey   = regexp.MustCompile(`\bargs\\?["']?[ \t]*:[ \t\r\n]*$`)
@@ -171,6 +192,14 @@ func flowItems(body string) [][2]int {
 	}
 	for i := 0; i < len(body); {
 		switch body[i] {
+		case '\\':
+			if f := escapedItem.FindStringSubmatchIndex(body[i:]); f != nil {
+				if f[4] >= 0 {
+					found = append(found, [2]int{i + f[2], i + f[3]})
+				}
+				i += f[1]
+				continue
+			}
 		case '"', '\'':
 			if f := flowItem.FindStringSubmatchIndex(body[i:]); f != nil {
 				g := 1

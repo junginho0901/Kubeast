@@ -1867,6 +1867,9 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				}
 			}
 			if items, ok := val.([]any); ok && k == "items" {
+				if o.on("key_name") {
+					maskListItems(items, st)
+				}
 				for i, item := range items {
 					items[i] = walk(item, o, st, secret || itemIsSecret(t, k, item), am)
 				}
@@ -1894,6 +1897,9 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 		}
 		return t
 	case []any:
+		if o.on("key_name") {
+			maskListItems(t, st)
+		}
 		for i, val := range t {
 			t[i] = walk(val, o, st, secret, am)
 		}
