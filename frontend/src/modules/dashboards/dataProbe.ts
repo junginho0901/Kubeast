@@ -75,17 +75,22 @@ export function planProbes(targets: ProbeTarget[], ctx: PanelContext, max = PROB
 /**
  * The plan with the other panels of each target whose first reads all came back empty, within the same limit. What the
  * limit leaves is shared out in the rows' order, never in the order the answers came: a row not answered yet keeps its
- * share, a row with a value gives it back. So a row's share only grows, and what was sent stays within the limit.
+ * share, a row with a value gives it back. After the first read that does not fit nothing is given, not even one already
+ * counted, so a row's share only grows and what was sent stays within the limit.
  */
 export function extendProbes(plan: ProbePlan, answers: Record<string, boolean | undefined>, max = PROBE_MAX): ProbePlan {
   const out: ProbePlan = { ...plan, byId: { ...plan.byId }, requests: new Map(plan.requests), partial: new Set(plan.partial) }
   const taken = new Set(plan.requests.keys())
+  let full = false
   for (const [id, rest] of Object.entries(plan.rest)) {
     const got = plan.byId[id].map((k) => answers[k])
     if (got.includes(true)) continue
     const share = rest.filter((r) => {
       const key = keyOf(r)
-      if (!taken.has(key) && taken.size >= max) return false
+      if (full || (!taken.has(key) && taken.size >= max)) {
+        full = true
+        return false
+      }
       taken.add(key)
       return true
     })

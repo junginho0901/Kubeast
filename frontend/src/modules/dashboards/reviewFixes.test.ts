@@ -197,6 +197,12 @@ describe('a data condition on a row with more panels than it first asks', () => 
     expect(unknown.requests.size).toBeLessThanOrEqual(PROBE_MAX)
     expect(unknown.partial.has('row:1')).toBe(true)
   })
+  it('sends no more than the limit when two rows hold the same query, in whatever order they answer', () => {
+    const plan = planProbes(rows([[...named(8, 'v'), panel('same')], [...named(10, 'e'), panel('same')]]), ctx)
+    const early = extendProbes(plan, answer(plan.byId['row:1']))
+    const late = extendProbes(plan, { ...answer(plan.requests.keys()), [plan.byId['row:0'][0]]: true })
+    expect(new Set([...early.requests.keys(), ...late.requests.keys()]).size).toBeLessThanOrEqual(PROBE_MAX)
+  })
   it('counts the rows the limit kept from being read whole', () => {
     const plan = planProbes(rows([named(9, 'a'), named(9, 'b')]), ctx)
     expect(extendProbes(plan, answer(plan.requests.keys())).left).toBe(1)
