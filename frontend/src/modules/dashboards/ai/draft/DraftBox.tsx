@@ -8,6 +8,7 @@ import { Callout } from '@/components/ui/Callout'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 import { Textarea } from '@/components/ui/TextField'
 import { DashboardPlanTable } from '@/components/DashboardPlanTable'
+import { namesLine } from '@/components/dashboardPlan'
 import { useObsSources } from '@/hooks/useObsSources'
 import { previewPath } from '@/utils/draftPreview'
 import { turnUsageText } from '@/utils/turnUsage'
@@ -170,7 +171,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
       {shown && draft.card && (
         <div className="flex flex-col items-start gap-2">
           {draft.hiddenGone.length > 0 && (
-            <p className="text-xs text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="ai-draft-hidden-gone">{t('aiChat.plan.hiddenGone', { panels: draft.hiddenGone.join(', ') })}</p>
+            <p className="text-xs text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="ai-draft-hidden-gone">{t('aiChat.plan.hiddenGone', { panels: namesLine(t, draft.hiddenGone) })}</p>
           )}
           {draft.kept === true && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
           <ActionButton size="small" onClick={put} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>

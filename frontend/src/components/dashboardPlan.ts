@@ -126,6 +126,13 @@ export interface DashboardPlan {
   report?: PlanReport
 }
 
+// the most names a line of them shows; the rest are counted
+export const NAMES_SHOWN = 40
+export const namesLine = (t: (key: string, o: Record<string, unknown>) => string, names: readonly string[]): string => {
+  const shown = names.slice(0, NAMES_SHOWN).join(', ')
+  return names.length > NAMES_SHOWN ? t('aiChat.plan.hiddenGoneMore', { names: shown, count: names.length - NAMES_SHOWN, defaultValue: '{{names}} and {{count}} more' }) : shown
+}
+
 /** A length of time as a dashboard's time writes it: 30d, 6h, 15m or 45s (dashboard_builder.span_words). */
 export function spanText(seconds: number): string {
   for (const [unit, size] of [['d', 86400], ['h', 3600], ['m', 60]] as const) {

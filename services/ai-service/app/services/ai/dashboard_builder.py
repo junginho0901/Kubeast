@@ -35,6 +35,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
@@ -1415,6 +1416,10 @@ def _linked_panels_changed(base: Any, document: Any) -> List[str]:
                   and not plans._equal(content(old[pid]), content(panel)))
 
 
+# threads of their own: large comparisons at once would else fill the pool the other turns mask their text on
+_HIDDEN_PIECES_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="dashboard-compare")
+
+
 def _same_dashboard(service, doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The document the turn holds, when a whole document sent in its place is of the same name and folder."""
     held = getattr(service, "dashboard_base", None)
@@ -1633,7 +1638,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         # a saved dashboard is compared with itself; a card changed again also says what the card before it said
         told = getattr(service, "dashboard_told", None) if before is None else None
         # off the loop: a large document takes seconds to mask. Both documents are this turn's own and are only read.
-        lost, hidden_gone = await asyncio.to_thread(dashboard_draft.hidden_change, changed_from, doc, told or ())
+        lost, hidden_gone = await asyncio.get_running_loop().run_in_executor(
+            _HIDDEN_PIECES_POOL, dashboard_draft.hidden_change, changed_from, doc, told or ())
     if lost:
         where = ("here in this editor" if before is None and getattr(service, "dashboard_base_from_screen", False) is True
                  else "in the dashboard's editor" if before is not None
@@ -1761,8 +1767,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if notes:
         plan["filled"] = notes[:MAX_NOTES_SHOWN]
     if hidden_gone:
-        plan["hidden_gone"] = list(dict.fromkeys(entry["name"] for entry in hidden_gone))[:MAX_NOTES_SHOWN]
-        plan["hidden_had"] = hidden_gone[:MAX_NOTES_SHOWN]
+        # every one of them: the screen shows the first and counts the rest, and the next card says them all again
+        plan["hidden_gone"] = list(dict.fromkeys(entry["name"] for entry in hidden_gone))
+        plan["hidden_had"] = hidden_gone
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)
     if tool.name == "dashboards_create":

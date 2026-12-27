@@ -2032,6 +2032,7 @@
       "passed": "Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.",
       "checkedOnly": "Checked: {{count}} panels, {{queries}} queries ran as you.",
       "hiddenGone": "Values the AI was given only hidden drop out of these panels: {{panels}}",
+      "hiddenGoneMore": "{{names}} and {{count}} more",
       "convertedPassed": "Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.",
       "convertedPassed_one": "Converted from Grafana: {{count}} panel. The queries were not run. Approve the card to import it.",
       "report": {

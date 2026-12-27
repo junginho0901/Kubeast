@@ -1375,16 +1375,20 @@ async def _session_chat_turn(
             draft_run = False  # the run after one that stopped at such a limit: it writes the draft, with no tool
             again_run = False  # the run is the one after ai.askOnceMore's question, not after a note
 
+            # the dashboard builder's calls of one response take turns: each changes the document the one before sent
+            builds = asyncio.Lock()
+
             async def _cc_tool(name, args, turn_no, call_id=None):
                 nonlocal run_turns
                 run_turns = max(run_turns, turn_no)
                 step = turns_before + turn_no
                 dump(f"[DUMP] Calling function {name} with args", args)  # ai.debugDump: as the API-key loop logs each call
-                events, entry, llm_text = await _call_tool(
-                    service, db, session, session_id, tools, tool_context, name, args,
-                    iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
-                    repeats=repeats,
-                )
+                async with builds if dashboard_builder.handles(name) is not None else contextlib.nullcontext():
+                    events, entry, llm_text = await _call_tool(
+                        service, db, session, session_id, tools, tool_context, name, args,
+                        iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
+                        repeats=repeats,
+                    )
                 tool_calls_log.append(entry)
                 if cause is not None:
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)

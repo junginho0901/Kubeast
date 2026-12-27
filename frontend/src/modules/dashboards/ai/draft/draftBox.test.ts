@@ -292,3 +292,13 @@ describe('a change that touches a value the AI was given only hidden', () => {
     expect(find(tree, 'ai-draft-hidden-refused')).toHaveLength(0)
   })
 })
+
+describe('the line above the put button past forty names', () => {
+  it('counts the rest', () => {
+    const names = Array.from({ length: 41 }, (_, i) => `P${i}`)
+    h.state = { ...h.state, phase: 'done', card: { id: 'k', envelope: { dashboard: {} }, plan: null, raw: { spec: { panels: {} } } }, hiddenGone: names }
+    const said = String(find(render(), 'ai-draft-hidden-gone')[0].props.children)
+    expect(said).toContain('aiChat.plan.hiddenGoneMore')
+    expect(said).not.toContain('P40')
+  })
+})

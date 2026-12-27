@@ -1,14 +1,21 @@
 """A change of a document whose text the model was given with values hidden: a text written again without one of them
 gets no card, on the editor's document, the chat's waiting card and a saved dashboard."""
+import asyncio
 import copy
 import json
 import signal
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from starlette.requests import Request
 
+from app import api_dashboard_draft
+from app.security import TokenPayload
 from app.services.ai import dashboard_builder, dashboard_draft as draft, module_ai_tools, streaming
 from tests.module_tools_on import modules_on  # noqa: F401
+from tests.test_cause_mode_subscription import ClaudeCode
+from tests.test_dashboard_draft import BOTH
 from tests.test_dashboard_builder import (AUTH, NAMESPACE, SAVED_ID, _doc, _panel, _person, call, cards_of, chat,  # noqa: F401
                                           db, gateway, results_of, say)
 from tests.test_module_ai_tools import ADMIN
@@ -265,3 +272,127 @@ async def test_a_later_waiting_card_still_says_what_an_earlier_one_dropped(monke
     assert await told("name M again", {"operations": [_replace("/spec/panels/m/title", "M3")]}) == ["Two"]
     assert await told("put it back", {"operations": [_replace("/spec/panels/two/queries/1/expr", QUERY)]}) == []
     assert await told("and M", {"operations": [_replace("/spec/panels/m/title", "M4")]}) == []
+
+
+async def _box(monkeypatch, db, ask, operations, base):
+    """One turn of the editor's draft route, with the document the screen sends ({document, from}; None: none)."""
+    real = streaming.session_chat_stream
+
+    async def none(*args, **kwargs):
+        return None
+
+    async def store():
+        return db
+
+    for name in ("authorize_session", "read_material", "require_audit_ready", "write_audit"):
+        monkeypatch.setattr(api_dashboard_draft, name, none)
+    monkeypatch.setattr(api_dashboard_draft, "conversation", store)
+
+    def through(service, session, words, audit_actor=None, **ignored):
+        service.session_chat_stream = lambda sid, message, **kwargs: real(service, sid, message, **kwargs)
+
+        async def build(*args):
+            return service
+
+        monkeypatch.setattr(api_dashboard_draft, "build_service", build)
+        monkeypatch.setattr(api_dashboard_draft, "audit_meta", lambda *args: (audit_actor, {"path": "/x"}))
+
+        async def answer():
+            body = api_dashboard_draft.DraftRequest(message=words, **({"base": base} if base else {}))
+            request = Request({"type": "http", "method": "POST", "path": "/x", "headers": [], "query_string": b"", "client": ("1", 1)})
+            user = TokenPayload(user_id="u1", role="member", email="me@x", matrix={"c1": tuple(BOTH)})
+            response = await api_dashboard_draft.dashboard_draft(session, body, request, user, "Bearer t", "c1", None)
+            async for piece in response.body_iterator:
+                yield piece if isinstance(piece, str) else piece.decode()
+
+        return answer()
+
+    monkeypatch.setattr(streaming, "session_chat_stream", through)
+    try:
+        return await chat(monkeypatch, ask=ask, replies=[call("dashboards_create", {"operations": operations}), say("ok")])
+    finally:
+        monkeypatch.setattr(streaming, "session_chat_stream", real)
+
+
+def _told(turn):
+    assert cards_of(turn), results_of(turn, "dashboards_create")
+    return next(e["plan"] for e in turn.events if isinstance(e, dict) and isinstance(e.get("plan"), dict)).get("hidden_gone", [])
+
+
+@pytest.mark.parametrize("sends_the_card", [True, False], ids=["the box sends the card", "the card was not read"])
+async def test_the_next_draft_and_ai_chat_still_say_what_the_first_draft_dropped(monkeypatch, modules_on, gateway, db, sends_the_card):
+    reordered = [_replace("/spec/panels/two/queries", [{"refId": "B", "expr": "up"}, {"refId": "A", "expr": KEPT}])]
+    first = await _box(monkeypatch, db, "other order", reordered, {"document": _wide(), "from": "editor"})
+    card = (await db.list_tool_approvals("s1", "u1", pending_only=True))[-1].args["dashboard"]
+    second = await _box(monkeypatch, db, "name M", [_replace("/spec/panels/m/title", "MM")],
+                        {"document": json.loads(json.dumps(card)), "from": "card"} if sends_the_card else None)
+    third = await chat(monkeypatch, ask="name M again", replies=[call("dashboards_create", {"operations": [_replace("/spec/panels/m/title", "M3")]}), say("ok")])
+    assert [_told(first), _told(second), _told(third)] == [["Two"]] * 3
+
+
+async def test_the_editors_own_document_starts_the_names_over(monkeypatch, modules_on, gateway, db):
+    reordered = [_replace("/spec/panels/two/queries", [{"refId": "B", "expr": "up"}, {"refId": "A", "expr": KEPT}])]
+    await _box(monkeypatch, db, "other order", reordered, {"document": _wide(), "from": "editor"})
+    again = await _box(monkeypatch, db, "name M", [_replace("/spec/panels/m/title", "MM")], {"document": _wide(), "from": "editor"})
+    assert _told(again) == []
+
+
+async def test_large_comparisons_at_once_leave_the_shared_threads_free(monkeypatch, modules_on, gateway):
+    loop, hold, running, most = asyncio.get_running_loop(), threading.Event(), [], []
+    loop.set_default_executor(ThreadPoolExecutor(max_workers=2))
+    real = draft.hidden_change
+
+    def slow(*args, **kwargs):
+        running.append(1)
+        most.append(len(running))
+        hold.wait(10)
+        running.pop()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(draft, "hidden_change", slow)
+    cards = [asyncio.create_task(_screens([_replace("/spec/panels/m/title", "MM")], _wide())) for _ in range(8)]
+    try:
+        for _ in range(200):
+            await asyncio.sleep(.01)
+            if running:
+                break
+        await asyncio.sleep(.2)
+        assert await asyncio.wait_for(asyncio.to_thread(lambda: "masked"), 2) == "masked"
+    finally:
+        hold.set()
+        await asyncio.gather(*cards)
+    assert max(most) <= 2
+
+
+class _Together(ClaudeCode):
+    """A run whose model response holds several calls that are run at once."""
+
+    async def turn(self, *, messages, tools, run_tool, out, **kw):
+        calls = []
+        for name, args in self.runs.pop(0)[0][1]:
+            cid = out.tool_calls
+            out.tool_calls += 1
+            out.parts.append(("tool", cid))
+            calls.append((name, args, cid))
+            yield f"data: {json.dumps({'function': name, 'args': args, 'call_id': cid})}\n\n"
+        for events, _ in await asyncio.gather(*(run_tool(name, args, 1, cid) for name, args, cid in calls)):
+            for event in events:
+                yield event
+        out.turns = 1
+
+
+async def test_two_builder_calls_at_once_take_turns(monkeypatch, modules_on, gateway, db):
+    await chat(monkeypatch, provider="claude-code", ask="make", cc=ClaudeCode([("", [("dashboards_create", {"dashboard": _wide()})]), ("ok", [])]))
+    calls = [("dashboards_create", {"operations": [_replace("/spec/panels/m/title", "MM")]}),
+             ("dashboards_create", {"operations": [_replace("/spec/panels/notes/title", "NN")]})]
+    await chat(monkeypatch, provider="claude-code", ask="name both", cc=_Together([("", calls)]))
+    newest = (await db.list_tool_approvals("s1", "u1", pending_only=True))[-1].args["dashboard"]["spec"]["panels"]
+    assert (newest["m"]["title"], newest["notes"]["title"]) == ("MM", "NN")
+
+
+async def test_every_name_is_in_the_plan_past_forty(modules_on, gateway):
+    link = lambda i: {**_panel("stat", f"P{i}", "up"), "fieldDefaults": {"links": [{"title": "w", "url": f"https://w.example/{i}?token={HIDDEN}{i:04d}"}]}}
+    made = await _screens([{"op": "remove", "path": f"/spec/panels/p{i}/fieldDefaults/links"} for i in range(50)],
+                          _doc({f"p{i}": link(i) for i in range(50)}, [NAMESPACE]))
+    assert made.answer is None, made.answer
+    assert len(made.plan["hidden_gone"]) == 50 and len(made.plan["hidden_had"]) == 50

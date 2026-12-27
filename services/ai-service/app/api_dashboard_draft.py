@@ -137,6 +137,7 @@ async def dashboard_draft(
         document = body.base.document if body.base is not None else None
         visibility = None
         note = ""
+        held = None
         try:
             db = await conversation()
             if document is None:
@@ -144,6 +145,9 @@ async def dashboard_draft(
             elif body.base.origin == "card":  # who sees it, only when the sent document is the waiting card's own
                 held, seen = await draft.waiting_card(db, session_id, payload.user_id, cluster)
                 visibility = seen if held == document else None
+            # the waiting card is what changes: what its plan said it drops is said again on the next card
+            if body.base is None or (body.base.origin == "card" and held == document):
+                service.dashboard_told = await draft.told_of_waiting_card(db, session_id, payload.user_id, cluster)
             if draft.made_no_draft(await db.get_messages(session_id)):
                 note = draft.NO_DRAFT_BEFORE
         except Exception as e:  # the conversation could not be read: the turn goes on without what it holds

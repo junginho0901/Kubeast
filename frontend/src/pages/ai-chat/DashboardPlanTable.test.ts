@@ -311,3 +311,13 @@ describe('a change that drops a value the AI was given only hidden', () => {
     expect(table(CHANGE)).not.toContain('dashboard-plan-hidden-gone')
   })
 })
+
+describe('more names than a line shows', () => {
+  it('shows forty of them and counts the rest, in both languages', () => {
+    const many = { ...CHANGE, hidden_gone: Array.from({ length: 43 }, (_, i) => `P${i}`) }
+    expect(table(many)).toContain('P38, P39 and 3 more')
+    expect(table(many, 'ko')).toContain('P38, P39 외 3개')
+    expect(table(many)).not.toContain('P40')
+    expect(table({ ...CHANGE, hidden_gone: many.hidden_gone.slice(0, 40) })).not.toContain('more</p>')
+  })
+})

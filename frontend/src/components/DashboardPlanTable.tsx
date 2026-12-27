@@ -8,7 +8,7 @@ import { useModulesOn } from '@/modules/useModulesOn'
 import { formatValue, formattedText } from '@/utils/valueFormat'
 
 import { DashboardPlanNotes } from './DashboardPlanNotes'
-import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable } from './dashboardPlan'
+import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable, namesLine } from './dashboardPlan'
 
 // The stores' names as the screens write them.
 const STORE_NAMES: Record<string, string> = { prometheus: 'Prometheus', loki: 'Loki', victorialogs: 'VictoriaLogs' }
@@ -254,7 +254,7 @@ export function DashboardPlanTable({ plan, cardless }: { plan: DashboardPlan; ca
       )}
       {plan.hidden_gone && plan.hidden_gone.length > 0 && (
         <p className="text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="dashboard-plan-hidden-gone">
-          {t('aiChat.plan.hiddenGone', { panels: plan.hidden_gone.join(', '), defaultValue: 'Values the AI was given only hidden drop out of these panels: {{panels}}' })}
+          {t('aiChat.plan.hiddenGone', { panels: namesLine(t, plan.hidden_gone), defaultValue: 'Values the AI was given only hidden drop out of these panels: {{panels}}' })}
         </p>
       )}
       {plan.more_panels ? <p className="text-fg-neutral-muted">{t('aiChat.plan.morePanels', { count: plan.more_panels, defaultValue: '{{count}} more panels are not shown' })}</p> : null}
