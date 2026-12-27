@@ -148,6 +148,8 @@ export default function Timeline() {
           read_at: timeline.summary.read_at,
           not_read_in: timeline.summary.not_read_in,
         },
+        // the line about old events, where the screen draws it
+        ...(hours > 1 || mergedItems.length === 0 ? { older_events: t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL. Older events may not be available.') } : {}),
         // the page of the list on screen; recent_items stays the newest of the whole window, whichever page is open
         shown: { page, total_pages: totalPages, from: total === 0 ? 0 : (page - 1) * rowsPerPage + 1, to: Math.min(page * rowsPerPage, total), of: total },
         recent_items: mergedItems.slice(0, 15).map((it) =>

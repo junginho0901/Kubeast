@@ -10,7 +10,8 @@ import Timeline from './Timeline'
 // A range longer than Kubernetes keeps events says so beside the events it lists, not only when there are none.
 
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
-vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
+const chat = vi.hoisted(() => ({ data: undefined as Record<string, unknown> | undefined }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { source?: string; data?: Record<string, unknown> } | null) => { if (input?.source === 'base') chat.data = input.data } }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -30,5 +31,10 @@ describe('Change History over a range longer than events are kept', () => {
     const html = draw([event])
     expect(html).toContain('data-testid="timeline-events-ttl"')
     expect(html).toContain('~1 hour')
+  })
+
+  it('tells the chat the same', () => {
+    draw([event])
+    expect(chat.data?.older_events).toContain('~1 hour')
   })
 })

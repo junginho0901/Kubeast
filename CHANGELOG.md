@@ -149,7 +149,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A new scheme, host or port for a cluster's metrics, log, trace or profile store, or for a model, asks for the stored credentials or extra headers again, or removes them ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#a-new-store-or-model-address-asks-for-the-credentials-again)).
 - Emptying a model's Base URL in AI Models removes the stored address.
 - Log search: the line under the form says the range of the search on screen, not one picked after it.
-- Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty.
+- Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty, and the AI chat is told the same.
 - Go to window: when no pod matches, it says it looked among the pods you may view.
 - With All namespaces chosen, a list whose Create button the cluster refuses there says to choose a Namespace, instead of showing no button without a reason.
 - Lists that have had no live updates for 30 seconds because the live connection is not working say so above the page, instead of standing still without a word.
