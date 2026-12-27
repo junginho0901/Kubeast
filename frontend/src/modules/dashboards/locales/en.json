@@ -2,6 +2,8 @@
   "dashboards": {
     "aiFacts": {
       "notice": {
+        "thresholds_far": "The thresholds {{from}} are far above the values drawn (up to {{max}}). As fractions they are {{to}}.",
+        "unknown_unit": "No panel draws a unit \"{{unit}}\". Closest: {{close}}.",
         "nothing_changed": "Nothing was changed: what the answer proposed was not accepted.",
         "no_store": "No store was found for this cluster to read the names from.",
         "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
@@ -23,6 +25,7 @@
         "words_search": "This query searches the lines for the level's word."
       },
       "action": {
+        "asFractions": "Use the fractions",
         "askNames": "Ask again with these names",
         "useNames": "Write it again with these names",
         "undoText": "Undo",
@@ -425,7 +428,7 @@
       "namespaceElsewhere": "{{name}} is a namespace, and the query asks for it as {{label}}. Nothing was returned.",
       "namespaceElsewhereGo": "Filter by the namespace",
       "valueMissing": "No {{label}} \"{{value}}\" was found in this range. Values there:",
-      "thresholdsScaled": "The values drawn are between 0 and 1, so the thresholds were written as fractions (80% is 0.8).",
+      "thresholdsScaled": "The unit is a fraction, so {{from}} was written as {{to}}.",
       "namespaceSwap": "Use \"{{name}}\" instead",
       "ofQuery": "Query {{ref}}:",
       "clusterMoved": "The cluster changed while the AI was working, so its answer was not used.",

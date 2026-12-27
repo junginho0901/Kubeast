@@ -2,6 +2,8 @@
   "dashboards": {
     "aiFacts": {
       "notice": {
+        "thresholds_far": "임계값 {{from}}은 그려진 값(최대 {{max}})보다 훨씬 큽니다. 비율로 쓰면 {{to}}입니다.",
+        "unknown_unit": "\"{{unit}}\" 단위는 패널이 그리지 않습니다. 가까운 단위: {{close}}.",
         "nothing_changed": "바뀐 것은 없습니다. 답이 제안한 변경은 받아들여지지 않았습니다.",
         "no_store": "이 클러스터에서 이름을 읽을 저장소를 찾지 못했습니다.",
         "own_namespaces": "볼 수 있는 Namespace({{names}})의 최근 1시간에 있던 이름입니다.",
@@ -23,6 +25,7 @@
         "words_search": "이 질의는 줄의 낱말로 찾습니다."
       },
       "action": {
+        "asFractions": "비율로 넣기",
         "askNames": "이 이름으로 다시 묻기",
         "useNames": "이 이름으로 다시 쓰기",
         "undoText": "되돌리기",
@@ -422,7 +425,7 @@
       "namespaceElsewhere": "\"{{name}}\"은(는) Namespace인데 질의는 {{label}} 값으로 찾습니다. 결과가 없습니다.",
       "namespaceElsewhereGo": "Namespace로 거르기",
       "valueMissing": "이 범위에 {{label}} 값 \"{{value}}\"이(가) 없습니다. 있는 값:",
-      "thresholdsScaled": "그려진 값이 0~1이라 임계값을 비율로 넣었습니다(80%는 0.8).",
+      "thresholdsScaled": "단위가 비율이라 임계값 {{from}}은 {{to}}로 넣었습니다.",
       "namespaceSwap": "\"{{name}}\" 이름으로 바꾸기",
       "ofQuery": "{{ref}} 질의:",
       "clusterMoved": "AI가 작업하는 동안 클러스터가 바뀌어 답을 쓰지 않았습니다.",

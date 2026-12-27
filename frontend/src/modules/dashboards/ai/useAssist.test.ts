@@ -1211,10 +1211,38 @@ describe('what the screen adds to a query answer', () => {
     expect(hook({ empty: true }).notPut).toBeNull()
   })
 
-  it('writes percent thresholds as fractions over values between 0 and 1, and says so', async () => {
-    post.mockResolvedValue(answer({ actions: [{ id: 'set_thresholds', args: { steps: [{ color: 'state-ok' }, { value: 80, color: 'state-crit' }] } }] }))
-    await hook({ drawnValues: { min: 0, max: 0.9 } }).run('adjust', 'red above 80%')
-    expect(current.form.steps.map((s) => s.value).join()).toContain('0.8')
-    expect(hook().notices.map((n) => n.key)).toContain('thresholdsScaled')
+  const thresholds = (value: number) => answer({ actions: [{ id: 'set_thresholds', args: { steps: [{ color: 'state-ok' }, { value, color: 'state-crit' }] } }] })
+  const steps = () => current.form.steps.map((s) => s.value).join()
+
+  it('writes a said percentage as a fraction on a panel of fractions, and says which', async () => {
+    current = { ...first, form: { ...first.form, unit: 'percentunit' } }
+    post.mockResolvedValue(thresholds(1))
+    await hook().run('adjust', 'red above 1%')
+    expect(steps()).toContain('0.01')
+    expect(hook().notices).toContainEqual({ key: 'thresholdsScaled', params: { from: '1', to: '0.01' } })
+  })
+
+  it('leaves the numbers on a panel with no unit and offers fractions far above the values drawn, which a press puts in', async () => {
+    post.mockResolvedValue(thresholds(80))
+    await hook({ drawnValues: { min: 0, max: 40 } }).run('adjust', 'red above 80%')
+    expect(steps()).toContain('80')
+    expect(hook().told).toEqual([])
+    post.mockResolvedValue(thresholds(80))
+    await hook({ drawnValues: { min: 0, max: 0.05 } }).run('adjust', 'red above 80%')
+    expect(steps()).toContain('80')
+    const far = hook().told!.find((n) => n.id === 'thresholds_far')!
+    far.action!.run()
+    expect(steps()).toContain('0.8')
+    expect(hook().told!.some((n) => n.id === 'thresholds_far')).toBe(false)
+    hook().undo()
+    expect(steps()).not.toContain('0.8')
+  })
+
+  it('names a filter value the store does not have after a fix of a query that found nothing', async () => {
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '{app="kelp"}' }] } }
+    post.mockResolvedValue(answer({ actions: [] }))
+    other.mockImplementation(async (_url: string, o?: { params?: { label?: string } }) => ({ data: { values: o?.params?.label ? ['kelp-web'] : ['app'] } }))
+    await hook({ empty: true, error: '' }).run('fix_query')
+    expect(hook({ empty: true }).notPut?.values?.map((v) => [v.value, v.choices[0].name])).toEqual([['kelp', 'kelp-web']])
   })
 })

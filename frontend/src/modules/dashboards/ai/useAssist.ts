@@ -1,4 +1,4 @@
-import { asFractions, type DrawnRange } from './thresholdScale'
+import { asFractions, offeredFractions, type DrawnRange } from './thresholdScale'
 import { offerValues, type ValueOffer } from './valueOffer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -640,8 +640,8 @@ export function useAssist(i: AssistInput): AssistState {
         if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
         if (missing.length > 0 && actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
-      const scaled = asFractions(fitted, { unit: cur.draft.form.unit, range: cur.drawnValues, words: text })
-      if (scaled.scaled) notes.push({ key: 'thresholdsScaled', params: {} })
+      const scaled = asFractions(fitted, { unit: cur.draft.form.unit, words: text })
+      if (scaled.from.length > 0) notes.push({ key: 'thresholdsScaled', params: { from: scaled.from.join(', '), to: scaled.to.join(', ') } })
       setNotices([...notes])
       // what the person changed while the answer was awaited: a query picked later leaves it too
       const movedWaiting = changedKeys(cur.draft, latest.current.draft)
@@ -693,6 +693,13 @@ export function useAssist(i: AssistInput): AssistState {
         n.id.startsWith('names_found') ? { ...n, action: { id: 'useNames', run: () => { lookedUp.current = found; void runNow.current(task, text, given, extra) } } } : n
       ))
       if (offered.length > 0) setTold((now) => [...now, ...offered.filter((n) => n.id !== 'list_cut' || !now.some((m) => m.id === 'list_cut'))])
+      // thresholds far above what is drawn are offered as fractions, not changed; a threshold edited since stays
+      const offer = scaled.from.length === 0 ? offeredFractions(scaled.actions, { unit: cur.draft.form.unit, range: cur.drawnValues }) : undefined
+      if (offer && done?.changes.some((c) => c.key === 'thresholds')) {
+        const notice: ShownNotice = { id: 'thresholds_far', args: { from: offer.from.join(', '), to: offer.to.join(', '), max: String(Number(offer.max.toPrecision(3))) } }
+        notice.action = { id: 'asFractions', run: () => { apply({ actions: [offer.action], dropped: [] }, answeredAs, new Set()); setTold((now) => now.filter((n) => n.id !== 'thresholds_far')) } }
+        setTold((now) => [...now, notice])
+      }
       // a change of the panel that proposes no query read no names to speak of
       if (namesCut && !wrote && (task !== 'adjust' || queried)) setTold((now) => (now.some((n) => n.id === 'list_cut') ? now : [...now, { id: 'list_cut' }]))
       // a name is said to be kept only of a query the draft now holds
