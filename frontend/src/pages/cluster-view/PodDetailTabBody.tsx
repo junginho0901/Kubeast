@@ -13,12 +13,13 @@ import { LoadingSection } from '@/components/ui/LoadingSection'
 
 interface Props {
   manifest: string | undefined
+  manifestError?: unknown
   describeData: any
   describeError?: unknown
   podRead?: PodReadShown
 }
 
-export function PodDetailTabBody({ manifest, describeData, describeError, podRead = 'none' }: Props) {
+export function PodDetailTabBody({ manifest, manifestError, describeData, describeError, podRead = 'none' }: Props) {
   const {
     tr,
     emptyValue,
@@ -88,7 +89,8 @@ export function PodDetailTabBody({ manifest, describeData, describeError, podRea
 
       {activeTab === 'rbac' && <PodRbacTab pod={selectedPod} tr={tr} />}
 
-      {activeTab === 'manifest' && (
+      {activeTab === 'manifest' && !manifest && !!manifestError && <DescribeFailure error={manifestError} className="py-4" about={{ kind: 'Pod', name: selectedPod.name, namespace: selectedPod.namespace }} />}
+      {activeTab === 'manifest' && (manifest || !manifestError) && (
         <div className="h-full bg-bg-layer-basement rounded-lg p-4 font-mono text-sm text-fg-neutral overflow-x-auto overflow-y-auto">
           <pre>{manifest || tr('clusterView.manifest.loading', 'Loading…')}</pre>
         </div>

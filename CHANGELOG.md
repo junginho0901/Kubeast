@@ -171,6 +171,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
 - Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
 - Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
+- Service map and App map: a line with packets the network dropped is a failed one that says how many packets, not a grey line, and a missing Hubble TCP or drop metric is said, "no call failed" is not said then, nor "nothing called this app" without the TCP metric; a cut answer no longer reads as all calls shown; a line whose failed calls were not read is dotted and says so, and "errors only" does not then say that no call failed. An App map side with calls that could not be matched to one workload no longer says nothing called the app. Boxes of one name show their namespace.
+- Cluster View: a Node box whose read again failed says so over the Pods it holds, and the Pod window's Manifest tab says a failed read instead of loading for ever.
 
 ### Security
 
