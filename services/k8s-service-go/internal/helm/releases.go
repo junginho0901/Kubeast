@@ -164,6 +164,8 @@ func (s *Service) invalidateListCache(ctx context.Context) {
 	if s.cache == nil {
 		return
 	}
+	// A browser that stopped waiting cancels ctx while the write goes on.
+	ctx = context.WithoutCancel(ctx)
 	// The mark goes first: a read under way that stores its older list after the delete below finds the mark moved.
 	s.cache.Mark(ctx, listGenerationKey, strconv.FormatInt(time.Now().UnixNano(), 36), listGenerationTTL)
 	s.cache.DeletePattern(ctx, "helm|releases|*")
