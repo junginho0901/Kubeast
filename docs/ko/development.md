@@ -87,6 +87,21 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 
 실행에서 무엇을 켰는지는 제품의 답이 아니라 실행 스크립트가 `1`로 두는 플래그로 스펙에 알립니다(`e2e/tests/kit-flag.ts`). 플래그가 `1`인데 제품이 그 기능이 꺼져 있다고 답하면 스펙은 실패합니다. 플래그가 없고 기능이 켜져 있으면 스펙이 돕니다. 둘 다 없으면 플래그가 `1`이 아니라는 사유를 남기고 건너뜁니다. 플래그는 `E2E_DASHBOARDS`, `E2E_TRACING`, `E2E_ALERTS`, `E2E_CILIUM`, `E2E_RETINA`, `E2E_CALICO`, `E2E_OIDC_MOCK`, `E2E_KEYCLOAK`, `E2E_PROFILES`, `E2E_TEMPORARY`, `E2E_MCP_OAUTH`, `E2E_REGISTER_CODES`, `E2E_CUSTOM_CA`, `E2E_STREAMS`, `E2E_TARGET_STACK`입니다. `E2E_AI_MODEL=1`은 답하는 모델이 등록되어 있다는 뜻입니다. 실제 모델 답을 기다리는 스펙(AI Chat, 플로팅 채팅, 채팅 승인 카드)은 이 플래그가 있을 때만 돌고, 없으면 "needs a real model answer (E2E_AI_MODEL=1)"로 건너뜁니다. 실행이 준비하는 것이 필요한 테스트의 일부분(테스트 전체가 아님)은 플래그가 `1`이 아니면 이유를 보고서에 남기고 건너뛰고, `1`이면 실패합니다. `E2E_TEST2_CRDS`(`scripts/kind-test2-crds.sh`의 VPA 1.8 CRD), `E2E_POLICY_REPORTS`(두 번째 클러스터의 PolicyReport CRD), `E2E_IN_PLACE_RESIZE`(Kubernetes 1.35 이상, in-place resize 켜짐), `E2E_PROMETHEUS`(`self`의 Prometheus 켜짐), `E2E_AUDIT_OVER_EXPORT`(CSV 한 개보다 많은 감사 행)가 있습니다. `E2E_PROFILES=1`은 `scripts/kind-profiles.sh up` 뒤에 설정합니다.
 
+아래 스펙은 옆의 설정이 없는 설치에서는 건너뜁니다.
+
+| 스펙 | 없으면 건너뛰는 것 |
+|---|---|
+| `alert-receivers-changes` | `alerting.mode: b`, AlertmanagerConfig CRD |
+| `alert-rules-conflict` | `alerting.mode: b`, PrometheusRule CRD, dashboards 모듈 |
+| `profiles-flame-standin` | dashboards 모듈, `features.profileStore.enabled`, `features.clusterStoreAllowedHosts`의 `parca.kubeast-e2e-parca.svc`, `features.profileStore.egressCIDRs`의 7070 포트 |
+| `helm-hook-timeout-reapply` | 90s 이하의 `features.helmReleases.hookTimeout` |
+| `cluster-stores-scrape` | dashboards 모듈, `features.clusterStoreAllowedHosts`의 `host.docker.internal` |
+| `library-variable-save`, `dashboards-provisioning-tab` | dashboards 모듈 |
+| `store-warnings`(첫 시험) | 클러스터의 PersistentVolumeClaim |
+| `cluster-credential-refused` | 실행 클러스터의 `kind get kubeconfig` |
+
+`alert-receivers-changes`, `alert-rules-conflict`, `profiles-flame-standin`, `helm-hook-timeout-reapply`는 `kubectl`이나 `helm`을 직접 실행하므로 `kind get kubeconfig`도 필요합니다.
+
 - **두 번째 클러스터 `default`** — `scripts/add-kind-cluster.sh default --addons`로 만드는 kind 클러스터입니다. `kubeast` 네임스페이스는 없습니다.
   - metrics-server, kube-state-metrics, node-exporter, 작은 Prometheus가 있습니다.
   - OpenCost(`deploy/kind/second-cluster.yaml`)는 그 Prometheus를 읽고, 같은 Prometheus가 OpenCost의 지표를 수집합니다.
