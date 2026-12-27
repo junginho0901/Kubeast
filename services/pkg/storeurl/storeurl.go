@@ -337,8 +337,7 @@ func storesSomething(first *http.Request) bool {
 }
 
 // keepStored refuses a redirect that would take what is stored for a URL anywhere but that URL's host and port, or from
-// https to http. The one other port it allows is that of http to https on the default ports (80 to 443). Go's client
-// drops Authorization by the host name alone and keeps every other header.
+// https to http. The one other port it allows is that of http to https on the default ports (80 to 443).
 func keepStored(req *http.Request, via []*http.Request, fix string) error {
 	first := via[0]
 	if !storesSomething(first) {
