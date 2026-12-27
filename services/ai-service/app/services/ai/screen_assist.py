@@ -1048,6 +1048,11 @@ def _said_only(entry: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in entry.items() if not (v is None or v is False or v == "" or v == [] or v == {})}
 
 
+NEW_QUESTION = (
+    "For a new question, not a change of the query there, write it anew: none of its namespace, name or line filters.\n"
+)
+
+
 def build_messages(task: str, body: Dict[str, Any], registered: List[str], summary: Optional[Dict[str, Any]]) -> List[Dict[str, str]]:
     panel = body.get("panel") or {}
     allowed = allowed_for(task, registered)
@@ -1099,6 +1104,10 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     asks += scope.rules(task, panel, body.get("other_stores"), made_from=facts.get("made_from"))
     if panel and task != "adjust_view" and (left_out := body.get("left_out_queries")):
         asks += f"Queries of this panel that are not shown, each with a name over {facts_mod.REF_MAX} characters: {left_out}. Do not answer for them.\n"
+    # the box's own task has no other word of whether the query there is being changed
+    if task == "adjust" and "set_query" in allowed and any(str(q.get("expr") or "").strip() and not str(q.get("store")).startswith("__expr")
+                                                           for q in panel.get("queries") or []):
+        asks += NEW_QUESTION
     # a screen that sends no facts is asked as it was
     if facts and task in scope.TASKS:
         asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))
