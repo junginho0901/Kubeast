@@ -185,6 +185,14 @@ describe('the AI help hook', () => {
     expect(post.mock.calls[0][1]).toMatchObject({ labels: ['pod', 'namespace'] })
   })
 
+  it('reads every label name when the model asks for more of a list of some metrics', async () => {
+    post.mockResolvedValue(answer({ actions: [], look_for: [{ list: 'labels', word: 'uri' }] } as never))
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: '' }] })
+    source.metrics.mockResolvedValueOnce({ items: [{ name: 'app_restarts_total' }, { name: 'node_load1' }], truncated: false })
+    await hook().run('write_query', 'restarts of each pod')
+    expect(source.labelNames.mock.calls).toEqual([['app_restarts_total'], ['']])
+  })
+
   describe('metric names past the first 200', () => {
     const RESTART = 'kube_pod_container_status_restarts_total'
     const cut = Array.from({ length: 200 }, (_, i) => ({ name: `apiserver_m${String(i).padStart(3, '0')}` }))
@@ -653,7 +661,8 @@ describe('what a press in the editor sends of the screen', () => {
   it('sends the zone, what was drawn and the state of the name list', async () => {
     post.mockResolvedValue(answer())
     await hook({ timeZone: 'Asia/Seoul', drawn: { series: 2 } }).run('adjust', 'as bars')
-    expect(post.mock.calls[0][1].facts).toMatchObject({ time_zone: 'Asia/Seoul', drawn: { series: 2 }, lists: [{ of: 'metrics', state: 'ok' }] })
+    // the labels are of the box's metric alone, not of the listed `up`: said to be a part
+    expect(post.mock.calls[0][1].facts).toMatchObject({ time_zone: 'Asia/Seoul', drawn: { series: 2 }, lists: [{ of: 'metrics', state: 'ok' }, { of: 'labels', state: 'ok', cut: true }] })
   })
 
   it('reads the AI’s names on a count of their own, not the builder’s', async () => {

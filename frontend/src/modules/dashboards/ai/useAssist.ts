@@ -402,7 +402,7 @@ export function useAssist(i: AssistInput): AssistState {
         const read = await metricLabelsFor(async (m) => {
           const r = await reader(asked[0]).labelNames(m)
           return { names: r.items, truncated: r.truncated || !!r.warnings?.length, failed: r.failed }
-        }, metric, names, text.trim() || `${asked[0]?.expr ?? ''} ${cur.error}`)
+        }, metric, names, text.trim() || `${asked[0]?.expr ?? ''} ${cur.error}`, namesCut)
         unread(read.failed)
         labels = read.names
         // a whole list needs no word: its names are in the body

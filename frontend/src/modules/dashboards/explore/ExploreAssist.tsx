@@ -255,7 +255,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       ])
       // a metrics store's label names are read after its metric names: of the metrics the query will read
       const read = attributes ?? (source.seriesLabels && !metric?.missing
-        ? await metricLabelsFor(source.seriesLabels, metricOf([{ expr }]), metric?.names ?? [], asked.trim() || `${draft} ${error}`)
+        ? await metricLabelsFor(source.seriesLabels, metricOf([{ expr }]), metric?.names ?? [], asked.trim() || `${draft} ${error}`, metric?.cut)
         : null)
       const state = (missing?: boolean, failed?: string, held?: number) => (missing ? 'none' as const : failed && !held ? 'failed' as const : 'ok' as const)
       let lists: FactList[] = []
