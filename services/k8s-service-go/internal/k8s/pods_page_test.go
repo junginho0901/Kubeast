@@ -397,6 +397,9 @@ func TestPodRowMemory(t *testing.T) {
 	if testing.Short() {
 		t.Skip("allocates 100 000 rows")
 	}
+	if !inOwnProcess(t) {
+		return
+	}
 	const n = 100_000
 	rng := rand.New(rand.NewSource(3))
 	in := newInterner()
@@ -460,6 +463,9 @@ func TestThePodStoreHasTheIndexesItsMemoryIsMeasuredWith(t *testing.T) {
 func TestPodRowMemory_LabelsOfTheirOwn(t *testing.T) {
 	if testing.Short() {
 		t.Skip("allocates 50 000 rows")
+	}
+	if !inOwnProcess(t) {
+		return
 	}
 	const n = 50_000
 	in := newInterner()

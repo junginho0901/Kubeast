@@ -326,6 +326,9 @@ func TestCutCacheBytesAreNotLessThanTheHeapTheyHold(t *testing.T) {
 	if testing.Short() {
 		t.Skip("allocates some 4 MiB")
 	}
+	if !inOwnProcess(t) {
+		return
+	}
 	const entries = 40
 	keep := make([]*promCutAnswer, 0, entries)
 	counted := 0
