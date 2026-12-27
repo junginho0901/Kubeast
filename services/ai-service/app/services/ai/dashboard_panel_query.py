@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_time
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_cut import clipped, masked_cut, numbered
 
 TOOL = "dashboards_panel_query"
 RANGE_PATH = "/api/v1/obs/prometheus/query_range"
@@ -55,15 +56,11 @@ def _round(value: float) -> float:
     return float(f"{value:.6g}")
 
 
-def _label(value: Any) -> str:
-    return str(value)[:MAX_LABEL_CHARS]
-
-
 def series_summary(item: Any) -> Dict[str, Any]:
     """One series of the pool's answer ({metric, points: [{t, v}]}) as its labels and five numbers."""
     item = item if isinstance(item, dict) else {}
     metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
-    labels = {_label(k): _label(v) for k, v in list(metric.items())[:MAX_LABELS]}
+    labels = {clipped(str(k), MAX_LABEL_CHARS): clipped(str(v), MAX_LABEL_CHARS) for k, v in list(metric.items())[:MAX_LABELS]}
     values = [n for p in (item.get("points") if isinstance(item.get("points"), list) else [])
               if isinstance(p, dict) for n in [_number(p.get("v"))] if n is not None]
     out: Dict[str, Any] = {"labels": labels, "points": len(values)}
@@ -206,11 +203,55 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
                            "series": [series_summary(r) for r in results[:MAX_SERIES]]}
     if len(results) > MAX_SERIES:
         out["series_cut"] = len(results) - MAX_SERIES
+    out.update(store_said(data))
     if data.get("outOfScope"):
         out["note"] = "its series carry no namespace label, so they are outside the namespaces this person may read"
     return out
 
 
+# tool-server's sentence beside a store's warnings (services/tool-server/store_warnings.go storeWarningsPartial).
+STORE_PARTIAL = ("The store answered with part of the data: these series may be a part of what exists, so a missing series "
+                 "or a low value may come from that.")
+
+
+# k8s-service's two lines about the store itself (services/pkg/storeurl): no partial answer, so each is given whole and takes
+# no place of the store's own warnings, as tool-server gives them.
+STORE_NOTICES = (
+    "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so "
+    "the answer may hold other clusters' series; name the store by its URL to have them applied",
+    "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': "
+    "set it in Admin → Clusters.")
+
+
+# Prometheus' remark that the query is off, not that data was left out: passed on, but no partial answer.
+QUERY_WARNING = "PromQL warning: "
+
+
+def _capped(said: Any) -> List[str]:
+    """A store's own lines as they reach the model, bounded as tool-server's: blank ones dropped, two of 200 characters."""
+    lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
+    return [masked_cut(i, 200) for i in lines[:2]]
+
+
+def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The data fields of what the store said of a query: its warnings with the sentence that the answer may be a part, and
+    its remarks ("infos": not failures)."""
+    out: Dict[str, Any] = {}
+    said = data.get("warnings") if isinstance(data.get("warnings"), list) else []
+    if notices := [w for w in said if w in STORE_NOTICES]:
+        out["store_notice"] = notices[-1]
+    rest = [w for w in said if isinstance(w, str) and w.strip() and w not in STORE_NOTICES]
+    rest.sort(key=lambda w: w.strip().startswith(QUERY_WARNING))  # those of a part first, so the cap does not drop them
+    if warnings := _capped(rest):
+        out["store_warnings"] = warnings
+        if not rest[0].strip().startswith(QUERY_WARNING):
+            out["store_warnings_note"] = STORE_PARTIAL
+    if infos := _capped(data.get("infos")):
+        out["store_infos"] = infos
+    return out
+
+
+@numbered
 async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,
               now: float, numbers: Any = None, statuses: Optional[List[int]] = None,
               readable: Optional[Callable[[str], bool]] = None) -> tuple:

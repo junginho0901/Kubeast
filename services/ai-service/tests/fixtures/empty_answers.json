@@ -1191,14 +1191,70 @@
   "name": "no application",
   "tool": "gitops_status",
   "details": false,
-  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. If Argo CD runs in another cluster (a management cluster), call gitops_status there; the Application's own namespace is usually argocd.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
+  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. This call reads the current cluster only: if the controller runs in a cluster Kubeast already has, say that it can be asked about there. Do not suggest installing or connecting anything. The Application's own namespace is usually argocd.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
   "holds": "nothing"
  },
  {
   "name": "no application",
   "tool": "gitops_status",
   "details": true,
-  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. If Argo CD runs in another cluster (a management cluster), call gitops_status there; the Application's own namespace is usually argocd.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
+  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. This call reads the current cluster only: if the controller runs in a cluster Kubeast already has, say that it can be asked about there. Do not suggest installing or connecting anything. The Application's own namespace is usually argocd.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series the store warned about",
+  "tool": "prometheus_query",
+  "details": false,
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series the store warned about",
+  "tool": "prometheus_query",
+  "details": true,
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series with a remark",
+  "tool": "prometheus_query",
+  "details": false,
+  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series with a remark",
+  "tool": "prometheus_query",
+  "details": true,
+  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series with both",
+  "tool": "prometheus_query",
+  "details": false,
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series with both",
+  "tool": "prometheus_query",
+  "details": true,
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series",
+  "tool": "prometheus_query",
+  "details": false,
+  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "holds": "nothing"
+ },
+ {
+  "name": "a range of no series",
+  "tool": "prometheus_query",
+  "details": true,
+  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  }
 ]

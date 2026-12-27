@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/redact"
 	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
@@ -36,29 +37,54 @@ func splitStoreNotice(warnings []string) (notice string, rest []string) {
 	return notice, rest
 }
 
+// queryWarningPrefix begins Prometheus' remark that the query is off, not that data was left out.
+const queryWarningPrefix = "PromQL warning: "
+
 // addStoreWarnings puts store_warnings and store_warnings_note into result when the switch is on and the store named
 // warnings. Lines past two and characters past 200 of a line are cut.
-func addStoreWarnings(result map[string]interface{}, warnings []string) {
+func addStoreWarnings(result map[string]interface{}, warnings []string, numbers *redact.Numbers) {
 	if !storeWarningsOn() {
 		return
 	}
-	var lines []string
+	// those of a part first, so that the cap does not drop them
+	var part, query []string
 	for _, w := range warnings {
+		switch w = strings.TrimSpace(w); {
+		case w == "":
+		case strings.HasPrefix(w, queryWarningPrefix):
+			query = append(query, w)
+		default:
+			part = append(part, w)
+		}
+	}
+	lines := capStoreLines(append(part, query...), numbers)
+	if len(lines) == 0 {
+		return
+	}
+	result["store_warnings"] = lines
+	if len(part) > 0 {
+		result["store_warnings_note"] = storeWarningsPartial
+	}
+}
+
+// capStoreLines is what of a store's own lines reaches the model: blank ones dropped, two lines of 200 characters.
+func capStoreLines(said []string, numbers *redact.Numbers) []string {
+	var lines []string
+	for _, w := range said {
 		w = strings.TrimSpace(w)
 		if w == "" {
 			continue
 		}
-		if r := []rune(w); len(r) > storeWarningMaxChars {
-			w = string(r[:storeWarningMaxChars]) + "…"
+		if len([]rune(w)) > storeWarningMaxChars {
+			w = maskedHead(w, maskedHeadBytes, numbers)
+			if r := []rune(w); len(r) > storeWarningMaxChars {
+				w = string(r[:storeWarningMaxChars]) + "…"
+			}
 		}
 		lines = append(lines, w)
 		if len(lines) == storeWarningMaxLines {
 			break
 		}
 	}
-	if len(lines) == 0 {
-		return
-	}
-	result["store_warnings"] = lines
-	result["store_warnings_note"] = storeWarningsPartial
+	return lines
 }

@@ -44,6 +44,7 @@ from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_cut import clipped, numbered
 
 BUILDER_TOOLS = ("dashboards_create", "dashboards_patch")
 # The import's write: a card of its own (import_card), no check of queries.
@@ -324,7 +325,7 @@ def _detail(response) -> str:
     data = _data(response)
     if isinstance(data, dict) and isinstance(data.get("detail"), str):
         return data["detail"]
-    return (response.text or "").strip()[:300] or f"the query pool answered {response.status_code}"
+    return clipped((response.text or "").strip(), 300) or f"the query pool answered {response.status_code}"
 
 
 def _retry_after(response) -> float:
@@ -1213,7 +1214,7 @@ def template_hints(templates: Any, names: Any, queried: set) -> List[Dict[str, A
 
 
 def _words_of(value: Any, limit: int) -> str:
-    return value[:limit] if isinstance(value, str) else ""
+    return clipped(value, limit) if isinstance(value, str) else ""
 
 
 def _names_reader(client, cluster: str, deadline: float, held: Optional[tuple] = None) -> Callable[[], Awaitable[tuple]]:
@@ -1775,6 +1776,7 @@ async def _stores(service, token, cluster: str, metrics: str, deadline: float) -
     return out
 
 
+@numbered
 async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,
                numbers: Any = None, now: Optional[float] = None,
                said: Optional[Callable[[], Awaitable[Sequence[str]]]] = None) -> Card:

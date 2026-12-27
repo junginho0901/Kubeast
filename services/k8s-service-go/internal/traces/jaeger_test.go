@@ -140,7 +140,7 @@ func TestJaegerSearchRequestAndResult(t *testing.T) {
 		!reflect.DeepEqual(sp.Attributes, map[string]string{"service.name": "basket-api"}) {
 		t.Fatalf("span %+v", sp)
 	}
-	eq := `jaeger api_v3: service_name="basket-api" duration_min=500ms duration_max=1m30s; kept spans with duration<1m30s; read the store URL`
+	eq := `jaeger api_v3: service_name="basket-api" duration_min=500ms duration_max=1m30s; kept spans with duration<1m30s; spans not shown to be in the searched scope are not listed and not counted; read the store URL`
 	if res.EffectiveQuery != eq {
 		t.Fatalf("effective %s", res.EffectiveQuery)
 	}

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/junginho0901/kubeast/services/pkg/redact"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 	"io"
 	"net/http"
@@ -177,9 +178,10 @@ func handleAuditSearch(ctx context.Context, args map[string]interface{}, headers
 	}
 	items, _ := reply["items"].([]interface{})
 	entries := make([]map[string]interface{}, 0, len(items))
+	numbers := numbersOf(ctx)
 	for _, it := range items {
 		if m, ok := it.(map[string]interface{}); ok {
-			entries = append(entries, condenseAuditEntry(m))
+			entries = append(entries, condenseAuditEntry(m, numbers))
 		}
 	}
 	result := map[string]interface{}{
@@ -201,7 +203,7 @@ func handleAuditSearch(ctx context.Context, args map[string]interface{}, headers
 
 // condenseAuditEntry reads auth-service's entry (Go field names) into the
 // fields an answer needs; before/after are cut, user agent and request id dropped.
-func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
+func condenseAuditEntry(m map[string]interface{}, numbers *redact.Numbers) map[string]interface{} {
 	pick := func(keys ...string) interface{} {
 		for _, k := range keys {
 			if v, ok := m[k]; ok && v != nil && v != "" {
@@ -245,7 +247,10 @@ func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 				continue
 			}
 			if len(s) > auditDetailCap {
-				s = s[:auditDetailCap] + "…"
+				// masked whole, so that the keys beside the values are seen, then cut
+				if s = maskBeforeCut(s, numbers); len(s) > auditDetailCap {
+					s = s[:auditDetailCap] + "…"
+				}
 			}
 			e[k] = s
 		}
@@ -321,7 +326,7 @@ func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (m
 			return nil, res, nil
 		}
 		if msg := err.Error(); strings.Contains(msg, "error trying to reach service") || strings.Contains(msg, "connection refused") || strings.Contains(msg, "no route to host") {
-			res, rerr := unavailableResult("nodes_stats_summary", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg)), nodesAlternative)
+			res, rerr := unavailableResult("nodes_stats_summary", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg, numbersOf(ctx))), nodesAlternative)
 			return nil, res, rerr
 		}
 		return nil, "", err
@@ -333,10 +338,12 @@ func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (m
 	return summary, "", nil
 }
 
-func trimKubectlError(msg string) string {
+func trimKubectlError(msg string, numbers *redact.Numbers) string {
 	msg = strings.TrimPrefix(msg, "kubectl failed: ")
 	if len(msg) > 300 {
-		msg = msg[:300] + "…"
+		if msg = maskedHead(msg, maskedHeadBytes, numbers); len(msg) > 300 {
+			msg = msg[:300] + "…"
+		}
 	}
 	return msg
 }
@@ -582,7 +589,7 @@ func topPods(pods []interface{}, rank string, n int) []map[string]interface{} {
 // handleNodesLog: the kubelet log query (GET /api/v1/nodes/<node>/proxy/logs/
 // ?query=<service|file>, Kubernetes 1.36+ GA) as the user. A kubelet with the
 // query off answers the /var/log file listing instead; that is reported as
-// unavailable with what to turn on.
+// unavailable with why.
 func handleNodesLog(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	node := argString(args, "node", "")
 	if node == "" {
@@ -626,14 +633,14 @@ func handleNodesLog(ctx context.Context, args map[string]interface{}, headers ht
 			return unavailableResult("nodes_log", fmt.Sprintf("The kubelet on %s does not serve /logs/ (enableSystemLogHandler is off).", node), nodesAlternative)
 		}
 		if strings.Contains(msg, "error trying to reach service") || strings.Contains(msg, "connection refused") {
-			return unavailableResult("nodes_log", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg)), nodesAlternative)
+			return unavailableResult("nodes_log", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg, numbersOf(ctx))), nodesAlternative)
 		}
 		return "", err
 	}
 	trimmed := strings.TrimSpace(out)
 	if strings.HasPrefix(trimmed, "<") {
 		return unavailableResult("nodes_log",
-			fmt.Sprintf("The kubelet on %s ignores log queries: enableSystemLogQuery is off, so /logs/ only lists files. Set enableSystemLogQuery: true (with enableSystemLogHandler: true) in the kubelet configuration — the NodeLogQuery feature is GA since Kubernetes 1.36.", node),
+			fmt.Sprintf("The kubelet on %s ignores log queries: enableSystemLogQuery is off, so /logs/ only lists files.", node),
 			nodesAlternative)
 	}
 	truncated := false

@@ -164,7 +164,12 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 	rec := &accesstrail.Recorder{}
 	ctx = accesstrail.NewContext(ctx, rec)
 	ctx, masked := withReadMasks(ctx)
-	ctx = withNumbers(ctx, req.Masks)
+	// one number table for the whole answer, also where the request sends none (the response gives back the request's)
+	masks := req.Masks
+	if masks == nil {
+		masks = &redact.Numbers{}
+	}
+	ctx = withNumbers(ctx, masks)
 
 	output, err := tool.Handler(ctx, req.Arguments, r.Header)
 	if err != nil {
@@ -185,7 +190,7 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 			return
 		}
 		defer release()
-		text, stats := maskToolOutput(message, req.Masks)
+		text, stats := maskToolOutput(message, masks)
 		respondJSON(w, status, ToolCallResponse{Error: text, Redacted: addReadMasks(stats, masked), Masks: req.Masks.Copy(), Values: req.Masks.Values(), Held: req.Masks.Held(), Access: &access, Requests: trailOf(rec)})
 		return
 	}
@@ -198,7 +203,7 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 		return
 	}
 	defer release()
-	content, stats := maskToolOutput(output, req.Masks)
+	content, stats := maskToolOutput(output, masks)
 	respondJSON(w, http.StatusOK, ToolCallResponse{Content: content, Redacted: addReadMasks(stats, masked), Masks: req.Masks.Copy(), Values: req.Masks.Values(), Held: req.Masks.Held(), Access: &access, Requests: trailOf(rec)})
 }
 

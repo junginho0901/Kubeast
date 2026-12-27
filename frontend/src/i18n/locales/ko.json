@@ -7443,6 +7443,7 @@
     "empty": "클러스터가 없습니다. 접근 권한이 있는 클러스터만 여기에 보입니다.",
     "view": "보기",
     "field": {
+      "amTargetHint": "저장만 합니다. Kubeast는 아직 받는 곳을 쓰지 않고, 아래 칸도 읽는 곳이 없습니다.",
       "writeTarget": "규칙",
       "ruleNamespace": "규칙 Namespace",
       "ruleLabel": "규칙 레이블",
@@ -7466,7 +7467,7 @@
     },
     "window": {
       "title": "{{name}}의 Alerting targets",
-      "subtitle": "Kubeast가 이 클러스터의 알림 규칙과 받는 곳을 쓰는 위치입니다.",
+      "subtitle": "Kubeast가 이 클러스터의 알림 규칙을 어디에 쓸지 정합니다.",
       "readOnly": "설정을 볼 수만 있습니다. 바꾸려면 클러스터 수정 권한이 필요합니다.",
       "stale": "다른 사람이 먼저 저장해서 저장되지 않았습니다.",
       "saved": "{{name}}의 Alerting targets를 저장했습니다",

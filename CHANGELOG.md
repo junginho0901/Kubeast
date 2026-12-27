@@ -82,6 +82,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
 - Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
 - Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
+- The AI's `prometheus_query` and dashboard panel reads pass on what the metrics store remarks about a query (`infos`, such as a metric that may not be a counter), apart from its warnings, and the panel reads pass the warnings on too: an empty answer the store warned about is said to be partial, not empty.
+- A new dashboard draft's prompt takes names, level values and units read from a store only when they are shaped as such, and says how many were left out.
+- What `gitops_status` and `nodes_log` answer when they find nothing to read no longer says to run Argo CD elsewhere, set a kubelet option or connect anything.
+- A `PromQL warning:` line of a metrics store is passed to the AI without the sentence that the answer is a part of the data.
+- What the AI reads of a long text is masked before it is cut, and personal data keeps its numbers across cut texts.
+- A Jaeger trace search says that spans outside the searched scope are not listed or counted.
+- An investigation no longer reads the service context of the Pod beside an alert about a claim, an ingress or another attached object.
+- Admin → Data sources says that the receiver setting is stored and not used yet.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
