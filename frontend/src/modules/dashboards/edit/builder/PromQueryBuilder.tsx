@@ -223,16 +223,16 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.metric])
   const info = [...list.answer.items, ...own.answer.items].find((m) => m.name === state.metric) ?? null
-  const kind: MetricKind = metricKind(state.metric, info?.type)
+  const kind: MetricKind = info?.types_differ ? 'unknown' : metricKind(state.metric, info?.type)
   useEffect(() => {
     onMetric?.(state.metric ? info ?? { name: state.metric } : null)
     // told again when the metric or what the store keeps of it changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.metric, info?.type, info?.unit])
+  }, [state.metric, info?.type, info?.types_differ, info?.unit])
 
   const counted = !!seriesCounts && seriesCounts.size > 0
   const metricItems: PickerItem[] = orderBySeries(list.answer.items, counted && bySeries ? seriesCounts : undefined)
-    .map((m) => ({ value: m.name, label: m.name, hint: counted && bySeries && seriesCounts?.has(m.name) ? t('dashboards.builder.seriesCount', { count: seriesCounts.get(m.name) }) : m.type, detail: m.help }))
+    .map((m) => ({ value: m.name, label: m.name, hint: counted && bySeries && seriesCounts?.has(m.name) ? t('dashboards.builder.seriesCount', { count: seriesCounts.get(m.name) }) : m.types_differ ? t('dashboards.builder.typesDiffer') : m.type, detail: m.help }))
   const hints = suggestOperations(kind, state)
   const rangeAtFront = !!state.operations[0] && isRangeOperation(state.operations[0])
   const addable = OPERATIONS.filter((s) => !(s.kind === 'range' && rangeAtFront) && !(s.kind === 'query' && (depth > 0 || !state.metric)) && !hints.some((h) => h.id === s.id))
@@ -282,7 +282,7 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
           <Toggle on={bySeries} onChange={setBySeries} hint={t('dashboards.builder.bySeriesHint')} testId={`${testId}-by-series`}>{t('dashboards.builder.bySeries')}</Toggle>
         )}
         {state.metric && (info?.help || info?.type) && (
-          <p className="text-xs text-fg-neutral-muted" data-testid={`${testId}-metric-info`}>{[info?.type ? t(`dashboards.builder.kind.${kind}`) : '', info?.help].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-fg-neutral-muted" data-testid={`${testId}-metric-info`}>{[info?.types_differ ? t('dashboards.builder.typesDiffer') : info?.type ? t(`dashboards.builder.kind.${kind}`) : '', info?.help].filter(Boolean).join(' · ')}</p>
         )}
       </Section>
 

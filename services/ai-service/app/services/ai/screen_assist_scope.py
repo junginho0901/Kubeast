@@ -62,9 +62,9 @@ def kinds_of(panel: Dict[str, Any]) -> List[str]:
     return [k for k in KINDS if k in read] or ["metrics"]
 
 
-def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]]) -> str:
+def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], rewrite: bool = False) -> str:
     """The lines the two query tasks are told beside their own words. `other_stores` None: what else can be asked here is
-    not known, and nothing is said of it."""
+    not known, and nothing is said of it. `rewrite`: the query in the box is to be changed, so it is not left behind."""
     if task not in TASKS:
         return ""
     read = kinds_of(panel)
@@ -88,7 +88,7 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]]) -
         "A namespace the person names goes into the query exactly as they wrote it, with = unless their words ask to leave it out or to match a part of a name: "
         "the screen checks it against the cluster, so never say whether it exists."
     )
-    if task == "write_query":
+    if task == "write_query" and not rewrite:
         words += (
             " The person's words come before the query already there: unless they ask to change that query, write a new one "
             "and carry none of its filters or names over."

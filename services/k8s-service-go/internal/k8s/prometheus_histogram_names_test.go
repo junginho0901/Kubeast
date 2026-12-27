@@ -6,7 +6,7 @@ import (
 )
 
 // The store keeps a histogram's metadata under its root name: its _bucket, _count and _sum series are given the root's
-// type and help (not its unit, which is not the count's), from the one metadata answer.
+// type and help (not its unit, which is not the count's), from the one metadata answer; a summary's _count too.
 func TestPrometheusMetricNamesGiveAHistogramsSeriesItsMetadata(t *testing.T) {
 	f := &fakeStore{paths: map[string]string{
 		"/api/v1/label/__name__/values": `["h_bucket","h_count","h_sum","own_count","s_count","lone_sum"]`,
@@ -24,7 +24,7 @@ func TestPrometheusMetricNamesGiveAHistogramsSeriesItsMetadata(t *testing.T) {
 		"h_count":   {Name: "h_count", Type: "histogram", Help: "Time taken"},
 		"h_sum":     {Name: "h_sum", Type: "histogram", Help: "Time taken"},
 		"own_count": {Name: "own_count", Type: "counter", Help: "its own"},
-		"s_count":   {Name: "s_count"},
+		"s_count":   {Name: "s_count", Type: "summary", Help: "a summary"},
 		"lone_sum":  {Name: "lone_sum"},
 	}
 	if len(got) != len(want) {

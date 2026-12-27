@@ -265,7 +265,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
         ref_id: q.refId,
         store: q.store || 'prometheus',
         ...(q.hide ? { hidden: true } : {}),
-        ...((!q.store || q.store === 'prometheus') ? { builder: builderLayer(q.expr ?? '', modes[q.refId] ?? 'builder', infos[q.refId]?.type) } : {}),
+        ...((!q.store || q.store === 'prometheus') ? { builder: builderLayer(q.expr ?? '', modes[q.refId] ?? 'builder', infos[q.refId]?.types_differ ? undefined : infos[q.refId]?.type) } : {}),
         ...queryCosts[i],
       })),
       ...(result ? { shape: shapeLayer(shapeOfResult(result, { instant: instant || undefined })!) } : {}),

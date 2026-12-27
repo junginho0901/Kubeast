@@ -128,3 +128,25 @@ describe('a read that waits for the typing to stop', () => {
     expect(run()).toBe('abc')
   })
 })
+
+describe('a metric whose targets report different types', () => {
+  const told = async (extra: Record<string, unknown>) => {
+    const items = [{ name: 'x_total', type: 'counter', help: 'h', ...extra }]
+    const own: BuilderSource = { ...source, metrics: async () => ({ items, truncated: false }) }
+    fakeUnmount()
+    // the form is a part of its own, which runs when React draws it: found by its state and drawn here
+    const [form] = elementsOf(draw('x_total', { source: own }), (p, type) => typeof type === 'function' && 'state' in p && 'depth' in p)
+    const part = form as unknown as { type: (p: unknown) => unknown; props: unknown }
+    fakeUnmount()
+    const run = () => part.type(part.props)
+    fakeRender(run)
+    await new Promise((done) => setTimeout(done, 0))
+    // the line under the metric is the one that ends with its help
+    return textsOf(fakeRender(run)).find((line) => line.endsWith(' · h'))
+  }
+
+  it('is said to differ, and no one type is named', async () => {
+    expect(await told({})).toBe('dashboards.builder.kind.counter · h')
+    expect(await told({ types_differ: true })).toBe('dashboards.builder.typesDiffer · h')
+  })
+})

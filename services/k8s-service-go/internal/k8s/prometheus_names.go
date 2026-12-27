@@ -52,16 +52,17 @@ func pickNames(data string, keep func(string) bool, limit int) ([]string, int, e
 	return picked, total, nil
 }
 
-// pickMetadata is data's first metadata entry of each of names (data: a JSON object of metric name to entries); what
-// cannot be read is left out, since metadata is optional.
+// pickMetadata is data's first metadata entry of each of names (data: a JSON object of metric name to entries), with
+// whether the next ones differ from it; what cannot be read is left out, since metadata is optional.
 func pickMetadata(data string, names []string) map[string]PromMetricInfo {
 	wanted := make(map[string]bool, len(names))
 	for _, n := range names {
 		wanted[n] = true
-		if root := histogramRoot(n); root != "" {
+		if root, _ := seriesRoot(n); root != "" {
 			wanted[root] = true
 		}
 	}
+	found := make(map[string][]metricMeta, len(names))
 	out := make(map[string]PromMetricInfo, len(names))
 	dec := json.NewDecoder(strings.NewReader(data))
 	if open, err := dec.Token(); err != nil || open != json.Delim('{') {
@@ -71,41 +72,71 @@ func pickMetadata(data string, names []string) map[string]PromMetricInfo {
 	for dec.More() {
 		key, err := dec.Token()
 		if err != nil {
-			return out
+			break
 		}
 		name, _ := key.(string)
 		if !wanted[name] {
 			if dec.Decode(&skip) != nil {
-				return out
+				break
 			}
 			continue
 		}
-		var entries []struct{ Type, Help, Unit string }
+		var entries []metricMeta
 		if dec.Decode(&entries) != nil {
-			return out
+			break
 		}
 		if len(entries) > 0 {
-			out[name] = PromMetricInfo{Type: entries[0].Type, Help: entries[0].Help, Unit: entries[0].Unit}
+			found[name] = entries
 		}
 	}
-	// a histogram's metadata is under its root name; its series take the type and help (the unit is not the count's)
 	for _, n := range names {
-		if _, ok := out[n]; ok {
+		if entries, ok := found[n]; ok {
+			out[n] = metaInfo(entries, 0, true)
 			continue
 		}
-		if m := out[histogramRoot(n)]; m.Type == "histogram" || m.Type == "gaugehistogram" {
-			out[n] = PromMetricInfo{Type: m.Type, Help: m.Help}
+		// a histogram's, a summary's and an OpenMetrics counter's metadata is under the root name; their series take
+		// the type and help (the unit is not the count's)
+		root, types := seriesRoot(n)
+		for i, e := range found[root] {
+			if slices.Contains(types, e.Type) {
+				out[n] = metaInfo(found[root], i, false)
+				break
+			}
 		}
 	}
 	return out
 }
 
-// histogramRoot is name without the ending of a histogram's series, "" for a name without one.
-func histogramRoot(name string) string {
-	for _, end := range []string{"_bucket", "_count", "_sum"} {
-		if root, ok := strings.CutSuffix(name, end); ok {
-			return root
+type metricMeta struct{ Type, Help, Unit string }
+
+// metaInfo is entries[at], with whether any other entry says another type or help.
+func metaInfo(entries []metricMeta, at int, withUnit bool) PromMetricInfo {
+	info := PromMetricInfo{Type: entries[at].Type, Help: entries[at].Help}
+	if withUnit {
+		info.Unit = entries[at].Unit
+	}
+	for _, e := range entries {
+		info.TypesDiffer = info.TypesDiffer || e.Type != info.Type
+		info.HelpDiffers = info.HelpDiffers || e.Help != info.Help
+	}
+	return info
+}
+
+// seriesRoot is name without the ending of a series that has no metadata of its own, with the types of a root that has
+// such a series; "" for a name without one.
+func seriesRoot(name string) (string, []string) {
+	for _, s := range []struct {
+		end   string
+		types []string
+	}{
+		{"_bucket", []string{"histogram", "gaugehistogram"}},
+		{"_count", []string{"histogram", "gaugehistogram", "summary"}},
+		{"_sum", []string{"histogram", "gaugehistogram", "summary"}},
+		{"_total", []string{"counter"}},
+	} {
+		if root, ok := strings.CutSuffix(name, s.end); ok {
+			return root, s.types
 		}
 	}
-	return ""
+	return "", nil
 }

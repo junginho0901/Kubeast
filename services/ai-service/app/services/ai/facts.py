@@ -80,7 +80,8 @@ MAX_HELP = 80
 MAX_WORDS = 300
 MAX_TRIED_QUERY = 1000
 _METRIC = re.compile(r"[A-Za-z_:][A-Za-z0-9_:.]{0,199}")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+# the control characters that are no white space
+_CONTROL = re.compile(r"[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f]")
 
 
 def _str(value: Any, limit: int) -> bool:
@@ -121,7 +122,22 @@ def _metric(name: Any) -> bool:
 
 def _one_line(value: Any, limit: int) -> str:
     """A text as one line of at most limit characters; "" for anything else."""
-    return " ".join(_CONTROL.sub(" ", value).split())[:limit] if isinstance(value, str) else ""
+    return " ".join(_CONTROL.sub("", value).split())[:limit] if isinstance(value, str) else ""
+
+
+def flattened(raw: Any) -> Any:
+    """The request's facts with the texts that are told as one line made one, before they are masked: a control character
+    inside a secret would hide it from the masking and be taken out afterwards."""
+    if not isinstance(raw, dict):
+        return raw
+    out = dict(raw)
+    if "made_from" in out:
+        out["made_from"] = _one_line(out["made_from"], FACTS_MAX)
+    if isinstance(out.get("result"), dict) and "why" in out["result"]:
+        out["result"] = {**out["result"], "why": _one_line(out["result"]["why"], FACTS_MAX)}
+    if isinstance(out.get("metric_help"), list):
+        out["metric_help"] = [{**r, "help": _one_line(r.get("help"), 4096)} if isinstance(r, dict) else r for r in out["metric_help"]]
+    return out
 
 
 def _metric_kinds(raw: Any) -> Dict[str, List[str]]:
@@ -134,11 +150,11 @@ def _metric_kinds(raw: Any) -> Dict[str, List[str]]:
     return out
 
 
-def _metric_help(raw: Any) -> List[Dict[str, Any]]:
+def _metric_help(raw: Any, sent: Optional[set]) -> List[Dict[str, Any]]:
     """One entry a name: its description, or `differs` when two reports of the name say different things."""
     said: Dict[str, set] = {}
     for row in _rows(raw, MAX_LIST_NAMES):
-        if _metric(row.get("name")) and (text := _one_line(row.get("help"), 4096)):
+        if _metric(row.get("name")) and (sent is None or row["name"] in sent) and (text := _one_line(row.get("help"), 4096)):
             said.setdefault(row["name"], set()).add(text)
     return [{"name": name, **({"help": next(iter(texts))[:MAX_HELP]} if len(texts) == 1 else {"differs": True})}
             for name, texts in list(said.items())[:MAX_HELP_NAMES]]
@@ -174,9 +190,9 @@ def _levels(raw: Any) -> Dict[str, Any]:
     return out
 
 
-def clean(raw: Any) -> Dict[str, Any]:
+def clean(raw: Any, sent: Optional[set] = None) -> Dict[str, Any]:
     """The request's facts as far as they have their shape: a field this server does not know, or one of another shape,
-    is left out and never refused. Past FACTS_MAX bytes the names of the longest list are cut, then whole fields."""
+    is left out and never refused. sent: the metric names the request sends, the only ones described. Past FACTS_MAX bytes the names of the longest list are cut, then whole fields."""
     if not isinstance(raw, dict):
         return {}
     out: Dict[str, Any] = {}
@@ -201,7 +217,7 @@ def clean(raw: Any) -> Dict[str, Any]:
             out["result"]["why"] = why
     if kinds := _metric_kinds(raw.get("metric_kinds")):
         out["metric_kinds"] = kinds
-    if described := _metric_help(raw.get("metric_help")):
+    if described := _metric_help(raw.get("metric_help"), sent):
         out["metric_help"] = described
     if words := _one_line(raw.get("made_from"), MAX_WORDS):
         out["made_from"] = words
@@ -338,8 +354,11 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
             lines.append(f"- What the console found about why: {_fenced(why)}.")
     lines += _help_lines(facts.get("metric_help") or [])
     if words := facts.get("made_from"):
-        lines.append(f"- The query in the box was written from these words of the person: {_fenced(words)}. Where the words now "
-                     "change that query, keep what these asked for unless the new words say otherwise.")
+        box = f"- The query in the box was written from these words of the person: {_fenced(words)}"
+        lines.append(box + (", and did not do what they asked. Correct it, and keep the conditions that neither those words nor "
+                            "the words now speak of." if facts.get("tried") else
+                            ". Change that query as the words now say, and keep every filter, name and grouping of it that they "
+                            "do not speak of."))
     if tried := facts.get("tried"):
         lines.append("- For the same words these queries were given and not kept: " + ", ".join(map(_fenced, tried))
                      + ". Give a different one and say what differs.")

@@ -1943,6 +1943,7 @@
       },
       "rangePlaceholder": "Search, or type 5m or 1h",
       "rangeEmpty": "Type a duration such as 5m, or a variable.",
+      "typesDiffer": "Type differs between targets",
       "kind": {
         "counter": "Counter",
         "gauge": "Gauge",

@@ -1883,6 +1883,7 @@
       },
       "rangePlaceholder": "검색하거나 5m, 1h처럼 입력",
       "rangeEmpty": "5m 같은 기간이나 변수를 입력하세요.",
+      "typesDiffer": "대상마다 종류가 다름",
       "kind": {
         "counter": "카운터",
         "gauge": "게이지",
