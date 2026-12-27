@@ -17,16 +17,16 @@ const told: Layer[] = []
 const deps: Record<string, unknown[]> = {}
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: Layer | null, on: unknown[]) => { if (input) { told.push(input); deps[input.source ?? ''] = on } } }))
 
-function scopeLayer(namespaces?: string[]) {
+function scopeLayer(namespaces?: string[], cluster = 'self') {
   told.length = 0
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['me'], {
     id: 'u1', name: 'u1', role: { id: 2, name: 'Member', permissions: [] }, created_at: '', updated_at: '',
-    permissions_matrix: { self: ['resource.objects.read'] },
-    ...(namespaces ? { cluster_namespaces: { self: namespaces } } : {}),
+    permissions_matrix: { [cluster]: ['resource.objects.read'] },
+    ...(namespaces ? { cluster_namespaces: { [cluster]: namespaces } } : {}),
   })
-  qc.setQueryData(['clusters-accessible'], [{ id: 'self', display_name: 'self' }])
-  renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/?cluster=self'] },
+  qc.setQueryData(['clusters-accessible'], [{ id: cluster, display_name: cluster }])
+  renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/?cluster=${cluster}`] },
     createElement(QueryClientProvider, { client: qc },
       createElement(PageContextProvider, null, createElement(ConfirmProvider, null,
         createElement(ClusterProvider, null,
@@ -53,7 +53,15 @@ describe("a namespace-limited person's screens in the floating chat", () => {
     expect(sent.summary).toContain('not the whole cluster')
     expect(sent.summary).toContain('on cluster "self"')
     expect(sent.summary).toContain('This says nothing about other clusters.')
+    expect(sent.summary).toContain('a namespace the cluster refuses is left out without a word')
     expect(sent.data?.visible_namespaces).toEqual(names)
+  })
+
+  it('keeps every sentence with a long cluster name', () => {
+    const name = 'c'.repeat(60)
+    const sent = enforceTokenBudget(scopeLayer(['team-a'], name) as never)
+    expect(sent.summary).toContain('a namespace the cluster refuses is left out without a word')
+    expect(sent.summary).toContain('This says nothing about other clusters.')
   })
 
   it('adds nothing for a person who is not limited', () => {

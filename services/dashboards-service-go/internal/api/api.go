@@ -606,6 +606,9 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
 	}
 	answer := map[string]any{"items": items, "total": len(items), "more": next != ""}
+	if teamsUnread(r.Context()) {
+		answer["teams_unread"] = true
+	}
 	if next != "" {
 		answer["next"] = next
 	}

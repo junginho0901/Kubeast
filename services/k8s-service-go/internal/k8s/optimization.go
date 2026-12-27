@@ -57,6 +57,8 @@ type OptimizationResult struct {
 	Rows        []OptimizationRow  `json:"rows"`
 	Totals      OptimizationTotals `json:"totals"`
 	Pricing     *CostUnitPrices    `json:"pricing,omitempty"`
+	// PricingUnread: an OpenCost is there but its prices could not be read, so the rows carry no cost.
+	PricingUnread bool `json:"pricing_unread,omitempty"`
 	// ResizeKinds are the row kinds "Apply without restart" takes (POST …/optimization/resize).
 	ResizeKinds []string `json:"resize_kinds"`
 	// StoreRefused: the metrics store is not read for this person (cluster.ErrSharedStoreNoValue), which the screen says.
@@ -158,7 +160,9 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 	rows := acc.rows()
 	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, StoreMixesClusters: mixed && source == sourcePrometheus, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
 	res.ResizeKinds = ResizeKinds()
-	applyCostPricing(res, s.costUnitPricesForCtx(ctx, windowHours))
+	prices, err := s.costUnitPricesForCtx(ctx, windowHours)
+	res.PricingUnread = err != nil
+	applyCostPricing(res, prices)
 	return res, nil
 }
 

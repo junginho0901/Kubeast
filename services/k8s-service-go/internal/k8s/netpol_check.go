@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -646,12 +647,19 @@ func (u NetpolUnevaluated) Scope() string {
 // objects, so the CRDs are read only without it.
 func (s *Service) netpolUnevaluated(ctx context.Context, namespace string) []NetpolUnevaluated {
 	out := []NetpolUnevaluated{}
-	lists, err := s.GetAPIResources(ctx)
+	d, err := s.discover(ctx)
 	if err != nil {
-		return out
+		// which of these kinds are served is not known: said as one kind not read
+		return append(out, NetpolUnevaluated{Kind: "other policy kinds", Group: "discovery failed", Count: -1})
+	}
+	// a kind of a group that did not answer may be there
+	for _, k := range netpolOtherKinds {
+		if slices.Contains(d.failed, k.group) {
+			out = append(out, NetpolUnevaluated{Kind: k.kind, Group: k.group, Count: -1})
+		}
 	}
 	served := map[string]string{} // group/resource -> version
-	for _, l := range lists {
+	for _, l := range d.lists {
 		gv, err := schema.ParseGroupVersion(l.GroupVersion)
 		if err != nil {
 			continue
@@ -665,7 +673,7 @@ func (s *Service) netpolUnevaluated(ctx context.Context, namespace string) []Net
 	dyn := s.dynamicCtx(ctx)
 	for _, k := range netpolOtherKinds {
 		version, ok := served[k.group+"/"+k.resource]
-		if !ok || dyn == nil {
+		if !ok || dyn == nil || slices.Contains(d.failed, k.group) {
 			continue
 		}
 		if k.group == "crd.projectcalico.org" {

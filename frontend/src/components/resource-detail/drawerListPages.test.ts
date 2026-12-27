@@ -235,6 +235,9 @@ describe('a workload drawer\'s per-pod CPU', () => {
     const rows = html.split('data-testid="per-pod-cpu-row"').slice(1)
     expect(rows.map((row) => row.match(/w-14 text-right">([^<]*)</)?.[1])).toEqual(['600m', '30m', '-'])
     expect(rows[2]).toContain('width:0%')
+    // the bars compare the pods: the busiest one fills its bar, whatever it uses
+    expect(rows[0]).toContain('width:100%')
+    expect(rows[1]).toContain('width:5%')
   })
 })
 

@@ -57,7 +57,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
 - Data conditions: the same query on two metrics stores of a cluster is read from each, and a read already made still answers a row when the view's 12 reads are reached.
 - A list turned away by the rate limit says too many requests (429), not a server error.
-- A StorageClass's window says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
 - A trace read through a store Service that is not in the cluster says so, not that the trace was not found.
 - A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, or a 503 to try again while the cluster's stores cannot be read. The change checks and the connection check say the same. Drill down says so and reads nothing.
 - The annotations list says which events or rollouts could not be read, also when the whole read failed.
@@ -72,6 +71,23 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
 - Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
 - Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
+- Dashboards: a save that would leave a panel empty because its library panel was not read for its size (`tooLarge`) is refused, as a patch already was.
+- Dashboards: "Dashboards using this metric" says when there may be more panels than the three it lists, and that library panels' queries are not checked.
+- Dashboards: the list, the trash and the recent views say when your teams could not be read, so dashboards shared with your teams are not in them.
+- Gateway → Policies says when CustomResourceDefinitions could not be listed, so kinds registered by label may be missing.
+- A NetworkPolicy check says other policy kinds were not read when API discovery fails, the optimization table says when OpenCost prices could not be read, and the check's name list says when the names could not be read.
+- A PersistentVolume's window says its claim or the pods using it were not read, instead of leaving the sections out.
+- API: a Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
+- Fleet: a pod count that leaves out namespaces you may not list reads `≥`, and the API names it in `partial`.
+- A StorageClass's window shows the PV counts when the claims cannot be read, says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
+- Connection check: a Prometheus or trace store that is there and does not answer is labelled "No answer", not "Missing" (the row carries `unanswered`).
+- An error shown for a response that is not a Kubernetes Status shows `<address>` where it named one.
+- Namespace and workload windows and the Kubernetes workloads, pod health, cluster overview and network templates read pods, restarts and requests under their own names where kube-state-metrics is scraped without `honor_labels`; the workloads template offers the containers' namespaces; the Kubernetes network template leaves out series of no namespace; a workload's per-Pod CPU bars are drawn against its busiest Pod. A dashboard saved from a template keeps its queries.
+- The cluster overview and pod health templates count a Pod, a Node and a short Deployment once where both kinds of kube-state-metrics scrape meet.
+- "Dashboards using this metric" says your teams could not be read instead of that nothing was found.
+- API: a Service's or Deployment's topology is an error, not a graph without them, when the Deployments or Pods could not be listed.
+- A PersistentVolume's window and the NetworkPolicy check say their own reasons in the screen's language.
+- A DRA list asked while the cluster's API discovery fails answers an error instead of an empty list, and discovery is asked again after 5 seconds.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.

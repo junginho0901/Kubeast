@@ -141,7 +141,7 @@ func watchFailure(err error) (message, reason string) {
 	var status apierrors.APIStatus
 	switch {
 	case apierrors.IsForbidden(err), apierrors.IsUnauthorized(err):
-		return err.Error(), reasonForbidden
+		return response.Public(err), reasonForbidden
 	case apierrors.IsNotFound(err):
 		return err.Error(), reasonNotServed
 	case errors.As(err, &status):

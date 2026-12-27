@@ -770,7 +770,7 @@ func (s *Service) readPolicyReports(ctx context.Context, namespace string, scope
 		err := s.readPolicyReportKind(ctx, clusterPolicyReportGVR, "", &set)
 		switch {
 		case apierrors.IsForbidden(err):
-			set.clusterError = err.Error()
+			set.clusterError = response.Public(err)
 		case err != nil && !apierrors.IsNotFound(err):
 			return set, err
 		}

@@ -181,7 +181,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                           cpuPercent >= 60 ? 'text-fg-warning' :
                             'text-fg-neutral'
                         }`}>
-                        {node.cpu_percent}
+                        {node.cpu_percent ?? '-'}
                       </span>
                     </div>
                     <ProgressBar
@@ -200,7 +200,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                           memoryPercent >= 60 ? 'text-fg-warning' :
                             'text-fg-neutral'
                         }`}>
-                        {node.memory_percent}
+                        {node.memory_percent ?? '-'}
                       </span>
                     </div>
                     <ProgressBar

@@ -1,10 +1,14 @@
 package k8s
 
 import (
+	"cmp"
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
 
@@ -22,12 +26,16 @@ type resolvedResource struct {
 type resolvedEntry struct {
 	res resolvedResource
 	ok  bool
+	err error // discovery did not answer: not the same as not served
 	at  time.Time
 }
 
 // negativeResolveTTL bounds how long "this cluster does not serve the resource"
 // is remembered, so a CRD installed later shows up without a restart.
 const negativeResolveTTL = 60 * time.Second
+
+// failedResolveTTL is how long a discovery that failed is remembered.
+const failedResolveTTL = 5 * time.Second
 
 // resolveResource finds the version under which the cluster serves
 // group/resource, through API discovery: the group's versions are tried in the
@@ -42,17 +50,21 @@ func (s *Service) resolveResource(ctx context.Context, group, resource string) (
 	s.resolveMu.RLock()
 	e, hit := s.resolveCache[key]
 	s.resolveMu.RUnlock()
-	if hit && (e.ok || time.Since(e.at) < negativeResolveTTL) {
+	ttl := negativeResolveTTL
+	if e.err != nil {
+		ttl = failedResolveTTL
+	}
+	if hit && (e.ok || time.Since(e.at) < ttl) {
 		return e.res, e.ok
 	}
 
-	res, ok := s.discoverResource(ctx, group, resource)
+	res, ok, err := s.discoverResource(ctx, group, resource)
 
 	s.resolveMu.Lock()
 	if s.resolveCache == nil {
 		s.resolveCache = map[string]resolvedEntry{}
 	}
-	s.resolveCache[key] = resolvedEntry{res: res, ok: ok, at: time.Now()}
+	s.resolveCache[key] = resolvedEntry{res: res, ok: ok, err: err, at: time.Now()}
 	s.resolveMu.Unlock()
 	if ok {
 		slog.Info("api version resolved", "cluster", ctxClusterID(ctx), "group", group, "resource", resource, "version", res.GVR.Version)
@@ -63,16 +75,23 @@ func (s *Service) resolveResource(ctx context.Context, group, resource string) (
 	return res, ok
 }
 
-func (s *Service) discoverResource(ctx context.Context, group, resource string) (resolvedResource, bool) {
+// resolveError is why the last lookup of group/resource could not tell whether it is served; nil when it could.
+func (s *Service) resolveError(ctx context.Context, group, resource string) error {
+	s.resolveMu.RLock()
+	defer s.resolveMu.RUnlock()
+	return s.resolveCache[string(ctxClusterID(ctx))+"|"+group+"/"+resource].err
+}
+
+func (s *Service) discoverResource(ctx context.Context, group, resource string) (resolvedResource, bool, error) {
 	dc := s.discoveryCtx(ctx)
 	if dc == nil {
-		return resolvedResource{}, false
+		return resolvedResource{}, false, nil
 	}
 	// resolveCache keeps the answer per cluster for everyone: asked as Kubeast itself
 	disc, own := discovery.ToDiscoveryInterfaceWithContext(dc), auth.AsKubeast(carryClusterCalls(context.Background(), ctx))
 	groups, err := disc.ServerGroupsWithContext(own)
 	if err != nil || groups == nil {
-		return resolvedResource{}, false
+		return resolvedResource{}, false, fmt.Errorf("API discovery did not answer: %w", cmp.Or(err, errors.New("no groups")))
 	}
 	for _, g := range groups.Groups {
 		if g.Name != group {
@@ -87,9 +106,13 @@ func (s *Service) discoverResource(ctx context.Context, group, resource string) 
 				versions = append(versions, v.Version)
 			}
 		}
+		var failed error
 		for _, v := range versions {
 			list, err := disc.ServerResourcesForGroupVersionWithContext(own, schema.GroupVersion{Group: group, Version: v}.String())
 			if err != nil || list == nil {
+				if err != nil && !apierrors.IsNotFound(err) {
+					failed = fmt.Errorf("API discovery of %s/%s did not answer: %w", group, v, err)
+				}
 				continue
 			}
 			for _, r := range list.APIResources {
@@ -98,13 +121,13 @@ func (s *Service) discoverResource(ctx context.Context, group, resource string) 
 						GVR:        schema.GroupVersionResource{Group: group, Version: v, Resource: resource},
 						Kind:       r.Kind,
 						Namespaced: r.Namespaced,
-					}, true
+					}, true, nil
 				}
 			}
 		}
-		return resolvedResource{}, false
+		return resolvedResource{}, false, failed
 	}
-	return resolvedResource{}, false
+	return resolvedResource{}, false, nil
 }
 
 // resolveGVR is resolveResource for callers that only need the GVR.
