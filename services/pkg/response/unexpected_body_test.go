@@ -47,3 +47,24 @@ func TestAnswerKeepsDoubledBackslashes(t *testing.T) {
 		t.Errorf("%q reads %q", text, got)
 	}
 }
+
+// A body that is no Status is quoted again around a JSON body: its addresses read as any other.
+func TestPublicReadsAddressesInATwiceQuotedBody(t *testing.T) {
+	was := ForeignBody
+	t.Cleanup(func() { ForeignBody = was })
+	ForeignBody = func(err error) bool { return apierrors.HasStatusCause(err, metav1.CauseTypeUnexpectedServerResponse) }
+	for name, body := range map[string]string{
+		"a line end":                 "dial failed:\n10.1.2.3:6443 refused",
+		"a JSON line end":            `{"error":"dial failed:\n10.1.2.3:6443 refused"}`,
+		"a JSON line end and a name": `{"error":"upstream:\ninternal.example.corp:6443 refused"}`,
+		"a JSON tab":                 `{"error":"dial failed:\t10.1.2.3:6443 refused"}`,
+		"a JSON line end and a URL":  `{"error":"upstream:\nhttps://10.1.2.3:6443/x refused"}`,
+	} {
+		for _, code := range []int{http.StatusBadGateway, http.StatusForbidden} {
+			got := Public(apierrors.NewGenericServerResponse(code, "get", schema.GroupResource{Resource: "pods"}, "", body, 0, true))
+			if strings.Contains(got, "10.1.2.3") || strings.Contains(got, "example.corp") {
+				t.Errorf("%s (%d) reads %q", name, code, got)
+			}
+		}
+	}
+}

@@ -117,6 +117,8 @@ func spaceQuotedBreaks(s string) string {
 	})
 }
 
+var anyQuotedBreak = regexp.MustCompile(`\\+[rnt]`)
+
 // address is an address inside a text a store wrote: a URL, an [IPv6]:port, an IPv6 address, an IPv4 address (with a port
 // or a prefix length), a host.name:port, a cluster DNS name.
 var address = regexp.MustCompile(`[a-z][a-z0-9+.-]*://[^\s"'<>\\)]+` +
@@ -174,7 +176,9 @@ func answerText(text string) string {
 	shown := failedCall.ReplaceAllStringFunc(spaceQuotedBreaks(text), func(call string) string { return outcome(call, false) })
 	var out strings.Builder
 	at := 0
-	for _, m := range address.FindAllStringIndex(shown, -1) {
+	// A break quoted twice (a JSON body inside a quoted message) glues its letter to the address: looked for without it.
+	seen := anyQuotedBreak.ReplaceAllStringFunc(shown, func(m string) string { return strings.Repeat(" ", len(m)) })
+	for _, m := range address.FindAllStringIndex(seen, -1) {
 		found := shown[m[0]:m[1]]
 		switch {
 		case strings.Contains(found, "://") && !internalHost.MatchString(found):
