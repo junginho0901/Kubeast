@@ -184,6 +184,9 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	if labelNote != "" {
 		result["namespace_label_note"] = labelNote
 	}
+	if said := wordCount(ctx, headers, namespace, logql, start, end, logStoreKindIsVictoriaLogs(reply.Backend)); said != "" {
+		result["counted_by"] = said
+	}
 	if truncated {
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)

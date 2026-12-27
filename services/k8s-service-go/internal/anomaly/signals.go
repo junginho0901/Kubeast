@@ -231,9 +231,9 @@ func FromLogCounts(now, before map[string]float64, earlier Earlier) CheckResult 
 			prev = &v
 		}
 		f := Finding{Check: CheckErrorLogCounts, Target: target, Verdict: VerdictNormal,
-			Summary: fmt.Sprintf("%g lines matching %s in the window, %s", v, ErrorLinePattern, earlierText(prev, "%g in the window before"))}
+			Summary: fmt.Sprintf("%g lines holding %s (the words, whatever the level) in the window, %s", v, ErrorLinePattern, earlierText(prev, "%g in the window before"))}
 		if earlier == EarlierUnknown {
-			f.Summary = fmt.Sprintf("%g lines matching %s in the window, 0 in the window before (whether the log store holds earlier lines was not checked)", v, ErrorLinePattern)
+			f.Summary = fmt.Sprintf("%g lines holding %s (the words, whatever the level) in the window, 0 in the window before (whether the log store holds earlier lines was not checked)", v, ErrorLinePattern)
 		}
 		if countAnomalous(prev, v) {
 			f.Verdict = VerdictAnomalous

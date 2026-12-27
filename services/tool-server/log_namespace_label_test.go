@@ -70,3 +70,68 @@ func TestALogQueryWithAnotherNamespaceNameIsRunWithTheStoresOwn(t *testing.T) {
 		t.Errorf("%d reads: %s", len(*seen), out)
 	}
 }
+
+func TestFiltersByErrorWords(t *testing.T) {
+	for query, want := range map[string]bool{
+		`{app="x"} |= "error"`:                true,
+		`{app="x"} |~ "(?i)timeout|failed"`:   true,
+		"{app=\"x\"} |~ `(?i)panic`":          true,
+		`count_over_time({app="errors"}[5m])`: false,
+		`{app="x"} != "error"`:                false,
+		`{app="x"} |= "timeout"`:              false,
+		`{app="x"} |= "error" | level="warn"`: false,
+		`{app="x"} | detected_level=~"error"`: false,
+	} {
+		if got := filtersByErrorWords(query, false); got != want {
+			t.Errorf("loki %s: %v", query, got)
+		}
+	}
+	for query, want := range map[string]bool{
+		`{app="x"} error`:                true,
+		`_msg:~"(?i)exception"`:          true,
+		`i(failed) | stats count() n`:    true,
+		`{app="error-page"} timeout`:     false,
+		`app:=error-page timeout`:        false,
+		`timeout -error`:                 false,
+		`timeout NOT "fatal"`:            false,
+		`level:=error error`:             false,
+		`timeout | stats count() errors`: false,
+	} {
+		if got := filtersByErrorWords(query, true); got != want {
+			t.Errorf("victorialogs %s: %v", query, got)
+		}
+	}
+}
+
+func TestACountByWordsSaysSoAndGivesTheLevelFilter(t *testing.T) {
+	for _, c := range []struct {
+		name, levels string
+		says         []string
+	}{
+		{"a level field", `{"lines":10,"name":"severity_text","filters":{"error":"| severity_text=~\"E\""}}`, []string{"not the log level", `| severity_text=~"E"`}},
+		{"no level field", `{"lines":10,"name":"","text_filters":{"error":"|~ \"T\""}}`, []string{"not the log level", `|~ "T"`}},
+		{"not read", `{"lines":0,"failed":"log store: timed out"}`, []string{"not the log level", "level|lvl|severity|loglevel", "was not read"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			seen := fakeK8sService(t, func(r *http.Request) (int, string) {
+				if r.URL.Query().Get("levels") == "only" {
+					return 200, `{"values":[],"levels":` + c.levels + `}`
+				}
+				return 200, `{"resultType":"matrix","series":[{"metric":{},"points":[[1,"2"]]}],"effectiveQuery":"q"}`
+			})
+			out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `sum(count_over_time({app="depot"} |= "error" [5m]))`}, bearer())
+			if err != nil {
+				t.Fatal(err)
+			}
+			said, _ := decode(t, out)["counted_by"].(string)
+			for _, words := range c.says {
+				if !strings.Contains(said, words) {
+					t.Errorf("does not say %q: %s", words, said)
+				}
+			}
+			if len(*seen) != 2 {
+				t.Errorf("%d reads", len(*seen))
+			}
+		})
+	}
+}

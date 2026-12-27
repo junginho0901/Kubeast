@@ -185,3 +185,65 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 func textFilterList(f map[string]string) string {
 	return "errors " + f["error"] + " ; warnings " + f["warning"]
 }
+
+// errorWordFilter is a LogQL line filter that keeps lines holding a word for a failure.
+var errorWordFilter = regexp.MustCompile("(?i)\\|[=~]\\s*(?:\"(?:[^\"\\\\]|\\\\.)*?(?:error|exception|fatal|panic|fail)|`[^`]*?(?:error|exception|fatal|panic|fail))")
+
+var (
+	logsQLSelector = regexp.MustCompile(`\{(?:"(?:[^"\\]|\\.)*"|[^{}"])*\}`)
+	// logsQLLeftOut is a term that takes lines out; logsQLOtherField a filter on a named field other than the line.
+	logsQLLeftOut    = regexp.MustCompile(`(?i)(?:\bNOT\s+|[-!])(?:i\()?~?(?:"(?:[^"\\]|\\.)*"|\w+)\)?`)
+	logsQLOtherField = regexp.MustCompile(`(?:^|[\s(])([\w.]+):[=~<>!]*(?:i\()?(?:"(?:[^"\\]|\\.)*"|[^\s()|]+)\)?`)
+	logsQLErrorWord  = regexp.MustCompile(`(?i)(?:^|[\s(:~="])(?:i\()?"?[^\s"]*(?:error|exception|fatal|panic|fail)`)
+)
+
+// filtersByErrorWords is whether query picks lines by a word for a failure and not by their level.
+func filtersByErrorWords(query string, victoriaLogs bool) bool {
+	if levelInQuery.MatchString(query) || strings.Contains(query, levelInText) {
+		return false
+	}
+	if !victoriaLogs {
+		return errorWordFilter.MatchString(query)
+	}
+	terms, _, _ := strings.Cut(logsQLSelector.ReplaceAllString(query, " "), "| stats")
+	terms = logsQLOtherField.ReplaceAllStringFunc(logsQLLeftOut.ReplaceAllString(terms, " "), func(term string) string {
+		if logsQLOtherField.FindStringSubmatch(term)[1] == "_msg" {
+			return term
+		}
+		return " "
+	})
+	return logsQLErrorWord.MatchString(terms)
+}
+
+// textLevelForm is k8s-service's kind of line filter for a level a line writes, for when the lines' level was not read.
+const textLevelForm = `"(?i:\\b(?:level|lvl|severity|loglevel)[\"']?\\s*[=:]\\s*[\"']?(?:error|err|fatal|critical|panic)\\b|\\[(?:error|err|fatal|critical|panic)\\b)"`
+
+// wordCount says, of a query that picks error lines by their words, that it did, and how to pick them by level: one
+// read of the lines its selector picks, as emptyLevelCheck makes. "" = the query does not.
+func wordCount(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time, victoriaLogs bool) string {
+	if !filtersByErrorWords(logql, victoriaLogs) {
+		return ""
+	}
+	said := "Words in the line, not the log level: a line saying \"no error\" counts and an error-level line without the word does not. Say so with the number; keep it if the person asked for the words."
+	q := url.Values{"levels": {"only"}, "q": {logql}, "start": {start.UTC().Format(time.RFC3339)}, "end": {end.UTC().Format(time.RFC3339)}}
+	var reply struct {
+		Levels *lokiLevels `json:"levels"`
+	}
+	readCtx, cancel := context.WithTimeout(ctx, emptyLevelTimeout)
+	defer cancel()
+	_, done, err := lokiGet(readCtx, headers, namespace, "/logsearch/labels", q, "", &reply)
+	lv := reply.Levels
+	switch {
+	case done || err != nil || lv == nil || lv.Failed != "":
+		filter := "|~ " + textLevelForm
+		if victoriaLogs {
+			filter = "_msg:~" + textLevelForm
+		}
+		return said + " The lines' level field was not read; for the level a line writes, filter with " + filter + " instead of the words."
+	case lv.Lines > 0 && lv.Name != "" && lv.Filters["error"] != "":
+		return said + " For errors by level use " + lv.Filters["error"] + " instead of the words."
+	case lv.Lines > 0 && lv.TextFilters["error"] != "":
+		return said + " None of the newest lines has a level field; for the level a line writes, use " + lv.TextFilters["error"] + " instead of the words."
+	}
+	return said
+}

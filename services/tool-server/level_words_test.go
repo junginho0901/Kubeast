@@ -100,8 +100,9 @@ func TestLokiQueryEmptyOnALevelSaysWhatTheLinesHave(t *testing.T) {
 			t.Errorf("%s: %q (%s)", c.name, got, last)
 		}
 	}
-	// no filter on a level field, or an older k8s-service: nothing said, and no read for the first
-	for q, want := range map[string]int{`{app="a"} |= "timeout"`: 0, `{app="level"} |= "error"`: 0, `{app="a"} | level="error"`: 1, `severity:~"x" app:="a"`: 1, `{a="b"} | detected_level=~"e"`: 1} {
+	// no filter on a level field, or an older k8s-service: nothing said of the 0, and no read for the first (a filter
+	// by an error word is read for its level, as the count by words is)
+	for q, want := range map[string]int{`{app="a"} |= "timeout"`: 0, `{app="level"} |= "error"`: 1, `{app="a"} | level="error"`: 1, `severity:~"x" app:="a"`: 1, `{a="b"} | detected_level=~"e"`: 1} {
 		seen := fakeK8sService(t, func(*http.Request) (int, string) { return 200, `{"resultType":"streams","lines":[],"values":[]}` })
 		out, _ := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": q}, bearer())
 		asked := 0
