@@ -39,3 +39,11 @@ func TestAnswerReadsAddressesAfterQuotedBreaks(t *testing.T) {
 		}
 	}
 }
+
+// A doubled backslash before n, r or t is the text's own and stays.
+func TestAnswerKeepsDoubledBackslashes(t *testing.T) {
+	const text = `parse error at C:\\new\\temp`
+	if got := Answer(text); got != text {
+		t.Errorf("%q reads %q", text, got)
+	}
+}

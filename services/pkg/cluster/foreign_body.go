@@ -1,4 +1,4 @@
-package k8s
+package cluster
 
 import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"

@@ -100,8 +100,18 @@ func PublicWith(err error, attrs ...any) string {
 // it, so the others do not carry its modules.
 var ForeignBody = func(error) bool { return false }
 
-// quotedBreaks are the line ends and tabs of a quoted body: a letter before an address hides where it starts.
-var quotedBreaks = strings.NewReplacer(`\r`, " ", `\n`, " ", `\t`, " ")
+// quotedBreak is a doubled backslash, or a line end or tab as a quoted body writes it.
+var quotedBreak = regexp.MustCompile(`\\\\|\\[rnt]`)
+
+// spaceQuotedBreaks puts a space where a quoted body broke a line: a letter before an address hides where it starts.
+func spaceQuotedBreaks(s string) string {
+	return quotedBreak.ReplaceAllStringFunc(s, func(m string) string {
+		if m == `\\` {
+			return m
+		}
+		return " "
+	})
+}
 
 // address is an address inside a text a store wrote: a URL, an [IPv6]:port, an IPv6 address, an IPv4 address (with a port
 // or a prefix length), a host.name:port, a cluster DNS name.
@@ -157,7 +167,7 @@ func Answer(text string) string {
 func Hidden(text string) string { return answerText(text) }
 
 func answerText(text string) string {
-	shown := failedCall.ReplaceAllStringFunc(quotedBreaks.Replace(text), func(call string) string { return outcome(call, false) })
+	shown := failedCall.ReplaceAllStringFunc(spaceQuotedBreaks(text), func(call string) string { return outcome(call, false) })
 	var out strings.Builder
 	at := 0
 	for _, m := range address.FindAllStringIndex(shown, -1) {

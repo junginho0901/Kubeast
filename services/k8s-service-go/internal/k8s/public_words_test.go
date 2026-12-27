@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
@@ -58,4 +59,34 @@ func TestNotReadWordsAreTheCallersWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("cluster policy reports", set.clusterError)
+}
+
+// The issue row of a limited grant's Ingress lists that were refused says it in the caller's words.
+func TestTheIngressNotReadRowIsInTheCallersWords(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/namespaces/a/ingresses") {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte("denied at 10.1.2.3"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"metadata":{},"items":[]}`))
+	}))
+	t.Cleanup(srv.Close)
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{clientset: kubernetes.NewForConfigOrDie(&rest.Config{Host: srv.URL, QPS: -1})})
+	issues, err := s.CollectIssues(scopedCaller([]string{"a", "b"}), IssuesOptions{Now: time.Now(), Window: time.Hour, Wider: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, is := range issues {
+		if is.Kind == "Collector" && is.Name == "ingresses" {
+			got = is.Message
+		}
+	}
+	if got == "" || strings.Contains(got, "10.1.2.3") {
+		t.Errorf("%q %v", got, issues)
+	}
 }
