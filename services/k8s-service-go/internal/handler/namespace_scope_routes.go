@@ -120,6 +120,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/prometheus/labels":                     scopeSelfChecked,
 	"GET /api/v1/prometheus/rules":                      scopeSelfChecked,
 	"GET /api/v1/alerting/rules":                        scopeWholeCluster,
+	"GET /api/v1/alerting/receivers":                    scopeWholeCluster,
 	"POST /api/v1/alerting/rules/check":                 scopeAlertRule,
 	"POST /api/v1/alerting/rules/export":                scopeAlertRule,
 	"GET /api/v1/prometheus/targets":                    scopeSelfChecked,

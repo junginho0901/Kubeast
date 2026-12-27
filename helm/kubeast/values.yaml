@@ -189,6 +189,10 @@ auth:
     # on Prometheuses) bound to the Write group, for editing alert rules (alerting.mode b). Not bound to namespace-limited
     # grants. scripts/render-target-rbac.sh renders it for registered clusters. Stage: alpha.
     alertEditor: false
+    # true: the ClusterRole kubeast:alert-receiver-editor (get, list, create, update, delete on AlertmanagerConfigs; list
+    # on Alertmanagers), for editing receivers (alerting.mode b). Bound to no group: a custom role names it in
+    # customRoles[].clusterRoles. It holds no Secret rights. Stage: alpha.
+    alertReceiverEditor: false
     # Goes before a person's email in the user name a cluster sees, e.g. "kubeast:user:".
     # Then a binding a cluster made of that address for its own sign-in (OIDC, IAM) is
     # not opened by a Kubeast account of the same address. Groups do not change. Empty
