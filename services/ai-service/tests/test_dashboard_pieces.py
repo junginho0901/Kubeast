@@ -3,7 +3,7 @@ the ones the log store's read gave, and a store whose level is not known gets no
 import copy
 import json
 
-from app.services.ai import dashboard_builder, dashboard_material, dashboard_pieces, module_ai_tools
+from app.services.ai import dashboard_builder, dashboard_fill, dashboard_material, dashboard_pieces, module_ai_tools
 from app.services.ai import dashboard_plan as plans
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_builder import AUTH, DOC, _person, gateway, reads  # noqa: F401
@@ -113,3 +113,26 @@ async def test_a_change_of_a_held_document_reads_the_log_labels_once(modules_on,
                                         authorization=AUTH, cluster="c1", now=1_800_000_000)
     assert made.answer is None, made.answer
     assert [r.url.params["levels"] for r in reads(gateway, dashboard_builder.LOG_LABELS_PATH)] == ["true"]
+
+
+def test_the_panels_below_a_panel_not_put_move_up_and_a_gap_left_by_hand_stays():
+    def cell(pid, x, y, w=24, h=8):
+        return {"panel": pid, "x": x, "y": y, "w": w, "h": h}
+
+    d = board({"levels": piece("logs/levels"), "errors": piece("logs/errors"), "note": {"kind": "text"}, "far": {"kind": "text"}})
+    # two lines left empty by hand above "far"
+    d["spec"]["layout"] = {"items": [cell("levels", 0, 0), cell("errors", 0, 8), cell("note", 0, 16), cell("far", 0, 26)],
+                           "rows": [{"items": [cell("levels", 0, 0, 12), cell("errors", 12, 0, 12), cell("note", 0, 8)]}]}
+    out = dashboard_pieces.expand(d, sources(NO_LEVEL))[0]
+    assert [(i["panel"], i["y"]) for i in out["spec"]["layout"]["items"]] == [("errors", 0), ("note", 8), ("far", 18)]
+    # a panel still beside it holds the line
+    assert [(i["panel"], i["y"]) for i in out["spec"]["layout"]["rows"][0]["items"]] == [("errors", 0), ("note", 8)]
+
+
+def test_a_template_panel_not_put_leaves_no_empty_lines():
+    templates = [{"id": "t", "dashboard": {"spec": {"panels": {"a": {"kind": "stat", "queries": [{"refId": "A", "expr": "up_missing"}]}}}}}]
+    d = board({"a": {"from": "t/a"}, "note": {"kind": "text"}})
+    d["spec"]["layout"] = {"items": [{"panel": "a", "x": 0, "y": 0, "w": 24, "h": 8}, {"panel": "note", "x": 0, "y": 8, "w": 24, "h": 8}]}
+    out, _taken, not_put, _problems = dashboard_fill.expand(d, templates, names=set())
+    assert [r["panel"] for r in not_put] == ["a"]
+    assert out["spec"]["layout"]["items"] == [{"panel": "note", "x": 0, "y": 0, "w": 24, "h": 8}]

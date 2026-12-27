@@ -194,6 +194,32 @@ def _latency_panel(sources: Sources, bound: Sequence[Tuple[str, str, bool]]) -> 
     return panel
 
 
+def drop_cells(layout: Any, gone: set) -> None:
+    """Takes the cells of the panels `gone` out of the layout and its rows. A line that only those cells stood on closes
+    up; a line that was empty before stays."""
+    if not gone or not isinstance(layout, dict):
+        return
+
+    def lines(cells: list) -> set:
+        found: set = set()
+        for item in cells:
+            y, h = (item.get("y", 0), item.get("h", 0)) if isinstance(item, dict) else (0, 0)
+            # the cells are not checked yet: a size past any board's counts for nothing
+            if isinstance(y, int) and isinstance(h, int) and 0 <= y <= 10_000 and 0 < h <= 1_000:
+                found.update(range(y, y + h))
+        return found
+
+    for holder in [layout, *[r for r in layout.get("rows") or [] if isinstance(r, dict)]]:
+        items = holder.get("items")
+        if not isinstance(items, list):
+            continue
+        out = [i for i in items if isinstance(i, dict) and i.get("panel") in gone]
+        kept = [i for i in items if not (isinstance(i, dict) and i.get("panel") in gone)]
+        closed = lines(out) - lines(kept)
+        holder["items"] = [{**i, "y": i["y"] - sum(line < i["y"] for line in closed)}
+                           if isinstance(i, dict) and isinstance(i.get("y"), int) else i for i in kept]
+
+
 def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = None) -> Tuple[Any, List[str], List[Dict[str, Any]], List[str], List[str]]:
     """Each panel that names a piece made that panel. Answers (the document, the panels whose errors are found by the
     lines' words, the panels not put [{panel, title, why}], the problems that stop the write, the panels taken). A panel
@@ -277,10 +303,5 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
         taken.append(pid)
         if by_words:
             words.append(pid)
-    gone = {r["panel"] for r in not_put if r["panel"] not in panels}
-    layout = plans.spec_of(out).get("layout")
-    if gone and isinstance(layout, dict):
-        for holder in [layout, *[r for r in layout.get("rows") or [] if isinstance(r, dict)]]:
-            if isinstance(holder.get("items"), list):
-                holder["items"] = [i for i in holder["items"] if not (isinstance(i, dict) and i.get("panel") in gone)]
+    drop_cells(plans.spec_of(out).get("layout"), {r["panel"] for r in not_put if r["panel"] not in panels})
     return out, words, not_put, problems, taken
