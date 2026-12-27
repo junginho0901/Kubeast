@@ -212,6 +212,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The AI no longer counts a Deployment's pod as a pod of a DaemonSet of the same name.
 - The AI dashboard check reads a VictoriaLogs zero as a true zero when the query also has a `_time:` filter beside its level filter.
 - Cluster Hygiene finds kube-proxy in ipvs mode on k3s, from each Node's `k3s.io/node-args` annotation.
+- Resource Graph no longer freezes when one TLS Secret is named by many Ingresses: the layout is given the first 10 lines to each Secret, and all are drawn.
 
 ### Security
 
