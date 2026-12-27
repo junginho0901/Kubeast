@@ -594,6 +594,8 @@ export interface RequestResult {
   trace?: TraceAnswer
   // what the metrics store said about the read (Prometheus' warnings), shown on the panel header
   warnings?: string[]
+  // what the store remarked about the query (Prometheus' infos), apart from the warnings
+  infos?: string[]
   // what the read cost (the heavy query mark)
   cost?: ReadCost
   // how long the read took, from the send to the answer, in ms (measured around the request, not by the store)
@@ -705,11 +707,13 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   let unknown = false
   // what the store said about the read
   const said: string[] = []
+  const remarked: string[] = []
   if (r.instant) {
     const read = await dashboardQueries.runMeasured(() => queryApi.instant(r.cluster, r.expr, r.end, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
     answer = read.value
     ms = read.ms
     said.push(...(answer.warnings ?? []))
+    remarked.push(...(answer.infos ?? []))
   } else {
     const read = await readRangeIncrementally({ cluster: r.cluster, source: r.source, expr: r.expr, step: r.step, start: r.start, end: r.end, namespaces: r.namespaces }, async (from) => {
       const one = await dashboardQueries.runMeasured(() => queryApi.range(r.cluster, r.expr, from, r.end, r.step, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
@@ -722,6 +726,7 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
     answer = read.answer
     // a read through what is held also says what the store said about the held part still in range (incremental.ts)
     said.push(...(answer.warnings ?? []))
+    remarked.push(...(answer.infos ?? []))
     extra = { askedPoints: read.askedPoints, wholePoints: read.wholePoints, samples: unknown ? null : samples }
   }
   if (!answer.available) return { frames: [], moreSeries: 0, unavailable: true }
@@ -731,6 +736,8 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   if (results.length === 0 && outOfScope.length > 0) out.outOfScope = outOfScope
   const warnings = warningsOf(said)
   if (warnings.length > 0) out.warnings = warnings
+  const infos = warningsOf(remarked)
+  if (infos.length > 0) out.infos = infos
   return costOf(ms, out, extra)
 }
 
