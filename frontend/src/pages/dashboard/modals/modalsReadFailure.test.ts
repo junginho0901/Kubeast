@@ -112,6 +112,14 @@ describe('Storage window: the list that could not be read is no zero', () => {
   })
 })
 
+describe('a table with no usage data', () => {
+  it('does not say the cluster has no Prometheus: its store may only lack this namespace', () => {
+    const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [] }
+    const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
+    expect(html).toContain('No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)')
+  })
+})
+
 describe('a metrics store that did not answer', () => {
   const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_failed: true, store_failed_reason: 'too many samples' }
 
