@@ -2,6 +2,48 @@
 
 # 0.9.x에서 0.9.2로 업그레이드
 
+## 요약
+
+**모든 설치**
+
+1. 업그레이드합니다([업그레이드](#업그레이드)). 데이터베이스 마이그레이션 00062~00068은 저절로 돕니다(스키마 61에서 68).
+2. Kubeast를 설치한 클러스터 말고 등록한 클러스터가 있으면 대상 클러스터 RBAC를 각각 다시 적용합니다([이유](#서비스-지식과-slo-리소스-alpha)).
+3. 업그레이드 동안 열어 둔 화면은 새로고침합니다.
+
+**해당할 때만**
+
+| 이런 경우 | 할 일 |
+|---|---|
+| 0.9.0에서 올립니다 | [0.9.1에서 달라진 동작](upgrade-0.9.1.md#2-달라지는-동작)을 읽고 [확인할 네 가지](upgrade-0.9.1.md#3-올린-뒤-할-것)를 합니다 |
+| 5분 넘게 도는 Helm hook이 있습니다 | `features.helmReleases.hookTimeout`을 늘립니다([Helm hook](#helm-hook의-시간-제한)) |
+| Write를 복사한 사용자 정의 역할이 있습니다 | `resource.alertrule.write`를 넣습니다([역할](#write를-복사한-역할)) |
+| 저장소·모델 주소 변경, kubeconfig 교체, Helm 값 저장, 상태 코드 판독을 하는 스크립트가 있습니다 | [주소](#저장소나-모델의-주소를-바꾸면-인증-정보를-다시-넣습니다), [kubeconfig](#kubeconfig-교체가-먼저-물을-수-있습니다), [Helm 값](#helm-hook의-시간-제한), [502](#클러스터의-자격-증명-거절은-502입니다), [그 밖의 응답](#그-밖에-달라지는-응답과-동작) |
+| MCP 클라이언트를 씁니다 | [AI와 MCP](#ai와-mcp) |
+| 네임스페이스로 제한한 권한을 줍니다 | [AI와 MCP](#ai와-mcp) |
+| 수집기에서 감사 행 수를 셉니다 | Helm 쓰기 하나가 두 행입니다([감사 행](#helm-쓰기는-감사-행-둘을-남깁니다)) |
+| `resource.configmap.edit`도 `resource.secret.reveal`도 없이 ConfigMap을 읽는 사람이 있습니다 | [ConfigMap 값](#configmap-값의-일부를-가립니다) |
+| `resource.objects.read`만 있고 `resource.*.read`가 없는 사용자 정의 역할이 있습니다 | [커스텀 리소스 API](#커스텀-리소스-api) |
+| 차트 스키마가 주소나 다른 파일을 가리키는 릴리스가 있습니다 | [차트 스키마](#자기-밖을-가리키는-차트-스키마) |
+| 인증이나 테넌트가 있는 저장소가 리다이렉트 뒤에 있습니다 | [저장소 리다이렉트](#인증이나-테넌트가-있는-저장소의-리다이렉트) |
+| 여러 클러스터가 함께 쓰는 메트릭 저장소가 있습니다 | 클러스터 라벨이 없는 규칙에 라벨을 답니다([파일로 만드는 대시보드](#파일로-만드는-대시보드)의 마지막 문단) |
+| 15초보다 드물게 수집하는 메트릭 저장소가 있습니다 | **Scrape interval**을 정합니다(Admin → Clusters, 또는 `features.prometheus.scrapeInterval`) |
+
+**할 일 없음**
+
+- 없어지거나 이름이 바뀐 차트 값은 없습니다.
+- 새 기능은 켜기 전까지 꺼져 있습니다. `serviceKnowledge.enabled`, `ai.serviceKnowledge`, `modules.dashboards.provisioning`은 꺼짐이고 `alerting.mode`는 `a` 그대로입니다.
+
+## 업그레이드
+
+```bash
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
+  -n kubeast --reset-then-reuse-values
+```
+
+Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰는 포트>`로 올립니다. `docker compose up -d`를 직접 실행한다면 뒤에 `docker compose restart gateway`를 실행하세요.
+
+0.8.5 이하라면 먼저 0.9.0으로 올리세요([0.8.5에서 0.9.0으로 업그레이드](upgrade-0.9.0.md)).
+
 ## 서비스 지식과 SLO 리소스 (alpha)
 
 - `serviceKnowledge.enabled`는 기본 꺼짐입니다. 켜면 `GET /api/v1/cluster/service-context`가 워크로드의 주석(없으면 라벨) `service.kubeast.io/owner` · `/tier` · `/lifecycle` · `/runbook` · `/slo`에 적힌 소유자, 등급, 수명 단계, 런북, SLO를 답합니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 워크로드와 파드의 창에 "Service context"로 보이고, 적은 것이 없으면 이 절은 보이지 않습니다. 다만 SLO 리소스를 못 읽었으면 적은 것이 없어도 그 말은 보입니다.
@@ -58,6 +100,29 @@
 `/api/v1/custom-resources/{group}/{version}/{plural}`(목록, 상세, 지우기)은 클러스터의 discovery에 나오는, Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다룹니다. 그 밖의 종류는 여기서 404이고 자기 경로를 씁니다.
 
 - **`resource.objects.read`만 있고 `resource.*.read`가 없는 사용자 정의 역할은 여기서도 PolicyReport와 ClusterPolicyReport를 읽지 못합니다.** Policy Reports 화면과 같습니다. 읽게 하려면 `resource.*.read`를 줍니다.
+
+## Write를 복사한 역할
+
+내장 Write 역할에는 새 권한 `resource.alertrule.write`가 있습니다. Write를 복사한 사용자 정의 역할에는 들어가지 않습니다. 넣기 전까지 그 역할을 가진 사람은 Write를 줄 수 없습니다. 요청은 `cannot grant permissions you do not hold`로 거절됩니다.
+
+## AI와 MCP
+
+- **쓰기 도구의 정의에 없는 인자는 이제 거절합니다**(`takes no argument …`). AI Chat에서는 승인 카드 전에, MCP 클라이언트에는 tool-server에서 거절하며 아무것도 실행하지 않습니다. 인자를 더 보내는 클라이언트는 보내지 않도록 고쳐야 합니다.
+- **권한이 네임스페이스로 제한돼 있으면 AI와 MCP 도구는 그 네임스페이스와 그 Namespace 객체만 답합니다.** 네임스페이스가 없는 다른 객체는 `cannot be seen in this scope`로 답합니다.
+- tool-server의 `TOOL_SERVER_KUBECTL_PROXY=false`이면 kubectl 도구는 네임스페이스로 제한된 사용자를 거절합니다.
+- API 키로 쓰는 MCP: auth-service가 키를 확인할 수 없으면 `401`이 아니라 `Retry-After`가 붙은 `503`을 답합니다.
+
+## Helm 쓰기는 감사 행 둘을 남깁니다
+
+롤백, 값 변경, 삭제, 테스트는 실행 전에 한 행(`after.phase: started`, 결과 `unknown`)을 쓰고 끝난 뒤 결과 행을 씁니다. 쓰기 하나를 한 행으로 세는 수집기나 보고서는 둘로 셉니다.
+
+## 그 밖에 달라지는 응답과 동작
+
+- 클러스터에 없는 로그·트레이스 저장소 이름으로 읽으면 `404`입니다. 클러스터의 저장소 목록을 못 읽는 동안에는 `503`입니다. 설치 전체의 저장소가 대신 답하지 않습니다.
+- 로그·트레이스·프로파일·메트릭 저장소의 큰 답은, k8s-service가 10초 안에 담을 메모리를 못 구하면 읽기를 좁히라는 `503`이 됩니다(`kubeast_store_read_refusals_total`이 셉니다).
+- 조회와 커스텀 리소스 경로는 Kubernetes가 받을 수 없는 이름에 `400`을 답합니다.
+- 공유·팀 대시보드나 공유 라이브러리 패널을 저장할 때, 저장하는 사람이 읽을 수 없는 클러스터나 저장소를 새로 적으면 필드를 말하는 `400`입니다.
+- Cluster Hygiene: 못 읽은 목록에서 센 수는 0 대신 `N+`나 "Not read"로 보입니다. 0.9.2 전에 저장한 서명 기록에는 그 표시가 없어 0 그대로입니다.
 
 ## 0.9.x로 되돌리기
 

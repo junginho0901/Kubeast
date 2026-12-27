@@ -2,6 +2,48 @@
 
 # Upgrading from 0.9.x to 0.9.2
 
+## In short
+
+**Every install**
+
+1. Upgrade ([Upgrade](#upgrade)). Database migrations 00062 to 00068 run by themselves (schema 61 to 68).
+2. If you registered clusters other than the one Kubeast is installed in, apply the target cluster RBAC to each of them again ([why](#service-knowledge-and-slo-resources-alpha)).
+3. Reload screens left open over the upgrade.
+
+**Only if it applies to you**
+
+| If you | Then |
+|---|---|
+| come from 0.9.0 | read [what 0.9.1 changed](upgrade-0.9.1.md#2-what-behaves-differently) and do [its four checks](upgrade-0.9.1.md#3-after-you-upgrade) |
+| have a Helm hook that runs for more than 5 minutes | raise `features.helmReleases.hookTimeout` ([Helm hooks](#helm-hooks-have-a-time-limit)) |
+| have a custom role copied from Write | add `resource.alertrule.write` to it ([Roles](#roles-copied-from-write)) |
+| have scripts that change a store or model address, replace a kubeconfig, save Helm values or read the status code | [addresses](#a-new-store-or-model-address-asks-for-the-credentials-again), [kubeconfig](#replacing-a-kubeconfig-can-ask-first), [Helm values](#helm-hooks-have-a-time-limit), [502](#a-clusters-refusal-of-the-credential-is-a-502), [other answers](#other-answers-and-behaviour-that-change) |
+| use MCP clients | [AI and MCP](#ai-and-mcp) |
+| give people access limited to namespaces | [AI and MCP](#ai-and-mcp) |
+| count audit rows in a collector | a Helm write is now two rows ([Audit rows](#helm-writes-leave-two-audit-rows)) |
+| have people who read ConfigMaps without `resource.configmap.edit` or `resource.secret.reveal` | [ConfigMap values](#configmap-values-are-partly-hidden) |
+| have a custom role with `resource.objects.read` and no `resource.*.read` | [Custom resource API](#custom-resource-api) |
+| have a release whose chart schema refers to an address or another file | [Chart schema](#a-chart-schema-that-refers-outside-itself) |
+| have a store with authentication or a tenant behind a redirect | [Store redirects](#store-redirects-with-authentication-or-a-tenant) |
+| have a metrics store that several clusters share | add the cluster label to rules without it ([Dashboards from files](#dashboards-from-files), last paragraph) |
+| have a metrics store scraped less often than every 15 seconds | set **Scrape interval** (Admin → Clusters, or `features.prometheus.scrapeInterval`) |
+
+**Nothing to do**
+
+- No chart value is removed or renamed.
+- The new features are off until you turn them on: `serviceKnowledge.enabled`, `ai.serviceKnowledge` and `modules.dashboards.provisioning` are off, and `alerting.mode` stays `a`.
+
+## Upgrade
+
+```bash
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
+  -n kubeast --reset-then-reuse-values
+```
+
+With Docker Compose, upgrade with `./install-docker.sh --port <your port>` from the `v0.9.2` checkout. If you run `docker compose up -d` yourself, run `docker compose restart gateway` after it.
+
+From 0.8.5 or earlier, upgrade to 0.9.0 first ([Upgrading from 0.8.5 to 0.9.0](upgrade-0.9.0.md)).
+
 ## Service knowledge and SLO resources (alpha)
 
 - `serviceKnowledge.enabled` is off by default. Turned on, `GET /api/v1/cluster/service-context` answers the owner, tier, lifecycle, runbook and SLO a workload declares in the annotations (else labels) `service.kubeast.io/owner`, `/tier`, `/lifecycle`, `/runbook` and `/slo`; `serviceKnowledge.keys` renames them. A workload's and a pod's window then show them under "Service context", and show no such section where nothing is declared, unless the SLO resources could not be read: then it says so.
@@ -58,6 +100,29 @@ A metrics, log, trace, profile or alert store that has authentication or a tenan
 `/api/v1/custom-resources/{group}/{version}/{plural}` (list, describe, delete) serves the resources of groups that are not Kubernetes' own, as the cluster's discovery lists them. Other kinds answer 404 there and keep their own routes.
 
 - **A custom role with `resource.objects.read` and no `resource.*.read` does not read PolicyReports or ClusterPolicyReports here either**, as on the Policy Reports screen. Give it `resource.*.read` to let it.
+
+## Roles copied from Write
+
+The built-in Write role has the new permission `resource.alertrule.write`. A custom role copied from Write does not get it. Until you add it, a holder of that role cannot grant Write: the request is refused with `cannot grant permissions you do not hold`.
+
+## AI and MCP
+
+- **An argument that a write tool does not define is now refused** (`takes no argument …`), in AI Chat before the approval card and in tool-server for MCP clients. Nothing is run. A client that sends extra arguments has to stop sending them.
+- **With access limited to namespaces, the AI and MCP tools answer of those namespaces** and their Namespace objects. Other objects that have no namespace are answered as `cannot be seen in this scope`.
+- With tool-server's `TOOL_SERVER_KUBECTL_PROXY=false`, the kubectl tools refuse a caller whose access is limited to namespaces.
+- MCP with an API key: when auth-service cannot check the key, the answer is `503` with `Retry-After`, not `401`.
+
+## Helm writes leave two audit rows
+
+A rollback, values change, uninstall or test now writes a row before it runs (`after.phase: started`, result `unknown`) and a row with the outcome after it. A collector or report that counts one row for each write counts two.
+
+## Other answers and behaviour that change
+
+- A read that names a log or trace store the cluster does not have is a `404`, or a `503` while the cluster's stores cannot be read. The install's store no longer answers it.
+- A large answer of a log, trace, profile or metrics store can be a `503` that says to narrow the read, when k8s-service finds no memory for it within 10 seconds (`kubeast_store_read_refusals_total` counts them).
+- Reads and custom resource routes answer `400` to a name Kubernetes cannot have.
+- Saving a shared or team dashboard, or a shared library panel, that newly names a cluster or a store the person saving may not read is a `400` that names the field.
+- Cluster Hygiene: a count from lists that could not be read shows `N+` or "Not read" instead of 0. Sign-offs saved before 0.9.2 carry no such mark and keep their 0.
 
 ## Rolling back to 0.9.x
 
