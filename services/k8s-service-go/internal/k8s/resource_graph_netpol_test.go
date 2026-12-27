@@ -79,7 +79,8 @@ func TestResourceGraphSaysAPodUsesTheHostNetwork(t *testing.T) {
 	}
 	p := groupTestPod("cni", "DaemonSet", "cni", "node-a")
 	p.Spec.HostNetwork = true
-	if !toRGPod(&p).hostNetwork {
-		t.Error("the pod's spec.hostNetwork was not read")
+	alone, _ := buildResourceGraph(&rgResources{pods: []rgPod{toRGPod(&p)}}, []string{"shop"}, ResourceGraphOptions{GroupPods: true})
+	if !alone["Pod/shop/cni"].HostNetwork {
+		t.Errorf("a pod on its own does not say it: %+v", alone)
 	}
 }
