@@ -540,6 +540,25 @@ func Scope(namespace, strategy string, alertmanagers []unstructured.Unstructured
 	return StrategyUnknown
 }
 
+// objectScope is Scope of one object: an Alertmanager that takes it as its global configuration adds it no namespace matcher.
+func objectScope(namespace, name, strategy string, alertmanagers []unstructured.Unstructured) string {
+	scope := Scope(namespace, strategy, alertmanagers)
+	global := 0
+	for i := range alertmanagers {
+		got, _, _ := unstructured.NestedString(alertmanagers[i].Object, "spec", "alertmanagerConfiguration", "name")
+		if alertmanagers[i].GetNamespace() == namespace && got == name {
+			global++
+		}
+	}
+	switch {
+	case global == 0:
+		return scope
+	case global == len(alertmanagers) || scope == ScopeAll:
+		return ScopeAll
+	}
+	return StrategyUnknown
+}
+
 // ReceiverLabels is the labels a new object needs where one Alertmanager selects by labels alone.
 func ReceiverLabels(alertmanagers []unstructured.Unstructured) map[string]string {
 	out := map[string]string{}
@@ -595,7 +614,7 @@ func ReceiverList(objects, alertmanagers []unstructured.Unstructured, track gito
 		obj := &objects[i]
 		src, tracked := origin(obj, amcKind, track)
 		row := ReceiverRow{Namespace: obj.GetNamespace(), Name: obj.GetName(), Source: src,
-			Scope: Scope(obj.GetNamespace(), strategy, alertmanagers), Receivers: []ListedReceiver{}}
+			Scope: objectScope(obj.GetNamespace(), obj.GetName(), strategy, alertmanagers), Receivers: []ListedReceiver{}}
 		var in ReceiverInput
 		if obj.GetLabels()[ManagedByLabel] == ManagedByKubeast {
 			in, row.Unsupported = ReadReceivers(obj, track.InstanceLabel)

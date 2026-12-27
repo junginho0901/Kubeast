@@ -73,6 +73,8 @@ export default function TemplatesTab() {
   }
 
   const stateFor = (tpl: Template) => stateOf(tpl, have, used, names.data?.truncated === true)
+  // without the dashboards no card can say it is in use, so the tab says that they were not read
+  const mineUnread = !mine.data && mine.error ? mine.error : null
   // a list the store cut says nothing of a name that is not in it
   const notSeen = (tpl: Template) => (have && names.data?.truncated !== true && stateFor(tpl) !== 'none' ? missingOptional(tpl, have) : [])
   const listed = (values: string[]) => `${values.slice(0, MISSING_SHOWN).join(', ')}${values.length > MISSING_SHOWN ? ` ${t('dashboards.templates.moreMissing', { count: values.length - MISSING_SHOWN })}` : ''}`
@@ -83,9 +85,9 @@ export default function TemplatesTab() {
     : noPrometheus && list.isSuccess
     ? { source: 'TemplatesTab', part: true, summary: 'dashboard templates: this install has no Prometheus to draw them from', data: { tab: 'templates', state: 'no_prometheus' } }
     : list.isSuccess
-    ? { source: 'TemplatesTab', part: true, summary: `dashboard templates: ${cards.length}${cluster ? ` for cluster ${cluster}` : ''}`, data: { tab: 'templates', cluster: cluster || undefined, templates: cards } }
+    ? { source: 'TemplatesTab', part: true, summary: `dashboard templates: ${cards.length}${cluster ? ` for cluster ${cluster}` : ''}`, data: { tab: 'templates', cluster: cluster || undefined, templates: cards, ...(mineUnread ? { dashboards_unread: true } : {}) } }
     : null
-  useAIContext(told, [list.error, noPrometheus, list.isSuccess, cluster, JSON.stringify(cards)])
+  useAIContext(told, [list.error, noPrometheus, list.isSuccess, cluster, JSON.stringify(cards), !!mineUnread])
 
   if (list.isLoading) return <LoadingSection label={t('dashboards.templates.loading')} testId="templates-loading" />
   if (list.error) return <ResultSection tone="critical" title={t('dashboards.templates.failed', { reason: errorText(list.error) })} action={<ActionButton size="small" onClick={() => void list.refetch()}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>} data-testid="templates-failed" />
@@ -95,6 +97,7 @@ export default function TemplatesTab() {
   return (
     <div className="page-scrolls flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-testid="templates-tab">
       <p className="text-sm text-fg-neutral-muted">{cluster ? t('dashboards.templates.intro', { cluster }) : t('dashboards.templates.noCluster')}</p>
+      {!!mineUnread && <p className="text-xs text-fg-neutral-muted" data-testid="templates-mine-unread">{t('dashboards.templates.mineUnread', { reason: errorText(mineUnread) })}</p>}
       <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {shownTemplates(list.data?.items ?? [], stateFor).map((tpl) => {
           const state = stateFor(tpl)

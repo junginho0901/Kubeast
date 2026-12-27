@@ -20,6 +20,9 @@ const PICK_ROOM = 160
 
 const clip = (s: string, max: number): string => (s.length <= max ? s : max > 1 ? `${s.slice(0, max - 1)}…` : '')
 
+// a step that is not whole seconds is written to the millisecond: to the second its two ends would read the same
+const stepTime = (ms: number, zone: string, stepMs = 0): string => (stepMs % 1000 ? `${formatTime(ms, zone)}.${String(ms % 1000).padStart(3, '0')}` : formatTime(ms, zone))
+
 // A flame chart of an answer the screen already holds: one drawing per lane over the same range, the outermost call on top. A bar is
 // as wide as its time, with no least width, so that a mostly idle lane looks idle; a wide one has its name written, and every one
 // says its name, start and length when focused or pointed at. `of` is the choices the answer was read with.
@@ -50,13 +53,13 @@ function FlameChartView({ answer, of, onStep, focusAt }: { answer: FlameChartAns
   const focused = useRef(false)
   const pickedText = useRef<HTMLDivElement>(null)
   // the day is in the lines above a button, so it names the clock alone
-  const clock = (ms: number) => formatTime(ms, zone).split(' ').at(-1)
+  const clock = (ms: number) => stepTime(ms, zone, answer.stepMs).split(' ').at(-1)
   const [picked, setPicked] = useState<{ at: number; label: string; step?: { fromMs: number; toMs: number } } | null>(null)
   const stepSeconds = (answer.stepMs ?? 0) / 1000
   // each step's start written once, not once a bar
   const stepTimes = useMemo(() => new Map(Array.from({ length: answer.stepMs ? Math.ceil((answer.until - answer.from) / answer.stepMs) : 0 }, (_, k) => {
     const at = answer.from + k * (answer.stepMs as number)
-    return [at, formatTime(at, zone)]
+    return [at, stepTime(at, zone, answer.stepMs)]
   })), [answer, zone])
   // one path for all the boxes of a lane, a hair apart
   const boxes = useMemo(() => [...stepTimes.keys()].map((at) => {

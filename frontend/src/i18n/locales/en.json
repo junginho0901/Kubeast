@@ -2800,7 +2800,8 @@
       "source": {
         "prometheus": "Prometheus · last {{hours}}h · memory peak with each workload's earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)",
         "metricsServer": "metrics-server · one instant sample",
-        "none": "No usage data (no Prometheus or metrics-server in this cluster)",
+        "none": "No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)",
+        "noneStoreRefused": "No usage data (the metrics store is not read here, and metrics-server gave none)",
         "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"
       },
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
@@ -7216,5 +7217,9 @@
         "owner_grant": "The owner lost the permission"
       }
     }
+  },
+  "storeWarnings": {
+    "mixed": "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': set it in Admin → Clusters.",
+    "service": "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
   }
 }

@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next'
 import { useClusterFeatures, type PrometheusReadState } from '@/hooks/usePrometheusQuery'
+import { storeWarningText } from '@/utils/storeWarningText'
 import { failureText } from '@/utils/failureText'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
@@ -95,13 +97,14 @@ export function PrometheusSection({
 }) {
   const features = useClusterFeatures()
   const dl = useDetailLabel()
+  const { t } = useTranslation()
   const namespaceLimited = !!features.data?.prometheus?.namespaceLimited
   const notAnswering = !namespaceLimited && !available && failure ? failureText(failure) : null
   const partly = !namespaceLimited && available && read?.partialFailure ? failureText(read.partialFailure) : null
   const notes = available && read ? [
     partly ? dl('Part of this could not be read from Prometheus: {{reason}}', { reason: partly }) : '',
     read.empty ? dl('Prometheus has no series for this object. It may not be running, its metrics may not be collected, or the collector may name the labels otherwise.') : '',
-    ...read.warnings.slice(0, 2),
+    ...read.warnings.slice(0, 2).map((w) => storeWarningText(t, w)),
     read.more > 0 ? dl('{{n}} more series are not shown.', { n: read.more }) : '',
   ].filter(Boolean) : []
   useMetricsNotReadForChat(notAnswering

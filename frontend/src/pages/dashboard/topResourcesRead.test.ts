@@ -47,6 +47,18 @@ describe('the Dashboard top pods and nodes read', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it('asks a cluster that refuses the credentials again after a minute, not every 5 s', async () => {
+    const { read, stop, client } = watch(() => {
+      throw Object.assign(new Error('502'), { response: { status: 502, data: { code: 'cluster_credentials_refused' } } })
+    })
+    await vi.advanceTimersByTimeAsync(METRICS_NOT_SERVED_MS - 1000)
+    expect(read).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(read).toHaveBeenCalledTimes(2)
+    stop()
+    client.clear()
+  })
+
   it('asks a refused read once: no read every 5 s after both parts were refused', async () => {
     const { read, observer, stop, client } = watch(() => bothRefused)
     await vi.advanceTimersByTimeAsync(30_000)

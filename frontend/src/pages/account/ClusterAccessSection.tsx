@@ -46,7 +46,7 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
   const tr = (key: string, fallback: string, opts?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...opts })
   const queryClient = useQueryClient()
 
-  const { data: config } = useQuery({ queryKey: ['access-requests', 'config'], queryFn: api.getAccessRequestsConfig, staleTime: 60_000 })
+  const { data: config, error: configError, refetch: readConfigAgain } = useQuery({ queryKey: ['access-requests', 'config'], queryFn: api.getAccessRequestsConfig, staleTime: 60_000 })
   const enabled = !!config?.enabled
   const { data: clusters = [], error: clustersError, isLoading: clustersLoading, refetch: readClustersAgain } = useQuery({
     queryKey: ['clusters-accessible'],
@@ -144,6 +144,15 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['access-requests', 'mine'] }),
   })
 
+  // whether access requests are on was not read: said, with no guess that they are off
+  if (!config && configError) {
+    return (
+      <Card data-testid="account-cluster-access">
+        <SectionHead title={tr('accessRequests.mine.title', 'Cluster access')} />
+        <ReadFailed error={configError} onRetry={() => void readConfigAgain()} data-testid="cluster-access-config-failed" />
+      </Card>
+    )
+  }
   if (!enabled) return null
 
   const pendingFor = (clusterId: string) => mine.find((r) => r.cluster_id === clusterId && r.status === 'pending')

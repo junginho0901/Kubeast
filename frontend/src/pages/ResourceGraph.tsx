@@ -25,6 +25,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { storeWarningText } from '@/utils/storeWarningText'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import {
   ALL_EDGE_TYPES,
@@ -895,7 +896,7 @@ function TrafficStatus({ error, result, selfLoops }: { error?: string; result?: 
     if (result.truncated) lines.push({ key: 'truncated', text: t('resourceGraph.traffic.truncated', 'Only the latest flows the Relay returned: older traffic is not drawn.'), warn: true })
     if (result.lines_truncated) lines.push({ key: 'lines', text: t('resourceGraph.traffic.linesTruncated', 'Only the busiest 300 lines are drawn.'), warn: true })
     if ((result.unplaced_drops ?? 0) > 0) lines.push({ key: 'unplaced', text: t('resourceGraph.traffic.unplacedDrops', { defaultValue: '{{n}} drops in the cluster (last {{w}}) name no pod at either end, so they are in no line.', n: result.unplaced_drops, count: result.unplaced_drops, w: result.range }), warn: true })
-    for (const w of result.warnings ?? []) lines.push({ key: w, text: w, warn: true })
+    for (const w of result.warnings ?? []) lines.push({ key: w, text: storeWarningText(t, w), warn: true })
     for (const n of result.notes ?? []) lines.push({ key: n, text: t(`resourceGraph.traffic.note.${n}`, noteText[n] ?? n), warn: n !== 'counted_at_both_ends' })
     if ((result.lost_events ?? 0) > 0) lines.push({ key: 'lost', text: t('netflows.lost', { defaultValue: 'Hubble reported {{n}} lost events: some flows may be missing.', n: result.lost_events, count: result.lost_events }), warn: true })
     if (result.redacted) lines.push({ key: 'redacted', text: t('resourceGraph.traffic.redacted', 'Peers outside your namespaces show their namespace only.') })

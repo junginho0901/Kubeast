@@ -110,6 +110,7 @@ function render(d: Drawer, setUp: (qc: QueryClient) => void) {
     watchOpen: podWatches.some((w) => w.enabled),
     // the table's read of the server's page, as its query runs it
     readPage: () => pageReads.at(-1)?.queryFn(),
+    pageRetry: (error: unknown) => pageReads.at(-1)?.retry(0, error),
     // how often the server's page is read again (false: not)
     pageEvery: (data: PodPage | undefined, error: unknown = null) => {
       const every = pageReads.at(-1)?.refetchInterval
@@ -189,7 +190,15 @@ describe('the NetworkPolicy drawer opened by a link, before its object is read',
   })
 })
 
+const credentialsRefused = Object.assign(new Error('HTTP 502'), { response: { status: 502, data: { code: 'cluster_credentials_refused' } } })
+
 describe.each(drawers)('the $kind drawer\'s table of the pods that use it', (d) => {
+  it('does not ask a page again at once of a cluster that refuses the credentials', () => {
+    const r = render(d, () => {})
+    expect(r.pageRetry({ response: { status: 500 } })).toBe(true)
+    expect(r.pageRetry(credentialsRefused)).toBe(false)
+  })
+
   beforeEach(() => {
     seen.queries = []
     seen.watches = []

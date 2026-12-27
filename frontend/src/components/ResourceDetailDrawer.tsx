@@ -95,6 +95,7 @@ import PolicyViolations from './resource-detail/PolicyViolations'
 import { violationsAfterInfo, violationsApiVersion } from './resource-detail/violationsView'
 import { failureText } from '@/utils/failureText'
 import { SnackbarContext } from '@/components/ui/snackbarContext'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 
 const SYSTEM_REASON_EN: Record<SystemReason, string> = {
   immortalNamespace: 'Kubernetes keeps this namespace.',
@@ -252,7 +253,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
     staleTime: 30_000,
     refetchInterval: (query) => objectReadInterval(followsForChat, query.state.error, objectWatchAnswers),
     // 403 and 404 are answers: the notice comes now, not a second later after asking again
-    retry: (failures, error) => failures < 1 && ![403, 404].includes((error as { response?: { status?: number } }).response?.status ?? 0),
+    retry: (failures, error) => failures < 1 && !isClusterCredentialsRefused(error) && ![403, 404].includes((error as { response?: { status?: number } }).response?.status ?? 0),
   })
 
   // The body follows the read above, which goes on for the floating chat: no request of its own, none while nothing changes.

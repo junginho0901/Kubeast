@@ -234,7 +234,9 @@ export function OptimizationModal({
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')
         : tbl.store_failed
           ? tr('dashboard.optimization.source.noneStoreFailed', 'No usage data (the metrics store could not be read, and metrics-server gave none)')
-          : tr('dashboard.optimization.source.none', 'No usage data (no Prometheus or metrics-server in this cluster)')
+          : tbl.store_refused
+          ? tr('dashboard.optimization.source.noneStoreRefused', 'No usage data (the metrics store is not read here, and metrics-server gave none)')
+          : tr('dashboard.optimization.source.none', 'No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)')
 
   const renderRow = (row: OptimizationRow) => (
     <tr key={rowKey(row)} data-testid="optimization-row" className="border-t border-stroke-neutral-subtle/60">

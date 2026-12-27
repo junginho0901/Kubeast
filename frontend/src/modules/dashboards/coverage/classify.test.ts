@@ -55,6 +55,20 @@ describe('whether a query looks at a workload', () => {
     expect(looksAt('x{container="web", pod=~"api-.*"}', web)).toBeNull()
   })
 
+  it('reads a query without the job of an exporter, and past another job or container only where a label names the workload', () => {
+    expect(looksAt('sum by (pod) (x{job="kubelet", container!=""})', web)).toBe('grouped')
+    expect(looksAt('kube_deployment_status_replicas{job="kube-state-metrics", deployment="web"}', web)).toBe('named')
+    expect(looksAt('x{job="kubelet", pod=~"$pod"}', web)).toBe('variable')
+    expect(looksAt('x{container="app", pod=~"web-.*"}', web)).toBe('named')
+    // of something else: neither a cover nor a maybe
+    expect(looksAt('sum(x{job="kube-state-metrics"})', web)).toBeNull()
+    expect(looksAt('sum(rate(http_requests_total{job="checkout", pod=~"$pod"}[5m]))', web)).toBeNull()
+    expect(looksAt('sum(rate(http_requests_total{job="checkout", container="web"}[5m]))', web)).toBeNull()
+    expect(looksAt('sum by (pod) (x{container="nginx"})', web)).toBeNull()
+    expect(looksAt('rate(node_cpu_seconds_total{job="node-exporter"}[5m])', web)).toBeNull()
+    expect(looksAt('x{job="kubelet", deployment="api"}', web)).toBeNull()
+  })
+
   it('takes a variable as every workload, and a match-all regex as none in particular', () => {
     expect(looksAt('x{deployment="$deployment"}', web)).toBe('variable')
     expect(looksAt('x{deployment=~"${workload}"}', web)).toBe('variable')

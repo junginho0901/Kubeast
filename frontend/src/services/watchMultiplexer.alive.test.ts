@@ -262,9 +262,9 @@ describe('the watch socket waits for the frames of a server that sends ALIVE', (
     // the watch stays: subscribe gives its unsubscribe, not an error
     expect(typeof (await asked)).toBe('function')
 
-    // the stalled socket carried nothing, so the next asks for the watch as it is
+    // nothing followed the list while the stalled socket was not open, so the next says it missed that
     const next = await nextSocket(stalled)
-    expect(next.sent.map((s) => JSON.parse(s))).toEqual([pods])
+    expect(next.sent.map((s) => JSON.parse(s))).toEqual([{ ...pods, resync: true }])
     next.frame(data)
     vi.advanceTimersByTime(10 * QUIET_MS)
     expect(next.closedWith).toBeNull()
