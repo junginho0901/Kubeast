@@ -2,6 +2,7 @@ package redact
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -9,7 +10,7 @@ import (
 
 // Credentials as prose, markdown, tables and command lines write them: a decorated or Korean name (**password**: x,
 // | password | x |, 비밀번호: x), a value on the line below its name, a flag followed by a space, a program's own
-// password flag and an Authorization header. The same rules as ai-service's redact_written.py; both run
+// password flag, an Authorization header and cookies. The same rules as ai-service's redact_written.py; both run
 // tests/fixtures/redact_written_cases.json.
 //
 // Prose reads the same way, so a value here is one word of printable ASCII that ends where its line or cell does, and a
@@ -30,7 +31,7 @@ var (
 		re  *regexp.Regexp
 		key string
 	}{
-		{regexp.MustCompile(`(?:비밀번호|패스워드|암호)$`), "password"},
+		{regexp.MustCompile(`(?:비밀번호|패스워드)$`), "password"},
 		{regexp.MustCompile(`(?:토큰)$`), "token"},
 		{regexp.MustCompile(`(?:API ?키|api ?키)$`), "api_key"},
 		{regexp.MustCompile(`(?:액세스 ?키|접근 ?키)$`), "access_key"},
@@ -38,7 +39,7 @@ var (
 		{regexp.MustCompile(`(?:시크릿)$`), "secret"},
 	}
 	englishEnds = []string{"password", "passwords", "passwd", "pwd", "secret", "token", "key", "keys", "credential", "credentials"}
-	koreanEnds  = []string{"비밀번호", "패스워드", "암호", "토큰", "키", "시크릿"}
+	koreanEnds  = []string{"비밀번호", "패스워드", "토큰", "키", "시크릿"}
 
 	labelPrefix = regexp.MustCompile("^[*_`~]{0,3}[ \\t]{0,8}")
 	labelValue  = regexp.MustCompile("^(?:(`)([^`\\n]{1,256})`|(\"|')([^\"'\\n]{1,256})[\"']|[*_]{0,3}((?:[!#-&(-;=?-\\[\\]-_a-{}~]|\\\\[^nrt\"\\\\ \\t\\r\\n'`<>|]){1,256}))")
@@ -51,6 +52,7 @@ var (
 var states = map[string]bool{
 	"string": true, "str": true, "int": true, "integer": true, "bool": true, "boolean": true, "object": true, "number": true,
 	"file": true, "optional": true, "secret": true, "password": true, "token": true, "see": true, "n/a": true, "tbd": true,
+	"ok": true,
 }
 
 func isASCII(s string) bool {
@@ -73,20 +75,66 @@ func hasAnyPrefix(s string, prefixes ...string) bool {
 
 func isWrittenValue(key, value string) bool {
 	v := strings.Trim(value, "*_`~\"'.,;:!()")
-	if v == "" || hasAnyPrefix(v, "<", "http://", "https://", "/", "./", "~/") || !isASCII(v) {
+	if v == "" || strings.HasPrefix(value, "(") || hasAnyPrefix(v, "<", "[", "http://", "https://", "/", "./", "~/") || !isASCII(v) ||
+		strings.Contains(value, "${") || strings.Contains(value, "$(") || strings.Contains(value, "{{") {
 		return false
 	}
 	l := strings.ToLower(v)
 	return !states[l] && !inlineNotAValue[l] && !inlineValueStays(key, v)
 }
 
-// endsThere reports whether a bare value ends its line, cell or sentence. Korean written right against a short one makes
-// it a word: 8자.
+// endsThere reports whether a value ends its line, cell or sentence. Korean written right against a short one, or against
+// letters, makes it a word: 8자, ConfigMap에.
 func endsThere(rest, value string) bool {
-	if r, _ := utf8.DecodeRuneInString(rest); len(value) < 6 && r > 0x7f && unicode.IsLetter(r) {
+	if r, _ := utf8.DecodeRuneInString(rest); r > 0x7f && unicode.IsLetter(r) && (len(value) < 6 || onlyLetters(value)) {
 		return false
 	}
 	return labelEnd.MatchString(rest)
+}
+
+func onlyLetters(s string) bool {
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			return false
+		}
+	}
+	return s != ""
+}
+
+var (
+	wordsOnly    = regexp.MustCompile(`^(?:(?:[A-Z]?[a-z]+)+|[A-Z]+)$`)
+	variableName = regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:[_\-][A-Z0-9]+)+$`)
+	countShaped  = regexp.MustCompile(`^[0-9][0-9,.]*[KMkm]?$`)
+	fileName     = regexp.MustCompile(`^[a-z0-9_.\-]+\.(?:crt|cert|key|pem|json|yaml|yml|conf|txt|env)$`)
+	// A Kubernetes object's name: lower-case parts, one of them a word no hexadecimal id spells (spellsNoHex).
+	objectName = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$`)
+	wordPart   = regexp.MustCompile(`^[a-z]*[g-z][a-z]*$`)
+)
+
+func spellsNoHex(v string) bool {
+	for _, part := range strings.Split(v, "-") {
+		if wordPart.MatchString(part) {
+			return true
+		}
+	}
+	return false
+}
+
+// namesOrStates reports what stands where a value would and is none: a dash, a variable's name, and under any name but a
+// password's a word of letters (unauthorized, JWT, username), a count, or a file's or an object's name.
+func namesOrStates(key, value string) bool {
+	v := strings.Trim(value, "*_`~\"'.,;:!()")
+	if v == "-" || variableName.MatchString(v) {
+		return true
+	}
+	k := strings.ToLower(key)
+	if endsWithAny(k, []string{"password", "passwords", "passwd", "pwd"}) {
+		return false
+	}
+	if strings.Contains(k, "token") && countShaped.MatchString(v) {
+		return true
+	}
+	return wordsOnly.MatchString(v) || fileName.MatchString(v) || (objectName.MatchString(v) && spellsNoHex(v))
 }
 
 // trimmedValue is a bare value without the sentence punctuation and decoration behind it.
@@ -118,6 +166,16 @@ func lastBytes(s string, n int) string {
 	i := len(s) - n
 	for i < len(s) && !utf8.RuneStart(s[i]) {
 		i++
+	}
+	return s[i:]
+}
+
+// lastRunes is the last n characters of s.
+func lastRunes(s string, n int) string {
+	i := len(s)
+	for ; n > 0 && i > 0; n-- {
+		_, size := utf8.DecodeLastRuneInString(s[:i])
+		i -= size
 	}
 	return s[i:]
 }
@@ -168,7 +226,7 @@ func maskLabels(s string, st *Stats) string {
 		prefix := labelPrefix.FindString(s[i+sep:])
 		at := i + sep + len(prefix)
 		decorated := strings.TrimRight(prefix, " \t") != "" || (at < len(s) && strings.IndexByte("`*_", s[at]) >= 0)
-		key, korean := labelName(lastBytes(s[max(0, i-nameWindow*3):i], nameWindow), decorated)
+		key, korean := labelName(lastRunes(s[:i], nameWindow), decorated)
 		if key == "" || (s[i] == '=' && !korean) { // = after an English name is the inline rule's
 			continue
 		}
@@ -188,7 +246,17 @@ func maskLabels(s string, st *Stats) string {
 			start, value, bare = at+m[10], trimmedValue(s[at+m[10]:at+m[11]]), true
 		}
 		end = start + len(value)
-		if !isWrittenValue(key, value) || (bare && !endsThere(s[at+m[1]:], value)) {
+		after := at + m[1]
+		if bare {
+			// a backslash that writes no new line or quote is part of the value
+			if after < len(s) && s[after] == '\\' && (after+1 == len(s) || !strings.ContainsRune(`nrt"\`, rune(s[after+1]))) {
+				after++
+				value = trimmedValue(s[start:after])
+				end = start + len(value)
+			}
+		}
+		if !isWrittenValue(key, value) || (!bare && strings.ContainsAny(value, " \t")) || !endsThere(s[after:], value) ||
+			namesOrStates(key, value) {
 			continue
 		}
 		out.WriteString(s[written:start])
@@ -222,23 +290,26 @@ func cellName(cell string) string {
 	return ""
 }
 
-var tableDivider = regexp.MustCompile(`^[ \t]*\|?[ \t:]*-{3}[ \t:|\-]*\r?$`)
+// A markdown table's line under its head, or a border as a database's client draws it.
+var tableDivider = regexp.MustCompile(`^[ \t]*[|+]?[ \t:]*-{3}[ \t:|+\-]*\r?$`)
 
 // maskTables masks a cell next to a credential's name, and the cells under a column it heads.
 func maskTables(s string, st *Stats) string {
 	lines := strings.Split(s, "\n")
 	columns := map[int]string{}
+	headed := false
 	for i, line := range lines {
-		if !strings.HasPrefix(strings.TrimLeft(line, " \t"), "|") {
-			clear(columns)
-			continue
-		}
 		if tableDivider.MatchString(line) {
 			continue
 		}
-		cells := strings.Split(line, "|")
-		if i+1 < len(lines) && tableDivider.MatchString(lines[i+1]) {
+		if !strings.HasPrefix(strings.TrimLeft(line, " \t"), "|") {
 			clear(columns)
+			headed = false
+			continue
+		}
+		cells := strings.Split(line, "|")
+		if !headed && i+1 < len(lines) && tableDivider.MatchString(lines[i+1]) {
+			headed = true
 			for j, c := range cells {
 				if key := cellName(c); key != "" {
 					columns[j] = key
@@ -256,7 +327,7 @@ func maskTables(s string, st *Stats) string {
 				continue
 			}
 			value := strings.Trim(cells[j], " \t\r*`~\"'")
-			if value == "" || strings.ContainsAny(value, " \t") || cellName(value) != "" || !isWrittenValue(key, value) {
+			if value == "" || strings.ContainsAny(value, " \t") || cellName(value) != "" || !isWrittenValue(key, value) || namesOrStates(key, value) {
 				continue
 			}
 			cells[j] = strings.Replace(cells[j], value, "<REDACTED:"+key+">", 1)
@@ -288,7 +359,7 @@ func maskNextLine(s string, st *Stats) string {
 		}
 		m := valueAlone.FindStringSubmatch(lines[i])
 		if m == nil || len(m[1]) <= len(head[1]) || strings.IndexByte("-#*&!|>[{<", m[2][0]) >= 0 ||
-			strings.HasSuffix(m[2], ":") || !isWrittenValue(head[2], m[2]) {
+			strings.HasSuffix(m[2], ":") || !isWrittenValue(head[2], m[2]) || namesOrStates(head[2], m[2]) {
 			continue
 		}
 		lines[i] = m[1] + "<REDACTED:" + head[2] + ">" + m[3]
@@ -328,20 +399,26 @@ const flagBlank = `(?:[ \t=]|\\\r?\n)`
 var (
 	// longer names first: the leftmost alternative is taken
 	programName = regexp.MustCompile(`curl|mysqldump|mysqladmin|mysql|mariadb-dump|mariadb|sshpass|redis-cli|docker login|podman login|helm registry login`)
-	// group 1 through the flag; 2 quote, 3 user, 4 password; or 5 user, 6 password
-	userFlag = regexp.MustCompile(`([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16})` +
-		`(?:(\\?["'])([^ \t\r\n:"'=\\$\-][^ \t\r\n:"'\\]{0,127}:)([^"'\\\n]{1,256})|([^ \t\r\n:"'=\\$\-][^ \t\r\n:"'\\]{0,127}:)([^ \t\r\n"'\\]+))`)
-	// group 1 through the flag; 2 quote, 3 quoted password; or 4 bare
+	// group 1 through the colon after the user: 2 the quote; 3 the password
+	userFlagQuoted = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}(\\?["'])[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)([^"'\\\n]{1,256})`
+	userFlagBare   = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)([^ \t\r\n"'\\` + "`" + `]+)`
+	userFlag       = regexp.MustCompile(userFlagQuoted + `|` + userFlagBare)
+	// group 1 through the flag; 2 quote, 3 quoted password; or 4 through the flag, 5 bare
 	placedFlags = map[string]*regexp.Regexp{
-		"mysql":     placedFlag(`[ \t]-p`),
-		"sshpass":   placedFlag(`[ \t]-p[ \t]{0,8}`),
+		"mysql": placedFlag(`[ \t]-p`),
+		// sshpass reads its own flags only before the command it runs
+		"sshpass":   placedFlag(`^(?:[ \t]+-(?:[evVh]|[fdP][ \t]*[^ \t\r\n]+))*[ \t]+-p[ \t]{0,8}`),
 		"redis-cli": placedFlag(`[ \t]-a[ \t]{1,8}`),
 		"login":     placedFlag(`[ \t]-p[ \t=]{1,8}`),
 	}
+	// mysql's glued -p is a container's port in `docker run --name mysql -p3306:3306`.
+	portsShaped = regexp.MustCompile(`^[0-9.]*:?[0-9]{1,5}:[0-9]{1,5}(?:/(?:tcp|udp))?$`)
+	// Where one command of a line ends and the next begins, outside quotes: group 1.
+	commandSeparators = regexp.MustCompile(`"[^"]*"|'[^']*'|([ \t](?:&&|\|\|?)|;)`)
 )
 
 func placedFlag(flag string) *regexp.Regexp {
-	return regexp.MustCompile(`(` + flag + `)(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"';|&\\$\-][^ \t\r\n"';|&\\]*))`)
+	return regexp.MustCompile(`(` + flag + `)(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"';|&\\$\-` + "`" + `][^ \t\r\n"';|&\\` + "`" + `]*))`)
 }
 
 func programFamily(name string) string {
@@ -356,6 +433,18 @@ func programFamily(name string) string {
 
 func isProgramByte(c byte) bool {
 	return c == '_' || c == '.' || c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// programsIn is where each program named in s stands as a word.
+func programsIn(s string) [][]int {
+	var found [][]int
+	for _, m := range programName.FindAllStringIndex(s, -1) {
+		if (m[0] > 0 && isProgramByte(s[m[0]-1])) || (m[1] < len(s) && isProgramByte(s[m[1]])) {
+			continue
+		}
+		found = append(found, m)
+	}
+	return found
 }
 
 // commandEnd is where the command line that holds s[at] ends, its continued lines included.
@@ -373,23 +462,37 @@ func commandEnd(s string, at int) int {
 	}
 }
 
-// maskPlaced masks a password group of one program's flag on a command line. first is the index of the group that holds
-// the text before the password, password the groups that may hold it.
-func maskPlaced(re *regexp.Regexp, line string, password [2]int, st *Stats) string {
+// password reports whether what a program's flag holds is a password, not the text that closes around the flag or a
+// variable.
+func password(value string) bool {
+	switch strings.ToLower(value) {
+	case "", "password", "passwd", "pass", "pwd", "secret", "token": // an example writes the word itself: curl -u user:password
+		return false
+	}
+	return !hasAnyPrefix(value, "<", "$", "{", "*", "%", " ", ",", ";", ":", ")", "]", "}", "`", ".", "//")
+}
+
+// maskFlagValues masks the password group of one program's flag. A match holds it in one of two groups: quoted is the
+// one behind an opening quote, bare the other.
+func maskFlagValues(re *regexp.Regexp, line, family string, quoted, bare int, st *Stats) string {
 	var out strings.Builder
 	written := 0
 	for _, m := range re.FindAllStringSubmatchIndex(line, -1) {
-		g := password[0]
+		g := quoted
 		if m[2*g] < 0 {
-			g = password[1]
+			g = bare
 		}
 		start, end := m[2*g], m[2*g+1]
-		if hasAnyPrefix(line[start:end], "<REDACTED", "$", "{", "*", "%") {
+		value := line[start:end]
+		if g == bare {
+			value = strings.TrimRight(value, ",;)")
+		}
+		if !password(value) || (family == "mysql" && portsShaped.MatchString(value)) {
 			continue
 		}
 		out.WriteString(line[written:start])
 		out.WriteString("<REDACTED:password>")
-		written = end
+		written = start + len(value)
 		st.add("key_name", 1)
 	}
 	if written == 0 {
@@ -399,43 +502,59 @@ func maskPlaced(re *regexp.Regexp, line string, password [2]int, st *Stats) stri
 	return out.String()
 }
 
-// maskPrograms masks the password where a program's own flag puts it, on the line that names the program.
+// maskCommand masks one command: each program's flags, from where the program is named on.
+func maskCommand(command string, st *Stats) string {
+	first := map[string]int{}
+	for _, m := range programsIn(command) {
+		family := programFamily(command[m[0]:m[1]])
+		if _, ok := first[family]; !ok {
+			first[family] = m[1]
+		}
+	}
+	families := make([]string, 0, len(first))
+	for family := range first {
+		families = append(families, family)
+	}
+	// the last one first, so that an earlier place stays where it was
+	slices.SortFunc(families, func(a, b string) int { return first[b] - first[a] })
+	for _, family := range families {
+		at := first[family]
+		rest := command[at:]
+		if family == "curl" {
+			rest = maskFlagValues(userFlag, rest, family, 3, 5, st)
+		} else {
+			rest = maskFlagValues(placedFlags[family], rest, family, 3, 4, st)
+		}
+		command = command[:at] + rest
+	}
+	return command
+}
+
+// maskPrograms masks the password where a program's own flag puts it, on the command that names the program.
 func maskPrograms(s string, st *Stats) string {
-	type command struct {
-		start, end int
-		families   map[string]bool
-	}
-	var lines []command
-	end := -1
-	for _, m := range programName.FindAllStringIndex(s, -1) {
-		if (m[0] > 0 && isProgramByte(s[m[0]-1])) || (m[1] < len(s) && isProgramByte(s[m[1]])) {
-			continue
-		}
-		family := programFamily(s[m[0]:m[1]])
-		if m[0] < end {
-			lines[len(lines)-1].families[family] = true
-			continue
-		}
-		end = commandEnd(s, m[1])
-		lines = append(lines, command{m[1], end, map[string]bool{family: true}})
-	}
 	var out strings.Builder
-	written := 0
-	for _, c := range lines {
-		line := s[c.start:c.end]
-		masked := line
-		if c.families["curl"] {
-			masked = maskPlaced(userFlag, masked, [2]int{4, 6}, st)
+	written, end := 0, -1
+	for _, m := range programsIn(s) {
+		if m[0] < end {
+			continue
 		}
-		for _, family := range []string{"login", "mysql", "redis-cli", "sshpass"} {
-			if c.families[family] {
-				masked = maskPlaced(placedFlags[family], masked, [2]int{3, 4}, st)
+		start := max(strings.LastIndexByte(s[:m[0]], '\n')+1, end, 0)
+		end = commandEnd(s, m[1])
+		line := s[start:end]
+		var masked strings.Builder
+		at := 0
+		for _, sep := range commandSeparators.FindAllStringSubmatchIndex(line, -1) {
+			if sep[2] >= 0 {
+				masked.WriteString(maskCommand(line[at:sep[0]], st))
+				masked.WriteString(line[sep[2]:sep[3]])
+				at = sep[1]
 			}
 		}
-		if masked != line {
-			out.WriteString(s[written:c.start])
-			out.WriteString(masked)
-			written = c.end
+		masked.WriteString(maskCommand(line[at:], st))
+		if masked.String() != line {
+			out.WriteString(s[written:start])
+			out.WriteString(masked.String())
+			written = end
 		}
 	}
 	if written == 0 {
@@ -445,13 +564,14 @@ func maskPrograms(s string, st *Stats) string {
 	return out.String()
 }
 
-// --- Authorization headers ---
+// --- headers and cookies ---
 
 var headerValue = regexp.MustCompile(`(?i)((?:^|[^A-Za-z])(?:proxy-)?authorization(?:\\?["'])?[ \t]{0,8}[:=][ \t]{0,8}(?:\\?["'])?)` +
-	`((?:bearer|basic|token|apikey|api-key|splunk|sso-key)[ \t]{1,8})?([A-Za-z0-9._~+/=\-]{6,})`)
+	`((?:bearer|basic|token|apikey|api-key|splunk|sso-key|geniekey|key|bot|oauth)[ \t]{1,8})?([A-Za-z0-9._~+/=\-]{6,})`)
 
-// maskHeaders masks the credential of an Authorization header behind a scheme, of any length. Without one only a header a
-// command sends (-H) holds it: `authorization: x` alone is a key that names a setting.
+// maskHeaders masks the credential of an Authorization header behind a scheme, of any length. Without a scheme it is one
+// with a digit and 8 characters in a header a command sends (-H), and else with 16 and no object's name:
+// `authorization: x` alone is a key that names a setting.
 func maskHeaders(s string, st *Stats) string {
 	if !containsFold(s, "authorization") {
 		return s
@@ -460,8 +580,12 @@ func maskHeaders(s string, st *Stats) string {
 	written := 0
 	for _, m := range headerValue.FindAllStringSubmatchIndex(s, -1) {
 		value := strings.TrimRight(s[m[6]:m[7]], ".")
-		if plainWord.MatchString(value) ||
-			(m[4] < 0 && (!sentByCommand(s, m[0]) || len(value) < 8 || !strings.ContainsAny(value, "0123456789"))) {
+		longEnough := len(value) >= 16 && !readsAsAName(value)
+		if sentByCommand(s, m[0]) {
+			longEnough = len(value) >= 8
+		}
+		if plainWord.MatchString(value) || (m[4] < 0 &&
+			(!longEnough || !strings.ContainsAny(value, "0123456789") || strings.HasPrefix(value, "AWS4-"))) {
 			continue
 		}
 		out.WriteString(s[written:m[6]])
@@ -486,22 +610,121 @@ func sentByCommand(s string, at int) bool {
 	return strings.HasSuffix(before, "-H") || strings.HasSuffix(before, "--header")
 }
 
-// maskWritten applies every rule here but the header's, which is its own switch (authorization).
+const secretHeader = `[A-Za-z0-9_\-]{0,48}?(?:token|secret|password|api-?key|auth-key|access-key|app-key|application-key|subscription-key)`
+
+var (
+	// group 1 through the colon: 2 the quote, 3 quoted value; or 4 through the colon, 5 bare value
+	sentHeader = regexp.MustCompile(`(?i)((?:^|[^A-Za-z0-9_\-])(?:-H|--header)(?:=|[ \t]{1,8}|[ \t]*\\\r?\n[ \t]*)(\\?["'])` + secretHeader + `[ \t]*:[ \t]*)([^"'\\\r\n \t][^"'\\\r\n]*)` +
+		`|((?:^|[^A-Za-z0-9_\-])(?:-H|--header)(?:=|[ \t]{1,8}|[ \t]*\\\r?\n[ \t]*)` + secretHeader + `[ \t]*:[ \t]*)([^ \t"'\\\r\n]+)`)
+	headerLine = regexp.MustCompile(`(?i)^(` + secretHeader + `[ \t]*:[ \t]*)([^ \t\r\n][^\r\n]*)$`)
+)
+
+func isHeaderValue(value string) bool {
+	return !hasAnyPrefix(value, "<", "$", "{", "*", "%", "...") && !states[strings.ToLower(value)]
+}
+
+// maskSentHeaders masks a header a command sends whose name says it holds a credential.
+func maskSentHeaders(s string, st *Stats) string {
+	var out strings.Builder
+	written := 0
+	for _, m := range sentHeader.FindAllStringSubmatchIndex(s, -1) {
+		g := 3
+		if m[2*g] < 0 {
+			g = 5
+		}
+		if !isHeaderValue(s[m[2*g]:m[2*g+1]]) {
+			continue
+		}
+		out.WriteString(s[written:m[2*g]])
+		out.WriteString("<REDACTED:token>")
+		written = m[2*g+1]
+		st.add("key_name", 1)
+	}
+	if written == 0 {
+		return s
+	}
+	out.WriteString(s[written:])
+	return out.String()
+}
+
+var (
+	cookieHeader = regexp.MustCompile(`(?i)((?:^|[^A-Za-z\-])(?:set-)?cookie(?:\\?["'])?[ \t]{0,8}:[ \t]{0,8}(?:\\?["'])?)([^"'\\\r\n<>]+)`)
+	cookiePair   = regexp.MustCompile(`([^=;, \t]+=)([^;, \t]+)`)
+)
+
+var cookieAttributes = map[string]bool{
+	"path=": true, "domain=": true, "expires=": true, "max-age=": true, "samesite=": true, "version=": true, "priority=": true,
+}
+
+// maskCookies masks the value of each cookie of six characters or more; names and attributes stay.
+func maskCookies(value string, st *Stats) string {
+	var out strings.Builder
+	written := 0
+	for _, m := range cookiePair.FindAllStringSubmatchIndex(value, -1) {
+		// a pair begins the value or follows a separator
+		if m[0] > 0 && !strings.ContainsRune("; \t", rune(value[m[0]-1])) {
+			continue
+		}
+		held := value[m[4]:m[5]]
+		if cookieAttributes[strings.ToLower(value[m[2]:m[3]])] || utf8.RuneCountInString(held) < 6 || hasAnyPrefix(held, "$", "{", "*", "%", "...") {
+			continue
+		}
+		out.WriteString(value[written:m[4]])
+		out.WriteString("<REDACTED:cookie>")
+		written = m[5]
+		st.add("key_name", 1)
+	}
+	if written == 0 {
+		return value
+	}
+	out.WriteString(value[written:])
+	return out.String()
+}
+
+// maskMember masks what a decoded mapping says by where it stands: a Cookie or Authorization member, and a header written
+// as a name and a value. name is the member's key, or the header's name for its value.
+func maskMember(name, held string, o Options, st *Stats) string {
+	switch strings.ToLower(name) {
+	case "cookie", "set-cookie":
+		if o.on("key_name") {
+			return maskCookies(held, st)
+		}
+	case "authorization", "proxy-authorization":
+		if o.on("authorization") {
+			const prefix = "Authorization: "
+			return maskHeaders(prefix+held, st)[len(prefix):]
+		}
+	}
+	return held
+}
+
+// maskWritten applies every rule here but the Authorization header's, which is its own switch.
 func maskWritten(s string, st *Stats) string {
-	if strings.ContainsAny(s, ":=") || strings.Contains(s, "：") {
+	// Each rule first looks for what it cannot match without: most text goes through none of them.
+	named := nextCredentialWord(s, 0) >= 0 || slices.ContainsFunc(koreanEnds, func(w string) bool { return strings.Contains(s, w) })
+	if named && (strings.ContainsAny(s, ":=") || strings.Contains(s, "：")) {
 		s = maskLabels(s, st)
 	}
-	if strings.IndexByte(s, '|') >= 0 {
+	if named && strings.IndexByte(s, '|') >= 0 {
 		s = maskTables(s, st)
 	}
-	if strings.Contains(s, ":\n") || strings.Contains(s, ":\r\n") {
+	if named && (strings.Contains(s, ":\n") || strings.Contains(s, ":\r\n")) {
 		s = maskNextLine(s, st)
 	}
 	if strings.Contains(s, "--") {
 		s = maskFlags(s, st)
 	}
-	if programName.MatchString(s) {
+	if slices.ContainsFunc([]string{"curl", "mysql", "mariadb", "sshpass", "redis-cli", " login"}, func(w string) bool { return strings.Contains(s, w) }) {
 		s = maskPrograms(s, st)
+	}
+	if strings.Contains(s, "-H") || strings.Contains(s, "--header") {
+		s = maskSentHeaders(s, st)
+	}
+	if strings.Contains(s, "ookie") || strings.Contains(s, "OOKIE") {
+		s = cookieHeader.ReplaceAllStringFunc(s, func(m string) string {
+			sub := cookieHeader.FindStringSubmatch(m)
+			return sub[1] + maskCookies(sub[2], st)
+		})
 	}
 	return s
 }

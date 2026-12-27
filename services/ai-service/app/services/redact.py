@@ -3005,6 +3005,9 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                 value["yaml"], n = strip_secret_text(value["yaml"])
                 stats.add("secret", n)
                 skip.add("yaml")
+        from app.services import redact_written  # it reads this module
+
+        redact_written.mask_members(value, stats, o.on("authorization"), o.on("key_name"))
         env_name = value.get("name")  # the key is "value", so the name decides
         for k, v in list(value.items()):
             if k in skip:

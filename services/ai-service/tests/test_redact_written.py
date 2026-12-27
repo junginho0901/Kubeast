@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services.redact import Options, redact_text
+from app.services.investigation.prompt import alert_message, incident_message
+from app.services.redact import Options, redact_object, redact_text
 
 _CASES = json.loads((Path(__file__).parent / "fixtures" / "redact_written_cases.json").read_text())
 
@@ -23,9 +24,22 @@ def test_kept(text):
     assert redact_text(text, Options())[0] == text
 
 
+@pytest.mark.parametrize("case", _CASES["objects"], ids=lambda c: c["name"])
+def test_decoded_members(case):
+    assert redact_object(json.loads(json.dumps(case["input"])), Options())[0] == case["want"]
+
+
+def test_first_message_of_an_investigation_masks_a_table_in_an_annotation():
+    alert = {"annotations": {"runbook": "# login\n| password | Qz7demo-pw |\nkeep"}}
+    assert "Qz7demo-pw" not in alert_message(cluster="c", alert=alert)
+    assert "Qz7demo-pw" not in incident_message(cluster="c", alerts=[alert], total=1)
+    assert "Qz7demo-pw" in alert["annotations"]["runbook"]
+
+
 _UNITS = [
     "password: ", "**password**: ", "비밀번호: ", ":", "a", " ", "| password ", "| password | x |\n", "curl -u ", "curl ",
     "curl -u a", "-u a:", "mysql -p", " --password ", "--a-", "Authorization: ", "password:\n", "`token`: `", "\\\n",
+    "Cookie: a=", "cookie: ;", "curl -u a:b ; ", "| \"", "-H x-token:", "sshpass -v ", "a-", "password: a-",
 ]
 
 

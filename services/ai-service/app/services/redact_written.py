@@ -1,6 +1,6 @@
 """Credentials as prose, markdown, tables and command lines write them: a decorated or Korean name (**password**: x,
 | password | x |, 비밀번호: x), a value on the line below its name, a flag followed by a space, a program's own
-password flag and an Authorization header. Go twin: services/pkg/redact/written.go; both run
+password flag, an Authorization header and cookies. Go twin: services/pkg/redact/written.go; both run
 tests/fixtures/redact_written_cases.json.
 
 Prose reads the same way, so a value here is one word of printable ASCII that ends where its line or cell does, and a
@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 
 from app.services.redact import (
-    Stats, _file_after_a_key, _inline_value_stays, _INLINE_NOT_A_VALUE, _key_is_sensitive,
+    Stats, _file_after_a_key, _holds_credential_word, _inline_value_stays, _INLINE_NOT_A_VALUE, _key_is_sensitive, _may_read_fold,
+    _reads_as_a_name,
 )
 
 _CREDENTIAL_NAME = (
@@ -28,7 +29,7 @@ _ENGLISH_NAME = re.compile(
 )
 _SPACED_NAME = re.compile(r"(?:api|access|private|secret|client) (?:keys?|secret)$", re.I | re.A)
 _KOREAN_NAMES = (
-    (re.compile(r"(?:비밀번호|패스워드|암호)$"), "password"),
+    (re.compile(r"(?:비밀번호|패스워드)$"), "password"),
     (re.compile(r"(?:토큰)$"), "token"),
     (re.compile(r"(?:API ?키|api ?키)$"), "api_key"),
     (re.compile(r"(?:액세스 ?키|접근 ?키)$"), "access_key"),
@@ -38,10 +39,10 @@ _KOREAN_NAMES = (
 # Words a description or a table of fields writes where a value would stand.
 _STATES = _INLINE_NOT_A_VALUE | {
     "string", "str", "int", "integer", "bool", "boolean", "object", "number", "file", "optional", "secret", "password",
-    "token", "see", "n/a", "tbd",
+    "token", "see", "n/a", "tbd", "ok",
 }
 _ENGLISH_ENDS = ("password", "passwords", "passwd", "pwd", "secret", "token", "key", "keys", "credential", "credentials")
-_KOREAN_ENDS = ("비밀번호", "패스워드", "암호", "토큰", "키", "시크릿")
+_KOREAN_ENDS = ("비밀번호", "패스워드", "토큰", "키", "시크릿")
 _WINDOW = 96
 _MARKS = "*`~"
 _SEPARATOR = re.compile(r"[:：=]")
@@ -52,22 +53,47 @@ _LABEL_VALUE = re.compile(
     r"""(?:(`)([^`\n]{1,256}+)`|("|')([^"'\n]{1,256}+)["']|[*_]{0,3}+((?:[!#-&(-;=?-\[\]-_a-{}~]|\\(?![nrt"\\])){1,256}+))"""
 )
 # What may follow the value: the end of the line, cell, sentence or string, or a note in brackets or in Korean.
-_LABEL_END = re.compile(r"""[*_`~"')\]}.,;:!]{0,4}+[ \t]{0,8}+(?:$|[\r\n|(<]|\\[nrt"]|[^\x00-\x7f]|["'}\]])""")
+_LABEL_END = re.compile(r"""[*_`~"')\]}.,;:!]{0,4}[ \t]{0,8}+(?:$|[\r\n|(<]|\\[nrt"]|[^\x00-\x7f]|["'}\]])""")
 _PLAIN_WORD = re.compile(r"[A-Z]?[a-z]+|[A-Z]+")
 
 
 def _ends_there(text: str, at: int, value: str) -> bool:
-    """A bare value ends its line, cell or sentence. Korean written right against a short one makes it a word: 8자."""
-    if len(value) < 6 and text[at:at + 1] > "\x7f" and text[at:at + 1].isalpha():
+    """A value ends its line, cell or sentence. Korean written right against a short one, or against letters, makes it a
+    word: 8자, ConfigMap에."""
+    following = text[at:at + 1]
+    if following > "\x7f" and following.isalpha() and (len(value) < 6 or value.isalpha()):
         return False
     return bool(_LABEL_END.match(text, at))
 
 
 def _is_value(key: str, value: str) -> bool:
     v = value.strip("*_`~\"'.,;:!()")
-    if not v or v.startswith(("<", "http://", "https://", "/", "./", "~/")) or not v.isascii():
+    if not v or value.startswith("(") or v.startswith(("<", "[", "http://", "https://", "/", "./", "~/")) or not v.isascii() \
+            or any(mark in value for mark in ("${", "$(", "{{")):
         return False
     return v.lower() not in _STATES and not _inline_value_stays(key, v)
+
+
+_WORDS = re.compile(r"(?:[A-Z]?[a-z]+)+|[A-Z]+")
+_VARIABLE_NAME = re.compile(r"[A-Z][A-Z0-9]*(?:[_\-][A-Z0-9]+)+")
+_COUNT = re.compile(r"[0-9][0-9,.]*[KMkm]?")
+_FILE_NAME = re.compile(r"[a-z0-9_.\-]+\.(?:crt|cert|key|pem|json|yaml|yml|conf|txt|env)")
+# A Kubernetes object's name: lower-case parts, one of them a word no hexadecimal id spells.
+_OBJECT_NAME = re.compile(r"(?=(?:[a-z0-9]*-)*[a-z]*[g-z][a-z]*(?:-|$))[a-z][a-z0-9]*(?:-[a-z0-9]+)+")
+
+
+def _names_or_states(key: str, value: str) -> bool:
+    """What stands where a value would and is none: a dash, a variable's name, and under any name but a password's a word
+    of letters (unauthorized, JWT, username), a count, or a file's or an object's name."""
+    v = value.strip("*_`~\"'.,;:!()")
+    if v == "-" or _VARIABLE_NAME.fullmatch(v):
+        return True
+    k = key.lower()
+    if k.endswith(("password", "passwords", "passwd", "pwd")):
+        return False
+    if "token" in k and _COUNT.fullmatch(v):
+        return True
+    return bool(_WORDS.fullmatch(v) or _FILE_NAME.fullmatch(v) or _OBJECT_NAME.fullmatch(v))
 
 
 def _trimmed(value: str) -> str:
@@ -119,7 +145,8 @@ def _mask_labels(text: str, stats: Stats) -> str:
             value = _trimmed(value)
         start = m.start(group)
         end = start + len(value)
-        if not _is_value(key, value) or not (group != 5 or _ends_there(text, m.end(), value)):
+        if not _is_value(key, value) or (group != 5 and any(c in value for c in " \t")) or not _ends_there(text, m.end(), value) \
+                or _names_or_states(key, value):
             continue
         out.append(text[written:start])
         out.append("<REDACTED:" + key + ">")
@@ -146,13 +173,14 @@ def _cell_name(cell: str):
     return key if _key_is_sensitive(key) else None
 
 
-_DIVIDER = re.compile(r"[ \t]*\|?[ \t:]*-{3}[ \t:|\-]*\r?$")
+# A markdown table's line under its head, or a border as a database's client draws it.
+_DIVIDER = re.compile(r"[ \t]*[|+]?[ \t:]*-{3}[ \t:|+\-]*\r?$")
 
 
 def _mask_cell(cells: list, i: int, key: str, stats: Stats) -> bool:
     cell = cells[i]
     value = cell.strip(" \t\r*`~\"'")
-    if " " in value or "\t" in value or not value or _cell_name(value) or not _is_value(key, value):
+    if " " in value or "\t" in value or not value or _cell_name(value) or not _is_value(key, value) or _names_or_states(key, value):
         return False
     at = cell.index(value)
     cells[i] = cell[:at] + "<REDACTED:" + key + ">" + cell[at + len(value):]
@@ -164,15 +192,17 @@ def _mask_tables(text: str, stats: Stats) -> str:
     """A cell next to a credential's name, and the cells under a column it heads."""
     lines = text.split("\n")
     columns: dict = {}
+    headed = False
     for i, line in enumerate(lines):
-        if not line.lstrip(" \t").startswith("|"):
-            columns = {}
-            continue
         if _DIVIDER.match(line):
             continue
+        if not line.lstrip(" \t").startswith("|"):
+            columns, headed = {}, False
+            continue
         cells = line.split("|")
-        if i + 1 < len(lines) and _DIVIDER.match(lines[i + 1]):
+        if not headed and i + 1 < len(lines) and _DIVIDER.match(lines[i + 1]):
             columns = {j: key for j, key in ((j, _cell_name(c)) for j, c in enumerate(cells)) if key}
+            headed = True
             continue
         changed = False
         for j in range(1, len(cells)):
@@ -198,7 +228,8 @@ def _mask_next_line(text: str, stats: Stats) -> str:
         if not head or not _key_is_sensitive(head.group(2)):
             continue
         m = _VALUE_ALONE.match(lines[i])
-        if not m or len(m.group(1)) <= len(head.group(1)) or m.group(2).endswith(":") or not _is_value(head.group(2), m.group(2)):
+        if not m or len(m.group(1)) <= len(head.group(1)) or m.group(2).endswith(":") or not _is_value(head.group(2), m.group(2)) \
+                or _names_or_states(head.group(2), m.group(2)):
             continue
         lines[i] = m.group(1) + "<REDACTED:" + head.group(2) + ">" + m.group(3)
         stats.add("key_name", 1)
@@ -233,17 +264,23 @@ def _mask_flags(text: str, stats: Stats) -> str:
 
 _PROGRAM = re.compile(r"(?<![A-Za-z0-9_.\-])(curl|mysql|mysqldump|mysqladmin|mariadb|mariadb-dump|sshpass|redis-cli|docker login|podman login|helm registry login)(?![A-Za-z0-9_.\-])")
 _BLANK = r"(?:[ \t=]|\\\r?\n)"
-# group 1 = through the colon after the user, 2 = an opening quote, 3 = the password in quotes, 4 = bare
+# group 1 = through the colon after the user, 2 = an opening quote, 3 = the password
 _USER_FLAG = re.compile(
-    r"""((?<=[ \t\n])(?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)""" + _BLANK + r"""{0,16}+(\\?["'])?[^ \t\r\n:"'=\\$\-][^ \t\r\n:"'\\]{0,127}+:)"""
-    r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"'\\]++))"""
+    r"""((?<=[ \t\n])(?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)""" + _BLANK + r"""{0,16}+(\\?["'])?[^ \t\r\n:"'=\\$\-`][^ \t\r\n:"'\\`]{0,127}+:)"""
+    r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"'\\`]++))"""
 )
+_QUOTED_OR_BARE = r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-`][^ \t\r\n"';|&\\`]*+))"""
 _PLACED = {
-    "mysql": re.compile(r"""((?<=[ \t])-p(\\?["'])?)((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-][^ \t\r\n"';|&\\]*+))"""),
-    "sshpass": re.compile(r"""((?<=[ \t])-p[ \t]{0,8}+(\\?["'])?)((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-][^ \t\r\n"';|&\\]*+))"""),
-    "redis-cli": re.compile(r"""((?<=[ \t])-a[ \t]{1,8}+(\\?["'])?)((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-][^ \t\r\n"';|&\\]*+))"""),
-    "login": re.compile(r"""((?<=[ \t])-p[ \t=]{1,8}+(\\?["'])?)((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-][^ \t\r\n"';|&\\]*+))"""),
+    "mysql": re.compile(r"""((?<=[ \t])-p(\\?["'])?)""" + _QUOTED_OR_BARE),
+    # sshpass reads its own flags only before the command it runs
+    "sshpass": re.compile(r"""(\A(?:[ \t]+-(?:[evVh]|[fdP][ \t]*+[^ \t\r\n]++))*+[ \t]+-p[ \t]{0,8}+(\\?["'])?)""" + _QUOTED_OR_BARE),
+    "redis-cli": re.compile(r"""((?<=[ \t])-a[ \t]{1,8}+(\\?["'])?)""" + _QUOTED_OR_BARE),
+    "login": re.compile(r"""((?<=[ \t])-p[ \t=]{1,8}+(\\?["'])?)""" + _QUOTED_OR_BARE),
 }
+# mysql's glued -p is a container's port in `docker run --name mysql -p3306:3306`.
+_PORTS = re.compile(r"[0-9.]*:?[0-9]{1,5}:[0-9]{1,5}(?:/(?:tcp|udp))?")
+# Where one command of a line ends and the next begins, outside quotes: group 1.
+_SEPARATORS = re.compile(r""""[^"]*"|'[^']*'|((?<=[ \t])(?:&&|\|\|?)|;)""")
 
 
 def _family(program: str) -> str:
@@ -263,75 +300,176 @@ def _line_end(text: str, at: int) -> int:
         at = end + 1
 
 
-def _mask_programs(text: str, stats: Stats) -> str:
-    """The password where a program's own flag puts it, on the line that names the program."""
-    out: list = []
-    written, end = 0, -1
-    found = _PROGRAM.finditer(text)
-    lines: list = []  # (start, end, families) of each command line
-    for m in found:
-        if m.start() < end:
-            lines[-1][2].add(_family(m.group(1)))
-            continue
-        end = _line_end(text, m.end())
-        lines.append((m.end(), end, {_family(m.group(1))}))
-    for start, stop, families in lines:
-        line = text[start:stop]
+def _password(value: str) -> bool:
+    """Whether what a program's flag holds is a password, not the text that closes around the flag or a variable."""
+    # an example writes the word itself: curl -u user:password
+    return not value.startswith(("<", "$", "{", "*", "%", " ", ",", ";", ":", ")", "]", "}", "`", ".", "//")) \
+        and value.lower() not in ("password", "passwd", "pass", "pwd", "secret", "token")
 
-        def _sub(m: re.Match) -> str:
+
+def _mask_command(command: str, stats: Stats) -> str:
+    """One command: each program's flags, from where the program is named on."""
+    first: dict = {}
+    for m in _PROGRAM.finditer(command):
+        first.setdefault(_family(m.group(1)), m.end())
+    for family, at in sorted(first.items(), key=lambda item: -item[1]):
+
+        def _sub(m: re.Match, family: str = family) -> str:
             value = m.group(3)
-            if value.startswith(("<REDACTED", "$", "{", "*", "%")):
+            if not m.group(2):
+                value = value.rstrip(",;)")
+            if not value or not _password(value) or (family == "mysql" and _PORTS.fullmatch(value)):
                 return m.group(0)
             stats.add("key_name", 1)
-            return m.group(1) + "<REDACTED:password>"
+            return m.group(1) + "<REDACTED:password>" + m.group(3)[len(value):]
 
-        new = line
-        for family in sorted(families):
-            new = (_USER_FLAG if family == "curl" else _PLACED[family]).sub(_sub, new)
+        command = command[:at] + (_USER_FLAG if family == "curl" else _PLACED[family]).sub(_sub, command[at:])
+    return command
+
+
+def _mask_programs(text: str, stats: Stats) -> str:
+    """The password where a program's own flag puts it, on the command that names the program."""
+    out: list = []
+    written, end = 0, -1
+    for m in _PROGRAM.finditer(text):
+        if m.start() < end:
+            continue
+        start = text.rfind("\n", 0, m.start()) + 1
+        start = max(start, end, 0)
+        end = _line_end(text, m.end())
+        line = text[start:end]
+        parts, at = [], 0
+        for sep in _SEPARATORS.finditer(line):
+            if sep.group(1):
+                parts.append(_mask_command(line[at:sep.start()], stats) + sep.group(1))
+                at = sep.end()
+        parts.append(_mask_command(line[at:], stats))
+        new = "".join(parts)
         if new != line:
             out.append(text[written:start])
             out.append(new)
-            written = stop
+            written = end
     if not written:
         return text
     out.append(text[written:])
     return "".join(out)
 
 
-# --- Authorization headers -------------------------------------------------------
+# --- headers and cookies --------------------------------------------------------
 
 _HEADER = re.compile(
     r"""((?<![A-Za-z])(?:proxy-)?authorization(?:\\?["'])?[ \t]{0,8}+[:=][ \t]{0,8}+(?:\\?["'])?)"""
-    r"""((?:bearer|basic|token|apikey|api-key|splunk|sso-key)[ \t]{1,8}+)?([A-Za-z0-9._~+/=\-]{6,}+)""",
+    r"""((?:bearer|basic|token|apikey|api-key|splunk|sso-key|geniekey|key|bot|oauth)[ \t]{1,8}+)?([A-Za-z0-9._~+/=\-]{6,}+)""",
     re.I | re.A,
 )
 
 
 def mask_headers(text: str, stats: Stats) -> str:
-    """The credential of an Authorization header behind a scheme, of any length. Without one only a header a command
-    sends (-H) holds it: `authorization: x` alone is a key that names a setting."""
+    """The credential of an Authorization header behind a scheme, of any length. Without a scheme it is one with a digit
+    and 8 characters in a header a command sends (-H), and else with 16 and no object's name: `authorization: x` alone
+    is a key that names a setting."""
 
     def _sub(m: re.Match) -> str:
         value = m.group(3).rstrip(".")
         sent = text[max(0, m.start() - 16):m.start()].rstrip(" =\"'\\").endswith(("-H", "--header"))
-        if _PLAIN_WORD.fullmatch(value) or (not m.group(2) and (not sent or len(value) < 8 or not any(c.isdigit() for c in value))):
+        long_enough = len(value) >= 8 if sent else len(value) >= 16 and not _reads_as_a_name(value)
+        if _PLAIN_WORD.fullmatch(value) or (not m.group(2) and (
+                not long_enough or not any(c.isdigit() for c in value) or value.startswith("AWS4-"))):
             return m.group(0)
         stats.add("authorization", 1)
         return m.group(1) + (m.group(2) or "") + "<REDACTED:token>" + m.group(3)[len(value):]
 
-    return _HEADER.sub(_sub, text)
+    return _HEADER.sub(_sub, text) if _may_read_fold(text, "authorization") else text
+
+
+_SECRET_HEADER = r"[A-Za-z0-9_\-]{0,48}?(?:token|secret|password|api-?key|auth-key|access-key|app-key|application-key|subscription-key)"
+_SENT_HEADER = re.compile(
+    r"""((?<![A-Za-z0-9_\-])(?:-H|--header)(?:=|[ \t]{1,8}+|[ \t]*+\\\r?\n[ \t]*+)(\\?["'])?""" + _SECRET_HEADER + r"""[ \t]*+:[ \t]*+)"""
+    r"""((?(2)[^"'\\\r\n]++|[^ \t"'\\\r\n]++))""",
+    re.I | re.A,
+)
+_HEADER_LINE = re.compile(r"(" + _SECRET_HEADER + r"[ \t]*+:[ \t]*+)([^\r\n]++)", re.I | re.A)
+
+
+def _header_value(value: str) -> bool:
+    return not value.startswith(("<", "$", "{", "*", "%", "...")) and value.lower() not in _STATES
+
+
+def _header_line(item: str, stats: Stats) -> str:
+    """One argument behind -H."""
+    m = _HEADER_LINE.fullmatch(item)
+    if m and _header_value(m.group(2)):
+        return m.group(1) + "<REDACTED:token>"
+    return mask_headers(item, stats)
+
+
+def _mask_sent_headers(text: str, stats: Stats) -> str:
+    """A header a command sends whose name says it holds a credential."""
+
+    def _sub(m: re.Match) -> str:
+        if not _header_value(m.group(3)):
+            return m.group(0)
+        stats.add("key_name", 1)
+        return m.group(1) + "<REDACTED:token>"
+
+    return _SENT_HEADER.sub(_sub, text)
+
+
+_COOKIE = re.compile(
+    r"""((?<![A-Za-z\-])(?:set-)?cookie(?:\\?["'])?[ \t]{0,8}+:[ \t]{0,8}+(?:\\?["'])?)([^"'\\\r\n<>]++)""", re.I | re.A
+)
+_COOKIE_PAIR = re.compile(r"(?<![^; \t])([^=;, \t]++=)([^;, \t]++)")
+_COOKIE_ATTRIBUTES = ("path=", "domain=", "expires=", "max-age=", "samesite=", "version=", "priority=")
+
+
+def mask_cookies(value: str, stats: Stats) -> str:
+    """The value of each cookie of six characters or more; names and attributes stay."""
+
+    def _sub(m: re.Match) -> str:
+        held = m.group(2)
+        if m.group(1).lower() in _COOKIE_ATTRIBUTES or len(held) < 6 or held.startswith(("$", "{", "*", "%", "...")):
+            return m.group(0)
+        stats.add("key_name", 1)
+        return m.group(1) + "<REDACTED:cookie>"
+
+    return _COOKIE_PAIR.sub(_sub, value)
+
+
+def mask_members(value: dict, stats: Stats, authorization: bool, key_name: bool) -> None:
+    """What a decoded mapping says by where it stands: a Cookie or Authorization member, and a header written as a name
+    and a value."""
+    header = value.get("name")
+    members = [(k, k) for k in value]
+    if isinstance(header, str):
+        members.append((header, "value"))
+    for name, k in members:
+        held = value.get(k)
+        if not isinstance(held, str) or not isinstance(name, str):
+            continue
+        lower = name.lower()
+        if key_name and lower in ("cookie", "set-cookie"):
+            value[k] = mask_cookies(held, stats)
+        elif authorization and lower in ("authorization", "proxy-authorization"):
+            prefix = "Authorization: "
+            value[k] = mask_headers(prefix + held, stats)[len(prefix):]
 
 
 def mask_written(text: str, stats: Stats) -> str:
-    """Every rule here but the header's, which is its own switch (authorization)."""
-    if ":" in text or "=" in text or "：" in text:
+    """Every rule here but the Authorization header's, which is its own switch."""
+    # Each rule first looks for what it cannot match without: most text goes through none of them.
+    named = _holds_credential_word(text) or any(word in text for word in _KOREAN_ENDS)
+    if named and (":" in text or "=" in text or "：" in text):
         text = _mask_labels(text, stats)
-    if "|" in text:
+    if named and "|" in text:
         text = _mask_tables(text, stats)
-    if ":\n" in text or ":\r\n" in text:
+    if named and (":\n" in text or ":\r\n" in text):
         text = _mask_next_line(text, stats)
     if "--" in text:
         text = _mask_flags(text, stats)
     if any(p in text for p in ("curl", "mysql", "mariadb", "sshpass", "redis-cli", " login")):
         text = _mask_programs(text, stats)
+    if "-H" in text or "--header" in text:
+        text = _mask_sent_headers(text, stats)
+    if "ookie" in text or "OOKIE" in text:
+        text = _COOKIE.sub(lambda m: m.group(1) + mask_cookies(m.group(2), stats), text)
     return text

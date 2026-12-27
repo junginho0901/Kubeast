@@ -1806,6 +1806,15 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 		}
 		envName, _ := t["name"].(string) // the key is "value", so the name decides
 		for k, val := range t {
+			if held, ok := val.(string); ok {
+				t[k] = maskMember(k, held, o, st)
+				val = t[k]
+			}
+		}
+		if held, ok := t["value"].(string); ok && envName != "" {
+			t["value"] = maskMember(envName, held, o, st)
+		}
+		for k, val := range t {
 			if secret && secretValueFields[k] {
 				continue
 			}

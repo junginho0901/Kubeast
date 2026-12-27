@@ -3,6 +3,7 @@ package redact
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -38,10 +39,38 @@ func TestWrittenForms(t *testing.T) {
 	}
 }
 
+func TestWrittenFormsInDecodedMembers(t *testing.T) {
+	sameAsCases(t, "redact_written_cases.json")
+}
+
+// sameAsCases runs a fixture's "objects" through Object.
+func sameAsCases(t *testing.T, file string) {
+	t.Helper()
+	raw, err := os.ReadFile("../../ai-service/tests/fixtures/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct {
+		Objects []struct {
+			Name        string
+			Input, Want any
+		} `json:"objects"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases.Objects {
+		if got, _ := Object(c.Input, Options{Enabled: true}); !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.Want)
+		}
+	}
+}
+
 func TestWrittenFormsTimeGrowsWithLength(t *testing.T) {
 	units := []string{
 		"password: ", "**password**: ", "비밀번호: ", ":", "a", " ", "| password ", "| password | x |\n", "curl -u ", "curl ",
 		"curl -u a", "-u a:", "mysql -p", " --password ", "--a-", "Authorization: ", "password:\n", "`token`: `", "\\\n",
+		"Cookie: a=", "cookie: ;", "curl -u a:b ; ", "| \"", "-H x-token:", "sshpass -v ", "a-", "password: a-",
 	}
 	for _, unit := range units {
 		text := "curl mysql " + strings.Repeat(unit, 200_000/len(unit))
