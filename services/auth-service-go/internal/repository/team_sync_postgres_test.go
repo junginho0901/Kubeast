@@ -188,6 +188,9 @@ func TestPostgresSyncedTeamsStayOutOfTheHandTeamLists(t *testing.T) {
 	if err != nil || len(members) != 1 || members[0].Email != "u1@example.com" {
 		t.Fatalf("members %+v %v", members, err)
 	}
+	if members[0].Role == nil || members[0].Role.Name != "Member" {
+		t.Fatalf("role of a member: %+v", members[0].Role)
+	}
 }
 
 func TestPostgresDeletingASyncedTeamClearsItsMembersAndTheNextSyncMakesANewOne(t *testing.T) {

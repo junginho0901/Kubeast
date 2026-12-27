@@ -15,7 +15,24 @@ describe('where a traces panel starts', () => {
   })
 
   it('leaves out a condition that is not equals and a list of several values', () => {
-    expect(waterfallStart(panel({ serviceName: ['a', 'b'], spanName: ['x'], spanNameOperator: '!=', tags: [{ key: 'k', operator: '=~', value: 'v' }] }))).toBeUndefined()
+    expect(waterfallStart(panel({ serviceName: ['a', 'b'], spanName: ['x'], spanNameOperator: '!=', tags: [{ key: 'k', operator: '=~', value: 'v' }] }))).toEqual({
+      notApplied: ['serviceName = a, b', 'spanName != x', 'k =~ v'],
+    })
+  })
+
+  it('names a duration bound and the tags past the tenth as not applied, and nothing for an empty condition', () => {
+    const tags = Array.from({ length: 11 }, (_, i) => ({ key: `k${i}`, value: 'v' }))
+    expect(waterfallStart(panel({ from: '1s', fromOperator: '>=', to: '5s', tags }))?.notApplied).toEqual(['k10 = v', 'duration >= 1s', 'duration < 5s'])
+    expect(waterfallStart(panel({ serviceNameOperator: '!=', serviceName: [], fromOperator: '>', tags: [{ id: 'x', operator: '=' }] }))).toBeUndefined()
+  })
+
+  it('names what a word search would read wrongly or not at all', () => {
+    const notApplied = (f: unknown, write?: (s: string) => string) => waterfallStart(panel(f), write)?.notApplied
+    expect(waterfallStart(panel({ matchesOnly: true, tags: [{ key: 'db.statement', operator: '=', value: 'select "a" from b' }] }))).toEqual({ matchesOnly: true, notApplied: ['db.statement = select "a" from b'] })
+    expect(notApplied({ tags: [{ key: 'error', operator: '=' }] })).toEqual(['error ='])
+    expect(waterfallStart(panel({ tags: [{ key: 'code', value: 500 }], from: 100 }))).toEqual({ query: 'code=500', notApplied: ['duration > 100'] })
+    expect(notApplied({ from: '$min' }, () => '')).toBeUndefined()
+    expect(notApplied({ query: 'abc', adhocFilters: [{ key: 'k' }], filters: [], other: '' })).toEqual(['query', 'adhocFilters'])
   })
 
   it('starts as before with no span filters', () => {

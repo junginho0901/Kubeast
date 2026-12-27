@@ -292,6 +292,7 @@ func main() {
 		searcher.OwnStores = k8sSvc.LogStores
 		searcher.Names = k8sSvc.LogNames
 		searcher.NamesUnreadable = k8sSvc.NamesUnreadable
+		searcher.StoresUnlisted = k8sSvc.StoresUnlisted
 		k8sSvc.AttachSharedRefusal(searcher)
 		// A store that is a Service in its cluster is read through that
 		// cluster's API server as the person searching.
@@ -320,6 +321,7 @@ func main() {
 		store.OwnStore = k8sSvc.TraceStore
 		store.OwnStoreClusters = k8sSvc.TraceStoreClusters
 		store.OwnStores = k8sSvc.TraceStores
+		store.StoresUnlisted = k8sSvc.StoresUnlisted
 		store.Names = k8sSvc.TraceNames
 		store.NamesUnreadable = k8sSvc.NamesUnreadable
 		h.SetTraceStore(store)
