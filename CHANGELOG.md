@@ -43,11 +43,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- Dashboards say what they did not read or draw: annotation marks whose read failed, a library variable an AI draft's preview could not read, a cut `query_result()` variable or group by label list, an alert lane read only in part, series with no value at the end of the range, a trend or XY chart whose named x series is missing or that leaves a cluster out, and a candlestick that draws one of several series.
-- For a grant limited to namespaces, metric panels say their numbers are of those namespaces, and an empty log or trace search says only they were searched.
-- A data condition no longer hides a row or tab on its first three panels alone: the others are read too when those are empty (within the view's 12 reads), and it stays shown while one of them could not be asked.
-- A histogram transformation past 1,000 buckets no longer counts the overflow in the last one: the buckets are made wider than the size set, and the panel says so; a box plot keeps the furthest outliers of both sides; a host map cell with no value is read as "no data", not "normal".
-- Copy panel to another dashboard finds dashboards past the first page by title; comparing traces of two clusters links each service's search to its own cluster.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -158,6 +153,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Values tab of a Helm release with subcharts now says that its values cannot be changed here when you start to edit, not after the preview.
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
 - Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
+- Dashboards say what they did not read or draw: annotation marks whose read failed, a library variable an AI draft's preview could not read, a cut `query_result()` variable or group by label list, an alert lane read only in part, series with no value at the end of the range, a trend or XY chart whose named x series is missing or that leaves a cluster out, and a candlestick that draws one of several series.
+- For a grant limited to namespaces, metric panels say their numbers are of those namespaces, and an empty log or trace search says only they were searched.
+- A data condition no longer hides a row or tab on its first three panels alone: the others are read too when those are empty (within the view's 12 reads), and it stays shown while one of them could not be asked.
+- A histogram transformation past 1,000 buckets no longer counts the overflow in the last one: the buckets are made wider than the size set, and the panel says so; a box plot keeps the furthest outliers of both sides; a host map cell with no value is read as "no data", not "normal".
+- Copy panel to another dashboard finds dashboards past the first page by title; comparing traces of two clusters links each service's search to its own cluster.
 
 ### Security
 
