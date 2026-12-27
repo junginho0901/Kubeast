@@ -91,6 +91,17 @@ describe('Helm release read failure', () => {
     expect(chat.current?.data).toMatchObject({ not_found: true })
   })
 
+  it.each([['nothing held', false], ['a release held', true]])('a cluster that is gone is not told as no release, with %s', (_, held) => {
+    const qc = client()
+    if (held) qc.setQueryData(['helm-release', 'monitoring', 'kps'], release)
+    failQuery(qc, ['helm-release', 'monitoring', 'kps'], 404, 'cluster not found')
+    const html = page(qc)
+    expect(html).toContain('helm-release-loadFailed')
+    expect(html).not.toContain('helm-release-notFound')
+    expect(chat.current?.summary).toContain('could not be read')
+    expect(chat.current?.data?.not_found).toBeUndefined()
+  })
+
   it('another failure on a read again keeps the release, with a failure line, and the chat holds the release', () => {
     const html = page(heldThenFailed(502))
     expect(html).not.toContain('helm-release-loadFailed')

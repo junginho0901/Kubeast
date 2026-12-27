@@ -40,14 +40,14 @@ beforeEach(() => {
 
 type Seed = [unknown[], unknown]
 // a refused or failed read is an error with its HTTP status, as axios gives it
-const failed = (status: number) => ({ failed: status })
+const failed = (status: number, detail?: string) => ({ failed: status, detail })
 function client(seed: Seed[]): QueryClient {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
   for (const [key, value] of seed) {
     if (value && typeof value === 'object' && 'failed' in value) {
-      const status = (value as { failed: number }).failed
+      const { failed: status, detail } = value as { failed: number; detail?: string }
       const q = qc.getQueryCache().build(qc, { queryKey: key })
-      q.setState({ ...q.state, status: 'error', error: Object.assign(new Error(`HTTP ${status}`), { response: { status } }), errorUpdatedAt: Date.now(), errorUpdateCount: 1 })
+      q.setState({ ...q.state, status: 'error', error: Object.assign(new Error(`HTTP ${status}`), { response: { status, data: { detail } } }), errorUpdatedAt: Date.now(), errorUpdateCount: 1 })
     } else qc.setQueryData(key, value)
   }
   return qc
@@ -192,6 +192,16 @@ describe('a drawer the caller may not read says so, whichever view read it', () 
       expect(html).toContain(other)
     })
   }
+
+  it('a cluster that is gone is not told as the object not existing', () => {
+    render(createElement(CustomResourceInstanceInfo, { name: 'gc', namespace: 'ns-b', rawJson: crRaw }), [[crKey, failed(404, 'cluster not found')]])
+    granted.add('resource.clusterrole.delete')
+    const html = drawer({ kind: 'ClusterRole', name: 'cr' }, [[['resource-json', 'ClusterRole', undefined, 'cr', 'clusterroles.rbac.authorization.k8s.io'], failed(404, 'cluster not found')], [['can-i', '', 'delete', 'rbac.authorization.k8s.io', 'clusterroles', '', 'cr'], true]])
+    expect(deleteButtons(html, 'ClusterRole')).toBe(0)
+    expect(html).toContain('cluster not found')
+    expect(html).not.toContain(en.common.objectNotFound)
+    expect(layers.filter((l) => l.source === 'DetailUnreadable')).toEqual([])
+  })
 
   it('custom resource: gone (404) → the "does not exist" notice, not empty sections', () => {
     const html = render(createElement(CustomResourceInstanceInfo, { name: 'gc', namespace: 'ns-b', rawJson: crRaw }), [[crKey, failed(404)]])
