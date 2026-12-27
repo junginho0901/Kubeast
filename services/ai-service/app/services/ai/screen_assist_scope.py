@@ -125,7 +125,8 @@ _LABEL_SHAPE = re.compile(r"[A-Za-z_][\w.\-/]{0,127}")
 def _namespace_label(store: str, log_label: str, labels: List[str]) -> str:
     """The label a new filter of a namespace takes in a store's language (`labels`: the names the lead store holds)."""
     if store == "tempo":
-        return "resource.k8s.namespace.name"
+        # the screen names the attribute as resource.<name>; a log store's label, sent when a log query leads, is not one
+        return log_label if log_label.startswith("resource.") and _LABEL_SHAPE.fullmatch(log_label) else "resource.k8s.namespace.name"
     if store in ("loki", "victorialogs"):
         # the screen's word goes into the prompt outside the data marks: only a label's shape does
         return log_label if _LABEL_SHAPE.fullmatch(log_label) else "namespace"

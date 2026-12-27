@@ -430,3 +430,15 @@ def test_a_trace_store_is_checked_by_the_attribute_the_screen_names_too():
     assert [v for *_, v in scope.namespace_values("tempo", '{resource.k8s.namespace.name="shpo"}', named)] == ["shpo"]
     # only a label's shape is read
     assert scope.namespace_values("tempo", '{a b="shpo"}', "a b") == []
+
+
+def test_the_model_is_told_the_trace_attribute_the_screen_names():
+    panel = {"queries": [{"ref_id": "A", "store": "tempo", "expr": ""}]}
+
+    def told(label):
+        return scope.named_line("write_query", panel, "errors in shop", ["shop"], label, [])
+
+    assert "by resource.service.namespace;" in told("resource.service.namespace")
+    # a log store's label is no trace attribute, and only a label's shape is written into the prompt
+    for other in ("", "namespace", "kubernetes_namespace_name", "resource.a b"):
+        assert "by resource.k8s.namespace.name;" in told(other)
