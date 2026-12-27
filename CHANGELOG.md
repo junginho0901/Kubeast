@@ -8,6 +8,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - Explore runs a query the AI wrote once, where that is cheap and safe, and a card says what came back, what the query counts and what looks wrong with the answer. A query you typed while the answer was awaited is not written over.
 - Explore has "Write new" and "Refine this query": a new query no longer carries the one in the box, and a refinement shows what changed.
+- The panel editor's AI help shows the same card for the query it wrote, and has "Write new" and "Refine this query" for a panel of one query.
 - Three dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics (requests, errors, latency, routes).
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.

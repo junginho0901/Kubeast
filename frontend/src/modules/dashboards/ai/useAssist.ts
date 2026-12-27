@@ -32,6 +32,8 @@ import { postAssist, serverNotices } from './postAssist'
 import type { ShownNotice } from './Notices'
 import { targetExprs, targetsNote, type TargetsNote } from './targetsNote'
 import { estimateInputTokens } from './tokens'
+import { keptWhy, moreFacts, type MetricSaid } from './answer/moreFacts'
+import type { MetricMeta } from './answer/tree'
 import {
   applyActions, changedKeys, mayProposeQueries, requestBody, withKeys,
   type AssistAnswer, type Change, type ReadSummary, type EditorDraft, type RequestInput, type Task, type TransformInfo,
@@ -110,7 +112,25 @@ export interface AssistInput {
 
 export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved'; params: Record<string, string> }
 
+// The query the answer card speaks of: the one query of the panel the AI last wrote, as long as the draft holds it
+export interface AnswerCardState {
+  ref: string
+  store: QueryStore
+  query: string
+  // the query the change started from
+  before?: string
+  // the words that asked for it
+  said: string
+  meta: MetricMeta
+  // one more for each query put in: the line the words were typed in is emptied then
+  n: number
+}
+
 export interface AssistState {
+  // the query the AI wrote, for the answer card; none once the draft holds another
+  card?: AnswerCardState | null
+  // the label names to pick a grouping label from
+  labelNames?: (metric?: string) => Promise<string[]>
   // the buttons are shown: ai on, the grants held
   available: boolean
   // the actions that change the draft are allowed (the write grant)
@@ -218,6 +238,12 @@ export function useAssist(i: AssistInput): AssistState {
   // `putAs`: the queries the answer put in; a kept name is spoken of only while the query is as it was put in
   const [notPut, setNotPut] = useState<(Held & { putAs?: Record<string, string> }) | null>(null)
   const [told, setTold] = useState<ShownNotice[]>([])
+  const [card, setCard] = useState<AnswerCardState | null>(null)
+  // the words that made the query last put in, and the queries each sentence was answered with
+  const madeBy = useRef<{ query: string; words: string } | null>(null)
+  const tried = useRef(new Map<string, string[]>())
+  const cardCount = useRef(0)
+  const cardRef = useRef<string | undefined>(undefined)
   // every cluster's name: a name in the person's words may be a cluster's and not a namespace's
   const clusters = useQuery({ queryKey: ['clusters-accessible'], queryFn: () => clustersApi.listClusters(true), enabled: available, retry: false, staleTime: 30_000 })
   const clusterNames = useRef<readonly ClusterName[]>([])
@@ -288,6 +314,7 @@ export function useAssist(i: AssistInput): AssistState {
     setUsage(undefined)
     setEstimate(null)
     setAnswered(null)
+    setCard(null)
     try {
       // the names the builder already holds (one kept read each, the editor's budget), never a value: the metrics, and the
       // label names of the metric the panel's query reads
@@ -337,6 +364,7 @@ export function useAssist(i: AssistInput): AssistState {
       }
       const state = (missing?: boolean, failed?: string, held?: number) => (missing ? 'none' as const : failed && !held ? 'failed' as const : 'ok' as const)
       let lists: FactList[] = []
+      let metricInfo: MetricSaid[] = []
       let metricsMissing = false
       let ownNamespaces: string[] | undefined
       const ref = asked[0]?.refId
@@ -345,6 +373,7 @@ export function useAssist(i: AssistInput): AssistState {
         unread(found.missing ? undefined : found.failed)
         namesCut = found.cut
         names = found.names
+        metricInfo = found.info ?? []
         metricsMissing = !!found.missing
         ownNamespaces = found.namespaces
         lists.push({ of: 'metrics', ref: measured?.refId, state: state(found.missing, found.failed, found.names.length), cut: found.cut, looked_for: found.words })
@@ -418,10 +447,19 @@ export function useAssist(i: AssistInput): AssistState {
         },
       }
       const scope = await scoped
-      const facts = onTables ? undefined : factsOf({
+      const screenFacts = onTables ? undefined : factsOf({
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists, levels,
         result: writes && !extra?.fresh && cur.empty && ref ? { ref, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
       })
+      // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
+      const first = asked[0]?.expr ?? ''
+      const sentExpr = asked[0] && cur.resolveQueries ? cur.resolveQueries([asked[0]])[0]?.expr ?? first : first
+      const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
+        names, info: metricInfo,
+        madeFrom: !extra?.fresh && madeBy.current?.query === first ? madeBy.current.words : undefined,
+        tried: tried.current.get(text)?.filter((q) => extra?.fresh || q !== first),
+        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim()) : undefined,
+      }) : screenFacts
       const body = { ...requestBody(input), ...scope, ...(facts ? { facts } : {}) }
       // the namespace names are checked by the server and are no input of the model
       setEstimate(estimateInputTokens({ ...body, namespaces: undefined }))
@@ -535,6 +573,19 @@ export function useAssist(i: AssistInput): AssistState {
       setNotices([...notes])
       const done = apply({ actions: fitted, dropped }, cur.draft, otherLanguage)
       const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
+      const change = done?.changes.find((c) => c.key.startsWith('query:'))
+      if (change) {
+        const at = change.key.slice(6)
+        const written = done!.draft.form.queries.find((q) => q.refId === at)
+        if (written?.expr) {
+          const store = (written.store || 'prometheus') as QueryStore
+          const before = extra?.fresh ? undefined : cur.draft.form.queries.find((q) => q.refId === at)?.expr
+          tried.current.set(text, [...(tried.current.get(text) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
+          madeBy.current = text ? { query: written.expr, words: text } : madeBy.current
+          cardCount.current += 1
+          setCard({ ref: at, store, query: written.expr, said: text, n: cardCount.current, meta: Object.fromEntries(metricInfo.map((m) => [m.name, { type: m.type }])), ...(before?.trim() ? { before } : {}) })
+        }
+      }
       // a query counts once it is in the panel: one held back counts when the person puts it in
       heldTries.current = data.tries
       if (wrote) {
@@ -595,6 +646,8 @@ export function useAssist(i: AssistInput): AssistState {
     const done = apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }, ...came], dropped: [] }, latest.current.draft, new Set())
     if (came.length > 0 && done?.changes.length) for (const q of [...rest, ...fill]) delete q.with
     const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
+    // the card speaks of the query as it is now in the draft
+    if (wrote) setCard((c) => (c && c.ref === ref ? { ...c, query: expr, before: undefined } : c))
     // a query the draft refused stays offered
     if (wrote || !done?.refused.length) setNotPut(rest.length > 0 || fill.length > 0 || kept.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, put: true } : null)
     if (wrote) {
@@ -650,6 +703,7 @@ export function useAssist(i: AssistInput): AssistState {
     if (before.cluster !== now.cluster) {
       // what was found and said was of the cluster before
       setTold([])
+      setCard(null)
       return setNotPut(null)
     }
     const moved = movedRefs(before.draft, now.draft)
@@ -681,10 +735,26 @@ export function useAssist(i: AssistInput): AssistState {
     setNotices([])
     setTold([])
     setNotPut(null)
+    setCard(null)
     if (mine.length > 0) now.setDraft(withKeys(now.draft, was, mine), reads(mine))
   }, [])
 
   const original = live.length > 0 && before.current ? withKeys(i.draft, before.current, live.map((c) => c.key)) : null
 
-  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
+  // the label names the store holds, read at the person's press (the builder's kept reads)
+  const labelNames = useCallback(async (metric?: string): Promise<string[]> => {
+    const now = latest.current
+    const q = now.draft.form.queries.find((x) => x.refId === cardRef.current)
+    const store = q?.store || 'prometheus'
+    if (store === 'prometheus') {
+      const from = q?.source && !q.source.includes('$') && now.sourceFor ? now.sourceFor(q.source).source : now.source
+      return metric ? (await (from.forAI?.() ?? from).labelNames(metric)).items : []
+    }
+    const read = completionSourceFor({ store: store as QueryStore, cluster: now.cluster, source: q?.source && !q.source.includes('$') ? q.source : undefined, ...DEFAULT_SUGGESTION_RANGE, now: Math.floor(Date.now() / SUGGESTION_CACHE_MS) * SUGGESTION_CACHE_MS, read: (key, fn) => queryClient.fetchQuery({ queryKey: key, queryFn: fn, staleTime: SUGGESTION_CACHE_MS }) })
+    return (await read.attributeRead?.())?.names ?? []
+  }, [queryClient])
+  const shownCard = card && i.draft.form.queries.find((q) => q.refId === card.ref)?.expr === card.query ? card : null
+  cardRef.current = shownCard?.ref
+
+  return { available, changes, card: shownCard, labelNames, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }

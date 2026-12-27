@@ -765,3 +765,31 @@ describe('a panel whose queries read more than one store', () => {
     source.metrics.mockImplementation(async () => ({ items: [{ name: 'up' }], truncated: false }))
   })
 })
+
+describe('the answer card and the two ways of writing', () => {
+  const good = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{job="old"}' }] } }
+  const sent = (n = -1) => post.mock.calls.at(n)?.[1] as { panel: { queries: { expr: string }[] }; facts: Record<string, unknown> }
+
+  it('speaks of the query it put in, with what was there before, until the draft holds another', async () => {
+    current = good
+    post.mockResolvedValue(answer())
+    await hook({ error: '' }).run('write_query', 'cpu rate')
+    expect(hook().card).toMatchObject({ ref: 'A', query: 'rate(cpu[5m])', before: 'up{job="old"}', said: 'cpu rate' })
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }] })
+    expect(hook().card).toBeNull()
+  })
+
+  it('writes a new query without the one there, and refines it with the words that made it', async () => {
+    current = good
+    post.mockResolvedValue(answer())
+    await hook({ error: '' }).run('write_query', 'cpu rate', {}, { fresh: true })
+    expect(sent().panel.queries[0].expr).toBe('')
+    expect(hook().card?.before).toBeUndefined()
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(rate(cpu[5m]))' } }] }))
+    await hook({ error: '' }).run('write_query', 'add them up')
+    expect(sent().panel.queries[0].expr).toBe('rate(cpu[5m])')
+    expect(sent().facts.made_from).toBe('cpu rate')
+    expect(hook().card).toMatchObject({ before: 'rate(cpu[5m])', query: 'sum(rate(cpu[5m]))' })
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+})
