@@ -84,6 +84,8 @@ func TestFiltersByErrorWords(t *testing.T) {
 		`{app="x"} |= "\"level\":\"error\""`:   false,
 		"{app=\"x\"} |= `\"level\":\"error\"`": false,
 		`{app="x"} |= " ERROR "`:               false,
+		`{app="x"} |~ "\\bERROR\\b"`:           false,
+		"{app=\"x\"} |~ `\\bERROR\\b`":         false,
 		`{app="x"} |= "[FATAL]"`:               false,
 		`{app="x"} |~ "(?i)ERROR"`:             true,
 	} {

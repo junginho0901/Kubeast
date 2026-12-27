@@ -226,6 +226,12 @@ async def test_the_rule_about_earlier_turns_is_told_when_there_are_some(monkeypa
     ("depot 파드 봐줘", "depot 파드를 확인하겠습니다.", "아무것도 읽지 않았습니다"),
     ("look at depot", "Let me check the pods in depot.", "nothing was read"),
     ("look at depot", "The depot namespace has two pods.", None),
+    # it waits for the person: nothing is said of what it has not read
+    ("파드 봐줘", "어느 네임스페이스인지 알려 주시면 확인하겠습니다.", None),
+    ("파드 봐줘", "이름이 비슷한 파드가 둘입니다. 하나를 고르시면 로그를 조회하겠습니다.", None),
+    ("look at the pod", "Which namespace is it in? Tell me and I'll check.", None),
+    ("look at the pod", "If you give me the pod name, I'll look at its logs.", None),
+    ("look at depot", "Let me check if the pods are running.", "nothing was read"),
 ])
 async def test_an_answer_that_only_says_it_will_read_has_a_line_saying_nothing_was(monkeypatch, said, reply, noted):
     events, saved, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=(said,), reply=reply)
@@ -237,3 +243,13 @@ async def test_an_answer_that_only_says_it_will_read_has_a_line_saying_nothing_w
         assert noted in shown and noted in stored
     else:
         assert shown.strip() == reply
+
+
+@pytest.mark.asyncio
+async def test_the_line_is_under_a_subscriptions_answer_too(monkeypatch):
+    from tests.test_ask_once_more_subscription import ANNOUNCE, ClaudeCode, chat, kept, shown
+
+    turn = await chat(monkeypatch, mode="false", cc=ClaudeCode([(ANNOUNCE, [])]), env={}, limit=20)
+
+    assert "nothing was read" in shown(turn) and "nothing was read" in kept(turn)["content"]
+    assert len(turn.cc.requests) == 1

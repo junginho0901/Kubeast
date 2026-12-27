@@ -2068,7 +2068,7 @@ async def _session_chat_turn(
         note = chat_steps.cut_note(spoken, cut) if cut else ""
         # an answer that only says what it will read, with nothing read: said under it, as nothing more is coming
         if not note and not explained and system_prompt_override is None and tools and not tool_calls_log \
-                and once_more.announces(last_text):
+                and once_more.left_unread(last_text):
             note = chat_steps.unread_note(spoken)
         if note:
             line = _under(last_text, note)

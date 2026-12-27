@@ -34,9 +34,12 @@ def detect_response_language(text: str) -> str:
 
 
 _CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
-# a line pasted from a terminal, a log or a table: a command, a time, a level or `key=value` at its start, or columns
-_PASTED = re.compile(r"^\s*(?:\$ |(?:kubectl|helm) |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|Error|Warning)\b|[\w.-]+=\S)"
-                     r"|\S {2,}\S+ {2,}\S|\t|\|")
+# a line pasted from a terminal, a log or a table: a command, a time, a level, `key=value` or a brace at its start,
+# or columns
+_PASTED = re.compile(r"^\s*(?:\$ |(?:kubectl|helm) |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|Error|Warning)\b[^,]*[:=\]]"
+                     r"|[\w.-]+=\S|[{\[<])|\S {2,}\S+ {2,}\S|\t| \| ")
+# `what: why`, as errors and YAML write it; a request written so ("fix this: …") is the person's
+_WHAT_WHY = re.compile(r"\w: \S")
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 # words an English sentence is built of, whatever it is about (those a query uses too, by, from, and, or, on, are left
 # out), and the verbs a request starts with
@@ -68,6 +71,16 @@ def _says_a_language(line: str) -> bool:
     return len(words) >= (3 if line.rstrip().endswith("?") else 4) and "," not in line
 
 
+def _pasted(line: str) -> bool:
+    if line.rstrip().endswith("?"):  # a question is the person's own
+        return False
+    if _PASTED.search(line):
+        return True
+    words = [w for w in line.lower().split() if w not in _BEFORE_A_REQUEST]
+    # "Get" also starts the error a client prints for a failed request
+    return bool(_WHAT_WHY.search(line)) and not (words and words[0] in _REQUEST - {"get"})
+
+
 def only_names(text: str) -> bool:
     """Whether a message says no language: names, numbers, code, pasted output or a reply of a word or two."""
     if not (text or "").strip():
@@ -75,7 +88,7 @@ def only_names(text: str) -> bool:
     rest = _CODE_SPAN.sub(" ", text)
     if any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in rest):
         return False
-    return not any(_says_a_language(line) for line in rest.splitlines() if not _PASTED.search(line))
+    return not any(_says_a_language(line) for line in rest.splitlines() if not _pasted(line))
 
 
 def spoken(message: str, earlier: Sequence[str]) -> str:
@@ -88,8 +101,8 @@ def spoken(message: str, earlier: Sequence[str]) -> str:
 
 # part of the line after the history, in every turn of AI Chat
 NAME_RULE = (
-    "Names: before you say that a name the user gives is not found, look for it as a namespace and as a workload; where "
-    "you cannot read where it could be, say that instead. When it is not found, say so first; do not put another name "
+    "Names: before you say that a name the user gives is not found, look for it as a namespace, as a workload and as "
+    "whatever else the question takes it for; where you cannot read where it could be, say that instead. When it is not found, say so first; do not put another name "
     "in its place, or read it as every namespace, without saying so."
 )
 # and, in a conversation that has earlier messages of the person's

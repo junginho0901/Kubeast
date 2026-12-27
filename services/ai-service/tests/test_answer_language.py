@@ -13,6 +13,7 @@ EARLIER = ["depot 네임스페이스에서 죽는 파드 있어?"]
                                      "`kubectl get po`", "kubectl get pods -n depot", "{app=\"ledger\"}", "why?", "yes", "ok",
                                      "continue", "restart", "yes please",
                                      "Error: failed to create pod: the server rejected it", "NAME   READY   STATUS",
+                                     "Liveness probe failed: HTTP probe failed with statuscode: 500", "apiVersion: v1\nkind: Pod\nmetadata:\n  name: a",
                                      "```\nthe pod is not ready\n```"])
 def test_a_name_a_short_reply_or_pasted_output_keeps_the_language_before(message):
     assert only_names(message)
@@ -22,7 +23,9 @@ def test_a_name_a_short_reply_or_pasted_output_keeps_the_language_before(message
 @pytest.mark.parametrize("message", ["show me the logs", "why is it down?", "English please", "and the other one",
                                      "what about ledger-worker", "delete ledger-worker", "please restart quartz",
                                      "it's 5:30", "let's re-check", "who's on-call?", "pods crashing again?",
-                                     "what does this mean?\nError: failed to create pod"])
+                                     "what does this mean?\nError: failed to create pod", "helm upgrade fails, what should I do?",
+                                     "kubectl says forbidden, why?", "Error rate is high, find out why", "why does x | json fail?",
+                                     "fix this: the pod restarts", "please explain this: OOMKilled again"])
 def test_an_english_sentence_or_request_is_answered_in_english(message):
     assert spoken(message, EARLIER) == message
     assert detect_response_language(spoken(message, EARLIER)) == "English"

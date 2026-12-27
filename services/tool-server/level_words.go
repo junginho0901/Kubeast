@@ -202,9 +202,10 @@ var levelWritten = regexp.MustCompile(`\b(?:ERROR|FATAL|PANIC|CRITICAL)\b`)
 
 // filtersByErrorWords is whether query picks lines by a word for a failure and not by their level.
 func filtersByErrorWords(query string, victoriaLogs bool) bool {
-	plain := strings.ReplaceAll(query, `\"`, `"`) // "\"level\":\"error\"" is a level as a JSON line writes it
+	// "\"level\":\"error\"" is a level as a JSON line writes it, "\\bERROR\\b" one in capitals
+	plain := strings.NewReplacer(`\"`, `"`, `\\b`, ` `, `\b`, ` `).Replace(query)
 	anyCase := strings.Contains(query, "(?i)") || victoriaLogs && strings.Contains(query, "i(")
-	if levelInQuery.MatchString(plain) || strings.Contains(query, levelInText) || !anyCase && levelWritten.MatchString(query) {
+	if levelInQuery.MatchString(plain) || strings.Contains(query, levelInText) || !anyCase && levelWritten.MatchString(plain) {
 		return false
 	}
 	if !victoriaLogs {
