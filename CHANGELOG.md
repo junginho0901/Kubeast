@@ -66,6 +66,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A log search for words or a written query that finds nothing says that no line matches the search, not that the range has no lines.
+- Dashboards, AI drafts on VictoriaLogs: a log query that words or a field filter leave empty says that lines of its selection are there.
 - "Write the query" and "Fix with AI" on a Prometheus query are told the label names on its metrics, under Explore's query box and in a panel whose query box is empty, so a cluster that names its namespace or pod label otherwise is not answered with a label it has not.
 - The AI's reads of a dashboard panel say when the panel's own relative time or time shift cannot be read and is not applied.
 - Cause investigation: a question in Korean such as `502가` or `timeout이 request에서` is seen as a symptom of failing or slow requests.
