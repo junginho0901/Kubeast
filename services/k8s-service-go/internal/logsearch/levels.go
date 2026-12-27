@@ -294,7 +294,7 @@ func (c Config) vlSelecting(q string) (string, error) {
 			return "", fmt.Errorf("%w: a query with or between its filters has no one selecting part", ErrInvalidLogQL)
 		case low == "and":
 		case low == "not" || low == "!" || low == "-":
-			not = term + " "
+			not += term + " "
 		default:
 			// a negated filter on one of the install's names is sent as written (label values all the same); a negated
 			// stream filter is not

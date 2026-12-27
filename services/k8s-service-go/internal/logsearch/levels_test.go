@@ -220,6 +220,8 @@ func TestSelectingPart(t *testing.T) {
 		`not {app="web"} -k8s.pod.name:x !{a="b"} secret`:               `-k8s.pod.name:x`,
 		`not k8s.pod.name:="web-0" !k8s.namespace.name:web -user.id:7`:  `not k8s.pod.name:="web-0" !k8s.namespace.name:web`,
 		`-k8s.pod.name:in(secret | fields k8s.pod.name) not secret`:     `*`,
+		`not not k8s.pod.name:x`:                                        `not not k8s.pod.name:x`,
+		`not ! k8s.pod.name:x`:                                          `not ! k8s.pod.name:x`,
 		`{app="web"}{env="a b|c"} # or {x="y"}` + "\n" + `boom`:         `{app="web"} {env="a b|c"}`,
 		`{app="web"} (error or warn)`:                                   `{app="web"}`,
 		`k8s.pod.name:in(secret | fields k8s.pod.name)`:                 `*`,
