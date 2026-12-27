@@ -25,6 +25,21 @@ export interface AccessTarget {
 // asked; if it cannot be asked, the app permission decides as before. The server also answers no, without asking the
 // cluster, where it would refuse the action itself: outside a limited grant and in the namespaces it guards.
 export function useCanI(permission: string, verb: string, target?: AccessTarget): boolean {
+  const { allowed, data, isError } = useAccessAnswer(permission, verb, target)
+  if (!allowed) return false
+  if (!target || isError) return true
+  return data === true
+}
+
+// Whether the create button is hidden only because the cluster says no across every namespace: the person may still
+// create in one, which is asked once it is chosen. It reads the answer the button asked for, and asks nothing more.
+export function useCreateRefusedEverywhere(permission: string, target: AccessTarget): boolean {
+  const { allowed, data, isError, namespace } = useAccessAnswer(permission, 'create', target)
+  // a later ask that failed keeps the old no beside the error, and the button is back by the fallback: nothing is known
+  return allowed && !isError && data === false && namespace === ''
+}
+
+function useAccessAnswer(permission: string, verb: string, target?: AccessTarget) {
   const { has } = usePermission()
   const allowed = has(permission)
   const name = target?.name ?? ''
@@ -37,9 +52,7 @@ export function useCanI(permission: string, verb: string, target?: AccessTarget)
     staleTime: 60_000,
     retry: false,
   })
-  if (!allowed) return false
-  if (!target || isError) return true
-  return data === true
+  return { allowed, data, isError, namespace }
 }
 
 export function useCanCreate(permission: string, target?: AccessTarget): boolean {

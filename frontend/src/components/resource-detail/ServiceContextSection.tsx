@@ -47,7 +47,8 @@ function CopySnippet({ snippet }: { snippet: string }) {
   )
 }
 
-const says = (d: ServiceContext) => !!(d.owner || d.tier || d.lifecycle || d.runbook || d.slo?.length || d.invalid?.length)
+const declares = (d: ServiceContext) => !!(d.owner || d.tier || d.lifecycle || d.runbook || d.slo?.length || d.invalid?.length)
+const says = (d: ServiceContext) => declares(d) || !!d.slo_unread?.length
 
 // annotations and labels: the object's own, where the window holds them.
 type Props = { kind: string; namespace?: string; name: string; annotations?: Record<string, string>; labels?: Record<string, string> }
@@ -82,7 +83,8 @@ export default function ServiceContextSection({ kind, namespace, name, annotatio
   if (!shown && !failed) return null
 
   // a pod's, ReplicaSet's or Job's values are its workload's, which the window has to name
-  const target = shown?.target
+  const stated = shown && declares(shown) ? shown : undefined
+  const target = stated?.target
   const elsewhere = target && (target.resource_type !== type || target.name !== name)
     ? `${Object.keys(RESOURCE_TYPES).find((k) => RESOURCE_TYPES[k] === target.resource_type) ?? target.resource_type} ${target.name}`
     : ''
@@ -101,7 +103,7 @@ export default function ServiceContextSection({ kind, namespace, name, annotatio
     lifecycle: t('serviceContext.lifecycle', { defaultValue: 'Lifecycle' }),
     runbook: t('serviceContext.runbook', { defaultValue: 'Runbook' }),
   }
-  const snippet = shown ? annotationSnippet(shown.keys ?? {}) : ''
+  const snippet = stated ? annotationSnippet(stated.keys ?? {}) : ''
 
   return (
     <div data-testid="service-context">
