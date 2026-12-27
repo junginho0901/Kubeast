@@ -125,6 +125,8 @@ export function panelReadOf(kept: Kept | null, reads: ReadSnapshot[], view?: str
     if (trace) merged.trace = trace
     const warnings = warningsOf(done.flatMap((d) => d?.warnings ?? []))
     if (warnings.length > 0) merged.warnings = warnings
+    const infos = warningsOf(done.flatMap((d) => d?.infos ?? []))
+    if (infos.length > 0) merged.infos = infos
     const costs = done.flatMap((d) => (d?.cost ? [d.cost] : []))
     if (costs.length > 0) merged.costs = costs
     const readAt = asked.length > 0 ? Math.min(...asked.map((q) => q.dataUpdatedAt)) : undefined

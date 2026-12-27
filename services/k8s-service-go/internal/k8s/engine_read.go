@@ -243,7 +243,7 @@ func (s *Service) EngineQuery(ctx context.Context, owner EngineOwner, store, exp
 func readRuleAnswer(body io.Reader, max int) ([]PrometheusInstantSeries, []string, error) {
 	limited := &io.LimitedReader{R: body, N: EngineAnswerMaxBytes + 1}
 	var shape answerShape
-	series, more, _, warnings, err := decodeAnswerCut(limited, max, nil, &shape)
+	series, more, _, warnings, err := decodeAnswerCut(limited, max, nil, &shape, nil)
 	switch {
 	case limited.N <= 0:
 		return nil, nil, fmt.Errorf("%w: more than %d MiB: keep fewer labels in the result, with sum by (…) for one", ErrEngineTooLarge, EngineAnswerMaxBytes>>20)
