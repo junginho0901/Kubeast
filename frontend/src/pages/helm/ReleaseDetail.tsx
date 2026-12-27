@@ -280,6 +280,10 @@ function HelmReleaseDetail() {
         </>}
       />
 
+      {rel.status === 'pending-rollback' && (
+        <Callout tone="warning" data-testid="helm-pending-rollback">{t('helmReleaseDetail.pendingRollback')}</Callout>
+      )}
+
       <Tabs
         activation="manual"
         aria-label={rel.name}
@@ -291,7 +295,7 @@ function HelmReleaseDetail() {
       />
 
       {tab === 'overview' && <OverviewTab detail={rel} />}
-      {tab === 'values' && <ValuesTab namespace={namespace} name={name} />}
+      {tab === 'values' && <ValuesTab namespace={namespace} name={name} subcharts={rel.subcharts} />}
       {tab === 'manifest' && <ManifestTab namespace={namespace} name={name} />}
       {tab === 'notes' && <NotesTab namespace={namespace} name={name} />}
       {tab === 'history' && <HistoryTab namespace={namespace} name={name} currentRevision={rel.revision} releaseNotReadAgain={detailQuery.isError} />}
