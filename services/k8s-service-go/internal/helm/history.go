@@ -55,7 +55,9 @@ func sdkHistory(cfg *action.Configuration, name string) ([]HistoryEntry, error) 
 		if r.Chart != nil {
 			meta = r.Chart.Metadata
 		}
-		out = append(out, historyEntry(r.Version, r.Info, meta))
+		e := historyEntry(r.Version, r.Info, meta)
+		e.Description = MaskReason(e.Description, r.Name, r.Namespace, r.Config)
+		out = append(out, e)
 	}
 	return out, nil
 }
@@ -108,7 +110,20 @@ func decodeHistoryEntry(data []byte) (HistoryEntry, error) {
 	if r.Chart != nil {
 		meta = r.Chart.Metadata
 	}
-	return historyEntry(r.Version, r.Info, meta), nil
+	e := historyEntry(r.Version, r.Info, meta)
+	// the values are decoded only for a description that is not one of Helm's own sentences
+	if !fixedReason(e.Description) {
+		var values struct {
+			Name      string                 `json:"name"`
+			Namespace string                 `json:"namespace"`
+			Config    map[string]interface{} `json:"config"`
+		}
+		if err := json.Unmarshal(raw, &values); err != nil {
+			return HistoryEntry{}, err
+		}
+		e.Description = MaskReason(e.Description, values.Name, values.Namespace, values.Config)
+	}
+	return e, nil
 }
 
 func historyEntry(version int, info *release.Info, meta *chart.Metadata) HistoryEntry {

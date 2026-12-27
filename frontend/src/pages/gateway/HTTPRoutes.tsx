@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -25,6 +26,7 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
@@ -177,21 +179,20 @@ export default function HTTPRoutes() {
     if (!Array.isArray(httpRoutes)) return null
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = httpRoutes.length
-    const unresolved = httpRoutes.filter((r) => r.resolved_refs === false).length
-    const prefix = unresolved > 0 ? '⚠️ ' : ''
+    const broken = brokenRows(httpRoutes)
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} HTTPRoute: ${total}${unresolved ? ` (unresolved references ${unresolved})` : ''}`,
+      summary: `${broken.mark}${nsLabel} HTTPRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, unresolved_refs: unresolved },
+        stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedHTTPRoutes as unknown as Record<string, unknown>[], {
           total: sortedHTTPRoutes.length,
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'hostnames', 'parent_refs_count', 'rule_count', 'backend_refs_count', 'accepted', 'resolved_refs', 'status'],
-          filterProblematic: (r) => (r as unknown as HTTPRouteInfo).resolved_refs === false,
+          filterProblematic: (r) => statusBroken((r as unknown as HTTPRouteInfo).status),
           linkBuilder: (r) => {
             const ht = r as unknown as HTTPRouteInfo
             return buildResourceLink('HTTPRoute', ht.namespace, ht.name)
@@ -240,6 +241,7 @@ spec:
         title={tr('httpRoutesPage.title', 'HTTPRoutes')}
         description={tr('httpRoutesPage.subtitle', 'Inspect and manage Gateway API HTTPRoute resources across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.httproute.create" group="gateway.networking.k8s.io" resource="httproutes" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

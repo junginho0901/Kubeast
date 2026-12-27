@@ -45,6 +45,8 @@ type ruleTargetFake struct {
 	calls           int // every call of the cluster
 	truncated       bool
 	slowList        bool // the list answers only when its time is over
+	proms           []unstructured.Unstructured
+	labelsErr       error
 }
 
 func (f *ruleTargetFake) RuleObjects(ctx context.Context) ([]unstructured.Unstructured, bool, error) {
@@ -63,10 +65,10 @@ func (f *ruleTargetFake) RuleObject(context.Context, string, string) (*unstructu
 	return nil, apierrors.NewNotFound(schema.GroupResource{}, "r")
 }
 func (f *ruleTargetFake) Prometheuses(context.Context) ([]unstructured.Unstructured, error) {
-	return nil, nil
+	return f.proms, nil
 }
 func (f *ruleTargetFake) NamespaceLabels(context.Context, string) (map[string]string, error) {
-	return nil, nil
+	return nil, f.labelsErr
 }
 func (f *ruleTargetFake) DryRun(context.Context, *unstructured.Unstructured) error {
 	f.dry++

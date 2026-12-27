@@ -91,8 +91,10 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 	matches := make([]map[string]string, 0, limit)
 	notes := []string{}
 	truncated, listCut := false, false
-	for _, kind := range kinds {
+	var notSearched []string
+	for k, kind := range kinds {
 		if truncated {
+			notSearched, kinds = kinds[k:], kinds[:k]
 			break
 		}
 		if isPodsKind(kind) {
@@ -114,6 +116,7 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		}
 		var refused []string // the namespaces of a grant the cluster refused the kind in
 		var refusal, failure string
+		var cut []string // the namespaces whose list was cut
 		for i, ns := range nsTargets(namespaces) {
 			cmd := []string{"get", kind}
 			cmd = append(cmd, ns...)
@@ -146,7 +149,11 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 			if at := strings.Index(text, truncatedMarkerLead); at >= 0 {
 				text = text[:strings.LastIndexByte(text[:at], '\n')+1]
 				listCut = true
-				notes = append(notes, fmt.Sprintf("%s: the list was cut at the output limit; the rest was not searched", kind))
+				if i < len(namespaces) {
+					cut = append(cut, namespaces[i])
+				} else {
+					cut = append(cut, "")
+				}
 			}
 			for _, line := range strings.Split(text, "\n") {
 				fields := strings.Fields(line)
@@ -184,6 +191,13 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 				}
 				matches = append(matches, entry)
 			}
+		}
+		if len(cut) > 0 {
+			of := ""
+			if len(namespaces) > 1 {
+				of = " of " + notedNames(cut)
+			}
+			notes = append(notes, fmt.Sprintf("%s: the list%s was cut at the output limit; the rest was not searched", kind, of))
 		}
 		if len(refused) > 0 {
 			notes = append(notes, fmt.Sprintf("%s: %s: %s", kind, notedNames(refused), refusal))
@@ -228,6 +242,24 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		"searched":  map[string]interface{}{"kinds": kinds, "namespaces": searched},
 		"truncated": truncated,
 		"notes":     notes,
+	}
+	if len(notSearched) > 0 {
+		result["not_searched"] = notSearched
+		notes = append(notes, "stopped at the limit of matches: the kinds in not_searched were not looked at")
+		result["notes"] = notes
+	}
+	for _, kind := range kinds {
+		if !slices.ContainsFunc(matches, func(m map[string]string) bool { return m["kind"] == kind }) {
+			continue
+		}
+		several, _, err := kindsNamed(ctx, headers, kind, false)
+		if err != nil {
+			break // a failed read is not kept: the next kind would read again
+		}
+		if len(several) > 1 {
+			notes = append(notes, severalGroupsNote(kind, several))
+			result["notes"] = notes
+		}
 	}
 	if none {
 		if listCut && len(matches) == 0 {

@@ -14,7 +14,7 @@
 태그가 붙은 스크립트를 내려받아 내용을 확인한 뒤 실행하세요. 검토하지 않은 스크립트를 `curl | bash`로 바로 실행하지 마세요.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # 차트 버전 지정
-bash install.sh --version 0.9.0
+bash install.sh --version 0.9.1
 ```
 
 > 필요한 것: `kubectl`, `helm`, 접근할 수 있는 Kubernetes 클러스터
@@ -40,13 +40,13 @@ bash install.sh --version 0.9.0
 ### 옵션 2. Helm 직접 사용
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # 선택: 나중에 UI에서도 등록 가능
 
 # 가장 가볍게: AI·캐시 없이 콘솔·관리·감사만 (파드 6개, docs/ko/architecture.md "자원 사용량")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/helm/kubeast/values-minimal.yaml
 ```
 
 #### EKS에서 회사 로그인과 DB를 쓸 때
@@ -74,9 +74,9 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -
 4. 설치합니다.
 
    ```bash
-   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
+   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/helm/kubeast/values-eks.yaml
    # values-eks.yaml을 고친 뒤
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
      -n kubeast --create-namespace -f values-eks.yaml
    ```
 
@@ -85,7 +85,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -
 ### 옵션 3. Docker Compose (클러스터 없이 단일 호스트)
 
 ```bash
-git clone --branch v0.9.0 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.9.1 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -117,6 +117,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 업그레이드하기 전에 현재 버전과 설치할 버전에 맞는 안내에서 사전 점검, 변경 내용, 롤백 방법을 확인하세요.
 
 - 0.9.x → 0.9.2: [0.9.x에서 0.9.2로 업그레이드](upgrade-0.9.2.md)
+- 0.9.0 → 0.9.1: [0.9.0에서 0.9.1로 업그레이드](upgrade-0.9.1.md)
 - 0.8.5 → 0.9.0: [0.8.5에서 0.9.0으로 업그레이드](upgrade-0.9.0.md)
 - 0.8.4 → 0.8.5: [0.8.4에서 0.8.5로 업그레이드](upgrade-0.8.5.md)
 - 0.8.3 → 0.8.4: [0.8.3에서 0.8.4로 업그레이드](upgrade-0.8.4.md)
@@ -130,7 +131,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 [지원 정책](support-policy.md#업그레이드)에 적힌 대로 한 릴리스씩 올리세요. 고침을 받는 릴리스도 거기에 있습니다.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
   -n kubeast --reset-then-reuse-values
 ```
 
@@ -494,8 +495,8 @@ API로 모델 설정을 저장할 때는(`POST`와 `PATCH /api/v1/ai/model-confi
 - `custom`과 그 밖의 공급자는 `base_url`을 지정해야 합니다. Kubeast는 지정한 주소를 OpenAI 호환 엔드포인트로 호출합니다. 0.8.0 전에 다른 공급자 이름과 `base_url`을 함께 저장한 설정도 계속 사용할 수 있습니다.
 - `custom`과 그 밖의 공급자에서 `base_url`을 생략하면 400을 반환합니다. 0.8.0 전에는 같은 설정에서 채팅 요청이 OpenAI로 전송됐고 `groq`, `deepseek`, `mistral`, `together`, `fireworks`의 **Test** 요청은 각 공급자로 전송됐습니다.
 - 업그레이드 전에 주소 없이 저장한 설정도 목록에는 남습니다. 채팅과 **Test**는 요청을 보내기 전에 해당 설정을 거절합니다. 비활성화하거나 삭제할 수 있으며, 다른 항목을 변경하려면 `base_url`을 지정하거나 위 공급자 중 하나로 바꾸세요.
-- `base_url`이 있는 Gemini 설정의 **Test**는 채팅처럼 그 주소의 OpenAI 호환 API를 부릅니다.
-- Gemini 설정에 `base_url`이 없으면 **Test**는 Google 자체 API(`generateContent`)에 도구 없이 짧은 응답을 요청합니다. 채팅은 Google의 OpenAI 호환 주소에 도구를 포함해 요청합니다. **Test** 성공은 키와 모델 이름을 사용할 수 있다는 뜻입니다. 도구 지원 여부는 실제로 도구를 호출하는 첫 채팅 응답에서 확인하세요.
+- **Test**는 채팅과 같은 방법으로 한 번 묻습니다. 주소와 API가 같고(Gemini는 Google의 OpenAI 호환 API), 설정의 옵션, 추가 헤더, 답 길이와 작은 도구 하나를 함께 보냅니다. Ollama에는 짧은 답을 요청합니다. `base_url`이 없는 Gemini 설정에 Google이 429로 답하면 할당량 경고와 함께 성공으로 표시합니다.
+- 도구를 받지 않는 모델은 **Test**가 실패하고, 공급자가 보낸 메시지가 나옵니다. AI Chat과 조사는 호출에 도구를 함께 보냅니다. Optimization 설명은 도구를 보내지 않으므로, 이런 모델도 저장해서 그 용도로 선택할 수 있습니다.
 
 **그 밖의 OpenAI 호환 공급자**를 사용하려면 provider에 `custom`을 선택하고 `base_url`에 주소를 지정한 뒤 키를 입력하세요.
 

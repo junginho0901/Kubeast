@@ -65,8 +65,9 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
         + "- For a crashed or restarting container read the previous log (k8s_get_pod_logs previous=true); narrow events with kind and name.\n"
         "- When the alert does not name one object, start with the issues tool for its namespace. Use prometheus_query for a metric's recent trend "
         "and logsearch for the logs of pods that are gone — when those tools are offered; when they are not, the cluster has no such feature.\n"
-        "- When loki_query is offered, count errors over time with a metric query (sum by (k8s_pod_name) (count_over_time({…} |= \"error\" [5m]))) "
-        "instead of reading many lines, check label names with loki_labels first, and group error kinds with loki_patterns; read the logs "
+        "- When loki_query is offered, count errors over time with a metric query (sum by (<label>) (count_over_time({…} <level filter> [5m]))) "
+        "instead of reading many lines, check label names with loki_labels first and take the level filter from its `level` (filters, "
+        "or text_filters where lines have no level field), not a search for the word (when that finds 0 and you cannot say you know every way this store writes levels, search the failure's words too); group error kinds with loki_patterns; read the logs "
         "around the time a metric jumped.\n"
         "- When traces_search is offered, find slow or failing requests of the affected service with traces_compare or traces_search "
         "(attribute names from traces_tags), open one with traces_get to see which span took the time or failed, and use a trace ID "
@@ -308,6 +309,17 @@ def step_zero_note(reason: str, language: str) -> str:
 def narrowing_note(reason: str, language: str) -> str:
     """step_zero_note for the narrowing; under the changes' note when both gave nothing."""
     return "\n\n---\n\n" + _NARROWING_NOTE.get(language, _NARROWING_NOTE["en"]).format(reason=reason)
+
+
+_CUT_NOTE = {
+    "en": "This report was cut off at the model's answer length: it is not complete.",
+    "ko": "이 보고서는 모델의 답 길이 한도에서 잘렸습니다. 끝까지 쓴 보고서가 아닙니다.",
+}
+
+
+def cut_note(language: str) -> str:
+    """Under a report that stopped at its answer length before it was whole."""
+    return "\n\n---\n\n" + _CUT_NOTE.get(language, _CUT_NOTE["en"])
 
 
 def final_step_message(rules: bool = False) -> str:

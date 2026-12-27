@@ -273,11 +273,23 @@ async def hourly_cap_locked(db, lock) -> AsyncIterator[None]:
     yield
 
 
+def of_earlier_firing(inv, item: AlertInboxItem) -> bool:
+    """Whether the investigation an inbox row shows (inbox.investigations_for) is of an earlier firing of its alert:
+    its starts_at is another's; without one, it was received before the row's first notification. A skipped row is not: it
+    holds no report, and its reason is of the last time the alert was skipped (fold_skip), this firing's too."""
+    if inv.status == "skipped":
+        return False
+    if inv.starts_at is not None:
+        return inv.starts_at != item.starts_at
+    return inv.received_at < item.first_received_at
+
+
 async def queue_requested(
     db, item: AlertInboxItem, *, requested_by: str, now: datetime, record: Callable[[str], Awaitable[bool]],
 ) -> tuple[Optional[str], bool]:
     """A person's "Investigate now" on an inbox alert: (the id of this firing's investigation, as
-    inbox.investigations_for picks it, False) when one is queued, running or done, else (a new queued row's id, True)
+    inbox.investigations_for picks it, False) when one is queued or running, or done and of this firing (of_earlier_firing),
+    else (a new queued row's id, True)
     — written as the webhook writes a row, and kept only when record(id) stored its audit row ((None, False) when it
     did not). The inbox row stays locked meanwhile, so two presses at once queue one investigation."""
     async with db.async_session() as s:
@@ -300,7 +312,7 @@ async def queue_requested(
             .limit(1)
         )
         current = (await s.execute(q)).scalars().first()
-        if current is not None and current.status in BUSY_STATUSES:
+        if current is not None and current.status in BUSY_STATUSES and not (current.status == "done" and of_earlier_firing(current, item)):
             return current.id, False
         inv_id = f"inv-{uuid.uuid4().hex[:16]}"
         labels = item.labels or {}

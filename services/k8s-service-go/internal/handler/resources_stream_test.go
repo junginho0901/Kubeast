@@ -12,7 +12,7 @@ import (
 // Advanced Search's list goes out as it comes, Secret values masked, ending with whether it was cut.
 func TestWriteRawListStreamsMasksAndEnds(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeRawList(rec, 25, func(head func(string, string) error, item func(map[string]interface{}, *string) error) (bool, int64, error) {
+	writeRawList(rec, 25, false, func(head func(string, string) error, item func(map[string]interface{}, *string) error) (bool, int64, error) {
 		if err := head("SecretList", "v1"); err != nil {
 			return false, 0, err
 		}
@@ -45,7 +45,7 @@ func TestWriteRawListErrors(t *testing.T) {
 	// before the first page: the error's own status, no list
 	rec := httptest.NewRecorder()
 	failed := false
-	writeRawList(rec, 25, func(func(string, string) error, func(map[string]interface{}, *string) error) (bool, int64, error) {
+	writeRawList(rec, 25, false, func(func(string, string) error, func(map[string]interface{}, *string) error) (bool, int64, error) {
 		return false, 0, errors.New("forbidden")
 	}, func(w http.ResponseWriter, err error) { failed = true; w.WriteHeader(http.StatusForbidden) })
 	if !failed || rec.Code != http.StatusForbidden {
@@ -53,7 +53,7 @@ func TestWriteRawListErrors(t *testing.T) {
 	}
 	// on a later page: the list so far, marked cut, with the error
 	rec = httptest.NewRecorder()
-	writeRawList(rec, 25, func(head func(string, string) error, item func(map[string]interface{}, *string) error) (bool, int64, error) {
+	writeRawList(rec, 25, false, func(head func(string, string) error, item func(map[string]interface{}, *string) error) (bool, int64, error) {
 		_ = head("PodList", "v1")
 		_ = item(map[string]interface{}{"kind": "Pod"}, nil)
 		return false, 0, errors.New("the continue token expired")
@@ -72,7 +72,7 @@ func TestWriteRawListErrors(t *testing.T) {
 func TestWriteRawListPrinterStatus(t *testing.T) {
 	rec := httptest.NewRecorder()
 	crash, empty := "CrashLoopBackOff", ""
-	writeRawList(rec, 25, func(head func(string, string) error, item func(map[string]interface{}, *string) error) (bool, int64, error) {
+	writeRawList(rec, 25, false, func(head func(string, string) error, item func(map[string]interface{}, *string) error) (bool, int64, error) {
 		_ = head("PodList", "v1")
 		for i, st := range []*string{&crash, nil, &empty} {
 			if err := item(map[string]interface{}{"kind": "Pod", "metadata": map[string]interface{}{"name": fmt.Sprint(i)}}, st); err != nil {
@@ -89,7 +89,7 @@ func TestWriteRawListPrinterStatus(t *testing.T) {
 		t.Fatalf("answer %v", got)
 	}
 	rec = httptest.NewRecorder()
-	writeRawList(rec, 25, func(func(string, string) error, func(map[string]interface{}, *string) error) (bool, int64, error) {
+	writeRawList(rec, 25, false, func(func(string, string) error, func(map[string]interface{}, *string) error) (bool, int64, error) {
 		return false, 0, nil
 	}, func(http.ResponseWriter, error) { t.Fatal("no failure expected") })
 	got = nil

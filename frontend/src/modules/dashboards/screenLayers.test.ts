@@ -156,3 +156,18 @@ describe('every screen of the module has a layer', () => {
     expect([own.text, ...imported].some((text) => text.includes('useAIContext(')), `${rel} or a file it imports calls useAIContext`).toBe(true)
   })
 })
+
+describe('the editor, with reads that did not answer', () => {
+  it('names them before the notes a long reason could push past the 300 characters the chat keeps', () => {
+    const reason = Object.assign(new Error('x'.repeat(400)), {})
+    const layer = editLayer({ isNew: false, id: ID, title: 'Web', cluster: 'c1', version: 3, dirty: false, tab: 'layout', panels: [], variables: 0, noSave: 'no_write', unread: { teams: reason, temporary: reason } })
+    expect(layer.summary.slice(0, 300)).toContain('not read: teams, temporary dashboard limits')
+  })
+})
+
+describe('the editor, with a read that failed only on reading again', () => {
+  it('does not say it was not read', () => {
+    const layer = editLayer({ isNew: false, id: ID, title: 'Web', cluster: 'c1', version: 3, dirty: false, tab: 'layout', panels: [], variables: 0, unread: { teamsRefresh: new Error('boom'), temporary: new Error('boom') } })
+    expect(layer.summary).toContain(' · not read: temporary dashboard limits · not read again: teams')
+  })
+})

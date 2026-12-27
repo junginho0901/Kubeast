@@ -33,6 +33,7 @@ import { readsHygiene } from '@/utils/adminAccess'
 import { hygieneFindingTarget } from '@/utils/detailTargets'
 import { utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
+import { ListReadFailure } from '@/components/resource-detail/DescribeFailure'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { answerPageSize, serverPageRead } from '@/utils/fitServerPage'
@@ -100,7 +101,7 @@ export default function ClusterHygiene() {
   const everyCluster = has('admin.clusters.list')
   const canExport = has('admin.hygiene.export')
   const canSignoff = has('admin.hygiene.signoff')
-  const { data: reachable = [] } = useQuery({ queryKey: ['clusters', 'all', everyCluster], queryFn: () => clustersApi.listClusters(!everyCluster) })
+  const { data: reachable = [], error: clustersError } = useQuery({ queryKey: ['clusters', 'all', everyCluster], queryFn: () => clustersApi.listClusters(!everyCluster) })
   const clusters = reachable.filter((c) => readsHygiene(has, namespacesOn(c.id), c.id))
   const clusterIds = clusters.map((c) => c.id).join(',')
   useEffect(() => {
@@ -228,6 +229,7 @@ export default function ClusterHygiene() {
       cluster, tab, viewing_snapshot: !!viewId, generated_at: report.generated_at,
       server_version: report.server_version, target_version: report.target_version,
       next_due: live?.next_due, due: live?.due, last_reviewed_at: live?.last_review?.reviewed_at,
+      ...(live?.last_review_unread ? { last_review_not_read: true } : {}),
       // Past sign-offs: the page on screen, and how many the cluster has
       reviewed_at: tab === 'history' && !(historyError && !historyHasRows) ? history.map((r) => r.reviewed_at) : undefined,
       // the list is the screen's failure when it has no row and an error (a list read as empty and not read again too)
@@ -319,6 +321,7 @@ export default function ClusterHygiene() {
         </Callout>
       )}
 
+      {clustersError ? <ListReadFailure error={clustersError} list="Clusters" /> : null}
       {(viewId ? viewedError : reportError) && !report && (
         <Callout tone="critical" className="shrink-0" data-testid="hygiene-error">
           {failureText(viewId ? viewedError : reportError)}
@@ -352,16 +355,18 @@ export default function ClusterHygiene() {
           {!viewId && live && (
             <>
               <span className="text-fg-neutral">
-                {live.last_review
+                {live.last_review_unread
+                  ? tr('clusterHygiene.reviewUnread', 'Past sign-offs could not be read')
+                  : live.last_review
                   ? tr('clusterHygiene.lastReview', 'Last sign-off {{when}} by {{who}}', { when: formatWhen(live.last_review.reviewed_at), who: live.last_review.reviewed_by_email })
                   : tr('clusterHygiene.noReview', 'Not signed off yet')}
               </span>
-              <span className={live.due ? 'text-fg-critical-contrast font-medium' : 'text-fg-neutral'}>
+              {!live.last_review_unread && <span className={live.due ? 'text-fg-critical-contrast font-medium' : 'text-fg-neutral'}>
                 {live.next_due
                   ? tr(live.due ? 'clusterHygiene.overdue' : 'clusterHygiene.nextDue', live.due ? 'Overdue since {{when}}' : 'Next due {{when}}', { when: formatWhen(live.next_due) })
                   : tr('clusterHygiene.intervalHint', 'A sign-off is due every {{days}} days.', { days: live.interval_days })}
                 {live.due && live.next_due && <AlertTriangle className="inline w-4 h-4 ml-1" />}
-              </span>
+              </span>}
             </>
           )}
           <span className="text-fg-neutral-subtle">

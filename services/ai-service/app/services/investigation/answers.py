@@ -22,13 +22,14 @@ UNREAD = frozenset({"unavailable", "not_found", "unknown_kind", "container_requi
 
 # The keys beside status that tool-server writes for a raw-text tool (notfound.go, secret_read.go): (always, sometimes).
 _RAW_SHAPES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
-    "not_found": (frozenset({"kind", "name", "namespace", "similar", "searched", "hint"}), frozenset({"namespace_exists", "searched_truncated"})),
+    "not_found": (frozenset({"kind", "name", "namespace", "similar", "hint"}),
+                  frozenset({"searched", "searched_truncated", "similar_unread", "namespace_exists", "namespace_unread", "note", "kind_note"})),
     "unknown_kind": (frozenset({"kind", "similar_kinds", "hint"}), frozenset()),
     "container_required": (frozenset({"pod", "namespace", "containers", "hint"}), frozenset()),
     "no_previous": (frozenset({"pod", "namespace", "container", "hint"}), frozenset()),
     "no_log": (frozenset({"pod", "namespace", "reason", "hint"}), frozenset({"container", "containers"})),
     "unavailable": (frozenset({"feature", "reason", "alternative"}), frozenset()),
-    "forbidden": (frozenset({"reason", "hint"}), frozenset({"resource_type"})),
+    "forbidden": (frozenset({"reason", "hint"}), frozenset({"resource_type", "kind_note"})),
 }
 
 # permissions.namespace_scope_error: a grant limited to namespaces, refused before tool-server.
@@ -85,7 +86,7 @@ def raw_outcome(tool: str, raw: Any) -> tuple[Optional[str], Optional[str]]:
         return None, None
     error = data.get("error")
     if isinstance(error, str) and raw == json.dumps({"error": error}, ensure_ascii=False) and error.startswith(
-            (f"Error in {tool}: ", f"권한 없음: '{tool}'")):
+            (f"Error in {tool}: ", f"forbidden: '{tool}'")):
         return error[:300], None
     message = data.get("message")
     if isinstance(message, str) and raw == json.dumps({"status": "forbidden", "message": message}, ensure_ascii=False) and _GRANT.match(message):

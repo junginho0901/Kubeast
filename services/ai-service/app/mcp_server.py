@@ -52,7 +52,7 @@ from app.services.ai import features as feature_gate
 from app.services.ai import dashboard_panel_state, mcp_limits, module_ai_tools
 from app.services.ai.access import with_mode
 from app.services.ai.debug_dump import public_error, safe_error
-from app.services.ai import trace_insights, window_values
+from app.services.ai import charts, trace_insights, window_values
 from app.services.ai.tools import CONSOLE, anomaly_rank_on, module_tools, offer_alert_routing, offer_call_graph, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_ended_and_silence_scope, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
 from app.services.k8s_client import K8sServiceClient
 from app.services.approval_token import ApprovalTokenUnavailable, sign as sign_approval
@@ -106,6 +106,7 @@ def _read_tools(entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str
             continue  # listed only where it is turned on (ANOMALY_RANK_ENABLED)
         if entries is not None:
             entries[fn["name"]] = entry
+        fn = charts.without_graphs([entry])[0]["function"]  # no MCP client is shown a graph
         tools[fn["name"]] = Tool(
             name=fn["name"],
             description=" ".join(str(fn.get("description", "")).split()),
@@ -312,17 +313,21 @@ class KubeastTokenVerifier:
             return cached[0]
         try:
             res = await self._exchange.post("/api/v1/auth/token", headers={"Authorization": f"Bearer {key}"})
-        except Exception as e:  # network: the key cannot be checked, so it is refused
+        except Exception as e:  # network: the key cannot be checked, which is no verdict on it
             logger.warning("mcp: api key exchange failed: %s", e)
-            return None
-        if res.status_code != 200:
+            raise TokenUnverifiable("5") from e
+        if 400 <= res.status_code < 500 and res.status_code not in (408, 429):
             self._cache.pop(cache_key, None)
             return None
-        data = res.json() if res.content else {}
-        jwt_token = str(data.get("access_token") or "")
-        if not jwt_token:
-            return None
-        ttl = min(EXCHANGE_CACHE_SECONDS, int(data.get("expires_in") or EXCHANGE_CACHE_SECONDS))
+        try:
+            data = res.json() if res.status_code == 200 else {}
+            jwt_token, expires_in = str(data.get("access_token") or ""), int(data.get("expires_in") or EXCHANGE_CACHE_SECONDS)
+        except (ValueError, TypeError, AttributeError, OverflowError):  # a 200 that is no exchange answer (a proxy's page)
+            jwt_token = ""
+        if not jwt_token:  # 5xx, a limit or an unreadable answer: no verdict on the key either
+            logger.warning("mcp: api key exchange failed: auth-service answered %s without a token", res.status_code)
+            raise TokenUnverifiable(res.headers.get("Retry-After", "5"))
+        ttl = min(EXCHANGE_CACHE_SECONDS, expires_in)
         self._cache[cache_key] = (jwt_token, now + max(ttl - 5, 1))
         return jwt_token
 
@@ -355,7 +360,7 @@ def _store_view(names: List[str], features: Optional[Dict[str, Any]]) -> Dict[st
     """What the chat does for a cluster's trace and log store (features.offer_jaeger_store / offer_victorialogs_store), as list_clusters says it:
     the names left, the tools whose words differ, and the store kinds. Nothing differs on a cluster with Tempo and Loki."""
     entries = [READ_ENTRIES[n] for n in names if n in READ_ENTRIES]
-    offered = feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(entries, features), features)
+    offered = charts.without_graphs(feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(entries, features), features))
     left = {e["function"]["name"]: e["function"] for e in offered}
     words = {n: " ".join(str(fn.get("description", "")).split()) for n, fn in left.items()}
     out: Dict[str, Any] = {"names": [n for n in names if n not in READ_ENTRIES or n in left]}

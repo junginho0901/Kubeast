@@ -5,8 +5,10 @@
 import { client } from '@/services/api/client'
 import type { PrometheusRangeResponse, LogSearchResult, HistogramSample } from '@/services/api/types'
 import type { Dashboard, DashboardEnvelope, DashboardList, ExportAnswer, ExportFormat, GrafanaComStatus, ImportAnswer, ImportBody, ImportByNumberBody, ImportPreview, SaveBody, TeamChoices, TemporaryLimits, ValidateAnswer, VersionDocument, VersionRow } from './model'
+import type { Levels } from './ai/levelFit'
 import type { TraceAnswer } from './traces/traceModel'
 import type { RenderAnswer } from './profiles/model'
+import type { FlameChartAnswer } from './profiles/flamechart'
 
 /**
  * Where the panels', variables' and Explore's queries go: the gateway's /api/v1/obs/, its thirteen paths of the module's
@@ -83,6 +85,8 @@ export interface PoolAnswer {
   samples?: number
   // what the metrics store said about the answer (Prometheus' warnings: at most 5, each up to 300 letters); absent when it said none
   warnings?: string[]
+  // what the store remarked about the query (Prometheus' infos, the same bounds); not a failure
+  infos?: string[]
   namespaces?: string[]
   outOfScope?: string[]
 }
@@ -339,18 +343,20 @@ export const queryApi = {
     return data
   },
 
-  // label values (label set) or label names (none) on the series the selector matches, within since
-  labels: async (cluster: string, opts: { label?: string; selector?: string; since?: string; source?: string }, signal?: AbortSignal): Promise<{ available: boolean; values?: string[]; names?: string[]; truncated?: boolean; warnings?: string[] }> => {
+  // label values (label set) or label names (none) on the series the selector matches, within since, or from start to end
+  // (Unix seconds) for a range that ended before now
+  labels: async (cluster: string, opts: { label?: string; selector?: string; since?: string; start?: number; end?: number; source?: string }, signal?: AbortSignal): Promise<{ available: boolean; values?: string[]; names?: string[]; truncated?: boolean; warnings?: string[]; since?: string }> => {
     const params: Record<string, string> = {}
     if (opts.label) params.label = opts.label
     if (opts.selector) params.selector = opts.selector
     if (opts.since) params.since = opts.since
+    if (opts.start !== undefined && opts.end !== undefined) Object.assign(params, { start: String(opts.start), end: String(opts.end) })
     const { data } = await client.get(`${QUERY_BASE}/prometheus/labels`, { ...queryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },
 
   // the names holding pattern (any case), each with its metadata; at most limit (the service's default 50, at most 200)
-  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[] }> => {
+  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[]; namespaces?: string[] }> => {
     const params: Record<string, string | number> = {}
     if (pattern) params.pattern = pattern
     if (limit) params.limit = limit
@@ -360,9 +366,11 @@ export const queryApi = {
 
   // the log store's label names (no label) or one label's values on the streams of the range (start and end RFC 3339)
   // counts[i] is the line count of values[i] where the store's own answer gave one for every value (VictoriaLogs)
-  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean }> => {
+  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string; levels?: 'true' | 'only'; q?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean; levels?: Levels; warnings?: string[] }> => {
     const params: Record<string, string> = { start: opts.start, end: opts.end }
     if (opts.label) params.label = opts.label
+    if (opts.levels) params.levels = opts.levels
+    if (opts.q) params.q = opts.q
     const { data } = await client.get(readPath('/logsearch/labels', opts.namespace), { ...storeQueryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },
@@ -437,13 +445,17 @@ export const traceApi = {
   },
 
   // the trace store's attribute names by scope (`scopes`), or one attribute's values (`values`) over the last `since`
-  // seconds. k8s-service's console route: the query pool does not serve it (the gateway holds it out on purpose).
-  tags: async (cluster: string, opts: { scope?: string; tag?: string; since: string; namespace?: string }, signal?: AbortSignal): Promise<{ scopes?: Record<string, string[]>; values?: string[]; truncated?: boolean }> => {
-    const params: Record<string, string> = { since: opts.since }
+  // seconds, or from `start` to `end`. k8s-service's console route: the query pool does not serve it (the gateway holds it out on purpose).
+  tags: async (cluster: string, opts: { scope?: string; tag?: string; since?: string; start?: string; end?: string; fixed?: boolean; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ scopes?: Record<string, string[]>; values?: string[]; truncated?: boolean; fixed_list?: boolean }> => {
+    const params: Record<string, string> = {}
+    if (opts.since) params.since = opts.since
+    if (opts.start && opts.end) Object.assign(params, { start: opts.start, end: opts.end })
+    // the server says a list is the store's fixed one only to a caller that asks
+    if (opts.fixed) params.fixed = '1'
     if (opts.scope) params.scope = opts.scope
     if (opts.tag) params.tag = opts.tag
     const path = opts.namespace ? `/cluster/namespaces/${encodeURIComponent(opts.namespace)}/traces/tags` : '/traces/tags'
-    const { data } = await client.get(path, { ...storeQueryConfig(cluster, params), signal })
+    const { data } = await client.get(path, { ...storeQueryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },
 }
@@ -502,6 +514,10 @@ export const profileApi = {
     const { data } = await client.get(`${QUERY_BASE}/profiles/series`, { ...storeQueryConfig(cluster, { ...profileParams(f, range), by } as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
     return data
   },
+  flamechart: async (cluster: string, f: ProfileFilter, range: { start: string; end: string }, signal?: AbortSignal): Promise<FlameChartAnswer> => {
+    const { data } = await client.get(`${QUERY_BASE}/profiles/flamechart`, { ...storeQueryConfig(cluster, profileParams(f, range) as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
+    return data
+  },
   render: async (cluster: string, f: ProfileFilter, range: { start: string; end: string }, signal?: AbortSignal): Promise<RenderAnswer> => {
     const { data } = await client.get(`${QUERY_BASE}/profiles/render`, { ...storeQueryConfig(cluster, profileParams(f, range) as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
     return data
@@ -545,6 +561,8 @@ export interface TraceSearchAnswer {
   effectiveQuery?: string
   // the traces the store was asked for: the request's limit, or the install's cap where that is lower
   limit?: number
+  // the matched spans left out: outside the searched scope, or not shown to be in it
+  hidden?: number
   // the namespaces a grant limited to namespaces was searched in (those whose pod logs may be read)
   namespaces?: string[]
 }

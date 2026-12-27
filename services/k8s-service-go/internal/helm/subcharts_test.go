@@ -39,13 +39,13 @@ func declare(parent, child *chart.Chart, condition string) *chart.Chart {
 
 // installStored installs c into the Secrets storage driver, so every later read is a release as stored: the
 // memory driver would hand back the object with its subcharts still on it.
-func installStored(t *testing.T, c *chart.Chart) (*Service, *storage.Storage) {
+func installStored(t *testing.T, c *chart.Chart, vals ...map[string]interface{}) (*Service, *storage.Storage) {
 	t.Helper()
 	store := storage.Init(driver.NewSecrets(fake.NewSimpleClientset().CoreV1().Secrets(testNS)))
 	cfg := &action.Configuration{Releases: store, KubeClient: &kubefake.PrintingKubeClient{Out: io.Discard}, Capabilities: chartutil.DefaultCapabilities, Log: func(string, ...interface{}) {}}
 	install := action.NewInstall(cfg)
 	install.ReleaseName, install.Namespace = testRelease, testNS
-	if _, err := install.Run(c, nil); err != nil {
+	if _, err := install.Run(c, append(vals, nil)[0]); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := store.Get(testRelease, 1)
@@ -125,6 +125,68 @@ func TestUpgradeValuesStillSavesAReleaseWithoutSubcharts(t *testing.T) {
 				if _, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "v: changed\n", dryRun); err != nil {
 					t.Fatalf("dryRun %v: %v", dryRun, err)
 				}
+			}
+		})
+	}
+}
+
+// The page says a values edit will be refused from the release it has read.
+func TestTheDetailNamesTheSubcharts(t *testing.T) {
+	svc, _ := installStored(t, declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), ""))
+	d, err := svc.GetRelease(identity("admin"), testNS, testRelease)
+	if err != nil || len(d.Subcharts) != 1 || d.Subcharts[0] != "child" {
+		t.Fatalf("%+v, %v", d, err)
+	}
+}
+
+// A subchart that is off leaves no trace in the stored chart but its lock: turning it on would save and create nothing.
+func TestUpgradeValuesRefusesToTurnOnASubchartThatIsNotStored(t *testing.T) {
+	c := declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), "child.enabled")
+	c.Values = map[string]interface{}{"child": map[string]interface{}{"enabled": false}}
+	c.Lock = &chart.Lock{Dependencies: []*chart.Dependency{{Name: "child", Version: "1.0.0"}}}
+	svc, store := installStored(t, c)
+	for _, dryRun := range []bool{true, false} {
+		_, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "child:\n  enabled: true\n", dryRun)
+		if !errors.Is(err, ErrSubcharts) || !strings.Contains(err.Error(), "subchart child cannot be turned on") {
+			t.Fatalf("dryRun %v: want ErrSubcharts naming child, got %v", dryRun, err)
+		}
+	}
+	if _, err := store.Get(testRelease, 2); err == nil {
+		t.Fatal("a refused save wrote a revision")
+	}
+	if _, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "v: changed\nchild:\n  enabled: false\n", false); err != nil {
+		t.Fatalf("a change that leaves it off must save: %v", err)
+	}
+}
+
+// A condition no value answers leaves a subchart on, so taking away the "false" that turned it off turns it on.
+func TestUpgradeValuesRefusesToDropTheValueThatKeptASubchartOff(t *testing.T) {
+	c := declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), "child.enabled")
+	c.Lock = &chart.Lock{Dependencies: []*chart.Dependency{{Name: "child", Version: "1.0.0"}}}
+	svc, store := installStored(t, c, map[string]interface{}{"child": map[string]interface{}{"enabled": false}})
+	_, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "v: changed\n", false)
+	if !errors.Is(err, ErrSubcharts) || !strings.Contains(err.Error(), "subchart child cannot be turned on") || strings.Contains(err.Error(), "with subcharts") {
+		t.Fatalf("want the refusal to turn child on, got %v", err)
+	}
+	if _, err := store.Get(testRelease, 2); err == nil {
+		t.Fatal("a refused save wrote a revision")
+	}
+}
+
+// Helm reads the merged values: a null takes the chart's "false" away and a text is no answer, so both leave it on.
+func TestUpgradeValuesReadsTheConditionAsHelmMergesIt(t *testing.T) {
+	for name, save := range map[string]string{
+		"enabled: null": "child:\n  enabled: null\n",
+		"child: null":   "child: null\n",
+		"a text":        "child:\n  enabled: \"true\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), "child.enabled")
+			c.Values = map[string]interface{}{"child": map[string]interface{}{"enabled": false}}
+			c.Lock = &chart.Lock{Dependencies: []*chart.Dependency{{Name: "child", Version: "1.0.0"}}}
+			svc, _ := installStored(t, c)
+			if _, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, save, false); !errors.Is(err, ErrSubcharts) {
+				t.Fatalf("want ErrSubcharts, got %v", err)
 			}
 		})
 	}

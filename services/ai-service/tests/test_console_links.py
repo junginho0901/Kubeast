@@ -332,6 +332,13 @@ def test_a_jaeger_trace_store_is_explored_as_tempo_is():
     assert found[0]["store"] == "tempo"
 
 
+def test_a_trace_read_links_to_the_store_it_was_read_from():
+    for name, args in (("traces_search", {"traceql": "{ }", "source": "tempo-b"}), ("traces_get", {"trace_id": "ab"}), ("traces_metrics", {"traceql": "{ } | rate()"})):
+        said = json.dumps({"trace_store": "tempo-b", "traces": []})
+        assert links(name=name, args=args, result=said)[0]["path"].endswith("&source=tempo-b"), name
+        assert "source=" not in links(name=name, args={k: v for k, v in args.items() if k != "source"})[0]["path"], name
+
+
 # the conditions of the link: each of them alone takes it away
 
 def test_with_the_dashboards_module_off_there_is_no_link():

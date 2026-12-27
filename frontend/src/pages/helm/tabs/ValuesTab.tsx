@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import HelmSectionFailure from './HelmSectionFailure'
 import { useTranslation } from 'react-i18next'
 import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
 import { EditorFrame } from '@/components/ui/EditorFrame'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 import { api, type HelmUpgradeResponse } from '@/services/api'
@@ -11,10 +12,12 @@ import { usePermission } from '@/hooks/usePermission'
 import UpgradePreviewModal from '../modals/UpgradePreviewModal'
 import { failedPreview } from '../modals/upgradePreview'
 
-export default function ValuesTab({ namespace, name }: { namespace: string; name: string }) {
+// subcharts come with the release the page has read: an edit that the server will refuse says so as it starts.
+export default function ValuesTab({ namespace, name, subcharts }: { namespace: string; name: string; subcharts?: string[] }) {
   const { t } = useTranslation()
   const { has } = usePermission()
   const canEdit = has('resource.helm.upgrade')
+  const refused = !!subcharts?.length
 
   const valuesQuery = useQuery({
     queryKey: ['helm-section', namespace, name, 'values'],
@@ -93,7 +96,7 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
             size="small"
             variant="brandSolid"
             data-testid="helm-upgrade"
-            disabled={draft === current || previewing}
+            disabled={refused || draft === current || previewing}
             loading={previewing}
             onClick={async () => {
               // the dry run takes seconds: the button waits, so it is not sent twice
@@ -114,6 +117,11 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
             {t('helmReleaseDetail.upgrade.preview')}
           </ActionButton>
         </div>
+        {refused && (
+          <Callout tone="warning" data-testid="helm-values-subcharts">
+            {t('helmReleaseDetail.upgrade.subcharts', { names: subcharts.join(', ') })}
+          </Callout>
+        )}
         <EditorFrame>
           {/* keyed so the read-only editor above is not reused for editing: Monaco keeps
               readOnly from the previous options unless it is set here explicitly. The text

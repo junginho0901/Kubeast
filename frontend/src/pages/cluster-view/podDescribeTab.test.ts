@@ -34,10 +34,17 @@ describe("the Describe tab of Cluster View's pod window", () => {
 
   it("shows each container's restart count, 0 for one with no status yet", () => {
     const restarts = (pod: object) => [...draw(pod).matchAll(/Restart count: <\/span><span[^>]*>([^<]*)</g)].map((m) => m[1])
-    const pods = rows as unknown as { containers: { name: string; image: string; restart_count: number }[] }[]
-    expect(pods.some((pod) => pod.containers.some((c) => c.restart_count > 0))).toBe(true)
-    for (const pod of pods) expect(restarts(pod)).toEqual(pod.containers.map((c) => String(c.restart_count)))
+    type Box = { name: string; image: string; restart_count?: number }
+    const pods = rows as unknown as { containers: Box[]; init_containers?: Box[] }[]
+    expect(pods.some((pod) => pod.containers.some((c) => (c.restart_count ?? 0) > 0))).toBe(true)
+    for (const pod of pods) expect(restarts(pod)).toEqual([...(pod.init_containers ?? []), ...pod.containers].map((c) => String(c.restart_count ?? 0)))
     // podrow.Info adds ready, restart_count and the states from the container's status
     expect(restarts({ ...rows[0], containers: [{ name: 'app', image: 'example.test/web:3' }] })).toEqual(['0'])
+  })
+
+  it('shows the init containers under their own title', () => {
+    const html = draw({ ...rows[0], init_containers: [{ name: 'migrate', image: 'i', ready: false, state: { waiting: { reason: 'CrashLoopBackOff' } }, restart_count: 4 }] })
+    expect(html).toMatch(/>Init containers<[\s\S]*>migrate</)
+    expect(draw(rows[0])).not.toContain('>Init containers<')
   })
 })

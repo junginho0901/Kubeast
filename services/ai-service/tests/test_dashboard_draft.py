@@ -134,7 +134,8 @@ def test_a_passing_request_runs_the_chat_turn_with_the_drafts_prompt_tools_and_t
     got = client.stream[0]
     assert got["session_id"] == "s1" and got["message"] == "a node dashboard"
     assert got["system_prompt_override"] == draft.SYSTEM
-    assert got["tool_filter"] is draft.tool_filter
+    names = [_tool(n) for n in NAMES]
+    assert [t["function"]["name"] for t in got["tool_filter"](names)] == [t["function"]["name"] for t in draft.tool_filter(names)]
     assert got["title_prefix"] == "[Dashboard] "
     assert got["audit_actor"] == {"user_id": "u1"}
 

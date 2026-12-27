@@ -171,7 +171,8 @@ func (c serviceRuleClusters) Check(ctx context.Context, id cluster.ID, store, ex
 		return check, false, err
 	}
 	// a store that does not list its rules says nothing about the name, and a save does not wait on that
-	same, _ := c.h.svc.StoreHasAlertRule(ctx, check.StoreName, name)
+	same, serr := c.h.svc.StoreHasAlertRule(ctx, check.StoreName, name)
+	check.Warnings = sameNameWarnings(check.Warnings, serr)
 	return check, same, nil
 }
 
@@ -342,6 +343,8 @@ type ruleView struct {
 	Pending *int `json:"pending,omitempty"`
 	// the owner is a dormant locked account; told to those who may write the cluster's rules only
 	OwnerLocked bool `json:"owner_locked,omitempty"`
+	// of a row of the list: the policy's contact points do not take this cluster, so its alerts go nowhere
+	NoReceiver bool `json:"no_receiver,omitempty"`
 }
 
 func viewOfRule(r alertrules.Rule) ruleView {
@@ -528,14 +531,43 @@ type ruleLine struct {
 	Warnings  []string `json:"warnings"`
 }
 
+// unreached is alertrules.Unreached of the policy and contact points as they are now.
+func (h *Handler) unreached(ctx context.Context) (func(string) bool, error) {
+	if h.engineNotify == nil {
+		return func(string) bool { return false }, nil
+	}
+	contacts, err := h.engineNotify.ContactPoints(ctx)
+	if err != nil {
+		return nil, err
+	}
+	policy, err := h.engineNotify.Policy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return alertrules.Unreached(policy.Tree, contacts), nil
+}
+
+// noReceiverWarning is the code of a rule whose cluster no contact point of the policy takes.
+const noReceiverWarning = "no_receiver"
+
 // ruleWarnings are what a save says beside its success.
 func (h *Handler) ruleWarnings(ctx context.Context, clusterID, name string, check k8s.RuleCheck, sameInCluster bool) []string {
 	out := append([]string{}, check.Warnings...)
-	if at, seen, err := h.engineStore.InboxSeen(ctx, clusterID, name); err == nil && seen {
+	switch at, seen, err := h.engineStore.InboxSeen(ctx, clusterID, name); {
+	case err != nil:
+		slog.WarnContext(ctx, "alert rule save: the alert inbox could not be read for the same name", "cluster", clusterID, "err", err)
+		if !slices.Contains(out, sameNameUnchecked) {
+			out = append(out, sameNameUnchecked)
+		}
+	case seen:
 		out = append(out, "same_name_inbox:"+at.UTC().Format(time.RFC3339))
 	}
 	if sameInCluster {
 		out = append(out, "same_name_cluster_rule")
+	}
+	// beside a success: a read that fails says nothing here, and the list reads it again
+	if unreached, err := h.unreached(ctx); err == nil && unreached(clusterID) {
+		out = append(out, noReceiverWarning)
 	}
 	return out
 }
@@ -568,11 +600,17 @@ func (h *Handler) ListAlertRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	locked := h.lockedOwners(r, rules)
+	unreached, err := h.unreached(r.Context())
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
 	items := make([]ruleView, 0, len(rules))
 	for _, l := range rules {
 		v := viewOfListed(l)
 		n := counts[l.ID]
 		v.Firing, v.Pending, v.OwnerLocked = &n.Firing, &n.Pending, locked[l.ID]
+		v.NoReceiver = unreached(l.ClusterID)
 		items = append(items, v)
 	}
 	response.JSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
@@ -845,7 +883,11 @@ func (h *Handler) saveRule(w http.ResponseWriter, r *http.Request, p auth.TokenP
 		if rule.Name != old.Name {
 			warnings = h.ruleWarnings(r.Context(), rule.ClusterID, rule.Name, found, same)
 		} else {
-			warnings = found.Warnings
+			// the name is the rule's own, so nothing about the same name is said
+			warnings = slices.DeleteFunc(found.Warnings, func(w string) bool { return w == sameNameUnchecked })
+			if unreached, err := h.unreached(r.Context()); err == nil && unreached(rule.ClusterID) {
+				warnings = append(warnings, noReceiverWarning)
+			}
 		}
 	}
 	stored, err := h.engineStore.Update(r.Context(), rule)
@@ -1098,4 +1140,16 @@ func (h *Handler) AlertRuleCount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, http.StatusOK, map[string]int{"alert_rules": n})
+}
+
+// sameNameUnchecked: a rule or an alert of the same name could not be looked for.
+const sameNameUnchecked = "same_name_unchecked"
+
+// sameNameWarnings is what a save says when it could not look for a rule of the same name. A store that serves no rules
+// list says nothing about names, and saves there do not warn.
+func sameNameWarnings(warnings []string, err error) []string {
+	if err != nil && !errors.Is(err, k8s.ErrPrometheusNotServed) {
+		warnings = append(warnings, sameNameUnchecked)
+	}
+	return warnings
 }

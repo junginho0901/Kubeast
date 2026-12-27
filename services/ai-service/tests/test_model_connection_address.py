@@ -908,7 +908,8 @@ async def test_a_host_under_no_proxy_is_judged_as_a_direct_connection(names, wir
 async def test_ollamas_built_in_address_is_not_judged(wire):
     wire.down.add(11434)
     out = await TEST_ROUTE({"provider": "ollama", "model": "m"})
-    assert out == {"success": False, "message": "Connection error."}
+    assert out["success"] is False
+    assert out["message"].startswith("Cannot reach Ollama at http://localhost:11434/v1. Is Ollama running? (")
     assert wire.dialled and set(wire.dialled) <= {"127.0.0.1", "::1"}
     assert set(wire.ports) == {11434}
 

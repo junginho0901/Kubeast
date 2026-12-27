@@ -6,6 +6,9 @@
 import { client } from './client'
 import type { ChosenUse, ModelConfigCreate, ModelConfigResponse, ModelUseState } from './types'
 
+// ai-service waits 50 s for the model of a Test (a local one may load first); the client's 10 s ended the call before its answer
+export const MODEL_TEST_TIMEOUT_MS = 55_000
+
 export const modelConfigApi = {
   // /ai/config returns the runtime-resolved model + app info — kept
   // here next to model-configs because the UI surfaces them together.
@@ -46,8 +49,10 @@ export const modelConfigApi = {
     tls_verify?: boolean
     ca_cert?: string
     options?: Record<string, unknown>
+    extra_headers?: Record<string, string>
+    config_id?: number
   }): Promise<{ success: boolean; model?: string; message: string }> => {
-    const { data } = await client.post('/ai/model-configs/test', payload)
+    const { data } = await client.post('/ai/model-configs/test', payload, { timeout: MODEL_TEST_TIMEOUT_MS })
     return data
   },
 

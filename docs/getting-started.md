@@ -14,7 +14,7 @@ Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the
 Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # Set the chart version
-bash install.sh --version 0.9.0
+bash install.sh --version 0.9.1
 ```
 
 > Prerequisites: `kubectl`, `helm`, and a reachable Kubernetes cluster.
@@ -40,13 +40,13 @@ bash install.sh --version 0.9.0
 ### Option 2. Using Helm directly
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # optional: can also be registered in the UI later
 
 # Lightest: console, management and audit only, without AI or cache (6 pods, docs/architecture.md "Resource usage")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/helm/kubeast/values-minimal.yaml
 ```
 
 #### On EKS, with your own sign-in and database
@@ -74,9 +74,9 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -
 4. Install:
 
    ```bash
-   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
+   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/helm/kubeast/values-eks.yaml
    # edit values-eks.yaml, then
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
      -n kubeast --create-namespace -f values-eks.yaml
    ```
 
@@ -85,7 +85,7 @@ The gateway is a ClusterIP Service: put your load balancer or Ingress, with its 
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
-git clone --branch v0.9.0 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.9.1 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -111,11 +111,11 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.9.x to 0.9.2](upgrade-0.9.2.md), [Upgrading from 0.8.5 to 0.9.0](upgrade-0.9.0.md), [Upgrading from 0.8.4 to 0.8.5](upgrade-0.8.5.md), [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
+Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.9.x to 0.9.2](upgrade-0.9.2.md), [Upgrading from 0.9.0 to 0.9.1](upgrade-0.9.1.md), [Upgrading from 0.8.5 to 0.9.0](upgrade-0.9.0.md), [Upgrading from 0.8.4 to 0.8.5](upgrade-0.8.5.md), [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
   -n kubeast --reset-then-reuse-values
 ```
 
@@ -465,8 +465,8 @@ For `ollama`, leaving the variable unnamed sends no key. As with `custom`, namin
 - `custom` and any other provider need a `base_url`, which is called as an OpenAI-compatible endpoint. A setting made before 0.8.0 with another provider and a `base_url` works as it did.
 - Without a `base_url`, `custom` or another provider is refused with 400. Before 0.8.0 the chat of such a setting went to OpenAI's address, and **Test** of `groq`, `deepseek`, `mistral`, `together` or `fireworks` went to that provider.
 - A setting stored that way before the upgrade stays in the list. The chat and **Test** refuse it and send nothing. It can be turned off or deleted; any other change needs a `base_url` or one of the providers above.
-- **Test** of a Gemini setting with a `base_url` calls that address as the chat does, through its OpenAI-compatible API.
-- **Test** of a Gemini setting with no `base_url` asks Google's own API (`generateContent`) for a short answer without tools, while the chat calls Google's OpenAI-compatible address with tools. A **Test** that passes shows that the key and the model name are taken; the first chat answer that calls a tool shows the rest.
+- **Test** asks one question the way the chat does: the same address and API (Google's OpenAI-compatible one for Gemini), the setting's options, extra headers and answer length, and a small tool. Ollama is asked for a short answer. A Gemini setting with no `base_url` that Google answers with 429 passes with a quota warning.
+- A model that takes no tools fails **Test**, with the provider's own message. AI Chat and investigations send tools with their calls; the Optimization explanation does not, so such a model can still be saved and chosen for it.
 
 **Other OpenAI-compatible providers** are set up as provider `custom` with their address as `base_url`, and their key:
 

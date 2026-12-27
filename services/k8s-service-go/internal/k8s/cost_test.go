@@ -42,6 +42,7 @@ const costControllerSet = `{"code":200,"data":[{
 type costServer struct {
 	found      bool
 	healthz403 bool
+	kubecost   bool          // the kubecost namespace holds a second OpenCost, which answers
 	gate       chan struct{} // while set, keeps every Service list waiting, as an API server slow to list
 	mu         sync.Mutex
 	lists      int
@@ -107,7 +108,13 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"opencost-ui","namespace":"opencost"},"spec":{"ports":[{"port":9090}]}},{"metadata":{"name":"opencost","namespace":"opencost"},"spec":{"ports":[{"name":"api","port":9003}]}}]}`))
 				return
 			}
+			if cs.kubecost && p == "/api/v1/namespaces/kubecost/services" {
+				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"kubecost-opencost","namespace":"kubecost"},"spec":{"ports":[{"port":9003}]}}]}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"items":[]}`))
+		case p == "/api/v1/namespaces/kubecost/services/kubecost-opencost:9003/proxy/healthz":
+			w.WriteHeader(http.StatusOK)
 		case p == "/api/v1/namespaces/opencost/services/opencost:9003/proxy/healthz":
 			if cs.healthz403 {
 				w.WriteHeader(http.StatusForbidden)

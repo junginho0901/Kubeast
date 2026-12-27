@@ -9,7 +9,7 @@ vi.mock('../../api', () => ({
   queryApi: {},
   traceApi: { tags: vi.fn(async (_c: string, o: { scope?: string; tag?: string }) => (o.tag ? { values: ['cart', 'pay'] } : { scopes: { [o.scope as string]: ['http.route'] } })) },
 }))
-vi.mock('../../queries', () => ({ dashboardQueries: { run: <T,>(f: () => Promise<T>) => f() } }))
+vi.mock('../../queries', () => ({ dashboardQueries: { run: <T,>(f: () => Promise<T>) => f() }, labelRange: () => ({ since: '3600s' }) }))
 
 const st = (over: Partial<LogBuilderState>): LogBuilderState => ({ ...EMPTY_STATE, ...over })
 

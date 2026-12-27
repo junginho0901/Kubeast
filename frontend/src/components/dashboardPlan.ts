@@ -11,6 +11,13 @@ export interface PlanQuery {
   series: number
   message?: string
   source?: string // the store it is read from, when not the cluster's default one
+  // the largest numbers the check's instant read answered, with the labels that tell their series apart; for the person alone
+  now?: PlanNow[]
+}
+
+export interface PlanNow {
+  labels: Record<string, string>
+  value: number
 }
 
 export interface PlanPanel {
@@ -66,7 +73,35 @@ export interface PlanReport {
   unsupported: { path: string; reason: string }[]
 }
 
+// One thing the code changed in the draft before the check (dashboard_fill, dashboard_grounds): codes, never a sentence.
+export interface PlanFilled {
+  code: string
+  why?: string
+  panel?: string
+  ref?: string
+  before?: string // what was there, written out
+}
+
+// One signal of a whole look, or one thing asked and not put (dashboard_signals.checklist). Codes, and for an asked row
+// the person's thing in the model's words.
+export interface PlanSignal {
+  signal: string
+  state: string
+  why?: string
+}
+export interface PlanAsked {
+  what: string
+  why?: string // the model's words; why_code, where the code knows better, replaces them
+  why_code?: string
+}
+export interface PlanChecklist {
+  rows: PlanSignal[]
+  asked: PlanAsked[]
+}
+
 export interface DashboardPlan {
+  filled?: PlanFilled[]
+  checklist?: PlanChecklist
   tool: string
   title: string
   name: string
@@ -111,9 +146,17 @@ const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
 const known = (v: unknown, among: readonly string[]): string | undefined => (typeof v === 'string' && among.includes(v) ? v : undefined)
 
+function nowOf(v: unknown): PlanNow[] | undefined {
+  const out = (Array.isArray(v) ? v : []).flatMap((x) => (isObject(x) && typeof x.value === 'number' && Number.isFinite(x.value)
+    ? [{ labels: Object.fromEntries(Object.entries(isObject(x.labels) ? x.labels : {}).map(([k, l]) => [k, text(l)])), value: x.value }]
+    : []))
+  return out.length ? out.slice(0, 3) : undefined
+}
+
 function queryOf(v: unknown): PlanQuery | null {
   if (!isObject(v)) return null
-  return { refId: text(v.refId), store: text(v.store), expr: text(v.expr), check: known(v.check, CHECKS) ?? 'pending', series: count(v.series), message: text(v.message) || undefined, source: text(v.source) || undefined }
+  const now = nowOf(v.now)
+  return { refId: text(v.refId), store: text(v.store), expr: text(v.expr), check: known(v.check, CHECKS) ?? 'pending', series: count(v.series), message: text(v.message) || undefined, source: text(v.source) || undefined, ...(now ? { now } : {}) }
 }
 
 function variableOf(v: Record<string, unknown>): PlanVariable {
@@ -141,6 +184,31 @@ function panelOf(v: unknown): PlanPanel | null {
     id: v.id, title: text(v.title), kind: text(v.kind), unit: text(v.unit), queries,
     problem: text(v.problem) || undefined, change: known(v.change, CHANGES), tries: count(v.tries) || undefined,
   }
+}
+
+export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'placed', 'laid_out_again', 'shared', 'threshold_removed', 'threshold_unsure']
+export const SIGNALS: readonly string[] = ['requests', 'errors', 'latency', 'saturation', 'logs', 'traces', 'cpu', 'memory', 'disk', 'network', 'restarts', 'not_ready']
+export const SIGNAL_STATES: readonly string[] = ['present', 'unavailable', 'left_out', 'unknown']
+export const SIGNAL_REASONS: readonly string[] = ['no_store', 'forbidden', 'unread', 'names_unread', 'no_metric_name', 'not_checked', 'names_truncated', 'label_only']
+
+function filledOf(v: unknown): PlanFilled | null {
+  if (!isObject(v)) return null
+  const code = known(v.code, FILLED_CODES)
+  if (!code) return null
+  const before = Array.isArray(v.before) ? v.before.filter((n) => typeof n === 'number').join(', ') : text(v.before)
+  return { code, why: text(v.why) || undefined, panel: text(v.panel) || undefined, ref: text(v.ref) || undefined, before: before || undefined }
+}
+
+function checklistOf(v: unknown): PlanChecklist | undefined {
+  if (!isObject(v)) return undefined
+  const rows = (Array.isArray(v.rows) ? v.rows.filter(isObject) : []).flatMap((r) => {
+    const signal = known(r.signal, SIGNALS)
+    const state = known(r.state, SIGNAL_STATES)
+    return signal && state ? [{ signal, state, why: known(r.why, SIGNAL_REASONS) }] : []
+  })
+  const asked = (Array.isArray(v.asked) ? v.asked.filter(isObject) : []).flatMap((a) =>
+    text(a.what) ? [{ what: text(a.what), why: text(a.why) || undefined, why_code: known(a.why_code, SIGNAL_REASONS) }] : [])
+  return rows.length || asked.length ? { rows, asked } : undefined
 }
 
 function reportOf(v: unknown): PlanReport | undefined {
@@ -182,6 +250,8 @@ export function planOf(value: unknown): DashboardPlan | null {
     more_panels: count(value.more_panels) || undefined,
     removed: Array.isArray(value.removed) ? value.removed.filter(isObject).map((p) => ({ id: text(p.id), title: text(p.title) })) : undefined,
     report: reportOf(value.report),
+    filled: Array.isArray(value.filled) ? value.filled.map(filledOf).filter((f): f is PlanFilled => f !== null) : undefined,
+    checklist: checklistOf(value.checklist),
   }
 }
 

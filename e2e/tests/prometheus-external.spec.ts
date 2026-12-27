@@ -184,7 +184,8 @@ test.describe('external Prometheus source', () => {
       expect(await refused.text(), address).toContain('prometheus_url')
     }
     for (const address of ['http://240.0.0.1:9090', 'http://192.0.0.1:9090', 'http://[2001:db8:42:1::9]:9090', 'http://[2606:4700::5efe:10.0.0.1]:9090', 'http://[fec0::1]:9090', 'http://10.84.0.5:9090']) {
-      const open = await patch(request, admin, { prometheus_url: address })
+      // the stored header does not follow a new address, so each names it again
+      const open = await patch(request, admin, { prometheus_url: address, prometheus_auth: { type: 'basic', username: 'kubeast', password: 'kubeast-prom' } })
       expect(open.status(), `${address}: ${await open.text()}`).toBe(200)
     }
   })

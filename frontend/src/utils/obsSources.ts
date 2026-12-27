@@ -9,10 +9,10 @@ export type Presence = 'on' | 'off' | 'unknown'
 
 export type LogStoreKind = 'loki' | 'victorialogs'
 export type TraceStoreKind = 'tempo' | 'jaeger' | 'victoriatraces'
-export type ProfileStoreKind = 'pyroscope'
-export type ObsSourceId = 'prometheus' | LogStoreKind | TraceStoreKind | 'pyroscope' | 'ai' | 'write'
+export type ProfileStoreKind = 'pyroscope' | 'parca'
+export type ObsSourceId = 'prometheus' | LogStoreKind | TraceStoreKind | ProfileStoreKind | 'ai' | 'write'
 
-export const OBS_SOURCE_IDS: readonly ObsSourceId[] = ['prometheus', 'loki', 'victorialogs', 'tempo', 'jaeger', 'victoriatraces', 'pyroscope', 'ai', 'write']
+export const OBS_SOURCE_IDS: readonly ObsSourceId[] = ['prometheus', 'loki', 'victorialogs', 'tempo', 'jaeger', 'victoriatraces', 'pyroscope', 'parca', 'ai', 'write']
 
 /** What opens a log or trace read besides the module's own grant. */
 export const OBS_READ_PERMISSION = 'resource.pod.read'
@@ -38,7 +38,7 @@ export interface ObsInput {
 
 export interface ObsSources {
   cluster: string
-  // one entry per source, the nine of OBS_SOURCE_IDS
+  // one entry per source of OBS_SOURCE_IDS
   sources: Record<ObsSourceId, Presence>
   // per signal, with the stores (a list, so several stores of one signal need no new rule)
   // choices: the stores the cluster registered, by name (features, dashboards module on only; empty otherwise)
@@ -47,7 +47,7 @@ export interface ObsSources {
   // names: the label names a log query is written with (logNames.ts)
   logs: { state: Presence; stores: LogStoreKind[]; readable: boolean; choices: StoreFeature[]; names: LogNames }
   // nodeGraph: a node graph can be drawn from the cluster's traces (features.callGraph)
-  traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[] }
+  traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[]; namespaceAttribute?: string }
   profiles: { state: Presence; stores: ProfileStoreKind[]; readable: boolean; choices: StoreFeature[] }
   // features.callGraph: unknown until the features came in
   callGraph: Presence
@@ -92,7 +92,7 @@ function tracesOf(i: ObsInput): ObsSources['traces'] {
   if (!here) return { state: 'off', stores: [], readable, metricsQuery: false, nodeGraph: false, choices: [] }
   const b = f.traceStore?.backend
   const store: TraceStoreKind = b === 'jaeger' || b === 'victoriatraces' ? b : 'tempo'
-  return { state: 'on', stores: [store], readable, metricsQuery: store === 'tempo', nodeGraph: f.callGraph?.enabled === true, choices: f.traceStore?.stores ?? [] }
+  return { state: 'on', stores: [store], readable, metricsQuery: store === 'tempo', nodeGraph: f.callGraph?.enabled === true, choices: f.traceStore?.stores ?? [], ...(f.traceStore?.namespaceAttribute ? { namespaceAttribute: f.traceStore.namespaceAttribute } : {}) }
 }
 
 function profilesOf(i: ObsInput): ObsSources['profiles'] {
@@ -102,7 +102,10 @@ function profilesOf(i: ObsInput): ObsSources['profiles'] {
   // the key is absent with the module or the store off: that is off, not unknown
   const here = f.profileStore?.enabled === true && !!i.cluster && (f.profileStore.clusters ?? []).includes(i.cluster)
   if (!here) return { state: 'off', stores: [], readable, choices: [] }
-  return { state: 'on', stores: ['pyroscope'], readable, choices: f.profileStore?.stores ?? [] }
+  // the kinds of the stores to choose from; with none listed, the install's one store, which is Pyroscope
+  const choices = f.profileStore?.stores ?? []
+  const kinds = (['pyroscope', 'parca'] as const).filter((k) => choices.some((c) => c.kind === k))
+  return { state: 'on', stores: kinds.length ? [...kinds] : ['pyroscope'], readable, choices }
 }
 
 function callGraphOf(i: ObsInput): Presence {
@@ -138,6 +141,7 @@ export function obsSourcesOf(i: ObsInput): ObsSources {
     jaeger: has(traces.state, traces.stores, 'jaeger'),
     victoriatraces: has(traces.state, traces.stores, 'victoriatraces'),
     pyroscope: has(profiles.state, profiles.stores, 'pyroscope'),
+    parca: has(profiles.state, profiles.stores, 'parca'),
     ai,
     write,
   }

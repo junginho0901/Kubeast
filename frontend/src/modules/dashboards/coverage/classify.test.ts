@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { looksAt, matchersOf, metricNamesOf, signalsOf } from './classify'
 
 const web = { namespace: 'shop', name: 'web' }
+
+// the AI builder reads a draft's signals the same way (services/ai-service .../ai/dashboard_signals.py signals_of)
+const signalCases = JSON.parse(readFileSync('src/modules/dashboards/coverage/signals.cases.json', 'utf8')) as { store: string; expr: string; kind?: string; signals: string[] }[]
 
 describe('what a query speaks of', () => {
   it('reads the label matchers of any quoting', () => {
@@ -13,6 +17,10 @@ describe('what a query speaks of', () => {
 
   it('leaves out functions, keywords and the labels of by clauses', () => {
     expect(metricNamesOf('sum by (pod) (rate(http_requests_total{app="web"}[5m])) / on (pod) group_left kube_pod_info')).toEqual(['http_requests_total', 'kube_pod_info'])
+  })
+
+  it('answers the cases the AI builder is held to', () => {
+    for (const c of signalCases) expect(signalsOf(c.store, c.expr, c.kind), c.expr).toEqual(c.signals)
   })
 
   it('places the six signals', () => {
@@ -74,5 +82,24 @@ describe('whether a query looks at a workload', () => {
   it('does not run an over-long or broken pattern', () => {
     expect(looksAt(`x{app=~"${'a|'.repeat(150)}web"}`, web)).toBeNull()
     expect(looksAt('x{app=~"(web"}', web)).toBeNull()
+  })
+})
+
+describe('the OpenTelemetry k8s_* labels a log store writes', () => {
+  const w = { namespace: 'shop', name: 'cart' }
+
+  it('name a workload as pod and deployment do', () => {
+    for (const expr of [
+      '{k8s_namespace_name="shop",k8s_deployment_name="cart"}',
+      '{k8s_namespace_name="shop",k8s_pod_name=~"cart-.*"}',
+      '{k8s_namespace_name="shop",k8s_container_name="cart"}',
+    ]) {
+      expect(looksAt(expr, w), expr).toBe('named')
+    }
+    expect(looksAt('{k8s_namespace_name="shop",k8s_deployment_name="other"}', w)).toBeNull()
+  })
+
+  it('group by them as by pod', () => {
+    expect(looksAt('sum by (k8s_pod_name) (rate({k8s_namespace_name="shop"}[5m]))', w)).toBe('grouped')
   })
 })

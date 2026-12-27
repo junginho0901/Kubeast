@@ -29,6 +29,17 @@ def test_an_answer_is_read_for_what_it_holds(case):
     assert holds(case["tool"], case["answer"]) == case["holds"]
 
 
+@pytest.mark.parametrize("extra", [
+    {"namespace_exists": True, "searched": "all namespaces"},
+    {"namespace_unread": "refused", "searched": "all namespaces"},
+    {"namespace_exists": True, "similar_unread": "refused"},
+    {"note": "only default was looked in", "searched": ["shop"], "searched_truncated": True, "kind_note": "two groups"},
+], ids=["all read", "the namespace not read", "the names not listed", "notes"])
+def test_a_not_found_is_no_read_whatever_else_could_not_be_read(extra):
+    answer = {"status": "not_found", "kind": "deployments.apps", "name": "web", "namespace": "shop", "similar": [], "hint": "h", **extra}
+    assert holds("k8s_get_resource_yaml", json.dumps(answer)) == "unread"
+
+
 def test_the_cases_hold_each_kind_of_answer():
     assert {c["holds"] for c in CASES} == {"something", "nothing", "unread"} and len(CASES) >= 40
 

@@ -64,13 +64,27 @@ func anyFalse(conds []map[string]interface{}, kind string) bool {
 	return false
 }
 
-// summary names the conditions in one word: "<type>(False)" of the first of mustHold that does not hold, else the
-// first of first that holds, else the first condition that holds,
-// else the first that does not as "<type>(False)", else "Unknown" — the list pages' status column.
+// A route's PartiallyInvalid says by True that some of its rules were dropped, beside Accepted=True.
+const partiallyInvalid = "PartiallyInvalid"
+
+// summary names the conditions in one word: "<type>(False)" of the first of mustHold that does not hold, else
+// PartiallyInvalid when it holds, else the first of first that holds, else the first condition that holds,
+// else the first that does not as "<type>(False)", else "Unknown" — the list pages' status column. An Accepted not
+// yet True or False is "Unknown".
 func summary(conds []map[string]interface{}, first ...string) string {
 	for _, kind := range mustHold {
 		if anyFalse(conds, kind) {
 			return kind + "(False)"
+		}
+	}
+	if has(conds, partiallyInvalid) {
+		return partiallyInvalid
+	}
+	if !has(conds, "Accepted") {
+		for _, c := range conds {
+			if str(c, "type") == "Accepted" {
+				return "Unknown"
+			}
 		}
 	}
 	for _, kind := range first {

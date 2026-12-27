@@ -1,32 +1,30 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Undo2 } from '@/components/ui/icons'
 
-import type { BuilderSource } from '../edit/builder/source'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Accordion } from '@/components/ui/Accordion'
 import { Callout } from '@/components/ui/Callout'
 import { Field } from '@/components/ui/Field'
 import { Table, TableBody, TableHead } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
-import { FieldSelect } from '../edit/controls'
-import { DRAWN_KINDS } from '../model'
-import { MAX_QUERY_TRIES, readLines, type Ask, type Change, type ReadSummary } from './assist'
+import { MAX_QUERY_TRIES, readLines, type Change, type ReadSummary } from './assist'
+import { AskChoices } from './AskChoices'
+import { Notices } from './Notices'
 import { AnswerMarks, EvidenceLines, PanelQuestions, TokenLine } from './AnswerParts'
 import { askPanelQuestion } from './panelQuestionAsk'
 import { isFeedbackTask } from './feedback'
 import { useAnswerId } from './useAnswerId'
 import { AiMark } from './changedMarks'
+import { NotPut } from './NotPut'
 import type { AiChangedByPanel } from './useAiChanged'
 import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
 
-const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage' } as const
+const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namesBudget: 'dashboards.ai.namesBudget', namespaceNotListed: 'dashboards.ai.namespaceNotListed', namespaceShared: 'dashboards.ai.namespaceShared', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage', clusterMoved: 'dashboards.ai.clusterMoved', storeMoved: 'dashboards.ai.storeMoved' } as const
 
 // The panel editor's AI parts. Buttons: the header's (fix with AI where the preview shows an error or nothing,
 // explain, undo). Panel: the sentence, the model's question as choices, the explanation and the difference list. A
 // press makes one request; nothing here asks on its own.
-
-const RANGES = ['now-1h', 'now-6h', 'now-24h', 'now-7d']
 
 export function AssistButtons({ a, broken }: { a: AssistState; broken: boolean }) {
   const { t } = useTranslation()
@@ -48,25 +46,6 @@ export function AssistButtons({ a, broken }: { a: AssistState; broken: boolean }
         {t('dashboards.ai.explain')}
       </ActionButton>
     </>
-  )
-}
-
-function Choices({ ask, a, source }: { ask: Ask; a: AssistState; source: BuilderSource }) {
-  const { t } = useTranslation()
-  const [options, setOptions] = useState<string[]>([])
-  useEffect(() => {
-    let live = true
-    // the screen's own lists, from the builder's kept reads; the model names the field and gets no list
-    if (ask.field === 'namespace') void source.labelValues('namespace', '').then((r) => live && setOptions(r.items.slice(0, 200)))
-    else if (ask.field === 'metric') void source.metrics('').then((r) => live && setOptions(r.items.map((m) => m.name).slice(0, 200)))
-    else if (ask.field === 'range') setOptions(RANGES)
-    else setOptions(DRAWN_KINDS.filter((k) => k !== 'text'))
-    return () => { live = false }
-  }, [ask.field, source])
-  return (
-    <Field className="min-w-48" label={ask.question || t(`dashboards.ai.ask.${ask.field}`)}>
-      {(ids) => <FieldSelect ids={ids} value={a.answers[ask.field] ?? ''} onChange={(v) => a.choose(ask.field, v)} options={options.map((o) => ({ value: o, label: o }))} placeholder={t('dashboards.ai.choose')} ariaLabel={ask.question || t(`dashboards.ai.ask.${ask.field}`)} testId={`ai-ask-${ask.field}`} />}
-    </Field>
   )
 }
 
@@ -113,14 +92,16 @@ export function SaveAiChanges({ byPanel }: { byPanel: AiChangedByPanel }) {
 const READ_LINES_OPEN = 3
 
 /** What the server read for an explanation, drawn above it: the first 3 lines of numbers open, the rest, the reads that failed and the queries it did not read folded. */
-export function ReadReport({ summary }: { summary: ReadSummary | undefined }) {
+// `open`: nothing was said of the read, so why it failed is not folded away
+export function ReadReport({ summary, open = false }: { summary: ReadSummary | undefined; open?: boolean }) {
   const { t } = useTranslation()
   const r = readLines(summary)
   if (!r) return null
   const facts = summary?.facts ?? []
   const shown = r.numbers.slice(0, READ_LINES_OPEN)
   const folded = r.numbers.slice(READ_LINES_OPEN)
-  const more = folded.length > 0 || r.notes.length > 0 || r.limit.length > 0 || r.other.length > 0
+  const flat = open && r.notes.length === 0
+  const more = folded.length > 0 || (!open && r.notes.length > 0) || (!flat && (r.limit.length > 0 || r.other.length > 0))
   return (
     <section className="flex flex-col gap-1 text-xs text-fg-neutral" aria-label={t('dashboards.ai.readTitle', { count: summary?.reads ?? 0 })} data-testid="ai-read-report">
       <h4 className="font-semibold text-fg-neutral">{t('dashboards.ai.readTitle', { count: summary?.reads ?? 0 })}</h4>
@@ -135,14 +116,18 @@ export function ReadReport({ summary }: { summary: ReadSummary | undefined }) {
         </dl>
       )}
       {shown.length > 0 && <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]" data-testid="ai-read-numbers">{shown.map((n) => <li key={n}>{n}</li>)}</ul>}
+      {open && r.notes.length > 0 && <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]" data-testid="ai-read-notes">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+      {/* with no note to show, the queries that were not read are the report: not folded away */}
+      {open && r.notes.length === 0 && r.limit.length > 0 && <p data-testid="ai-not-read-limit">{t('dashboards.ai.notReadLimit', { refs: r.limit.join(', ') })}</p>}
+      {open && r.notes.length === 0 && r.other.length > 0 && <p data-testid="ai-not-read-other">{t('dashboards.ai.notReadOther', { refs: r.other.join(', ') })}</p>}
       {more && (
         <Accordion title={t('dashboards.ai.readMore')} data-testid="ai-read-more">
           <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]">
             {folded.map((n) => <li key={n}>{n}</li>)}
-            {r.notes.map((n) => <li key={n}>{n}</li>)}
+            {!open && r.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
-          {r.limit.length > 0 && <p className="mt-1" data-testid="ai-not-read-limit">{t('dashboards.ai.notReadLimit', { refs: r.limit.join(', ') })}</p>}
-          {r.other.length > 0 && <p className="mt-1" data-testid="ai-not-read-other">{t('dashboards.ai.notReadOther', { refs: r.other.join(', ') })}</p>}
+          {!flat && r.limit.length > 0 && <p className="mt-1" data-testid="ai-not-read-limit">{t('dashboards.ai.notReadLimit', { refs: r.limit.join(', ') })}</p>}
+          {!flat && r.other.length > 0 && <p className="mt-1" data-testid="ai-not-read-other">{t('dashboards.ai.notReadOther', { refs: r.other.join(', ') })}</p>}
         </Accordion>
       )}
     </section>
@@ -150,14 +135,13 @@ export function ReadReport({ summary }: { summary: ReadSummary | undefined }) {
 }
 
 // `seeBefore`: the preview shows the panel as it was before the AI changed it (the draft is not changed); the editor holds it
-export function AssistPanel({ a, source, seeBefore = false, onSeeBefore }: { a: AssistState; source: BuilderSource; seeBefore?: boolean; onSeeBefore?: (on: boolean) => void }) {
+export function AssistPanel({ a, seeBefore = false, onSeeBefore }: { a: AssistState; seeBefore?: boolean; onSeeBefore?: (on: boolean) => void }) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
   const [diff, setDiff] = useState(false)
   const answerId = useAnswerId(JSON.stringify([a.say, a.explanation, a.tries, a.usage?.prompt_tokens ?? 0, a.usage?.completion_tokens ?? 0]))
   if (!a.available) return null
   const mayAsk = a.changes && !a.busy
-  const asked = a.asks.every((x) => !!a.answers[x.field])
   return (
     <Callout tone="magic" role="region" aria-label={t('dashboards.ai.title')} data-testid="ai-panel">
     <div className="flex flex-col gap-2">
@@ -173,13 +157,10 @@ export function AssistPanel({ a, source, seeBefore = false, onSeeBefore }: { a: 
       {a.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
       {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: a.failure })}</p>}
       {a.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-say">{a.say}</p>}
-      {a.asks.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2" data-testid="ai-asks">
-          {a.asks.map((x) => <Choices key={x.field} ask={x} a={a} source={source} />)}
-          <ActionButton variant="brandSolid" disabled={!asked || a.busy} onClick={() => void a.answer()} data-testid="ai-answer">{t('dashboards.ai.continue')}</ActionButton>
-        </div>
-      )}
-      {a.explanation && <ReadReport summary={a.readSummary} />}
+      {a.notPut && <NotPut held={a.notPut} disabled={a.busy || !a.changes} onQuery={(ref, q) => void a.putQuery(ref, q)} onStore={a.searchIn} />}
+      {a.loadNames && <AskChoices asks={a.asks} answers={a.answers} onChoose={a.choose} load={a.loadNames} busy={a.busy} onSubmit={() => void a.answer()} />}
+      <Notices items={a.told ?? []} />
+      {a.readSummary && <ReadReport summary={a.readSummary} open={!a.explanation} />}
       {a.explanation && <p className="whitespace-pre-wrap text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-explanation">{a.explanation}</p>}
       {a.explanation && <EvidenceLines evidence={a.evidence} />}
       <TokenLine estimate={a.estimate ?? null} usage={a.usage} model={a.model} />

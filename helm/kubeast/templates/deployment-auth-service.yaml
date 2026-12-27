@@ -49,6 +49,11 @@ spec:
                   name: {{ .Values.auth.oidc.existingSecret }}
                   key: client_secret
             {{- end }}
+            {{- if regexMatch "^(0+|-[0-9]+)$" (include "kubeast.number" $.Values.multicluster.healthcheckIntervalSec) }}
+            # k8s-service probes no cluster, so the list shows no stored "healthy"
+            - name: MC_HEALTHCHECK_INTERVAL_SEC
+              value: "0"
+            {{- end }}
             {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
             {{- if .Values.auth.impersonation.enabled }}
             - name: TARGET_RBAC_DIR

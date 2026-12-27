@@ -37,12 +37,16 @@ type LabelsResult struct {
 	// Counts[i] is the number of lines with Values[i], where the store's own answer gave one for every value
 	// (VictoriaLogs field_values hits, whole list only); absent otherwise.
 	Counts []int64 `json:"counts,omitempty"`
+	// Warnings as Result.Warnings: a list made without all of the store's nodes may lack a value that is there.
+	Warnings []string `json:"warnings,omitempty"`
 	// Backend as Result.Backend.
 	Backend string `json:"backend,omitempty"`
 	// NamespaceLabel and ServiceLabel are the label names this install uses for them (LOG_SEARCH_LABEL_NAMESPACE and
 	// _SERVICE), so a caller that reads the values of those labels asks for the right ones; Loki only.
 	NamespaceLabel string `json:"namespaceLabel,omitempty"`
 	ServiceLabel   string `json:"serviceLabel,omitempty"`
+	// Levels is what the newest lines say about their level; only where it was asked for.
+	Levels *Levels `json:"levels,omitempty"`
 }
 
 // Pattern is one log pattern Loki's pattern ingester found: the line shape
@@ -246,6 +250,10 @@ func (l *loki) labels(ctx context.Context, store Store, name, selector string, s
 			continue // Loki's own (__stream_shard__ …), not a label anyone queries
 		}
 		res.Values = append(res.Values, v)
+	}
+	if name == "" {
+		res.Values, res.Truncated = keepNames(res.Values, l.cfg.Labels)
+		return res, nil
 	}
 	sort.Strings(res.Values)
 	if len(res.Values) > MaxLabelValues {

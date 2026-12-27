@@ -51,6 +51,8 @@ type tgAPI struct {
 	pods    []corev1.Pod
 	mu      sync.Mutex
 	resized []string
+	// unreadable names the pods whose read by name fails
+	unreadable map[string]bool
 }
 
 func (a *tgAPI) serve(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +76,9 @@ func (a *tgAPI) serve(w http.ResponseWriter, r *http.Request) {
 				_ = json.NewEncoder(w).Encode(p)
 			}
 		}
+	case strings.HasPrefix(r.URL.Path, base+"/") && a.unreadable[strings.TrimPrefix(r.URL.Path, base+"/")]:
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"InternalError","message":"etcdserver: request timed out","code":500}`))
 	case strings.HasPrefix(r.URL.Path, base+"/"):
 		for _, p := range a.pods {
 			if p.Name == strings.TrimPrefix(r.URL.Path, base+"/") {

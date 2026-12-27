@@ -1553,6 +1553,11 @@ func customResourceGVR(path string) (schema.GroupVersionResource, bool) {
 	if len(parts) < 4 || parts[0] != "apis" || !strings.Contains(parts[1], ".") {
 		return schema.GroupVersionResource{}, false
 	}
+	for _, part := range parts {
+		if part == "." || part == ".." {
+			return schema.GroupVersionResource{}, false
+		}
+	}
 	switch {
 	case len(parts) == 4:
 		return schema.GroupVersionResource{Group: parts[1], Version: parts[2], Resource: parts[3]}, true

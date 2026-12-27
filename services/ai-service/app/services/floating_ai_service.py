@@ -34,6 +34,7 @@ class FloatingAIService:
         cluster_name: Optional[str] = None,
         audit_actor: Optional[dict] = None,
         audit_http: Optional[dict] = None,
+        time_zone: Optional[str] = None,
         **files,
     ) -> AsyncGenerator[str, None]:
         system_prompt = build_floating_system_prompt()
@@ -53,6 +54,7 @@ class FloatingAIService:
                 title_prefix=FLOATING_TITLE_PREFIX,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
+                **({} if time_zone is None else {"time_zone": time_zone}),
                 **files,  # attachments, only when the question has files (api._attachments_of)
         )) as answer:
             async for event in answer:

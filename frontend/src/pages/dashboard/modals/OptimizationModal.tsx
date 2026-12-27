@@ -172,6 +172,7 @@ export function OptimizationModal({
   }
   const resizeResultText = (r: ResizeResult) => {
     const parts = [tr('dashboard.optimization.resize.result', '{{resized}}/{{total}} resized', { resized: r.resized, total: r.pods.length })]
+    if (r.unconfirmed) parts.push(tr('dashboard.optimization.resize.unconfirmed', 'sent but not confirmed {{count}}', { count: r.unconfirmed }))
     if (r.pending) parts.push(tr('dashboard.optimization.resize.pending', 'pending {{count}}', { count: r.pending }))
     if (r.skipped) parts.push(tr('dashboard.optimization.resize.skipped', 'skipped {{count}}', { count: r.skipped }))
     if (r.failed) parts.push(tr('dashboard.optimization.resize.failed', 'failed {{count}}', { count: r.failed }))
@@ -194,12 +195,14 @@ export function OptimizationModal({
 
   useAIContext(open && table && !tableError ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}`,
+    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}`,
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
-      ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout' } : {}),
+      ...(table.store_failed ? { store_failed: true, store_failed_reason: table.store_failed_reason } : {}),
+      ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout, except for a StatefulSet, whose Pods keep their names' } : {}),
       totals: table.totals,
       resize_kinds: table.resize_kinds,
+      ...(table.rows.length > 30 ? { rows_given: 30, rows_total: table.rows.length } : {}),
       rows: table.rows.slice(0, 30).map((r) => ({
         kind: r.kind, api_version: r.api_version, name: r.name, container: r.container, pods: r.pods, flags: r.flags,
         apply: optimizationApply(r, canResize && !writesRefused(r.namespace), table.resize_kinds),
@@ -208,8 +211,9 @@ export function OptimizationModal({
         saving_month_usd: r.saving_month_usd,
       })),
       ai_suggestion: answerContent ? answerContent.slice(0, 2000) : undefined,
+      ...(answerContent && (answerContent.length > 2000 || isStreaming || meta?.finish_reason !== 'stop') ? { ai_suggestion_incomplete: true } : {}),
     },
-  } : null, [open, table, tableError, answerContent])
+  } : null, [open, table, tableError, answerContent, isStreaming, meta])
 
   // edge fade and chevron while the table is wider than the dialog
   const { bodyRef } = useAdaptiveTable({ recalculationKey: `${open}:${table?.rows.length ?? 0}` })
@@ -221,10 +225,12 @@ export function OptimizationModal({
   const flagLabel = (flag: string) => tr(`dashboard.optimization.flags.${flag}`, flag)
   const sourceLabel = (tbl: OptimizationResponse) =>
     tbl.source === 'prometheus'
-      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less', { hours: tbl.window_hours })
+      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names', { hours: tbl.window_hours })
       : tbl.source === 'metrics-server'
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')
-        : tr('dashboard.optimization.source.none', 'No usage data (no Prometheus or metrics-server in this cluster)')
+        : tbl.store_failed
+          ? tr('dashboard.optimization.source.noneStoreFailed', 'No usage data (the metrics store could not be read, and metrics-server gave none)')
+          : tr('dashboard.optimization.source.none', 'No usage data (no Prometheus or metrics-server in this cluster)')
 
   const renderRow = (row: OptimizationRow) => (
     <tr key={rowKey(row)} data-testid="optimization-row" className="border-t border-stroke-neutral-subtle/60">
@@ -406,6 +412,11 @@ export function OptimizationModal({
             {table?.store_refused && (
               <span className="text-xs text-fg-neutral-muted" data-testid="optimization-store-refused">
                 {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
+              </span>
+            )}
+            {table?.store_failed && (
+              <span className="text-xs text-fg-warning-contrast" data-testid="optimization-store-failed">
+                {tr('dashboard.optimization.storeFailed', 'The metrics store could not be read, so its history is not used here: {{reason}}', { reason: table.store_failed_reason })}
               </span>
             )}
             {table && table.source !== 'none' && table.rows.length > 0 && (

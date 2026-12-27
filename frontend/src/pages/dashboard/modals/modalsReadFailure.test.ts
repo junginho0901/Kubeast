@@ -58,6 +58,30 @@ describe('Optimization window table failure', () => {
   })
 })
 
+describe('Optimization window facts for the chat', () => {
+  const row = { kind: 'Deployment', api_version: 'apps/v1', name: 'a', namespace: 'shop', container: 'c', pods: 1, flags: [] }
+  const table = (n: number) => ({ namespace: 'shop', window_hours: 24, source: 'metrics-server', rows: Array.from({ length: n }, (_, i) => ({ ...row, name: `w${i}` })), totals: {}, resize_kinds: [] })
+  const shown = (n: number, answerContent: string, meta: unknown, isStreaming = false) => {
+    render(createElement(OptimizationModal, { ...(optimization('', undefined).props as object), table: table(n), answerContent, meta, isStreaming } as never))
+    return layers.at(-1)?.data
+  }
+
+  it('says when only the first rows are given', () => {
+    expect(shown(31, '', null)).toMatchObject({ rows_given: 30, rows_total: 31 })
+    expect(shown(30, '', null)).not.toHaveProperty('rows_total')
+  })
+
+  it('says when the suggestion is not whole', () => {
+    expect(shown(1, 'x'.repeat(2001), { finish_reason: 'stop' })).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'half', { finish_reason: 'length' })).toMatchObject({ ai_suggestion_incomplete: true })
+    // stopped by the person or by an error (no finish reason came), and still being written
+    expect(shown(1, 'half', null)).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'half', { finish_reason: 'stop' }, true)).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'whole', { finish_reason: 'stop' })).not.toHaveProperty('ai_suggestion_incomplete')
+    expect(shown(1, '', null)).not.toHaveProperty('ai_suggestion_incomplete')
+  })
+})
+
 describe('Storage window list failure', () => {
   it('PVCs that could not be read say so, not "No PVCs to display"', () => {
     const html = render(storage('pvcs', { pvcs: err(500, 'pvc list timed out'), pvs: null }))
@@ -85,6 +109,18 @@ describe('Storage window: the list that could not be read is no zero', () => {
     expect(html).not.toContain('PV 0')
     expect(layers.at(-1)?.summary).toContain('PV: not read')
     expect(layers.at(-1)?.data).toMatchObject({ pvs_failed: { status: 500, reason: 'pv list timed out' } })
+  })
+})
+
+describe('a metrics store that did not answer', () => {
+  const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_failed: true, store_failed_reason: 'too many samples' }
+
+  it('is said on screen and to the floating chat, not as a cluster without Prometheus', () => {
+    layers.length = 0
+    const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
+    expect(html).toContain('The metrics store could not be read, so its history is not used here: too many samples')
+    expect(html).not.toContain('no Prometheus or metrics-server')
+    expect(layers.at(-1)?.data).toMatchObject({ store_failed: true, store_failed_reason: 'too many samples' })
   })
 })
 

@@ -39,6 +39,7 @@ interface Props {
   roles: RoleWithDetails[]
   // the roles could not be read: the user's permissions are not known, which is not "none"
   rolesError?: unknown
+  rolesReading?: boolean
   onReadRolesAgain?: () => void
   detailEditing: boolean
   detailDraft: DetailDraft
@@ -58,6 +59,7 @@ export function UserDetailModal({
   rows,
   roles,
   rolesError,
+  rolesReading,
   onReadRolesAgain,
   detailEditing,
   detailDraft,
@@ -219,6 +221,8 @@ export function UserDetailModal({
             <Divider className="mb-3" />
             {roles.length === 0 && rolesError ? (
               <ReadFailed error={rolesError} onRetry={() => onReadRolesAgain?.()} data-testid="user-permissions-failed" />
+            ) : rolesReading ? (
+              <p className="text-xs text-fg-neutral-subtle" data-testid="user-permissions-reading">{tr('adminUsers.detail.permsReading', 'Reading the roles…')}</p>
             ) : permissions.length === 0 ? (
               <p className="text-xs text-fg-neutral-subtle">{tr('adminUsers.detail.noPerms', 'No permissions assigned.')}</p>
             ) : (
@@ -236,7 +240,8 @@ export function UserDetailModal({
           <ClusterRoleMatrix
             userID={u.id}
             canEdit={canEditUsers}
-            userIsGlobalAdmin={roleReachesEveryCluster(permissions)}
+            // the person has a role and no role could be read: what it reaches is not known
+            userIsGlobalAdmin={roles.length === 0 && u.role ? null : roleReachesEveryCluster(permissions)}
             isSelf={!!me?.id && me.id === u.id}
           />
         )}

@@ -24,7 +24,7 @@ import re
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, Optional, Tuple
 
 import yaml
 
@@ -298,15 +298,17 @@ _KEY_VALUE_LINE = re.compile(
     r'^([ \t]*+(?:-[ \t]*+)?(?:export[ \t]+)?"?([A-Za-z0-9_.\-]++)"?[ \t]*+[:=][ \t]*+)("?)(' + _KV_VALUE + r')("?[ \t]*+,?)[ \t]*+(\r?)$',
     re.M,
 )
-_JSON_PAIR = re.compile(r'(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?")((?:[^"\\]|\\[^"]|\\\\")*?)(\\?")')
+# _JSON_PAIR_PLAIN is _JSON_PAIR for quotes as they are, where the value's own quotes are escaped once.
+_JSON_PAIR = re.compile(r'(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?")((?:[^"\\]|\\\\\\"|\\\\\\\\|\\[^"\\])*?)(\\?")')
+_JSON_PAIR_PLAIN = re.compile(r'(")([A-Za-z0-9_.\-]+)("[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)*+)(")')
 _ENV_VALUE = r'''(?:[^"\r\n \t]++|[ \t]++(?=[^\r\n \t]))*+'''
 _ENV_LIST_YAML = re.compile(
     r'^([ \t]*+(?:-[ \t]*+)?name:[ \t]*+"?([A-Za-z0-9_.\-]++)"?[ \t]*+\r?\n[ \t]*+value:[ \t]*+)("?)(' + _ENV_VALUE + r')("?)[ \t]*+(\r?)$',
     re.M,
 )
-_ENV_LIST_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"]*)(")')
+_ENV_LIST_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\]|\\.)*+)(")')
 # The same entry whose value has no closing quote on its line, as a cut answer ends.
-_ENV_CUT_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"\r\n]+)()$', re.M)
+_ENV_CUT_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)++)()$', re.M)
 # The `name:` line of an env entry, whose `value:` on the next line may go over several lines.
 _ENV_NAME_LINE = re.compile(r'^[ \t]*(?:-[ \t]+)?name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?$')
 
@@ -453,6 +455,118 @@ def _holds_credential(key: str, value: Any) -> bool:
 
 
 # A value given as a YAML block (token: |, password: >-) is on the lines below the key, which the line rules do not read.
+# A value that holds a double quote and a long plain scalar that goes on over lines are read here, not by the line rules.
+# Go twin: services/pkg/redact/quoted_lines.go.
+
+# _KEY_VALUE_LINE's prefix with all of the rest of the line as the value.
+_VALUE_LINE = re.compile(r'^([ \t]*+(?:-[ \t]*+)?(?:export[ \t]+)?"?([A-Za-z0-9_.\-]++)"?[ \t]*+[:=][ \t]*+)((?:[^ \t\r\n]++|[ \t]++(?=[^ \t\r\n]))*+)([ \t]*+\r?)$')
+
+
+def _closing_quote(s: str) -> int:
+    """The index after the quote that closes the one s starts with, -1 if none does."""
+    i = 1
+    while i < len(s):
+        if s[i] == "\\" and s[0] == '"':
+            i += 1
+        elif s[i] == "'" and s[0] == "'" and s[i + 1:i + 2] == "'":
+            i += 1
+        elif s[i] == s[0]:
+            return i + 1
+        i += 1
+    return -1
+
+
+def _quote_mask(key: str, value: str) -> Optional[str]:
+    """value, which holds a double quote, with the credential out; None when it is left to the other rules."""
+    placeholder = "<REDACTED:" + key + ">"
+    first = value[0]
+    if first in "|>":
+        return None
+    if first in "{[":
+        t = value.rstrip(", ")
+        if len(t) == 1 or t.endswith(("}", "]")):
+            return None  # a mapping or a list, whose members have their own keys
+    elif first in "\"'":
+        end = _closing_quote(value)
+        if end > 0:
+            inner, rest = value[1:end - 1], value[end:]
+            after = rest.strip()
+            if not rest.strip("}], \t") or after.startswith(",") or (after and rest[0] in " \t"):
+                if '"' not in inner or _value_stays(key, inner):
+                    return None
+                return first + placeholder + first + rest
+    body, comma = value, ""
+    t = value.rstrip(" \t")
+    if t.endswith(","):
+        body, comma = t[:-1].rstrip(" \t"), ","
+    if _value_stays(key, body):
+        return None
+    if len(body) > 1 and body[0] in "\"'" and body[-1] == body[0]:
+        return body[0] + placeholder + body[0] + comma
+    return placeholder + comma
+
+
+def _mask_quoted_lines(text: str, stats: Stats) -> str:
+    """Mask a credential's value that holds a double quote, to the end of its line."""
+    if '"' not in text:
+        return text
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        # the key is a credential's, or an env entry's `value`: the rest need no regex
+        if '"' not in line or not ("value" in line or _holds_credential_word(line)):
+            continue
+        m = _VALUE_LINE.match(line)
+        if not m or '"' not in m.group(3):
+            continue
+        name = _env_name(m.group(2), lines[i - 1]) if i > 0 else m.group(2)
+        if not _key_is_sensitive(name) or _left_to_the_word_rule(m.group(2), line):
+            continue
+        value = _quote_mask(name, m.group(3))
+        if value is not None:
+            lines[i] = m.group(1) + value + m.group(4)
+            stats.add("key_name", 1)
+    return "\n".join(lines)
+
+
+# A `key: value` line whose plain value has spaces. Group 1 = what stands before the key, 2 = the key, 3 = the value.
+_FOLDED_KEY = re.compile(r"""^([ \t]*+(?:-[ \t]++)?)"?([A-Za-z0-9_.\-]++)"?[ \t]*+:[ \t]++([^ \t\r\n"'|>\[{#<][^\r\n]*+)(\r?)$""")
+# A YAML writer folds a plain scalar at a space once its line is about 80 columns long.
+_FOLD_AT = 60
+
+
+def _mask_folded_values(text: str, stats: Stats) -> str:
+    """Replace a credential's plain value that goes on over deeper lines with one placeholder."""
+    if "\n" not in text:
+        return text
+    lines = text.split("\n")
+    out, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        i += 1
+        if len(line.encode("utf-8", "replace")) < _FOLD_AT:
+            continue
+        m = _FOLDED_KEY.match(line)
+        if not m or " " not in m.group(3):
+            continue
+        name = _env_name(m.group(2), lines[i - 2]) if i > 1 else m.group(2)
+        if not _key_is_sensitive(name) or _value_stays(name, m.group(3)):
+            continue
+        end = i
+        while end < len(lines):
+            nxt = lines[end].strip()
+            if (not nxt or _indent_of(lines[end]) <= len(m.group(1)) or ": " in nxt or nxt.endswith(":")
+                    or nxt.startswith(("- ", "#"))):
+                break
+            end += 1
+        if end == i:
+            continue
+        out[-1] = line[:m.start(3)] + "<REDACTED:" + name + ">" + m.group(4)
+        stats.add("key_name", 1)
+        i = end
+    return "\n".join(out)
+
+
 _BLOCK_KEY = re.compile(r"""^([ \t]*(?:-[ \t]+)?)"?([A-Za-z0-9_.\-]+)"?[ \t]*:[ \t]*[|>][0-9+\-]*[ \t]*(?:#.*)?\r?$""")
 
 
@@ -724,8 +838,13 @@ _INLINE_WORD = r"(?:passwords?|passwds?|pwds?|secret|token|api[_.\-]?keys?|acces
 _INLINE_KEY = r"([A-Za-z0-9_.\-]*?" + _INLINE_WORD + r")"
 _INLINE_BEFORE = r"""(--from-file=["']?|^|[^A-Za-z0-9_.\-])"""
 # ASCII as in Go, whose \s has no other spaces, so both stop a value at the same place.
-_INLINE_PAIR = re.compile(_INLINE_BEFORE + _INLINE_KEY + r"(=)([^\s\"'\\&;,)\]}|={*%<>\[(][^\s\"'\\&;,)\]}|]*)", re.I | re.A)
-_INLINE_QUOTED = re.compile(_INLINE_BEFORE + _INLINE_KEY + r"([\"'\\]*[ \t]*[=:][ \t]*)(\"[^\"\r\n]*\"|'[^'\r\n]*'|\\\"[^\"\\\r\n]*\\\")", re.I | re.A)
+_INLINE_PAIR = re.compile(_INLINE_BEFORE + _INLINE_KEY + r"(=)((?:%[0-9A-Fa-f]{2}|[^\s\"'\\&;,)\]}|={*%<>\[(])[^\s\"'\\&;,)\]}|]*+(?:[\"'\\]++[^\s\"'\\&;,)\]}|]++)*+)", re.I | re.A)
+# ''value'' is 'value' inside a single-quoted YAML scalar, whose own quote is never taken: the scalar would end early.
+_INLINE_QUOTED = re.compile(
+    _INLINE_BEFORE + _INLINE_KEY + r"""(["'\\]*[ \t]*[=:][ \t]*)("(?:[^"\\\r\n]|\\.)*+"(?:[^\s,;&)\]}"'<>]++"?+)*+"""
+    r"""|''[^\s'][^'\r\n]*+(?:''[^\s,;&)\]}"'\\<>]++)*+(?:'')?+|'[^'\r\n]*+'(?:[^\s,;&)\]}"'<>]++'?+)*+|\\"[^"\\\r\n]*\\")""",
+    re.I | re.A,
+)
 # What says a state or a place for a value, not the value (token=expired, password=$DB_PASSWORD, password=%s), and the key
 # every Ollama client sends for none.
 _INLINE_NOT_A_VALUE = _HARMLESS | {"null", "nil", "empty", "set", "unset", "missing", "required", "invalid", "expired", "redacted", "hidden", "masked", "undefined", "unknown", "ollama"}
@@ -758,19 +877,39 @@ def _file_after_a_key(before: str, value: str) -> bool:
     return before.lower().startswith("--from-file=") and ("/" in value or "." in value)
 
 
+# What closes the text a value stands in, at the end of the value: the quote and the ":" or "." of exec: "… x=y": …
+# A quote with anything else after it is part of the value.
+def _split_pair_closing(value: str) -> Tuple[str, str]:
+    """An unquoted value without what closes the text around it, and that: pairClosing in Go."""
+    if not value.endswith((":", ".")):
+        return value, ""
+    closing = value[len(value.rstrip("\"'\\:.")) :].lstrip(":.")
+    return value[: len(value) - len(closing)], closing
+
+
+def _split_quoted_closing(value: str) -> Tuple[str, str]:
+    """The same for a quoted value, whose own quote stays with it: quotedClosing in Go."""
+    bare = value.rstrip(":.")
+    if bare == value or not bare.endswith(('"', "'")):
+        return value, ""
+    return bare, value[len(bare) :]
+
+
 def _mask_inline_pair(m: re.Match) -> str:
-    key, value = m.group(2), m.group(4)
+    key = m.group(2)
+    value, closing = _split_pair_closing(m.group(4))
     if _inline_value_stays(key, value) or _file_after_a_key(m.group(1), value):
         return m.group(0)
-    return m.group(1) + key + m.group(3) + "<REDACTED:" + key.lstrip("-") + ">"
+    return m.group(1) + key + m.group(3) + "<REDACTED:" + key.lstrip("-") + ">" + closing
 
 
 def _mask_inline_quoted(m: re.Match) -> str:
-    key, value = m.group(2), m.group(4)
+    key = m.group(2)
+    value, closing = _split_quoted_closing(m.group(4))
     if _inline_value_stays(key, value) or _file_after_a_key(m.group(1), value):
         return m.group(0)
-    quote = '\\"' if value.startswith("\\") else value[0]
-    return m.group(1) + key + m.group(3) + quote + "<REDACTED:" + key.lstrip("-") + ">" + quote
+    quote = '\\"' if value.startswith("\\") else "''" if value.startswith("''") else value[0]
+    return m.group(1) + key + m.group(3) + quote + "<REDACTED:" + key.lstrip("-") + ">" + quote + closing
 
 
 # --- value-pattern rules --------------------------------------------------------
@@ -808,38 +947,47 @@ def _sub_private_key(text: str, stats: Stats) -> str:
 
 # The scheme is looked for at the start of a run of scheme characters only (digits and signs before the letter are kept
 # as they were), and a password field that ended without an "@" is remembered so it is not read again from the next start.
-_URL_HEAD = re.compile(r"""(?<![A-Za-z0-9+.\-])([0-9+.\-]*+)([A-Za-z][A-Za-z0-9+.\-]*+://[^:/\s@"']++:)""", re.A)
+# The user's name may be empty (redis://:password@host). Go twin: services/pkg/redact/url.go.
+_URL_HEAD = re.compile(r"""(?<![A-Za-z0-9+.\-])([0-9+.\-]*+)([A-Za-z][A-Za-z0-9+.\-]*+://[^:/\s@"']*+:)""", re.A)
 _URL_STOP = re.compile(r"""[@\s"']""", re.A)
+_URL_AUTHORITY_END = re.compile(r"""[/?#,\s"']""", re.A)
 _URL_MASK = "<REDACTED:password>"
+# A web address whose userinfo is one long word, as an access token is put there.
+_URL_TOKEN = re.compile(r"(https?://)([A-Za-z0-9_\-.~%+=]{16,})@", re.I | re.A)
+
+
+def _url_token(m: re.Match) -> str:
+    word = m.group(2)
+    if not any(c in "0123456789" for c in word) or not any(c.isascii() and c.isalpha() for c in word):
+        return m.group(0)
+    return m.group(1) + _URL_MASK + "@"
 
 
 def _sub_url_credentials(text: str, stats: Stats) -> str:
-    out, at, n, pos, dead = [], 0, 0, 0, -1
-    while True:
-        h = _URL_HEAD.search(text, pos)
-        if not h:
-            break
+    """What stands between a URL's userinfo colon and its "@". A password may hold "@": it goes from the colon to the
+    first "@", and on to the last one before the path that follows."""
+    out, at, n, dead = [], 0, 0, -1
+    for h in _URL_HEAD.finditer(text):
         p = h.end()
-        if p < dead:
-            pos = h.start(2) + 1
+        if h.start(2) < at or p < dead:
             continue
         s = _URL_STOP.search(text, p)
-        stop = s.start() if s else len(text)
-        if stop > p and stop < len(text) and text[stop] == "@" and text[p:stop] == _URL_MASK:
-            pos = stop + 1  # masked before: it stays as it is and is not counted again
-        elif stop > p and stop < len(text) and text[stop] == "@":
-            out.append(text[at:h.start(2)])
-            out.append(h.group(2) + "<REDACTED:password>@")
-            at = pos = stop + 1
-            n += 1
-        else:
-            dead = stop
-            pos = h.start(2) + 1
-    if not n:
-        return text
-    out.append(text[at:])
-    stats.add("url_credentials", n)
-    return "".join(out)
+        cut = s.start() if s else len(text)
+        if cut == len(text) or text[cut] != "@":
+            dead = cut
+            continue
+        end = _URL_AUTHORITY_END.search(text, cut)
+        cut = text.rfind("@", cut, end.start() if end else len(text))
+        if cut == p or text[p:cut] == _URL_MASK:
+            continue  # nothing there, or masked before: it stays as it is and is not counted again
+        out.append(text[at:p])
+        out.append(_URL_MASK)
+        at, n = cut, n + 1
+    if n:
+        out.append(text[at:])
+        text = "".join(out)
+        stats.add("url_credentials", n)
+    return _sub_count(_URL_TOKEN, text, _url_token, stats, "url_credentials")
 
 
 _AUTHORIZATION = re.compile(r"\b(Bearer|Basic)" + _SPACE + r"+([A-Za-z0-9._~+/=\-]{16,})(:[ \t\r\n]|:\Z)?",
@@ -874,7 +1022,11 @@ def _webhook_sub(m: re.Match) -> str:
     return m.group(1) + m.group(2) + "<REDACTED:webhook>" + m.group(4)
 
 
-_JWT = re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b", re.A)
+# Only the first "eyJ" of a run is tried: the run ends in the same place for a later one, so the time grows with the
+# text's length. Group 1 = the run through that eyJ.
+_JWT = re.compile(
+    r"(?<![A-Za-z0-9_\-])((?>[A-Za-z0-9_\-]*?\beyJ))[A-Za-z0-9_\-]{8,}+\.[A-Za-z0-9_\-]{8,}+\.[A-Za-z0-9_\-]{8,}\b", re.A
+)
 _AWS_ACCESS_KEY = re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b", re.A)
 _AWS_SECRET_VALUE = re.compile(r"(aws_secret_access_key" + _SPACE + "*[:=]" + _SPACE + r'*"?)([A-Za-z0-9/+=]{40})', re.I | re.A)
 # API keys by their published prefixes (the gitleaks rule set), with looser lengths since an error message may cut a
@@ -961,7 +1113,10 @@ def _provider_key(m: re.Match) -> str:
         return k
     return "<REDACTED:api_key>"
 
-_EMAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b", re.A)
+# An address is found from its "@": the name is what stands before it, from the first letter, digit or _ on, so the time
+# grows with the text's length.
+_EMAIL_HOST = re.compile(r"@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b", re.A)
+_EMAIL_NAME = re.compile(r"[A-Za-z0-9._%+\-]*+", re.A)  # read on the text reversed
 _KR_PHONE = re.compile(r"\b01[016789][-." + _SPACE_CHARS + r"]?\d{3,4}[-." + _SPACE_CHARS + r"]?\d{4}\b", re.A)
 _KR_RRN = re.compile(r"\b\d{6}[-" + _SPACE_CHARS + r"]?[1-4]\d{6}\b", re.A)
 _CARD = re.compile(r"\b\d{4}[-" + _SPACE_CHARS + r"]?\d{4}[-" + _SPACE_CHARS + r"]?\d{4}[-" + _SPACE_CHARS + r"]?\d{4}\b", re.A)
@@ -980,6 +1135,24 @@ def _sub_count(pattern: re.Pattern, text: str, repl, stats: Stats, kind: str) ->
     text = pattern.sub(_r, text)
     stats.add(kind, n)
     return text
+
+
+def _sub_emails(text: str, repl: Callable[[str], str], stats: Stats) -> str:
+    if "@" not in text:
+        return text
+    out, at, n, back = [], 0, 0, text[::-1]
+    for host in _EMAIL_HOST.finditer(text):
+        end = len(text) - host.start()
+        start = max(at, host.start() - (_EMAIL_NAME.match(back, end).end() - end))
+        if start > at or not at:  # right after an address the pattern this replaced took such a character too, as Go's does
+            while start < host.start() and text[start] in ".%+-":
+                start += 1
+        if start == host.start():
+            continue
+        out += [text[at:start], repl(text[start : host.end()])]
+        at, n = host.end(), n + 1
+    stats.add("email", n)
+    return "".join(out) + text[at:]
 
 
 def _sub_on_credential_lines(pattern: re.Pattern, text: str, repl, stats: Stats, kind: str) -> str:
@@ -1057,6 +1230,8 @@ def _strip_secret_yaml(doc: str) -> Tuple[str, int]:
     List's items: (``- data:`` or ``  data:``) rather than at the top level —
     and end at the first line that is not deeper than the key. Lines deeper
     than a value's key continue that value (``key: |`` blocks) and are dropped.
+    A block that starts with no key (a template's include) gets one mark there,
+    which a save puts the lines back from.
     """
     lines = doc.split("\n")
     n = 0
@@ -1064,6 +1239,7 @@ def _strip_secret_yaml(doc: str) -> Tuple[str, int]:
     value = -1  # indent of the block's key lines; deeper lines continue a value
     anno = -1  # indent of the annotations: key while inside it
     last = -1  # indent of the last-applied key while inside its (block) value
+    marked = False
     for i, line in enumerate(lines):
         trim = line.strip()
         if not trim or trim.startswith("#"):
@@ -1079,8 +1255,12 @@ def _strip_secret_yaml(doc: str) -> Tuple[str, int]:
                 if indent == value and ":" in trim:
                     lines[i] = " " * indent + trim.split(":", 1)[0] + ": " + _SECRET_PLACEHOLDER
                     n += 1
-                else:
+                elif marked:
                     lines[i] = ""
+                else:
+                    lines[i] = " " * indent + _SECRET_PLACEHOLDER
+                    n += 1
+                marked = True
                 continue
             block = value = -1
         if anno >= 0:
@@ -1103,14 +1283,14 @@ def _strip_secret_yaml(doc: str) -> Tuple[str, int]:
         on_its_own = rest == "" or rest.startswith("#")
         if name in ("data", "stringData"):
             if on_its_own:
-                block, value = key_indent, -1
+                block, value, marked = key_indent, -1, False
             elif rest in ("{}", "null", "~"):
                 pass
             elif not field.startswith('"'):  # JSON's `"data": {` is _strip_secret_json's
                 # a flow mapping or a scalar on the key's line, which may go on below it
                 lines[i] = line[:line.index(key)] + field + ": " + _SECRET_PLACEHOLDER
                 n += 1
-                block, value = key_indent, -1
+                block, value, marked = key_indent, -1, True
         elif name == "annotations" and on_its_own:
             anno, last = key_indent, -1
         elif name == "annotations" and _LAST_APPLIED_NAME in rest and not field.startswith('"'):
@@ -1698,7 +1878,7 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
     if o.on("authorization") and _may_read_fold(text, "bearer", "basic"):
         text = _sub_count(_AUTHORIZATION, text, _authorization_sub, stats, "authorization")
     if o.on("jwt") and "eyJ" in text:
-        text = _sub_count(_JWT, text, lambda m: "<REDACTED:jwt>", stats, "jwt")
+        text = _sub_count(_JWT, text, lambda m: m.group(1)[:-3] + "<REDACTED:jwt>", stats, "jwt")
     if o.on("aws_key"):
         if "AKIA" in text or "ASIA" in text:
             text = _sub_count(_AWS_ACCESS_KEY, text, lambda m: "<REDACTED:aws_access_key>", stats, "aws_key")
@@ -1737,12 +1917,16 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             return m.group(1) + m.group(3) + "<REDACTED:" + m.group(2) + ">" + m.group(5) + m.group(6)
 
         text = _mask_block_values(text, stats)
+        text = _mask_folded_values(text, stats)
         text = _mask_list_values(text, stats)
         text = _mask_json_lists(text, stats)
+        if '\\"' in text:
+            text = _sub_count(_JSON_PAIR_PLAIN, text, _pair, stats, "key_name")
         text = _sub_count(_JSON_PAIR, text, _pair, stats, "key_name")
         if '"name"' in text:
             text = _sub_count(_ENV_LIST_JSON, text, _env_json, stats, "key_name")
             text = _sub_count(_ENV_CUT_JSON, text, _env_json, stats, "key_name")
+        text = _mask_quoted_lines(text, stats)
         text = _sub_on_credential_lines(_KEY_VALUE_LINE, text, _line, stats, "key_name")
         if "name:" in text and "value:" in text:
             text = _sub_count(_ENV_LIST_YAML, text, _env_yaml, stats, "key_name")
@@ -1755,11 +1939,11 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             seen: Dict[str, int] = {}
             after = highest_numbers([text]).get("email", 0)  # an address the text already masked keeps its number to itself
 
-            def _email(m: re.Match) -> str:
-                seen.setdefault(m.group(0), after + len(seen) + 1)
-                return "<EMAIL_%d>" % seen[m.group(0)]
+            def _email(address: str) -> str:
+                seen.setdefault(address, after + len(seen) + 1)
+                return "<EMAIL_%d>" % seen[address]
 
-            text = _sub_count(_EMAIL, text, _email, stats, "email")
+            text = _sub_emails(text, _email, stats)
         if o.on("rrn"):
             text = _sub_count(_KR_RRN, text, lambda m: "<REDACTED:rrn>", stats, "rrn")
         if o.on("card"):
@@ -1769,7 +1953,9 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
     elif o.pii:
         n = numbers if numbers is not None else Numbers(key="")
         n.hold(text)
-        for kind, pattern in (("email", _EMAIL), ("rrn", _KR_RRN), ("card", _CARD), ("phone", _KR_PHONE)):
+        if o.on("email"):
+            text = _sub_emails(text, lambda address: n.placeholder("email", address), stats)
+        for kind, pattern in (("rrn", _KR_RRN), ("card", _CARD), ("phone", _KR_PHONE)):
             if o.on(kind):
                 text = _sub_count(pattern, text, lambda m, kind=kind: n.placeholder(kind, m.group(0)), stats, kind)
     return text, stats

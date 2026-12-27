@@ -108,11 +108,11 @@ function Picker() {
   return null
 }
 
-const mount = async (body: ReactNode, address = '/?cluster=a') => {
+const mount = async (body: ReactNode, address = '/?cluster=a', basename?: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   root = createRoot(container)
   await act(async () => {
-    root.render(createElement(MemoryRouter, { initialEntries: [address] },
+    root.render(createElement(MemoryRouter, { initialEntries: [address], basename },
       createElement(QueryClientProvider, { client: qc },
         createElement(ClusterProvider, null, createElement(Picker), body))))
   })
@@ -751,11 +751,16 @@ describe('a link that names a cluster the person cannot view', () => {
   it.each([
     ['an address that names the cluster', '/helm/releases/shop/web?cluster=prod', ''],
     ['a stored choice that is no longer viewable', '/helm/releases/shop/web', 'prod'],
-  ])('leaves a release page for the list: %s', async (_, address, stored) => {
+    ['an address in other letter case', '/Helm/Releases/shop/web?cluster=prod', ''],
+    ['a letter written in percent form', '/%68elm/releases/shop/web?cluster=prod', ''],
+    ['a letter of the second part in percent form', '/helm/%72eleases/shop/web?cluster=prod', ''],
+    ['an address that ends in a slash', '/helm/releases/shop/web/?cluster=prod', ''],
+    ['under a base path', '/console/helm/releases/shop/web?cluster=prod', '', '/console'],
+  ])('leaves a release page for the list: %s', async (_, address, stored, basename?: string) => {
     registry = ['self']
     seen.length = 0
     window.localStorage.setItem('kubeast:current-cluster', stored)
-    await mount(body(), address)
+    await mount(body(), address, basename)
     await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.path === '/helm/releases')
     await settle()
     expect(seen.at(-1)).toMatchObject({ search: '?cluster=self', refused: true })
@@ -770,6 +775,25 @@ describe('a link that names a cluster the person cannot view', () => {
     await until(() => seen.at(-1)?.cluster === 'self')
     await settle()
     expect(seen.at(-1)).toMatchObject({ path: '/helm/releases/shop/web', refused: false })
+  })
+
+  // the App Map names a workload in its address: the one of the same name elsewhere is another workload
+  it.each([
+    ['an address that names the cluster', '/app-map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
+    ['a stored choice that is no longer viewable', '/app-map?namespace=shop&kind=Deployment&name=web', 'prod'],
+    ['an address in other letter case', '/App-Map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
+    ['an address that ends in a slash', '/app-map/?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
+  ])('drops the app the App Map names: %s', async (_, address, stored) => {
+    registry = ['self']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', stored)
+    await mount(body(), address)
+    await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.search.includes('cluster=self') === true)
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ refused: true })
+    expect(seen.at(-1)?.path.toLowerCase().replace(/\/$/, '')).toBe('/app-map')
+    expect(Object.fromEntries(new URLSearchParams(seen.at(-1)?.search))).toEqual({ cluster: 'self', namespace: 'shop' })
+    expect(seen.filter((c) => c.cluster === 'self' && c.search.includes('name=web'))).toEqual([])
   })
 
   it('takes the notice down once a link moves to another cluster', async () => {
@@ -801,6 +825,49 @@ describe('a link that names a cluster the person cannot view', () => {
     await settle()
     expect(seen.filter((c) => c.cluster === 'self' && c.target !== null)).toEqual([])
     expect(drawerMounts.count).toBe(0)
+  })
+
+  // the address of a release page keeps its cluster, so Back to it opens that cluster's release or none
+  it('Back to a release page opened without ?cluster= is on the cluster it was read on', async () => {
+    registry = ['a', 'b']
+    seen.length = 0
+    let go: (to: To | number) => void = () => {}
+    function Link() {
+      const navigate = useNavigate()
+      go = (to) => { void navigate(to as To) }
+      return null
+    }
+    await mount(createElement(Fragment, null, createElement(Link), body()), '/?cluster=a')
+    await until(() => seen.at(-1)?.cluster === 'a')
+    await act(async () => go('/helm/releases/shop/web'))
+    await until(() => seen.at(-1)?.search === '?cluster=a')
+    await act(async () => go('/helm/releases'))
+    await act(async () => pick('b'))
+    await until(() => seen.at(-1)?.cluster === 'b')
+    seen.length = 0
+    await act(async () => go(-1))
+    await until(() => seen.at(-1)?.path === '/helm/releases/shop/web')
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ cluster: 'a', search: '?cluster=a' })
+  })
+
+  // the cluster added to a release page's address is not a pick: a new tab starts on the one picked last
+  it('a release page opened without ?cluster= leaves the cluster another tab picked as the stored one', async () => {
+    registry = ['a', 'b']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', 'a')
+    let go: (to: To) => void = () => {}
+    function Link() {
+      go = useNavigate()
+      return null
+    }
+    await mount(createElement(Fragment, null, createElement(Link), body()), '/')
+    await until(() => seen.at(-1)?.cluster === 'a')
+    window.localStorage.setItem('kubeast:current-cluster', 'b')
+    await act(async () => go('/helm/releases/shop/web'))
+    await until(() => seen.at(-1)?.search === '?cluster=a')
+    await settle()
+    expect(window.localStorage.getItem('kubeast:current-cluster')).toBe('b')
   })
 
   it('leaves a switch between clusters the person can view as it was', async () => {

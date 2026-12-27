@@ -58,7 +58,7 @@ export const clusterApi = {
   // Dashboard "Optimization" table. Omitted window = the server default
   // (features.optimization.windowHours).
   getClusterOptimization: async (namespace: string, windowHours?: number): Promise<OptimizationResponse> => {
-    const { data } = await client.get('/cluster/optimization', { params: { namespace, window: windowHours } })
+    const { data } = await client.get('/cluster/optimization', { params: { namespace, window: windowHours }, timeout: 30000 })
     return data
   },
 
@@ -121,7 +121,7 @@ export const clusterApi = {
   // Generic resource (yaml / json / apply / multi-create) — shared
   // pathway used by ResourceDetailDrawer / yaml editors. Stays here
   // because the URL surface is /cluster/resources/*.
-  getResourceYaml: async (resourceType: string, name: string, namespace?: string): Promise<{ yaml: string }> => {
+  getResourceYaml: async (resourceType: string, name: string, namespace?: string): Promise<{ yaml: string; hidden_keys?: string[] }> => {
     const { data } = await client.get('/cluster/resources/yaml', {
       ...OF_WINDOW,
       params: {

@@ -29,7 +29,7 @@ describe('the note', () => {
 describe('the request of a press', () => {
   it('is the task and the note with no action, no cluster and no value, and a panel only when asked about one', () => {
     const body = noteBody({ task: 'explain_log_line', note: { line: 'x' }, dashboardId: 'd1', lang: 'en' })
-    expect(body).toEqual({ task: 'explain_log_line', note: { line: 'x' }, actions: [], text: '', dashboard_id: 'd1', lang: 'en' })
+    expect(body).toEqual({ task: 'explain_log_line', note: { line: 'x' }, actions: [], text: '', dashboard_id: 'd1', lang: 'en', facts: { time_zone: expect.any(String) } })
     expect(JSON.stringify(body)).not.toContain('cluster')
     const withPanel = noteBody({ task: 'suggest_title', note: {}, dashboardId: '', lang: 'ko', panel: { kind: 'stat', title: 'T'.repeat(300), unit: 's', queries: [{ refId: 'A', expr: 'up' }] }, time: { from: 'now-1h', to: 'now' } })
     expect(withPanel.panel).toEqual({ kind: 'stat', title: 'T'.repeat(200), unit: 's', queries: [{ ref_id: 'A', store: 'prometheus', expr: 'up', hidden: false }] })
@@ -107,5 +107,16 @@ describe('the press of a button', () => {
     const out = await pressNote({ current: false }, { input: input(), cluster: 'c1', validate: (t) => { seen.push(t); return null } })
     expect(seen).toEqual(['ok text'])
     expect(out?.text).toBe('ok text')
+  })
+})
+
+describe('a note\'s answer that was cut or is empty', () => {
+  const press = () => pressNote({ current: false }, { input: { task: 'suggest_title', note: {}, dashboardId: '', lang: 'en' }, cluster: 'c1' })
+
+  it('says the text was cut, and an empty one without that is unreadable', async () => {
+    post.mockResolvedValueOnce({ data: { say: 'Half a', actions: [], ask: [], dropped: [], cut: true } })
+    expect(await press()).toMatchObject({ text: 'Half a', cut: true })
+    post.mockResolvedValueOnce({ data: { say: '', actions: [], ask: [], dropped: [] } })
+    expect((await press())?.failure).toEqual({ code: 'unreadable' })
   })
 })

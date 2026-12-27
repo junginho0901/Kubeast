@@ -10,6 +10,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
 import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -201,6 +202,7 @@ subjects:
         title={tr('roleBindingsPage.title', 'RoleBindings')}
         description={tr('roleBindingsPage.subtitle', 'Manage RoleBindings across namespaces.')}
         actions={<>
+          <CreateNeedsNamespace permission="resource.rolebinding.create" group="rbac.authorization.k8s.io" resource="rolebindings" namespace={selectedNamespace} />
           {canCreate && (
             <ActionButton
               variant="brandSolid"

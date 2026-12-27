@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -224,6 +225,7 @@ spec:
         title={tr('referenceGrantsPage.title', 'ReferenceGrants')}
         description={tr('referenceGrantsPage.subtitle', 'Inspect and manage Gateway API ReferenceGrant resources across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.referencegrant.create" group="gateway.networking.k8s.io" resource="referencegrants" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

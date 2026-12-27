@@ -10,7 +10,7 @@ export function resolveQueries(panel: Panel, ctx: Omit<PanelContext, 'widthPx'>,
   const requests = panelRequests({ ...panel, queries }, { ...ctx, widthPx: 600 })
   return queries.map((q) => {
     const r = requests.find((x) => x.refId === q.refId)
-    if (r?.kind === 'prometheus') return { ...q, expr: r.expr }
+    if (r && r.kind !== 'skipped' && r.kind !== 'trace') return { ...q, expr: r.expr }
     return r?.kind === 'skipped' && r.reason === 'textboxValue' ? { ...q, expr: '' } : q
   })
 }

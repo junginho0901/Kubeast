@@ -10,7 +10,7 @@ import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { PrometheusSection, MetricCard } from '../PrometheusMetrics'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
 import { ingressClassRows } from '../netstoreDetail'
-import { promString } from '@/utils/promString'
+import { ingressLatencyQuery } from '@/utils/ksmQueries'
 import { Table, TableBody, TableHead } from '@/components/ui/Table'
 import { Divider } from '@/components/ui/Divider'
 
@@ -154,10 +154,7 @@ export default function IngressDetail({ name, namespace, rawJson }: Props) {
 // Hidden entirely when Prometheus is unavailable / toggle off.
 function IngressLatencyMetrics({ name, namespace }: { name: string; namespace?: string }) {
   const ns = namespace ?? ''
-  const selector = `ingress=${promString(name)},exported_namespace=${promString(ns)}`
-  const histBucket = `nginx_ingress_controller_request_duration_seconds_bucket{${selector}}`
-  const buildQ = (q: number) =>
-    `histogram_quantile(${q}, sum(rate(${histBucket}[5m])) by (le))`
+  const buildQ = (q: number) => ingressLatencyQuery(q, name, ns)
 
   const metrics = usePrometheusQueries(
     ['ingress-latency', ns, name],

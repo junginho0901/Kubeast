@@ -20,6 +20,7 @@ import { useConnectionCheck } from './useConnectionCheck'
 import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/services/api/types'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
+import { authWouldMove } from '@/utils/storeAddress'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { clearCreated } from '@/services/createdNoticeStore'
 import { SaveFailure } from '@/components/SaveFailure'
@@ -113,6 +114,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const lsUrlProblem = urlProblem(lsUrl, { noQuery: true })
   const lsAuthChanged = lsAuthType !== (cluster.log_search_auth ? 'keep' : 'none')
   const lsAuthComplete = lsAuthType === 'bearer' ? lsToken.trim() !== '' : lsAuthType === 'basic' ? lsUsername !== '' && lsPassword !== '' : true
+  const promAuthMoved = authType === 'keep' && authWouldMove(cluster.prometheus_url ?? '', promUrl, !!cluster.prometheus_auth)
+  const lsAuthMoved = lsAuthType === 'keep' && authWouldMove(cluster.log_search_url ?? '', lsUrl, !!cluster.log_search_auth)
   const lsServiceProblem = logStoreServiceProblem(lsService, lsUrl, lsAuthType)
   const lsStorePatch = logStorePatch(
     { url: cluster.log_search_url ?? '', service: cluster.log_search_service ?? '' },
@@ -134,9 +137,9 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     namesPatch !== undefined ||
     markChange.display_mark !== undefined
   const canSave =
-    displayName.trim() !== '' && dirty && !markProblem(markColor, markLabel) && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && trace.valid && nameProblems.length === 0 && !saving
+    displayName.trim() !== '' && dirty && !markProblem(markColor, markLabel) && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && !promAuthMoved && !lsAuthMoved && trace.valid && nameProblems.length === 0 && !saving
 
-  const block = editBlock({ nameFilled: displayName.trim() !== '', authComplete, serviceValid, promUrlProblem, lsAuthComplete, lsUrlProblem, lsServiceProblem, traceValid: trace.valid, labelNamesValid: nameProblems.length === 0 })
+  const block = editBlock({ nameFilled: displayName.trim() !== '', authComplete, serviceValid, promUrlProblem, lsAuthComplete, lsUrlProblem, lsServiceProblem, traceValid: trace.valid, labelNamesValid: nameProblems.length === 0, promAuthMoved, lsAuthMoved })
 
   const save = async () => {
     setSaving(true)
@@ -379,7 +382,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
                 value={authType}
                 onChange={(v) => setAuthType(v as AuthType)}
                 options={[
-                  ...(cluster.prometheus_auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed') }] : []),
+                  ...(cluster.prometheus_auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed'), disabled: promAuthMoved }] : []),
                   { value: 'none', label: cluster.prometheus_auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
                   { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
                   { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
@@ -387,6 +390,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               />
             )}
           </Field>
+          {promAuthMoved && <p data-testid="edit-prometheus-auth-moved" className="mt-1 text-t1 text-fg-warning-contrast">{tr('cluster.edit.authMoved', 'The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.')}</p>}
           {authType === 'bearer' && (
             <>
               <Field className="mt-3" label={tr('cluster.edit.prometheus.token', 'Token')}>
@@ -526,7 +530,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
                 value={lsAuthType}
                 onChange={(v) => setLsAuthType(v as AuthType)}
                 options={[
-                  ...(cluster.log_search_auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed') }] : []),
+                  ...(cluster.log_search_auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed'), disabled: lsAuthMoved }] : []),
                   { value: 'none', label: cluster.log_search_auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
                   { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
                   { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
@@ -534,6 +538,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               />
             )}
           </Field>
+          {lsAuthMoved && <p data-testid="edit-logsearch-auth-moved" className="mt-1 text-t1 text-fg-warning-contrast">{tr('cluster.edit.authMoved', 'The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.')}</p>}
           {lsAuthType === 'bearer' && (
             <>
               <Field className="mt-3" label={tr('cluster.edit.prometheus.token', 'Token')}>

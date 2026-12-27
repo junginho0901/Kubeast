@@ -55,6 +55,8 @@ export interface EngineRule extends EngineRuleFields {
   firing?: number
   pending?: number
   owner_locked?: boolean
+  // no contact point of the policy takes the cluster
+  no_receiver?: boolean
 }
 
 export interface RuleLine {
@@ -82,6 +84,8 @@ export interface EngineStatus {
   default_contact?: boolean
   alertmanager_contact?: boolean
   watchdog?: boolean
+  // contact points whose last send failed
+  failing_contacts?: number
 }
 
 export interface Page<T> {

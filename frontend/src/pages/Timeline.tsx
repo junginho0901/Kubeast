@@ -138,7 +138,7 @@ export default function Timeline() {
     const prefix = warnings > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}timeline · ${allNamespaces ? 'all namespaces' : namespace} · last ${hours}h · events ${totalEvents}, rollouts ${totalRollouts ?? 'not read'}${warnings ? `, Warning ${warnings}` : ''}`,
+      summary: `${prefix}timeline · ${allNamespaces ? (timeline.summary.not_read_in ? 'namespaces (some not read, see not_read_in)' : 'all namespaces') : namespace} · last ${hours}h · events ${totalEvents}, rollouts ${totalRollouts ?? 'not read'}${warnings ? `, Warning ${warnings}` : ''}`,
       data: {
         filters: { namespace: allNamespaces ? '*' : namespace, hours, event_filter: eventFilter },
         stats: {
@@ -148,6 +148,8 @@ export default function Timeline() {
           read_at: timeline.summary.read_at,
           not_read_in: timeline.summary.not_read_in,
         },
+        // the line about old events, where the screen draws it
+        ...(hours > 1 || mergedItems.length === 0 ? { older_events: t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL. Older events may not be available.') } : {}),
         // the page of the list on screen; recent_items stays the newest of the whole window, whichever page is open
         shown: { page, total_pages: totalPages, from: total === 0 ? 0 : (page - 1) * rowsPerPage + 1, to: Math.min(page * rowsPerPage, total), of: total },
         recent_items: mergedItems.slice(0, 15).map((it) =>
@@ -171,7 +173,7 @@ export default function Timeline() {
         ),
       },
     }
-  }, [timeline, error, forbiddenText, readFailedText, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage])
+  }, [timeline, error, forbiddenText, readFailedText, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage, t])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -277,6 +279,12 @@ export default function Timeline() {
                 type: eventFilter,
                 defaultValue: 'The newest {{shown}} of the {{total}} {{type}} events in this range are listed.',
               })}
+        </p>
+      )}
+      {/* a range longer than events are usually kept lists only what is left of them */}
+      {held && hours > 1 && mergedItems.length > 0 && (
+        <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-events-ttl">
+          {t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL. Older events may not be available.')}
         </p>
       )}
       {held?.summary.read_at && (

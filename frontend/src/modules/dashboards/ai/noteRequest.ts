@@ -3,8 +3,10 @@
 // line already on the screen) and gets a piece of text back. It takes no action and changes no draft; nothing is asked on
 // its own. The request is the same `/ai/screen-assist` the editor's help uses, with a task of its own.
 
-import { client } from '@/services/api/client'
 import type { AssistAnswer, NoteTask } from './assist'
+import { shownZone } from '../zoneTime'
+import { factsOf } from './facts'
+import { postAssist } from './postAssist'
 import { estimateInputTokens } from './tokens'
 
 export const NOTE_MAX_JSON = 5_500
@@ -50,18 +52,21 @@ export interface NoteRequestInput {
   dashboardId: string
   lang: string
   time?: { from: string; to: string }
+  // the zone the screen draws times in; the browser's own without it
+  timeZone?: string
   // the panel's kind, title, unit and queries, for the tasks that are about a panel
   panel?: { kind: string; title: string; unit: string; queries: { refId: string; store?: string; expr?: string }[] }
 }
 
 /** The one request of a press, on the cluster the screen works on: the answer as the server gives it (a text in `say`, never an action). */
 export async function postNote(body: ReturnType<typeof noteBody>, cluster: string): Promise<AssistAnswer> {
-  const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })
-  return data
+  return postAssist(body, { cluster })
 }
 
 export interface NoteOutcome {
   text: string
+  // the text ended at the model's length limit
+  cut?: true
   // what went wrong, as a code the button words: the model's answer was no JSON object, the screen refused the text (`reason` says why), or the request failed
   failure?: { code: 'unreadable' | 'invalid' | 'too_large' | 'failed'; reason?: string }
   model?: string
@@ -87,10 +92,11 @@ export async function pressNote(lock: { current: boolean }, i: { input: NoteRequ
     const estimate = estimateInputTokens(body)
     if (JSON.stringify(body.note).length > SERVER_NOTE_MAX) return { text: '', failure: { code: 'too_large' }, estimate }
     const data = await postNote(body, i.cluster)
-    if (data.invalid) return { text: '', failure: { code: 'unreadable' }, model: data.model, usage: data.usage, estimate }
+    const cut = (data as { cut?: boolean }).cut === true
+    if (data.invalid || (!data.say && !cut)) return { text: '', failure: { code: 'unreadable' }, model: data.model, usage: data.usage, estimate }
     const refused = i.validate?.(data.say) ?? null
     if (refused) return { text: '', failure: { code: 'invalid', reason: refused }, model: data.model, usage: data.usage, estimate }
-    return { text: data.say, model: data.model, usage: data.usage, estimate }
+    return { text: data.say, ...(cut ? { cut } : {}), model: data.model, usage: data.usage, estimate }
   } catch (err) {
     return { text: '', failure: { code: 'failed', reason: detailOf(err) }, estimate: null }
   } finally {
@@ -107,6 +113,7 @@ export function noteBody(i: NoteRequestInput) {
     text: '',
     dashboard_id: i.dashboardId,
     lang: i.lang,
+    facts: factsOf({ timeZone: i.timeZone ?? shownZone() }),
     ...(i.time ? { time: i.time } : {}),
     ...(i.panel ? {
       panel: {

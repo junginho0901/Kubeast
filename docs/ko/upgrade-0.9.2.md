@@ -4,7 +4,7 @@
 
 ## 서비스 지식과 SLO 리소스 (alpha)
 
-- `serviceKnowledge.enabled`는 기본 꺼짐입니다. 켜면 `GET /api/v1/cluster/service-context`가 워크로드의 주석(없으면 라벨) `service.kubeast.io/owner` · `/tier` · `/lifecycle` · `/runbook` · `/slo`에 적힌 소유자, 등급, 수명 단계, 런북, SLO를 답합니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 워크로드와 파드의 창에 "Service context"로 보이고, 적은 것이 없으면 이 절은 보이지 않습니다.
+- `serviceKnowledge.enabled`는 기본 꺼짐입니다. 켜면 `GET /api/v1/cluster/service-context`가 워크로드의 주석(없으면 라벨) `service.kubeast.io/owner` · `/tier` · `/lifecycle` · `/runbook` · `/slo`에 적힌 소유자, 등급, 수명 단계, 런북, SLO를 답합니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 워크로드와 파드의 창에 "Service context"로 보이고, 적은 것이 없으면 이 절은 보이지 않습니다. 다만 SLO 리소스를 못 읽었으면 적은 것이 없어도 그 말은 보입니다.
 - **대상 클러스터 RBAC를 다시 적용하세요.** `kubeast:cluster-reader`가 Sloth의 `prometheusservicelevels`와 Pyrra의 `servicelevelobjectives`에 `get` · `list` · `watch`를 줍니다. 스위치를 꺼 둬도 같습니다. 차트를 설치한 클러스터에는 차트가 적용하고, 다른 클러스터는 [클러스터 준비물 §1](cluster-requirements.md#1-권한rbac--모든-대상-클러스터)을 따르세요.
 - `ai.serviceKnowledge`는 기본 꺼짐이고 `serviceKnowledge.enabled`가 있어야 합니다(없으면 렌더가 멈춥니다). 켜면 AI가 워크로드나 파드를 describe할 때 답 맨 앞에 그 정보와 SLO를 표시한 한 줄이 붙습니다. 부른 사람 신원으로 읽으며(MCP 클라이언트와 floating chat도 같은 도구를 씁니다), 객체와 SLO 리소스를 쓴 사람의 글이 모델에 갑니다.
 - Sloth · Pyrra 리소스는 워크로드와 같은 네임스페이스에 있을 때만 이어집니다([§24](cluster-requirements.md#24-서비스-지식-slo-리소스-alpha)).
@@ -22,11 +22,28 @@
 
 여러 클러스터가 함께 쓰는 지표 저장소에서는 cluster 라벨이 없는 규칙의 식과 주석이 더 보이지 않습니다. Rules 탭, coverage, AI가 그 수를 알리고, 이 클러스터에서 울리는 것은 이름과 상태가 보입니다. 규칙에 cluster 라벨을 붙이면 다시 보입니다. `alerting.mode: b`에서 클러스터의 알림 규칙을 쓸 대상은 새 표에 저장하며 0.9.x는 이 표를 읽지 않습니다.
 
+## Helm hook의 시간 제한
+
+- **5분 넘게 돌던 hook은 이제 실패합니다.** Kubeast의 값 변경, 롤백, 삭제(uninstall), 시험은 `helm --timeout`처럼 hook 실행 한 번마다, 그리고 그 앞뒤의 hook 삭제마다 `features.helmReleases.hookTimeout`(기본 `5m`)까지 기다립니다. 전에는 제한이 없어 오래 걸리는 DB 마이그레이션 hook도 성공할 수 있었습니다. 그런 hook이 있으면 값을 늘리세요.
+- 제한은 기다림 하나마다이고 작업 전체의 제한이 아닙니다. 화면은 55초 뒤에 기다리기를 멈추고 작업이 아직 진행 중일 수 있다고 알립니다. 서버는 계속합니다.
+- 실패한 롤백의 리비전은 `pending-rollback`이 아니라 `failed`로 남습니다. 롤백 도중에 서버가 멈추면 `pending-rollback`으로 남으며, 롤백을 한 번 더 하면 풀립니다.
+- 저장된 차트와 값으로는 만들어지지 않는 리소스가 삭제되는 저장은 이제 `PUT .../values`가 409 `removes_resources`를 답합니다. 삭제하려면 답에 담긴 리소스 목록(또는 미리 보기의 `removes`)을 `confirmRemoved`로 보내세요. 목록에 없는 것이 삭제되는 저장은 다시 거절합니다. 업그레이드 동안 열어 둔 화면은 새로 고치세요.
+
+## ConfigMap 값의 일부를 가립니다
+
+0.9.2부터 `resource.configmap.edit`와 `resource.secret.reveal`이 둘 다 없는 사용자는 ConfigMap 값의 일부가 가려진 채 읽습니다. Alertmanager 자격 증명, URL의 비밀번호와 웹 주소 사용자 이름 자리의 긴 토큰, Slack·Discord·Logic Apps 웹훅 주소, 값 안에 적힌 Secret의 값입니다([기능](features.md)). `DB_PASSWORD: …`처럼 ConfigMap에 적힌 다른 비밀은 계속 보입니다. 기본 역할에서는 Read입니다. 끄는 설정은 없습니다. 값 전체가 필요한 역할에는 `resource.secret.reveal`을 주세요.
+
+## 저장소나 모델의 주소를 바꾸면 인증 정보를 다시 넣습니다
+
+- **주소만 바꾸는 대본은 이제 400을 받을 수 있습니다.** `PATCH /api/v1/clusters/{id}`(`prometheus_url`, `log_search_url`, `trace_store_url`)와 `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`(`url`)은 인증 정보가 저장되어 있고 요청에 인증 칸이 없으면 scheme, host, port가 다른 주소를 거절합니다. 새 주소와 함께 인증 정보(`prometheus_auth`, `log_search_auth`, `trace_store_auth`, `auth`)를 보내거나, `{"type":"none"}`을 보내 지웁니다. URL이 비어 있었거나 Service로 지정한 저장소도 다른 주소로 봅니다. 경로만 바꾸면 인증 정보는 그대로입니다.
+- **모델의 추가 헤더도 같습니다.** 추가 헤더가 저장된 모델에서 provider나 `base_url`의 scheme, host, port를 바꾸는 `PATCH /api/v1/ai/model-configs/{id}`는 400입니다. 헤더 값을 다시 보내거나(`***` 제외) `"extra_headers": {}`를 보내야 합니다.
+- 모델 편집 창에서 **Base URL**을 비우면 이제 저장된 주소가 지워집니다.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).
 
-업그레이드는 데이터베이스를 스키마 61에서 66으로 올립니다. 이주 00062~00066은 더하기만 합니다.
+업그레이드는 데이터베이스를 스키마 61에서 67로 올립니다. 이주 00062~00066은 더하기만 하고, 00067은 프로파일 저장소 종류로 `parca`를 허용합니다. 0.9.x는 Parca 저장소를 읽지 않습니다. Parca 저장소가 클러스터의 기본 프로파일 저장소이면, 0.9.x에서 다른 저장소를 지정하지 않은 읽기는 프로파일이 설정되지 않았다고 답합니다.
 
 0.9.x는 0.9.2의 데이터베이스에서 돌고, `helm rollback`은 스키마를 그대로 둡니다. [라이브러리 변수](dashboards.md#library-variables)를 연결한 대시보드는 연결만 저장하는데 0.9.x는 그것을 모릅니다. 변수를 정의 없이 읽어 그 패널이 비고, query · custom 변수가 연결된 대시보드의 저장은 거절되며, 다른 종류의 연결이 있는 대시보드를 저장하면 연결과 정의가 사라집니다. 그래서 되돌린 직후, 누가 저장하기 전에 데이터베이스에서 연결을 풉니다.
 

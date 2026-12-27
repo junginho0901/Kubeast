@@ -41,6 +41,7 @@ var rolloutKinds = map[string]bool{"Deployment": true, "StatefulSet": true, "Dae
 // a pod's 5 of them (63 in all)
 const (
 	nameLetters   = "bcdfghjklmnpqrstvwxz2456789"
+	hashLetters   = "bcdf456789" // a pod template hash: a number in decimal, each digit made one of the letters above
 	generatedBase = 58
 )
 
@@ -48,7 +49,7 @@ func allOf(s, letters string) bool { return s != "" && strings.Trim(s, letters) 
 
 // templateHash reports whether s is a pod template hash: a short one without a digit is a name's part ("db", "gw").
 func templateHash(s string) bool {
-	return len(s) <= 10 && allOf(s, nameLetters) && (len(s) >= 4 || strings.ContainsAny(s, "0123456789"))
+	return len(s) <= 10 && allOf(s, hashLetters) && (len(s) >= 4 || strings.ContainsAny(s, "0123456789"))
 }
 
 // ownsObject reports whether kind/name of a signal is a pod or a ReplicaSet the rollout kind/workload makes, by the names
@@ -82,7 +83,7 @@ func ownsObject(kind, workload, objectKind, object string) bool {
 	hash, dashed := strings.CutSuffix(rest, "-")
 	// a base cut at generatedBase may have lost the dash after the hash
 	if !dashed { // the dash, and maybe the end of the hash, cut at generatedBase
-		return ok && len(base) == generatedBase && len(hash) <= 10 && allOf(hash, nameLetters)
+		return ok && len(base) == generatedBase && len(hash) <= 10 && allOf(hash, hashLetters)
 	}
 	return ok && templateHash(hash)
 }

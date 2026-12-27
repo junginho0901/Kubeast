@@ -873,7 +873,7 @@ func (r *PostgresRegistry) UpdateMetaStoring(ctx context.Context, id ID, patch M
 			return nil, err
 		}
 	}
-	err := r.changeRowIn(ctx, id, `
+	err := r.changeRowChecked(ctx, id, func(ctx context.Context, tx pgx.Tx) error { return patch.refuseMovedAuth(ctx, tx, id) }, `
 		UPDATE clusters
 		SET display_name                = COALESCE($2, display_name),
 		    api_server_url              = COALESCE($3, api_server_url),
@@ -972,6 +972,12 @@ func (r *PostgresRegistry) changeRow(ctx context.Context, id ID, sql string, arg
 // store table's rows (stores.go) change together with the clusters row and its config_version, and an error of in
 // ends the change before the Secrets are written.
 func (r *PostgresRegistry) changeRowIn(ctx context.Context, id ID, sql string, args []any, in func(context.Context, pgx.Tx) error, w SecretWrites) error {
+	return r.changeRowChecked(ctx, id, nil, sql, args, in, w)
+}
+
+// changeRowChecked is changeRowIn that first runs check, when it is not nil, with the row locked and not yet changed;
+// an error of check ends the change.
+func (r *PostgresRegistry) changeRowChecked(ctx context.Context, id ID, check func(context.Context, pgx.Tx) error, sql string, args []any, in func(context.Context, pgx.Tx) error, w SecretWrites) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -984,6 +990,11 @@ func (r *PostgresRegistry) changeRowIn(ctx context.Context, id ID, sql string, a
 	}
 	if err != nil {
 		return err
+	}
+	if check != nil {
+		if err := check(ctx, tx); err != nil {
+			return err
+		}
 	}
 	if err := tx.QueryRow(ctx, sql+" RETURNING config_version", args...).Scan(&after); err != nil {
 		return err

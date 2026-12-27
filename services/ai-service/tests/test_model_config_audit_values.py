@@ -43,7 +43,7 @@ def written(monkeypatch, caplog, capsys):
         async def create_model_config(self, _data):
             raise ValueError("not stored here")
 
-        async def update_model_config(self, _id, _data):
+        async def update_model_config(self, _id, _data, _settle=None):
             raise ValueError("not stored here")
 
     async def db():
@@ -158,7 +158,7 @@ async def test_an_update_that_is_stored_records_neither_value(written, monkeypat
 
     from app import api
 
-    async def stored(_self, _id, data):
+    async def stored(_self, _id, data, _settle=None):
         return _config(**{**data, "created_at": datetime(2026, 1, 1), "updated_at": datetime(2026, 1, 1)})
 
     monkeypatch.setattr(written.db, "update_model_config", stored)

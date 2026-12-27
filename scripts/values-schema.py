@@ -65,6 +65,7 @@ OPEN = [
     "features.logSearch.proxy.queueSeconds",
     "features.logSearch.urlConcurrency",
     "features.helmReleases.maxHistory",
+    "features.helmReleases.hookTimeout",
     "postgresql.maxConnections",
     "postgresql.pool.*",
     "autoscaling.*.minReplicas",

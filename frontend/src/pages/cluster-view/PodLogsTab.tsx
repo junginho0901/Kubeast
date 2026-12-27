@@ -24,6 +24,7 @@ interface PodLike {
   name: string
   namespace: string
   containers: Array<{ name: string }>
+  init_containers?: Array<{ name: string }>
 }
 
 interface Props {
@@ -68,7 +69,8 @@ export function PodLogsTab({
 
   // 컨테이너 선택 (컨테이너 출력·로그 파일 공용): 검색 칸이 있는 팝오버
   const query = containerSearchQuery.trim() ? containerSearchQuery.toLowerCase() : ''
-  const shownContainers = (pod.containers ?? []).filter((container) => !query || container.name.toLowerCase().includes(query))
+  const containers = [...(pod.init_containers ?? []).map((c) => ({ name: c.name, init: true })), ...(pod.containers ?? []).map((c) => ({ name: c.name, init: false }))]
+  const shownContainers = containers.filter((container) => !query || container.name.toLowerCase().includes(query))
   const searchLabel = tr('clusterView.logs.containerSearchPlaceholder', 'Search containers…')
   const containerPicker = (
     <Fieldset label={tr('clusterView.logs.containerLabel', 'Container')} className={showFiles || showSearch ? 'w-full sm:w-[200px]' : 'flex-1 min-w-[160px]'}>
@@ -95,6 +97,7 @@ export function PodLogsTab({
                 }}
               >
                 <span className="break-all">{container.name}</span>
+                {container.init && <span className="ml-2 text-xs text-fg-neutral-muted">{tr('clusterView.containers.initLabel', 'Init container')}</span>}
               </ListItem>
             ))
           ) : (

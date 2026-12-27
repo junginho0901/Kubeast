@@ -154,6 +154,7 @@ func consoleActions() ActionDeclaration {
 		"helm.release.test",
 		"ai.chat.send",
 		"ai.chat.complete",
+		"ai.dashboard.material",
 		"ai.chat.budget_exceeded",
 		"ai.chat.summarize",
 		"ai.chat.feedback",

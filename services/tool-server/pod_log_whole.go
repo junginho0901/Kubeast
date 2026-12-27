@@ -63,6 +63,9 @@ const (
 	wholeLogMatchesHeld   = 200
 	wholeLogTailDefault   = 50
 	wholeLogTailMax       = 2000
+	// wholeLogHiddenCounted ends the count of lines with a hidden value: masking a line that holds one takes about 40µs,
+	// which over a long log would spend the read's time (wholeLogWait) and leave its last lines unread.
+	wholeLogHiddenCounted = 1000
 	// wholeLogEndLines are read again of a log whose read a budget stopped.
 	wholeLogEndLines = 200
 	// wholeLogEndBase numbers the lines of that second read, whose place in the log is known from its end only.
@@ -310,6 +313,7 @@ type wholeLogRead struct {
 	stacked int                   // the lines read as stack lines
 
 	matches       int
+	hidden        int // lines with a value Kubeast hides, up to wholeLogHiddenCounted, counted while a search has no match
 	matchFirst    logLineOut
 	matchLast     logLineOut
 	firstMatches  []logLineOut
@@ -510,6 +514,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
 	}
 	text := string(raw)
+	r.countHidden(text)
 	out := r.lineOut(n, at, container, text, false)
 	r.lineValues = r.lineValues[:0]
 	shape := podLineShapeValues(text[:min(len(text), wholeLogShapeBytes)], true, r.keepValue) // its values for counted
@@ -550,6 +555,15 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	r.headed(container, raw, shape, s)
 	r.after(n, key, text, out, s, fromEnd)
 	return true
+}
+
+// countHidden counts a line of a search that has found nothing yet, where hiddenLinesNote may be said.
+func (r *wholeLogRead) countHidden(text string) {
+	if len(r.ask.needles) > 0 && r.matches == 0 && r.hidden < wholeLogHiddenCounted {
+		if masked, _ := redact.Text(text, r.creds); strings.Contains(masked, "<REDACTED:") {
+			r.hidden++
+		}
+	}
 }
 
 // after holds a line read, of the shape s or of none, where the answer may show it.
@@ -796,12 +810,16 @@ func (r *wholeLogRead) readEnd(ctx context.Context) {
 
 // readRuns reads when the pod's containers started, as the caller.
 func (r *wholeLogRead) readRuns(ctx context.Context, headers http.Header) {
-	r.runs, r.runsFailed = containerRuns(ctx, headers, map[string][]string{r.ask.namespace: {r.ask.pod}})
+	defaults := map[string]string{}
+	r.runs, r.runsFailed = containerRuns(ctx, headers, map[string][]string{r.ask.namespace: {r.ask.pod}}, defaults)
 	switch {
 	case r.ask.container != "":
 		r.readContainer = r.ask.container
 	case r.defaulted != "":
 		r.readContainer = r.defaulted
+	// with the annotation kubectl reads that container and says nothing of it
+	case !r.ask.allContainers && r.runs[r.ask.namespace+"/"+r.ask.pod+"/"+defaults[r.ask.namespace+"/"+r.ask.pod]] != nil:
+		r.readContainer = defaults[r.ask.namespace+"/"+r.ask.pod]
 	case !r.ask.allContainers:
 		prefix := r.ask.namespace + "/" + r.ask.pod + "/"
 		var only []string

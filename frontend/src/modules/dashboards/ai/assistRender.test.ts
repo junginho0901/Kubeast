@@ -16,7 +16,7 @@ const state = (over: Partial<AssistState> = {}): AssistState => ({
   available: true, changes: true, busy: false, say: '', explanation: '', readSummary: undefined, failure: '', held: [], asks: [], answers: {}, tries: 0, dropped: 0,
   run: async () => undefined, choose: () => undefined, answer: async () => undefined, undo: () => undefined, forget: () => undefined, ...over,
 } as AssistState)
-const html = (a: AssistState) => renderToStaticMarkup(createElement(AssistPanel, { a, source: {} as never }))
+const html = (a: AssistState) => renderToStaticMarkup(createElement(AssistPanel, { a }))
 
 const summary = {
   reads: 4,
@@ -62,16 +62,18 @@ describe('the explanation and what the server read for it', () => {
     expect(html(state({ explanation: 'Fine.', readSummary: summary } as Partial<AssistState>))).not.toContain('ai-read-facts')
   })
 
-  it('S3: with no explanation neither it nor the read is drawn', () => {
-    const out = html(state({ explanation: '', readSummary: summary } as Partial<AssistState>))
+  it('S3: a read with nothing said of it is drawn with why it failed; with no read, nothing', () => {
+    const out = html(state({ explanation: '', readSummary: { reads: 1, queries: [], notes: ['A: forbidden (403)'] } } as unknown as Partial<AssistState>))
     expect(out).not.toContain('ai-explanation')
-    expect(out).not.toContain('ai-read-report')
+    expect(out).toContain('ai-read-notes')
+    expect(out).toContain('A: forbidden (403)')
+    expect(html(state({ explanation: '' }))).not.toContain('ai-read-report')
   })
 
   it('3-10: offers "before the AI" only while the AI has a change of its own held, and says the draft is not changed while it shows', () => {
     const held = [{ key: 'unit', before: '', after: 'bytes' }]
     const draft = {} as never
-    const draw = (a: AssistState, seeBefore: boolean) => renderToStaticMarkup(createElement(AssistPanel, { a, source: {} as never, seeBefore, onSeeBefore: () => undefined }))
+    const draw = (a: AssistState, seeBefore: boolean) => renderToStaticMarkup(createElement(AssistPanel, { a, seeBefore, onSeeBefore: () => undefined }))
     expect(draw(state({ held }), false)).not.toContain('ai-see-before')
     expect(draw(state({ held, original: draft }), false)).toContain('data-testid="ai-see-before"')
     expect(draw(state({ held, original: draft }), false)).not.toContain('ai-before-note')

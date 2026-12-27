@@ -583,6 +583,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 
 // keptFirst puts the edges a cut answer may lose last. After what owns and selects come the mounts and policy lines of
 // each owner's first pod: its other pods use the same, so one pod's lines still tie a change to the app.
+// The ServiceAccount lines come after those, and the Ingress TLS lines, which no brief reads, come last.
 func keptFirst(reply map[string]interface{}) {
 	edges, _ := reply["edges"].([]interface{})
 	field := func(e interface{}, key string) string {
@@ -606,6 +607,8 @@ func keptFirst(reply map[string]interface{}) {
 			pod = field(e, "target")
 		case "sa_used_by":
 			return 2
+		case "tls":
+			return 2 + len(edges)
 		default:
 			return 0
 		}
@@ -721,7 +724,7 @@ func handleNetworkPolicyCheck(ctx context.Context, args map[string]interface{}, 
 	reply["note"] = "Kubernetes NetworkPolicy only, read as the signed-in user. result unknown: the answer depends on the network plugin " +
 		"(an ipBlock that covers a pod IP, a hostNetwork pod) or on namespace labels the user cannot read — say which. " +
 		"unevaluated lists other policy kinds (Cilium, Calico, AdminNetworkPolicy) in these namespaces that can change the answer. " +
-		"notes dns_egress_denied: the source may not reach cluster DNS, so a Service name will not resolve even where the pods are allowed."
+		"notes dns_egress_denied: the source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system), so a Service name may not resolve even where the pods are allowed."
 	return marshalJSON(reply)
 }
 

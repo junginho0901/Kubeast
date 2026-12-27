@@ -326,6 +326,7 @@ class AIService:
         title_prefix: Optional[str] = None,
         audit_actor: Optional[dict] = None,
         audit_http: Optional[dict] = None,
+        time_zone: Optional[str] = None,
         **files,
     ):
         # closed with this stream, so a cut answer's cancel handling runs at once
@@ -339,6 +340,7 @@ class AIService:
                 title_prefix=title_prefix,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
+                time_zone=time_zone,
                 **files,  # attachments, only when the question has files (api._attachments_of)
         )) as answer:
             async for chunk in answer:

@@ -19,6 +19,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	resourcehelper "k8s.io/component-helpers/resource"
 
@@ -28,13 +29,19 @@ import (
 // ========== GPU Dashboard ==========
 
 func (s *Service) GetGPUDashboard(ctx context.Context) (map[string]interface{}, error) {
-	return s.gpuDashboard(ctx, false)
+	return s.gpuDashboard(ctx, false, false)
+}
+
+// GetGPUDashboardAndDRAPublication is GetGPUDashboard with dra_publication, for the readers that show it (the GPU
+// Dashboard and the AI's GPU read): the GPU Nodes and GPU Pods screens do not, and list no ResourceSlice.
+func (s *Service) GetGPUDashboardAndDRAPublication(ctx context.Context) (map[string]interface{}, error) {
+	return s.gpuDashboard(ctx, false, true)
 }
 
 // GetGPUPods is the dashboard's answer for the GPU Pods screen of a grant limited to namespaces, which the cluster
 // does not let list nodes: the pods it may see that ask for GPUs, and nothing about the nodes.
 func (s *Service) GetGPUPods(ctx context.Context) (map[string]interface{}, error) {
-	return s.gpuDashboard(ctx, true)
+	return s.gpuDashboard(ctx, true, false)
 }
 
 var (
@@ -43,7 +50,7 @@ var (
 	gpuNeededBudget = 40 * time.Second
 )
 
-func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]interface{}, error) {
+func (s *Service) gpuDashboard(ctx context.Context, podsOnly, publication bool) (map[string]interface{}, error) {
 	// Use a bounded context so slow external calls don't block the whole request
 	dashCtx, cancel := context.WithTimeout(ctx, gpuSideBudget)
 	defer cancel()
@@ -56,8 +63,10 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		podErr            error
 		devicePlugins     map[string]map[string]interface{}
 		timeSlicingConfig map[string]interface{}
+		timeSlicingUnread bool
 		draPods           = []map[string]interface{}{}
 		gpuPods           = make([]map[string]interface{}, 0)
+		draPublication    map[string]interface{}
 		usedByNode        = map[string]map[string]int{}
 		waitingByVendor   = map[string]int{}
 	)
@@ -124,7 +133,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		}()
 		go func() {
 			defer wg.Done()
-			timeSlicingConfig = getTimeSlicingConfig(dashCtx, s)
+			timeSlicingConfig, timeSlicingUnread = getTimeSlicingConfig(dashCtx, s)
 		}()
 		go func() {
 			defer wg.Done()
@@ -134,6 +143,9 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 			}
 			if claims, err := s.draClaims(dashCtx); err == nil {
 				draPods = drarow.ReservedPods(claims)
+				if publication {
+					draPublication = s.draPublication(dashCtx, claims)
+				}
 			}
 		}()
 	}
@@ -236,18 +248,25 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		gpuNodes = append(gpuNodes, gpuNode)
 	}
 
-	timeSlicingEnabled := false
-	// time-slicing is on when a config was found or GPU Feature Discovery says a node's GPUs are time-sliced
+	// time-slicing is on when GPU Feature Discovery says a node's GPUs are time-sliced; off when its labels on every
+	// NVIDIA GPU node say none is; else as a ConfigMap that shares GPUs says, and unknown when one could not be read
 	if !podsOnly && timeSlicingConfig == nil {
 		if ns, names := timeSlicingNext(devicePlugins["NVIDIA"], gfd); len(names) > 0 {
-			timeSlicingConfig = timeSlicingConfigIn(dashCtx, s, ns, names)
+			var unread bool
+			timeSlicingConfig, unread = timeSlicingConfigIn(dashCtx, s, ns, names)
+			timeSlicingUnread = timeSlicingUnread || unread
 		}
 	}
 	if timeSlicingConfig == nil && gfd.shared() {
-		timeSlicingConfig = map[string]interface{}{"node_label": "nvidia.com/gpu.replicas", "replicas": gfd.replicas}
+		timeSlicingConfig = map[string]interface{}{"node_label": gfd.label, "replicas": gfd.replicas}
 	}
-	if timeSlicingConfig != nil {
-		timeSlicingEnabled = true
+	var timeSlicingEnabled interface{} = timeSlicingConfig != nil
+	switch {
+	case gfd.shared():
+	case gfd.saysNoneShared():
+		timeSlicingEnabled, timeSlicingConfig = false, nil
+	case timeSlicingConfig == nil && timeSlicingUnread:
+		timeSlicingEnabled = nil
 	}
 
 	// each company with GPUs on a node or asked for, or a device plugin found: its counts and its plugin
@@ -261,17 +280,18 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 				"vendor": vendor, "capacity": t.capacity, "allocatable": t.allocatable, "used": t.used, "waiting": t.waiting,
 			})
 		}
-		if !counted && plugin == nil {
+		unread := plugin["unread"] == true
+		if !counted && (plugin == nil || unread) {
 			continue
 		}
-		entry := map[string]interface{}{"vendor": vendor, "found": plugin != nil}
+		entry := map[string]interface{}{"vendor": vendor, "found": plugin != nil && !unread}
 		for k, v := range plugin {
 			entry[k] = v
 		}
 		plugins = append(plugins, entry)
 	}
 
-	return map[string]interface{}{
+	out := map[string]interface{}{
 		"total_gpu_capacity":    totalCapacity,
 		"total_gpu_allocatable": totalAllocatable,
 		"total_gpu_used":        totalUsed,
@@ -284,7 +304,11 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		"time_slicing_enabled":  timeSlicingEnabled,
 		"time_slicing_config":   timeSlicingConfig,
 		"dra_pods":              draPods,
-	}, nil
+	}
+	if draPublication != nil {
+		out["dra_publication"] = draPublication
+	}
+	return out, nil
 }
 
 // ========== GPU helpers ==========
@@ -497,9 +521,13 @@ func getDevicePlugins(ctx context.Context, s *Service) map[string]map[string]int
 	return out
 }
 
+// getDevicePluginStatus is the first of candidates there; {"unread": true} when none was found and one of them could
+// not be looked at (refused, timed out, outside the caller's namespaces), which is not "not there".
 func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) map[string]interface{} {
+	unread := false
 	for _, c := range candidates {
 		if !inCallerScope(ctx, c.namespace) {
+			unread = true
 			continue
 		}
 		// Short timeout per candidate so we don't block if the namespace doesn't exist
@@ -515,6 +543,9 @@ func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) 
 			ds, err = s.clientsetCtx(ctx).AppsV1().DaemonSets(c.namespace).Get(tryCtx, c.name, metav1.GetOptions{})
 		}
 		cancel()
+		if err != nil && !apierrors.IsNotFound(err) {
+			unread = true
+		}
 		if err != nil || ds == nil {
 			continue
 		}
@@ -527,6 +558,9 @@ func getDevicePluginStatus(ctx context.Context, s *Service, candidates []dsRef) 
 		}
 	}
 
+	if unread {
+		return map[string]interface{}{"unread": true}
+	}
 	return nil
 }
 
@@ -575,20 +609,44 @@ var timeSlicingBesidePlugin = map[string][]string{
 type gfdSharing struct {
 	seen     bool
 	replicas int
+	// NVIDIA GPU nodes in all, and those whose labels say how many replicas
+	nodes, counted int
+	// the label that gave replicas
+	label string
 }
 
+// saysNoneShared: every NVIDIA GPU node's labels give a replica count, and none time-slices.
+func (g gfdSharing) saysNoneShared() bool { return g.nodes > 0 && g.counted == g.nodes && !g.shared() }
+
 func (g *gfdSharing) add(labels map[string]string) {
+	g.nodes++
+	// MIG's mixed strategy shares per profile: nvidia.com/mig-1g.5gb.replicas, with its own sharing strategy
+	for key, value := range labels {
+		base, found := strings.CutSuffix(key, ".replicas")
+		if !found || !strings.HasPrefix(base, "nvidia.com/mig-") {
+			continue
+		}
+		if strategy, ok := labels[base+".sharing-strategy"]; ok && strategy != "time-slicing" {
+			continue
+		}
+		if n, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && n > 1 && n > g.replicas {
+			g.seen, g.replicas, g.label = true, n, key
+		}
+	}
 	_, product := labels["nvidia.com/gpu.product"]
 	raw, hasReplicas := labels["nvidia.com/gpu.replicas"]
 	if !product && !hasReplicas {
 		return
 	}
 	g.seen = true
+	if hasReplicas {
+		g.counted++
+	}
 	if strategy, ok := labels["nvidia.com/gpu.sharing-strategy"]; ok && strategy != "time-slicing" {
 		return
 	}
 	if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n > g.replicas {
-		g.replicas = n
+		g.replicas, g.label = n, "nvidia.com/gpu.replicas"
 	}
 }
 
@@ -606,48 +664,55 @@ func timeSlicingNext(plugin map[string]interface{}, gfd gfdSharing) (string, []s
 	return ns, timeSlicingBesidePlugin[ns]
 }
 
-func getTimeSlicingConfig(ctx context.Context, s *Service) map[string]interface{} {
+func getTimeSlicingConfig(ctx context.Context, s *Service) (map[string]interface{}, bool) {
+	unread := false
 	for _, ns := range timeSlicingNamespaces {
-		if cfg := timeSlicingConfigIn(ctx, s, ns, timeSlicingNames); cfg != nil {
-			return cfg
+		cfg, u := timeSlicingConfigIn(ctx, s, ns, timeSlicingNames)
+		unread = unread || u
+		if cfg != nil {
+			return cfg, unread
 		}
 	}
-	return nil
+	return nil, unread
 }
 
-// timeSlicingConfigIn is the first of names found in namespace ns, with the replicas its config holds.
-func timeSlicingConfigIn(ctx context.Context, s *Service, ns string, names []string) map[string]interface{} {
-	if ns == "" || !inCallerScope(ctx, ns) {
-		return nil
+// timeSlicingConfigIn is the first of names found in namespace ns whose config time-slices, with the replicas it holds;
+// the second answer says a name could not be read (refused, timed out, outside the caller's namespaces).
+func timeSlicingConfigIn(ctx context.Context, s *Service, ns string, names []string) (map[string]interface{}, bool) {
+	if ns == "" {
+		return nil, false
 	}
+	if !inCallerScope(ctx, ns) {
+		return nil, true
+	}
+	unread := false
 	for _, name := range names {
 		tryCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		cm, err := s.clientsetCtx(ctx).CoreV1().ConfigMaps(ns).Get(tryCtx, name, metav1.GetOptions{})
 		cancel()
 		if err != nil {
+			unread = unread || !apierrors.IsNotFound(err)
 			continue
 		}
-		result := map[string]interface{}{
-			"name":      cm.Name,
-			"namespace": cm.Namespace,
-		}
 		// Try to extract replica count info
-		for k, v := range cm.Data {
-			if strings.Contains(v, "replicas") {
-				result["config_key"] = k
-				// Parse replicas count from config
-				if idx := strings.Index(v, "replicas:"); idx >= 0 {
-					parts := strings.Fields(strings.TrimSpace(v[idx+len("replicas:"):]))
-					if len(parts) > 0 {
-						if n, err := strconv.Atoi(parts[0]); err == nil {
-							result["replicas"] = n
-						}
+		for _, k := range sortedKeys(cm.Data) {
+			v := cm.Data[k]
+			// a device plugin config that only sets MPS or MIG does not time-slice
+			if !strings.Contains(v, "timeSlicing") || !strings.Contains(v, "replicas") {
+				continue
+			}
+			result := map[string]interface{}{"name": cm.Name, "namespace": cm.Namespace, "config_key": k}
+			// Parse replicas count from config
+			if idx := strings.Index(v, "replicas:"); idx >= 0 {
+				parts := strings.Fields(strings.TrimSpace(v[idx+len("replicas:"):]))
+				if len(parts) > 0 {
+					if n, err := strconv.Atoi(parts[0]); err == nil {
+						result["replicas"] = n
 					}
 				}
-				break
 			}
+			return result, unread
 		}
-		return result
 	}
-	return nil
+	return nil, unread
 }

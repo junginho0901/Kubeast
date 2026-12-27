@@ -16,7 +16,7 @@ import { api } from '@/services/api'
 import type { AlertIncidentDetail, AlertIncidentSummary, AlertInboxItem } from '@/services/api/alertInbox'
 import { useAIContext } from '@/hooks/useAIContext'
 import { incidentsLayer } from './incidentsLayer'
-import { canInvestigateAgain, investigateIncidentView, mergeTargets, sortIncidents } from '@/utils/alertIncidents'
+import { alertsSinceText, canInvestigateAgain, investigateIncidentView, mergeTargets, sortIncidents } from '@/utils/alertIncidents'
 import { investigateErrorText } from '@/utils/investigateNow'
 import { severityClass } from '@/utils/investigationFormat'
 import { failureText } from '@/utils/failureText'
@@ -33,18 +33,21 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const queryClient = useQueryClient()
   const [openId, setOpenId] = useState<string | null>(null)
   const [showClosed, setShowClosed] = useState(false)
-  const listKey = ['alert-inbox', 'incidents', cluster]
+  // closed ones are asked for only when shown, so they do not push open ones past the list's limit
+  const state = showClosed ? '' : 'open'
+  const listKey = ['alert-inbox', 'incidents', cluster, ...(showClosed ? ['all'] : [])]
   const { data, isLoading, error, errorUpdatedAt } = useQuery({
     queryKey: listKey,
-    queryFn: () => api.listAlertIncidents(cluster),
+    queryFn: () => api.listAlertIncidents(cluster, state),
     refetchInterval: 15000,
   })
-  const items = sortIncidents(data ?? [])
+  const items = sortIncidents(data?.items ?? [])
+  const total = data?.total ?? 0
   const shown = items.filter((i) => showClosed || i.state === 'open')
 
   // with no earlier answer a failed read is the table's failure line; with one the rows stay and a line says the refresh failed
   const refreshAt = error && data ? formatTime(new Date(errorUpdatedAt || Date.now()).toISOString()) : null
-  useAIContext(incidentsLayer({ cluster, items: data ? items : undefined, error }), [data, error, cluster])
+  useAIContext(incidentsLayer({ cluster, items: data ? items : undefined, total, openOnly: !showClosed, error }), [data, error, cluster, showClosed])
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
 
@@ -55,6 +58,11 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
         <Checkbox className="whitespace-nowrap" checked={showClosed} onCheckedChange={setShowClosed} label={tr('alertIncidents.showClosed', 'Show closed')} data-testid="incident-show-closed" />
       </div>
       {refreshAt && <p role="alert" className="px-4 pb-2 text-sm text-fg-critical break-words" data-testid="incident-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
+      {total > items.length && (
+        <p className="px-4 pb-2 text-sm text-fg-warning-contrast" data-testid="incident-list-cut">
+          {tr('alertIncidents.listCut', 'Only the {{listed}} most recently updated of {{total}} incidents are listed.', { listed: items.length, total })}
+        </p>
+      )}
       <Table fixed minWidth={640}>
         <TableHead>
           <tr>
@@ -73,7 +81,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
           {isLoading && <TableSkeletonRows columns={5} label={tr('common.loading', 'Loading…')} />}
           {!isLoading && shown.length === 0 && (
             <tr><td colSpan={5}>
-              <ResultSection size="small" tone={error ? 'critical' : 'neutral'} title={error ? failureText(error) : tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.')} data-testid="incident-empty" />
+              <ResultSection size="small" tone={error ? 'critical' : 'neutral'} title={error ? failureText(error) : showClosed ? tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.') : tr('alertIncidents.emptyOpen', 'No open incidents.')} data-testid="incident-empty" />
             </td></tr>
           )}
         </TableBody>
@@ -152,6 +160,7 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
   })
   if (!data) return error ? <span className="text-fg-neutral-muted">{failureText(error)}</span> : <LoadingSection size={24} label={tr('common.loading', 'Loading…')} />
   const view = investigateIncidentView(data.investigate_now, tr)
+  const since = alertsSinceText(data.investigation, tr)
   const targets = mergeTargets(siblings, id)
   const busy = member.isPending || close.isPending || merge.isPending || investigate.isPending
   const alertLine = (a: AlertInboxItem, actions: React.ReactNode) => (
@@ -204,6 +213,7 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
             {tr('alertIncidents.investigation', 'Investigation: {{status}}', { status: tr(`investigations.status.${data.investigation.status}`, data.investigation.status) })}
           </span>
         )}
+        {since && <span className="text-xs text-fg-warning-contrast" data-testid="incident-investigation-since">{since}</span>}
         <ActionButton size="xsmall" loading={close.isPending} className="ml-auto" disabled={busy} data-testid="incident-close" onClick={() => close.mutate(data.state !== 'open')}>
           {data.state === 'open' ? tr('alertIncidents.close', 'Close incident') : tr('alertIncidents.reopen', 'Reopen')}
         </ActionButton>
