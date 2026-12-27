@@ -21,7 +21,7 @@ import (
 
 func (s *Service) GetDeviceClasses(ctx context.Context) ([]map[string]interface{}, error) {
 	if s.isDRAUnavailable(ctx) {
-		return []map[string]interface{}{}, nil
+		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "deviceclasses")
 	list, err := s.ListResources(ctx, gvr, "", metav1.ListOptions{})
@@ -84,7 +84,7 @@ func (s *Service) DeleteDeviceClass(ctx context.Context, name string) error {
 
 func (s *Service) GetResourceClaims(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
 	if s.isDRAUnavailable(ctx) {
-		return []map[string]interface{}{}, nil
+		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "resourceclaims")
 	list, err := s.ListResources(ctx, gvr, namespace, metav1.ListOptions{})
@@ -97,7 +97,7 @@ func (s *Service) GetResourceClaims(ctx context.Context, namespace string) ([]ma
 func (s *Service) GetAllResourceClaims(ctx context.Context) ([]map[string]interface{}, error) {
 	return s.listAcrossNamespaces(ctx, func(ns string) ([]map[string]interface{}, error) {
 		if s.isDRAUnavailable(ctx) {
-			return []map[string]interface{}{}, nil
+			return []map[string]interface{}{}, s.draUnread(ctx)
 		}
 		gvr := s.draGVR(ctx, "resourceclaims")
 		list, err := s.ListResources(ctx, gvr, ns, metav1.ListOptions{})
@@ -174,7 +174,7 @@ func (s *Service) DeleteResourceClaim(ctx context.Context, namespace, name strin
 
 func (s *Service) GetResourceClaimTemplates(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
 	if s.isDRAUnavailable(ctx) {
-		return []map[string]interface{}{}, nil
+		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "resourceclaimtemplates")
 	list, err := s.ListResources(ctx, gvr, namespace, metav1.ListOptions{})
@@ -187,7 +187,7 @@ func (s *Service) GetResourceClaimTemplates(ctx context.Context, namespace strin
 func (s *Service) GetAllResourceClaimTemplates(ctx context.Context) ([]map[string]interface{}, error) {
 	return s.listAcrossNamespaces(ctx, func(ns string) ([]map[string]interface{}, error) {
 		if s.isDRAUnavailable(ctx) {
-			return []map[string]interface{}{}, nil
+			return []map[string]interface{}{}, s.draUnread(ctx)
 		}
 		gvr := s.draGVR(ctx, "resourceclaimtemplates")
 		list, err := s.ListResources(ctx, gvr, ns, metav1.ListOptions{})

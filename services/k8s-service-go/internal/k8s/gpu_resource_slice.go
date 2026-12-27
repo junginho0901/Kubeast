@@ -19,7 +19,7 @@ import (
 
 func (s *Service) GetResourceSlices(ctx context.Context) ([]map[string]interface{}, error) {
 	if s.isDRAUnavailable(ctx) {
-		return []map[string]interface{}{}, nil
+		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "resourceslices")
 	list, err := s.ListResources(ctx, gvr, "", metav1.ListOptions{})
