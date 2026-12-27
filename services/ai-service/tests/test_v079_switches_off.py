@@ -80,20 +80,20 @@ V078 = {
     "chat messages ko": "dc177a6fb5ff2aba1addb8eac1ace60f133aa78669d1d299a045cf7375a2160e",
     "chat messages en": "9799f953d32157ab23dcab2875e1a60189dcfdaf05434d668493870bd60cb624",
     "chat messages fr": "48889e830480eafde477a7d72ad8e82f43ac3e966249b5ecc446134c72caf744",
-    "chat tools": "f6db9fca5585dfc314930bb69497f5c523a8e8e6147db133b2890357a46ba2c5",
+    "chat tools": "bbb23a236bb8167903ef4f341de9b038817b2f2173963ab7106391dbdeb03171",
     "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
     "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
     "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
-    "floating tools": "7142d3b9881c75613a7edcfda1cf1ec95cb1bff39aea3d0a8ef55f91b8170728",
+    "floating tools": "7f968504ce60f962d06a1c039c9c1f2c1ffcd9a9ba1fd9fb6616035b045165c2",
     "chat second call": "49ca12901c12f37687a88861bbb22f24671f57aaf16798d479e4393afdc7f2a2",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "a18ff3fcf6b16516c7a437f104eb911ff990fda93743f542c9a7451d62bdbdf2",
-    "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
+    "investigation first call": "e2c3e0023506eb0879a1b380de1cf47889bd7a2e162ac13906efa36d9fac5a88",
+    "investigation second call": "38f8b92066992393a12a3ecedd3a41e963158ab2b8b31bd7889b2da0031b6f7a",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "58d2501a0bf9b5e2cd7d7d37ee1f773aae84aaeef862589615be05d215f65ee0",
+    "mcp tools": "8eafa01385d4b3c2e8d37a84bbed11a2ac233cdaaab0e7502469e0f6a8f255df",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 
