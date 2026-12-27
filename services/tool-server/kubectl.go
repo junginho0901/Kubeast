@@ -64,9 +64,15 @@ func capAnswer(output []byte) string {
 	}
 	kept := output[:outputMaxBytes]
 	from := max(0, len(kept)-16<<10)
-	if i := bytes.LastIndex(kept[from:], []byte("-----BEGIN ")); i >= 0 && !pemEnd.Match(kept[from+i:]) {
-		kept = kept[:from+i]
-	} else if i := bytes.LastIndexAny(kept[from:], " \t\r\n\""); i >= 0 {
+	ended := false
+	if i := bytes.LastIndex(kept[from:], []byte("-----BEGIN ")); i >= 0 {
+		end := pemEnd.FindIndex(kept[from+i:])
+		if end == nil {
+			return string(kept[:from+i]) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
+		}
+		from, ended = from+i+end[1], true // the block is whole: its last line stays
+	}
+	if i := bytes.LastIndexAny(kept[from:], " \t\r\n\""); i >= 0 || ended {
 		kept = kept[:from+i+1]
 	}
 	return string(kept) + fmt.Sprintf(truncatedMarker, outputMaxBytes)

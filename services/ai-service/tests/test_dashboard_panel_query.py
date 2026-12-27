@@ -4,8 +4,11 @@ Prometheus queries through the gateway as the person and answers a summary of th
 import json
 from pathlib import Path
 
+from app.services import redact
 from app.services.ai import dashboard_builder, dashboard_panel_query, dashboard_zero, masked_cut, module_ai_tools, screen_assist
 from tests.module_tools_on import modules_off, modules_on  # noqa: F401
+from tests.test_dashboard_builder import AUTH, DOC, ERRORS, _person
+from tests.test_dashboard_builder import gateway as builder_gateway  # noqa: F401
 from tests.test_module_ai_tools import D1, WRITER, _service, gateway  # noqa: F401
 
 DASHBOARD = {"apiVersion": "kubeast.io/dashboards/v1alpha1", "kind": "Dashboard",
@@ -234,8 +237,50 @@ def test_the_builder_the_zero_note_and_the_screen_mask_before_they_cut():
     said = [dashboard_builder._detail(Response())]
     said.append(str(dashboard_builder._largest([{"value": 1, "metric": {"url": "x " * 23 + key + " tail"}}])))
     said.append(dashboard_builder._words_of("x " * 23 + key + " tail", 60))
-    levels = {"name": "level", "lines": 3, "values": [{"value": "v " * 9 + key}]}
-    said.append(str(dashboard_zero.log_verdict('{app="a"} | level="error"', levels, "the last hour")))
+    levels = {"name": "level", "lines": 3, "with_level": 3, "values": [{"value": "v " * 9 + key}]}
+    said.append(str(dashboard_zero.log_verdict('{app="a"} | level="verbose"', levels, "the last hour")))
+    assert "seen: v v" in said[-1]
     said.append(screen_assist.summarize([{"metric": {"url": "x " * 92 + key}, "points": [{"t": 1, "v": 1}]}])["series"][0]["series"])
     for text in said:
         assert "AKIA" not in text, text
+
+
+async def test_two_people_keep_two_numbers_in_a_panels_state_and_in_a_plan(modules_on, gateway, monkeypatch):
+    monkeypatch.setenv("REDACTION_PII", "true")
+    monkeypatch.setenv("REDACTION_NUMBERED", "true")
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    warnings = [f"{who}@example.com " + "b " * 150 for who in ("ann", "bob")]
+    gateway.answers[("GET", RANGE_PATH)] = (200, {**RANGE, "warnings": warnings})
+    text = await _service(WRITER)._call_tool_server("dashboards_panel_state", {"id": D1, "panels": ["rate"]})
+    said = json.loads(text)["panels"][0]["queries"][0]["store_warnings"]
+    assert said[0].startswith("<EMAIL_1>") and said[1].startswith("<EMAIL_2>"), said
+
+
+async def test_a_plan_numbers_two_people_apart_where_labels_are_cut(modules_on, builder_gateway, monkeypatch):
+    monkeypatch.setenv("REDACTION_PII", "true")
+    monkeypatch.setenv("REDACTION_NUMBERED", "true")
+    series = [{"metric": {"owner": f"{who}@example.com " + "b " * 60}, "value": 1} for who in ("ann", "bob")]
+    builder_gateway.prom[ERRORS] = (200, {"available": True, "results": series})
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": DOC},
+                                        authorization=AUTH, cluster="c1", now=1_800_000_000)
+    now = next(p for p in made.plan["panels"] if p["id"] == "errors")["queries"][0]["now"]
+    owners = [row["labels"]["owner"] for row in now]
+    assert owners[0].startswith("<EMAIL_1>") and owners[1].startswith("<EMAIL_2>"), owners
+
+
+def test_a_value_of_a_cut_text_is_still_shown_to_the_person_who_asked(monkeypatch):
+    monkeypatch.setenv("REDACTION_PII", "true")
+    monkeypatch.setenv("REDACTION_NUMBERED", "true")
+    numbers = redact.Numbers()
+    numbers.keep_values()
+    token = masked_cut._NUMBERS.set(numbers)
+    try:
+        said = masked_cut.masked_cut("ann@example.com " + "b " * 150, 200)
+    finally:
+        masked_cut._NUMBERS.reset(token)
+    masked, _ = redact.redact_object({"said": said}, redact.from_env(), numbers=numbers)
+    assert numbers.revealed(masked["said"]) == {"<EMAIL_1>": "ann@example.com"}
+
+
+def test_a_text_within_the_limit_keeps_its_own_dots():
+    assert masked_cut.clipped("loading…", 80) == "loading…" and masked_cut.masked_cut("loading…", 80) == "loading…"

@@ -23,12 +23,26 @@ func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	if cut {
 		s = s[:strings.LastIndexAny(s, " \t\r\n\"")+1]
 	}
-	numbersLock.Lock()
-	defer numbersLock.Unlock()
-	masked, _ := redact.TextNumbered(s, redactOpts, numbers)
-	numbers.KeepOwn()
+	masked := maskBeforeCut(s, numbers)
 	if cut {
 		masked += "…"
 	}
+	return masked
+}
+
+// maskBeforeCut masks s, a text or a JSON answer, ahead of a cut. With a number table, two people keep two numbers across
+// the texts cut from one answer, also where answers are not numbered, and the values stay those of this answer.
+func maskBeforeCut(s string, numbers *redact.Numbers) string {
+	o := redactOpts
+	o.Numbered = o.Numbered || numbers != nil
+	numbersLock.Lock()
+	defer numbersLock.Unlock()
+	masked, _, isJSON := redact.JSONNumbered(s, o, numbers)
+	if isJSON {
+		masked = readablePlaceholders(masked)
+	} else {
+		masked, _ = redact.TextNumbered(s, o, numbers)
+	}
+	numbers.KeepOwn()
 	return masked
 }

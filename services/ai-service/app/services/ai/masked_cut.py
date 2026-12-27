@@ -36,10 +36,13 @@ def masked_cut(text: str, limit: int) -> str:
     if cut:
         head = head.removesuffix("…")
         head = head[:max(head.rfind(c) for c in _BREAKS) + 1]
-    masked = redact.redact_text(head, redact.from_env(), numbers=_NUMBERS.get())[0]
+    numbers = _NUMBERS.get()
+    masked = redact.redact_text(head, redact.from_env(), numbers=numbers)[0]
+    if numbers is not None:
+        numbers.keep_own()
     return masked[:limit] + ("…" if cut or len(masked) > limit else "")
 
 
 def clipped(text: str, limit: int) -> str:
-    """masked_cut with no mark after it."""
-    return masked_cut(text, limit)[:limit].removesuffix("…")
+    """masked_cut with no mark after it; a text within the limit is as it was."""
+    return text if len(text) <= limit else masked_cut(text, limit)[:limit].removesuffix("…")

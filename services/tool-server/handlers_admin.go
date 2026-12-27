@@ -248,7 +248,7 @@ func condenseAuditEntry(m map[string]interface{}, numbers *redact.Numbers) map[s
 			}
 			if len(s) > auditDetailCap {
 				// masked whole, so that the keys beside the values are seen, then cut
-				if s, _ = maskToolOutput(s, numbers); len(s) > auditDetailCap {
+				if s = maskBeforeCut(s, numbers); len(s) > auditDetailCap {
 					s = s[:auditDetailCap] + "…"
 				}
 			}
@@ -326,7 +326,7 @@ func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (m
 			return nil, res, nil
 		}
 		if msg := err.Error(); strings.Contains(msg, "error trying to reach service") || strings.Contains(msg, "connection refused") || strings.Contains(msg, "no route to host") {
-			res, rerr := unavailableResult("nodes_stats_summary", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg)), nodesAlternative)
+			res, rerr := unavailableResult("nodes_stats_summary", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg, numbersOf(ctx))), nodesAlternative)
 			return nil, res, rerr
 		}
 		return nil, "", err
@@ -338,10 +338,10 @@ func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (m
 	return summary, "", nil
 }
 
-func trimKubectlError(msg string) string {
+func trimKubectlError(msg string, numbers *redact.Numbers) string {
 	msg = strings.TrimPrefix(msg, "kubectl failed: ")
 	if len(msg) > 300 {
-		if msg = maskedHead(msg, maskedHeadBytes, nil); len(msg) > 300 {
+		if msg = maskedHead(msg, maskedHeadBytes, numbers); len(msg) > 300 {
 			msg = msg[:300] + "…"
 		}
 	}
@@ -633,7 +633,7 @@ func handleNodesLog(ctx context.Context, args map[string]interface{}, headers ht
 			return unavailableResult("nodes_log", fmt.Sprintf("The kubelet on %s does not serve /logs/ (enableSystemLogHandler is off).", node), nodesAlternative)
 		}
 		if strings.Contains(msg, "error trying to reach service") || strings.Contains(msg, "connection refused") {
-			return unavailableResult("nodes_log", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg)), nodesAlternative)
+			return unavailableResult("nodes_log", fmt.Sprintf("The API server could not reach the kubelet on %s: %s", node, trimKubectlError(msg, numbersOf(ctx))), nodesAlternative)
 		}
 		return "", err
 	}

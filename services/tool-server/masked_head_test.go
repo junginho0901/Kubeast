@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -82,7 +83,8 @@ func TestAnAnswerCutAtTheOutputLimitHoldsNoPartOfASecret(t *testing.T) {
 		"jwt": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N7dH7HdHHd", "pem": pem,
 		"url": "https://admin:zzqzzqzzq1234@db.example.com/x",
 	} {
-		list := []byte("{\n \"items\": [\n  {\"data\": \"x " + secret + " y\"}\n")
+		// after the secret a text with no space or quote in it
+		list := []byte("{\n \"items\": [\n  {\"data\": \"x " + secret + strings.Repeat("y", 80) + "\"}\n")
 		from := strings.Index(string(list), secret)
 		part := secret
 		if name == "pem" {
@@ -90,7 +92,7 @@ func TestAnAnswerCutAtTheOutputLimitHoldsNoPartOfASecret(t *testing.T) {
 		} else if name == "url" {
 			part = "zzqzzqzzq1234"
 		}
-		for cut := from + 1; cut < from+len(secret); cut++ {
+		for cut := from + 1; cut < min(len(list), from+len(secret)+64); cut++ {
 			outputMaxBytes = cut
 			out, _ := redactToolOutput(capAnswer(list))
 			if !strings.Contains(out, truncatedMarkerLead) {
@@ -123,7 +125,7 @@ func BenchmarkCapAnswer(b *testing.B) {
 }
 
 func TestAKubectlErrorIsMaskedBeforeItIsCut(t *testing.T) {
-	if got := trimKubectlError(strings.Repeat("e ", 145) + straddling + " tail"); strings.Contains(got, "AKIA") {
+	if got := trimKubectlError(strings.Repeat("e ", 145)+straddling+" tail", nil); strings.Contains(got, "AKIA") {
 		t.Fatalf("%q", got)
 	}
 }
@@ -133,6 +135,67 @@ func TestAHelmTextThatMaskingAloneBringsWithinTheCapIsNotCalledCut(t *testing.T)
 	fakeK8sService(t, func(*http.Request) (int, string) { return 200, `{"section":"values","content":"` + long + `"}` })
 	out, err := handleHelmRead(ctxFor("c1"), map[string]interface{}{"what": "values", "namespace": "shop", "release": "web"}, bearer())
 	if err != nil || strings.Contains(out, "truncated") {
+		t.Fatalf("%v %q", err, out)
+	}
+}
+
+// numberedPII turns personal data masking on for one test.
+func numberedPII(t *testing.T, numbered bool) {
+	t.Helper()
+	orig := redactOpts
+	t.Cleanup(func() { redactOpts = orig })
+	redactOpts = redact.Options{Enabled: true, PII: true, Numbered: numbered}
+}
+
+func TestCutLinesKeepTwoNumbersWhereAnswersAreNotNumbered(t *testing.T) {
+	numberedPII(t, false)
+	tail := strings.Repeat(" b", 150)
+	said := capStoreLines([]string{"from ann@example.com" + tail, "from bob@example.com" + tail}, &redact.Numbers{})
+	if len(said) != 2 || !strings.Contains(said[0], "<EMAIL_1>") || !strings.Contains(said[1], "<EMAIL_2>") {
+		t.Fatalf("%q", said)
+	}
+}
+
+func TestAValueOfACutTextIsStillShownToThePersonWhoAsked(t *testing.T) {
+	numberedPII(t, true)
+	tail := strings.Repeat(" b", 300)
+	numbers := &redact.Numbers{Reveal: true}
+	said := capStoreLines([]string{"from ann@example.com" + tail}, numbers)
+	row := condenseAuditEntry(map[string]interface{}{"Before": map[string]interface{}{"note": "bob@example.com" + tail}}, numbers)
+	maskToolOutput(said[0]+" "+row["before"].(string), numbers)
+	if got := numbers.Values(); got["<EMAIL_1>"] != "ann@example.com" || got["<EMAIL_2>"] != "bob@example.com" {
+		t.Fatalf("%v %v", got, numbers.Held())
+	}
+}
+
+func TestALongKubectlErrorNumbersWithTheAnswersTable(t *testing.T) {
+	numberedPII(t, true)
+	numbers := &redact.Numbers{}
+	redact.TextNumbered("ann@example.com", redactOpts, numbers)
+	if got := trimKubectlError("carl@example.com "+strings.Repeat("e ", 200), numbers); !strings.Contains(got, "<EMAIL_2>") {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestACallWithNoTableGivesOnePersonOneNumber(t *testing.T) {
+	numberedPII(t, true)
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	toolServerForSecrets(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(storeAnswerWith(`["from ann@example.com` + strings.Repeat(" b", 150) + `","bob@example.com and ann@example.com"]`)))
+	})
+	got := callTool(t, "prometheus_query", map[string]interface{}{"promql": `sum(up{pod="a"})`})
+	if strings.Count(got.Content, "<EMAIL_1>") != 2 || strings.Count(got.Content, "<EMAIL_2>") != 1 {
+		t.Fatalf("%s %s", got.Content, got.Error)
+	}
+}
+
+func TestAWriteWithInputAnswersUpToTheLastBreak(t *testing.T) {
+	limit := outputMaxBytes
+	t.Cleanup(func() { outputMaxBytes = limit })
+	fakeKubectl(t, func([]string) (string, error) { return `{"a":"b","k":"` + straddling + `"}`, nil })
+	outputMaxBytes = len(`{"a":"b","k":"AKIAIOSF`)
+	out, err := runKubectlWithInput(context.Background(), nil, "input", "apply", "-f", "-")
+	if err != nil || strings.Contains(out, "AKIA") || !strings.HasPrefix(out, `{"a":"b","k":"`) {
 		t.Fatalf("%v %q", err, out)
 	}
 }
