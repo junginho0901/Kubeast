@@ -446,8 +446,8 @@ func TestTrashRecentAndPanelsSayTheCallersTeamsWereNotRead(t *testing.T) {
 	if n, unread, _ := answer(infraTwo, "/recent"); n != 0 || !unread {
 		t.Errorf("recent, teams not read: %d rows, unread %v", n, unread)
 	}
-	if _, _, more := answer(infraTwo, panels); !more {
-		t.Error("panels, teams not read: no more")
+	if _, unread, more := answer(infraTwo, panels); !more || !unread {
+		t.Errorf("panels, teams not read: unread %v, more %v", unread, more)
 	}
 	th.teams.fail = false
 	// the trash shows a team's deleted dashboard to its people when a file source made it

@@ -27,11 +27,11 @@ describe('the dashboards using a metric', () => {
   })
   it('takes an answer without items as none', async () => {
     get.mockResolvedValue({ data: {} })
-    expect(await readPanelsUsing('c', 'up')).toEqual({ items: [], unread: false, more: false })
+    expect(await readPanelsUsing('c', 'up')).toEqual({ items: [], unread: false, more: false, teamsUnread: false })
   })
   it('keeps that the service could not read the query', async () => {
     get.mockResolvedValue({ data: { items: [], unread: true } })
-    expect(await readPanelsUsing('c', 'up{')).toEqual({ items: [], unread: true, more: false })
+    expect(await readPanelsUsing('c', 'up{')).toEqual({ items: [], unread: true, more: false, teamsUnread: false })
   })
   it('opens the panel large on its dashboard', () => {
     expect(panelHref({ dashboard_id: 'a/b', dashboard_title: '', panel: 'p 1', panel_title: '' })).toBe('/dashboards/a%2Fb?viewPanel=p%201')

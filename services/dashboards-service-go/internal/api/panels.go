@@ -106,7 +106,11 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 	if len(items) > panelMax {
 		items = items[:panelMax]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "more": more})
+	answer := map[string]any{"items": items, "more": more}
+	if teamsUnread(r.Context()) {
+		answer["teams_unread"] = true
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // reading is how a panel's best query reads the asked one: exact when it reads no other metric, overlap the label

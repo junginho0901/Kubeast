@@ -20,4 +20,14 @@ describe('dashboards using a metric', () => {
     expect(screen.text()).toContain('dashboards.explore.usedIn.library')
     await screen.unmount()
   })
+
+  it('say the teams were not read, not that nothing was found', async () => {
+    get.mockResolvedValue({ data: { items: [], more: true, teams_unread: true } })
+    const screen = await mount(createElement(MemoryRouter, {}, createElement(UsedIn, { store: 'prometheus', expr: 'up', cluster: 'c1', mayRead: true })))
+    await screen.click(screen.find('explore-used-in-ask'))
+    await screen.settle()
+    expect(screen.text()).toContain('dashboards.list.teamsUnread')
+    expect(screen.text()).not.toContain('dashboards.explore.usedIn.none')
+    await screen.unmount()
+  })
 })
