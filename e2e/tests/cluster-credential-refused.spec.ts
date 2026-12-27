@@ -33,6 +33,8 @@ test.describe('a registered cluster that refuses its credential', () => {
     request.get(`/api/v1/cluster/namespaces/kube-system/pods?cluster=${cluster}`, { headers: bearer(admin), failOnStatusCode: false })
 
   test.beforeAll(async ({ request }) => {
+    // the wait below is longer than a hook's own limit
+    test.setTimeout(180_000)
     k = kubectl()
     if (!k) { skip = 'no kubeconfig of the run\'s kind cluster'; return }
     admin = await login(request)
@@ -47,7 +49,7 @@ test.describe('a registered cluster that refuses its credential', () => {
     })
     const res = await request.post('/api/v1/clusters', { headers: bearer(admin), data: { mode: 'external', display_name: name, kubeconfig }, failOnStatusCode: false })
     // an install that holds the in-cluster API to be Kubeast's own refuses a second name for it
-    if (res.status() === 409) { skip = `the registry refused this kubeconfig: ${await res.text()}`; return }
+    if (res.status() === 409 && /already registered/i.test(await res.text())) { skip = `the registry refused this kubeconfig: ${await res.text()}`; return }
     expect(res.status(), await res.text()).toBeLessThan(300)
     id = (await res.json()).id
     k(['delete', 'serviceaccount', account, '-n', 'default'])
@@ -56,8 +58,9 @@ test.describe('a registered cluster that refuses its credential', () => {
   })
 
   test.afterAll(async ({ request }) => {
-    if (admin && id) await request.delete(`/api/v1/clusters/${id}`, { headers: bearer(admin), failOnStatusCode: false })
+    const removed = admin && id ? await request.delete(`/api/v1/clusters/${id}`, { headers: bearer(admin), failOnStatusCode: false }) : null
     k?.(['delete', 'serviceaccount', account, '-n', 'default', '--ignore-not-found'])
+    if (removed) expect([200, 204, 404], 'the registration is removed').toContain(removed.status())
   })
 
   test.beforeEach(() => {
