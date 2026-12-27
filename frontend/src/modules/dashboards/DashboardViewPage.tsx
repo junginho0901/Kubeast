@@ -70,7 +70,7 @@ import { PLAYLIST_PARAM } from './playlistPlayer'
 import { onSelectedCluster } from './exploreTarget'
 import { annotationConfigOf, annotationStartOf } from './annotations'
 import AnnotationLayerToggle from './AnnotationLayerToggle'
-import { useAnnotationLayers, useAnnotations, usePanelMarks } from './useAnnotations'
+import { useAnnotationLayers, useAnnotationRead, usePanelMarks } from './useAnnotations'
 import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFormOf } from './edit/docOps'
 import { ServiceProblems } from './edit/fields'
 import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone, offsetText } from './timeRange'
@@ -529,7 +529,10 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const hasSeries = useMemo(() => Object.values(spec.panels ?? {}).some((p) => p.kind === 'timeseries'), [spec.panels])
   const liveMarks = marksLive(refreshSecs, paused, !!resolved?.relative, resolved?.toMs ?? 0, nowMs, range.to)
   const endedAt = endedRangeEnd(!!resolved?.relative, range.to, resolved?.toMs ?? 0, nowMs)
-  const annotationMarks = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
+  const { marks: annotationMarks, unread: marksUnread } = useAnnotationRead(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
+  const marksUnreadText = marksUnread.length > 0 && !editing ? t('dashboards.annotations.unread', { parts: marksUnread.join('; ') }) : ''
+  // told to the floating chat too, so it does not take the missing marks for a quiet time
+  useAIContext(marksUnreadText ? { source: 'AnnotationsUnread', part: true, summary: marksUnreadText, data: { notice: 'annotations_not_read', not_read: marksUnread } } : null, [marksUnreadText])
   const annotationStart = useMemo(() => annotationStartOf(spec), [spec])
   const annotationLayers = useAnnotationLayers(annotationStart.off)
   const panelMarks = usePanelMarks(annotationMarks, spec.panels, annotationLayers.off)
@@ -1497,6 +1500,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       </div>
 
       {chips(spec.questions, sections.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide'), d.metadata.title)}
+      {marksUnreadText && <p className="text-xs text-fg-warning" data-testid="dashboard-marks-unread">{marksUnreadText}</p>}
       {panelCount > MANY_PANELS && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-many-panels">{t('dashboards.view.manyPanels', { count: panelCount, max: MANY_PANELS })}</p>}
       {panelCount === 0 && <ResultSection title={t('dashboards.view.noPanels')} />}
       {mayWrite && draftOffered({ ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount }) && (

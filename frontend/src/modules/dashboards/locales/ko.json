@@ -2433,6 +2433,7 @@
     },
     "annotations": {
       "summary": "시간 축에 주석 {{count}}개, 가장 최근: {{latest}}.",
+      "unread": "읽지 못한 부분의 annotation은 빠져 있습니다: {{parts}}",
       "layers": {
         "label": "주석 레이어",
         "rollout": "롤아웃",

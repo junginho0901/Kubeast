@@ -2494,6 +2494,7 @@
     },
     "annotations": {
       "summary": "{{count}} annotations on the time axis, the latest: {{latest}}.",
+      "unread": "Annotations are missing for what could not be read: {{parts}}",
       "layers": {
         "label": "Annotation layers",
         "rollout": "Rollouts",

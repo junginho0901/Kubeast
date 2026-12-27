@@ -7,10 +7,11 @@ import type { PrometheusRangeSeries, TimelineResult } from '@/services/api/types
 import { queryApi } from './api'
 import { handAnnotationsApi, handMarksWithPanels, notesKey, notesRange } from './handAnnotations'
 import { dashboardQueries } from './queries'
-import { hoursFor, marksOf, queryMarksOf, readsTimeline, ANNOTATION_LAYERS, panelMarksMemo, type AnnotationConfig, type AnnotationKind, type AnnotationMark, type PanelMarks } from './annotations'
+import { hoursFor, marksOf, queryMarksOf, readsTimeline, timelineUnread, ANNOTATION_LAYERS, panelMarksMemo, type AnnotationConfig, type AnnotationKind, type AnnotationMark, type PanelMarks } from './annotations'
 import type { Ext } from './model'
 
 const EMPTY: AnnotationMark[] = []
+const NONE: string[] = []
 
 /** The marks each time series panel draws, the same lists again while the marks, the panels and the layers switched off are the same. */
 export function usePanelMarks(marks: AnnotationMark[], panels: Record<string, { kind?: string; ext?: Ext }>, off: ReadonlySet<AnnotationKind>): PanelMarks {
@@ -42,7 +43,12 @@ export function queryStepFor(fromMs: number, toMs: number): number {
  * call, as the person, on the same 60 s); without `live` (refresh off or paused, or a range that ended) none is asked again. It asks only when the dashboard asked for annotations, one of its panels
  * is a time series and the dashboard's cluster is the one the console reads; a read that fails or is refused shows no marks.
  */
-export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs: number, toMs: number, nowMs: number, cluster = '', dashboardId = '', live = true, endedAt = 0): AnnotationMark[] {
+export function useAnnotations(...args: Parameters<typeof useAnnotationRead>): AnnotationMark[] {
+  return useAnnotationRead(...args).marks
+}
+
+/** useAnnotations, with what the timeline answer says it did not read (timelineUnread): those marks are missing, not absent. */
+export function useAnnotationRead(cfg: AnnotationConfig | null, on: boolean, fromMs: number, toMs: number, nowMs: number, cluster = '', dashboardId = '', live = true, endedAt = 0): { marks: AnnotationMark[]; unread: string[] } {
   const every = live ? 60_000 : (false as const)
   // with no timer a read that failed once would stay failed, so it is asked once more
   const retry = live ? (false as const) : 1
@@ -86,7 +92,7 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     refetchIntervalInBackground: false,
     retry,
   })
-  return useMemo(() => {
+  const marks = useMemo(() => {
     if (!on) return EMPTY
     const all: AnnotationMark[] = [
       ...(cfg && read.data ? marksOf(read.data, cfg, fromMs, toMs) : []),
@@ -98,4 +104,6 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     all.sort((a, b) => a.t - b.t)
     return all
   }, [cfg, on, read.data, asked.data, notes.data, fromMs, toMs])
+  const unread = useMemo(() => (on && cfg && read.data ? timelineUnread(read.data, cfg) : NONE), [cfg, on, read.data])
+  return { marks, unread }
 }

@@ -7,6 +7,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { formatAge } from '@/utils/time'
 import { annoRows, type AnnoRow } from './annoList'
 import { annoWindow } from './annoWindow'
+import { timelineUnread } from '../annotations'
 import type { PanelProps } from './common'
 import { readTimeline } from './consoleReads'
 import { ANNO_LIST_EVERY_MS, annoCut, annoHours, annoListOptions, annoReadLimit, type SelfShown } from './listKinds'
@@ -35,7 +36,10 @@ export default function AnnoListPanel({ panel, cluster, fromMs, toMs, active = f
     staleTime: ANNO_LIST_EVERY_MS / 2,
   })
   const rows = read.data ? annoRows(read.data, opts, fromMs, toMs) : undefined
-  const shown: SelfShown = readState({ active, loading: read.isLoading, error: read.error, items: rows?.length })
+  const unread = timelineUnread(read.data, { rollouts: !!opts.showRollouts && !opts.type, events: 'all' })
+  const unreadText = unread.length > 0 ? t('timeline.notReadIn', { parts: unread.join('; '), defaultValue: 'Some namespaces are not counted here: {{parts}}' }) : ''
+  const state = readState({ active, loading: read.isLoading, error: read.error, items: rows?.length })
+  const shown: SelfShown = unread.length > 0 && !read.error ? { ...state, not_read_in: unread } : state
   useTell(onSelf, shown)
 
   if (read.error) {
@@ -49,14 +53,15 @@ export default function AnnoListPanel({ panel, cluster, fromMs, toMs, active = f
   if (!rows) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   const cut = annoCut(opts, limit, rows.length, read.data?.summary)
   if (rows.length === 0) {
+    if (unreadText) return <SelfNote tone="quiet" text={unreadText} testId="annolist-unread" />
     if (cut) return <SelfNote tone="quiet" text={t('dashboards.lists.annotations.cut', cut)} testId="annolist-cut" />
     return <SelfNote tone="quiet" text={panel.fieldDefaults?.noValue || t('dashboards.lists.annotations.none')} testId="annolist-none" />
   }
-  return <AnnoRows rows={rows} cut={cut} {...(onZoom ? { onPick: (r: AnnoRow) => { const w = annoWindow(r.atMs, panel.options, resolvedNowMs ?? Date.now()); onZoom(w.fromMs, w.toMs) } } : {})} />
+  return <AnnoRows rows={rows} cut={cut} unread={unreadText} {...(onZoom ? { onPick: (r: AnnoRow) => { const w = annoWindow(r.atMs, panel.options, resolvedNowMs ?? Date.now()); onZoom(w.fromMs, w.toMs) } } : {})} />
 }
 
 /** The rows of an annotations list: when, what (the word first, colour second) and about which object. With `onPick` a click (or Enter) on a row picks it: the dashboard moves to the span around its time. */
-export function AnnoRows({ rows, cut, onPick }: { rows: AnnoRow[]; cut?: { shown: number; total: number }; onPick?: (row: AnnoRow) => void }) {
+export function AnnoRows({ rows, cut, unread, onPick }: { rows: AnnoRow[]; cut?: { shown: number; total: number }; unread?: string; onPick?: (row: AnnoRow) => void }) {
   const { t } = useTranslation()
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="annolist-panel">
@@ -83,6 +88,7 @@ export function AnnoRows({ rows, cut, onPick }: { rows: AnnoRow[]; cut?: { shown
     <p className="shrink-0 pt-1 text-t1 text-fg-neutral-muted" data-testid="annolist-source">
       {t('dashboards.lists.annotations.source')}
       {cut && <span data-testid="annolist-cut"> {t('dashboards.lists.annotations.cut', cut)}</span>}
+      {unread && <span className="text-fg-warning" data-testid="annolist-unread"> {unread}</span>}
     </p>
     </div>
   )
