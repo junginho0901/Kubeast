@@ -56,6 +56,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A list read while the live connection was not open yet keeps no row deleted before it opened: once a connection opens, the list is read once more. A connection that never opens reads nothing more.
 - Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.
 - Helm: after a write runs out of time, the values and rollback windows offer it again only once the release reads as failed (the values window after a new preview, which can send the same values again). The Values tab offers the preview for unchanged values while the release is failed. The row a Helm write leaves before it runs is not taken by an audit sink's `failure` filter or raised to `error` at PagerDuty, and the AI's audit search pairs it with the outcome. Messages name the History tab as the screen does.

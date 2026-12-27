@@ -108,7 +108,7 @@ class WebSocketMultiplexer {
   // the watches the server refused a place, and how many times
   private refused = new Map<string, number>()
   private refusedTimer: ReturnType<typeof setTimeout> | null = null
-  // the watches an earlier socket carried
+  // the watches an earlier socket carried, or ended before it could
   private carried = new Set<string>()
   // the watches a frame has answered on this socket
   private answered = new Set<string>()
@@ -214,6 +214,8 @@ class WebSocketMultiplexer {
     this.stopSilentTimer()
     this.answered.clear()
     this.refusedNow.clear()
+    // Every watch left had a gap, also one this socket never opened for: its list was read while nothing followed it.
+    for (const key of this.subscriptions.keys()) this.carried.add(key)
     // a socket that ended with nothing to follow starts no count, and the next list starts its own
     if (this.subscriptions.size === 0) this.downSince = null
     this.armDown()
@@ -426,7 +428,7 @@ class WebSocketMultiplexer {
       // A watch that still cannot start says so again.
       for (const key of this.subscriptions.keys()) clearWatchProblem(key)
       this.forgetRefused()
-      // A watch an earlier socket carried says it missed the gap, and the server answers a RESYNC once it is on: a list's
+      // A watch an earlier socket carried, or ended without, says it missed the gap, and the server answers a RESYNC once it is on: a list's
       // watch opens with the objects there are, not those deleted meanwhile, and a watch of changes opens with nothing.
       for (const [key, msg] of this.subscriptions) {
         try {
