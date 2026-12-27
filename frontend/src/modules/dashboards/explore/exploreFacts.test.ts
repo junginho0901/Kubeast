@@ -18,6 +18,7 @@ import ExploreAssist, { type ExploreAssistHandle } from './ExploreAssist'
 import { AskChoices } from '../ai/AskChoices'
 import { Notices } from '../ai/Notices'
 import { NotPut } from '../ai/NotPut'
+import { AnswerCard } from '../ai/answer/AnswerCard'
 import { unfilledOf } from './exploreAi'
 import type { ObsSources } from '@/utils/obsSources'
 import type { CompletionSource } from './source'
@@ -186,7 +187,7 @@ describe('what Explore\'s AI line says and sends', () => {
     }
   })
 
-  it('keeps what the person typed while the answer was awaited: Undo, and Undo again', async () => {
+  it('does not write over what the person typed while the answer was awaited: the query waits for their press', async () => {
     let done: (v: unknown) => void = () => undefined
     post.mockReturnValue(new Promise((r) => { done = r }))
     const s = screen({ draft: 'q0' })
@@ -198,10 +199,12 @@ describe('what Explore\'s AI line says and sends', () => {
     s.draw()
     done(reply())
     await running
+    expect(s.props.draft).toBe('typed meanwhile')
+    expect(s.onDraft).not.toHaveBeenCalled()
+    press1(s, 'explore-ai-put')
     expect(s.props.draft).toBe('up')
     press1(s, 'explore-ai-undo')
     expect(s.props.draft).toBe('typed meanwhile')
-    expect(s.find('explore-ai-undo')).toHaveLength(0)
   })
 
   it('keeps what the person typed after the answer was put in: one Undo goes back, the next brings it back', async () => {
@@ -395,5 +398,65 @@ describe('what a press sends of the screen, and what is done with what comes bac
     expect(sent().facts).toMatchObject({ levels: { name: 'detected_level' } })
     told(s).find((n) => n.action?.id === 'undoText')!.action!.run()
     expect(s.onDraft).toHaveBeenLastCalledWith(asked)
+  })
+})
+
+describe('the run, the card and the two ways of writing', () => {
+  const click = (s: ReturnType<typeof screen>, id: string) => (s.find(id)[0].props as { onClick: () => void }).onClick()
+  const card = (s: ReturnType<typeof screen>) => s.part(AnswerCard) as unknown as { query: string; before?: string; notRun?: string; onFix: (q: string) => void } | undefined
+  const runs = () => {
+    const undo = vi.fn()
+    const runAnswer = vi.fn((_q: string, _range?: unknown, block?: unknown) => ({ block: (block ?? null) as never, undo }))
+    return { runAnswer, undo }
+  }
+
+  it('runs the query it put in once, with one request to the model, and Undo takes the run back', async () => {
+    const { runAnswer, undo } = runs()
+    const s = screen({ runAnswer } as never)
+    await s.press('x')
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(runAnswer.mock.calls).toEqual([['up', undefined, undefined]])
+    expect(card(s)).toMatchObject({ query: 'up', notRun: undefined })
+    click(s, 'explore-ai-undo')
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(card(s)).toBeUndefined()
+  })
+
+  it.each([
+    ['a namespace that is not listed', reply({ actions: [set('up{namespace="gone"}')], namespace_unchecked: ['gone'] }), 'held'],
+    ['a query that does not parse', reply({ actions: [set('sum(rate(up[5m])')] }), 'syntax'],
+  ])('asks for no run of %s', async (_, answer, why) => {
+    get.mockResolvedValue({ data: [{ name: 'web' }] })
+    post.mockResolvedValue(answer)
+    const { runAnswer } = runs()
+    const s = screen({ runAnswer } as never)
+    await s.press('x')
+    expect(runAnswer.mock.calls[0][2]).toBe(why)
+    expect(card(s)?.notRun).toBe(`dashboards.aiCard.why.${why}`)
+  })
+
+  it('drops an answer asked in a namespace that is not picked any more', async () => {
+    let done: (v: unknown) => void = () => undefined
+    post.mockReturnValue(new Promise((r) => { done = r }))
+    const { runAnswer } = runs()
+    const s = screen({ draft: 'q0', namespace: 'a', runAnswer } as never)
+    const running = s.press('x')
+    await vi.waitFor(() => expect(post).toHaveBeenCalled())
+    s.props.namespace = 'b'
+    s.draw()
+    done(reply())
+    await running
+    expect(s.onDraft).not.toHaveBeenCalled()
+    expect(runAnswer).not.toHaveBeenCalled()
+  })
+
+  it('writes and runs a fix of the card on the person’s press', async () => {
+    const { runAnswer } = runs()
+    const s = screen({ runAnswer } as never)
+    await s.press('x')
+    card(s)!.onFix('rate(up[5m])')
+    expect(s.props.draft).toBe('rate(up[5m])')
+    expect(runAnswer).toHaveBeenLastCalledWith('rate(up[5m])', undefined, undefined)
+    expect(post).toHaveBeenCalledTimes(1)
   })
 })

@@ -25,6 +25,11 @@ import { answerFit } from './answerLanguage'
 import { AnswerMarks, TokenLine } from '../ai/AnswerParts'
 import { useAnswerId } from '../ai/useAnswerId'
 import { estimateInputTokens } from '../ai/tokens'
+import { AnswerCard, type CardRead } from '../ai/answer/AnswerCard'
+import { keptWhy, moreFacts } from '../ai/answer/moreFacts'
+import type { MetricMeta } from '../ai/answer/tree'
+import { problemsOfRun } from './queryCheck'
+import type { AnswerRan, NotRun, Range } from './useAnswerRun'
 import { chipShown, QUESTION_NEEDS } from './metricChips'
 import { METRIC_NAMES_MAX, type CachedNames, type CompletionSource } from './source'
 
@@ -59,6 +64,24 @@ interface Props {
   // the Builder mode of the card hides the AI line and keeps its state
   hidden?: boolean
   ref?: Ref<ExploreAssistHandle>
+  // runs a query the AI put in, once, where that is safe to do unasked; with `block` only the range is set
+  runAnswer?: (query: string, range?: Range, block?: NotRun) => AnswerRan
+  // the run on screen
+  shown?: (CardRead & { expr: string; store: QueryStore; cluster: string; namespace: string }) | null
+  // the person's own press of Run
+  onRun?: () => void
+  // none where the run on screen cannot go to a dashboard
+  onAdd?: () => void
+}
+
+// the query the card speaks of, and the one the change started from
+interface Card {
+  query: string
+  before?: string
+  notRun?: NotRun
+  // the words that asked for it
+  said: string
+  meta: MetricMeta
 }
 
 export interface ExploreAssistHandle {
@@ -69,10 +92,11 @@ export interface ExploreAssistHandle {
 // the answer was a query of another language: nothing went into the box
 const OTHER_LANGUAGE = 'other_language'
 
-// The AI under Explore's query box. "Write the query" and "Fix with AI" make one request each, when pressed, and put the
-// query they get in the box: it is not run and nothing is saved; an example question of the empty result asks the same
-// way (`write`). Where the AI is off or not granted, nothing of it is drawn.
-export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, draft, onDraft, error, range, source, obs, onStore, empty = false, onRange, timeZone = '', namespace = '', clusters, drawn, hidden = false, ref }: Props) {
+// The AI under Explore's query box. "Write the query" and "Fix with AI" make one request each, when
+// pressed, put the query they get in the box and run it once where that is safe unasked (useAnswerRun.ts); nothing is
+// saved. An example question of the empty result asks the same way (`write`). Where the AI is off or not granted,
+// nothing of it is drawn.
+export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, draft, onDraft, error, range, source, obs, onStore, empty = false, onRange, timeZone = '', namespace = '', clusters, drawn, hidden = false, ref, runAnswer, shown, onRun, onAdd }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const inputId = useId()
@@ -107,9 +131,15 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   // `count`: the question a chosen query is counted for, when the answer itself put none in
   const [held, setHeld] = useState<(Held & { expr?: string; count?: string }) | null>(null)
   const again = useRef<{ store: QueryStore; cluster: string; text: string } | null>(null)
-  // where the page is now: an answer asked of another store or cluster is dropped
-  const at = useRef({ store, cluster, draft, range, onRange })
-  at.current = { store, cluster, draft, range, onRange }
+  // where the page is now: an answer asked of another store, cluster, store name or namespace is dropped
+  const storeName = source.scope?.source ?? ''
+  const at = useRef({ store, cluster, namespace, storeName, draft, range, onRange })
+  at.current = { store, cluster, namespace, storeName, draft, range, onRange }
+  const [card, setCard] = useState<Card | null>(null)
+  // puts the screen's run and range back as they were before the AI's run
+  const undoRun = useRef<(() => void) | null>(null)
+  // the queries each question was answered with
+  const tried = useRef(new Map<string, string[]>())
   // the query the AI last put in: another one of its own on top of it leaves what Undo goes back to
   const ai = useRef<string | null>(null)
   const putAi = (query: string) => {
@@ -118,7 +148,20 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     ai.current = query
     put(query)
   }
-  const left = () => at.current.store !== store || at.current.cluster !== cluster
+  const left = () => at.current.store !== store || at.current.cluster !== cluster || at.current.namespace !== namespace || at.current.storeName !== storeName
+  const startRun = (query: string, target?: Range, block?: NotRun): NotRun | undefined => {
+    if (!runAnswer) return block
+    const ran = runAnswer(query, target, block)
+    undoRun.current = ran.undo
+    return ran.block ?? undefined
+  }
+  // a query the code writes (a fix of the card, or one the person puts in after all): in the box and, where safe, run
+  const writeAndRun = (query: string) => {
+    putAi(query)
+    setSay('')
+    const notRun = startRun(query)
+    setCard((now) => ({ query, said: now?.said ?? '', meta: now?.meta ?? {}, notRun }))
+  }
 
   // `fresh`: asked in a store the box's query is not of, which is left out
   // `looked`: the names a word of the model's found, which the person asks to write the query with
@@ -138,6 +181,10 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setAnswer(null)
     setHeld(null)
     setRangeBefore(null)
+    setCard(null)
+    undoRun.current = null
+    const pressDraft = draft
+    const pressRange = range
     try {
       const expr = fresh ? '' : draft
       // the names, the namespace list and the log levels are read side by side; a fix is often pressed with an empty line:
@@ -166,9 +213,14 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       }
       const failed = metric?.failed || read?.failed
       const notes = failed ? [t('dashboards.ai.namesUnread', { reason: failed })] : []
-      const facts = factsOf({
+      const metricInfo = [...(source.cachedMetrics?.()?.info ?? []), ...(metric?.info ?? [])]
+      const facts = moreFacts(factsOf({
         timeZone, namespace, text: asked, cluster, clusters, stores: storeFacts(obs), lists, levels,
         result: !fresh && empty ? { ref: 'A', rows: 0 } : undefined, drawn: fresh || empty ? undefined : drawn,
+      }), {
+        names, info: metricInfo,
+        tried: tried.current.get(key)?.filter((q) => q !== expr),
+        why: !fresh && empty ? keptWhy(queryClient, cluster, draft.trim()) : undefined,
       })
       const body = { task, text: asked, store, kind, expr, error: fresh ? '' : error, empty: !fresh && empty, answers: given, range, names, labels, tries: triesOf(tries, key), lang: uiLang(), scope, facts }
       // the namespace names are checked by the server and are no input of the model
@@ -198,26 +250,43 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
               ...(n.action ? { action: { id: n.action.id, run: () => { putAi(n.action!.query); setTold((now) => now.filter((x) => x.id !== n.id)) } } } : {}),
             }))
           }
-          if (query) {
-            // as the box is now: the person may have typed while the answer was awaited
-            putAi(query)
-            setTries((n) => applied(n, key))
-            if (fits.includes('unsure')) notes.push(t('dashboards.ai.languageUnsure'))
-          }
-          // the range of the page as it is now: the person may have run another query while the answer was awaited
-          if (r.range && at.current.onRange) {
-            setRangeBefore(at.current.range)
-            at.current.onRange(r.range.from, r.range.to)
-            notes.push(t('dashboards.explore.ai.rangeSet', { from: r.range.from, to: r.range.to, interpolation: { escapeValue: false } }))
-          }
+          // a namespace the answer's query names that the cluster does not list
+          let unlisted = false
           const checked = query ?? r.fill?.expr
           if (checked && r.unchecked) {
             const { missing, unknown } = await checkUnchecked(queryClient, cluster, r.unchecked)
             if (left()) return
+            unlisted = missing.length > 0
             if (unknown.length > 0) notes.push(scope.namespaces ? t('dashboards.ai.namespaceUnchecked', { name: unknown.join(', ') }) : t('dashboards.ai.namespaceUnread'))
             if (missing.length > 0) notes.push(t('dashboards.ai.namespaceNotListed', { name: missing.join(', ') }))
             if (missing.length > 0 && shared) notes.push(t('dashboards.ai.namespaceShared'))
           } else if (checked && (!scope.namespaces || r.without?.includes('namespaces')) && readsNamespace(checked, obs.logs.names.namespace)) notes.push(t('dashboards.ai.namespaceUnread'))
+          const broken = query ? (await problemsOfRun(store, query)).length > 0 : false
+          if (left()) return
+          // the range the answer sets, unless the person chose another while it was awaited
+          const target = r.range && at.current.range.from === pressRange.from && at.current.range.to === pressRange.to ? r.range : undefined
+          const rangeNote = () => { if (target) notes.push(t('dashboards.explore.ai.rangeSet', { from: target.from, to: target.to, interpolation: { escapeValue: false } })) }
+          if (query) {
+            const meta = Object.fromEntries(metricInfo.map((m) => [m.name, { type: m.type, unit: m.unit }]))
+            const base = !fresh && expr.trim() ? expr : undefined
+            tried.current.set(key, [...(tried.current.get(key) ?? []).filter((q) => q !== query), query].slice(-3))
+            // what the person typed while the answer was awaited is theirs: the query waits for their press
+            if (at.current.draft !== pressDraft) setCard({ query, before: base, notRun: 'edited', said: asked, meta })
+            else {
+              putAi(query)
+              setTries((n) => applied(n, key))
+              const block = unlisted ? 'held' : broken ? 'syntax' : fits.includes('unsure') ? 'language' : undefined
+              const notRun = startRun(query, target, block)
+              if (runAnswer) rangeNote()
+              setCard({ query, before: base, notRun, said: asked, meta })
+              if (fits.includes('unsure')) notes.push(t('dashboards.ai.languageUnsure'))
+            }
+          }
+          if (target && at.current.onRange && !(query && runAnswer)) {
+            setRangeBefore(at.current.range)
+            at.current.onRange(target.from, target.to)
+            rangeNote()
+          }
           if (r.unfilled.length > 0 && !r.fill) notes.push(t('dashboards.ai.unfilled', { names: r.unfilled.join(', '), interpolation: { escapeValue: false } }))
           if (r.dropped > 0) notes.push(t('dashboards.ai.dropped', { count: r.dropped }))
           const kept = r.expr ? r.kept : undefined
@@ -282,6 +351,11 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
 
   // what was held back was of the store and cluster it was asked in
   useEffect(() => {
+    setCard(null)
+    undoRun.current = null
+  }, [store, cluster, namespace, storeName])
+
+  useEffect(() => {
     setHeld(null)
     setAsks([])
     // what Undo would go back to was of the other store
@@ -298,7 +372,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const searchIn = (signal: StoreSignal) => {
     const next = storeOfSignal(obs, signal)
     if (!next || next === store || !onStore) return
-    again.current = { store: next, cluster, text }
+    again.current = { store: next, cluster, text: text.trim() ? text : last.current.text }
     onStore(next)
   }
 
@@ -312,6 +386,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   useImperativeHandle(ref, () => ({ write }))
   if (!aiOn || !mayWrite) return null
 
+  // the query the card speaks of is still the box's, or waits to go in
+  const carded = card && (card.notRun === 'edited' || draft === card.query) ? card : null
   const submit = () => {
     if (!text.trim()) {
       setHint(t('dashboards.explore.ai.askEmpty'))
@@ -323,7 +399,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   }
   const limited = !mayTry(tries, keyOf(text))
   const fixShown = (!!error || empty) && !!draft.trim()
-  const status = hint || failure || say || held || asks.length > 0 || notices.length > 0 || answer || fixShown || before !== null || rangeBefore !== null
+  const read = carded && shown && shown.expr === carded.query.trim() && shown.store === store && shown.cluster === cluster && shown.namespace === namespace ? shown : null
+  const status = carded || hint || failure || say || held || asks.length > 0 || notices.length > 0 || answer || fixShown || before !== null || rangeBefore !== null
   return (
     <section className="col-span-2 mt-1 grid grid-cols-subgrid gap-x-2 gap-y-1" aria-label={t('dashboards.explore.ai.title')} hidden={hidden} data-testid="explore-ai">
       <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -354,6 +431,9 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                     }
                     if (rangeBefore) onRange?.(rangeBefore.from, rangeBefore.to)
                     setRangeBefore(null)
+                    undoRun.current?.()
+                    undoRun.current = null
+                    setCard(null)
                     // what was said of the answer's query goes with it
                     setSay('')
                     setNotices([])
@@ -370,6 +450,28 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {hint && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-hint">{hint}</p>}
           {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
           {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
+          {carded && (
+            <AnswerCard
+              store={store}
+              query={carded.query}
+              before={carded.before}
+              read={read}
+              notRun={!read && carded.notRun ? t(`dashboards.aiCard.why.${carded.notRun}`) : undefined}
+              meta={carded.meta}
+              onFix={writeAndRun}
+              labels={async (parts) => (store === 'prometheus'
+                ? (await source.suggest({ kind: 'labelName', metric: parts?.what[0], prefix: '', from: 0, to: 0 })).items.map((x) => x.label)
+                : (await source.attributeRead?.())?.names ?? [])}
+              onAiFix={limited || busy ? undefined : () => void ask('fix_query')}
+              actions={(
+                <>
+                  {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
+                  {!read && carded.notRun && carded.notRun !== 'edited' && onRun && <ActionButton size="xsmall" onClick={onRun} data-testid="explore-ai-run">{t('dashboards.explore.run')}</ActionButton>}
+                  {read && onAdd && <ActionButton size="xsmall" onClick={onAdd} data-testid="explore-ai-add">{t('dashboards.explore.addToDashboard')}</ActionButton>}
+                </>
+              )}
+            />
+          )}
           {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
           <AskChoices asks={asks} answers={answers} onChoose={choose} load={loadNames} busy={busy} onSubmit={() => { input.current?.focus(); void ask(last.current.task, last.current.text, last.current.fresh, answers) }} />
           {held && (
@@ -386,6 +488,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                   return setHeld({ ...held, namespaces: undefined, fill: [{ ref_id: 'A', names, expr: q }] })
                 }
                 putAi(q)
+                setCard({ query: q, said: last.current.text, meta: {} })
                 const { count } = held
                 if (count) setTries((n) => applied(n, count))
                 // what was said of another store stays
@@ -407,7 +510,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
 }
 
 // The example questions of the empty result: a press asks the AI to write that query, as "Write the query" does, in the
-// same screen; nothing is run.
+// same screen.
 // `names` are what the cache already holds of the metric names (null: none read yet); a question is left out only when they are the whole list and lack what it needs.
 export function ExploreQuestions({ store, onPick, names }: { store: QueryStore; onPick: (text: string) => void; names: CachedNames | null }) {
   const { t } = useTranslation()

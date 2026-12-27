@@ -4281,6 +4281,35 @@
         "aiFix": "Fix with AI"
       }
     },
+    "aiCard": {
+      "title": "About this query",
+      "running": "Running…",
+      "error": "The store said: {{reason}}",
+      "empty": "Nothing matched in this time range.",
+      "zeros": "{{count}} series over {{span}}. All values are 0.",
+      "series": "{{count}} series over {{span}}",
+      "lines": "{{count}} log lines over {{span}}",
+      "lines_one": "{{count}} log line over {{span}}",
+      "traces": "{{count}} traces over {{span}}",
+      "traces_one": "{{count}} trace over {{span}}",
+      "top": "largest latest value {{value}} ({{name}})",
+      "more": "{{count}} more series not drawn",
+      "notRun": "Not run: {{reason}}",
+      "noLabels": "No other label names were found.",
+      "why": {
+        "held": "it names a namespace that is not listed.",
+        "language": "it may not be in this store’s query language.",
+        "syntax": "it does not parse.",
+        "edited": "you changed the box while the AI was working, so it was not put in.",
+        "store": "this store cannot be read here.",
+        "jaeger": "Jaeger answers no metrics query.",
+        "hidden": "this tab was not visible.",
+        "heavy": "the last read was heavy.",
+        "limit": "the last read met a limit of the store.",
+        "wider": "the answer set a longer time range than the one you chose.",
+        "same": "it is the query already on screen."
+      }
+    },
     "aiParts": {
       "what": "Reads",
       "conditions": "Where",

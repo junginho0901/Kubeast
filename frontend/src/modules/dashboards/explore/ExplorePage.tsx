@@ -41,6 +41,8 @@ import LogBuilderPanel from './builders/LogBuilderPanel'
 import TempoBuilderPanel from './builders/TempoBuilderPanel'
 import { HELP, QUERY_GRID } from './controls'
 import { readReason } from './exploreAi'
+import { useAnswerRun } from './useAnswerRun'
+import { readUnit } from '../ai/answer/unitOf'
 import AddToDashboardDialog from './AddToDashboardDialog'
 import { useCompletionSource } from './useCompletionSource'
 import { pressRun } from './history'
@@ -304,8 +306,12 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   const { from: rangeFrom, to: rangeTo } = range
   const source = useCompletionSource(store, cluster, { from: rangeFrom, to: rangeTo }, namespace || undefined, storeSource || undefined)
 
+  // the unit of what the run's query gives, from the names it reads and what the store said of them (already read)
+  const [unitRead, setUnitRead] = useState<{ of: string; unit: string } | null>(null)
+  const unitKey = ran ? JSON.stringify([ran.store, ran.expr]) : ''
+  const unit = unitRead?.of === unitKey ? unitRead.unit : ''
   // the panel the answer is drawn in, and the same requests read here for the floating chat (one read: the same key)
-  const panel = useMemo(() => (ran ? panelOf({ store: ran.store, source: ran.source, expr: ran.expr, kind: ran.kind }, t('dashboards.explore.resultTitle'), ran.maxDataPoints) : null), [ran, t])
+  const panel = useMemo(() => (ran ? panelOf({ store: ran.store, source: ran.source, expr: ran.expr, kind: ran.kind, unit }, t('dashboards.explore.resultTitle'), ran.maxDataPoints) : null), [ran, unit, t])
   // the store kinds of the cluster the run was made on, not of the one selected since
   const ranLogStore = useLogStore(ran?.cluster)
   const ranTraceStore = useTraceStore(ran?.cluster)
@@ -320,6 +326,15 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   // and, when it fails, says how old that answer is; another query or range keeps nothing of the one before
   const view = ran ? viewOf(ran) : ''
   const read = usePanelResult(requests, !!ran && shown, view)
+  useEffect(() => {
+    if (!ran) return
+    let live = true
+    const meta = Object.fromEntries((source.cachedMetrics?.()?.info ?? []).map((m) => [m.name, { type: m.type, unit: m.unit }]))
+    void readUnit(ran.store, ran.expr, meta).then((u) => { if (live) setUnitRead({ of: unitKey, unit: u }) })
+    return () => { live = false }
+    // the names held are read as they are when the query runs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unitKey])
   // a run that takes more than a second can be cancelled; the answer before it stays drawn
   const slowRun = useAfter(read.loading || read.refreshing, 1000)
   // the size a metrics read is expected to have: from the run on screen (its step and series) or, before one, the points a run may ask
@@ -332,6 +347,30 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
     blocked: nothingHere ? 'nothing_here' : storeMissing ? 'store_missing' : undefined,
   }), [store, cluster, draft, ran, read, nothingHere, storeMissing])
   useAIContext(layer, [layer])
+
+  // the one run of a query the AI wrote, under the rules of a press of Run and the ones that keep it cheap (useAnswerRun.ts)
+  const setRange = (next: { from: string; to: string }) => setParam((p) => {
+    p.set('from', next.from)
+    p.set('to', next.to)
+  })
+  const answerRun = useAnswerRun<Ran>({
+    store, source: storeSource, cluster, namespace, range, zone: timezone, visible: shown,
+    refuses: (q) => (!cluster || storeMissing || sourceMissing || namespaceRefused || otherLogStore || storeWaited || storeUnreadableFor(q) ? 'store' : jaegerMetrics(q) ? 'jaeger' : null),
+    ran, read, requests, resultWidth,
+    run: (q, over) => run(q, over),
+    setRange,
+    restore: (before, at) => {
+      setRan(before)
+      setParam((p) => {
+        p.set('from', at.from)
+        p.set('to', at.to)
+        if (before) {
+          p.set('expr', before.expr)
+          p.set('kind', before.kind)
+        } else p.delete('expr')
+      })
+    },
+  })
 
   const mayWrite = useCallback((c: string) => has(WRITE, c) && !(namespacesOn(c)?.length), [has, namespacesOn])
   // a read of one namespace is not the panel a dashboard would hold (its reads name no namespace), so it is not added as it is
@@ -514,6 +553,14 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           obs={obs}
           onStore={signal ? undefined : chooseStore}
           hidden={shownMode === 'builder'}
+          runAnswer={answerRun}
+          shown={ran && requests.length > 0 ? {
+            expr: ran.expr, store: ran.store, cluster: ran.cluster, namespace: ran.namespace, fromMs: ran.fromMs, toMs: ran.toMs,
+            stepSeconds: requests.find((r) => r.kind === 'prometheus' || r.kind === 'logMetric' || r.kind === 'traceMetric')?.step,
+            result: read.result, loading: read.loading || read.refreshing, error: read.error ? readReason(read.error) : undefined,
+          } : null}
+          onRun={() => pressRun(source, store, draft, run)}
+          onAdd={canAdd ? () => setAdding(true) : undefined}
         />
         {shownMode === 'builder' && builder === 'log' && (
           <LogBuilderPanel store={store as 'loki' | 'victorialogs'} source={source} value={draft} onChange={setDraft} onRun={() => run()} attempted={attempted} estimate={{ cluster, namespace, storeName: storeSource, range: () => resolveRange(range, Date.now(), timezone) }} />
@@ -610,7 +657,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
       {helpOpen && <ShortcutHelp scopes={['explore', 'global']} onClose={() => setHelpOpen(false)} />}
       {adding && ran && (
         <AddToDashboardDialog
-          panel={panelOf({ store: ran.store, source: ran.source, expr: ran.expr, kind: ran.kind }, '')}
+          panel={panelOf({ store: ran.store, source: ran.source, expr: ran.expr, kind: ran.kind, unit }, '')}
           cluster={ran.cluster}
           range={{ from: ran.from, to: ran.to }}
           defaultTitle={ran.expr.length > 60 ? `${ran.expr.slice(0, 59)}…` : ran.expr}

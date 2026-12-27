@@ -4197,6 +4197,35 @@
         "aiFix": "AI로 고치기"
       }
     },
+    "aiCard": {
+      "title": "이 질의에 대해",
+      "running": "실행하는 중…",
+      "error": "저장소의 말: {{reason}}",
+      "empty": "이 시간에 맞는 것이 없습니다.",
+      "zeros": "{{span}} 동안 시리즈 {{count}}개. 값이 모두 0입니다.",
+      "series": "{{span}} 동안 시리즈 {{count}}개",
+      "lines": "{{span}} 동안 로그 {{count}}줄",
+      "lines_one": "{{span}} 동안 로그 {{count}}줄",
+      "traces": "{{span}} 동안 트레이스 {{count}}개",
+      "traces_one": "{{span}} 동안 트레이스 {{count}}개",
+      "top": "가장 큰 마지막 값 {{value}} ({{name}})",
+      "more": "그리지 않은 시리즈 {{count}}개",
+      "notRun": "실행하지 않았습니다: {{reason}}",
+      "noLabels": "다른 라벨 이름을 찾지 못했습니다.",
+      "why": {
+        "held": "목록에 없는 Namespace를 씁니다.",
+        "language": "이 저장소의 질의 언어가 아닐 수 있습니다.",
+        "syntax": "문법이 맞지 않습니다.",
+        "edited": "AI가 답하는 동안 칸을 고쳐서 넣지 않았습니다.",
+        "store": "여기서 읽을 수 없는 저장소입니다.",
+        "jaeger": "Jaeger는 수 질의에 답하지 않습니다.",
+        "hidden": "탭이 보이지 않았습니다.",
+        "heavy": "앞의 읽기가 무거웠습니다.",
+        "limit": "앞의 읽기가 저장소의 상한에 걸렸습니다.",
+        "wider": "답이 고른 시간보다 긴 시간 범위를 정했습니다.",
+        "same": "화면에 있는 질의와 같습니다."
+      }
+    },
     "aiParts": {
       "what": "무엇을",
       "conditions": "조건",
