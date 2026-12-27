@@ -10,7 +10,7 @@ import { failureText } from '@/utils/failureText'
 import { forbiddenResourceFromUrl, isBuiltinApi } from '@/utils/forbiddenResource'
 
 // A page tells its count beside this notice, and one that read an empty list before still says 0.
-const COUNTS_NOT_CURRENT = 'a count told beside this is from an earlier read, not what the cluster holds now'
+const countsNotCurrent = (list: string) => `a count of ${list} told beside this is from an earlier read, not what the cluster holds now`
 
 interface Props {
   colSpan: number
@@ -69,7 +69,7 @@ export function TableEmptyRow({ colSpan, resource = '', searching = false, child
     testId = 'table-load-error'
     const reason = failureText(error)
     const text = t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason })
-    told = { source: 'TableEmptyRow', summary: text, data: { notice: 'list_failed', list: kind, reason, counts: COUNTS_NOT_CURRENT } }
+    told = { source: 'TableEmptyRow', summary: text, data: { notice: 'list_failed', list: kind, reason, counts: countsNotCurrent(kind) } }
     body = (
       <>
         {text}
@@ -97,7 +97,7 @@ export function TableEmptyRow({ colSpan, resource = '', searching = false, child
       : status.code
       ? t('common.loadErrorEmpty', { resource: kind, code: status.code, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
       : t('common.loadErrorEmptyNetwork', { resource: kind, defaultValue: 'Could not load {{resource}} (no response from the server).' })
-    told = { source: 'TableEmptyRow', summary: text, data: { notice: 'list_failed', list: kind, code: status.code ?? null, ...(status.reason ? { reason: status.reason } : {}), counts: COUNTS_NOT_CURRENT } }
+    told = { source: 'TableEmptyRow', summary: text, data: { notice: 'list_failed', list: kind, code: status.code ?? null, ...(status.reason ? { reason: status.reason } : {}), counts: countsNotCurrent(kind) } }
     body = (
       <>
         {text}

@@ -278,6 +278,7 @@ describe('a failed list beside counts read before', () => {
     resetListStatus()
     render(row({ colSpan: 2, resource: 'admin-roles', error: { response: { status: 500, data: { detail: 'down' } }, message: 'x' } }))
     expect(onlyLayer().data).toMatchObject({ counts: expect.stringContaining('earlier read') })
+    expect(onlyLayer().data?.counts).toContain(String(onlyLayer().data?.list))
     recordListStatus({ url: '/cluster/deployments/all', state: 'error', code: 500, reason: 'etcd timed out' })
     render(row({ colSpan: 2, resource: 'deployments' }))
     expect(onlyLayer().data).toMatchObject({ counts: expect.stringContaining('earlier read') })
