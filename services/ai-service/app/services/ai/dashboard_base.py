@@ -67,7 +67,7 @@ def _variables(doc: Any) -> Dict[str, Any]:
 def _reads(value: Any) -> set:
     """The variable names written anywhere in a value's strings."""
     if isinstance(value, str):
-        return {m.group("a") or m.group("b") or m.group("c") for m in plans._REF.finditer(value)}
+        return set(plans._read_names(value))  # ${name.field} reads name too
     items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
     return set().union(*(_reads(v) for v in items)) if items else set()
 

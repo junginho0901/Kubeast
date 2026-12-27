@@ -71,6 +71,12 @@ MAX_CHECKED_QUERIES = 40
 # dashboard's card: a template whose metrics the cluster has and the dashboard's queries share is offered on the card.
 TEMPLATES_PATH = "/api/v1/dashboards/templates"
 METRIC_NAMES_PATH = "/api/v1/obs/prometheus/labels"
+# Metric names with the type the store keeps for each: read only for a counter drawn raw by its name.
+METRIC_INFO_PATH = "/api/v1/obs/prometheus/metrics"
+# At most this many of each extra read of one check: a metric's type, a metric's label names.
+MAX_TYPE_READS = 3
+MAX_LABEL_READS = 3
+MAX_LABELS_SAID = 15
 RULES_PATH = "/api/v1/prometheus/rules"  # read once, only for a threshold nothing else grounds
 # A series that answers nothing in the window of the filled 1m step and something in the 5m one comes every 5 minutes.
 SLOW_WINDOW_STEP = dashboard_fill.SLOW_MIN_STEP
@@ -931,6 +937,67 @@ async def _read_all(client, rows: Sequence[plans.Panel], cluster: str, range_s: 
     return shortened
 
 
+async def _ask(client, path: str, params: Dict[str, Any], deadline: float) -> Dict[str, Any]:
+    """A read's answer, empty when it was not made or did not answer in full."""
+    try:
+        response = await asyncio.wait_for(client.request("GET", path, params=params), max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return {}
+    data = _data(response) if 200 <= response.status_code < 300 else None
+    return data if isinstance(data, dict) and not data.get("warnings") else {}
+
+
+async def _gauges_by_type(client, rows: Sequence[plans.Panel], cluster: str, deadline: float) -> None:
+    """A query refused as a counter drawn raw, which is by the name's ending alone, is read after all when the store
+    says each such metric is a gauge. A store that keeps no type leaves the refusal."""
+    types: Dict[tuple, str] = {}
+    for query in (q for row in rows for q in row.queries):
+        if query.check != "error" or not query.message.endswith(plans.RAW_COUNTER):
+            continue
+        gauges: List[str] = []
+        while name := plans.raw_counter(query.sent, gauges):
+            key = (name, query.source)
+            if key not in types:
+                if len(types) >= MAX_TYPE_READS:
+                    break
+                data = await _ask(client, METRIC_INFO_PATH, {"pattern": name, "cluster": cluster, "limit": 200,
+                                                             **plans.source_params(query.source)}, deadline)
+                types[key] = next((str(m.get("type") or "") for m in data.get("metrics") or []
+                                   if isinstance(m, dict) and m.get("name") == name), "")
+            if types[key] != "gauge":
+                break
+            gauges.append(name)
+        if not name:
+            query.check, query.message = "pending", ""
+
+
+async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, range_s: int, deadline: float) -> None:
+    """A Prometheus query that answers nothing says which label its selector needs that no series of the metric has
+    (the store's own label names for it), or that the metric has no series: one read a metric."""
+    since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
+    held: Dict[tuple, Dict[str, Any]] = {}
+    for query in (q for row in rows for q in row.queries):
+        if query.check != "empty" or query.store != "prometheus":
+            continue
+        for metric, needed in sorted(_required_labels(query.sent).items()):
+            key = (metric, query.source)
+            if key not in held:
+                if len(held) >= MAX_LABEL_READS:
+                    continue
+                held[key] = await _ask(client, METRIC_NAMES_PATH, {"selector": metric, "since": since, "cluster": cluster,
+                                                                   **plans.source_params(query.source)}, deadline)
+            names = held[key].get("names")
+            if not isinstance(names, list):
+                continue
+            missing = sorted(needed - set(names))
+            if not names:
+                query.message += f"; {metric} has no series"
+            elif missing and not held[key].get("truncated"):
+                have = sorted(str(n) for n in names if n != "__name__")
+                query.message += (f"; {metric} has series but none with the label {', '.join(missing)}"
+                                  f" (its labels: {', '.join(have[:MAX_LABELS_SAID])})")
+
+
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:
     """Each pending query variable read once (Prometheus' labels route, as the screens read a label_values or label_names
     variable, over the dashboard's time up to a day): at most plans.MAX_VARIABLE_CHECKS of them, one read
@@ -1740,6 +1807,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
     ahead = _ahead(doc, rows, range_s, at)
+    await _gauges_by_type(client, rows, reads_on, deadline)
     try:
         schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
     except Exception as e:  # dashboards-service did not answer, or not within the check's time: the write would not either
@@ -1765,6 +1833,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             doc, checked = _completed(doc_before, again), _completed(checked_before, again)
             ops, notes = again, said_again
     _note_checks(rows, read, at_limit, checks, answered, reads_on, range_s)
+    await _label_reasons(client, rows, reads_on, range_s, deadline)
     for query in (q for row in rows if row.id in ahead for q in row.queries if q.instant and q.check == "ok" and not q.message):
         query.message = ENDS_LATER
     variable_reads = plans.variable_checks(checked, values, range_s, before=was)

@@ -332,11 +332,12 @@ def values_of(doc: Any) -> Dict[str, Optional[Value]]:
 
 
 _NAME = r"[A-Za-z_]\w*"
-_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})")
+# ASCII, as the screens' and the save's reference: in "$namespace에서" the name ends before the Korean letters
+_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})", re.A)
 # A matcher whose whole value is one variable (namespace="$namespace"); not LogQL's line filter |= "…", whose = is not a
 # matcher's.
 _MATCHER_REF = re.compile(
-    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"')
+    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"', re.A)
 
 
 def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optional[str]:
@@ -509,11 +510,11 @@ _LABEL_CLAUSES = frozenset(("by", "without", "on", "ignoring", "group_left", "gr
 RAW_COUNTER = "a counter drawn raw: use rate() or increase() of it"
 
 
-def raw_counter(expr: str) -> str:
+def raw_counter(expr: str, gauges: Sequence[str] = ()) -> str:
     """The first metric named `...total` that a PromQL query reads outside rate(), irate(), increase(), delta(),
     changes(), resets(), deriv(), the `..._over_time` functions and the ones that only count it (count, group, absent,
     timestamp), else "". A name inside braces, quotes, a comment or a by/on clause, a recording rule (its name holds a
-    colon) and a function are not one."""
+    colon), a function and a name of `gauges` (the store says it is none) are not one."""
     stack: List[bool] = []  # one per open parenthesis: whether it is a call that reads a counter right
     depth_skip = 0  # inside braces: names are labels
     i, n = 0, len(expr or "")
@@ -559,7 +560,7 @@ def raw_counter(expr: str) -> str:
                 carried = True  # carried by the "(" read next
             else:
                 carried = False
-                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total")
+                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total") and name not in gauges
                         and not any(stack) and not rest.startswith(("=", "!="))):
                     return name
         else:
@@ -1182,7 +1183,7 @@ def removed_variables_in_kept(rows: Sequence[Panel], before: Any, after: Any) ->
             if query.check != "kept":
                 continue
             expr = next((text for ref, shown, text in whole if ref == query.ref and shown == query.expr), query.expr)
-            named = ["$" + n for n in variables_named(expr) if n in removed]
+            named = ["$" + n for n in _read_names(expr) if n in removed]
             if named:
                 query.check = "error"
                 query.message = (f"{named[0]} is not a variable of this dashboard any more: this change removes it from spec.variables"
