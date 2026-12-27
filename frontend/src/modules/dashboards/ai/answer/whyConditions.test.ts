@@ -503,3 +503,36 @@ describe('a log verdict that says nothing of the reads', () => {
     expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m] offset 1w)', true, await parserFor('loki'), reads)).toEqual({ kind: 'unknown' })
   })
 })
+
+describe('where `offset` and `@` stand, however they are written', () => {
+  const only = (...empty: string[]) => {
+    const reads: string[] = []
+    return { ...metricStore(), reads, empty: async (query: string) => { reads.push(query); return empty.includes(query) } }
+  }
+  const x = 'x_total{app="shop-api"}'
+
+  it.each([
+    'offset +1w', 'offset + 1w', 'offset (1w)', 'offset (6d + 1d)', '@ + 1799395200', '# a week ago\n offset 1w', 'offset # a week\n 1w',
+    '@ 1799395200 # then\n offset 1h', 'offset-1h', 'offset -(1h)',
+  ])('reads the selector with %j, and names the step after it', async (written) => {
+    const moved = `${x} ${written}`
+    const store = only(`count(${moved} > 5)`)
+    expect(await metric(`${moved} > 5`, store)).toEqual({ kind: 'step', step: '> 5' })
+    expect(store.reads).toEqual([`count(${moved})`, `count(${moved} > 5)`])
+  })
+
+  it('takes nothing out of a metric name that holds the word', async () => {
+    const store = only('count(kafka:offset - 5 > 5)')
+    expect(await metric('kafka:offset - 5 > 5', store)).toEqual({ kind: 'step', step: '> 5' })
+    expect(store.reads).toEqual(['count(kafka:offset)', 'count(kafka:offset - 5)', 'count(kafka:offset - 5 > 5)'])
+  })
+
+  it('looks at the longest query a tree is read of in two seconds', async () => {
+    const q = Array(4000).fill('x').join('^')
+    expect(q).toHaveLength(7999)
+    const parser = await parserFor('prometheus')
+    const from = performance.now()
+    await whyMetric(q, parser, only())
+    expect(performance.now() - from).toBeLessThan(2000)
+  }, 90_000)
+})
