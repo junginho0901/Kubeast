@@ -754,6 +754,9 @@ export interface PrometheusStatus {
 export interface PrometheusQueryResponse {
   available: boolean
   results: PrometheusQueryResult[]
+  // the store's words about an answer that holds part of the data, and the series left out past the server's limit
+  warnings?: string[]
+  more?: number
 }
 
 // GET /cluster/namespaces/{ns}/services/{name}/backend-usage — the Service drawer's three sums, added up on the server

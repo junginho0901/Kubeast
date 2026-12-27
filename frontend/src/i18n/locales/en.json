@@ -2905,6 +2905,7 @@
     "cpu": "CPU",
     "memory": "Memory",
     "metricMissing": "No {{what}} data from Prometheus.",
+    "prometheusMore": "{{n}} more series are not shown.",
     "prometheusNotAnswering": "Prometheus did not answer: {{reason}}",
     "podsSource": "Pods on nodes and not finished, of the pods the nodes can take (allocatable). The cluster's Prometheus counts the first number (kube-state-metrics, each namespace/pod once). The Pods card above counts every pod from the Kubernetes API.",
     "topNodes": {

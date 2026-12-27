@@ -2856,6 +2856,7 @@
     "cpu": "CPU",
     "memory": "메모리",
     "metricMissing": "Prometheus에 {{what}} 데이터가 없습니다.",
+    "prometheusMore": "시계열 {{n}}개는 더 있지만 표시하지 않았습니다.",
     "prometheusNotAnswering": "Prometheus가 응답하지 않았습니다: {{reason}}",
     "podsSource": "Node에 올라가 끝나지 않은 Pod 수 / Node들이 받을 수 있는 Pod 수(allocatable)입니다. 앞의 수는 클러스터 Prometheus(kube-state-metrics)가 namespace/pod마다 한 번 셉니다. 위 Pods 카드는 Kubernetes API의 모든 Pod를 셉니다.",
     "topNodes": {
@@ -6198,6 +6199,9 @@
     "Live Prometheus data": "Prometheus 실시간 데이터",
     "Metrics from the cluster's Prometheus need a grant on the whole cluster.": "클러스터의 Prometheus 지표는 클러스터 전체 권한이 있어야 볼 수 있습니다.",
     "Prometheus did not answer: {{reason}}": "Prometheus가 응답하지 않았습니다: {{reason}}",
+    "Part of this could not be read from Prometheus: {{reason}}": "일부는 Prometheus에서 읽지 못했습니다: {{reason}}",
+    "Prometheus has no series for this object: its queries look for the usual labels (such as namespace and pod), which a collector may name otherwise.": "Prometheus에 이 대상의 시계열이 없습니다. 질의는 흔히 쓰는 레이블(namespace, pod 등)로 찾는데, 수집기가 레이블 이름을 다르게 붙였을 수 있습니다.",
+    "{{n}} more series are not shown.": "시계열 {{n}}개는 더 있지만 표시하지 않았습니다.",
     "Not shown: the {{n}} pods behind this Service would take {{queries}} Prometheus queries.": "표시하지 않습니다. 이 Service 뒤의 Pod {{n}}개를 읽으려면 Prometheus 질의가 {{queries}}개 필요합니다.",
     "Scaling history (24h)": "스케일링 이력(24시간)",
     "Response time": "응답 시간",

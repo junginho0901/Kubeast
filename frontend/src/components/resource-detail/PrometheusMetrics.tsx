@@ -1,4 +1,4 @@
-import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import { useClusterFeatures, type PrometheusReadState } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
@@ -83,18 +83,30 @@ export function PrometheusSection({
   title,
   children,
   failure = null,
+  read,
 }: {
   available: boolean
   title: string
   children: React.ReactNode
   // the query's error when the cluster's Prometheus is set but did not answer
   failure?: unknown
+  // what the queries behind the section leave to be said (usePrometheusQueries)
+  read?: PrometheusReadState
 }) {
   const features = useClusterFeatures()
   const dl = useDetailLabel()
   const namespaceLimited = !!features.data?.prometheus?.namespaceLimited
   const notAnswering = !namespaceLimited && !available && failure ? failureText(failure) : null
-  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(dl(title), dl('Prometheus did not answer: {{reason}}', { reason: notAnswering }), notAnswering) : null)
+  const partly = !namespaceLimited && available && read?.partialFailure ? failureText(read.partialFailure) : null
+  const notes = available && read ? [
+    partly ? dl('Part of this could not be read from Prometheus: {{reason}}', { reason: partly }) : '',
+    read.empty ? dl('Prometheus has no series for this object: its queries look for the usual labels (such as namespace and pod), which a collector may name otherwise.') : '',
+    ...read.warnings.slice(0, 2),
+    read.more > 0 ? dl('{{n}} more series are not shown.', { n: read.more }) : '',
+  ].filter(Boolean) : []
+  useMetricsNotReadForChat(notAnswering
+    ? prometheusNotRead(dl(title), dl('Prometheus did not answer: {{reason}}', { reason: notAnswering }), notAnswering)
+    : notes.length > 0 ? { summary: `${dl(title)}: ${notes.join(' ')}`, data: { section: dl(title), prometheus_notes: notes } } : null)
   if (namespaceLimited) {
     return (
       <div className="mt-4 border-t border-stroke-neutral-muted pt-4" data-testid="prometheus-namespace-limited">
@@ -118,6 +130,7 @@ export function PrometheusSection({
         <div role="img" aria-label={dl('Live Prometheus data')} title={dl('Live Prometheus data')} className="h-2 w-2 rounded-full bg-fg-positive animate-pulse motion-reduce:animate-none" />
         <h3 className="text-section-title text-fg-neutral"><Tx>{title}</Tx></h3>
       </div>
+      {notes.map((note) => <p key={note} className="mb-2 text-xs text-fg-neutral-muted" data-testid="prometheus-note">{note}</p>)}
       {children}
     </div>
   )

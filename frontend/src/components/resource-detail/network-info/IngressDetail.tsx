@@ -187,7 +187,7 @@ function IngressLatencyMetrics({ name, namespace }: { name: string; namespace?: 
   const unit = useMs ? 'ms' : 's'
 
   return (
-    <PrometheusSection available={metrics.available} failure={metrics.failure} title="Response time">
+    <PrometheusSection available={metrics.available} failure={metrics.failure} read={metrics.read} title="Response time">
       {!hasAny ? (
         <div className="text-xs text-fg-neutral-subtle">
           <Tx>Requires nginx-ingress-controller with metrics scraped.</Tx></div>
