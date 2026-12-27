@@ -731,7 +731,7 @@ func (c *connCheck) traceRows() []connectioncheck.Row {
 	now := time.Now()
 	res, err := h.traceStore.Tags(c.ctx, traces.Scope{Cluster: c.id}, "resource", "", now.Add(-connectionCheckWindow), now)
 	if err != nil {
-		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Missing, Unanswered: true, Detail: "the trace store did not answer: " + askedErr(err),
+		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Missing, Unanswered: !errors.Is(err, traces.ErrNotServed) && !errors.Is(err, traces.ErrServiceRefused), Detail: "the trace store did not answer: " + askedErr(err),
 			Fix: &connectioncheck.Fix{Kind: "values", Text: "see the Tempo step", Doc: connectioncheck.DocTempo}}}
 	}
 	install := h.traceStore.Config()
