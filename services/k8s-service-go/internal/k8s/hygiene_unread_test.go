@@ -89,7 +89,7 @@ func TestHygiene_KubeProxyIPVSByK3sNodeArgs(t *testing.T) {
 	}{
 		"ipvs":                {`["server","--kube-proxy-arg","proxy-mode=ipvs"]`, 1},
 		"with dashes":         {`["agent","--kube-proxy-arg","--proxy-mode=ipvs"]`, 1},
-		"split at both":        {`["server","--kube-proxy-arg","--proxy-mode","ipvs"]`, 1},
+		"split at both":       {`["server","--kube-proxy-arg","--proxy-mode","ipvs"]`, 1},
 		"the last one wins":   {`["server","--kube-proxy-arg","proxy-mode=ipvs","--kube-proxy-arg","proxy-mode=nftables"]`, 0},
 		"kube-proxy disabled": {`["server","--disable-kube-proxy","--kube-proxy-arg","proxy-mode=ipvs"]`, 0},
 		"another argument":    {`["server","--kubelet-arg","proxy-mode=ipvs"]`, 0},
