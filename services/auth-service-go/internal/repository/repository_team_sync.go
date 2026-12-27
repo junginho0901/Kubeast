@@ -238,6 +238,13 @@ type TeamMember struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	// the person's global role, as the users list names it
+	Role *TeamMemberRole `json:"role"`
+}
+
+// TeamMemberRole is the role of a team's member.
+type TeamMemberRole struct {
+	Name string `json:"name"`
 }
 
 // TeamMembersMax bounds the members listed of one team.
@@ -246,10 +253,10 @@ const TeamMembersMax = 500
 // ListTeamMembers lists up to TeamMembersMax people of a team: those whose team an admin set to its name, or those a
 // sign-in put in it.
 func (r *Repository) ListTeamMembers(ctx context.Context, o AdminOrganization) ([]TeamMember, error) {
-	q := `SELECT u.id, u.name, u.email FROM auth_users u WHERE u.team = $1 ORDER BY u.email LIMIT $2`
+	q := `SELECT u.id, u.name, u.email, r.name FROM auth_users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.team = $1 ORDER BY u.email LIMIT $2`
 	var arg any = o.Name
 	if o.Type == "oidc_team" {
-		q = `SELECT u.id, u.name, u.email FROM auth_user_teams t JOIN auth_users u ON u.id = t.user_id WHERE t.team_id = $1 ORDER BY u.email LIMIT $2`
+		q = `SELECT u.id, u.name, u.email, r.name FROM auth_user_teams t JOIN auth_users u ON u.id = t.user_id LEFT JOIN roles r ON r.id = u.role_id WHERE t.team_id = $1 ORDER BY u.email LIMIT $2`
 		arg = o.ID
 	}
 	rows, err := r.pool.Query(ctx, q, arg, TeamMembersMax)
@@ -260,8 +267,12 @@ func (r *Repository) ListTeamMembers(ctx context.Context, o AdminOrganization) (
 	out := []TeamMember{}
 	for rows.Next() {
 		var m TeamMember
-		if err := rows.Scan(&m.ID, &m.Name, &m.Email); err != nil {
+		var role *string
+		if err := rows.Scan(&m.ID, &m.Name, &m.Email, &role); err != nil {
 			return nil, err
+		}
+		if role != nil {
+			m.Role = &TeamMemberRole{Name: *role}
 		}
 		out = append(out, m)
 	}

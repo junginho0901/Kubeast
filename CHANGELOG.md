@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
 - Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
 - A traces panel names the saved span filters it does not apply (not "equals", several values, a duration bound).
 - Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.

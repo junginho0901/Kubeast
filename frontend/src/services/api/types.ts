@@ -2529,6 +2529,7 @@ export interface TeamMember {
   id: string
   name: string
   email: string
+  role?: { name: string } | null
 }
 
 // Audit log types — mirror services/pkg/audit/types.go Entry & Filter.
