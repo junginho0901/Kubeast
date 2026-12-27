@@ -644,7 +644,11 @@ func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connection
 		// the other registered stores are judged by their registration alone: no read goes out to them
 		if notes := c.h.svc.PrometheusStoreNotes(c.ctx); len(notes) > 0 {
 			row.State, row.Detail = connectioncheck.Warn, row.Detail+". "+strings.Join(notes, ". ")
-			row.Fix = &connectioncheck.Fix{Kind: "values", Text: serviceValueFix, Doc: connectioncheck.DocPrometheus}
+			fix := serviceValueFix
+			if notes[0] == k8s.PrometheusStoreMixedWarning {
+				fix = "set this cluster's cluster value"
+			}
+			row.Fix = &connectioncheck.Fix{Kind: "values", Text: fix, Doc: connectioncheck.DocPrometheus}
 		}
 		return []connectioncheck.Row{row}
 	}

@@ -404,7 +404,7 @@ func (s *Service) PrometheusQueryRangeCut(ctx context.Context, query string, sta
 	if err != nil {
 		return none, err
 	}
-	out := PrometheusRangeCut{Series: make([]PrometheusRangeSeries, len(ans.series)), More: ans.more, Samples: ans.samples, Warnings: src.warned(ans.warnings), Infos: ans.infos}
+	out := PrometheusRangeCut{Series: make([]PrometheusRangeSeries, len(ans.series)), More: ans.more, Samples: ans.samples, Warnings: s.warned(ctx, src, ans.warnings), Infos: ans.infos}
 	if out.Samples >= 0 && !ran {
 		out.Samples = 0
 	}
@@ -441,5 +441,5 @@ func (s *Service) PrometheusInstantCut(ctx context.Context, query string, at tim
 	if err != nil {
 		return PrometheusInstantCut{}, err
 	}
-	return PrometheusInstantCut{Series: ans.series, More: ans.more, Warnings: src.warned(ans.warnings), Infos: ans.infos}, nil
+	return PrometheusInstantCut{Series: ans.series, More: ans.more, Warnings: s.warned(ctx, src, ans.warnings), Infos: ans.infos}, nil
 }
