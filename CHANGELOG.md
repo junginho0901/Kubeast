@@ -43,9 +43,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- Dashboards AI: a name in your words that is a namespace is told to the model as one, and a query that gives it to another label and returns nothing is offered again with the namespace label.
 - Dashboards AI: the model is given the unit ids the picker lists.
 - Dashboards AI: thresholds said in percent over values between 0 and 1 are written as fractions.
 - Dashboards AI: a box's query is not carried into a new question.
+- Dashboards AI: "Fix with AI" on a query that returned nothing offers the values a label has when a filter's value is not among them.
 - Dashboards AI: a request leaves out the panel's empty fields and describes its actions in fewer words.
 - AI help for queries (`POST /api/v1/ai/screen-assist`): a request that carries `facts` is told the rules of its query languages (PromQL, LogQL, LogsQL, TraceQL), and the server takes metric kinds, metric descriptions, the words a query was written from, queries not kept and why a result was empty.
 - Metric names come with `types_differ` and `help_differs` when the two metadata entries read for a metric disagree (`limit_per_metric=2`; an entry that says no type or has no help is not compared), and an OpenMetrics counter's `_total` and a summary's `_count` and `_sum` now have a type.

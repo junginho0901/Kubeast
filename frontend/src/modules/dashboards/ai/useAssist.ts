@@ -1,4 +1,5 @@
 import { asFractions, type DrawnRange } from './thresholdScale'
+import { offerValues, type ValueOffer } from './valueOffer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -703,8 +704,22 @@ export function useAssist(i: AssistInput): AssistState {
         putAs[k.ref_id] = expr
         return true
       }))
-      if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0) {
-        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: answeredAs, movedWaiting })
+      const elsewhere = still(data.namespace_elsewhere, (q) => q.ref_id).filter((q) => {
+        const expr = done?.draft.form.queries.find((x) => x.refId === q.ref_id)?.expr
+        if (expr?.trim() !== q.was.trim()) return false
+        putAs[q.ref_id] = expr
+        return true
+      })
+      // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has
+      const values: ValueOffer[] = task === 'fix_query' && cur.empty
+        ? (await Promise.all(asked.filter((q) => ['prometheus', 'loki'].includes(storeOf(q)) && (!extra?.ref || q.refId === extra.ref)).slice(0, 2).map(async (q) => {
+          const expr = answeredAs.form.queries.find((x) => x.refId === q.refId)?.expr ?? ''
+          return offerValues(storeFor(q, cur.draft.time), q.refId, expr).catch(() => [])
+        }))).flat()
+        : []
+      if (latest.current.cluster !== cur.cluster) return
+      if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0 || elsewhere.length > 0 || values.length > 0) {
+        setNotPut({ namespaces: heldQueries, fill, kept: inBox, elsewhere, values, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: answeredAs, movedWaiting })
       }
     } catch (err) {
       setFailure(detailOf(err))
@@ -723,6 +738,8 @@ export function useAssist(i: AssistInput): AssistState {
     const rest = notPut?.namespaces?.filter((q) => q.ref_id !== ref) ?? []
     const fill = notPut?.fill?.filter((q) => q.ref_id !== ref) ?? []
     const kept = notPut?.kept?.filter((q) => q.ref_id !== ref) ?? []
+    const elsewhere = notPut?.elsewhere?.filter((q) => q.ref_id !== ref) ?? []
+    const values = notPut?.values?.filter((q) => q.ref_id !== ref) ?? []
     const came = actionsBeside((notPut?.namespaces?.find((q) => q.ref_id === ref) ?? notPut?.fill?.find((q) => q.ref_id === ref))?.with)
     // a field changed by hand since the press stays; the picked query's own box is what the pick replaces
     const own = [`query:${ref}`, `expr:${ref}`]
@@ -738,7 +755,7 @@ export function useAssist(i: AssistInput): AssistState {
       setCard((c) => (c && c.ref === ref ? { ...c, query: expr, before: undefined } : c))
     }
     // a query the draft refused stays offered
-    if (wrote || !done?.refused.length) setNotPut(rest.length > 0 || fill.length > 0 || kept.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, put: true } : null)
+    if (wrote || !done?.refused.length) setNotPut(rest.length + fill.length + kept.length + elsewhere.length + values.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, elsewhere, values, put: true } : null)
     if (wrote) {
       triesNow.current = heldTries.current
       setTries(heldTries.current)
@@ -802,12 +819,22 @@ export function useAssist(i: AssistInput): AssistState {
       const namespaces = held.namespaces?.filter((q) => !moved.has(q.ref_id)) ?? []
       const fill = held.fill?.filter((q) => !moved.has(q.ref_id)) ?? []
       const kept = held.kept?.filter((q) => !moved.has(q.ref_id)) ?? []
-      return namespaces.length > 0 || fill.length > 0 || kept.length > 0 ? { ...held, namespaces, fill, kept, store: undefined } : null
+      const elsewhere = held.elsewhere?.filter((q) => !moved.has(q.ref_id)) ?? []
+      const values = held.values?.filter((q) => !moved.has(q.ref_id)) ?? []
+      return namespaces.length + fill.length + kept.length + elsewhere.length + values.length > 0 ? { ...held, namespaces, fill, kept, elsewhere, values, store: undefined } : null
     })
   }, [askedOf])
-  // of a query the person has edited since, nothing is said to be kept
-  const keptNow = notPut?.kept?.filter((k) => i.draft.form.queries.find((q) => q.refId === k.ref_id)?.expr === notPut.putAs?.[k.ref_id])
-  const shownNotPut = !notPut ? null : keptNow?.length === notPut.kept?.length ? notPut : notPut.namespaces?.length || notPut.fill?.length || keptNow?.length || notPut.store ? { ...notPut, kept: keptNow } : null
+  // of a query the person has edited since, nothing is said to be kept; another label or value is offered only while it
+  // stands as it was, the other label only while it returns nothing
+  const queryNow = (ref: string) => i.draft.form.queries.find((q) => q.refId === ref)?.expr
+  const shownNotPut = ((): Held | null => {
+    if (!notPut) return null
+    const kept = notPut.kept?.filter((k) => queryNow(k.ref_id) === notPut.putAs?.[k.ref_id])
+    const elsewhere = i.empty ? notPut.elsewhere?.filter((e) => queryNow(e.ref_id) === notPut.putAs?.[e.ref_id]) : []
+    const values = notPut.values?.filter((v) => queryNow(v.ref_id) === v.was)
+    const left = [notPut.namespaces, notPut.fill, kept, elsewhere, values].some((list) => list?.length)
+    return left || notPut.store ? { ...notPut, kept, elsewhere, values } : null
+  })()
 
   const forget = useCallback(() => { before.current = null; after.current = null; heldNow.current = []; setHeld([]) }, [])
   const undo = useCallback(() => {

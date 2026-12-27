@@ -130,6 +130,7 @@ export interface ExploreAiResult {
   unchecked?: string[]
   // the name the query given keeps from the box
   kept?: AssistAnswer['namespace_kept']
+  elsewhere?: AssistAnswer['namespace_elsewhere']
   // the model's questions, the proposals the server dropped, and what is left to fill in
   asks: AssistAnswer['ask']
   dropped: number
@@ -162,7 +163,7 @@ export async function exploreAsk(post: Post, i: ExploreAiInput): Promise<Explore
   const queried = a.actions.some((x) => x.id === 'set_query') || dropped.some((d) => d.id === 'set_query')
   const set = a.invalid ? undefined : a.actions.find((x) => x.id === 'set_time_range')?.args
   const range = typeof set?.from === 'string' && typeof set.to === 'string' ? { from: set.from, to: set.to } : undefined
-  return { asks: a.ask ?? [], dropped: dropped.length, unfilled, fill, proposed, queried, range, lookFor: a.look_for, without: a.without, notices: serverNotices(a), expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
+  return { asks: a.ask ?? [], dropped: dropped.length, unfilled, fill, proposed, queried, range, lookFor: a.look_for, without: a.without, notices: serverNotices(a), expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept, elsewhere: a.namespace_elsewhere }
 }
 
 /** The locale group of a store's fixed questions, which open the floating chat with the text in its box and send nothing (a LogsQL store asks what a LogQL one does). */

@@ -115,6 +115,33 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], m
     return words + "\n"
 
 
+# the tasks told which of the person's words are namespaces: the query tasks, and the box's own task, which writes queries too
+NAMED_TASKS = (*TASKS, "adjust")
+
+
+def _namespace_label(store: str, log_label: str, labels: List[str]) -> str:
+    """The label a new filter of a namespace takes in a store's language (`labels`: the names the lead store holds)."""
+    if store == "tempo":
+        return "resource.k8s.namespace.name"
+    if store in ("loki", "victorialogs"):
+        return log_label or "namespace"
+    return next((name for name in METRIC_LABELS if name in labels), "namespace")
+
+
+def named_line(task: str, panel: Dict[str, Any], words: str, namespaces: Optional[List[str]], log_label: str, labels: List[str]) -> str:
+    """Which of the person's words name a namespace here, said before a query is written. Nothing when none does, or when
+    the list was not read; a name that is not in a cut list is not spoken of."""
+    named = named_in(words, namespaces or [])[:MAX_CHOICES] if task in NAMED_TASKS else []
+    if not named:
+        return ""
+    stores = list(dict.fromkeys(str(q.get("store") or "prometheus") for q in panel.get("queries") or []
+                                if not str(q.get("store")).startswith("__expr"))) or ["prometheus"]
+    held = {store: _namespace_label(store, log_label, labels if store == stores[0] else []) for store in stores}
+    by = next(iter(held.values())) if len(set(held.values())) == 1 else ", ".join(f"{label} ({store})" for store, label in held.items())
+    return (f"Namespaces in the person's words: <<<{', '.join(named)}>>>. Filter one meant as a namespace by {by}; "
+            "another label only if they call it an app, service or workload.\n")
+
+
 def _labels(store: str, log_label: str) -> List[str]:
     """The label names that hold a namespace in a store's language."""
     if store == "tempo":
@@ -258,6 +285,31 @@ def word_in(text: str, name: str) -> bool:
     return name.lower() in low and re.search(rf"(?<![a-z0-9_-])(?<![a-z0-9]\.){word}(?![a-z0-9_-]|\.[a-z0-9])", low) is not None
 
 
+def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: List[str]) -> List[Dict[str, str]]:
+    """The filters of a query that give a named namespace to another label, each with the query that gives it to the
+    namespace label instead. For the screen to offer when the query returned nothing: an app may have the same name."""
+    text = expr if store == "tempo" else blank_comments(expr)
+    strings = [m.span() for m in _STRING.finditer(text)]
+    bare = _STRING.sub(lambda s: "_" * len(s.group()), text)
+    skipped = [m.span() for m in _NO_MATCH_STAGE.finditer(bare)] if store == "loki" else []
+    op = r"(?::=|=~|=|:)" if store == "victorialogs" else r"(?:=~|=(?![~=]))"
+    matcher = re.compile(rf'(?<![\w.$\-/])(?P<label>\.?[A-Za-z_][\w.\-/]*)\s*{op}\s*"(?P<value>[^"\\]*)"')
+    theirs = {value for *_, value in namespace_values(store, expr, log_label)}
+    out: List[Dict[str, str]] = []
+    for m in matcher.finditer(text):
+        label, name = m["label"], m["value"]
+        if name not in named or label.startswith("__") or "namespace" in label or label in _labels(store, log_label):
+            continue
+        if any(a < m.start() < b for a, b in strings) or any(a < m.start() < b for a, b in skipped):
+            continue
+        # the query reads another namespace already: the two filters could not both hold
+        if (store == "victorialogs" and _negated(bare[:m.start()])) or theirs - {name}:
+            continue
+        to = _namespace_label(store, log_label, labels)
+        out.append({"name": name, "label": label, "was": expr, "expr": expr[:m.start("label")] + to + expr[m.end("label"):]})
+    return out[:1]
+
+
 def _used(expr: str, name: str, found: List[Span]) -> bool:
     """Whether a query holds the name somewhere other than in the namespaces it reads (`found`): as a whole word, or as the
     start of longer ones ("web-.*")."""
@@ -284,7 +336,8 @@ def _choices(expr: str, found: List[Span], names: List[str], offered: List[str])
 
 
 def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, panel: Dict[str, Any], other_stores: Optional[List[str]],
-          namespaces: Optional[List[str]], truncated: bool, log_label: str, words: str = "") -> Tuple[Dict[str, Any], List[str]]:
+          namespaces: Optional[List[str]], truncated: bool, log_label: str, words: str = "",
+          labels: Optional[List[str]] = None) -> Tuple[Dict[str, Any], List[str]]:
     """(the answer as the screen gets it, why each query held back was). `namespaces` None: the list was not read, and
     nothing is said of a name. `words`: what the person wrote or chose.
 
@@ -308,6 +361,7 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
     told: List[Dict[str, Any]] = []
     unchecked: List[str] = []
     kept: List[Dict[str, Any]] = []
+    other: List[Dict[str, str]] = []
     for action in answer["actions"]:
         if action["id"] != "set_query":
             kept.append(action)
@@ -330,6 +384,8 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
                 held.append({"ref_id": ref, "names": missing, "expr": expr, "choices": _choices(expr, found, missing, similar(missing[0], others))})
                 continue
         kept.append(action)
+        lead = next((str(q.get("store") or "prometheus") for q in panel.get("queries") or []), "prometheus")
+        other += [{"ref_id": ref, **one} for one in elsewhere(store, expr, named, log_label, (labels or []) if store == lead else [])]
         # the query reads only names the box had, and the words name another: not one taken out, nor one used elsewhere
         others = []
         if task != "fix_query" and (len(queries) == 1 or expr.strip() != box.strip()) and values and set(values) <= before and not set(values) & set(named):
@@ -342,6 +398,8 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
         else:
             unchecked += [v for v in missing if v not in unchecked]
     answer = {**answer, "actions": kept}
+    if other:
+        answer["namespace_elsewhere"] = other
     if held:
         answer["namespace_held"] = held
     if told:

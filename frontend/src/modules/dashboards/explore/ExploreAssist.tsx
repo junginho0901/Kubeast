@@ -6,6 +6,7 @@ import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
 import { UNREADABLE_ANSWER } from '../ai/useAssist'
 import { NotPut, type Held } from '../ai/NotPut'
+import { offerValues } from '../ai/valueOffer'
 import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, type StoreSignal } from '../ai/queryScope'
 import { AskChoices, type LoadNames } from '../ai/AskChoices'
 import { Notices, type ShownNotice } from '../ai/Notices'
@@ -368,7 +369,13 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           if (r.dropped > 0) notes.push(t('dashboards.ai.dropped', { count: r.dropped }))
           const kept = r.expr ? r.kept : undefined
           const fill = r.fill && [{ ref_id: 'A', ...r.fill }]
-          if (r.namespaces || kept || r.store || fill) setHeld({ namespaces: r.namespaces, fill, kept, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
+          const elsewhere = r.expr && query === r.expr ? r.elsewhere : undefined
+          // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has
+          const values = task === 'fix_query' && empty && (store === 'prometheus' || store === 'loki')
+            ? await offerValues(source, 'A', query || pressDraft).catch(() => [])
+            : []
+          if (left()) return
+          if (r.namespaces || kept || r.store || fill || elsewhere || values.length > 0) setHeld({ namespaces: r.namespaces, fill, kept, elsewhere, values, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
           // the sentence of an answer that was held back or not put in speaks of a query that is not there
           if (!r.namespaces && (query || (!r.queried && (r.range || (!r.store && !r.proposed))))) setSay(r.say)
           setAsks(r.asks)
@@ -583,7 +590,13 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {held && (
             <NotPut
               // the kept line and its swap speak of the query as put in: none once the box was edited
-              held={held.kept && draft !== held.expr ? { ...held, kept: undefined } : held}
+              held={{
+                ...held,
+                kept: draft === held.expr ? held.kept : undefined,
+                // the other label is offered only while the query returns nothing
+                elsewhere: empty && draft === held.expr ? held.elsewhere : undefined,
+                values: held.values?.filter((v) => v.was === draft),
+              }}
               disabled={busy}
               // a swap of a kept name is one more change of the answer: Undo still goes back to what was typed
               onQuery={(_, q) => {

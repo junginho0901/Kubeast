@@ -405,6 +405,9 @@ export interface HeldQuery { ref_id: string; names: string[]; expr: string; choi
 // `unseen` says the kept name is not in the cluster's list
 export interface KeptQuery { ref_id: string; names: string[]; named: string[]; unseen: boolean; choices: { name: string; expr: string }[] }
 
+// a named namespace the query gives to another label: `was` as the answer wrote it, `expr` with the namespace label
+export interface ElsewhereQuery { ref_id: string; name: string; label: string; was: string; expr: string }
+
 export interface AssistAnswer {
   say: string
   actions: ScreenAction[]
@@ -416,6 +419,8 @@ export interface AssistAnswer {
   namespace_held?: HeldQuery[]
   // the queries put in with a name kept from the box, to tell the person of
   namespace_kept?: KeptQuery[]
+  // offered when the query returned nothing
+  namespace_elsewhere?: ElsewhereQuery[]
   // the names the query holds that a cut list could not check
   namespace_unchecked?: string[]
   // what the person looks for is in this other kind of store

@@ -1102,6 +1102,8 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
     asks += scope.rules(task, panel, body.get("other_stores"), made_from=facts.get("made_from"))
+    asks += scope.named_line(task, panel, " ".join([str(body.get("text") or ""), *(body.get("answers") or {}).values()]),
+                             body.get("namespaces"), str(body.get("namespace_label") or ""), body.get("labels") or [])
     if panel and task != "adjust_view" and (left_out := body.get("left_out_queries")):
         asks += f"Queries of this panel that are not shown, each with a name over {facts_mod.REF_MAX} characters: {left_out}. Do not answer for them.\n"
     # the box's own task has no other word of whether the query there is being changed

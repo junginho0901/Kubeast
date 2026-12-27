@@ -1197,3 +1197,24 @@ describe('the answer card and the two ways of writing', () => {
     expect(post).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('what the screen adds to a query answer', () => {
+  const queryAs = (expr: string) => ({ id: 'set_query' as const, args: { ref_id: 'A', expr } })
+  const offer = { ref_id: 'A', name: 'reef', label: 'app', was: 'up{app="reef"}', expr: 'up{namespace="reef"}' }
+
+  it('offers the namespace label only while the query returned nothing and stands as written', async () => {
+    post.mockResolvedValue(answer({ actions: [queryAs(offer.was)], namespace_elsewhere: [offer] }))
+    await hook().run('write_query', 'errors of reef')
+    expect(hook({ empty: true }).notPut?.elsewhere).toEqual([offer])
+    expect(hook().notPut).toBeNull()
+    typed({ queries: [{ ...current.form.queries[0], expr: 'up' }] })
+    expect(hook({ empty: true }).notPut).toBeNull()
+  })
+
+  it('writes percent thresholds as fractions over values between 0 and 1, and says so', async () => {
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_thresholds', args: { steps: [{ color: 'state-ok' }, { value: 80, color: 'state-crit' }] } }] }))
+    await hook({ drawnValues: { min: 0, max: 0.9 } }).run('adjust', 'red above 80%')
+    expect(current.form.steps.map((s) => s.value).join()).toContain('0.8')
+    expect(hook().notices.map((n) => n.key)).toContain('thresholdsScaled')
+  })
+})
