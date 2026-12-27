@@ -3,7 +3,8 @@
 // the dedicated WebSocket multiplexer in /api/v1/ws).
 
 import { client, OF_WINDOW } from './client'
-import type { LogFileContent, LogFileList, LogQLParams, LogSearchParams, LogSearchResult, LogSearchStatus, NodeBoxPod, PodInfo, PodNodeSummary, PodPage, PodPageParams, PodRbacResponse } from './types'
+import { POD_MAP_PATH } from './podMapPath'
+import type { LogFileContent, LogFileList, LogQLParams, LogSearchParams, LogSearchResult, LogSearchStatus, NodeBoxPod, PodInfo, PodMap, PodNodeSummary, PodPage, PodPageParams, PodRbacResponse } from './types'
 
 export const podsApi = {
   // `ofWindow`: a drawer's own read of the pods that use its object — its refusal and failure are the drawer's to say
@@ -25,6 +26,12 @@ export const podsApi = {
   /** The Cluster View node map: each node's pods by colour (k8s-service pods_nodes.go). */
   getPodNodeSummary: async (params: { namespace?: string; q?: string; revision?: string }): Promise<PodNodeSummary> => {
     const { data } = await client.get('/cluster/pods/nodes', { params })
+    return data
+  },
+
+  /** The Infra Map's pods: every one the caller may see, or their count alone when over the limit (k8s-service pods_map.go). */
+  getPodMap: async (params: { namespace?: string; revision?: string }): Promise<PodMap> => {
+    const { data } = await client.get(POD_MAP_PATH, { params })
     return data
   },
 

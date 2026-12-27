@@ -106,6 +106,7 @@ const STATIC_MAP: Record<string, StaticEntry> = {
   '/cost':                                { pageType: 'cost',                                            titleKey: 'nav.cost',                    pageTitle: '비용' },
   '/security/policyreports':              { pageType: 'policy-reports',                                  titleKey: 'nav.policyReports',           pageTitle: '정책 보고서' },
   '/cluster-view':                        { pageType: 'cluster-view',                                    titleKey: 'nav.clusterView',             pageTitle: '클러스터 뷰' },
+  '/infra-map':                           { pageType: 'infra-map',                                       titleKey: 'nav.infraMap',          pageTitle: 'Infra Map' },
   '/ai-chat':                             { pageType: 'ai-chat',                                         titleKey: 'nav.aiChat',                  pageTitle: 'AI 챗' },
   '/account':                             { pageType: 'account',                                         titleKey: 'layout.account',              pageTitle: '설정' },
   '/cluster/hygiene':                     { pageType: 'cluster-hygiene',                                titleKey: 'nav.clusterHygiene',          pageTitle: 'Cluster Hygiene' },

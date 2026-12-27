@@ -158,7 +158,15 @@ func (h *Handler) GetPodNodeSummary(w http.ResponseWriter, r *http.Request) {
 	h.writePodAnswer(w, r, raw, err)
 }
 
-// writePodAnswer writes a pods/page or pods/nodes answer as response.JSON writes it, the bytes several callers may share.
+// GetPodMap handles GET /api/v1/pods/map: every pod the caller may see as
+// the Infra Map draws it, or their count alone when there are too many
+// (namespace, revision).
+func (h *Handler) GetPodMap(w http.ResponseWriter, r *http.Request) {
+	raw, err := h.svc.GetPodMapJSON(r.Context(), queryParam(r, "namespace", ""), queryParam(r, "revision", ""))
+	h.writePodAnswer(w, r, raw, err)
+}
+
+// writePodAnswer writes a shared pods answer as response.JSON writes it, the bytes several callers may share.
 func (h *Handler) writePodAnswer(w http.ResponseWriter, r *http.Request, raw []byte, err error) {
 	switch {
 	case errors.Is(err, flight.ErrPanicked):

@@ -1,0 +1,88 @@
+{
+ "labels": [
+  {
+   "app": "cart"
+  },
+  {
+   "app": "report"
+  },
+  {
+   "app": "front"
+  }
+ ],
+ "limit": 3000,
+ "namespaces": [
+  "shop",
+  "web"
+ ],
+ "nodes": [
+  "n1",
+  "n2",
+  ""
+ ],
+ "over": false,
+ "owners": [
+  {
+   "kind": "ReplicaSet",
+   "name": "cart-7c9f"
+  }
+ ],
+ "pods": [
+  [
+   "cart-1",
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   3,
+   0
+  ],
+  [
+   "cart-2",
+   0,
+   1,
+   -1,
+   0,
+   2,
+   1,
+   0,
+   1
+  ],
+  [
+   "report-1",
+   0,
+   0,
+   -1,
+   1,
+   0,
+   2,
+   0,
+   1
+  ],
+  [
+   "front-1",
+   1,
+   2,
+   -1,
+   2,
+   1,
+   3,
+   0,
+   0
+  ]
+ ],
+ "read_namespaces": [
+  "shop",
+  "web"
+ ],
+ "reasons": [
+  "Running",
+  "Evicted",
+  "Succeeded",
+  "Pending"
+ ],
+ "source": "index",
+ "total": 4
+}

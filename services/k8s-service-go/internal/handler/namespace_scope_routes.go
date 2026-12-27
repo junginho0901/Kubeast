@@ -108,6 +108,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/pods/page":    scopeQueryBoth,
 	"GET /api/v1/pods/nodes":   scopeQuery,
 	"GET /api/v1/pods/on-node": scopeQuery,
+	"GET /api/v1/pods/map":     scopeQuery,
 
 	// Stores that answer for the whole cluster refuse a grant limited to namespaces themselves
 	"GET /api/v1/gpu/dashboard":                         scopeNarrowed,
