@@ -55,6 +55,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Connection check: a Prometheus or trace store that is there and does not answer is labelled "No answer", not "Missing" (the row carries `unanswered`).
 - An error shown for a response that is not a Kubernetes Status shows `<address>` where it named one.
 - Namespace and workload windows and the Kubernetes workloads, pod health, cluster overview and network templates read pods, restarts and requests under their own names where kube-state-metrics is scraped without `honor_labels`; the workloads template offers the containers' namespaces; the Kubernetes network template leaves out series of no namespace; a workload's per-Pod CPU bars are drawn against its busiest Pod. A dashboard saved from a template keeps its queries.
+- The cluster overview and pod health templates count a Pod, a Node and a short Deployment once where both kinds of kube-state-metrics scrape meet.
+- "Dashboards using this metric" says your teams could not be read instead of that nothing was found.
+- API: a Service's or Deployment's topology is an error, not a graph without them, when the Deployments or Pods could not be listed.
+- A PersistentVolume's window and the NetworkPolicy check say their own reasons in the screen's language.
 - A DRA list asked while the cluster's API discovery fails answers an error instead of an empty list, and discovery is asked again after 5 seconds.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.

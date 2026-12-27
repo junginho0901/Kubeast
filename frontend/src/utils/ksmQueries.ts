@@ -2,15 +2,6 @@
 
 import { promString } from './promString'
 
-/**
- * One series per object: two kube-state-metrics (or one scraped twice) give two. exported_* stay apart, where a scrape
- * without honor_labels keeps the object's own labels.
- */
-export function oncePerObject(selector: string, ...labels: string[]): string {
-  const by = [...labels, ...labels.map((l) => `exported_${l}`)]
-  return `max by (${by.join(', ')}) (${selector})`
-}
-
 // Without honor_labels the pod's name and namespace are in exported_pod and exported_namespace (pod is kube-state-metrics')
 function ownNames(q: string): string {
   return `label_replace(label_replace(${q}, "namespace", "$1", "exported_namespace", "(.+)"), "pod", "$1", "exported_pod", "(.+)")`

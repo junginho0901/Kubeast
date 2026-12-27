@@ -4,15 +4,9 @@ import hpaSource from '@/components/resource-detail/HPAInfo.tsx?raw'
 import ingressSource from '@/components/resource-detail/network-info/IngressDetail.tsx?raw'
 import workloadSource from '@/components/resource-detail/workload-info/useWorkloadData.ts?raw'
 import dashboardSource from '@/pages/dashboard/DashboardBody.tsx?raw'
-import { hpaReplicasQuery, ingressLatencyQuery, ksmOfNamespace, oncePerObject, POD_COUNT_QUERY } from '@/utils/ksmQueries'
+import { hpaReplicasQuery, ingressLatencyQuery, ksmOfNamespace, POD_COUNT_QUERY } from '@/utils/ksmQueries'
 
 describe('kube-state-metrics queries', () => {
-  it('take each object once, whatever scrapes it twice, keeping the exported_* series apart', () => {
-    expect(oncePerObject('kube_x{namespace="a"}', 'namespace', 'pod')).toBe(
-      'max by (namespace, pod, exported_namespace, exported_pod) (kube_x{namespace="a"})',
-    )
-  })
-
   it('count the pods of an install that scrapes without honor_labels by their exported names', () => {
     for (const metric of ['kube_pod_status_phase', 'kube_pod_info']) {
       expect(POD_COUNT_QUERY).toContain(`label_replace(label_replace(${metric}{`)

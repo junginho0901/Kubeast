@@ -2441,6 +2441,8 @@
     "hostNetwork": "This pod uses the host network: whether policies apply to it depends on the network plugin.",
     "unevaluated": "Not part of this view: {{list}}. These can also allow or block connections.",
     "unevaluatedCheck": "Not part of this check: {{list}}. These can also allow or block the connection.",
+    "otherKinds": "other policy kinds",
+    "discoveryFailed": "discovery failed",
     "countUnknown": "count unknown",
     "direction": "Direction",
     "directionOut": "From {{name}} to the other end",

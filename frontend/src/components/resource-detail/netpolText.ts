@@ -28,7 +28,10 @@ export function portsText(ports: NetpolPortSummary[], tr: Tr): string {
 }
 
 export function unevaluatedText(list: NetpolUnevaluated[], tr: Tr): string {
-  return list.map((u) => `${u.kind} (${u.group}, ${u.count < 0 ? tr('netpolCheck.countUnknown', 'count unknown') : u.count})`).join(', ')
+  // the check's own words for what API discovery did not answer
+  const kind = (u: NetpolUnevaluated) => (u.kind === 'other policy kinds' ? tr('netpolCheck.otherKinds', u.kind) : u.kind)
+  const group = (u: NetpolUnevaluated) => (u.group === 'discovery failed' ? tr('netpolCheck.discoveryFailed', u.group) : u.group)
+  return list.map((u) => `${kind(u)} (${group(u)}, ${u.count < 0 ? tr('netpolCheck.countUnknown', 'count unknown') : u.count})`).join(', ')
 }
 
 export function resultLabel(result: string, tr: Tr): string {
