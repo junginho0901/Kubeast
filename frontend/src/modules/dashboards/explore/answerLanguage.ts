@@ -6,7 +6,7 @@ import type { LRParser } from '@lezer/lr'
 
 import { CHECK_LANG, checkQuery, loadParser, pairProblems, type CheckLang } from './queryCheck'
 import type { QueryStore } from './completion'
-import { isLogsQLStats } from '../logsql'
+import { blankComments, isLogsQLStats } from '../logsql'
 
 export type AnswerFit = 'ok' | 'unsure' | 'other'
 
@@ -50,9 +50,7 @@ async function logsqlFit(text: string, bare: string): Promise<AnswerFit> {
   if ((TRACEQL_MARK.test(bare) || TRACEQL_ONLY.test(bare)) && !LOGSQL_MARK.test(bare) && parses(text, traceql, 'traceql')) return 'other'
   if (!marked && (METRIC_SELECTOR.test(bare) || (call && PROMQL_CALL_CLOSE.test(bare))) && parses(text, promql, 'promql')) return 'other'
   if ((!marked && call && parses(text, promql, 'promql')) || LOGQL_LABEL_STAGE.test(bare)) return 'unsure'
-  // a comment's words are of no language
-  const code = bare.replace(/#.*/g, '')
-  if (!LOGSQL_MARK.test(bare) && ((TRACEQL_WRITES.test(code) && parses(text, traceql, 'traceql')) || (LOGQL_WRITES.test(code) && parses(text, logql, 'logql')) || (PROMQL_WRITES.test(code) && parses(text, promql, 'promql')))) return 'unsure'
+  if (!LOGSQL_MARK.test(bare) && ((TRACEQL_WRITES.test(bare) && parses(text, traceql, 'traceql')) || (LOGQL_WRITES.test(bare) && parses(text, logql, 'logql')) || (PROMQL_WRITES.test(bare) && parses(text, promql, 'promql')))) return 'unsure'
   return pairProblems(text, CHECK_LANG.victorialogs).length === 0 ? 'ok' : 'unsure'
 }
 
@@ -60,7 +58,7 @@ export async function answerFit(store: QueryStore, expr: string): Promise<Answer
   const lang = CHECK_LANG[store]
   const text = expr.trim()
   const bare = text.replace(STRINGS, '""')
-  if (store === 'victorialogs') return logsqlFit(text, bare)
+  if (store === 'victorialogs') return logsqlFit(text, blankComments(text).replace(STRINGS, '""'))
   // a trace store also takes a trace's id alone
   if (store === 'tempo' && TRACE_ID.test(text)) return 'ok'
   const own = await loadParser(lang)

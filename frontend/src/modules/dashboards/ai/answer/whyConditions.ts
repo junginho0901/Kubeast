@@ -7,6 +7,8 @@ import type { LRParser } from '@lezer/lr'
 import type { AdhocFilter } from '../../adhoc'
 import { judged as readable, keeps, whyFilters, WHY_VALUES_SHOWN, type LabelRead } from '../../whyFilters'
 
+import { blankComments } from '../../logsql'
+
 import { readLogsQL } from './logsql'
 import { all, kid, readTree, seconds, unquote, type Node } from './tree'
 
@@ -111,13 +113,10 @@ function stringValue(written: string): string | null {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)) } catch { return null }
 }
 
-/** The text without its `#` comments; a `#` inside a string is not one. */
-const uncommented = (text: string) => text.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|#[^\n]*/g, (_, string?: string) => string ?? '')
-
 /** The label matchers among the nodes, their strings' escapes read; one whose string cannot be read is left out. */
 function matchersOf(query: string, nodes: Node[]): Matcher[] {
   return nodes.flatMap((n) => {
-    const m = MATCHER.exec(uncommented(query.slice(n.from, n.to)))
+    const m = MATCHER.exec(blankComments(query.slice(n.from, n.to)))
     if (!m) return []
     const value = stringValue(m[3])
     if (value === null) return []
@@ -162,7 +161,7 @@ function reachesOf(query: string, n: Node, over: Reach | null = { window: 0 }, o
   let reach = over
   if (MOVED.test(n.name)) reach = null
   else if (reach && (n.name === 'MatrixSelector' || n.name === 'SubqueryExpr')) {
-    const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(uncommented(query.slice(n.kids[0].to, n.to)))?.[1] ?? '')
+    const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(blankComments(query.slice(n.kids[0].to, n.to)))?.[1] ?? '')
     reach = s === null ? null : { window: reach.window + s }
   }
   if (n.name === 'VectorSelector') out.set(n.from, reach)
@@ -387,12 +386,14 @@ function logsql(query: string): LogQuery | null {
   const q = readLogsQL(query)
   if (!q || q.lateFilter || q.filters.some((f) => /\sor\s/i.test(f))) return null
   const fields = q.filters.filter((f) => FIELD.test(f))
-  const at = (piece: string) => query.indexOf(piece)
+  // the pieces were read from the query with its comments blanked: a comment's same words are not their place
+  const code = blankComments(query)
+  const at = (piece: string) => code.indexOf(piece)
   const conditions: Condition[] = []
   let unsplit = false
   for (const s of q.stream) {
-    const code = s.replace(/"(?:[^"\\]|\\.)*"/g, '""')
-    if (/^(?:not\b|!)/i.test(s) || /\bor\b(?!\s*[=!])/i.test(code)) {
+    const unstrung = s.replace(/"(?:[^"\\]|\\.)*"/g, '""')
+    if (/^(?:not\b|!)/i.test(s) || /\bor\b(?!\s*[=!])/i.test(unstrung)) {
       unsplit = true
       continue
     }

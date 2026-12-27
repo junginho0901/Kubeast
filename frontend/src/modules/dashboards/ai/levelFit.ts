@@ -2,6 +2,8 @@
 // reads a sample of the query's selector; this code only looks for them in the query. It calls no model. The one read it
 // makes is the caller's (`levels=only&q=`), and every other change is a button the person presses.
 
+import { blankComments } from '../logsql'
+
 export type LevelGroup = 'error' | 'warning' | 'warning_or_worse'
 
 /** The `levels` object of the log labels route, as k8s-service answers it. */
@@ -96,9 +98,11 @@ function wordSearch(query: string, store: LevelFitInput['store']): { from: numbe
 export async function levelFit({ levels, query, store, read }: LevelFitInput): Promise<LevelFit> {
   const same: LevelFit = { query, notices: [] }
   if (!levels || !levels.name) return same
-  const held = filterIn(query, levels.filters)
-  if (!held && !namesLevel(query, levels.name)) {
-    const found = wordSearch(query, store)
+  // what a comment says is no filter and no word searched for; the places stay those of the query
+  const code = blankComments(query)
+  const held = filterIn(code, levels.filters)
+  if (!held && !namesLevel(code, levels.name)) {
+    const found = wordSearch(code, store)
     const filter = found && levels.filters[found.group]
     if (!found || !filter) return same
     const byLevel = query.slice(0, found.from) + filter + query.slice(found.to)

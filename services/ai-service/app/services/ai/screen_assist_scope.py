@@ -24,6 +24,15 @@ _SIMILAR = 0.6
 
 # a quoted string of any of the query languages
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`[^`]*`')
+# a string (one that does not end keeps the rest), or a comment
+_COMMENT = re.compile(r'''("(?:[^"\\]|\\[\s\S])*(?:"|\\?\Z)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?\Z)|`[^`]*(?:`|\Z))|#[^\n]*''')
+
+
+def blank_comments(expr: str) -> str:
+    """A PromQL, LogQL or LogsQL query with every `#` comment written as spaces, so what is left stands where it stood."""
+    return _COMMENT.sub(lambda m: m.group(1) or " " * len(m.group()), expr)
+
+
 # what no namespace name holds: a variable or a template ($x, [[x]], {{.x}}, <x>), a wildcard, a call, a LogsQL negation
 _NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!/]")
 # a regular expression that only lists plain names
@@ -175,6 +184,8 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
     """(start, end, value) of each namespace a query asks for: by equality, by a LogsQL list, or by a PromQL, LogQL or
     TraceQL pattern that only lists plain names. Another pattern, a negation, a prefix, a variable, anything inside
     another string and a LogQL json, logfmt, label_format, drop or keep stage are left alone."""
+    if store != "tempo":
+        expr = blank_comments(expr)
     labels = sorted(set(_labels(store, log_label)), key=len, reverse=True)
     name = "|".join(re.escape(n) for n in labels)
     # LogsQL also writes field:value (a phrase) and field:=value, with or without quotes

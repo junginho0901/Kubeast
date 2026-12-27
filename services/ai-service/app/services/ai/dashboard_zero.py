@@ -6,6 +6,7 @@ import re
 from typing import Any, List, Optional, Tuple
 
 from app.services.ai.masked_cut import clipped
+from app.services.ai.screen_assist_scope import blank_comments
 
 # The words of the two classes of a level (frontend utils/logLines/logLines.ts).
 ERROR_LEVELS = ("error", "err", "fatal", "panic", "critical", "crit", "emerg", "alert")
@@ -175,6 +176,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     None where the answer does not say (the query stays as it was read)."""
     if not isinstance(levels, dict) or levels.get("failed") or not isinstance(levels.get("lines"), int):
         return None
+    expr, selector = blank_comments(expr), blank_comments(selector)
     # nothing is selected: the lines the read saw are the whole store's. A LogsQL selection is filters too, not braces only
     selected = selectors_of(expr)
     if store == "victorialogs" and not selected.strip("{} "):
