@@ -483,6 +483,12 @@ describe('a press on the view, past the answer\'s actions', () => {
     const picked = applyViewActions(screen({ targets: list }), [{ id: 'set_variable', args: { name: 'app', value: 'checkout-canary-v2' } }])
     expect(picked.variables).toEqual([{ name: 'app', before: [], after: ['checkout-canary-v2'] }])
   })
+
+  it('tells the server that a variable\'s choices were not read, rather than that there are none', () => {
+    const list: VariableTarget[] = [{ name: 'app', label: 'app', value: [], options: [], fallback: [], unread: true }]
+    const body = viewBody({ text: 'only shop', screen: screen({ targets: list }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+    expect(body.facts.lists).toEqual([expect.objectContaining({ of: 'variable:app', state: 'failed' })])
+  })
 })
 
 describe('names the model asks for of a cut list', () => {
