@@ -6,7 +6,9 @@ path, a subscription's turn without images and the switch off are the bytes they
 fixtures/chat_attachments_before.json holds the hashes of each, written at the commit before
 (UPDATE_CHAT_ATTACHMENTS_BEFORE=1). Written again when the history got its notes: each earlier answer's time and cluster
 beside its question, and the cluster in the saved answer's usage (app/services/ai/history_notes.py); with those two off
-the old hashes matched."""
+the old hashes matched.
+Written again when a conversation with earlier questions got the rule about them after the language line
+(EARLIER_TURNS_RULE, app/services/ai/language.py); without that line the old hashes matched."""
 import hashlib
 import json
 import os

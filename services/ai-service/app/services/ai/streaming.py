@@ -1129,7 +1129,7 @@ async def _session_chat_turn(
         ]
         older_history, recent_history = history_mod.split_history(history_for_model)
         # the message whose language the answer is in: a bare name or number keeps the conversation's
-        spoken = message
+        spoken = language.spoken(message, [m.content for m in history_for_model if m.role == "user"])
 
         messages = [{
             "role": "system",
@@ -1191,7 +1191,8 @@ async def _session_chat_turn(
         # and any prior Korean conversation turns.
         messages.append({
             "role": "system",
-            "content": service._build_language_directive(spoken),
+            "content": service._build_language_directive(spoken)
+            + (f"\n{language.EARLIER_TURNS_RULE}" if sum(m.role == "user" for m in history_for_model) > 10**9 else ""),
         })
 
         # 확장점: 호출자가 넘긴 추가 블록 (ex. 플로팅 page_context).

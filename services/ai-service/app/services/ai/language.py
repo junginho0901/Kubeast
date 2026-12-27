@@ -64,6 +64,14 @@ def spoken(message: str, earlier: Sequence[str]) -> str:
     return next((said for said in reversed(earlier) if said and not only_names(said)), message)
 
 
+# told after the history of a conversation that has earlier messages of the person's
+EARLIER_TURNS_RULE = (
+    "Earlier turns: if you narrow a read to a namespace the current message does not name, say in the answer which "
+    "namespace you looked in. If a name the user gives is not found, say first that it is not found; do not put a name "
+    "from an earlier turn in its place, or read it as everywhere, without saying so."
+)
+
+
 def build_language_directive(user_message: str) -> str:
     """LLM 의 system message 마지막에 주입할 언어 강제 directive."""
     lang = detect_response_language(user_message)

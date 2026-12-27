@@ -206,3 +206,12 @@ async def test_a_bare_name_is_told_the_language_of_the_question_before(monkeypat
     await one_turn(monkeypatch, "k8s_get_resources", {"resource_type": "pods"}, {"items": []},
                    said=("depot 파드 봐줘", "quartz"), directed=directed)
     assert directed == ["depot 파드 봐줘"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said,told", [(("well?",), False), (("is anything wrong in depot?", "quartz"), True)])
+async def test_the_rule_about_earlier_turns_is_told_when_there_are_some(monkeypatch, said, told):
+    from app.services.ai.language import EARLIER_TURNS_RULE
+
+    _, _, calls = await one_turn(monkeypatch, "k8s_get_resources", {"resource_type": "pods"}, {"items": []}, said=said)
+    assert (EARLIER_TURNS_RULE in json.dumps(calls[0], ensure_ascii=False).replace('\\"', '"')) is told
