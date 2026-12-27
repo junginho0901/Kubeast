@@ -36,6 +36,8 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 		return nil, err
 	}
 	fromRev := current.Version
+	// A failure from here on still says which revision the rollback was sent from, for its audit row.
+	failed := &RollbackResult{FromRevision: fromRev, ToRevision: revision}
 
 	// Target revision must actually exist — otherwise the Helm SDK
 	// returns a vague "not found" well into the rollback flow. Surface
@@ -43,7 +45,7 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	// audit record is written for a guaranteed-failing operation.
 	target, err := s.fetchRelease(ctx, namespace, name, revision)
 	if err != nil {
-		return nil, err
+		return failed, err
 	}
 
 	if dryRun {
@@ -60,7 +62,7 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 
 	cfg, err := s.actionConfig(ctx, namespace)
 	if err != nil {
-		return nil, err
+		return failed, err
 	}
 	cfg, pruned := notePrunes(cfg)
 	r := action.NewRollback(cfg)
@@ -83,10 +85,9 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	// Before the error check: a failed attempt has recorded a failed revision.
 	s.invalidateListCache(ctx)
 	if err != nil {
-		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &RollbackResult{DeletedRevisions: deleted}, maskedError(actionFailed(translateSDKError(err)), releaseRef{name, namespace}, current.Config, target.Config)
-		}
-		return nil, maskedError(actionFailed(translateSDKError(err)), releaseRef{name, namespace}, current.Config, target.Config)
+		// pruned.created is 0 when the attempt wrote no revision.
+		failed.NewRevision, failed.DeletedRevisions = pruned.created, pruned.deleted()
+		return failed, maskedError(actionFailed(translateSDKError(err)), releaseRef{name, namespace}, current.Config, target.Config)
 	}
 
 	// Helm rollback bumps the revision (it records a new revision that
