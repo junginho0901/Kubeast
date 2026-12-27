@@ -61,7 +61,7 @@ func capAnswer(output []byte) string {
 	if len(output) <= outputMaxBytes {
 		return string(output)
 	}
-	kept, _ := atBreak(maskFirst(string(output[:outputMaxBytes])))
+	kept, _ := atBreak(maskFirst(closedPart(string(output[:outputMaxBytes]))))
 	return maskOpenQuote(beforeOpenList(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
 }
 

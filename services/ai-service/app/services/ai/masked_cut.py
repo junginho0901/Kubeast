@@ -271,7 +271,10 @@ def masked_cut(text: str, limit: int) -> str:
     if cut:
         first = redact.from_env()
         first.pii = False
-        head = redact.redact_text(head.removesuffix("…"), first)[0]
+        head = head.removesuffix("…")
+        broken = _at_break(head)
+        kept = _before_open_list(broken)
+        head = redact.redact_text(head if kept == broken else kept, first)[0]
         head = _before_open_list(_at_break(head))
         closing = _open_quotes(head)
     opts = redact.from_env()

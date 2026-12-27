@@ -445,7 +445,8 @@ async def test_an_unread_relative_time_says_nothing_of_the_time_that_was_read(mo
 def test_an_open_flag_list_or_substitution_is_left_out_where_text_is_cut():
     table = json.loads((Path(__file__).parent / "fixtures" / "cut_list_cases.json").read_text())
     for case in table["cut"]:
-        said = masked_cut.masked_cut(case["text"] + "…", len(case["text"]))
+        before = "token=" + "x" * 400 + "\n"  # masked to less, so that the limit leaves all of the case
+        said = masked_cut.masked_cut(before + case["text"] + "…", len(before + case["text"]))
         assert case["secret"] not in said, (case["name"], said)
     for case in table["cases"]:
         assert masked_cut._before_open_list(case["text"]) == case["kept"], case["name"]

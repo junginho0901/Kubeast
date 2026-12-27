@@ -38,6 +38,8 @@
     {"name": "cut behind a closed list with a null", "text": "started [null, \"--password\", \"Qz7demo-pw\"]", "secret": "Qz7demo"},
     {"name": "cut behind a value with the other quote", "text": "msg=\"login password='a \"b Qz7demo-pw Hk4t'", "secret": "Qz7demo"},
     {"name": "cut behind a value in a string in JSON", "text": "{\"a\":\"b c\",\"msg\":\"level=error msg=\"password='say \"Qz7demo-pw Hk4t'", "secret": "Qz7demo"},
-    {"name": "an apostrophe in a word before the value", "text": "it's the '90s job password=\"it's Qz7demo-pw Hk4t", "secret": "Qz7demo"}
+    {"name": "an apostrophe in a word before the value", "text": "it's the '90s job password=\"it's Qz7demo-pw Hk4t", "secret": "Qz7demo"},
+    {"name": "cut in a substitution with a quote in it", "text": "curl -u \"admin:$(echo \"Qz7demo-pw\" | base", "secret": "Qz7demo"},
+    {"name": "cut in a substitution with two quoted words", "text": "redis-cli -a \"$(printf '%s' 'Qz7demo-pw mT4p", "secret": "Qz7demo"}
   ]
 }
