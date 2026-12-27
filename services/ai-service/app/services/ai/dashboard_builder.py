@@ -1938,6 +1938,15 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                    numbers), None)
     if before is not None and (refused := _owner_only(service, read, before, doc)) is not None:
         return Card(named, _answer(refused, numbers), None)
+    # a check that ends unmade (a service cut off or answering 503) leaves the document the next operations start from as it was
+    before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_sent_refused")}
+
+    def unmade(answer: str) -> Card:
+        if tool.name == "dashboards_create":
+            for name, value in before_call.items():
+                setattr(service, name, value)
+        return Card(named, answer, None)
+
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
         # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
         service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
@@ -1968,9 +1977,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             if templates is None:
                 templates = await _template_list(client, reads_on, deadline)
             if templates is None:
-                return Card(named, _answer({"status": "invalid", "error": "templates_unread",
-                                            "message": "Nothing was saved and the user got no card: the templates could not be read. "
-                                                       "Write the queries of those panels yourself."}, numbers), None)
+                return unmade(_answer({"status": "invalid", "error": "templates_unread",
+                                       "message": "Nothing was saved and the user got no card: the templates could not be read. "
+                                                  "Write the queries of those panels yourself."}, numbers))
             _status, listed, cut = await names()
             doc, taken, not_put, found = dashboard_fill.expand(
                 doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
@@ -2000,7 +2009,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     ids, too_many = plans.links_to_read(doc, held)
     found, unread = await _library_variables(client, ids, deadline) if ids else ({}, None)
     if unread is not None:
-        return Card(named, json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}), None)
+        return unmade(json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}))
     link_refusals = [too_many] if too_many else []
     checked = doc
     if not too_many:
@@ -2056,9 +2065,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     try:
         schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
     except Exception as e:  # dashboards-service did not answer, or not within the check's time: the write would not either
-        return Card(named, json.dumps({"error": f"could not check the dashboard ({type(e).__name__})"}, ensure_ascii=False), None)
+        return unmade(json.dumps({"error": f"could not check the dashboard ({type(e).__name__})"}, ensure_ascii=False))
     if refused is not None:
-        return Card(named, module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0], None)
+        return unmade(module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0])
     if before is None and schema is not None:
         schema = schema + link_problems(doc, base)
     if link_refusals:
