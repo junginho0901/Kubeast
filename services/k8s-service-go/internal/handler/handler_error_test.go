@@ -29,7 +29,7 @@ func TestStatusForError(t *testing.T) {
 		{"api not found", apierrors.NewNotFound(pods, "web-1"), http.StatusNotFound},
 		{"api not found, wrapped", fmt.Errorf("get pod: %w", apierrors.NewNotFound(pods, "web-1")), http.StatusNotFound},
 		{"api forbidden, wrapped", fmt.Errorf("list: %w", apierrors.NewForbidden(pods, "web-1", errors.New("rbac"))), http.StatusForbidden},
-		{"api unauthorized", apierrors.NewUnauthorized("token expired"), http.StatusUnauthorized},
+		{"api unauthorized", apierrors.NewUnauthorized("token expired"), http.StatusBadGateway},
 		{"api already exists", apierrors.NewAlreadyExists(pods, "web-1"), http.StatusConflict},
 		{"api conflict", apierrors.NewConflict(pods, "web-1", errors.New("resourceVersion")), http.StatusConflict},
 		{"api invalid", apierrors.NewBadRequest("bad selector"), http.StatusBadRequest},

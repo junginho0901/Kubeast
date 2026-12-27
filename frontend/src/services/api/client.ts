@@ -6,6 +6,7 @@
 import { isClusterGone } from '@/utils/clusterGone'
 import { onlineManager } from '@tanstack/react-query'
 import axios from 'axios'
+import i18n from 'i18next'
 import { CSRF_HEADER, handleUnauthorized } from '../auth'
 import { getCurrentClusterID } from '../clusterRef'
 
@@ -108,6 +109,14 @@ const dispatchListStatus = (detail: ListStatusDetail) => {
   } catch { /* non-browser */ }
 }
 
+// A registered cluster whose API server refuses what Kubeast holds for it (k8s-service's 502 with this code): the words
+// the screens show are put in the person's language here, for every read at once.
+const CLUSTER_CREDENTIALS_REFUSED = 'cluster_credentials_refused'
+
+const sayInTheirLanguage = (data: any) => {
+  if (data?.code === CLUSTER_CREDENTIALS_REFUSED) data.detail = i18n.t('common.clusterCredentialsRefused', { cluster: data.cluster })
+}
+
 client.interceptors.response.use(
   (response) => {
     // A browser that says it is offline while requests are answered would keep the reads waiting. Only a request sent
@@ -134,6 +143,7 @@ client.interceptors.response.use(
     const status = error?.response?.status
     const url = String(error?.config?.url || '')
     const cluster: string | undefined = error?.config?.sentUnder?.cluster
+    sayInTheirLanguage(error?.response?.data)
     // /auth/me is the session probe: RequireAuth turns its 401 into an in-app
     // redirect to /login, so it must not trigger the page reload below.
     const isAuthRequest =

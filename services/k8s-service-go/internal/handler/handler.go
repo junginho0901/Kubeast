@@ -2,8 +2,11 @@ package handler
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -193,7 +196,7 @@ func (h *Handler) SetModulesOn(names ...string) { h.cfg.ModulesOn = names }
 func (h *Handler) requirePermission(r *http.Request, perm string) error {
 	payload, ok := auth.FromContext(r.Context())
 	if !ok {
-		return fmt.Errorf("unauthorized")
+		return errSignedOut
 	}
 	if !payload.HasPermission(perm) {
 		return h.denied(r, perm, fmt.Errorf("forbidden: requires %s permission", perm))
@@ -210,7 +213,7 @@ func (h *Handler) requirePermission(r *http.Request, perm string) error {
 func (h *Handler) requirePermissionForCluster(r *http.Request, perm string) error {
 	payload, ok := auth.FromContext(r.Context())
 	if !ok {
-		return fmt.Errorf("unauthorized")
+		return errSignedOut
 	}
 	cid, _ := cluster.FromContext(r.Context())
 	if !payload.HasPermissionForCluster(perm, string(cid)) {
@@ -277,6 +280,23 @@ func queryParamBool(r *http.Request, key string, defaultVal bool) bool {
 	return b
 }
 
+// errSignedOut: the request carries no sign-in of the console's. A 401 says that and nothing else, since the console
+// signs the person out on one.
+var errSignedOut = errors.New("unauthorized")
+
+// codeClusterCredentials names, for the console's own words, a cluster whose API server refused what Kubeast holds.
+const codeClusterCredentials = "cluster_credentials_refused"
+
+// reachedCluster is the cluster ClusterMiddleware stamped on the answer, "" outside it.
+func reachedCluster(w http.ResponseWriter) string {
+	var access auth.Access
+	b, err := base64.RawURLEncoding.DecodeString(w.Header().Get(auth.HeaderAccess))
+	if err != nil || json.Unmarshal(b, &access) != nil {
+		return ""
+	}
+	return access.Cluster
+}
+
 // handleError sends an appropriate error response based on the error message.
 func (h *Handler) handleError(w http.ResponseWriter, err error) {
 	status := statusForError(err)
@@ -287,6 +307,15 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 	}
 	if errors.Is(err, k8s.ErrReadRoom) {
 		w.Header().Set("Retry-After", retryAfterBusy)
+	}
+	if id := reachedCluster(w); id != "" && apierrors.IsUnauthorized(err) {
+		slog.Warn("cluster refused Kubeast's credentials", "cluster", id, "err", err)
+		response.JSON(w, status, map[string]string{
+			"code":    codeClusterCredentials,
+			"cluster": id,
+			"detail":  "cluster " + id + " refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)",
+		})
+		return
 	}
 	response.Error(w, status, response.Public(err))
 }
@@ -305,8 +334,11 @@ func statusForError(err error) int {
 		return http.StatusInternalServerError
 	case errors.As(err, &costCheck):
 		return costCheck.Status
-	case errors.Is(err, k8s.ErrNoUser), apierrors.IsUnauthorized(err):
+	case errors.Is(err, errSignedOut), errors.Is(err, k8s.ErrNoUser):
 		return http.StatusUnauthorized
+	case apierrors.IsUnauthorized(err):
+		// the cluster refused Kubeast's credentials, not the person's sign-in
+		return http.StatusBadGateway
 	case apierrors.IsForbidden(err):
 		return http.StatusForbidden
 	case apierrors.IsNotFound(err):
@@ -342,7 +374,8 @@ func statusForError(err error) int {
 		// The caller's YAML did not parse (duplicate key, bad indent): a request error.
 		return http.StatusBadRequest
 	case strings.Contains(msg, "unauthorized"):
-		return http.StatusUnauthorized
+		// a chart registry or a repository refusing what it was given
+		return http.StatusBadGateway
 	case strings.Contains(msg, "forbidden"):
 		return http.StatusForbidden
 	case strings.Contains(msg, "not found"):

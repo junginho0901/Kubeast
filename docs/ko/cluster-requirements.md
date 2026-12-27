@@ -213,6 +213,8 @@ kubectl --context <cluster> auth can-i list pods -A --as=kubeast:group-check:che
 - `excludeClusters`에 등록된 클러스터 ID와 일치하지 않는 항목이 있으면 그 항목은 제외 규칙으로 작동하지 않습니다. k8s-service는 시작할 때와 클러스터 변경 후에 경고합니다. 시작 시 레지스트리를 읽지 못했다면 다음 클러스터 변경 때 경고합니다.
 - `auth.impersonation.enabled`가 꺼져 있으면 그룹별 확인 설정은 적용되지 않습니다.
 
+**클러스터가 자격 증명을 거절할 때**(만료되었거나 지워진 토큰): 그 클러스터를 읽으면 502가 오고, 콘솔은 어느 클러스터인지 알려 주며 로그인은 유지되므로 다른 클러스터를 고를 수 있습니다. 관리자가 Admin → Clusters에서 kubeconfig나 토큰을 바꿉니다.
+
 ## 2. metrics-server
 
 노드 목록, Monitoring 화면, 노드 드로어에 표시하는 사용량은 `metrics.k8s.io`에서 읽습니다. Prometheus가 없으면 최적화 표의 사용량도 여기서 읽은 순간값입니다.

@@ -192,6 +192,8 @@ kubectl --context <cluster> auth can-i list pods -A --as=kubeast:group-check:che
 - k8s-service warns at start, and after a cluster changes, of an `excludeClusters` entry that is no registered cluster's id: such an entry leaves nothing out. A start that could not read the registry warns at the next cluster change.
 - With `auth.impersonation.enabled` off the switch does nothing.
 
+**When a cluster refuses the credential** (an expired or deleted token): the reads of that cluster answer 502, the console names the cluster and you stay signed in, so another cluster can be selected. An administrator replaces the kubeconfig or token in Admin → Clusters.
+
 ## 2. metrics-server
 
 The node list, the Monitoring screen and the node drawer get usage data from `metrics.k8s.io`.

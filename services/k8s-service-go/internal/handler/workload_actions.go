@@ -47,7 +47,7 @@ const restartPermission = "resource.workload.restart"
 // names the edit permission first, as the other buttons' do, and its access-denied row is the edit permission's.
 func (h *Handler) requireRestartPermission(r *http.Request, kind string) error {
 	if _, ok := auth.FromContext(r.Context()); !ok {
-		return fmt.Errorf("unauthorized")
+		return errSignedOut
 	}
 	if h.canForCluster(r, restartPermission) {
 		return nil

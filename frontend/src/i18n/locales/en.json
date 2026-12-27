@@ -2662,6 +2662,7 @@
     "createNeedsNamespace": "You may not create this in every namespace. Choose one Namespace to see whether you may create there.",
     "inProgress": "In progress",
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
+    "clusterCredentialsRefused": "Cluster {{cluster}} refused Kubeast's credentials. An administrator has to replace its kubeconfig or token (Admin → Clusters). You can select another cluster.",
     "linkClusterUnknown": "cluster not known: open it from its list",
     "linkGoneCluster": "on cluster {{cluster}}, which is not among your clusters",
     "suggestions": "Suggestions",
