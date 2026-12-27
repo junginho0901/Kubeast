@@ -123,6 +123,8 @@ func boundCluster(t *testing.T) (call func(who auth.TokenPayload, tool, args str
 			_, _ = w.Write([]byte(gpuAnswer(r.URL.Query().Get("pods_only") == "1")))
 		case "/api/v1/gpu/metrics":
 			_, _ = w.Write([]byte(`{}`))
+		case "/api/v1/namespaces/shop/timeline/changes":
+			_, _ = w.Write([]byte(`{"changes":[],"summary":{"changes_total":0,"by_source":{"nodes":0},"nodes_scope":"of the nodes"}}`))
 		case "/api/v1/namespaces/shop/resource-graph":
 			_, _ = w.Write([]byte(volumeGraph))
 		case "/api/v1/resourceclaimtemplates/all":

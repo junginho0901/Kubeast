@@ -835,7 +835,7 @@ func (s *Service) nodeChanges(ctx context.Context, sink *changeSink) error {
 			sink.skip("nodes", "node changes are left out: no node of a pod in your namespaces is known here")
 			return nil
 		}
-		sink.nodesScope = "node changes are of the nodes the pods of your namespaces are on; other nodes are not counted"
+		sink.nodesScope = "node changes are only of the nodes the pods read here are on now. A node a pod has left (moved, replaced or deleted) and any other node are not counted, and may have changed."
 	}
 	facts, err := s.nodeFacts(ctx)
 	if err != nil {

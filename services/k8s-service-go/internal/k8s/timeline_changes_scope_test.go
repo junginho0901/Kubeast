@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +27,9 @@ func TestTimelineChanges_NodesOfALimitedGrantsPods(t *testing.T) {
 		got := chgOfKind(res, "Node")
 		if len(got) != 1 || got[0].Name != "node-own" || res.Summary["nodes_scope"] == nil {
 			t.Errorf("%q: nodes %+v, summary %v", namespace, got, res.Summary)
+		}
+		if said, _ := res.Summary["nodes_scope"].(string); !strings.Contains(said, "are on now") || !strings.Contains(said, "a pod has left") {
+			t.Errorf("%q: nodes_scope %q", namespace, said)
 		}
 		if by := res.Summary["by_source"].(map[string]interface{}); by["nodes"] != 1 {
 			t.Errorf("%q: by_source %v", namespace, by)

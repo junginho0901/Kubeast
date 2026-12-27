@@ -39,6 +39,9 @@ func TestALimitedGrantsResourceGraphHoldsItsClaimsVolumes(t *testing.T) {
 	limited, _ := scopeCallers()
 	for who, payload := range limited {
 		status, text, _ := call(payload, "resource_graph", `"namespace":"shop",`)
+		if !strings.Contains(text, "volumes_note") || !strings.Contains(text, "cannot be seen in this scope") {
+			t.Errorf("%s: the graph does not say what it leaves out: %.900s", who, text)
+		}
 		compact := strings.NewReplacer(" ", "", "\n", "").Replace(text)
 		for _, want := range []string{"PersistentVolume//pv-own", "StorageClass//fast", `"waiting"`, `"PersistentVolume":1`, `"StorageClass":1`, `"nodes_total":4`, `"edges_total":2`} {
 			if !strings.Contains(compact, want) {
@@ -111,6 +114,20 @@ func TestALimitedGrantsFindSaysWhatItCouldNotSearch(t *testing.T) {
 		}
 		if _, text, _ := call(payload, "k8s_find_resource", `"query":"sho","kinds":["namespaces"],`); !strings.Contains(strings.ReplaceAll(text, " ", ""), `"name":"shop"`) {
 			t.Errorf("%s: its own namespace by name: %.900s", who, text)
+		}
+	}
+}
+
+func TestALimitedGrantsUnchangedTimelineSpeaksOfTheNodesNow(t *testing.T) {
+	t.Setenv("AI_TIMELINE_CHANGES", "true")
+	call := boundCluster(t)
+	limited, _ := scopeCallers()
+	for who, payload := range limited {
+		status, text, _ := call(payload, "timeline", `"view":"changes","namespace":"shop",`)
+		for _, want := range []string{"Nothing changed", "nodes pods are on now", "a pod has left"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: %d, no %q in %.900s", who, status, want, text)
+			}
 		}
 	}
 }

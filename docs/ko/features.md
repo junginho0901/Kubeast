@@ -511,7 +511,7 @@
     - Overview 개수도 해당 범위 안에서만 셉니다(`scoped: true`, 노드·PV는 0).
   - AI 도구와 MCP는 `namespace`를 반드시 받아야 합니다. 부여된 네임스페이스와 함께 주어도 `all_namespaces`는 거절하며, 클러스터 전체 도구(노드 메트릭·apply·create·API 목록·클러스터 설정)도 거절합니다.
     - 다음 여덟 도구는 화면처럼 스스로 범위 안에서만 읽으므로 네임스페이스 없이도 됩니다: `issues`, `cost`, `k8s_find_resource`, `gitops_status`, `storage_summary`, `timeline`, `gpu`, `get_cluster_overview`. `get_cluster_overview`는 대시보드 개수를 답하고, 노드·PV는 세지 않은 값(null)을 반환합니다. `k8s_explain`과 `clusters_list`는 객체 데이터를 읽지 않습니다.
-    - 네임스페이스와 그 Namespace 객체 밖의 것에는 도구가 "cannot be seen in this scope"(이 범위에서는 볼 수 없음)로 답합니다. `gpu`는 그 네임스페이스의 파드만 답하고 노드 숫자는 null입니다. `storage_summary`와 `resource_graph`의 볼륨과 StorageClass는 많아야 그 네임스페이스 클레임의 것이며(`storage_summary`는 PV·DeviceClass 목록을 싣지 않음), `timeline`의 변화에는 그 네임스페이스 파드가 놓인 노드의 변화만 실립니다(아는 노드가 없으면 빼고 그렇다고 알립니다). 파드가 놓인 노드, ServiceAccount에 걸린 ClusterRole처럼 자기 객체에 매인 것은 그대로 말합니다.
+    - 네임스페이스와 그 Namespace 객체 밖의 것에는 도구가 "cannot be seen in this scope"(이 범위에서는 볼 수 없음)로 답합니다. `gpu`는 그 네임스페이스의 파드만 답하고 노드 숫자는 null입니다. `storage_summary`와 `resource_graph`의 볼륨과 StorageClass는 많아야 그 네임스페이스 클레임의 것이며(`storage_summary`는 PV·DeviceClass 목록을 싣지 않음), `timeline`의 변화에는 그 네임스페이스 파드가 지금 놓인 노드의 변화만 실립니다(아는 노드가 없으면 빼고 그렇다고 알립니다). 파드가 놓인 노드, ServiceAccount에 걸린 ClusterRole처럼 자기 객체에 매인 것은 그대로 말합니다.
   - 클러스터 쪽 신원은 `kubeast:role:<slug>` 그룹이므로 **각 네임스페이스에 RoleBinding을 묶기 전에는 클러스터가 거부합니다**.
     차트 `auth.impersonation.customRoles`에 `{name: Read, namespaces: [a, b], clusterRoles: [view]}`처럼 적으면 해당 RoleBinding이 렌더됩니다. 등록한 클러스터마다 적용해야 합니다.
   - 화면의 네임스페이스 선택기에는 부여된 네임스페이스만 표시합니다. 권한 없음 안내에는 "이 클러스터에서는 네임스페이스 a, b만"이 붙으며, 실시간 갱신도 네임스페이스별로 구독합니다. 클러스터 범위 종류는 클러스터 RBAC이 사용자의 list를 허용하면 구독 하나로 따라가고, 허용하지 않으면 해당 목록을 볼 수 있는 화면에서 위 안내를 표시합니다. 부여 범위로 좁혀 답하는 Namespace 목록도 같습니다.

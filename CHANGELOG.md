@@ -209,7 +209,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Security
 
-- AI and MCP tools under a grant limited to namespaces answer of those namespaces (and their Namespace objects). Other objects of no namespace are answered as "cannot be seen in this scope": the storage, GPU and resource graph tools keep only what belongs to the namespaces, and the timeline's changes keep the nodes their pods are on. What is tied to one's own objects is still said, such as a pod's node, a claim's volume and class, or the ClusterRole bound to its ServiceAccount. With `TOOL_SERVER_KUBECTL_PROXY=false` the kubectl tools refuse such a grant.
+- AI and MCP tools under a grant limited to namespaces answer of those namespaces (and their Namespace objects). Other objects of no namespace are answered as "cannot be seen in this scope": the storage, GPU and resource graph tools keep only what belongs to the namespaces, and the timeline's changes keep the nodes their pods are on now. What is tied to one's own objects is still said, such as a pod's node, a claim's volume and class, or the ClusterRole bound to its ServiceAccount. With `TOOL_SERVER_KUBECTL_PROXY=false` the kubectl tools refuse such a grant.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27

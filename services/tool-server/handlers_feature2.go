@@ -531,6 +531,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	}
 	if len(scopedNamespaces(ctx)) > 0 {
 		ownVolumesOnly(reply)
+		reply["volumes_note"] = "Only the volumes and classes of this namespace's bound claims are listed; any other cannot be seen in this scope, which says nothing about whether it exists."
 	}
 	if nodes, ok := reply["nodes"].([]interface{}); ok {
 		counts := map[string]int{}
@@ -580,7 +581,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		reply["calls"] = json.RawMessage(ordered)
 	}
 	// the summary first, then the objects, the edges last
-	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
+	return marshalOrdered(reply, []string{"namespace", "volumes_note", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
 }
 
