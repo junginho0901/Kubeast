@@ -2192,6 +2192,7 @@
         "followUp": "이어서 고칠 말",
         "moved": "AI가 답하는 동안 저장소나 Namespace가 바뀌어 답을 쓰지 않았습니다.",
         "applyRange": "이 시간 범위 적용",
+        "readAgain": "다시 읽기",
         "youAsked": "방금 한 말: {{words}}",
         "rangeSet": "시간 범위를 {{from}} – {{to}}(으)로 바꿨습니다.",
         "rangeSame": "시간 범위는 이미 {{from}} – {{to}}입니다.",
@@ -4230,6 +4231,7 @@
       "fixed": "AI가 칸의 질의를 고쳤습니다.",
       "heldRange": "답이 정한 시간 범위는 {{from}} – {{to}}이고 아직 적용하지 않았습니다.",
       "heldRangeRun": "실행하면 적용합니다.",
+      "readEarlier": "화면의 결과는 앞서 읽은 것입니다.",
       "warnedEmpty": "돌아온 것이 없고 저장소가 경고를 보냈습니다.",
       "warned": "저장소가 경고를 함께 보냈습니다.",
       "why": {

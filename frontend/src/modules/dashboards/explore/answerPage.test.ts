@@ -285,15 +285,51 @@ describe('the range of an answer against the screen as it is now', () => {
     expect(text('explore-ai-status')).toContain('was set to now-1h')
   })
 
-  it('leaves a range longer than a day to the press, however old the result is', async () => {
-    net.post.mockResolvedValue(reply({ actions: [q('up'), range('now-2d')] }))
+  it.each([
+    ['the query and range on screen', [q('up'), range('now-2d')]],
+    ['a range only', [range('now-2d')]],
+    ['the same query with no range', [q('up')]],
+  ])('leaves a range longer than a day to the press, for %s', async (_, actions) => {
+    net.post.mockResolvedValue(reply({ actions }))
     await open('/explore?store=prometheus&expr=up&from=now-2d&to=now')
     after(40)
     api.range.mockClear()
     await ask('x')
     expect(reads()).toEqual([])
+    expect(text('explore-ai-held-range')).toContain('was read earlier')
+    expect(text('explore-ai-apply-range')).toBe('Read again')
+    const undo = !!page!.m.find('explore-ai-undo')
     await press('explore-ai-apply-range')
     expect(reads()).toEqual(['up'])
+    expect(!!page!.m.find('explore-ai-undo')).toBe(undo)
+    expect(page!.m.find('explore-ai-held-range')).toBeFalsy()
+  })
+
+  it.each([
+    ['with its range', [q('up'), range('now-1h')]],
+    ['with no range', [q('up')]],
+  ])('offers to read again where the last read was heavy and the same query comes %s', { timeout: 60_000 }, async (_, actions) => {
+    // a read the screen measures as heavy: over two seconds from send to answer
+    api.range.mockImplementation(() => new Promise((r) => setTimeout(() => r({ available: true, results: [series(1, 2)] }), 2100)))
+    net.post.mockResolvedValue(reply({ actions }))
+    await open('/explore?store=prometheus&expr=up')
+    await act(async () => { await new Promise((r) => setTimeout(r, 2300)) })
+    await settle()
+    after(40)
+    api.range.mockClear()
+    await ask('x')
+    expect(reads()).toEqual([])
+    expect(text('explore-ai-held-range')).toContain('was read earlier')
+    await press('explore-run')
+    expect(page!.m.find('explore-ai-held-range')).toBeFalsy()
+  })
+
+  it('says on the card that the store sent a warning with nothing', async () => {
+    api.range.mockImplementation(async () => ({ available: true, results: [], warnings: ['No StoreAPIs matched for this query'] }))
+    net.post.mockResolvedValue(reply({ actions: [q('count(warned_nothing)')] }))
+    await open('/explore?store=prometheus')
+    await ask('x')
+    expect(text('ai-card-result')).toContain('Nothing came back, and the store sent a warning.')
   })
 
   it('says a held range is not applied, and names Run only where the card has one', async () => {

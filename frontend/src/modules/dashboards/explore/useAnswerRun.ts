@@ -53,7 +53,7 @@ export interface AnswerRunPage<R extends Ran> {
 
 export interface AnswerRan {
   block: NotRun | null
-  // the result on screen is of the same range by its words and no longer by its time, and too long to read unasked
+  // the result on screen is of the same range by its words and no longer by its time, and was not read again
   stale?: boolean
 }
 
@@ -99,7 +99,7 @@ export function runAnswer<R extends Ran>(p: AnswerRunPage<R>, query: string, ans
         : moved && widerRange(range, p.range, at, p.zone) ? 'wider'
           : costly(p, q, next))
   if (!block) p.run(q, moved ? { from: range.from, to: range.to } : {})
-  return stale ? { block, stale } : { block }
+  return old && block ? { block, stale: true } : { block }
 }
 
 /** runAnswer on the page as it is when the answer arrives, not as it was at the press; `hold` keeps the run on screen now and gives back the way to it, on the page as it is then. */
