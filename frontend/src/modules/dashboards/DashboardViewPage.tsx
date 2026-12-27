@@ -51,6 +51,8 @@ import StaleDraftNotice from './edit/StaleDraftNotice'
 import { dataOf, planProbes, probesOn, type ProbeTarget } from './dataProbe'
 import { useDataProbes } from './useDataProbes'
 import { useProbeStoresOff } from './useProbeStoresOff'
+import { useFilterLabels } from './useFilterLabels'
+import { PLAIN_LOG_NAMES } from '@/utils/logNames'
 import { MAX_MESSAGE, saveDashboard, type SaveOutcome } from './writes'
 import { movedRange, shifted, zoomedOut } from './zoom'
 import { ownExplainTime } from './timeCompare'
@@ -75,7 +77,7 @@ import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefr
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
 import { clusterOf, clustersOf, cutAllVariables, errorText, movedBy, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
 import { MAX_CLUSTERS_PER_PANEL, refreshFloorSeconds, type PanelCluster } from './multiCluster'
-import { dashboardQueries, isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore } from './queries'
+import { dashboardQueries, isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore, type PanelContext } from './queries'
 import { useTimeZone, zoneOrder } from '@/utils/timeZonePref'
 import { withTrace } from './traces/traceParam'
 import { ALL, interpolate, interpolateAddress, interpolateText, variableUsage, variablesNamedBy } from './variables'
@@ -143,6 +145,8 @@ const CopyToDashboardDialog = lazy(() => import('./edit/CopyToDashboardDialog'))
 // The time range's step buttons (back, zoom out, forward), the pause button's look.
 // Past this many panels a dashboard says it may be slow.
 const MANY_PANELS = 40
+
+type ExplainRead = Pick<PanelContext, 'filterLabels' | 'logStore' | 'traceStore'>
 
 // One dashboard: its time range, refresh and variables in the address (from, to, refresh, var-<name>, as Grafana
 // writes them, so a link opens it as it was), its panels on Grafana's grid, each read once it nears the screen. The
@@ -505,6 +509,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const [explainOf, setExplainOf] = useState<string | null>(null)
   // the queries of that panel the viewer reads from the default store on this screen
   const explainFromDefault = useRef<readonly string[]>([])
+  const explainRead = useRef<ExplainRead | undefined>(undefined)
   // the panel menu's analyses: the AI on and the analysis and read grants held on this dashboard's cluster
   const analysisAllowed = useAnalysisAccess(cluster)
   // an exemplar opens its trace in the trace view (?trace=, one history entry) on the cluster the panel reads: the address
@@ -652,7 +657,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   // data conditions: one instant read for each panel, row or tab that asks (at most PROBE_MAX), only for what is on an open
   // section, and none in the edit mode; until it is read the rule is unknown and the thing shows
   const several = !!severalClusters
-  const probePlan = useMemo(() => {
+  const probeTargets = useMemo(() => {
     const targets: ProbeTarget[] = []
     const panelsOf = (s: Section) => s.items.map((i) => spec.panels[i.panel]).filter((p): p is Panel => !!p)
     const open = (s: Section) => {
@@ -674,9 +679,24 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
         open(s)
       }
     }
-    // over several clusters a data condition would be judged on the first alone: nothing is asked, and the thing shows
-    return planProbes(several ? [] : targets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
-  }, [scopeNamespaces, adhocOff, sections, spec.panels, folded, tabAt, showInput, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
+    return targets
+  }, [sections, spec.panels, folded, tabAt, showInput])
+  // the names the filters are written with, as the panels write them: for the data conditions and the question chips
+  const chipsAsk = viewAi.explain && !preview && (!!spec.questions?.length || sections.some((s) => !!s.row?.questions?.length))
+  const namedPanels = [...new Set([...(several ? [] : probeTargets.flatMap((x) => x.panels)), ...(chipsAsk ? Object.values(spec.panels ?? {}) : [])])]
+    .filter((p): p is Panel => !!p && !!adhocFor(p, adhoc, Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))?.length)
+  const askedNames = useFilterLabels({
+    // every query of those panels, under letters of no meaning: only its store and source are read here
+    panel: { kind: 'table', queries: namedPanels.flatMap((p) => p.queries ?? []).map((q, i) => ({ ...q, refId: String(i), hide: false })) } as Panel,
+    clusters: [cluster], filters: adhoc, logNames: logNames ?? PLAIN_LOG_NAMES, loki: probeStoresOff.loki,
+    fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, enabled: probesOn(ready, editing, shown),
+  })
+  const filterLabels = askedNames.labels
+  const probePlan = useMemo(() => {
+    // over several clusters a data condition would be judged on the first alone: nothing is asked, and the thing shows;
+    // nothing is asked either while the filters' names are on their way
+    return planProbes(several || askedNames.waiting ? [] : probeTargets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, filterLabels, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
+  }, [scopeNamespaces, adhocOff, spec.panels, probeTargets, filterLabels, askedNames.waiting, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
   const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed)), [showInput, probePlan, probed])
   // the one row and tab judgement of the view: the bar, the section variables, the edit boxes and each section use it
@@ -1000,7 +1020,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     ...(aiOn && spec.panels[name] ? { ask: () => openFloatingChatWith(t('dashboards.panel.askDraft', { title: write(spec.panels[name].title ?? '') || name, interpolation: { escapeValue: false } })) } : {}),
     ...(analysisOffered({ allowed: analysisAllowed, large, editing, kind: spec.panels[name]?.kind })
       ? { analysis: { ask: (text: string) => openFloatingChatWith(text) } } : {}),
-    ...(viewAi.explain && !large && spec.panels[name] ? { explain: (fromDefault?: readonly string[]) => { explainFromDefault.current = fromDefault ?? []; setExplainOf(name) } } : {}),
+    ...(viewAi.explain && !large && spec.panels[name] ? { explain: (fromDefault?: readonly string[], read?: ExplainRead) => { explainFromDefault.current = fromDefault ?? []; explainRead.current = read; setExplainOf(name) } } : {}),
     ...(!editing && spec.panels[name] && isDrawn(spec.panels[name].kind) && spec.panels[name].kind !== 'text' ? { timeSettings: () => setTimeOf(name) } : {}),
     ...(editing && mayWrite && !large && spec.panels[name] && !spec.panels[name].libraryPanel ? { newLibraryPanel: () => { openPanelEditor(name); window.setTimeout(() => document.querySelector('[data-testid="library-section"]')?.scrollIntoView?.({ block: 'center' }), 50) } } : {}),
     ...(viewAi.fix && mayWrite && !large && spec.panels[name] ? { fix: () => openPanelEditor(name, true) } : {}),
@@ -1075,7 +1095,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       <QuestionChips
         questions={questions}
         ask={(question) => {
-          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames }
+          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames, filterLabels }
           // each panel with the variables of the tab and the row it sits in (a repeated row's copy: its value) and its filters
           const inTab = blocksOf(sections).flatMap((b) => (b.kind === 'tabs' ? b.tabs : []))
           const parts = sectionsHeld.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide').flatMap((s) => {
@@ -1588,7 +1608,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
               panel: withoutSources(withSharedQueries(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), spec.panels), new Set(explainFromDefault.current)),
               title: write(spec.panels[explainOf].title ?? '') || explainOf,
               // a panel with a time of its own is explained over that time, the one its header says
-              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
+              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc: adhocFor(spec.panels[explainOf], adhoc, !!adhocOff[explainOf]), logNames, ...explainRead.current, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
             }}
             onClose={() => setExplainOf(null)}
           />

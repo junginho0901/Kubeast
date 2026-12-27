@@ -1,6 +1,6 @@
 """Every call ai-service makes to Gemini carries the key in a header and never in the URL (a URL is written into proxy
-and server access logs): the connection test (generateContent, x-goog-api-key), the provider model list and the chat,
-streamed or not (the OpenAI-compatible endpoint, Authorization: Bearer)."""
+and server access logs): the connection test, the provider model list and the chat, streamed or not (the OpenAI-compatible
+endpoint, Authorization: Bearer)."""
 import json
 
 import httpx
@@ -23,8 +23,6 @@ CHUNK = {
 
 def answer(request: httpx.Request) -> httpx.Response:
     path = request.url.path
-    if path.endswith(":generateContent"):
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "pong"}]}}]})
     if path.endswith("/models"):
         return httpx.Response(200, json={"data": [{"id": "models/gemini-3.5-flash"}]})
     if json.loads(request.content).get("stream"):
@@ -65,23 +63,23 @@ def assert_key_only_in_header(request: httpx.Request, header: str, value: str) -
 
 
 @pytest.mark.parametrize("provider", ["gemini", "google"])
-async def test_the_connection_test_sends_the_key_in_x_goog_api_key(seen, provider):
+async def test_the_connection_test_sends_the_key_as_the_chat_does(seen, provider):
     out = await api_public._test_model_connection({"provider": provider, "model": "gemini-3.5-flash", "api_key": KEY})
     assert out == {"success": True, "model": "gemini-3.5-flash", "message": "Connection successful"}
     assert len(seen) == 1
     req = seen[0]
     assert req.method == "POST"
-    assert str(req.url) == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"
-    assert_key_only_in_header(req, "x-goog-api-key", KEY)
+    assert str(req.url) == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert_key_only_in_header(req, "authorization", f"Bearer {KEY}")
 
 
 @pytest.mark.parametrize("provider", ["gemini", "google"])
-async def test_the_connection_test_from_a_key_variable_sends_it_in_x_goog_api_key(seen, provider):
+async def test_the_connection_test_from_a_key_variable_sends_it_as_a_bearer_token(seen, provider):
     out = await api_public._test_model_connection(
         {"provider": provider, "model": "gemini-3.5-flash", "api_key_env": "GEMINI_API_KEY"})
     assert out["success"] is True
     assert len(seen) == 1
-    assert_key_only_in_header(seen[0], "x-goog-api-key", KEY)
+    assert_key_only_in_header(seen[0], "authorization", f"Bearer {KEY}")
 
 
 @pytest.mark.parametrize("provider", ["gemini", "google"])

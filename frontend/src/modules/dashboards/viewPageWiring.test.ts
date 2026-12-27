@@ -39,7 +39,7 @@ vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => 
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }), useAIState: () => 'off' }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (layer: { data?: Record<string, unknown> } | null) => { seen.layers.push(layer) } }))
 vi.mock('./useDataProbes', () => ({ useDataProbes: () => ({}) }))
-vi.mock('./useProbeStoresOff', () => ({ useProbeStoresOff: () => ({ logs: false, traces: false }) }))
+vi.mock('./useProbeStoresOff', () => ({ useProbeStoresOff: () => ({ logs: false, traces: false, logNames: { namespace: 'namespace', pod: 'pod', container: 'container' } }) }))
 vi.mock('@/utils/floatingChatDraft', () => ({ openFloatingChatWith: () => undefined }))
 
 function dashboard() {
@@ -108,6 +108,30 @@ describe('the view page wiring', () => {
     await act(async () => { (frame!.actions as { explain: (ids: string[]) => void }).explain(['A']) })
     await mounted!.settle()
     expect(seen.explained?.panel.queries.map((q) => q.source)).toEqual([undefined, 'kept'])
+  })
+
+  it('explains a panel with the label names its frame was told', async () => {
+    await view()
+    const frame = [...seen.frames].reverse().find((f) => !!(f.actions as { explain?: unknown } | undefined)?.explain && f.title === 'Fit')
+    const told = { metricsLack: new Map(), stream: new Map() }
+    await act(async () => { (frame!.actions as { explain: (ids: undefined, read: unknown) => void }).explain(undefined, { filterLabels: told, logStore: 'victorialogs', traceStore: 'jaeger' }) })
+    await mounted!.settle()
+    expect((seen.explained?.ctx as { filterLabels?: unknown } | undefined)?.filterLabels).toBe(told)
+    expect(seen.explained?.ctx).toMatchObject({ logStore: 'victorialogs', traceStore: 'jaeger' })
+  })
+
+  it('explains a panel left out of the filters without them', async () => {
+    seen.below = { 'adhoc.exclude': true }
+    seen.entry = `/dashboards/d-1?filter=${encodeURIComponent('team|=|a')}`
+    await view()
+    const explain = async (title: string) => {
+      const frame = [...seen.frames].reverse().find((f) => !!(f.actions as { explain?: unknown } | undefined)?.explain && f.title === title)
+      await act(async () => { (frame!.actions as { explain: () => void }).explain() })
+      await mounted!.settle()
+      return (seen.explained?.ctx as { adhoc?: unknown[] } | undefined)?.adhoc
+    }
+    expect(await explain('Below')).toEqual([])
+    expect(await explain('Fit')).toHaveLength(1)
   })
 
   it('explains a panel with a time of its own over that time', async () => {

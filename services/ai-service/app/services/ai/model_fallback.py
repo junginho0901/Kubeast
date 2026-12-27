@@ -9,6 +9,8 @@ next model refuses for the same reason) are raised as they are. A config with no
 - A stream is moved to the next config only while no chunk of it has come: a failure before the first chunk, or at
   opening, moves it; one after it is raised, so one answer is never written half by one model and half by another.
 - Each model call of a turn (every call of the tool loop) is judged by itself.
+- A listed Claude subscription takes no call with tools (claude_code._Completions refuses it): such a call goes to the
+  next config instead.
 - A config that failed rests: 30 s, doubling on each failure to 5 min, and until it rests it is left out of the order
   (every config resting: the whole order is tried). An answer ends its rest. The rest is kept in this process, so each
   replica learns it for itself.
@@ -23,6 +25,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Sequence
 
+from app.services import claude_code
 from app.services.ai import model_errors
 from app.services.ai import usage as usage_acct
 
@@ -49,6 +52,7 @@ class Target:
     client: Any
     model: str
     primary: bool = False
+    takes_tools: bool = True  # False: passed over for a call with tools (the config's own client is never passed over)
 
 
 def _rest_for(label: str, kind: str) -> None:
@@ -124,16 +128,17 @@ class _Completions:
     def __init__(self, targets: Sequence[Target]):
         self._targets = list(targets)
 
-    def _order(self) -> list[Target]:
+    def _order(self, tools: bool = False) -> list[Target]:
         """The targets in turn: those not resting, in the list's order; all of them when every one rests. A resting
-        config left out is noted for the turn as moved from."""
-        kinds = [_resting(t.label) for t in self._targets]
-        awake = [t for t, kind in zip(self._targets, kinds) if kind is None]
+        config left out is noted for the turn as moved from. With `tools`, only the targets that take them."""
+        targets = [t for t in self._targets if t.primary or t.takes_tools or not tools]
+        kinds = [_resting(t.label) for t in targets]
+        awake = [t for t, kind in zip(targets, kinds) if kind is None]
         if not awake:
-            return list(self._targets)
-        for i, (t, kind) in enumerate(zip(self._targets, kinds)):
+            return targets
+        for i, (t, kind) in enumerate(zip(targets, kinds)):
             if kind is not None:
-                nxt = next((a for a in self._targets[i + 1:] if _resting(a.label) is None), awake[0])
+                nxt = next((a for a in targets[i + 1:] if _resting(a.label) is None), awake[0])
                 usage_acct.note_fallback(t.label, nxt.label, kind)
         return awake
 
@@ -164,7 +169,7 @@ class _Completions:
         raise RuntimeError("model fallback: no config to try")  # unreachable: the last config raises its own error
 
     async def create(self, **kwargs: Any):
-        order = self._order()
+        order = self._order(tools=bool(kwargs.get("tools")))
         at, out = await self._open(order, 0, kwargs)
         if kwargs.get("stream"):
             return _Stream(self, order, at, kwargs, out)
@@ -214,5 +219,6 @@ def for_resolved(client: Any, resolved: Any) -> Any:
     if not fallbacks:
         return client
     targets = [Target(_label(resolved), client, resolved.model, primary=True)]
-    targets += [Target(_label(f), _adapter(f), f.model) for f in fallbacks]
+    targets += [Target(_label(f), _adapter(f), f.model,
+                       takes_tools=(f.provider or "").strip().lower() != claude_code.PROVIDER) for f in fallbacks]
     return FallbackClient(client, targets)
