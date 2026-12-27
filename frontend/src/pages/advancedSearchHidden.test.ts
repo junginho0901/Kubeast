@@ -39,7 +39,7 @@ vi.mock('@tanstack/react-query', async (original) => {
 })
 vi.mock('@/services/api', async (original) => {
   const real = await original<typeof import('@/services/api')>()
-  return { ...real, api: { ...real.api, searchResources: async () => search.answer } }
+  return { ...real, api: { ...real.api, searchResources: async () => { if (search.answer instanceof Error) throw search.answer; return search.answer } } }
 })
 
 const i18n = i18next.createInstance()
@@ -106,6 +106,14 @@ describe('Advanced Search', () => {
     const html = await page({ kind: 'List', items: [], hidden_configmaps: 2 })
     expect(html).toContain('data-testid="search-hidden"')
     expect(html).toMatch(/data-testid="search-hidden".*?[1-9]/s)
+  })
+
+  it('says in words that the cluster refused the credentials, not only how many types failed', async () => {
+    const refused = Object.assign(new Error('x'), { response: { status: 502, data: { code: 'cluster_credentials_refused', detail: 'Cluster c refused the credentials.' } } })
+    const html = await page(refused)
+    expect(html).toContain('data-testid="search-refused"')
+    expect(html).toContain('>Cluster c refused the credentials.<')
+    expect(await page(Object.assign(new Error('x'), { response: { status: 500, data: { detail: 'timed out' } } }))).not.toContain('search-refused')
   })
 
   it('says nothing with none', async () => {

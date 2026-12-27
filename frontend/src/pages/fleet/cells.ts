@@ -1,12 +1,14 @@
 import { isClusterGone } from '@/utils/clusterGone'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 
 // What one cell of the Fleet table says. A read that did not answer is never drawn as 0.
 
-export type CellState = 'forbidden' | 'unreachable' | 'rateLimited' | 'noAnswer' | 'failed' | 'notCounted' | 'loading' | 'notRead' | 'none'
+export type CellState = 'refused' | 'forbidden' | 'unreachable' | 'rateLimited' | 'noAnswer' | 'failed' | 'notCounted' | 'loading' | 'notRead' | 'none'
 export type Cell = { text: string; estimated?: boolean; partial?: boolean } | { state: CellState }
 
 // The words of a failed read by its status: no answer at all is the cluster's silence, a 502 or 504 the store's.
 export function failureState(error: unknown): CellState {
+  if (isClusterCredentialsRefused(error)) return 'refused'
   const status = (error as { response?: { status?: number } } | null)?.response?.status
   if (status === 403) return 'forbidden'
   if (status === 429) return 'rateLimited'

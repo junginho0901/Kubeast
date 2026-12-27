@@ -172,13 +172,16 @@ func collectOrphanUses(ctx context.Context, s *Service, cs kubernetes.Interface,
 	ok("gateways", err)
 }
 
+// orphanUseLists are the lists the uses of a ConfigMap or Secret come from.
+var orphanUseLists = []string{"pods", "deployments", "statefulsets", "daemonsets", "cronjobs", "jobs", "serviceaccounts", "ingresses", "gateways", "storageclasses", "persistentvolumes"}
+
 // orphanFindings: a ConfigMap or Secret no pod, workload template, Job, CronJob, Ingress, Gateway, ServiceAccount,
 // PersistentVolume or StorageClass names. Not judged unless every list the uses come from was read; one made in the
 // last day is left alone. What operators and controllers read by
 // label or by a name they build (a Grafana dashboard sidecar, a Prometheus rule selector, an Argo CD repository) is
 // not visible here and shows as unused: the exemption annotation or the namespace's is the way to say it is used.
 func orphanFindings(in HygieneInput, now time.Time, excluded map[string]bool, nsAnnotations map[string]map[string]string, podUsed map[string]bool, b *hygieneBuilder) {
-	for _, list := range []string{"pods", "deployments", "statefulsets", "daemonsets", "cronjobs", "jobs", "serviceaccounts", "ingresses", "gateways", "storageclasses", "persistentvolumes"} {
+	for _, list := range orphanUseLists {
 		if in.Failed[list] {
 			return
 		}

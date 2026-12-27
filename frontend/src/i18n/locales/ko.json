@@ -78,6 +78,8 @@
     }
   },
   "clusterHygiene": {
+    "notRead": "읽지 못함",
+    "emptyNotRead": "읽을 수 있었던 범위에서는 발견 항목이 없습니다.",
     "reviewUnread": "지난 서명 기록을 읽지 못했습니다",
     "title": "Cluster Hygiene",
     "subtitle": "클러스터를 내 권한으로 읽어 설정상 위험을 모읍니다. 대상은 Pod Security Standards, 이미지 태그, 리소스, Namespace 정책입니다. ServiceAccount 토큰, RBAC, TLS 만료, 다음 Kubernetes 마이너 준비도 봅니다. 검토하고 내보내고 서명합니다.",
@@ -467,6 +469,7 @@
     "searchPlaceholder": "요청자, 클러스터, 역할, 사유, 처리자 검색…"
   },
   "fleet": {
+    "refused": "자격 증명 거절",
     "subtitle": "접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 화면을 열거나 Refresh를 누를 때 읽습니다.",
     "col": {
       "cluster": "클러스터",

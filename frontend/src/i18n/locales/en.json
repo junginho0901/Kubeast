@@ -78,6 +78,8 @@
     }
   },
   "clusterHygiene": {
+    "notRead": "Not read",
+    "emptyNotRead": "No findings in what could be read.",
     "reviewUnread": "Past sign-offs could not be read",
     "title": "Cluster Hygiene",
     "subtitle": "Configuration risks read from the cluster as you. It covers Pod Security Standards, image tags, resources and Namespace policy. It also covers ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.",
@@ -469,6 +471,7 @@
     "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer…"
   },
   "fleet": {
+    "refused": "Credentials refused",
     "subtitle": "Every cluster you can reach, one line each. Read when you open the screen or press Refresh.",
     "col": {
       "cluster": "Cluster",

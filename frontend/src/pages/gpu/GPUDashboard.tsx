@@ -14,6 +14,8 @@ import { RefreshCw } from '@/components/ui/icons'
 import { RefreshFailure } from '@/components/RefreshFailure'
 
 import { useGPUDashboardData } from './gpu-dashboard/useGPUDashboardData'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
+import { failureText } from '@/utils/failureText'
 import { GPUDashboardLoading, GPUDashboardError, GPUDashboardEmpty } from './gpu-dashboard/GPUDashboardStates'
 import { DRAPublicationNotice } from './gpu-dashboard/DRAPublicationNotice'
 import { SummaryCardsRow } from './gpu-dashboard/SummaryCardsRow'
@@ -54,7 +56,8 @@ export default function GPUDashboard() {
   const forbiddenText = isError && isForbiddenError(error)
     ? t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/gpu/dashboard'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
     : undefined
-  const failedText = tr('gpuDashboardPage.error', 'Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.')
+  // a cluster that refused Kubeast's credentials is not "unreachable": the server's words, as other screens say them
+  const failedText = isClusterCredentialsRefused(error) ? failureText(error) : tr('gpuDashboardPage.error', 'Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.')
 
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
@@ -157,7 +160,7 @@ export default function GPUDashboard() {
 
   if (isLoading) return <GPUDashboardLoading />
   if (unread) {
-    return <GPUDashboardError tr={tr} onRefetch={() => refetch()} forbidden={forbiddenText} />
+    return <GPUDashboardError tr={tr} onRefetch={() => refetch()} forbidden={forbiddenText} failed={failedText} />
   }
   // empty only without GPUs, without pods asking for one (pods can wait for GPU nodes that are not there yet) and without
   // a device plugin that has nodes to run on (one that is not ready leaves them with 0 GPUs)

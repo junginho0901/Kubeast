@@ -29,6 +29,8 @@ import { usePermission } from '@/hooks/usePermission'
 import { searchLayer, searchShown, type Searched } from '@/components/search/searchShown'
 import { useAIContext } from '@/hooks/useAIContext'
 import { failureText } from '@/utils/failureText'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
+import { Callout } from '@/components/ui/Callout'
 import { everyUntilRefused } from '@/services/queryDefaults'
 
 const STORAGE_KEY_RESOURCES = 'advanced-search-resources'
@@ -128,6 +130,8 @@ export default function AdvancedSearch() {
       const items: Record<string, unknown>[] = []
       // loaded: the objects the list gave before it failed on a later page
       const errors: { type: string; error: string; loaded?: number; kept?: number }[] = []
+      // the cluster refused Kubeast's credentials: the page says so in words, not only as a count of failed types
+      let refused = ''
       const cut: { type: string; limit: number; remaining?: number }[] = []
       // ConfigMaps answered with parts of their values hidden: the search does not find what was hidden
       let hiddenConfigMaps = 0
@@ -181,6 +185,7 @@ export default function AdvancedSearch() {
             }
           } catch (err: any) {
             if (err?.name === 'CanceledError' || err?.name === 'AbortError') return
+            if (isClusterCredentialsRefused(err)) refused = failureText(err)
             const kept = earlierItems(earlier, type, err)
             if (kept) {
               items.push(...(kept as Record<string, unknown>[]))
@@ -198,7 +203,7 @@ export default function AdvancedSearch() {
       // notices list the types in the order chosen, not in the order the answers came
       const order = (a: { type: string }, b: { type: string }) => resourceTypes.indexOf(a.type) - resourceTypes.indexOf(b.type)
       // what the read listed goes with it, so a search over it says which namespace and types its results come from
-      return { items, byType, errors: errors.sort(order), cut: cut.sort(order), hiddenConfigMaps, namespace, types: [...resourceTypes] }
+      return { refused, items, byType, errors: errors.sort(order), cut: cut.sort(order), hiddenConfigMaps, namespace, types: [...resourceTypes] }
     },
     enabled: resourceTypes.length > 0,
     staleTime: 30_000,
@@ -375,6 +380,8 @@ export default function AdvancedSearch() {
           )}
         </div>
       </div>
+
+      {fetchResult?.refused && <Callout tone="critical" role="alert" data-testid="search-refused">{fetchResult.refused}</Callout>}
 
       {/* Query Editor (with Monaco autocomplete) */}
       <SearchQueryEditor

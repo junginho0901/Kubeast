@@ -44,7 +44,7 @@ Kubeast는 정책을 만들거나 데이터를 저장하지 않습니다.
 
 - 외부 스캐너는 설치하지 않습니다.
 - Cluster → Cluster Hygiene에서 클러스터를 선택하면 k8s-service가 로그인한 사용자의 신원(impersonation)으로 파드·Namespace·NetworkPolicy·RBAC·`kubernetes.io/tls` Secret을 읽습니다. 점검은 조회 시점에 실행하며 별도의 백그라운드 작업은 없습니다.
-- 읽지 못한 목록은 숨기지 않고 "건너뛴 점검"으로 보여 줍니다.
+- 읽지 못한 목록은 숨기지 않고 "건너뛴 점검"으로 보여 줍니다. 목록을 다 읽지 못한 점검의 건수는 0 대신 "읽지 못함"으로, 일부를 찾았으면 `N+`로 보입니다. 심각도와 예외 건수는 그 건수를 내는 점검 중 읽은 것이 있으면 `N+`(`0+` 포함)로, 하나도 못 읽었을 때만 "읽지 못함"으로 보입니다. API에서는 `counts.<이름>_not_read`(1 일부, 2 전부)와 `checks[].not_read`에 적힙니다. 0.9.2 전에 저장한 서명 기록의 0은 못 읽은 것일 수 있으니, 기록을 열어 읽지 못한 목록을 확인하세요.
 
 | 점검 | 근거 | 심각도 |
 |---|---|---|
@@ -154,7 +154,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
     - `kubeast:operator`(Write, `edit`)부터 읽을 수 있습니다.
     - Read에게 열어 주려면 차트 값 `auth.impersonation.viewerProxyServices`에 그 클러스터의 OpenCost·Prometheus Service를 적고 Role을 렌더링해 적용하세요(그 Namespace에서 `<service>:<port>` GET만 허용).
   - 조회 결과는 사용자 식별자별로 60초간 캐시합니다. OpenCost Service를 찾을 때는 개요 캐시 식별자를 사용합니다. 발견한 Service는 10분간 기억하고 발견하지 못한 결과는 5분간 기억합니다.
-  - `GET /api/v1/cluster/cost/status`는 찾았는지와 그 주소를 알려 줍니다. 찾아보지 못한 경우(Service 목록 조회가 실패·거절되었거나 `/healthz`가 응답하지 않음)는 "없음"이 아니라 `available`이 `false`이고 `check_failed`가 `true`이며, `refused`(클러스터가 403으로 답함)와 `reason`이 함께 옵니다. 30초 뒤에 다시 찾습니다. 이때 `GET /api/v1/cluster/cost`는 404 대신 Kubeast가 정한 코드로 답하며 원인의 코드(검색의 404·401·400)는 그대로 쓰지 않습니다. 목록이 거절되면 403, 시간 초과면 504, API 서버가 그 Service의 endpoint를 못 찾으면 503, 그 밖에는 502입니다(목록·`/healthz` 실패, Service 자신의 401·403, 검색이 돌지 않았거나 끝나지 않음). 어느 답이든 메시지에 "could not check for OpenCost"가 들어 있고, "opencost allocation request failed"가 들어 있으면 OpenCost는 찾았지만 할당을 읽지 못한 경우입니다. AI `cost` 도구는 코드보다 이 글을 먼저 보고 `check_failed`로 답하며, `read_failed`는 뒤의 경우가 502·503·504일 때만이고 다른 실패는 이유만 전합니다. 콘솔도 같은 뜻으로 보여 줍니다. 거절된 목록 조회는 사람이 아니라 콘솔의 읽기 계정(클러스터 캐시 신원)의 것입니다.
+  - `GET /api/v1/cluster/cost/status`는 찾았는지와 그 주소를 알려 줍니다. 찾아보지 못한 경우(Service 목록 조회가 실패·거절되었거나 `/healthz`가 응답하지 않음)는 "없음"이 아니라 `available`이 `false`이고 `check_failed`가 `true`이며, `refused`(클러스터가 403으로 답함)와 `reason`이 함께 옵니다. 30초 뒤에 다시 찾습니다. 이때 `GET /api/v1/cluster/cost`는 404 대신 Kubeast가 정한 코드로 답하며 원인의 코드(검색의 404·401·400)는 그대로 쓰지 않습니다. 목록이 거절되면 403, 시간 초과면 504, API 서버가 그 Service의 endpoint를 못 찾으면 503, 그 밖에는 502입니다(목록·`/healthz` 실패, Service 자신의 401·403, 검색이 돌지 않았거나 끝나지 않음). 어느 답이든 메시지에 "could not check for OpenCost"가 들어 있고, "opencost allocation request failed"가 들어 있으면 OpenCost는 찾았지만 할당을 읽지 못한 경우입니다. AI `cost` 도구는 코드보다 이 글을 먼저 보고 `check_failed`로 답하며, `read_failed`는 뒤의 경우가 502·503·504일 때만이고 다른 실패는 이유만 전합니다. 콘솔도 같은 뜻으로 보여 줍니다. 거절된 목록 조회는 사람이 아니라 콘솔의 읽기 계정(클러스터 캐시 신원)의 것입니다. 클러스터가 Kubeast의 자격 증명을 거절한 경우는 여기에 들지 않고, 두 API 모두 `502`와 `code: cluster_credentials_refused`로 답합니다.
   - 권한은 `resource.cost.read`입니다(Read 역할의 `resource.*.read`에 포함).
   - 스위치는 차트 `features.cost.enabled`입니다(기본 켬, 끄면 404를 돌려주고 메뉴를 숨김).
   - 일반 조회이므로 감사 로그를 남기지 않습니다.

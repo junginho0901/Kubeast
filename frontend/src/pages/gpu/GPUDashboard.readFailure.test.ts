@@ -21,11 +21,11 @@ beforeAll(async () => {
 })
 beforeEach(() => { layers.length = 0 })
 
-function open(status: number, detail: string) {
+function open(status: number, detail: string, code?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
   const key = ['gpu', 'dashboard', 'dra-publication']
   const q = qc.getQueryCache().build(qc, { queryKey: key })
-  q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status, data: { detail } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+  q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status, data: { detail, code } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
   const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(GPUDashboard)))))
   return { html, layer: layers.filter((l) => (l.source ?? 'base') === 'base').at(-1) }
 }
@@ -36,6 +36,14 @@ describe('GPU Dashboard read failure layer', () => {
     expect(html).toContain('Could not load GPU data')
     expect(layer?.summary).toContain('Could not load GPU data')
     expect(layer?.data).toMatchObject({ failed: { status: 500, reason: 'nodes timed out' } })
+  })
+
+  it('a cluster that refused the credentials says that, not that it may be unreachable', () => {
+    const detail = 'Cluster c refused the credentials.'
+    const { html, layer } = open(502, detail, 'cluster_credentials_refused')
+    expect(html).toContain(detail)
+    expect(html).not.toContain('temporarily unreachable')
+    expect(layer?.summary).toBe(detail)
   })
 
   it('a refusal says refused', () => {
