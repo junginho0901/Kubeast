@@ -143,3 +143,16 @@ func TestTheClusterAndPodHealthTemplatesReadTheObjectsOwnNamespace(t *testing.T)
 		}
 	}
 }
+
+// No panel of the cluster and pod health templates keeps exported_ labels apart: both kinds of scrape would add a Pod or
+// a Node twice.
+func TestTheClusterAndPodHealthTemplatesKeepNoExportedLabelApart(t *testing.T) {
+	kept := regexp.MustCompile(`by \([^)]*exported_`)
+	for _, id := range []string{"k8s-pod-health", "k8s-cluster-overview"} {
+		for _, e := range exprsOf(t, id) {
+			if kept.MatchString(e) {
+				t.Errorf("%s: %s", id, e)
+			}
+		}
+	}
+}

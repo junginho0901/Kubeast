@@ -44,7 +44,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (phase) (max by (namespace, pod, phase, exported_namespace, exported_pod) (kube_pod_status_phase))",
+              "expr": "sum by (phase) (max by (namespace, pod, phase) (label_replace(label_replace(kube_pod_status_phase, \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"), \"pod\", \"$1\", \"exported_pod\", \"(.+)\")))",
               "legend": "{{phase}}",
               "instant": true
             }
@@ -76,7 +76,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "label_replace(kube_deployment_spec_replicas, \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\") - label_replace(kube_deployment_status_replicas_available, \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\") > 0",
+              "expr": "max by (namespace, deployment) (label_replace(kube_deployment_spec_replicas, \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\")) - max by (namespace, deployment) (label_replace(kube_deployment_status_replicas_available, \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\")) > 0",
               "legend": "{{namespace}}/{{deployment}}",
               "instant": true
             }
