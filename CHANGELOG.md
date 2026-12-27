@@ -57,7 +57,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.
-- Helm: after a write runs out of time, the values and rollback windows offer it again only once the release reads as failed (the values window after a new preview, which can send the same values again). The row a Helm write leaves before it runs is not taken by an audit sink's `failure` filter or raised to `error` at PagerDuty, and the AI's audit search pairs it with the outcome. Messages name the History tab as the screen does.
+- Helm: after a write runs out of time, the values and rollback windows offer it again only once the release reads as failed (the values window after a new preview, which can send the same values again). The Values tab offers the preview for unchanged values while the release is failed. The row a Helm write leaves before it runs is not taken by an audit sink's `failure` filter or raised to `error` at PagerDuty, and the AI's audit search pairs it with the outcome. Messages name the History tab as the screen does.
 - The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
 - AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
 - A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
