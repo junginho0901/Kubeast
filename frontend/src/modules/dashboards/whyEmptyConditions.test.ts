@@ -231,6 +231,134 @@ describe('why-empty and a window that reaches before the range', () => {
     api.logLabels.mockResolvedValue({ values: ['shop'] })
     await draw({ kind: 'logMetric', refId: 'A', cluster: 'c1', expr: 'count_over_time({app="shop"}[5m])', instant: false, start: 3600, end: 7200, step: 15 }, undefined, { span: 3600 })
     await press()
-    expect(api.logql.mock.calls[0][2]).toBe(new Date(3300 * 1000).toISOString())
+    expect(api.logql.mock.calls.map((c) => [c[2], c[3]])).toEqual([[3600, 7200], [3300, 3600]].map((r) => r.map((t) => new Date(t * 1000).toISOString())))
+  })
+})
+
+// a store with times and the server's two caps: a label read is cut to 7 days (and says how long it was), a log read over 24 hours is refused
+describe('why-empty against series and lines that have a time', () => {
+  const NOW = 2_000_000
+  const HOUR = 3600
+  const DAY = 24 * HOUR
+  type Row = { labels: Record<string, string>; from: number; to: number }
+  const row = (app: string, from = 0, to = NOW): Row => ({ labels: { __name__: 'x_total', app, env: 'prod' }, from, to })
+  const matching = (rows: Row[], query: string, start: number, end: number) => rows.filter((r) => r.to >= start && r.from <= end
+    && [...query.matchAll(/(\w+)="([^"]*)"/g)].every(([, k, v]) => r.labels[k] === v))
+  const at = (iso: string) => Date.parse(iso) / 1000
+
+  function store(rows: Row[]) {
+    api.get.mockResolvedValue(up)
+    api.instant.mockResolvedValue({ available: true, results: [] })
+    api.labels.mockImplementation(async (_c: string, o: { label?: string; selector: string; since?: string; start?: number; end?: number }) => {
+      const end = o.end ?? NOW
+      const len = Math.min(o.start !== undefined ? end - o.start : parseInt(o.since!, 10), 7 * DAY)
+      const found = matching(rows, o.selector, end - len, end)
+      return { available: true, values: [...new Set(found.map((r) => r.labels[o.label!]).filter(Boolean))], since: `${len}s` }
+    })
+    const capped = (start: string, end: string) => {
+      if (at(end) - at(start) > DAY) throw Object.assign(new Error('x'), { response: { status: 400, data: { detail: 'the range is longer than 24h0m0s' } } })
+    }
+    api.logql.mockImplementation(async (_c: string, q: string, start: string, end: string) => { capped(start, end); return { lines: matching(rows, q, at(start), at(end)).slice(0, 1) } })
+    api.logLabels.mockImplementation(async (_c: string, o: { label?: string; start: string; end: string }) => {
+      capped(o.start, o.end)
+      const found = matching(rows, '', at(o.start), at(o.end))
+      return { values: o.label ? [...new Set(found.map((r) => r.labels[o.label!]).filter(Boolean))] : ['app', 'env'] }
+    })
+  }
+  const over = (expr: string, span: number, kind: 'prometheus' | 'logMetric' = 'prometheus'): PanelRequest => ({ kind, refId: 'A', cluster: 'c1', expr, instant: false, start: NOW - span, end: NOW, step: 15, ...(kind === 'prometheus' ? { interval: '' } : {}) } as PanelRequest)
+  const look = async (request: PanelRequest, span: number, filters?: AdhocFilter[]) => {
+    await draw(request, undefined, { span, since: `${span}s`, filters })
+    await press()
+    return container.textContent
+  }
+  const asked = () => api.labels.mock.calls.map((c) => { const o = c[1] as { since?: string; start?: number; end?: number }; return o.start !== undefined ? o.end! - o.start : parseInt(o.since!, 10) })
+  const NONE = 'Nothing matches app="shop".'
+
+  it('keeps the answer of a 24 hour log panel', async () => {
+    store([row('cart')])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m]))', DAY, 'logMetric'), DAY)).toContain(NONE)
+  })
+
+  it('does not ask a week of labels for the other side\'s week-old offset', async () => {
+    store([row('cart')])
+    expect(await look(over('rate(x_total{app="shop"}[5m]) / rate(x_total{app="shop"}[5m] offset 1w)', HOUR), HOUR)).toContain(NONE)
+    expect(Math.max(...asked())).toBeLessThanOrEqual(HOUR + 300)
+  })
+
+  it('judges the side without offset by its own hour, not the other side\'s day', async () => {
+    store([row('cart'), row('shop', 0, NOW - 10 * HOUR)])
+    expect(await look(over('rate(x_total{app="shop"}[5m]) / rate(x_total{app="shop"}[5m] offset 1d)', HOUR), HOUR)).toContain(NONE)
+  })
+
+  it('moves both ends of a log read by the offset', async () => {
+    store([row('cart'), row('shop', NOW - 3 * HOUR - 60, NOW - 3 * HOUR)])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m] offset 6h))', HOUR, 'logMetric'), HOUR)).toContain(NONE)
+  })
+
+  it('judges a selector whatever the window of the other one is', async () => {
+    store([row('cart')])
+    expect(await look(over('rate(x_total{app="shop"}[5m]) > on () avg_over_time(y_total[1d])', HOUR), HOUR)).toContain(NONE)
+  })
+
+  const app: AdhocFilter = { key: 'app', operator: '=', value: 'shop' }
+
+  it('blames no label or filter for a selector under an offset, however the grammar places it', async () => {
+    store([row('cart'), row('shop', NOW - 3 * HOUR)])
+    const text = await look(over('x_total{app="shop"} - x_total{app="shop"} offset 1d', HOUR), HOUR, [app])
+    expect(byTestId(container, 'why-empty-no-match')).toBeUndefined()
+    expect(text).not.toContain(NONE)
+  })
+
+  it('blames no label of the side the offset does not move', async () => {
+    store([row('cart'), row('shop', NOW - 3 * DAY)])
+    expect(await look(over('x_total{app="shop"} > on () x_total{app="cart"} offset 1w', HOUR), HOUR)).not.toContain(NONE)
+  })
+
+  it('says no "nothing matches" about a week ago of a label that is there now', async () => {
+    store([row('cart'), row('shop', NOW - 3 * DAY)])
+    expect(await look(over('sum(rate(x_total{app="shop"}[5m] offset 1w))', HOUR), HOUR)).not.toContain(NONE)
+  })
+
+  it('says how much earlier a log query with offset read', async () => {
+    store([row('cart')])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m] offset 6h))', HOUR, 'logMetric'), HOUR)).toContain(`The query has offset 6h, so this is about 6h earlier. ${NONE}`)
+  })
+
+  it('reads no log ahead of now', async () => {
+    store([row('cart')])
+    const end = Math.floor(Date.now() / 1000)
+    await draw({ kind: 'logMetric', refId: 'A', cluster: 'c1', expr: 'sum(count_over_time({app="shop"}[5m] offset -1h))', instant: false, start: end - HOUR, end, step: 15 }, undefined, { span: HOUR })
+    await press()
+    expect(api.logql).not.toHaveBeenCalled()
+    expect(byTestId(container, 'why-condition')!.textContent).toContain('could not be judged')
+  })
+
+  it('blames no filter for an app that was there when the offset reads and is gone now', async () => {
+    store([row('cart'), row('shop', 0, NOW - 3 * DAY)])
+    await look(over('x_total{app="shop"} offset 1w > 5', HOUR), HOUR, [app])
+    expect(api.labels).not.toHaveBeenCalled()
+    expect(byTestId(container, 'why-empty-no-match')).toBeUndefined()
+  })
+
+  it('reads a condition\'s label as much further back as its window', async () => {
+    store([row('cart')])
+    await look(over('rate(x_total{app="shop"}[5m])', HOUR), HOUR)
+    expect(asked()).toEqual([HOUR + 300])
+  })
+
+  it('says how much later a log query with a negative offset read', async () => {
+    store([row('cart')])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m] offset -1h))', HOUR, 'logMetric'), HOUR)).toContain(`The query has offset -1h, so this is about 1h later. ${NONE}`)
+  })
+
+  it('does not blame the log values when the line is just before the range', async () => {
+    store([row('cart'), row('shop', NOW - HOUR - 200, NOW - HOUR - 100)])
+    await look(over('sum(count_over_time({app="shop"}[5m]))', HOUR, 'logMetric'), HOUR)
+    expect(container.textContent).not.toContain(NONE)
+  })
+
+  it('keeps the answer when the part before the range is more than one log read may hold', async () => {
+    store([row('cart')])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m] offset 2d))', DAY, 'logMetric'), DAY)).toContain(NONE)
   })
 })

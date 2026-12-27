@@ -30,21 +30,21 @@ const REGISTRATION_WARNINGS = ['this metrics store is a Service: ', 'This store 
 const partial = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w) && !REGISTRATION_WARNINGS.some((r) => w.startsWith(r)))
 const shortened = (asked: string | undefined, answered: string | undefined) => !!asked && !!answered && (seconds(answered) ?? Infinity) < (seconds(asked) ?? 0)
 
+/** A label read's `since` with a selector's window before the range. */
+export const widened = (since: string | undefined, window: number) => (since ? `${parseInt(since, 10) + Math.ceil(window)}s` : since)
+
 /** The label reads behind the button: through the dashboard's query door, and no answer where the store gave only part of one. */
 export const labelReader = (cluster: string, source: string | undefined, since: string | undefined, signal?: AbortSignal): ReadLabel => async (label, selector) => {
   const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, since, source }, signal))
   return partial(answer.warnings) || shortened(since, answer.since) ? { available: false } : answer
 }
 
-/** The label reads' `since` moved `back` seconds further, to where the query reads from. */
-export const widened = (since: string | undefined, back: number) => (since ? `${parseInt(since, 10) + Math.ceil(back)}s` : since)
-
 export async function explainEmpty(r: Sent, since: string | undefined, span: number | undefined, signal?: AbortSignal): Promise<ConditionWhy> {
   const run = dashboardQueries.run.bind(dashboardQueries)
   if (r.kind === 'prometheus') {
     return whyMetric(r.expr, await parserFor('prometheus'), {
       span,
-      labels: (label, selector, back) => labelReader(r.cluster, r.source, widened(since, back), signal)(label, selector),
+      labels: (label, selector, reach) => labelReader(r.cluster, r.source, widened(since, reach.window), signal)(label, selector),
       empty: async (query) => {
         const answer = await run(() => queryApi.instant(r.cluster, query, r.end, signal, r.origin, r.source, r.namespaces))
         if (!answer.available) return null
@@ -63,20 +63,28 @@ export async function explainEmpty(r: Sent, since: string | undefined, span: num
   // the request does not name its log store: what is LogQL is read as LogQL, anything else as LogsQL
   const parser = await parserFor('loki')
   const store = readTree('loki', r.expr, parser) ? 'loki' : 'victorialogs'
-  const from = (back: number) => (back > 0 ? new Date(Date.parse(range.start) - back * 1000).toISOString() : range.start)
-  const listed = async (back: number, label?: string) => {
-    const answer = await run(() => queryApi.logLabels(r.cluster, { label, start: from(back), end: range.end, namespace: r.namespace, source: r.source }, signal))
+  // the range moved by the query's offset, or the `before` seconds just ahead of its start
+  const over = (shift: number, before: number) => {
+    if (!shift && !before) return range
+    const moved = (t: string, more: number) => new Date(Date.parse(t) - (shift + more) * 1000).toISOString()
+    return before ? { start: moved(range.start, before), end: moved(range.start, 0) } : { start: moved(range.start, 0), end: moved(range.end, 0) }
+  }
+  const listed = async (shift: number, before: number, label?: string) => {
+    const answer = await run(() => queryApi.logLabels(r.cluster, { label, ...over(shift, before), namespace: r.namespace, source: r.source }, signal))
     return { available: !partial(answer.warnings), values: answer.values, truncated: answer.truncated }
   }
   return whyLogs(store, r.expr, r.kind === 'logMetric', parser, {
     span,
-    line: async (query, back) => {
-      const answer = await run(() => queryApi.logql(r.cluster, query, from(back), range.end, 1, signal, r.dashboard, r.namespace, r.origin, r.source))
+    line: async (query, shift, before) => {
+      const at = over(shift, before)
+      // a negative offset can move the range past now, where no line is yet and the server takes no such range
+      if (shift < 0 && Date.parse(at.end) > Date.now()) return null
+      const answer = await run(() => queryApi.logql(r.cluster, query, at.start, at.end, 1, signal, r.dashboard, r.namespace, r.origin, r.source))
       // an empty answer that was cut short is no proof of no line
       return (answer.lines ?? []).length > 0 ? true : answer.truncated || partial(answer.warnings) ? null : false
     },
-    values: (label, back) => listed(back, label),
-    ...(store === 'loki' ? { names: (back: number) => listed(back) } : {}),
+    values: (label, shift, before) => listed(shift, before, label),
+    ...(store === 'loki' ? { names: (shift: number, before: number) => listed(shift, before) } : {}),
   })
 }
 

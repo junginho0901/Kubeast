@@ -360,7 +360,7 @@ describe('a window that reaches before the range', () => {
   const HOUR = 3600
   const withSpan = (store: ReturnType<typeof metricStore>) => {
     const backs: number[] = []
-    return { backs, store: { ...store, span: HOUR, labels: (label: string, selector: string, back = 0) => { backs.push(back); return store.labels(label, selector) } } }
+    return { backs, store: { ...store, span: HOUR, labels: (label: string, selector: string, reach?: { window: number; offset: number }) => { backs.push(reach?.window ?? 0); return store.labels(label, selector) } } }
   }
 
   it('blames no label when the window is longer than the range', async () => {
@@ -373,7 +373,7 @@ describe('a window that reaches before the range', () => {
     }
   })
 
-  it('reads the labels as far back as a shorter window and offset reach', async () => {
+  it('reads the labels as far back as a shorter window reaches', async () => {
     const { store, backs } = withSpan(metricStore())
     await metric('rate(x_total{app="shop"}[5m])', store)
     expect(backs).toEqual([300])
@@ -381,8 +381,8 @@ describe('a window that reaches before the range', () => {
 
   const lines = (backs: number[]) => ({
     span: HOUR,
-    line: async (_: string, back = 0) => { backs.push(back); return false },
-    values: async (_: string, back = 0) => { backs.push(back); return { available: true, values: ['cart'] } },
+    line: async (_: string, _shift: number, back: number) => { backs.push(back); return false },
+    values: async (_: string, _shift: number, back: number) => { backs.push(back); return { available: true, values: ['cart'] } },
     names: async () => ({ available: true, values: ['app'] }),
   })
 
@@ -394,7 +394,8 @@ describe('a window that reaches before the range', () => {
   it('reads the lines and values of a LogQL count as far back as its window', async () => {
     const backs: number[] = []
     expect(await whyLogs('loki', 'count_over_time({app="batch"}[5m]) > 5', true, await parserFor('loki'), lines(backs))).toMatchObject({ kind: 'noValue' })
-    expect(backs).toEqual([300, 300])
+    // the range first: its lines and values, then the 5 minutes before it for each
+    expect(backs).toEqual([0, 0, 300, 300])
   })
 })
 
@@ -411,5 +412,94 @@ describe('a LogsQL stream filter that is not an AND of conditions', () => {
 
   it('reads the escapes of a field', async () => {
     expect(await whyLogs('victorialogs', 'app:="caf\\u00e9"', false, null, { ...reads, values: async () => ({ available: true, values: ['café'] }) })).not.toMatchObject({ kind: 'noValue' })
+  })
+})
+
+describe('what each selector reads', () => {
+  const at = () => {
+    const store = metricStore()
+    const reaches: { window: number; offset: number }[] = []
+    return { reaches, store: { ...store, span: 3600, labels: (label: string, selector: string, reach?: { window: number; offset: number }) => { reaches.push(reach!); return store.labels(label, selector) } } }
+  }
+
+  it('judges no label of a selector under an offset or `@`', async () => {
+    for (const q of ['x_total{app="shop"} offset 1d', 'x_total{app="shop"} @ 1700000000', 'x_total{app="shop"} - x_total{app="shop"} offset 1d', 'x_total{app="shop"} > on () x_total{app="cart"} offset 1w']) {
+      const store = at()
+      expect((await metric(q, store.store)).kind, q).not.toBe('noValue')
+      expect(store.reaches, q).toEqual([])
+    }
+  })
+
+  it('writes the offset the grammar puts over both sides only where Prometheus reads it', async () => {
+    const store = metricStore(SERIES, ['> on ()'])
+    store.empty = async (query: string) => { store.reads.push(`instant ${query}`); return query.includes('> on ()') }
+    expect(await metric('x_total{app="shop-api"} > on () x_total{app="cart"} offset 1w', store)).toEqual({ kind: 'step', step: '> on () x_total{app="cart"} offset 1w' })
+    expect(store.reads).toEqual(['instant count(x_total{app="shop-api"})', 'instant count(x_total{app="cart"} offset 1w)', 'instant count(x_total{app="shop-api"} > on () x_total{app="cart"} offset 1w)'])
+  })
+
+  it('reaches the step of two sides under an offset inside the reads of one press', async () => {
+    const store = metricStore(SERIES, ['> 100'])
+    store.empty = async (query: string) => query.includes('> 100')
+    const side = 'sum(x_total{app="cart",code="500"}'
+    expect(await metric(`${side}) / ${side} offset 1w) > 100`, { ...store, span: 3600 } as typeof store)).toEqual({ kind: 'step', step: '> 100' })
+  })
+
+  it('keeps the verdict of the range when no read is left to look before it', async () => {
+    let reads = 0
+    const store = {
+      span: 3600,
+      line: async (q: string) => { reads++; return !q.includes('|=') },
+      values: async (label: string) => { reads++; return { available: true, values: label === 'c' ? ['other'] : ['1'] } },
+    }
+    const q = 'count_over_time({a="1", b="1", c="1"}[5m])'
+    expect(await whyLogs('loki', q, true, await parserFor('loki'), { ...store, line: async () => { reads++; return false } })).toMatchObject({ kind: 'noValue', condition: 'c="1"' })
+    expect(reads).toBe(WHY_READS.logs)
+  })
+})
+
+describe('a LogQL query with an offset', () => {
+  const reads = { line: async () => false, values: async () => ({ available: true, values: ['cart'] }) }
+  it('says with the verdict how much earlier or later it read', async () => {
+    const parser = await parserFor('loki')
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m] offset 1w)', true, parser, reads)).toMatchObject({ kind: 'noValue', offset: '1w' })
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m] offset -1h)', true, parser, reads)).toMatchObject({ kind: 'noValue', offset: '-1h' })
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m])', true, parser, reads)).not.toHaveProperty('offset')
+  })
+})
+
+describe('the step of a query with an offset, by the binding of each operator', () => {
+  // empty exactly for the reads named, whatever the series
+  const only = (...empty: string[]) => ({ ...metricStore(), empty: async (query: string) => empty.includes(query) })
+  const A = 'x_total'
+  const B = 'x_total offset 1w'
+
+  it('binds what comes after the offset to its selector as Prometheus does', async () => {
+    // ^, then * / %, then + -: each takes `B` before `>` does
+    for (const op of ['^', '*', '/', '%', '+', '-']) {
+      expect(await metric(`${A} > ${B} ${op} 2`, only(`count(${A} > ${B} ${op} 2)`)), op).toEqual({ kind: 'step', step: `> ${B} ${op} 2` })
+    }
+    // a comparison binds as `>` does, from the left
+    expect(await metric(`${A} > ${B} == 2`, only(`count(${A} > ${B} == 2)`))).toEqual({ kind: 'step', step: '== 2' })
+    // `and` and `unless` bind after the comparison
+    for (const op of ['and', 'unless']) {
+      expect(await metric(`${A} > ${B} ${op} x_total`, only(`count(${A} > ${B} ${op} x_total)`)), op).toEqual({ kind: 'step', step: `${op} x_total` })
+      expect(await metric(`${A} > ${B} ${op} x_total`, only(`count(${A} > ${B})`)), op).toEqual({ kind: 'step', step: `> ${B}` })
+    }
+    // `or` binds last: neither side alone empties the query
+    expect(await metric(`${A} > ${B} or x_total`, only(`count(${A} > ${B})`))).toEqual({ kind: 'unknown' })
+    expect(await metric(`x_total or ${B} * x_total`, only('count(x_total)'))).toEqual({ kind: 'unknown' })
+  })
+
+  it('writes an `@` with the selector it follows', async () => {
+    const at = 'x_total @ 1700000000'
+    expect(await metric(`${A} > ${at} * 2`, only(`count(${A} > ${at} * 2)`))).toEqual({ kind: 'step', step: `> ${at} * 2` })
+    expect(await metric(`${A} - ${at}`, only(`count(${at})`))).toEqual({ kind: 'noSeries', selector: at })
+  })
+})
+
+describe('a log verdict that says nothing of the reads', () => {
+  it('carries no offset', async () => {
+    const reads = { line: async () => null, values: async () => ({ available: false }) }
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m] offset 1w)', true, await parserFor('loki'), reads)).toEqual({ kind: 'unknown' })
   })
 })
