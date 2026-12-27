@@ -217,7 +217,9 @@ func TestSelectingPart(t *testing.T) {
 		`_stream:{app="web"} severity:~"(?i)^(error)$" | stats count()`: `_stream:{app="web"}`,
 		`k8s.pod.name:="web-0" user.id:="7" "secret words" _msg:~"tok"`: `k8s.pod.name:="web-0"`,
 		`"k8s.namespace.name": web AND error`:                           `"k8s.namespace.name":web`,
-		`not {app="web"} -k8s.pod.name:x !{a="b"} secret`:               `*`,
+		`not {app="web"} -k8s.pod.name:x !{a="b"} secret`:               `-k8s.pod.name:x`,
+		`not k8s.pod.name:="web-0" !k8s.namespace.name:web -user.id:7`:  `not k8s.pod.name:="web-0" !k8s.namespace.name:web`,
+		`-k8s.pod.name:in(secret | fields k8s.pod.name) not secret`:     `*`,
 		`{app="web"}{env="a b|c"} # or {x="y"}` + "\n" + `boom`:         `{app="web"} {env="a b|c"}`,
 		`{app="web"} (error or warn)`:                                   `{app="web"}`,
 		`k8s.pod.name:in(secret | fields k8s.pod.name)`:                 `*`,
@@ -275,7 +277,7 @@ func TestVictoriaLogsLevelsAnswerTheSelectorTheyRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	for q, read := range map[string]string{
-		`{app="web"} k8s.pod.name:="web-0" severity:="error" secret not k8s.pod.name:x`: `{app="web"} k8s.pod.name:="web-0"`,
+		`{app="web"} k8s.pod.name:="web-0" severity:="error" secret not k8s.pod.name:x`: `{app="web"} k8s.pod.name:="web-0" not k8s.pod.name:x`,
 		`k8s.pod.name:web-0 severity:error`:                                             `k8s.pod.name:web-0`,
 		`severity:error secret`:                                                         ``,
 	} {
