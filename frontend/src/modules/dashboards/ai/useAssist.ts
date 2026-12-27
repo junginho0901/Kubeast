@@ -216,7 +216,7 @@ export function useAssist(i: AssistInput): AssistState {
   const [syntaxRefused, setSyntaxRefused] = useState<QueryProblem | null>(null)
   const [notices, setNotices] = useState<AssistNotice[]>([])
   // `putAs`: the queries the answer put in; a kept name is spoken of only while the query is as it was put in
-  const [notPut, setNotPut] = useState<(Held & { putAs?: Record<string, string> }) | null>(null)
+  const [notPut, setNotPut] = useState<(Held & { putAs?: Record<string, string>; answered?: EditorDraft; movedWaiting?: ReadonlySet<string> }) | null>(null)
   const [told, setTold] = useState<ShownNotice[]>([])
   // every cluster's name: a name in the person's words may be a cluster's and not a namespace's
   const clusters = useQuery({ queryKey: ['clusters-accessible'], queryFn: () => clustersApi.listClusters(true), enabled: available, retry: false, staleTime: 30_000 })
@@ -243,11 +243,12 @@ export function useAssist(i: AssistInput): AssistState {
   const live = stillAI(held, after.current, i.draft)
 
   // an answer's actions on the draft as it is now; `sent` is the draft they were asked of
-  const apply = useCallback((data: Pick<AssistAnswer, 'actions' | 'dropped'>, sent: EditorDraft, otherLanguage: ReadonlySet<string>) => {
+  // `left` names fields to leave as they are on top of those changed since `sent`
+  const apply = useCallback((data: Pick<AssistAnswer, 'actions' | 'dropped'>, sent: EditorDraft, otherLanguage: ReadonlySet<string>, left: ReadonlySet<string> = new Set()) => {
     if (data.actions.length === 0) return undefined
     // the draft as it is now: the person went on while the answer was awaited
     const now = latest.current
-    const meanwhile = changedKeys(sent, now.draft)
+    const meanwhile = new Set([...left, ...changedKeys(sent, now.draft)])
     const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile, otherLanguage })
     if (done.changes.length > 0) {
       const kept = stillAI(heldNow.current, after.current, now.draft)
@@ -533,6 +534,8 @@ export function useAssist(i: AssistInput): AssistState {
         if (missing.length > 0 && shared) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
       setNotices([...notes])
+      // what the person changed while the answer was awaited: a query picked later leaves it too
+      const movedWaiting = changedKeys(cur.draft, latest.current.draft)
       const done = apply({ actions: fitted, dropped }, cur.draft, otherLanguage)
       const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
       // a query counts once it is in the panel: one held back counts when the person puts it in
@@ -572,7 +575,7 @@ export function useAssist(i: AssistInput): AssistState {
         return true
       }))
       if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0) {
-        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1 })
+        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: done?.draft ?? latest.current.draft, movedWaiting })
       }
     } catch (err) {
       setFailure(detailOf(err))
@@ -592,7 +595,11 @@ export function useAssist(i: AssistInput): AssistState {
     const fill = notPut?.fill?.filter((q) => q.ref_id !== ref) ?? []
     const kept = notPut?.kept?.filter((q) => q.ref_id !== ref) ?? []
     const came = actionsBeside((notPut?.namespaces?.find((q) => q.ref_id === ref) ?? notPut?.fill?.find((q) => q.ref_id === ref))?.with)
-    const done = apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }, ...came], dropped: [] }, latest.current.draft, new Set())
+    // a field changed by hand since the press stays; the picked query's own box is what the pick replaces
+    const own = [`query:${ref}`, `expr:${ref}`]
+    const sent = notPut?.answered ?? latest.current.draft
+    const moved = new Set([...(notPut?.movedWaiting ?? []), ...changedKeys(sent, latest.current.draft)].filter((k) => !own.includes(k)))
+    const done = apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }, ...came], dropped: [] }, latest.current.draft, new Set(), moved)
     if (came.length > 0 && done?.changes.length) for (const q of [...rest, ...fill]) delete q.with
     const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
     // a query the draft refused stays offered

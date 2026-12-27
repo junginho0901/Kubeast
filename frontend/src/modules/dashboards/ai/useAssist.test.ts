@@ -471,6 +471,30 @@ describe('what the server held back, in the editor', () => {
     expect(hook({ obs }).notPut?.namespaces?.map((q) => q.ref_id)).toEqual(['A'])
   })
 
+  it('leaves a unit changed by hand while a query waits to be picked', async () => {
+    current = { ...first, form: { ...first.form, unit: 'short', queries: [{ refId: 'A', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    post.mockResolvedValue(answer({ actions: [], namespace_held: [{ ...held('A'), with: [{ id: 'set_unit', args: { unit: 'bytes' } }] }] }))
+    await hook({ obs }).run('write_query', 'shop')
+    typed({ unit: 'percent' })
+    await hook({ obs }).putQuery('A', held('A').expr)
+    expect(current.form.queries[0].expr).toBe(held('A').expr)
+    expect(current.form.unit).toBe('percent')
+  })
+
+  it('leaves a unit changed by hand while the answer was awaited', async () => {
+    current = { ...first, form: { ...first.form, unit: 'short', queries: [{ refId: 'A', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    post.mockImplementationOnce(async () => {
+      typed({ unit: 'percent' })
+      hook({ obs })
+      return answer({ actions: [], namespace_held: [{ ...held('A'), with: [{ id: 'set_unit', args: { unit: 'bytes' } }] }] })
+    })
+    await hook({ obs }).run('write_query', 'shop')
+    await hook({ obs }).putQuery('A', held('A').expr)
+    expect(current.form.unit).toBe('percent')
+  })
+
   it('moves the one query to the other store and asks the same words there', async () => {
     other.mockResolvedValue({ data: [] })
     post.mockResolvedValue(answer({ actions: [], store: 'logs' }))
