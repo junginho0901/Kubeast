@@ -2196,6 +2196,7 @@
       "profilesTitle": "Profiles",
       "profilesSubtitle": "Draw one profile of this cluster's profile store as a flame graph, or compare two.",
       "sourcesFailed": "The cluster's data sources could not be read: {{reason}}",
+      "storesUnread": "Which stores this cluster has could not be read.",
       "metricsOff": "This cluster has no metrics to read here.",
       "logsOff": "This cluster has no logs to read here.",
       "logsDenied": "You do not have permission to read logs on this cluster (it needs {{permission}}).",
@@ -3535,7 +3536,8 @@
       "spansBasis": "Spans longer than {{ms}} ms in the {{traces}} traces the search returned (at most {{limit}} traces, {{spss}} spans of each); not every slow span.",
       "spansBasisAll": "The slowest spans in the {{traces}} traces the search returned (at most {{limit}} traces, {{spss}} spans of each); not every slow span.",
       "noSpans": "The search returned no span.",
-      "noSearch": "Slow spans are shown where the cluster's trace store is Tempo."
+      "noSearch": "Slow spans are shown where the cluster's trace store is Tempo.",
+      "storeUnread": "Which trace store this cluster has could not be read, so slow spans were not searched."
     },
     "serviceMap": {
       "title": "Service map",

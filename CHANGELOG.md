@@ -67,6 +67,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - "Write the query" and "Fix with AI" on a Prometheus query are told the label names on its metrics, under Explore's query box and in a panel whose query box is empty, so a cluster that names its namespace or pod label otherwise is not answered with a label it has not.
+- A store whose list of registered clusters could not be read, or a trace store that gives no names, is said to be unread and not absent: in the AI's dashboard checks, in an alert investigation, in dashboard panels, Explore and the Logs, Traces and Profiles screens, and in the Service details window. The window also says when there is no Prometheus to read, and a check line says that Kubeast reads no such store, not that the cluster has none.
 - The AI's reads of a dashboard panel, and its check of a draft, say when the panel's own relative time or time shift cannot be read and is not applied.
 - With `ai.causeTraceFirst` on, cause investigation: a question in Korean such as `502가` or `timeout이 request에서` is seen as a symptom of failing or slow requests.
 - The AI service holds its reads to one upstream to 80 at once; many reads cancelled together could leave the connection pool full and every later read timing out until a restart

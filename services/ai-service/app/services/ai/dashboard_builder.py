@@ -1562,6 +1562,12 @@ def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
+def _not_listed(found: dict, tool: str) -> str:
+    """Why /features does not name a store for the cluster: "unread" when the list of registered clusters was not read."""
+    said = found.get("logSearch" if tool.startswith("loki") else "traceStore") or {}
+    return "unread" if said.get("clustersUnread") else "no_store"
+
+
 async def _store_offered(service, tool: str, cluster: str, deadline: float) -> str:
     """Why the turn did not offer a store's read: "no_store", "unread" when the cluster's features could not be read,
     or "" when the store is there."""
@@ -1570,7 +1576,7 @@ async def _store_offered(service, tool: str, cluster: str, deadline: float) -> s
     found = await _features_found(service, cluster, deadline)
     if found is None:
         return "unread"
-    return "" if features.gated_names([tool], found, cluster, getattr(service, "token", None)) else "no_store"
+    return "" if features.gated_names([tool], found, cluster, getattr(service, "token", None)) else _not_listed(found, tool)
 
 
 async def _latency_source(service, client, cluster: str, deadline: float, names, out: dashboard_pieces.Sources) -> None:
@@ -1851,7 +1857,7 @@ async def _stores(service, token, cluster: str, metrics: str, deadline: float) -
         elif found is None:
             out[family] = "unread"
         else:
-            out[family] = "ok" if features.gated_names([tool], found, cluster, token) else "no_store"
+            out[family] = "ok" if features.gated_names([tool], found, cluster, token) else _not_listed(found, tool)
     return out
 
 
@@ -2248,7 +2254,7 @@ def _not_put(plan: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # why a signal is not on the board, as the screen words it (dashboardPlan reasons); a row left out has no reason code
-_ABSENT_WHY = {"left_out": "it can be read, but no panel of this board shows it", "no_store": "this cluster has no store for it",
+_ABSENT_WHY = {"left_out": "it can be read, but no panel of this board shows it", "no_store": "Kubeast reads no such store for this cluster",
                "forbidden": "you do not have permission to read it", "unread": "the store could not be read",
                "names_unread": "the metric names could not be read", "no_metric_name": "no metric name here reads as this",
                "not_checked": "not checked", "names_truncated": "the metric name list was cut",

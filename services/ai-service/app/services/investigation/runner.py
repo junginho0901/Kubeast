@@ -330,6 +330,12 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         progress["service_context"] = reading
     progress.update(provider=service.provider or "", model=service.model or "")
     from app.services.ai import features as feature_gate
+    # read once: the tools offered and what is said of those left out come from one answer
+    said, stores_unread = None, False
+    if (k8s := getattr(service, "k8s_service", None)) is not None:
+        said = service.read_features = await feature_gate.fetch_features(k8s, getattr(service, "cluster_name", None) or row.cluster)
+        # a store's tool left out because /features did not say is not a store the cluster lacks
+        stores_unread = said is None or any((said.get(k) or {}).get("clustersUnread") for k in ("logSearch", "traceStore"))
     # no graph is drawn under a report
     tools = charts.without_graphs(await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service))
     # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
@@ -569,6 +575,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     from app.services.ai import trace_first  # ai.causeTraceFirst: its rule where a trace search is offered
 
     system = inv_prompt.system_prompt(cluster=row.cluster, namespace=row.namespace, language=cfg.language, rules=cfg.rules,
+                                      stores_unread=stores_unread,
                                       call_paths=cfg.call_paths, verdict=verdict_on, fault_onset=cfg.fault_onset,
                                       go_on=verdict_on or cfg.tool_result_details,
                                       # the token of an alert with a namespace is limited to it, and get_node_metrics

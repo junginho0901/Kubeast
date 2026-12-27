@@ -2029,7 +2029,7 @@
         "unknown": "not checked"
       },
       "reasons": {
-        "no_store": "this cluster has no store for it",
+        "no_store": "Kubeast reads no such store for this cluster",
         "forbidden": "you do not have permission to read it",
         "unread": "the store could not be read",
         "names_unread": "the metric names could not be read",
