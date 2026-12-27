@@ -113,6 +113,13 @@ def test_an_integer_past_a_float_drops_that_action_alone_and_a_long_one_stays_as
     assert _check("set_thresholds", {"steps": [{"color": "state-ok"}, {"value": 10 ** 400, "color": "state-warn"}]}) == (None, "bad_args")
 
 
+def test_an_integer_of_two_to_the_53_stays_and_a_float_at_it_or_past_it_is_not_rewritten():
+    at = 2 ** 53
+    assert _check("draft_variable", {"kind": "custom", "name": "host", "values": [at, -at]})[0]["args"]["values"] == [str(at), str(-at)]
+    assert sa._word(9007199254740993.0) == 9007199254740993.0 and isinstance(sa._word(9007199254740993.0), float)
+    assert sa._word(float(at - 1)) == str(at - 1)
+
+
 def test_a_step_turned_off_by_the_word_is_off():
     steps = [{"id": sorted(sa.TRANSFORM_IDS)[0], "disabled": "true"}]
     assert _check("set_transforms", {"transforms": steps})[0]["args"]["transforms"][0]["disabled"] is True
@@ -199,6 +206,20 @@ async def test_a_check_that_ends_unmade_leaves_the_document_the_next_operations_
     else:  # the same operations are read again, not answered from a document that holds them
         again = json.loads((await _create(person, {"operations": operations})).answer)
         assert again["status"] != "unchanged", again
+
+
+async def test_a_whole_document_sent_whose_check_ends_unmade_is_what_the_next_operations_apply_to(modules_on, gateway):
+    validate = ("POST", dashboard_builder.VALIDATE_PATH)
+    # a chat, with a card already made: operations apply to the document sent last
+    person = _person()
+    assert (await _create(person, {"dashboard": json.loads(json.dumps(DOC))})).plan is not None
+    sent = json.loads(json.dumps(DOC))
+    sent["metadata"]["title"] = "Orders"
+    gateway.answers[validate] = (503, {"detail": "unavailable"})
+    assert (await _create(person, {"dashboard": sent})).plan is None
+    gateway.answers.pop(validate)
+    made = await _create(person, {"operations": _add_panel(UP)})
+    assert made.plan is not None and person.dashboard_sent["metadata"]["title"] == "Orders", made.answer
 
 
 async def test_a_template_problem_says_the_document_is_held(modules_on, gateway):

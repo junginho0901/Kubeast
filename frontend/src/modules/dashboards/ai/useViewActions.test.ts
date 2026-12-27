@@ -19,10 +19,22 @@ const screen: ViewScreen = {
 }
 const SAID = 'I took the filter off.'
 
-async function answered(actions: unknown[], dropped: unknown[] = []) {
+async function answered(actions: unknown[], dropped: unknown[] = [], loading = false) {
   post.mockResolvedValue({ say: SAID, actions, dropped, ask: [] })
-  const draw = () => fakeRender(() => useViewActions({ cluster: 'c', dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, screen, apply: () => {} }))
-  await draw().run('show all')
+  let reading = false
+  const draw = () => fakeRender(() => useViewActions({ cluster: 'c', dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, screen, loading: reading, apply: () => {} }))
+  const first = draw()
+  if (!loading) await first.run('show all')
+  else {
+    // the variables start to be read again after the press and are still read when the wait ends
+    vi.useFakeTimers()
+    const run = first.run('show all')
+    reading = true
+    draw()
+    await vi.advanceTimersByTimeAsync(11_000)
+    await run
+    vi.useRealTimers()
+  }
   return draw()
 }
 
@@ -35,6 +47,17 @@ describe('the sentence of a view answer', () => {
   }
   it('is not shown where the server dropped every change', async () => nothing(await answered([], [{ id: 'remove_filter', reason: 'unknown_filter' }])))
   it('is not shown where the screen refused every change', async () => nothing(await answered([{ id: 'set_variable', args: { name: 'env', value: 'nowhere' } }])))
+  it('is not shown where the screen was still read when the answer had changes, or had them dropped', async () => {
+    for (const [actions, dropped] of [[[{ id: 'set_variable', args: { name: 'env', value: 'dev' } }], []], [[], [{ id: 'remove_filter', reason: 'unknown_filter' }]]]) {
+      const a = await answered(actions, dropped, true)
+      expect([a.say, a.late]).toEqual(['', true])
+      fakeUnmount()
+    }
+  })
+  it('stays where the screen was still read and the answer changed nothing', async () => {
+    const a = await answered([], [], true)
+    expect([a.say, a.late]).toEqual([SAID, true])
+  })
   it('stays where a part of the changes went in', async () => {
     const a = await answered([{ id: 'set_variable', args: { name: 'env', value: 'dev' } }], [{ id: 'remove_filter', reason: 'unknown_filter' }])
     expect(a.say).toBe(SAID)

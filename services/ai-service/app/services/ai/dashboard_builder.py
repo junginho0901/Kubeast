@@ -1938,11 +1938,12 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                    numbers), None)
     if before is not None and (refused := _owner_only(service, read, before, doc)) is not None:
         return Card(named, _answer(refused, numbers), None)
-    # a check that ends unmade (a service cut off or answering 503) leaves the document the next operations start from as it was
+    # operations whose check ends unmade (a service cut off or answering 503) are sent again: what they start from stays as it
+    # was. A whole document sent is kept, the next operations apply to it
     before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_sent_refused")}
 
     def unmade(answer: str) -> Card:
-        if tool.name == "dashboards_create":
+        if tool.name == "dashboards_create" and args is not written_args and isinstance((written_args or {}).get("operations"), list):
             for name, value in before_call.items():
                 setattr(service, name, value)
         return Card(named, answer, None)

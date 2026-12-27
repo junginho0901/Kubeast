@@ -414,7 +414,7 @@ def _word(value: Any) -> Any:
     if isinstance(value, int):
         return str(value)  # as written: a float would change one past 2**53
     number = _number(value)
-    if number is None or abs(number) > 2 ** 53:
+    if number is None or abs(number) >= 2 ** 53:
         return value
     return str(int(number)) if number == int(number) else str(number)
 

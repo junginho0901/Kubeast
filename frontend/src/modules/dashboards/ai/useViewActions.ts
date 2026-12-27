@@ -147,6 +147,8 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       for (let i = 0; latest.current.loading && i < WAITS; i++) await new Promise((r) => setTimeout(r, WAIT_MS))
       if (gone.current) return
       if (latest.current.loading) {
+        // nothing of the answer goes in: its sentence may say something did
+        if ((data.actions?.length ?? 0) + (data.dropped?.length ?? 0) > 0) setSay('')
         setLate(true)
         return
       }
