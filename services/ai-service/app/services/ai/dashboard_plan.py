@@ -444,7 +444,7 @@ def is_logsql_stats(expr: str) -> bool:
             depth += 1
         elif c == ")":
             depth = max(0, depth - 1)
-        elif c == "|" and depth == 0 and (m := _LOGSQL_PIPE.match(text[i + 1:])):
+        elif c == "|" and depth == 0 and (m := _LOGSQL_PIPE.match(text, i + 1)):
             word = m.group(1).lower()
             if word in ("stats", "by") or (m.group(2) and word in _LOGSQL_STATS_FUNCTIONS):
                 return True

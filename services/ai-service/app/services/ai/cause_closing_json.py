@@ -112,12 +112,15 @@ def _blamed(clause: str, token: "re.Match[str]") -> bool:
     return False
 
 
+_KO_AFTER = re.compile(r"\s*([가-힣]+)")
+
+
 def _ko_describes(clause: str, m: "re.Match[str]") -> bool:
     """Whether a Korean match has the JSON describe a noun (see _describing) instead of the form of what is asked."""
     if any(_describing(w) for w in m.group("gap").split()):
         return True
     if _KO_CONNECTING.search(m.group("req")):
-        follow = re.match(r"\s*([가-힣]+)", clause[m.end():])
+        follow = _KO_AFTER.match(clause, m.end())
         return bool(follow) and _describing(follow.group(1))
     return False
 

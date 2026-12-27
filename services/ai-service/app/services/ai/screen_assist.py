@@ -77,8 +77,8 @@ REGEX_BOUND_MAX = 100
 REGEX_BOUNDED_MAX = 3
 REGEX_UNBOUNDED_MAX = 3
 _ESCAPED = re.compile(r"\\.")
-_GROUP_QUANTIFIER = re.compile(r"^\s*(?:[*+]|\{\d)")
-_BOUND_START = re.compile(r"^\{\d")
+_GROUP_QUANTIFIER = re.compile(r"\s*(?:[*+]|\{\d)")
+_BOUND_START = re.compile(r"\{\d")
 _BOUNDED_REPEAT = re.compile(r"\{(\d+)(?:,(\d*))?\}")
 
 
@@ -105,7 +105,7 @@ def _scan_regex(plain: str) -> Tuple[bool, int]:
         elif c == ")":
             if stack:
                 holds = stack.pop()
-                quantified = bool(_GROUP_QUANTIFIER.match(plain[i + 1:]))
+                quantified = bool(_GROUP_QUANTIFIER.match(plain, i + 1))
                 if holds and quantified:
                     nested = True
                 if holds or quantified:
@@ -113,7 +113,7 @@ def _scan_regex(plain: str) -> Tuple[bool, int]:
         elif c in "*+":
             unbounded += 1
             mark()
-        elif c == "|" or (c == "?" and (i == 0 or plain[i - 1] != "(")) or (c == "{" and _BOUND_START.match(plain[i:])):
+        elif c == "|" or (c == "?" and (i == 0 or plain[i - 1] != "(")) or (c == "{" and _BOUND_START.match(plain, i)):
             mark()
         i += 1
     return nested, unbounded
