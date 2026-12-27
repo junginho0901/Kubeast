@@ -106,12 +106,12 @@ describe('$__interval of a query', () => {
   })
 })
 
-// the same table holds ai-service's window (test_dashboard_fill.py), four times the longer of the panel's interval and the store's
+// the same table holds ai-service's window (test_dashboard_fill.py)
 describe('the rate window of a panel with a smallest interval', () => {
-  it.each(least)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: interval, screen }) => {
+  it.each(least)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: interval, window }) => {
     const [request] = panelRequests(panel({ minStep }, { interval }), ctx(every ? { '': every } : undefined))
     if (request.kind !== 'prometheus') throw new Error(request.kind)
-    expect(request.expr).toBe(`rate(x_total[${screen}])`)
+    expect(request.expr).toBe(`rate(x_total[${window}])`)
   })
 })
 

@@ -60,11 +60,11 @@ LEAST = json.loads((SCREENS / "rateWindowPanel.cases.json").read_text())
 
 
 @pytest.mark.parametrize("case", LEAST, ids=[f"{c['every']}-{c['minStep']}-{c['panel']}" for c in LEAST])
-def test_the_rate_window_takes_the_panels_interval_on_a_store_that_says_how_often(case):
+def test_the_rate_window_of_a_panel_with_a_smallest_interval_is_the_screens(case):
     queries = [{"refId": "A", "expr": "rate(x_total[$__rate_interval])", "minStep": case["minStep"]}]
     panel_ = {"kind": "timeseries", "queries": queries, "ext": {"interval": case["panel"]}}
     (row,) = plans.panels(doc({"a": panel_}), {}, 3600, scrape={"": case["every"]} if case["every"] else {})
-    assert row.queries[0].sent == f"rate(x_total[{case['ai']}])"
+    assert row.queries[0].sent == f"rate(x_total[{case['window']}])"
 
 
 def test_a_query_takes_the_interval_of_the_store_it_names():

@@ -1,9 +1,16 @@
 [
-  {"every": "", "minStep": "", "panel": "10m", "screen": "10m15s", "ai": "1m0s"},
-  {"every": "1m", "minStep": "", "panel": "30s", "screen": "4m0s", "ai": "4m0s"},
-  {"every": "5m", "minStep": "", "panel": "1m", "screen": "20m0s", "ai": "20m0s"},
-  {"every": "1m", "minStep": "", "panel": "3m", "screen": "4m0s", "ai": "12m0s"},
-  {"every": "1m", "minStep": "", "panel": "10m", "screen": "11m0s", "ai": "40m0s"},
-  {"every": "1m", "minStep": "", "panel": ">5m", "screen": "6m0s", "ai": "20m0s"},
-  {"every": "1m", "minStep": "15m", "panel": "10m", "screen": "1h0m0s", "ai": "1h0m0s"}
+  {"every": "", "minStep": "", "panel": "10m", "window": "10m15s"},
+  {"every": "", "minStep": "1m", "panel": "10m", "window": "11m0s"},
+  {"every": "1m", "minStep": "", "panel": "30s", "window": "4m0s"},
+  {"every": "5m", "minStep": "", "panel": "1m", "window": "20m0s"},
+  {"every": "1m", "minStep": "", "panel": "3m", "window": "4m0s"},
+  {"every": "1m", "minStep": "", "panel": "10m", "window": "11m0s"},
+  {"every": "1m", "minStep": "", "panel": ">5m", "window": "6m0s"},
+  {"every": "5m", "minStep": "", "panel": ">= 30s", "window": "20m0s"},
+  {"every": "1m", "minStep": "15m", "panel": "10m", "window": "1h0m0s"},
+  {"every": "1m", "minStep": "", "panel": "soon", "window": "4m0s"},
+  {"every": "", "minStep": "", "panel": "soon", "window": "1m0s"},
+  {"every": "1m", "minStep": "$__rate_interval", "panel": "10m", "window": "11m0s"},
+  {"every": "1m", "minStep": "$__interval", "panel": "10m", "window": "40m0s"},
+  {"every": "", "minStep": "$__interval", "panel": "10m", "window": "40m0s"}
 ]

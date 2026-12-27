@@ -1791,9 +1791,9 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
             saved = next((q for q in map(plans._obj, plans._list(panels[query.panel].get("queries")))
                           if str(q.get("refId") or "") == query.ref), {})
             try:
-                every = (scrape or {}).get(str(saved.get("source") or ""), "")
                 sent = plans.written(str(saved.get("expr") or ""), values, query.span or range_s, title, SLOW_WINDOW_STEP,
-                                     plans._rate_every(panels[query.panel], every), SLOW_WINDOW_STEP)
+                                     (scrape or {}).get(str(saved.get("source") or ""), ""), SLOW_WINDOW_STEP,
+                                     str(plans._obj(panels[query.panel].get("ext")).get("interval") or ""))
             except (plans.Unchecked, plans.Undeclared):
                 continue
             again.append((query, query.sent, query.message))

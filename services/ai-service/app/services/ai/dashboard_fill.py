@@ -93,11 +93,17 @@ def least_step(min_step: str, panel_least: str, scraped: str, every: str) -> str
     return f"{seconds}s"
 
 
-def rate_every(every: str, panel_least: str) -> str:
-    """The scrape interval $__rate_interval is worked out from: the store's `every`, or the panel's smallest interval
-    where that is longer. "" stays "": with no interval set the panel's is not looked at."""
+def panel_rate_window(min_step: str, every: str, panel_least: str) -> int:
+    """rate_window of a query on a store scraped `every` in a panel whose smallest interval is `panel_least`: the screen
+    adds that interval to the min step (interval.ts rateInterval); one it cannot read it takes as 15 s."""
+    step = rate_min_step(min_step, every)
     written = re.sub(r"^\s*>=?\s*", "", panel_least)
-    return written if every and (parse_interval(written) or 0) > (parse_interval(every) or 0) else every
+    if not written:
+        return rate_window(step)
+    least = parse_interval(written)
+    if re.fullmatch(r"\$\{?__interval(_ms)?\}?", min_step or "") and least and least > (parse_interval(every) or 0):
+        step = written  # a min step of $__interval is the screen's own step, which the panel holds this long
+    return rate_window(step, (15 * _SECOND if least is None else least) // 1_000_000)
 
 
 def go_duration(ns: int) -> str:
