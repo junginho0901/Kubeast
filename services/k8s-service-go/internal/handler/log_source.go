@@ -85,9 +85,13 @@ func storeFeature(name, display, kind string, isDefault, shared, install, nodeGr
 }
 
 // logNotConfigured answers a read that found no log store: a source the cluster does not have names the stores it has,
-// anything else is the old answer.
+// to a person who may read there; anything else is the old answer.
 func (h *Handler) logNotConfigured(w http.ResponseWriter, r *http.Request, id cluster.ID) {
 	if err := h.logSearch.SourceProblem(r.Context(), string(id)); err != nil {
+		if perr := h.requirePermissionForCluster(r, "resource.pod.read"); perr != nil {
+			h.handleError(w, perr)
+			return
+		}
 		sourceProblemAnswer(w, err)
 		return
 	}

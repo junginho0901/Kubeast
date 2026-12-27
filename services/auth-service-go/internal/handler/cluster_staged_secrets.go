@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -155,6 +156,8 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 		response.Error(w, http.StatusConflict, "A store of this signal already has that name")
 	case errors.Is(err, cluster.ErrStoreSecretInUse):
 		response.Error(w, http.StatusConflict, "That Secret name is already used by a store")
+	case errors.Is(err, cluster.ErrAddressChanged):
+		answerAddressChanged(w, false)
 	case errors.Is(err, cluster.ErrStoreChanged):
 		response.Error(w, http.StatusConflict, "The store changed while you were editing it; read it again and retry")
 	case errors.Is(err, cluster.ErrTooManyStores):
@@ -165,4 +168,44 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 	default:
 		response.InternalError(w, r, err)
 	}
+}
+
+// keptKubeconfig is the answer of a save whose kubeconfig is already replaced: a refusal written through it says so.
+type keptKubeconfig struct {
+	http.ResponseWriter
+	refused bool
+}
+
+func (k *keptKubeconfig) WriteHeader(status int) {
+	k.refused = status >= http.StatusBadRequest
+	k.ResponseWriter.WriteHeader(status)
+}
+
+func (k *keptKubeconfig) Write(b []byte) (int, error) {
+	var body map[string]string
+	// an answer that says it already, and the newline after a body, go out as they are
+	if !k.refused || json.Unmarshal(b, &body) != nil || body["kubeconfig_replaced"] != "" {
+		return k.ResponseWriter.Write(b)
+	}
+	body["kubeconfig_replaced"] = "true"
+	body["detail"] = "The new kubeconfig was saved, the rest of the change was not: " + body["detail"]
+	said, err := json.Marshal(body)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := k.ResponseWriter.Write(said); err != nil {
+		return 0, err
+	}
+	return len(b), nil
+}
+
+// answerAddressChanged is the answer to cluster.ErrAddressChanged; the screen tells it by its code.
+func answerAddressChanged(w http.ResponseWriter, kubeconfigReplaced bool) {
+	body := map[string]string{"code": "store_address_changed",
+		"detail": "The store's address changed meanwhile and nothing was saved; read it again and check the address before sending the credentials."}
+	if kubeconfigReplaced {
+		body["kubeconfig_replaced"] = "true"
+		body["detail"] = "The store's address changed meanwhile: the new kubeconfig was saved, the rest of the change was not. Read the cluster again and check the address before sending the credentials."
+	}
+	response.JSON(w, http.StatusConflict, body)
 }

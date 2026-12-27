@@ -72,6 +72,10 @@ func TestPostgres_MigrationMovesTheOldStoreColumnsIntoDefaultRows(t *testing.T) 
 	if _, err := pool.Exec(ctx, up); err != nil {
 		t.Fatalf("migration 00041: %v", err)
 	}
+	// the column the store rows gained later, which the registry reads
+	if _, err := pool.Exec(ctx, `ALTER TABLE cluster_stores ADD COLUMN scrape_interval TEXT`); err != nil {
+		t.Fatal(err)
+	}
 
 	want := map[string]Store{
 		"vl/logs":       {Kind: "victorialogs", URL: "https://vl.example", Tenant: "1:2", ClusterValue: "vl", AuthSecretName: "cluster-logsearch-vl"},

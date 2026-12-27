@@ -23,6 +23,7 @@ import { useConfirm } from '@/services/confirm'
 import { notComparedOf } from './kubeconfigNotCompared'
 import { urlProblem } from '@/utils/urlField'
 import { authWouldMove } from '@/utils/storeAddress'
+import { addressChanged } from './addressChanged'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { clearCreated } from '@/services/createdNoticeStore'
 import { SaveFailure } from '@/components/SaveFailure'
@@ -47,6 +48,8 @@ interface Props {
   cluster: ClusterMeta
   onClose: () => void
   onSaved: (name: string, groups: SavedGroup[]) => void
+  // closes the window and reads the clusters again, after the server refused a changed address
+  onReread?: () => void
 }
 
 type AuthType = 'keep' | 'none' | 'bearer' | 'basic'
@@ -54,7 +57,7 @@ type AuthType = 'keep' | 'none' | 'bearer' | 'basic'
 // namespace/service:port[/path] — the server checks the same (services/pkg/cluster ParsePrometheusService).
 const PROM_SERVICE_RE = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?\/[a-z0-9]([-a-z0-9]*[a-z0-9])?:[0-9]{1,5}(\/[A-Za-z0-9._~-]+)*$/
 
-export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) {
+export default function EditClusterDialog({ cluster, onClose, onSaved, onReread }: Props) {
   const { t } = useTranslation()
   const tr = (k: string, d: string, opts?: Record<string, unknown>) => t(k, { defaultValue: d, ...opts })
   const isSelf = cluster.is_self_cluster || cluster.mode === 'in_cluster'
@@ -105,6 +108,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [lsUsername, setLsUsername] = useState('')
   const [lsPassword, setLsPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // the server holds another address than this window shows: nothing more is saved from it
+  const [moved, setMoved] = useState(false)
   const confirm = useConfirm()
 
   const onFile = async (f: File) => setKubeconfig(await f.text())
@@ -159,6 +164,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (authType === 'none' && cluster.prometheus_auth) patch.prometheus_auth = { type: 'none' }
       if (authType === 'bearer') patch.prometheus_auth = { type: 'bearer', token: token.trim() }
       if (authType === 'basic') patch.prometheus_auth = { type: 'basic', username, password }
+      if (authType === 'bearer' || authType === 'basic') patch.prometheus_url_seen = cluster.prometheus_url ?? ''
       Object.assign(patch, lsStorePatch, trace.patch)
       if (namesPatch) patch.label_names = namesPatch
       Object.assign(patch, markChange)
@@ -167,6 +173,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (lsAuthType === 'none' && cluster.log_search_auth) patch.log_search_auth = { type: 'none' }
       if (lsAuthType === 'bearer') patch.log_search_auth = { type: 'bearer', token: lsToken.trim() }
       if (lsAuthType === 'basic') patch.log_search_auth = { type: 'basic', username: lsUsername, password: lsPassword }
+      if (lsAuthType === 'bearer' || lsAuthType === 'basic') patch.log_search_url_seen = cluster.log_search_url ?? ''
       try {
         await clustersApi.updateCluster(cluster.id, patch)
       } catch (e: unknown) {
@@ -193,7 +200,11 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       }
       onSaved(patch.display_name ?? cluster.display_name, savedGroups(patch))
     } catch (e: unknown) {
-      setError(failureText(e))
+      const changed = addressChanged(e)
+      setMoved(changed)
+      const replaced = changed && (e as { response?: { data?: { kubeconfig_replaced?: string } } }).response?.data?.kubeconfig_replaced === 'true'
+      setError(replaced ? tr('cluster.edit.addressChangedKubeconfigSaved', 'The new kubeconfig was saved, but the address changed meanwhile and the rest was not. Read the cluster again, then check the address before entering the credentials.')
+        : changed ? tr('cluster.edit.addressChanged', 'The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.') : failureText(e))
     } finally {
       setSaving(false)
     }
@@ -274,10 +285,11 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       footerStart={error ? <SaveFailure text={error} /> : block ? <span role="status" data-testid="edit-blocked" className="text-fg-warning-contrast break-words">{t(EDIT_BLOCK_TEXT[block].key, { defaultValue: EDIT_BLOCK_TEXT[block].defaultValue })}</span> : undefined}
       footer={
         <>
+          {moved && <ActionButton size="small" data-testid="edit-reread" onClick={onReread}>{tr('cluster.edit.readAgain', 'Read again')}</ActionButton>}
           <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={saving}>
             {tr('common.cancel', 'Cancel')}
           </ActionButton>
-          <ActionButton size="small" variant="brandSolid" data-testid="edit-submit" onClick={save} disabled={!canSave} loading={saving}>
+          <ActionButton size="small" variant="brandSolid" data-testid="edit-submit" onClick={save} disabled={!canSave || moved} loading={saving}>
             {tr('common.save', 'Save')}
           </ActionButton>
         </>

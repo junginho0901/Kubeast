@@ -343,6 +343,7 @@ export default function AdminClusters() {
         <EditClusterDialog
           cluster={editTarget}
           onClose={() => setEditTarget(null)}
+          onReread={() => { setEditTarget(null); refresh() }}
           onSaved={(name, groups) => {
             announceDone(window.location.pathname, 'cluster.admin.saved', 'Saved {{name}}: {{what}}', { name, groups })
             setEditTarget(null)

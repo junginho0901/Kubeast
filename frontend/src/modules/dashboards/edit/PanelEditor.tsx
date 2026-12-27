@@ -178,7 +178,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
   const reads = useMemo(() => {
     if (!preview.ctx) return null
     const own = panelTime(written, preview.ctx.fromMs, preview.ctx.toMs, context.timezone)
-    return queryReads(written, own.toMs - own.fromMs, panelBodyWidth(previewWidth))
+    return queryReads(written, own.toMs - own.fromMs, panelBodyWidth(previewWidth), preview.ctx.scrapeIntervals)
   }, [written, preview.ctx, previewWidth, context.timezone])
   const seriesCounts = heldSeriesCounts(preview.cluster)
   const readSeconds = useMemo(() => {

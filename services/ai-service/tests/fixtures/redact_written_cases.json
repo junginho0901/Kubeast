@@ -1,0 +1,606 @@
+{
+ "masked": [
+  {
+   "name": "bold name",
+   "input": "**password**: Qz7demo-pw",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "bold name with the colon",
+   "input": "**password:** Qz7demo-pw",
+   "want": "**password:** <REDACTED:password>"
+  },
+  {
+   "name": "italic name",
+   "input": "*token*: Qz7demo-pw",
+   "want": "*token*: <REDACTED:token>"
+  },
+  {
+   "name": "code name and value",
+   "input": "`token`: `Qz7demo-pw`",
+   "want": "`token`: `<REDACTED:token>`"
+  },
+  {
+   "name": "name and value in one code span",
+   "input": "`password: Qz7demo-pw`",
+   "want": "`password: <REDACTED:password>`"
+  },
+  {
+   "name": "open code span",
+   "input": "`password: Qz7demo-pw",
+   "want": "`password: <REDACTED:password>"
+  },
+  {
+   "name": "bold name in a list",
+   "input": "- **API key**: Qz7demo-pw",
+   "want": "- **API key**: <REDACTED:API_key>"
+  },
+  {
+   "name": "two words",
+   "input": "API key: Qz7demo-pw",
+   "want": "API key: <REDACTED:API_key>"
+  },
+  {
+   "name": "table pair",
+   "input": "| password | Qz7demo-pw |",
+   "want": "| password | <REDACTED:password> |"
+  },
+  {
+   "name": "table pair, decorated",
+   "input": "| **password** | `Qz7demo-pw` |",
+   "want": "| **password** | `<REDACTED:password>` |"
+  },
+  {
+   "name": "table column",
+   "input": "| user | password |\n|---|---|\n| bob | Qz7demo-pw |",
+   "want": "| user | password |\n|---|---|\n| bob | <REDACTED:password> |"
+  },
+  {
+   "name": "korean password",
+   "input": "비밀번호: Qz7demo-pw",
+   "want": "비밀번호: <REDACTED:password>"
+  },
+  {
+   "name": "korean bold",
+   "input": "**비밀번호**: Qz7demo-pw",
+   "want": "**비밀번호**: <REDACTED:password>"
+  },
+  {
+   "name": "korean token",
+   "input": "토큰 = Qz7demo-pw",
+   "want": "토큰 = <REDACTED:token>"
+  },
+  {
+   "name": "korean api key",
+   "input": "API 키: Qz7demo-pw",
+   "want": "API 키: <REDACTED:api_key>"
+  },
+  {
+   "name": "korean with a note",
+   "input": "비밀번호: Qz7demo-pw (운영)",
+   "want": "비밀번호: <REDACTED:password> (운영)"
+  },
+  {
+   "name": "in a JSON string",
+   "input": "{\"note\":\"**password**: Qz7demo-pw\\nnext\"}",
+   "want": "{\"note\":\"**password**: <REDACTED:password>\\nnext\"}"
+  },
+  {
+   "name": "value on the next line",
+   "input": "password:\n  Qz7demo-pw",
+   "want": "password:\n  <REDACTED:password>"
+  },
+  {
+   "name": "curl -u",
+   "input": "curl -u admin:xxxxxxxx http://x",
+   "want": "curl -u admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl --user",
+   "input": "curl --user admin:xxxxxxxx http://x",
+   "want": "curl --user admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl --user=",
+   "input": "curl --user=admin:xxxxxxxx http://x",
+   "want": "curl --user=admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl -u joined",
+   "input": "curl -uadmin:xxxxxxxx http://x",
+   "want": "curl -uadmin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl joined flags",
+   "input": "curl -su admin:xxxxxxxx http://x",
+   "want": "curl -su admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl single quotes",
+   "input": "curl -u 'admin:xxxxxxxx x' http://x",
+   "want": "curl -u 'admin:<REDACTED:password>' http://x"
+  },
+  {
+   "name": "curl double quotes",
+   "input": "curl -s -u \"admin:xxxxxxxx\" http://x",
+   "want": "curl -s -u \"admin:<REDACTED:password>\" http://x"
+  },
+  {
+   "name": "curl continued line",
+   "input": "curl -s \\\n  -u admin:xxxxxxxx \\\n  http://x",
+   "want": "curl -s \\\n  -u admin:<REDACTED:password> \\\n  http://x"
+  },
+  {
+   "name": "password flag and value",
+   "input": "mysql --password Qz7demo-pw",
+   "want": "mysql --password <REDACTED:password>"
+  },
+  {
+   "name": "prefixed password flag",
+   "input": "app --db-password Qz7demo-pw",
+   "want": "app --db-password <REDACTED:db-password>"
+  },
+  {
+   "name": "token flag and value",
+   "input": "kubectl --token Qz7demo-pw get po",
+   "want": "kubectl --token <REDACTED:token> get po"
+  },
+  {
+   "name": "quoted flag value",
+   "input": "app --password \"Qz7demo-pw x\" run",
+   "want": "app --password \"<REDACTED:password>\" run"
+  },
+  {
+   "name": "mysql -p joined",
+   "input": "mysql -uroot -pQz7demo-pw db",
+   "want": "mysql -uroot -p<REDACTED:password> db"
+  },
+  {
+   "name": "sshpass",
+   "input": "sshpass -p Qz7demo-pw ssh a@b",
+   "want": "sshpass -p <REDACTED:password> ssh a@b"
+  },
+  {
+   "name": "redis-cli",
+   "input": "redis-cli -a Qz7demo-pw ping",
+   "want": "redis-cli -a <REDACTED:password> ping"
+  },
+  {
+   "name": "registry login",
+   "input": "docker login -u bob -p Qz7demo-pw registry.local",
+   "want": "docker login -u bob -p <REDACTED:password> registry.local"
+  },
+  {
+   "name": "short basic header",
+   "input": "curl -H 'Authorization: Basic aaaaAAAAaaaa' x",
+   "want": "curl -H 'Authorization: Basic <REDACTED:token>' x"
+  },
+  {
+   "name": "token scheme",
+   "input": "Authorization: token Qz7demo-pw",
+   "want": "Authorization: token <REDACTED:token>"
+  },
+  {
+   "name": "api key scheme",
+   "input": "Authorization: ApiKey Qz7demo-pw",
+   "want": "Authorization: ApiKey <REDACTED:token>"
+  },
+  {
+   "name": "header in JSON",
+   "input": "{\"Authorization\":\"Token Qz7demo-pw\"}",
+   "want": "{\"Authorization\":\"Token <REDACTED:token>\"}"
+  },
+  {
+   "name": "bold name in a JSON member before another",
+   "input": "{\"content\":\"**password**: Qz7demo-pw\",\"mode\":\"markdown\"}",
+   "want": "{\"content\":\"**password**: <REDACTED:password>\",\"mode\":\"markdown\"}"
+  },
+  {
+   "name": "korean in a JSON member before another",
+   "input": "{\"content\":\"비밀번호: Qz7demo-pw\",\"mode\":\"markdown\"}",
+   "want": "{\"content\":\"비밀번호: <REDACTED:password>\",\"mode\":\"markdown\"}"
+  },
+  {
+   "name": "two words in a JSON member before another",
+   "input": "{\"content\":\"API key: Qz7demo-pw\",\"mode\":\"markdown\"}",
+   "want": "{\"content\":\"API key: <REDACTED:API_key>\",\"mode\":\"markdown\"}"
+  },
+  {
+   "name": "open code span in a JSON member",
+   "input": "{\"content\":\"`password: Qz7demo-pw\",\"mode\":\"markdown\"}",
+   "want": "{\"content\":\"`password: <REDACTED:password>\",\"mode\":\"markdown\"}"
+  },
+  {
+   "name": "JSON list of texts",
+   "input": "[{\"m\":\"**password**: Qz7demo-pw\"},{\"m\":\"y\"}]",
+   "want": "[{\"m\":\"**password**: <REDACTED:password>\"},{\"m\":\"y\"}]"
+  },
+  {
+   "name": "value ending in a backslash",
+   "input": "**password**: Qz7demo-pw\\\nnext",
+   "want": "**password**: <REDACTED:password>\nnext"
+  },
+  {
+   "name": "database client table",
+   "input": "+------+----------+\n| host | password |\n+------+----------+\n| db | Qz7demo-pw |\n| db2 | Qz7demo-pw |\n+------+----------+",
+   "want": "+------+----------+\n| host | password |\n+------+----------+\n| db | <REDACTED:password> |\n| db2 | <REDACTED:password> |\n+------+----------+"
+  },
+  {
+   "name": "curl after another command",
+   "input": "docker run -u 1000:1000 nginx && curl -u admin:xxxxxxxx http://x",
+   "want": "docker run -u 1000:1000 nginx && curl -u admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl behind a header with a semicolon",
+   "input": "curl -H 'Accept: a; q=1' -u admin:xxxxxxxx http://x",
+   "want": "curl -H 'Accept: a; q=1' -u admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl in a code span",
+   "input": "run `curl -u a:xxxxxxxx`, then go",
+   "want": "run `curl -u a:<REDACTED:password>`, then go"
+  },
+  {
+   "name": "sshpass with its own flags",
+   "input": "sshpass -v -p Qz7demo-pw ssh host",
+   "want": "sshpass -v -p <REDACTED:password> ssh host"
+  },
+  {
+   "name": "authorization without a scheme",
+   "input": "Authorization: Qz7demoQz7demo-pw",
+   "want": "Authorization: <REDACTED:token>"
+  },
+  {
+   "name": "header a command sends without a scheme",
+   "input": "wget -H 'Authorization: Qz7demo-pw' x",
+   "want": "wget -H 'Authorization: <REDACTED:token>' x"
+  },
+  {
+   "name": "korean name far from its colon",
+   "input": "비밀번호                                                                                          : Qz7demo-pw",
+   "want": "비밀번호                                                                                          : <REDACTED:password>"
+  },
+  {
+   "name": "GenieKey scheme",
+   "input": "Authorization: GenieKey Qz7demo-pw",
+   "want": "Authorization: GenieKey <REDACTED:token>"
+  },
+  {
+   "name": "Bot scheme",
+   "input": "Authorization: Bot Qz7demo-pw",
+   "want": "Authorization: Bot <REDACTED:token>"
+  },
+  {
+   "name": "sent api key header",
+   "input": "wget -H 'X-Api-Key: Qz7demo-pw' http://x",
+   "want": "wget -H 'X-Api-Key: <REDACTED:token>' http://x"
+  },
+  {
+   "name": "sent private token header",
+   "input": "curl --header \"PRIVATE-TOKEN: Qz7demo-pw\" http://x",
+   "want": "curl --header \"PRIVATE-TOKEN: <REDACTED:token>\" http://x"
+  },
+  {
+   "name": "sent vault token header",
+   "input": "curl -H X-Vault-Token:Qz7demo-pw http://x",
+   "want": "curl -H X-Vault-Token:<REDACTED:token> http://x"
+  },
+  {
+   "name": "cookie header",
+   "input": "Cookie: session=Qz7demo-pw",
+   "want": "Cookie: session=<REDACTED:cookie>"
+  },
+  {
+   "name": "set-cookie keeps attributes",
+   "input": "Set-Cookie: sid=Qz7demo-pw; Path=/; HttpOnly",
+   "want": "Set-Cookie: sid=<REDACTED:cookie>; Path=/; HttpOnly"
+  },
+  {
+   "name": "cookie behind -H",
+   "input": "curl -H 'Cookie: theme=dark; sid=Qz7demo-pw' http://x",
+   "want": "curl -H 'Cookie: theme=dark; sid=<REDACTED:cookie>' http://x"
+  },
+  {
+   "name": "unclosed brace reference",
+   "input": "**password**: Qz7${demo1",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "unclosed parenthesis reference",
+   "input": "비밀번호: Qz7$(demo1",
+   "want": "비밀번호: <REDACTED:password>"
+  },
+  {
+   "name": "unclosed template in a flag",
+   "input": "app --password 'Qz7{{demo1'",
+   "want": "app --password '<REDACTED:password>'"
+  },
+  {
+   "name": "capitals joined by a hyphen",
+   "input": "**password**: WINTER-2026",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "key in groups",
+   "input": "API key: AB12-CD34-EF56",
+   "want": "API key: <REDACTED:API_key>"
+  },
+  {
+   "name": "value behind a parenthesis",
+   "input": "**password**: (Qz7demo1",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "quoted password with a leading dot",
+   "input": "mysql -uroot -p'.Qz7demo1'",
+   "want": "mysql -uroot -p'<REDACTED:password>'"
+  },
+  {
+   "name": "quoted password with a leading percent",
+   "input": "mysql -uroot -p'%Qz7demo1'",
+   "want": "mysql -uroot -p'<REDACTED:password>'"
+  },
+  {
+   "name": "quoted curl password with a leading dot",
+   "input": "curl -u 'admin:.xxxxxxx' http://x",
+   "want": "curl -u 'admin:<REDACTED:password>' http://x"
+  },
+  {
+   "name": "passphrase flag",
+   "input": "gpg --passphrase Qz7demo-pw -d f",
+   "want": "gpg --passphrase <REDACTED:passphrase> -d f"
+  },
+  {
+   "name": "pass flag",
+   "input": "tool --pass Qz7demo-pw",
+   "want": "tool --pass <REDACTED:pass>"
+  },
+  {
+   "name": "reference followed by text",
+   "input": "app --password '${A}Qz7demo1'",
+   "want": "app --password '<REDACTED:password>'"
+  },
+  {
+   "name": "reference inside a password",
+   "input": "mysql -uroot -p'Qz7${A}demo1'",
+   "want": "mysql -uroot -p'<REDACTED:password>'"
+  },
+  {
+   "name": "reference before text in a flag",
+   "input": "app --password \"$(cat /run/pw1)Qz7demo1\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "reference inside a curl password",
+   "input": "curl -u 'admin:Qz7$(A)demo1' http://x",
+   "want": "curl -u 'admin:<REDACTED:password>' http://x"
+  },
+  {
+   "name": "default value of a reference",
+   "input": "app --password \"${PW:-Qz7demo1}\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "digits behind the pass flag",
+   "input": "tool --pass 83920174",
+   "want": "tool --pass <REDACTED:pass>"
+  },
+  {
+   "name": "word behind a pass flag",
+   "input": "tool --db-pass Qz7demo-pw",
+   "want": "tool --db-pass <REDACTED:db-pass>"
+  },
+  {
+   "name": "flag behind one that turns something off",
+   "input": "tool --skip-token }}--password Qz7demo-pw",
+   "want": "tool --skip-token }}--password <REDACTED:password>"
+  }
+ ],
+ "kept": [
+  "**password**: required",
+  "**Password**: must be at least 8 characters",
+  "- **Secret**: a Kubernetes object that holds data",
+  "**Secret**: my-tls",
+  "`secret`: `default/my-tls`",
+  "**token**: `$API_TOKEN`",
+  "**password**: <your-password>",
+  "**max_tokens**: 4096",
+  "**token_count**: 12",
+  "`password`: string",
+  "| password | required |",
+  "| Secret | Type |\n|---|---|\n| my-tls | Opaque |",
+  "| name | type |\n|---|---|\n| password | string |",
+  "| password | token |\n|---|---|",
+  "비밀번호: 필수",
+  "비밀번호: 8자 이상",
+  "토큰: 만료됨",
+  "비밀번호를 바꾸려면 설정을 여세요",
+  "token_usage_total{model=\"a\"} 5",
+  "docker run -u 1000:1000 nginx",
+  "curl -s http://x | sort -u",
+  "curl -u $USER:$PASS http://x",
+  "curl -u admin http://x",
+  "mysql -uroot -p db",
+  "mysql -P 3306 -h db",
+  "ssh -p 2222 host",
+  "kubectl logs -p my-pod",
+  "      --password string   Password for basic authentication",
+  "      --token string      Bearer token",
+  "use --token to sign in",
+  "helm install x --tls-secret my-tls",
+  "app --password-file /etc/pw",
+  "app --token $TOKEN",
+  "app --token-ttl 1h30m",
+  "app --password /run/secrets/pw",
+  "Authorization: Bearer token required",
+  "authorization: fake-value-1",
+  "Authorization: fake-value-1",
+  "Authorization: Basic authentication is off",
+  "authorization: RBAC",
+  "Authorization: Bearer $TOKEN",
+  "E1227 authorization: kube-apiserver denied",
+  "password:\n  required",
+  "password:\n  type: string",
+  "**Rotate the password**: `kubectl rollout restart deploy/web`",
+  "**Token**: `kubectl create token web -n prod`",
+  "invalid API key: \"no such key\"",
+  "**password**: `helm rollback web 3`",
+  "tls: failed to parse private key: EOF",
+  "invalid API key: unauthorized",
+  "access key: SignatureDoesNotMatch",
+  "Secret key: username",
+  "**Secret key**: `tls.crt`",
+  "시크릿 키: tls.crt",
+  "**Secret**: OK",
+  "**Token**: JWT",
+  "| Secret | OK |",
+  "| API key | Valid |",
+  "**Credentials**: IRSA",
+  "| user | password |\n|---|---|\n| bob | - |",
+  "**Password**: -",
+  "토큰: 12,345",
+  "총 토큰: 128K",
+  "암호: AES-256-GCM",
+  "비밀번호: OK",
+  "비밀번호: ConfigMap에 있습니다",
+  "**token**: kube-root-ca.crt",
+  "토큰: web-token-abc12",
+  "**password**: `DEFAULT_ADMIN_PASSWORD`",
+  "| password | DB_PASSWORD |",
+  "**Token**: Bearer",
+  "level=error msg=\"cannot exec mysql -uroot -p\" pod=web reason=\"x\"",
+  "{\"command\":[\"sh\",\"-c\",\"mysql -uroot -p\",\"--x\"]}",
+  "(mysql -p)",
+  "`mysql -u root -p`",
+  "mysql -p, then type it",
+  "run \"sshpass -p\" now",
+  "redis-cli -a \"",
+  "curl -s http://x && docker run -u 1000:1000 nginx",
+  "docker login r && docker run -p 8080:80 nginx",
+  "sshpass -e ssh -p 2222 a@b",
+  "docker run --name mysql -p3306:3306 mysql:8",
+  "curl -s http://x | docker run -u 1000:1000 i",
+  "app --password [REDACTED]",
+  "Cookie: theme=dark",
+  "http: named cookie: not present",
+  "Set-Cookie: name=value; Path=/",
+  "curl -H 'X-Api-Key: $KEY' http://x",
+  "curl -H 'X-Api-Key: <your-key>' http://x",
+  "curl -H 'Content-Type: application/json' x",
+  "Authorization: AWS4-HMAC-SHA256 Credential=x",
+  "authorization: my-webhook-authorizer-2",
+  "**password**: `${PW}2`",
+  "**password**: `e2e-${tag}-1`",
+  "curl -u user:password http://x",
+  "kubectl's --token (the caller's) is used",
+  "curl -H \"--password: \\\"[x\" x",
+  "Cookie: session=expired",
+  "affinity=cookie; name=INGRESSCOOKIE",
+  "Set-Cookie: name=INGRESSCOOKIE; Max-Age=172800",
+  "curl -H 'X-Csrf-Token: Fetch' x",
+  "curl -H 'X-Api-Key: YOUR_API_KEY' x",
+  "curl -H 'X-Api-Key: missing' x",
+  "curl -H 'X-Api-Key: required' x",
+  "app --token kube-system",
+  "app --initial-cluster-token etcd-cluster-1",
+  "app --auth-token jwt",
+  "app --api-key API_KEY",
+  "app --private-key certs/tls.key",
+  "app --no-password db1",
+  "app --allow-empty-password db1",
+  "app --skip-token db1",
+  "tool --bypass cache-1",
+  "**password**: `${DB_PASSWORD}`",
+  "**password**: {{ .Values.password }}",
+  "**password**: $(DB_PASSWORD)",
+  "app --password '<your-password>'",
+  "kubectl's --token (the caller's)",
+  "run \"mysql -p\". Then \"go\"",
+  "app --password [REDACTED]",
+  "app --password \"$(cat /run/pw1)\"",
+  "mysql -uroot -p\"$(cat /run/pw1)\"",
+  "curl -u \"admin:$(cat /run/pw1)\" x",
+  "app --password \"$(cat '/run/pw1')\"",
+  "mysql -uroot -p\"$(cat '/run/pw1')\"",
+  "curl -u \"admin:$(cat '/run/pw1')\" x",
+  "app --password \"$(printf %s $(head -n1 /run/pw1))\"",
+  "app --password \"$(cat /run/pw1 | tr -d (x))\"",
+  "app --password {{ .Values.pw }}",
+  "app --token {{ token }}",
+  "app --password {{- .Values.pw }}",
+  "app --password \"${A}${B}\"",
+  "tool --max-pass 3",
+  "tool --health-pass 3s",
+  "tool --proxy-pass web:8080",
+  "tool --two-pass out-1.mp4"
+ ],
+ "objects": [
+  {
+   "name": "cookie member",
+   "input": {
+    "Cookie": "session=Qz7demo-pw"
+   },
+   "want": {
+    "Cookie": "session=<REDACTED:cookie>"
+   }
+  },
+  {
+   "name": "cookie header pair",
+   "input": {
+    "httpHeaders": [
+     {
+      "name": "Cookie",
+      "value": "sid=Qz7demo-pw"
+     }
+    ]
+   },
+   "want": {
+    "httpHeaders": [
+     {
+      "name": "Cookie",
+      "value": "sid=<REDACTED:cookie>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "authorization member",
+   "input": {
+    "Authorization": "token Qz7demo-pw"
+   },
+   "want": {
+    "Authorization": "token <REDACTED:token>"
+   }
+  },
+  {
+   "name": "authorization header pair",
+   "input": {
+    "httpHeaders": [
+     {
+      "name": "Authorization",
+      "value": "token Qz7demo-pw"
+     }
+    ]
+   },
+   "want": {
+    "httpHeaders": [
+     {
+      "name": "Authorization",
+      "value": "token <REDACTED:token>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "table inside a member",
+   "input": {
+    "content": "# login\n| password | Qz7demo-pw |\nkeep",
+    "mode": "markdown"
+   },
+   "want": {
+    "content": "# login\n| password | <REDACTED:password> |\nkeep",
+    "mode": "markdown"
+   }
+  }
+ ]
+}

@@ -655,6 +655,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const probeStoresOff = useProbeStoresOff(cluster)
   // the label names the filters take in a log query of the dashboard's cluster
   const logNames = probeStoresOff.logNames
+  const scrapeIntervals = probeStoresOff.scrapeIntervals
   // data conditions: one instant read for each panel, row or tab that asks (at most PROBE_MAX), only for what is on an open
   // section, and none in the edit mode; until it is read the rule is unknown and the thing shows
   const several = !!severalClusters
@@ -696,8 +697,8 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const probePlan = useMemo(() => {
     // over several clusters a data condition would be judged on the first alone: nothing is asked, and the thing shows;
     // nothing is asked either while the filters' names are on their way
-    return planProbes(several || askedNames.waiting ? [] : probeTargets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, filterLabels, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
-  }, [scopeNamespaces, adhocOff, spec.panels, probeTargets, filterLabels, askedNames.waiting, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
+    return planProbes(several || askedNames.waiting ? [] : probeTargets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, filterLabels, scrapeIntervals, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
+  }, [scopeNamespaces, adhocOff, spec.panels, probeTargets, filterLabels, askedNames.waiting, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several, scrapeIntervals])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
   // the rows and tabs as they were read: their other panels too where the first ones held no value
   const wholePlan = extendProbes(probePlan, probed)
@@ -1098,7 +1099,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       <QuestionChips
         questions={questions}
         ask={(question) => {
-          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames, filterLabels }
+          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames, filterLabels, scrapeIntervals }
           // each panel with the variables of the tab and the row it sits in (a repeated row's copy: its value) and its filters
           const inTab = blocksOf(sections).flatMap((b) => (b.kind === 'tabs' ? b.tabs : []))
           const parts = sectionsHeld.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide').flatMap((s) => {
@@ -1624,7 +1625,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
               // only where the panel drew something: one that was not read yet tells no count
               ...((['series', 'log_lines', 'traces', 'spans'] as const).some((k) => !!panelsShown.snapshot()[explainOf]?.[k]) ? { shown: panelsShown.snapshot()[explainOf] } : {}),
               // a panel with a time of its own is explained over that time, the one its header says
-              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc: adhocFor(spec.panels[explainOf], adhoc, !!adhocOff[explainOf]), logNames, ...explainRead.current, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
+              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc: adhocFor(spec.panels[explainOf], adhoc, !!adhocOff[explainOf]), logNames, scrapeIntervals, ...explainRead.current, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
             }}
             onClose={() => setExplainOf(null)}
           />

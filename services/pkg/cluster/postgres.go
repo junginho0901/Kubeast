@@ -776,7 +776,19 @@ type MetaPatch struct {
 	TraceStoreAuthUnnamed *string
 	// PrometheusAuthUnnamed is the same for the metrics store's header.
 	PrometheusAuthUnnamed *string
+	// AuthGivenFor is the store addresses the caller read: a patch that sets an auth and no address is refused
+	// (ErrStoreChanged) when the row holds another address by then.
+	AuthGivenFor *StoreAddresses
+	// Seen is the store addresses the caller showed: the whole patch is refused (ErrAddressChanged) when the row
+	// holds another one.
+	Seen *SeenAddresses
 }
+
+// StoreAddresses is the URL columns of the three stores a clusters row keeps.
+type StoreAddresses struct{ Prometheus, LogSearch, TraceStore string }
+
+// SeenAddresses is StoreAddresses with a nil for a store the caller says nothing about.
+type SeenAddresses struct{ Prometheus, LogSearch, TraceStore *string }
 
 // storesTouched says whether the patch changes a column a store is kept in.
 func (p MetaPatch) storesTouched() bool {

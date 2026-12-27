@@ -41,7 +41,7 @@ async def asked(t, reply, draft=OPEN_DRAFT, steps_left=5):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("setup, why", [
     (lambda t: setattr(t, "notes", cause_mode.MAX_NOTES), "no_note_left"),
-    (lambda t: t.called("k8s_get_pod_logs", {"pod_name": "web-5f6a7b8c9-zz1", "namespace": "shop"}, ok=False, step=2),
+    (lambda t: t.called("k8s_get_pod_logs", {"pod_name": "web-5f6b7c8d9-zz1", "namespace": "shop"}, ok=False, step=2),
      "reads_failing"),
     (lambda t: setattr(t, "offered", frozenset()), "no_tools"),
 ])
@@ -70,7 +70,7 @@ async def test_c1_one_note_left_and_two_model_calls_left_is_enough():
     ({"verdict": "needs_read", "tool": "k8s_check_service_connectivity", "object": "Service/shop/cart"}, True, ""),
     ({"verdict": "needs_read", "tool": "k8s_check_service_connectivity"}, False, "no_object"),
     ({"verdict": "needs_read", "tool": "k8s_describe_resource", "object": "Service/shop/cart"}, False, "already_read"),
-    ({"verdict": "needs_read", "tool": "k8s_get_pod_logs", "object": "Pod/shop/web-5f6a7b8c9-zz1"}, False, "already_read"),
+    ({"verdict": "needs_read", "tool": "k8s_get_pod_logs", "object": "Pod/shop/web-5f6b7c8d9-zz1"}, False, "already_read"),
     ({"verdict": "needs_read", "tool": "k8s_get_pod_logs", "object": "Pod/shop/billing-77c-q1"}, False, "not_in_ledger"),
 ])
 def test_c3_the_turn_needs_an_object_not_read_with_that_tool_and_in_the_ledger(verdict, ok, why):
@@ -114,7 +114,7 @@ async def test_c3_a_needs_read_of_an_open_hypotheses_object_is_a_note_and_a_turn
 def test_c4_both_notes_limit_the_turns_reads_and_say_so():
     assert cause_counter.TURN_CALLS == 2
     for verdict in ({"verdict": "refuted", "call": 1},
-                    {"verdict": "needs_read", "tool": "k8s_get_pod_logs", "object": "Pod/shop/web-5f6a7b8c9-zz1"}):
+                    {"verdict": "needs_read", "tool": "k8s_get_pod_logs", "object": "Pod/shop/web-5f6b7c8d9-zz1"}):
         assert "(at most 2 calls)" in cause_counter.note(verdict, "Deployment/shop/web")
 
 
@@ -239,7 +239,7 @@ async def test_c9_an_answer_that_kept_the_drafts_main_cause_keeps_no_text():
 
 WARNINGS = "".join(f"W ×3 L{i}→L{i + 1} 11:00:00 +1s still: slow response {i}\n" for i in range(4))
 ERRORS = "".join(f"E ×{i + 2} L{i}→L{i + 50} 11:50:00 +4s still: error {i} on web connection refused\n" for i in range(30))
-MANY = "# Pod log of shop/web-5f6a7b8c9-zz1 (the run now): 500 lines read\n" + WARNINGS + ERRORS
+MANY = "# Pod log of shop/web-5f6b7c8d9-zz1 (the run now): 500 lines read\n" + WARNINGS + ERRORS
 
 
 def test_c6_the_error_shape_lines_come_first_up_to_twenty_lines_and_two_thousand_characters():
@@ -251,7 +251,7 @@ def test_c6_the_error_shape_lines_come_first_up_to_twenty_lines_and_two_thousand
 
 
 def test_c6_a_log_without_error_shapes_or_shapes_is_read_as_before():
-    only_warnings = "# Pod log of shop/web-5f6a7b8c9-zz1 (the run now)\n" + WARNINGS
+    only_warnings = "# Pod log of shop/web-5f6b7c8d9-zz1 (the run now)\n" + WARNINGS
     assert cause_counter.part(only_warnings, ["web"], errors=True).split("\n")[0].startswith("W ×")
     assert cause_counter.part(LOG.split("\n", 1)[0] + "\nplain line of web\n", ["web"], errors=True) == \
         cause_counter.part(LOG.split("\n", 1)[0] + "\nplain line of web\n", ["web"])
@@ -259,7 +259,7 @@ def test_c6_a_log_without_error_shapes_or_shapes_is_read_as_before():
 
 def test_c6_the_request_carries_the_error_lines_of_the_log_the_main_cause_stands_on():
     t = cause_mode.Turn(offered=OFFERED, ledger=True, asked=("shop", ["web"]), counter=True)
-    t.called("k8s_get_pod_logs", {"pod_name": "web-5f6a7b8c9-zz1", "namespace": "shop"}, ok=True, step=1, text=MANY)
+    t.called("k8s_get_pod_logs", {"pod_name": "web-5f6b7c8d9-zz1", "namespace": "shop"}, ok=True, step=1, text=MANY)
     t.called("k8s_describe_resource", {"resource_type": "service", "resource_name": "cart", "namespace": "shop"}, ok=True,
              step=1, text=SERVICE)
     got = t._read_ledger(OPEN_DRAFT)
@@ -273,7 +273,7 @@ def test_c6_the_request_carries_the_error_lines_of_the_log_the_main_cause_stands
 def test_c7_what_the_call_reads_stays_within_the_ceiling_whatever_the_calls_hold():
     t = cause_mode.Turn(offered=OFFERED, ledger=True, asked=("shop", ["web"]), counter=True)
     for n in range(6):
-        t.called("k8s_get_pod_logs", {"pod_name": f"web-5f6a7b8c9-zz{n}", "namespace": "shop"}, ok=True, step=1, text=MANY)
+        t.called("k8s_get_pod_logs", {"pod_name": f"web-5f6b7c8d9-zz{n}", "namespace": "shop"}, ok=True, step=1, text=MANY)
     draft = block(dict(MAIN, **{"for": [1, 2, 3, 4, 5, 6]}), BLOCKED)
     got = t._read_ledger(draft)
     (_system, user), numbers, _known = cause_counter.build(t, got, next(h for h in got.hypotheses if h["id"] == "h1"))

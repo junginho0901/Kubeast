@@ -7,6 +7,7 @@ import type { Frame } from '../../queries'
 import type { Panel, Query } from '../../model'
 import { analyze } from '../builder/promql'
 import { exactInterval, screenInterval, statStepFloor } from '../../interval'
+import { panelScrape, type ScrapeIntervals } from '../../storeScrape'
 import { panelPoints } from '../../queryOptions'
 import { suggestUnit, unitInfo, type UnitSuggestion } from '../unit/units'
 
@@ -126,15 +127,15 @@ export function autoRange(frames: readonly Pick<Frame, 'values'>[], unit?: strin
 /**
  * What a blank "max data points" and "min interval" stand for in a range: the points a panel asks for (the panel's own
  * when it has one, else the pixels it is wide) and the interval its range gives at that many, never under the panel's
- * smallest interval (15s when none). The same rule as panelRequests reads with; null before the width is measured.
+ * smallest interval (the store's scrape interval when none, else 15s). The same rule as panelRequests reads with; null before the width is measured.
  */
-export function queryReads(panel: Panel, rangeMs: number, widthPx: number): { maxDataPoints: number; interval: string; fromPanel: boolean } | null {
+export function queryReads(panel: Panel, rangeMs: number, widthPx: number, scrapeIntervals?: ScrapeIntervals): { maxDataPoints: number; interval: string; fromPanel: boolean } | null {
   const e = (panel.ext ?? {}) as { maxDataPoints?: unknown; interval?: unknown }
   const own = typeof e.maxDataPoints === 'number' && e.maxDataPoints > 0
   if (!own && !(widthPx > 0)) return null
   if (!(rangeMs > 0)) return null
   const maxDataPoints = panelPoints(e as Record<string, unknown>, widthPx) ?? Math.max(1, Math.round(widthPx))
-  const low = (typeof e.interval === 'string' ? e.interval.replace(/^\s*>=?\s*/, '') : '') || '15s'
+  const low = (typeof e.interval === 'string' ? e.interval.replace(/^\s*>=?\s*/, '') : '') || panelScrape(panel, scrapeIntervals) || '15s'
   let screen: { intervalMs: number; interval: string }
   try {
     screen = screenInterval(rangeMs, maxDataPoints, low)

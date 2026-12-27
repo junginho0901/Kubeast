@@ -282,6 +282,28 @@ tests:
           path: data.PROMETHEUS_SERVICE
           value: o11y/prometheus-server:80
 
+  - it: takes the scrape interval of the install's Prometheus
+    set:
+      features.prometheus.scrapeInterval: 1m
+    asserts:
+      - equal:
+          path: data.PROMETHEUS_SCRAPE_INTERVAL
+          value: "1m"
+
+  - it: refuses a scrape interval in a unit it does not read
+    set:
+      features.prometheus.scrapeInterval: 10d
+    asserts:
+      - failedTemplate:
+          errorPattern: "scrapeInterval"
+
+  - it: refuses a scrape interval of zero
+    set:
+      features.prometheus.scrapeInterval: "0"
+    asserts:
+      - failedTemplate:
+          errorPattern: "scrapeInterval"
+
   - it: refuses a Prometheus Service that is not namespace/service:port
     set:
       features.prometheus.service: http://prometheus:9090

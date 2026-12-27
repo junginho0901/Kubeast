@@ -1697,8 +1697,8 @@
       "failed": "The scrape targets could not be read: {{reason}}",
       "noTargets": "This Prometheus lists no scrape targets (it may be fed by remote write), so scraping cannot be checked.",
       "jobMissing": "No scrape target for the job {{jobs}}: nothing is scraped for it.",
-      "shortWindow": "The query takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more; if not, the metric name or the labels match nothing.",
-      "shortWindowToo": "The query also takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more.",
+      "shortWindow": "The query takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the metrics store's Scrape interval to {{interval}}, or the query's Smallest step to {{interval}} or more; if not, the metric name or the labels match nothing.",
+      "shortWindowToo": "The query also takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the metrics store's Scrape interval to {{interval}}, or the query's Smallest step to {{interval}} or more.",
       "allUp": "Every target of {{jobs}} is up: the metric name or the labels of the query match nothing.",
       "allUpOnly": "Every target of {{jobs}} is up.",
       "down": "Targets that are down (up = 0):",
@@ -1985,7 +1985,7 @@
         "value": "Number"
       },
       "rangeVar": {
-        "rate_interval": "At least 1m, four times a 15s scrape. A store scraped less often needs a larger Smallest step.",
+        "rate_interval": "At least four times the store's scrape interval: 1m where none is set. For a store scraped less often, set its Scrape interval.",
         "interval": "The panel's step"
       },
       "rangePlaceholder": "Search, or type 5m or 1h",

@@ -155,13 +155,19 @@ def _only_level(term: str) -> bool:
     return found is not None and bool(_LEVEL_NAME.search(_unquoted(found.group("name"))))
 
 
+# a _time filter of a length only, which lies inside the window read; a date, a range or ">1d" may not
+_RECENT = re.compile(r"_time:(?=[0-9.]*[1-9])(?:\d+(?:\.\d+)?(?:ms|[smhdwy]))+")
+
+
 def _covered(expr: str, selector: str) -> bool:
     """Whether what the level read selected holds every filter of a LogsQL query but its level filters: only then do the
     lines it saw say that the zero is the level's. A pipe's filter is never part of a selection."""
     if any(not _KEEPING_PIPE.match(p) or re.search(r"\bif\s*\(", p, re.I) for p in _pipes(expr)):
         return False
-    held = set(_terms(selector))
-    return all(t in held or t == "*" or t.lower() in ("and", "not") or _only_level(t) for t in _terms(expr))
+    held, terms = set(_terms(selector)), _terms(expr)
+    return all(t in held or t == "*" or t.lower() in ("and", "not") or _only_level(t)
+               or bool(_RECENT.fullmatch(t)) and terms[i - 1:i] not in (["!"], ["not"], ["NOT"])
+               for i, t in enumerate(terms))
 
 
 def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selector: str = "") -> Optional[Tuple[str, str]]:

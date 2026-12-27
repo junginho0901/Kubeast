@@ -48,6 +48,11 @@ DEFS = {
         "type": ["string", "null"],
         "pattern": "^([A-Za-z]{3})?$",
     },
+    "scrapeInterval": {
+        "description": "a whole number of s, m or h, at most 1h, or empty",
+        "type": ["string", "null"],
+        "pattern": "^$|^([1-9]|[1-9][0-9]{1,2}|[12][0-9]{3}|3[0-5][0-9]{2}|3600)s$|^([1-9]|[1-5][0-9]|60)m$|^1h$",
+    },
     "stringMap": {
         "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
         "type": ["object", "null"],
@@ -111,6 +116,9 @@ LABEL_NAMES = ["serviceKnowledge.keys.*"]
 # Currency codes: k8s-service reads anything else as USD, so a mistyped one would mislabel the amounts.
 CURRENCY_CODES = ["features.cost.currency"]
 
+# Scrape intervals: k8s-service leaves out with a warning a text that is none, and reads the store as 15s.
+SCRAPE_INTERVALS = ["features.prometheus.scrapeInterval"]
+
 # Whole-number defaults that may take a fraction: the PromQL threshold.
 FRACTION = ["metrics.prometheusRule.p95Seconds"]
 
@@ -152,6 +160,8 @@ def node(value, path):
     if isinstance(value, str):
         if matches(path, CURRENCY_CODES):
             return ref("currencyCode")
+        if matches(path, SCRAPE_INTERVALS):
+            return ref("scrapeInterval")
         return ref("labelName" if matches(path, LABEL_NAMES) else "text")
     return {}
 
