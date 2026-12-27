@@ -271,7 +271,7 @@ async def test_a_name_from_a_store_that_is_not_shaped_as_one_stays_out_of_the_ma
 async def test_names_and_levels_of_any_script_stay_in_the_material_and_what_is_left_out_is_counted():
     answers = _answers()
     answers[(dashboard_builder.METRIC_NAMES_PATH, "__name__")] = _ok(
-        values=[*NAMES, "kubernetes.io/container/errors_total", "요청_errors_total", "two words errors_total"])
+        values=["kubernetes.io/container/errors_total", "요청_errors_total", "two words errors_total"])
     answers[(dashboard_builder.METRIC_NAMES_PATH, "namespace")] = _ok(values=["shop", "결제", "Prod", "my_ns", "a\nb"])
     levels = {**_levels(), "name": "등급", "kind": "label",
               "values": [{"value": v, "lines": 1} for v in ("오류", "경고", "SEV 1", "a\u202eb", "a\u3164b", "x\u200by", "")]}

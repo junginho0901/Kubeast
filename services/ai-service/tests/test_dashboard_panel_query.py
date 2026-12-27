@@ -2,6 +2,7 @@
 and one version are reads, a restore is a write the approval card is made for, and a panel query runs a panel's
 Prometheus queries through the gateway as the person and answers a summary of the series, for the chat's cluster only."""
 import json
+from pathlib import Path
 
 from app.services.ai import dashboard_panel_query, module_ai_tools
 from tests.module_tools_on import modules_off, modules_on  # noqa: F401
@@ -167,3 +168,13 @@ async def test_a_panel_reads_warnings_come_with_it_and_an_empty_warned_answer_is
             else:
                 assert "store_warnings" not in got
         assert "hunter2secret" not in text + said
+
+
+def test_the_line_about_the_store_itself_is_no_partial_answer():
+    go = (Path(__file__).resolve().parents[2] / "pkg" / "storeurl" / "storeurl.go").read_text(encoding="utf-8")
+    for notice in dashboard_panel_query.STORE_NOTICES:
+        assert f'"{notice}"' in go
+        assert dashboard_panel_query.store_said({"warnings": [notice]}) == {"store_notice": notice}
+        both = dashboard_panel_query.store_said({"warnings": ["first", notice, "second"]})
+        assert both["store_notice"] == notice and both["store_warnings"] == ["first", "second"] and both["store_warnings_note"]
+    assert dashboard_panel_query.STORE_PARTIAL in (Path(__file__).resolve().parents[2] / "tool-server" / "store_warnings.go").read_text(encoding="utf-8")

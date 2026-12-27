@@ -217,6 +217,15 @@ STORE_PARTIAL = ("The store answered with part of the data: these series may be 
                  "or a low value may come from that.")
 
 
+# k8s-service's two lines about the store itself (services/pkg/storeurl): no partial answer, so each is given whole and takes
+# no place of the store's own warnings, as tool-server gives them.
+STORE_NOTICES = (
+    "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so "
+    "the answer may hold other clusters' series; name the store by its URL to have them applied",
+    "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': "
+    "set it in Admin → Clusters.")
+
+
 def _capped(said: Any) -> List[str]:
     """A store's own lines as they reach the model, bounded as tool-server's: blank ones dropped, two of 200 characters."""
     lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
@@ -227,7 +236,10 @@ def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
     """The data fields of what the store said of a query: its warnings with the sentence that the answer may be a part, and
     its remarks ("infos": not failures)."""
     out: Dict[str, Any] = {}
-    if warnings := _capped(data.get("warnings")):
+    said = data.get("warnings") if isinstance(data.get("warnings"), list) else []
+    if notices := [w for w in said if w in STORE_NOTICES]:
+        out["store_notice"] = notices[-1]
+    if warnings := _capped([w for w in said if w not in STORE_NOTICES]):
         out["store_warnings"], out["store_warnings_note"] = warnings, STORE_PARTIAL
     if infos := _capped(data.get("infos")):
         out["store_infos"] = infos
