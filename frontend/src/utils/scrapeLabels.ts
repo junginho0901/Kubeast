@@ -14,7 +14,7 @@ const NEVER_A_PODS = ['deployment', 'statefulset', 'daemonset', 'job_name', 'cro
 const OTHER_OBJECT_LABELS = ['secret', 'storageclass', 'endpointslice', 'networkpolicy', 'limitrange', 'lease',
   'volumeattachment', 'mutatingwebhookconfiguration', 'validatingwebhookconfiguration']
 
-const collectorPod = (pod: string) => COLLECTORS.some((c) => pod.includes(c))
+export const collectorPod = (pod: string) => COLLECTORS.some((c) => pod.includes(c))
 
 /** Whether the series' `service` is a Service it is about, not the one the scrape found kube-state-metrics by. */
 function serviceIsObject({ service, pod, job, ...rest }: Record<string, string>): boolean {

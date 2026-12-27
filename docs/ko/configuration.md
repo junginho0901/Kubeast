@@ -39,7 +39,7 @@ auth:
   # Kubeast 자격증명에는 ClusterRole kubeast-impersonator만 있으면 됩니다.
   # 이 ClusterRole로 kube-system 네임스페이스도 읽을(get) 수 있습니다.
   # 그 UID로 한 클러스터의 두 번째 등록과, 등록된 클러스터의 kubeconfig를 다른 클러스터 것으로 바꾸는 것을 거절합니다.
-  # 이 get이 없는 자격증명은 UID 없이 등록되고 두 검사를 건너뜁니다.
+  # 이 get이 없는 자격증명은 UID와 중복 검사 없이 등록되고, kubeconfig를 바꿀 때는 먼저 묻습니다.
   # 설치된 클러스터의 k8s-service와 tool-server ServiceAccount도 이 ClusterRole과 kubeconfig Secret 읽기 Role만 받습니다.
   # false면 예전처럼 cluster-admin을 받습니다.
   # auth-service는 그 클러스터의 kube-system 네임스페이스를 읽을(get) 수 있습니다. 그 UID로 같은 클러스터가 kubeconfig로 두 번 등록되는 것을 막습니다.
@@ -656,6 +656,8 @@ features:
                              # 라우트, Service에서 시작해 Service, EndpointSlice, 파드, NetworkPolicy까지 그 사람이 읽을 수 있는 객체로
                              # 따라갑니다(resource.networkpolicy.read와 resource.objects.read). 아무것도 보내거나 저장하지 않습니다.
                              # 끄면 그 경로는 404이고 /cluster/features에 이름이 없으며 사이드바에도 없습니다
+  cost:
+    currency: ""             # (alpha) OpenCost 가격의 통화(KRW, EUR). Cost 금액의 표시만 바꾸고 환산하지 않습니다. 모든 클러스터에 같은 값입니다. "": USD
   prometheus:
     tenant: ""               # (alpha) k8s-service가 features.prometheus.url에 X-Scope-OrgID로 보내는 테넌트 — 멀티테넌시를 켠(기본값)
                              # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
@@ -1036,6 +1038,7 @@ postgresql:
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 기능을 켠 kind 개발 환경에서 100명이 동시에 화면을 여는 부하 시험(API 서버 대기와 거부를 FlowSchema별로 집계), EKS 클러스터에서 같은 부하로 시험 |
 | `features.logSearch.service`(대상 클러스터의 API 서버로 읽을 Loki Service를 `namespace/[https:]service:port[/path]`로 지정합니다. 클러스터별 설정 위치는 Admin → Clusters입니다), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 클러스터별 저장소 Service에 보낼 수 있는 동시 요청 수와 대기 시간입니다. Service 접근 확인과 자리 대기를 합쳐 이 시간 안에 끝나지 않으면 busy 503을 반환합니다) | "", 8, 10 | alpha | kind 개발 환경에서 미검증. 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터의 로그를 읽을 때 해당 클러스터의 kubectl p95가 1 000 ms 이내인지도 확인해야 합니다. |
 | `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나에 보낼 수 있는 동시 요청 수입니다. 차트 주소와 클러스터별 주소 모두에 적용합니다. 초과한 요청은 `features.logSearch.proxy.queueSeconds` 동안 대기한 뒤 busy를 반환합니다. 0이면 이전과 같이 한도가 없습니다) | 0 | alpha | 값을 지정한 상태에서 미검증 |
+| `features.cost.currency`(Cost 금액에 표시할 통화 코드. 모든 클러스터에 같은 값입니다) | "" | alpha | 값을 지정한 상태에서 미검증 |
 | `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 렌더 스냅샷에서 기본값으로 렌더한 결과가 이 값을 추가하기 전과 같았습니다. |
 | `modules.dashboards.enabled`, `modules.dashboards.replicas`, `modules.dashboards.versions.keep`, `modules.dashboards.versions.maxAgeDays`, `modules.dashboards.aiFeedback.keepDays`(90일), `images.dashboardsService`, `resources.dashboardsService`, `postgresql.pool.dashboardsService.maxConns` | false, 1, 50, 30, 90, `ghcr.io/junginho0901/kubeast-dashboards-service`, 요청 50m · 64Mi와 한도 256Mi, 5 | alpha | 모듈을 켠 kind 설치에서 브라우저 시험을 돌렸습니다(2026-12-23~24). 켜면 차트가 dashboards-service(파드 `replicas`개, 기본 1개, 2 이상이면 PodDisruptionBudget 추가)와 그 Service, NetworkPolicy를 더하고(`tests/module_dashboards_test.yaml`), 게이트웨이가 `/api/v1/dashboards`를 그리로 보내며(`tests/gateway_test.yaml`), ConfigMap의 `MODULES_ON`에 이름이 들어갑니다. 데이터베이스 연결 검사는 그 풀을 파드 하나와 롤아웃 때 하나 더로 셉니다(`tests/db_connections_test.yaml`). 서비스는 대시보드와 그 버전을 다루고(`resource.dashboard.read`·`.write`, 감사 액션 `dashboard.dashboard.*`), 화면은 이 모듈을 Observability 아래(Dashboards와 Explore)에 보이며 켜져 있을 때만 그 조각을 받습니다([대시보드](dashboards.md)). 끄면 차트는 이 모듈의 것을 렌더링하지 않습니다. 모듈의 `dash_` 표(이주 00044부터)는 모든 설치에 생깁니다. |
 | `modules.dashboards.grafanaCom.enabled` | false | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 dashboards-service가 사람이 대시보드를 번호로 가져올 때(가져오기 화면의 입력과 AI 도구의 `gnet_id`) 고정된 호스트 `grafana.com` 한 곳을 한 번 읽습니다. 리다이렉트·사설 주소 없음, 1 MiB, 10초. `networkPolicy.enabled`이면 grafana.com 주소를 담은 `modules.dashboards.grafanaCom.egressCIDRs`가 필요합니다(모델 공급자용 `networkPolicy.allowExternalEgressCIDRs`는 쓰지 않습니다)(`tests/module_dashboards_grafana_com_test.yaml`). 끄면 라우트·입력·인자가 없습니다([대시보드](dashboards.md)) |

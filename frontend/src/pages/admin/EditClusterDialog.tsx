@@ -19,6 +19,8 @@ import { api } from '@/services/api'
 import { useConnectionCheck } from './useConnectionCheck'
 import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/services/api/types'
 import { failureText } from '@/utils/failureText'
+import { useConfirm } from '@/services/confirm'
+import { notComparedOf } from './kubeconfigNotCompared'
 import { urlProblem } from '@/utils/urlField'
 import { authWouldMove } from '@/utils/storeAddress'
 import { NAME_MAX } from '@/utils/nameLimits'
@@ -103,6 +105,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [lsUsername, setLsUsername] = useState('')
   const [lsPassword, setLsPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const confirm = useConfirm()
 
   const onFile = async (f: File) => setKubeconfig(await f.text())
 
@@ -164,7 +167,30 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (lsAuthType === 'none' && cluster.log_search_auth) patch.log_search_auth = { type: 'none' }
       if (lsAuthType === 'bearer') patch.log_search_auth = { type: 'bearer', token: lsToken.trim() }
       if (lsAuthType === 'basic') patch.log_search_auth = { type: 'basic', username: lsUsername, password: lsPassword }
-      await clustersApi.updateCluster(cluster.id, patch)
+      try {
+        await clustersApi.updateCluster(cluster.id, patch)
+      } catch (e: unknown) {
+        const unsure = notComparedOf(e)
+        if (!unsure) throw e
+        const id = cluster.id
+        const yes = await confirm({
+          title: t('cluster.edit.notCompared.title'),
+          message: [
+            t('cluster.edit.notCompared.message', { id }),
+            ...unsure.unread.map((which) => t(`cluster.edit.notCompared.${which}`)),
+            t('cluster.edit.notCompared.servers', { registered: unsure.registeredServer || '—', next: unsure.newServer || '—' }),
+            ...(unsure.registeredAs ? [t('cluster.edit.notCompared.registeredAs', { other: unsure.registeredAs })] : []),
+          ].join(' '),
+          warning: t('cluster.edit.notCompared.warning', { id }),
+          confirmLabel: t('cluster.edit.notCompared.confirm'),
+          danger: true,
+        })
+        if (!yes) {
+          setError(t('cluster.edit.notCompared.cancelled'))
+          return
+        }
+        await clustersApi.updateCluster(cluster.id, { ...patch, accept_uncompared_kubeconfig: true })
+      }
       onSaved(patch.display_name ?? cluster.display_name, savedGroups(patch))
     } catch (e: unknown) {
       setError(failureText(e))
@@ -221,6 +247,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         state: s.available ? tr('cluster.edit.prometheus.ok', 'OK') : tr('cluster.edit.prometheus.fail', 'failed: {{message}}', { message: s.message ?? '' }),
       })
     }
+    if (s.source === 'proxy' && s.unverified && s.available && !s.unanswered) return tr('cluster.edit.prometheus.resultProxyRefused', "{{endpoint}}: the API server refused Kubeast's health check, so whether it answers is not checked", { endpoint: s.endpoint })
     if (s.source === 'proxy' && s.configured) {
       return tr('cluster.edit.prometheus.resultConfigured', 'Service {{endpoint}}: {{state}}', {
         endpoint: s.endpoint,
@@ -228,7 +255,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       })
     }
     if (s.source === 'proxy' && s.unanswered) return tr('cluster.edit.prometheus.resultProxyDown', '{{endpoint}} was found and does not answer', { endpoint: s.endpoint })
-    if (s.source === 'proxy') return tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
+    if (s.source === 'proxy') {
+      const found = tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
+      return s.others ? `${found}. ${tr('cluster.edit.prometheus.resultOthers', 'Other Services that also look like a Prometheus: {{n}}. Name the Service above to read another.', { n: s.others })}` : found
+    }
     const message = s.reason ? tr(`cluster.edit.prometheus.reason.${s.reason}`, s.message ?? '') : (s.message ?? '')
     return tr('cluster.edit.prometheus.resultNone', 'No Prometheus: {{message}}', { message })
   }
@@ -331,6 +361,11 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
                   ? tr('cluster.edit.prometheus.serviceHint', 'namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus). It is read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.')
                   : tr('cluster.edit.prometheus.serviceInvalid', 'Use namespace/service:port[/path], for example monitoring/prometheus:9090.')}
               </p>
+              {promService.trim() === '' && promUrl.trim() === '' && promTenant.trim() !== '' && (
+                <p className="mt-1 text-t1 text-fg-warning-contrast" data-testid="edit-prometheus-tenant-unused">
+                  {tr('cluster.edit.prometheus.tenantNeedsUrl', 'A tenant is sent only with the URL below: set the URL, or leave the tenant empty.')}
+                </p>
+              )}
               {promService.trim() !== '' && promUrl.trim() === '' && (promLabel.trim() !== '' || promTenant.trim() !== '') && (
                 <p className="mt-1 text-t1 text-fg-warning-contrast" data-testid="edit-prometheus-service-value">
                   {tr('cluster.edit.prometheus.serviceValue', 'A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.')}

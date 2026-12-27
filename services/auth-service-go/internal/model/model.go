@@ -337,6 +337,9 @@ type UpdateClusterRequest struct {
 	// Kubeconfig, when set, rotates the external cluster's stored kubeconfig
 	// (credential renewal) — the id and all per-cluster RBAC grants are kept.
 	Kubeconfig *string `json:"kubeconfig,omitempty"`
+	// AcceptUncomparedKubeconfig replaces the kubeconfig also when its cluster could not be compared with the
+	// registered one.
+	AcceptUncomparedKubeconfig bool `json:"accept_uncompared_kubeconfig,omitempty"`
 	// External Prometheus source. An empty string clears the field; the auth
 	// value is written to the cluster-prometheus-<id> Secret and never read back.
 	PrometheusURL          *string                `json:"prometheus_url,omitempty"`

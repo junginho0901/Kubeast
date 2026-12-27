@@ -131,7 +131,7 @@ func New(cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Store{cfg: cfg, install: &http.Client{Timeout: cfg.Timeout}, registered: storeurl.Client(cfg.Timeout), users: map[string]*rate.Limiter{}}, nil
+	return &Store{cfg: cfg, install: &http.Client{Timeout: cfg.Timeout, CheckRedirect: storeurl.InstallerRedirect}, registered: storeurl.Client(cfg.Timeout), users: map[string]*rate.Limiter{}}, nil
 }
 
 // Config returns the configuration the store was built with.

@@ -25,25 +25,27 @@ interface Props {
   fromMs: number
   toMs: number
   namespace?: string
+  // the trace store of its registered name; none = the default
+  source?: string
 }
 
 const ms = (v: number | null): string => (v === null ? '—' : `${Math.round(v)} ms`)
 
 /** Closed it reads nothing; a press of Run makes one trace search. */
-export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props) {
+export default function TraceFunnel({ cluster, fromMs, toMs, namespace, source }: Props) {
   const { t } = useTranslation()
   const { search } = useLocation()
   const [open, setOpen] = useState(false)
   const [steps, setSteps] = useState<FunnelStep[]>(() => [emptyStep(), emptyStep()])
-  const [ran, setRan] = useState<{ steps: FunnelStep[]; run: number; fromMs: number; toMs: number } | null>(null)
+  const [ran, setRan] = useState<{ steps: FunnelStep[]; run: number; fromMs: number; toMs: number; source?: string } | null>(null)
   const [name, setName] = useState('')
   const [saved, setSaved] = useState(() => savedFunnels(personStorage, cluster))
   const [saveFailed, setSaveFailed] = useState(false)
   const problem = stepProblem(steps)
   const read = useQuery({
     // the key holds what the answer depends on; `run` alone counts from 1 again on a reopened screen
-    queryKey: ['dashboards', 'funnel', cluster, namespace ?? '', ran && funnelQuery(ran.steps), ran?.fromMs, ran?.toMs, ran?.run],
-    queryFn: ({ signal }) => dashboardQueries.run(() => traceApi.search(cluster, funnelQuery(ran!.steps),{ start: new Date(ran!.fromMs).toISOString(), end: new Date(ran!.toMs).toISOString(), limit: FUNNEL_TRACES, spss: FUNNEL_SPSS }, signal, undefined, namespace)),
+    queryKey: ['dashboards', 'funnel', cluster, ran?.source ?? '', namespace ?? '', ran && funnelQuery(ran.steps), ran?.fromMs, ran?.toMs, ran?.run],
+    queryFn: ({ signal }) => dashboardQueries.run(() => traceApi.search(cluster, funnelQuery(ran!.steps),{ start: new Date(ran!.fromMs).toISOString(), end: new Date(ran!.toMs).toISOString(), limit: FUNNEL_TRACES, spss: FUNNEL_SPSS }, signal, undefined, namespace, undefined, ran!.source)),
     enabled: !!ran,
     retry: false,
     staleTime: Infinity,
@@ -73,7 +75,7 @@ export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props)
       <ActionButton size="xsmall" className="self-start" aria-expanded={open} data-on={open} onClick={() => setOpen((v) => !v)} data-testid="trace-funnel-toggle">{t('dashboards.funnel.title')}</ActionButton>
       {open && (
         <>
-          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (!problem) setRan({ steps, run: (ran?.run ?? 0) + 1, fromMs, toMs }) }}>
+          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (!problem) setRan({ steps, run: (ran?.run ?? 0) + 1, fromMs, toMs, source }) }}>
             <ol className="flex list-none flex-col gap-2">
               {steps.map((step, i) => (
                 <li key={i} className="flex flex-wrap items-end gap-2" data-testid="trace-funnel-step">
@@ -139,7 +141,7 @@ export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props)
                       <td className="py-1 pr-3 text-right tabular-nums">{ms(r.medianMs)}</td>
                       <td className="py-1 pr-3 text-right tabular-nums">{ms(r.p90Ms)}</td>
                       <td className="py-1">
-                        {(unseen(i + 1) ? [] : r.dropped).map((id) => <LinkButton key={id} to={{ search: withTrace(search, id, cluster) }} size="xs" className="mr-2 font-mono" data-testid="trace-funnel-example">{id.slice(0, 8)}</LinkButton>)}
+                        {(unseen(i + 1) ? [] : r.dropped).map((id) => <LinkButton key={id} to={{ search: withTrace(search, id, cluster, ran.source) }} size="xs" className="mr-2 font-mono" data-testid="trace-funnel-example">{id.slice(0, 8)}</LinkButton>)}
                       </td>
                     </tr>
                   ))}

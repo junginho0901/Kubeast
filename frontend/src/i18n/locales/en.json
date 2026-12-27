@@ -2279,7 +2279,7 @@
     },
     "noController": "No controller",
     "checking": "Looking for OpenCost in this cluster…",
-    "notInstalled": "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.",
+    "notInstalled": "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost, then for one labelled app.kubernetes.io/name=opencost in any namespace. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.",
     "disabled": "Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.",
     "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
     "statusConsoleRefused": "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}",
@@ -2674,6 +2674,8 @@
     "notServedEmpty": "{{resource}} is not served by this cluster (a built-in Kubernetes API that its version does not have or that is turned off).",
     "loadErrorEmpty": "Could not load {{resource}} (server error {{code}}).",
     "loadErrorEmptyReason": "Could not load {{resource}} (server error {{code}}): {{reason}}",
+    "loadErrorEmpty_429": "Could not load {{resource}}: too many requests for now (429). Try again shortly.",
+    "loadErrorEmptyReason_429": "Could not load {{resource}}: too many requests for now (429): {{reason}}",
     "loadErrorEmptyNetwork": "Could not load {{resource}} (no response from the server).",
     "loadErrorEmptyNetworkReason": "Could not load {{resource}} (no response from the server): {{reason}}",
     "retry": "Retry",
@@ -2786,7 +2788,7 @@
       "running": "Explaining…",
       "run": "Explain with AI",
       "source": {
-        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names",
+        "prometheus": "Prometheus · last {{hours}}h · memory peak with each workload's earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no Prometheus or metrics-server in this cluster)",
         "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"
@@ -2794,6 +2796,7 @@
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "({{count}} rows without usage kept at their requests)",
       "totalsUnmeasured_one": "({{count}} row without usage kept at its requests)",
+      "storeMixed": "The metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted. Set it in Admin → Clusters.",
       "storeFailed": "The metrics store could not be read, so its history is not used here: {{reason}}",
       "totalsCost": "→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo",
       "pricing": "OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h",
@@ -2952,6 +2955,7 @@
     "cpu": "CPU",
     "memory": "Memory",
     "metricMissing": "No {{what}} data from Prometheus.",
+    "prometheusMore": "{{n}} more series are not shown.",
     "prometheusNotAnswering": "Prometheus did not answer: {{reason}}",
     "podsSource": "Pods on nodes and not finished, of the pods the nodes can take (allocatable). The cluster's Prometheus counts the first number (kube-state-metrics, each namespace/pod once). The Pods card above counts every pod from the Kubernetes API.",
     "topNodes": {
@@ -2997,6 +3001,8 @@
       "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
       "usageRefused": "You are not allowed to read this cluster's Prometheus, so usage is not shown.",
       "usageFailed": "The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).",
+      "usageOff": "No Prometheus is set up or found for this cluster (or Prometheus reads are turned off), so usage is not shown.",
+      "trendUnread": "The growth trend could not be read from Prometheus, so no \"Full in\" estimate is shown.",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC status",
@@ -3371,7 +3377,8 @@
     "stats": {
       "total": "Total",
       "active": "Active",
-      "terminating": "Terminating"
+      "terminating": "Terminating",
+      "unreadable": "Unreadable"
     },
     "detail": {
       "title": "Namespace details",
@@ -5143,6 +5150,17 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "notCompared": {
+        "title": "Replace the kubeconfig without comparing the clusters?",
+        "message": "Kubeast could not tell whether this kubeconfig points to the cluster registered as {{id}}.",
+        "registered": "The UID of the registered cluster's kube-system namespace is not known.",
+        "new": "The new kubeconfig cannot read the UID of the kube-system namespace.",
+        "servers": "Registered API server: {{registered}}. New kubeconfig: {{next}}.",
+        "registeredAs": "The new kubeconfig points to the cluster registered as {{other}}.",
+        "warning": "Everyone with access to {{id}} will have the same access on the cluster the new kubeconfig points to.",
+        "confirm": "Replace",
+        "cancelled": "The kubeconfig was not replaced and nothing was saved."
+      },
       "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"
@@ -5175,6 +5193,9 @@
         "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "Found inside the cluster: {{endpoint}}",
         "resultProxyDown": "{{endpoint}} was found and does not answer",
+        "resultProxyRefused": "{{endpoint}}: the API server refused Kubeast's health check, so whether it answers is not checked",
+        "resultOthers": "Other Services that also look like a Prometheus: {{n}}. Name the Service above to read another.",
+        "tenantNeedsUrl": "A tenant is sent only with the URL below: set the URL, or leave the tenant empty.",
         "resultNone": "No Prometheus: {{message}}",
         "ok": "OK",
         "fail": "failed: {{message}}",

@@ -446,7 +446,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {/* Prometheus Real-time Container Metrics */}
-      <PrometheusSection available={promPodMetrics.available} failure={promPodMetrics.failure} title="Real-time resource usage">
+      <PrometheusSection available={promPodMetrics.available} failure={promPodMetrics.failure} read={promPodMetrics.read} title="Real-time resource usage">
         <div className="space-y-3">
           {containers.map((c: any) => {
             const cpuMillis = getContainerCpuMillis(c.name)

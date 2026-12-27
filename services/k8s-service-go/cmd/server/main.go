@@ -292,6 +292,7 @@ func main() {
 		searcher.OwnStores = k8sSvc.LogStores
 		searcher.Names = k8sSvc.LogNames
 		searcher.NamesUnreadable = k8sSvc.NamesUnreadable
+		searcher.StoresUnlisted = k8sSvc.StoresUnlisted
 		k8sSvc.AttachSharedRefusal(searcher)
 		// A store that is a Service in its cluster is read through that
 		// cluster's API server as the person searching.
@@ -320,6 +321,7 @@ func main() {
 		store.OwnStore = k8sSvc.TraceStore
 		store.OwnStoreClusters = k8sSvc.TraceStoreClusters
 		store.OwnStores = k8sSvc.TraceStores
+		store.StoresUnlisted = k8sSvc.StoresUnlisted
 		store.Names = k8sSvc.TraceNames
 		store.NamesUnreadable = k8sSvc.NamesUnreadable
 		h.SetTraceStore(store)
@@ -613,6 +615,7 @@ func main() {
 		r.Use(h.ClusterMiddleware)
 		// ?source= names one of the cluster's registered log stores for the reads under it.
 		r.Use(handler.LogSourceFromQuery)
+		r.Use(h.NamedStoreReadable)
 		// A list or detail asks the role's read permission before anything else reads for it.
 		r.Use(h.ReadGateMiddleware)
 		// A namespace-scoped grant reaches only its namespaces (403 before any

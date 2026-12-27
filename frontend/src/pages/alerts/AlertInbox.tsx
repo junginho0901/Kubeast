@@ -721,6 +721,8 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
     summary: `alert — ${data.alertname} (${data.cluster}${namespace ? ` / ${namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
+      cluster: data.cluster,
+      other_cluster: elsewhere ? `this alert is of cluster ${data.cluster} and the console is on ${currentCluster}: reads go to ${currentCluster}` : undefined,
       // the object the window offers, or that it offers none: a label beside it may be the collector's
       object: target ? { kind: target.kind, namespace: target.namespace, name: target.name } : undefined,
       object_unknown: alertTargetUnsure(data.labels) ? NO_OBJECT : undefined,
@@ -744,7 +746,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
         shown: now.show, note: nowNote || undefined,
       } : undefined,
     },
-  } : null, [data, liveState, liveUnknown, cut?.listed, cut?.total, skip?.text, nowNote, data?.past_investigations === null])
+  } : null, [data, liveState, liveUnknown, cut?.listed, cut?.total, skip?.text, nowNote, data?.past_investigations === null, elsewhere])
 
   const failed = save.error as { response?: { status?: number } } | null
   // the button of the mark being saved shows it is working

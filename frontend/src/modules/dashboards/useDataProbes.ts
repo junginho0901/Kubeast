@@ -6,8 +6,8 @@ import { runRequest, type RequestResult } from './queries'
 function useReads(requests: ProbePlan['requests'], enabled: boolean): Record<string, boolean | undefined> {
   const entries = [...requests.entries()]
   const reads = useQueries({
-    queries: entries.map(([, r]) => ({
-      queryKey: ['dashboards', 'probe', r.cluster, r.expr, r.end],
+    queries: entries.map(([key, r]) => ({
+      queryKey: ['dashboards', 'probe', r.cluster, key],
       queryFn: ({ signal }: { signal: AbortSignal }) => runRequest(r, signal),
       enabled,
       staleTime: Infinity,
