@@ -71,18 +71,15 @@ func countsOf(v interface{}) map[string]interface{} {
 			out[name] = n
 		}
 	}
-	if notRead, ok := counts["not_read"]; ok {
-		out["not_read"] = notRead
-		blankNotRead(out)
-	}
+	blankNotRead(out)
 	return out
 }
 
-// blankNotRead: a 0 the report names in not_read is unknown, so it is told as null.
+// blankNotRead: a count marked 2 in <name>_not_read had none of its lists read, so it is told as null. One marked
+// 1 keeps its number, which says at least.
 func blankNotRead(counts map[string]interface{}) {
-	names, _ := counts["not_read"].([]interface{})
-	for _, name := range names {
-		if key, ok := name.(string); ok && counts[key] == float64(0) {
+	for _, key := range []string{"critical", "warning", "info", "exempt"} {
+		if counts[key+"_not_read"] == float64(2) {
 			counts[key] = nil
 		}
 	}

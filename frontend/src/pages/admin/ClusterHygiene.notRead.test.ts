@@ -76,7 +76,7 @@ function open(seed: (qc: QueryClient) => void = () => {}): { html: string; layer
 }
 const report = {
   generated_at: '2026-11-15T00:00:00Z', excluded_namespaces: [],
-  counts: { critical: 0, warning: 3, info: 0, exempt: 0, not_read: ['critical', 'warning'] },
+  counts: { critical: 0, warning: 3, info: 0, exempt: 0, critical_not_read: 2, warning_not_read: 1 },
   checks: [{ id: 'rbac.wildcard', severity: 'warning', refs: '', findings: 0, exempt: 0, applies: true, not_read: true }],
   findings: [], collectors: [{ what: 'roles', error: 'Unauthorized' }],
 } as unknown as HygieneResponse['report']
@@ -92,6 +92,16 @@ describe('Cluster Hygiene with lists that could not be read', () => {
     expect(html).not.toContain('Nothing to show.')
     expect(layer?.summary).toContain('critical not read, warning at least 3, info 0, exempt 0')
     expect(layer?.data?.checks?.[0]).toMatchObject({ findings: null, not_read: true })
+  })
+
+  it('keeps the number of a count read in part, a 0 as a floor', () => {
+    const part = { ...report, counts: { critical: 0, warning: 0, info: 0, exempt: 0, critical_not_read: 1, warning_not_read: 1 } }
+    const { html, layer } = open((qc) => qc.setQueryData(REPORT_KEY, { ...answer, report: part }))
+    const card = (key: string) => html.split(`data-testid="hygiene-card-${key}"`)[1].split('</button>')[0]
+    expect(card('critical')).toContain('>0+<')
+    expect(card('exempt')).toContain('>0<')
+    expect(layer?.summary).toContain('critical at least 0, warning at least 0, info 0, exempt 0')
+    expect(layer?.data?.findings_total).toBe(0)
   })
 
   it('reads a null finding list of an older server as an empty one', async () => {

@@ -205,15 +205,19 @@ export default function ClusterHygiene() {
     label: s === 'all' ? tr('clusterHygiene.filter.allSeverities', 'All severities') : s === 'exempt' ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(s),
   }))
   // A count from checks that did not read all of their lists is not the whole: a 0 says so, another number is a floor.
-  const countText = (n: number, short?: boolean) => !short ? n : n > 0 ? `${n}+` : tr('clusterHygiene.notRead', 'Not read')
-  const short = (c: HygieneReport['counts'] | undefined, key: keyof typeof SEVERITY_TONE | 'exempt') => !!c?.not_read?.includes(key)
+  // how much of a count was read: 0 all of it, 1 in part (at least n), 2 none
+  const countText = (n: number, read = 0) => !read ? n : n > 0 || read === 1 ? `${n}+` : tr('clusterHygiene.notRead', 'Not read')
+  const readOf = (c: HygieneReport['counts'] | undefined, key: keyof typeof SEVERITY_TONE | 'exempt') => c?.[`${key}_not_read`] ?? 0
+  const checkRead = (notRead: boolean | undefined, n: number) => !notRead ? 0 : n ? 1 : 2
   const checkOptions = [
     { value: 'all', label: tr('clusterHygiene.filter.allChecks', 'All checks') },
-    ...(report?.checks ?? []).map((c) => ({ value: c.id, label: `${checkTitle(c.id)} (${countText(perCheck[c.id] ?? 0, c.not_read)})` })),
+    ...(report?.checks ?? []).map((c) => ({ value: c.id, label: `${checkTitle(c.id)} (${countText(perCheck[c.id] ?? 0, checkRead(c.not_read, perCheck[c.id] ?? 0))})` })),
   ]
   const counts = report?.counts
   // every finding the scan found; the report lists at most 5000 of them
   const total = counts ? counts.critical + counts.warning + counts.info + counts.exempt : 0
+  const marks = (['critical', 'warning', 'info', 'exempt'] as const).map((k) => counts?.[`${k}_not_read`] ?? 0)
+  const totalRead = marks.every((m) => m === 2) ? 2 : marks.some((m) => m) ? 1 : 0
 
   // Before a report: the first scan (or a sign-off's stored report) still coming reads "Scanning..." where the findings
   // go, and a scan that failed reads its reason above them; the layer says the same, with no count.
@@ -227,7 +231,7 @@ export default function ClusterHygiene() {
     summary: `cluster hygiene check — ${cluster}: ${failureText(scanFailed)}`,
     data: { cluster, tab, ...failureFields('report', scanFailed) },
   } : report ? {
-    summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: ${(['critical', 'warning', 'info', 'exempt'] as const).map((k) => `${k} ${!short(report.counts, k) ? report.counts[k] : report.counts[k] > 0 ? `at least ${report.counts[k]}` : 'not read'}`).join(', ')}${report.collectors.length ? `; ${report.collectors.length} lists could not be read, so their checks were skipped` : ''}`,
+    summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: ${(['critical', 'warning', 'info', 'exempt'] as const).map((k) => `${k} ${!readOf(report.counts, k) ? report.counts[k] : report.counts[k] > 0 || readOf(report.counts, k) === 1 ? `at least ${report.counts[k]}` : 'not read'}`).join(', ')}${report.collectors.length ? `; ${report.collectors.length} lists could not be read, so their checks were skipped` : ''}`,
     data: {
       cluster, tab, viewing_snapshot: !!viewId, generated_at: report.generated_at,
       server_version: report.server_version, target_version: report.target_version,
@@ -242,7 +246,7 @@ export default function ClusterHygiene() {
       // a list that could not be read skipped its checks, and a check the target does not reach did not run: neither's 0 is "none found"
       ...(report.collectors.length ? { lists_not_read: report.collectors } : {}),
       checks: report.checks.map((c) => ({ id: c.id, severity: c.severity, findings: c.not_read && !c.findings ? null : c.findings, exempt: c.not_read && !c.exempt ? null : c.exempt, severities: c.severities, ...(c.applies === false ? { applies: false } : {}), ...(c.not_read ? { not_read: true } : {}) })),
-      findings_total: report.counts.not_read?.length && !total ? null : total, listed_findings: report.findings.length, truncated: report.truncated || undefined,
+      findings_total: totalRead === 2 && !total ? null : total, listed_findings: report.findings.length, truncated: report.truncated || undefined,
       filters: { severity, check, search: search || undefined },
       findings: findings.slice(0, 30).map((f) => ({
         check: f.check, severity: f.severity, kind: f.kind, api_version: f.api_version, namespace: f.namespace, name: f.name, container: f.container,
@@ -347,7 +351,7 @@ export default function ClusterHygiene() {
               data-testid={`hygiene-card-${key}`}
               label={key === 'exempt' ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(key)}
               tone={key === 'critical' && counts[key] > 0 ? 'critical' : key === 'warning' && counts[key] > 0 ? 'warning' : undefined}
-              value={countText(counts[key], short(counts, key))}
+              value={countText(counts[key], readOf(counts, key))}
             />
           ))}
         </div>
@@ -396,7 +400,7 @@ export default function ClusterHygiene() {
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
         <ChipGroup aria-label={tr('clusterHygiene.title', 'Cluster Hygiene')}>
-          <Chip onClick={() => setTab('findings')} selected={tab === 'findings'} data-testid="hygiene-tab-findings" count={report ? `(${countText(total, !!report.counts.not_read?.length)})` : undefined}>
+          <Chip onClick={() => setTab('findings')} selected={tab === 'findings'} data-testid="hygiene-tab-findings" count={report ? `(${countText(total, totalRead)})` : undefined}>
             {tr('clusterHygiene.tab.findings', 'Findings')}{' '}
           </Chip>
           <Chip onClick={() => setTab('checks')} selected={tab === 'checks'} data-testid="hygiene-tab-checks">
@@ -546,8 +550,8 @@ export default function ClusterHygiene() {
                     </div>
                   </td>
                   <td className="px-4 py-2">{checkSeverity(c)}</td>
-                  <td className="px-4 py-2 text-right">{countText(c.findings, c.not_read)}</td>
-                  <td className="px-4 py-2 text-right">{countText(c.exempt, c.not_read)}</td>
+                  <td className="px-4 py-2 text-right">{countText(c.findings, checkRead(c.not_read, c.findings))}</td>
+                  <td className="px-4 py-2 text-right">{countText(c.exempt, checkRead(c.not_read, c.exempt))}</td>
                   <td className="px-4 py-2 text-xs text-fg-neutral-muted">{c.refs}</td>
                 </tr>
               ))}
@@ -586,7 +590,7 @@ export default function ClusterHygiene() {
                     <td className="px-4 py-2 whitespace-nowrap text-fg-neutral" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
                     <td className="px-4 py-2">{h.reviewed_by_email}</td>
                     <td className="px-4 py-2">{h.note || '-'}</td>
-                    <td className="px-4 py-2 whitespace-nowrap">{(['critical', 'warning', 'info', 'exempt'] as const).map((k) => h.counts?.[k] === undefined ? '-' : countText(h.counts[k], short(h.counts, k))).join(' / ')}</td>
+                    <td className="px-4 py-2 whitespace-nowrap">{(['critical', 'warning', 'info', 'exempt'] as const).map((k) => h.counts?.[k] === undefined ? '-' : countText(h.counts[k], readOf(h.counts, k))).join(' / ')}</td>
                     <td className="px-4 py-2 text-right">
                       <ActionButton size="xsmall" onClick={() => { setViewId(h.id); setTab('findings') }}>
                         {tr('clusterHygiene.open', 'Open')}

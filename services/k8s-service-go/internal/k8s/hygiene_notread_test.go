@@ -41,23 +41,57 @@ func TestHygiene_UnreadListsMarkTheirChecksAndCounts(t *testing.T) {
 		}
 		return ids
 	}
-	if rep := EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0"}, HygieneOptions{}); len(notRead(rep)) != 0 || len(rep.Counts.NotRead) != 0 {
-		t.Errorf("all read: %v %v", notRead(rep), rep.Counts.NotRead)
+	marks := func(rep HygieneReport) [4]int {
+		c := rep.Counts
+		return [4]int{c.CriticalNotRead, c.WarningNotRead, c.InfoNotRead, c.ExemptNotRead}
 	}
-	// one list: only its check, and the severity that check gives
-	rep := EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0", Failed: map[string]bool{"roles": true}}, HygieneOptions{})
-	if !slices.Equal(notRead(rep), []string{"rbac.wildcard"}) || !slices.Equal(rep.Counts.NotRead, []string{"warning", "exempt"}) {
-		t.Errorf("roles: %v %v", notRead(rep), rep.Counts.NotRead)
+	eval := func(failed ...string) HygieneReport {
+		in := HygieneInput{ServerVersion: "v1.36.0", Failed: map[string]bool{}}
+		for _, f := range failed {
+			in.Failed[f] = true
+		}
+		return EvaluateHygiene(in, HygieneOptions{})
+	}
+	if rep := eval(); len(notRead(rep)) != 0 || marks(rep) != [4]int{} {
+		t.Errorf("all read: %v %v", notRead(rep), marks(rep))
+	}
+	// one list: only its check, and the counts that check gives
+	rep := eval("roles")
+	if !slices.Equal(notRead(rep), []string{"rbac.wildcard"}) || marks(rep) != [4]int{0, CountShort, 0, CountShort} {
+		t.Errorf("roles: %v %v", notRead(rep), marks(rep))
+	}
+	// a finding of this check is never exempt, so the exempt count is whole
+	if got := marks(eval("metrics")); got != [4]int{CountShort, CountShort, 0, 0} {
+		t.Errorf("metrics: %v", got)
 	}
 	// a TLS certificate's finding can be critical, above its check's severity
-	rep = EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0", Failed: map[string]bool{"secrets": true}}, HygieneOptions{})
-	if !slices.Equal(rep.Counts.NotRead, []string{"critical", "warning", "exempt"}) {
-		t.Errorf("secrets: %v", rep.Counts.NotRead)
+	if got := marks(eval("secrets")); got[0] != CountShort {
+		t.Errorf("secrets: %v", got)
+	}
+	// no list at all: nothing to say
+	var all []string
+	for _, lists := range hygieneCheckReads {
+		all = append(all, lists...)
+	}
+	if got := marks(eval(all...)); got != [4]int{CountNoneRead, CountNoneRead, CountNoneRead, CountNoneRead} {
+		t.Errorf("nothing read: %v", got)
 	}
 	// without the server version no upgrade check ran
 	rep = EvaluateHygiene(HygieneInput{Failed: map[string]bool{"serverversion": true}}, HygieneOptions{})
-	if ids := notRead(rep); !slices.Contains(ids, "upgrade.node.skew") || slices.Contains(ids, "rbac.wildcard") {
-		t.Errorf("serverversion: %v", ids)
+	if ids := notRead(rep); !slices.Contains(ids, "upgrade.node.skew") || slices.Contains(ids, "rbac.wildcard") || rep.Counts.CriticalNotRead != CountShort {
+		t.Errorf("serverversion: %v %v", ids, marks(rep))
+	}
+}
+
+// The release before this one reads a stored report's counts as map[string]int.
+func TestHygiene_CountsDecodeAsNumbers(t *testing.T) {
+	raw, err := json.Marshal(EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0", Failed: map[string]bool{"pods": true}}, HygieneOptions{}).Counts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var counts map[string]int
+	if err := json.Unmarshal(raw, &counts); err != nil {
+		t.Fatalf("%s: %v", raw, err)
 	}
 }
 

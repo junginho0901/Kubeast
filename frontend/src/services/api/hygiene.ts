@@ -50,8 +50,12 @@ export interface HygieneCounts {
   warning: number
   info: number
   exempt: number
-  // the counts above that may be short: a check that gives them did not read all of its lists
-  not_read?: ('critical' | 'warning' | 'info' | 'exempt')[]
+  // set where a check that gives the count did not read all of its lists: 1 others of its checks did (at least this
+  // many), 2 none did
+  critical_not_read?: number
+  warning_not_read?: number
+  info_not_read?: number
+  exempt_not_read?: number
 }
 
 export interface HygieneReport {

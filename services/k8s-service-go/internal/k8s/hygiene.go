@@ -155,9 +155,20 @@ type HygieneCounts struct {
 	Warning  int `json:"warning"`
 	Info     int `json:"info"`
 	Exempt   int `json:"exempt"`
-	// NotRead names the counts above that may be short: a check that gives them did not read all of its lists.
-	NotRead []string `json:"not_read,omitempty"`
+	// Set where a check that gives the count did not read all of its lists: CountShort or CountNoneRead. They are
+	// numbers so that a release without them still reads a stored report's counts as map[string]int.
+	CriticalNotRead int `json:"critical_not_read,omitempty"`
+	WarningNotRead  int `json:"warning_not_read,omitempty"`
+	InfoNotRead     int `json:"info_not_read,omitempty"`
+	ExemptNotRead   int `json:"exempt_not_read,omitempty"`
 }
+
+const (
+	// CountShort: some of the checks that give the count read their lists, so it says at least.
+	CountShort = 1
+	// CountNoneRead: none did, so a 0 says nothing.
+	CountNoneRead = 2
+)
 
 // hygieneCheckReads are the lists (HygieneCollector.What) each check's findings come from.
 var hygieneCheckReads = map[string][]string{
@@ -210,9 +221,12 @@ var hygieneHigherSeverities = map[string]string{
 	"upgrade.node.skew":               HygieneCritical,
 }
 
+// hygieneNeverExempt are the checks whose findings no annotation exempts.
+var hygieneNeverExempt = map[string]bool{"upgrade.deprecated-api.requests": true, "upgrade.scheduling.v1alpha2": true}
+
 // markNotRead marks the checks that did not read their lists and the counts that those checks give.
 func markNotRead(rep *HygieneReport, failed map[string]bool, target int) {
-	short := map[string]bool{}
+	read, unread := map[string]bool{}, map[string]bool{}
 	for i := range rep.Checks {
 		c := &rep.Checks[i]
 		// without the server version there is no target, and no upgrade check ran
@@ -221,17 +235,32 @@ func markNotRead(rep *HygieneReport, failed map[string]bool, target int) {
 			for _, list := range hygieneCheckReads[c.ID] {
 				c.NotRead = c.NotRead || failed[list]
 			}
+		} else if !c.NotRead {
+			continue
 		}
-		if c.NotRead {
-			short[c.Severity], short[hygieneHigherSeverities[c.ID]], short["exempt"] = true, true, true
+		counts := []string{c.Severity, hygieneHigherSeverities[c.ID]}
+		if !hygieneNeverExempt[c.ID] {
+			counts = append(counts, "exempt")
+		}
+		for _, key := range counts {
+			if c.NotRead {
+				unread[key] = true
+			} else {
+				read[key] = true
+			}
 		}
 	}
-	rep.Counts.NotRead = nil
-	for _, key := range []string{HygieneCritical, HygieneWarning, HygieneInfo, "exempt"} {
-		if short[key] {
-			rep.Counts.NotRead = append(rep.Counts.NotRead, key)
+	state := func(key string) int {
+		switch {
+		case !unread[key]:
+			return 0
+		case read[key]:
+			return CountShort
 		}
+		return CountNoneRead
 	}
+	n := &rep.Counts
+	n.CriticalNotRead, n.WarningNotRead, n.InfoNotRead, n.ExemptNotRead = state(HygieneCritical), state(HygieneWarning), state(HygieneInfo), state("exempt")
 }
 
 type HygieneReport struct {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -109,7 +108,7 @@ func TestASignedReportShowsTheInstallNamespacesSecretsToGlobalAdminsOnly(t *test
 	if strings.Join(names, ",") != "shop-tls,kubeast-web" {
 		t.Errorf("findings %v, want shop-tls and kubeast-web", names)
 	}
-	if !reflect.DeepEqual(got.Counts, k8s.HygieneCounts{Warning: 2}) {
+	if got.Counts != (k8s.HygieneCounts{Warning: 2}) {
 		t.Errorf("counts %+v, want the two findings shown", got.Counts)
 	}
 	for _, c := range got.Checks {
@@ -120,7 +119,7 @@ func TestASignedReportShowsTheInstallNamespacesSecretsToGlobalAdminsOnly(t *test
 	}
 
 	whole, body := read(globalAdminPayload())
-	if len(whole.Findings) != 5 || !reflect.DeepEqual(whole.Counts, report.Counts) || !strings.Contains(body, "sign-in.example.test") {
+	if len(whole.Findings) != 5 || whole.Counts != report.Counts || !strings.Contains(body, "sign-in.example.test") {
 		t.Errorf("a global admin reads %d findings, counts %+v", len(whole.Findings), whole.Counts)
 	}
 }
