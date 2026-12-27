@@ -234,8 +234,9 @@ export function applyActions(start: EditorDraft, actions: ScreenAction[], ctx: {
         if (typeof a.expr !== 'string' || a.expr.trim() === '') { refuse('bad_args'); break }
         // a proposal that does not parse is refused before it reaches the box; the parser is read only if already loaded, so nothing waits and nothing is sent
         if (ctx.otherLanguage?.has(String(a.ref_id))) { refuse('other_language'); break }
-        const store = f.queries[at].store as string | undefined
-        const problems = store && store in CHECK_LANG ? checkLoaded(store as QueryStore, a.expr.trim()) : null
+        // a query that names no store is a Prometheus one
+        const store = isExpressionTarget(f.queries[at]) ? '' : f.queries[at].store || 'prometheus'
+        const problems = store in CHECK_LANG ? checkLoaded(store as QueryStore, a.expr.trim()) : null
         if (problems?.length) { refuse('query_syntax', problems[0]); break }
         const before = f.queries[at].expr ?? ''
         draft = { ...draft, form: { ...f, queries: f.queries.map((q, i) => (i === at ? { ...q, expr: (a.expr as string).trim() } : q)) } }
@@ -396,6 +397,14 @@ export const changedQueryRefs = (changes: Change[]): string[] => changes.filter(
 
 export type Ask = { field: 'namespace' | 'metric' | 'range' | 'kind'; question: string }
 
+// A query held back for a name that is not in the cluster's list: as written, and with each name offered in place of its own
+// `with` are the changes of the panel that came with the query (its unit, its kind), put in when the query is
+export interface HeldQuery { ref_id: string; names: string[]; expr: string; choices: { name: string; expr: string }[]; with?: ScreenAction[] }
+
+// A query that is put in and reads a name the box had already: `named` are the names the person's words hold instead,
+// `unseen` says the kept name is not in the cluster's list
+export interface KeptQuery { ref_id: string; names: string[]; named: string[]; unseen: boolean; choices: { name: string; expr: string }[] }
+
 export interface AssistAnswer {
   say: string
   actions: ScreenAction[]
@@ -403,6 +412,14 @@ export interface AssistAnswer {
   dropped: { id: string; reason: string }[]
   invalid?: boolean
   tries: number
+  // the queries held back for their namespace (screen_assist_scope.py)
+  namespace_held?: HeldQuery[]
+  // the queries put in with a name kept from the box, to tell the person of
+  namespace_kept?: KeptQuery[]
+  // the names the query holds that a cut list could not check
+  namespace_unchecked?: string[]
+  // what the person looks for is in this other kind of store
+  store?: 'metrics' | 'logs' | 'traces'
   summary?: ReadSummary
   // where each number of an explanation was read, as Explore addresses the server made (not the model); the model that answered; the provider's tokens
   evidence?: { ref_id?: string; store: string; query: string; path: string }[]

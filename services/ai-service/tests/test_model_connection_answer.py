@@ -33,7 +33,7 @@ async def anthropic():
 
 
 async def google():
-    return await api_public._test_google(KEY, "m")
+    return await api_public._test_model_connection({"provider": "google", "model": "m", "api_key": KEY})
 
 
 async def openai_compatible():

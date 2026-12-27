@@ -1,11 +1,14 @@
 """model_errors.classify on the refusals the providers document (Claude API errors, OpenAI error codes,
 Gemini API errors, the Claude Agent SDK's AssistantMessage.error and RateLimitEvent)."""
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import httpx
 import openai
 import pytest
 
+from app.services.ai import model_errors, streaming
+from app.services.ai.debug_dump import public_error
 from app.services.ai.model_errors import AUTH, CREDIT, OTHER, RATE, UNAVAILABLE, classify, refused_form
 from app.services.anthropic_messages import AnthropicAPIError
 from app.services.claude_code import ClaudeCodeError
@@ -139,3 +142,54 @@ async def test_the_anthropic_adapter_raises_what_classify_reads(monkeypatch):
         with pytest.raises(am.AnthropicAPIError) as err:
             await client.chat.completions.create(messages=[{"role": "user", "content": "hi"}])
         assert classify(err.value).kind == kind, (status, err.value)
+
+
+async def gemini_error(status: int, message: str, word: str, details=None):
+    """The OpenAI SDK's exception for Gemini's OpenAI-compatible answer, which puts its error in a list."""
+    body = [{"error": {"code": status, "message": message, "status": word, **({"details": details} if details else {})}}]
+    client = openai.AsyncOpenAI(api_key="k", base_url="https://gemini.invalid/v1", max_retries=0, http_client=httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(status, json=body))))
+    with pytest.raises(openai.APIStatusError) as caught:
+        await client.chat.completions.create(model="m", messages=[])
+    return caught.value
+
+
+@pytest.mark.parametrize("message, details", [
+    ("API key not valid. Please pass a valid API key.", None),
+    ("API key expired. Please renew the API key.", None),
+    ("Bad request", [{"reason": "API_KEY_INVALID"}]),
+])
+async def test_geminis_refused_key_in_a_list_is_the_keys_refusal(message, details):
+    err = await gemini_error(400, message, "INVALID_ARGUMENT", details)
+    assert model_errors.classify(err).kind == model_errors.AUTH
+    assert model_errors.AUTH in model_errors.FALLBACK_KINDS
+
+
+async def test_the_chat_shows_what_gemini_said_in_its_list():
+    err = await gemini_error(400, "API key not valid. Please pass a valid API key.", "INVALID_ARGUMENT")
+    said = streaming.model_error(SimpleNamespace(provider="gemini"), err)
+    assert said["error_key"] == "modelAuth" or said["error_key"] == "modelAuthNoKey"
+    assert "Error code: 400: API key not valid. Please pass a valid API key." in said["error_args"]["detail"]
+
+
+@pytest.mark.parametrize("status, message, word, kind", [
+    # Gemini says these words of a per-minute limit too: a 429 stays a limit that passes
+    (429, "You exceeded your current quota, please check your plan and billing details.", "RESOURCE_EXHAUSTED", "rate"),
+    (400, "Please enable billing on your project.", "FAILED_PRECONDITION", "credit"),
+    (400, "Invalid value at 'tools'", "INVALID_ARGUMENT", "other"),
+    (503, "The model is overloaded.", "UNAVAILABLE", "unavailable"),
+])
+async def test_geminis_other_refusals_in_a_list(status, message, word, kind):
+    assert model_errors.classify(await gemini_error(status, message, word)).kind == kind
+
+
+async def test_geminis_too_long_request_in_a_list_is_not_a_refused_form():
+    err = await gemini_error(400, "The input token count (9) exceeds the maximum number of tokens allowed (8).", "INVALID_ARGUMENT")
+    assert model_errors.refused_form(err) is False
+
+
+def test_a_refusal_that_is_no_list_is_read_as_it_was():
+    err = openai.BadRequestError("Error code: 400", response=httpx.Response(400, request=httpx.Request("POST", "https://x.invalid")),
+                                 body={"message": "API key not valid", "code": None})
+    assert model_errors.classify(err).kind == model_errors.OTHER
+    assert public_error(err) == "Error code: 400"

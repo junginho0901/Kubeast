@@ -1,4 +1,4 @@
-import { injectFilters, type AdhocFilter } from '../adhoc'
+import { injectFilters, type AdhocFilter, type FilterLabels } from '../adhoc'
 import { PLAIN_LOG_NAMES, type LogNames } from '@/utils/logNames'
 import { metricSubject } from '../drilldown/model'
 import { correlationsFor, plainValue, type FieldName } from '../explore/correlate'
@@ -32,6 +32,8 @@ export interface NavEnv {
   stepMs: number
   // the ad hoc filters the panel reads with
   filters?: AdhocFilter[]
+  // what the stores answered about those filters' names (useFilterLabels)
+  filterLabels?: FilterLabels
   // the panel's one visible query when it is a metric name alone, variables written
   expr?: string
   // opens a trace in the trace view; none where a trace of this cluster cannot be opened
@@ -129,7 +131,7 @@ export function navEntriesOf(all: Record<string, string>, row: LinkRow, nav: Nav
       seen.add(c.store)
       const id = STORE_ID[c.store]
       if (!id) continue
-      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace, nav.logNames ?? PLAIN_LOG_NAMES, nav.traceNamespace), nav.filters, nav.logNames)
+      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace, nav.logNames ?? PLAIN_LOG_NAMES, nav.traceNamespace), nav.filters, nav.logNames, c.store === 'loki' ? nav.filterLabels?.stream.get('') : nav.filterLabels?.metricsLack.get(''))
       out.push({ id, field: name, href: exploreHref({ store: c.store, expr, kind: c.kind, from: range.fromMs, to: range.toMs, cluster }) })
     }
   }

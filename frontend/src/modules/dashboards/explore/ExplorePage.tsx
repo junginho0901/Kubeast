@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { queryExample } from './queryExample'
+import { emptyRun } from './resultEmpty'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -502,8 +503,12 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           draft={draft}
           onDraft={putQuery}
           error={ran && !read.loading && !read.refreshing && read.error ? readReason(read.error) : ''}
+          empty={emptyRun(ran, read, draft)}
+          onRange={(from) => chooseRange({ from, to: 'now' })}
           range={range}
           source={source}
+          obs={obs}
+          onStore={signal ? undefined : chooseStore}
           hidden={shownMode === 'builder'}
         />
         {shownMode === 'builder' && builder === 'log' && (

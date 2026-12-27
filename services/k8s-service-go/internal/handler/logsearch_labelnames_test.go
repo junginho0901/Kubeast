@@ -33,7 +33,7 @@ func TestFeaturesNameTheLogLabelsOfTheRequestedCluster(t *testing.T) {
 	}{
 		{"the install's", nil, false, map[string]string{"namespace": "k8s_namespace_name", "pod": "k8s_pod_name", "container": "k8s_container_name"}},
 		{"the cluster's own", &cluster.LogNames{Kind: "loki", Namespace: "namespace", Pod: "pod"}, false, map[string]string{"namespace": "namespace", "pod": "pod", "container": "k8s_container_name"}},
-		{"pod in metadata", &cluster.LogNames{Kind: "loki", PodInMetadata: &yes}, false, map[string]string{"namespace": "k8s_namespace_name", "pod": "", "container": "k8s_container_name"}},
+		{"pod in metadata", &cluster.LogNames{Kind: "loki", PodInMetadata: &yes}, false, map[string]string{"namespace": "k8s_namespace_name", "pod": "", "container": "k8s_container_name", "pod_metadata": "k8s_pod_name"}},
 		{"settings unreadable", nil, true, map[string]string{"namespace": "", "pod": "", "container": ""}},
 	} {
 		saved, unreadable = c.saved, c.unreadable

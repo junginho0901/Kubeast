@@ -21,14 +21,14 @@ THINKING_OFF = {"thinking": {"type": "disabled"}}
 
 @pytest.mark.asyncio
 async def test_the_connection_test_and_the_model_list_are_taken(monkeypatch):
-    """Proves: the test's one call (a tool, max_tokens 5, no earlier assistant message) meets the rule, and the list
+    """Proves: the test's one call (a tool, the chat's answer length, no earlier assistant message) meets the rule, and the list
     reads the endpoint's ids. Only DeepSeek: that a key works and which models it lists."""
     fake = FakeDeepSeek()
     serve(monkeypatch, handler=fake)
     provider, base_url, model = ENDPOINT
     out = await _test_openai_compatible("k", model, base_url, provider=provider)
     assert out["success"] is True and fake.refused == []
-    assert fake.requests[0]["tools"][0]["function"]["name"] == "noop" and fake.requests[0]["max_tokens"] == 5
+    assert fake.requests[0]["tools"][0]["function"]["name"] == "noop" and fake.requests[0]["max_tokens"] == 4096
     assert await _list_models(provider, "k", base_url, True) == [{"name": "deepseek-flash"}, {"name": "deepseek-v4-pro"}]
 
 
