@@ -177,5 +177,6 @@ describe('the Optimization window priced in another currency', () => {
     expect(html).toContain('₩')
     expect(html).not.toContain('$')
     expect(layers.at(-1)?.data?.currency).toBe('KRW')
+    expect(layers.at(-1)?.data?.amounts).toBe('the *_usd fields are in this currency, not US dollars')
   })
 })

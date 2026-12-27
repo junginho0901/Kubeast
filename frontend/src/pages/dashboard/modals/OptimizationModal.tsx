@@ -203,6 +203,7 @@ export function OptimizationModal({
       ...(table.source === 'prometheus' ? { usage_covers: 'memory peak: the running Pods and the same workload\'s earlier Pods in the window; CPU p95: the Pods running now only' } : {}),
       totals: table.totals,
       ...(table.pricing ? { currency: table.pricing.currency ?? 'USD' } : {}),
+      ...(table.pricing?.currency && table.pricing.currency !== 'USD' ? { amounts: 'the *_usd fields are in this currency, not US dollars' } : {}),
       resize_kinds: table.resize_kinds,
       rows: table.rows.slice(0, 30).map((r) => ({
         kind: r.kind, api_version: r.api_version, name: r.name, container: r.container, pods: r.pods, flags: r.flags,
