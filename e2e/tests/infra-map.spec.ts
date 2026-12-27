@@ -1,6 +1,12 @@
+import { execSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 // the address the screen calls
 import { POD_MAP_PATH } from '../../frontend/src/services/api/podMapPath'
 
@@ -22,6 +28,23 @@ async function login(request: APIRequestContext, email: string, password: string
   const res = await request.post('/api/v1/auth/login', { data: { email, password } })
   expect(res.ok(), `login ${email}: ${res.status()}`).toBeTruthy()
   return sessionToken(res)
+}
+
+// A grant limited to namespaces acts as kubeast:role:read: the cluster lets k8s-service act as that group and binds it
+// to view in kube-system for the test, as pods-server-page.spec.ts does.
+const RBAC = 'e2e-map-read'
+function scopedRead(): () => void {
+  const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), `${RBAC}-`)), 'kubeconfig')
+  fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+  const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+  const undo = () => {
+    for (const what of [`-n kube-system delete rolebinding ${RBAC}`, `delete clusterrolebinding ${RBAC}`, `delete clusterrole ${RBAC}`]) kubectl(`${what} --ignore-not-found`)
+  }
+  undo()
+  kubectl(`create clusterrole ${RBAC} --verb=impersonate --resource=groups --resource-name=kubeast:role:read`)
+  kubectl(`create clusterrolebinding ${RBAC} --clusterrole=${RBAC} --serviceaccount=kubeast:k8s-service`)
+  kubectl(`-n kube-system create rolebinding ${RBAC} --clusterrole=view --group=kubeast:role:read`)
+  return undo
 }
 
 // an account is deleted after the test as well: a test that times out has its request context ended before its finally
@@ -161,7 +184,9 @@ test.describe('Infra Map', () => {
   test('shows a grant limited to namespaces only those, and says it may not read the nodes', async ({ page, request }) => {
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
     const user = await limitedUser(request, admin)
+    let unbind = () => {}
     try {
+      unbind = scopedRead()
       await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'en') } catch { /* private mode */ } })
       await loginUI(page, user.email, PW)
       const answered = page.waitForResponse((r) => r.url().includes(`/api/v1${POD_MAP_PATH}`))
@@ -181,6 +206,7 @@ test.describe('Infra Map', () => {
       await page.goto('/infra-map?cluster=self')
       await expect(page.getByTestId('infra-map-problems')).toContainText('Node e2e-stand-in')
     } finally {
+      unbind()
       await request.delete(`/api/v1/auth/admin/users/${user.id}`, { headers: bearer(admin), failOnStatusCode: false })
     }
   })

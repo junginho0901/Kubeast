@@ -19,6 +19,7 @@ test('Infra Map counts the nodes and the pods of each namespace as the API does'
   const map = (await api(`/api/v1${POD_MAP_PATH}`)) as { namespaces: string[]; pods: [string, number][] }
   for (const [i, namespace] of map.namespaces.entries()) {
     const count = map.pods.filter((p) => p[1] === i).length
-    await expect(list.getByRole('listitem').filter({ has: page.getByRole('button', { name: namespace, exact: true }) })).toContainText(new RegExp(`\\b${count} pods?\\b`))
+    // the name and its count are two elements with no space between their texts
+    await expect(list.getByRole('listitem').filter({ has: page.getByRole('button', { name: namespace, exact: true }) })).toHaveText(new RegExp(`^${namespace}\\s*${count} pods?$`))
   }
 })
