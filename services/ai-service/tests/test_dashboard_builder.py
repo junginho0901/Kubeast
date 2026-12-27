@@ -609,6 +609,14 @@ async def test_a_card_waits_only_so_long_for_another_clusters_features(modules_o
             person, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops}, authorization=AUTH, cluster="c1"), 10)
         assert made.answer is None and made.plan is not None, made.answer
         assert len(asked) == 1, "the card's one wait is used up: its other reads ask nothing"
+        # the next card of the turn has its own wait
+        await asyncio.wait_for(dashboard_builder.card(
+            person, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops}, authorization=AUTH, cluster="c1"), 10)
+        assert len(asked) == 2
+        # an answer already kept is read whatever is left of the wait
+        features._cache["c2"] = (time.monotonic() + 60, {})
+        person.dashboard_features_waited = 3600.0
+        assert dashboard_builder._features_wait(person, "c2", time.monotonic() + 5) is not None
     finally:
         features.clear_cache()
         await client.aclose()

@@ -113,6 +113,78 @@ describe('the AI help hook', () => {
     expect(read.map((c) => (c[1]!.params as { source?: string }).source)).toEqual(['two'])
   })
 
+  const levelsOf = (over: object = {}) => ({ lines: 9, with_level: 9, name: 'level', kind: 'label', values: [], metadata_names: [], filters: { error: '| level="error"' }, text_filters: { error: '|= "error"' }, unclassified: [], failed: '', ...over })
+  const answersLevels = (over: object = {}) => other.mockImplementation(async (_p: string, c?: { params?: { levels?: string } }) => ({ data: { values: ['app'], ...(c?.params?.levels ? { levels: levelsOf(over) } : {}) } }))
+  const levelSources = () => other.mock.calls.filter((c) => (c[1]?.params as { levels?: string } | undefined)?.levels === 'true').map((c) => (c[1]!.params as { source?: string }).source)
+  const logs = (refId: string, source: string, hide?: boolean) => ({ refId, store: 'loki', source, expr: '', ...(hide ? { hide } : {}) })
+  const panel = (queries: EditorDraft['form']['queries']) => { current = { ...first, form: { ...first.form, queries } } }
+  const up = { refId: 'A', store: 'prometheus', expr: 'up' }
+
+  it.each([
+    ['the first log query that is not hidden', [up, logs('B', 'one', true), logs('C', 'two')], 'two'],
+    ['the first of them when all are hidden', [up, logs('B', 'one', true), logs('C', 'two', true)], 'one'],
+  ])('reads the levels of %s, and says whose they are', async (_, queries, source) => {
+    post.mockResolvedValue(answer())
+    answersLevels()
+    panel(queries)
+    await hook().run('write_query', 'errors')
+    expect(levelSources()).toEqual([source])
+    expect((post.mock.calls[0][1] as { facts: { levels: { ref: string } } }).facts.levels.ref).toBe(source === 'two' ? 'C' : 'B')
+  })
+
+  it('does not say whose the levels are of a panel with one query, reads none for an explanation, and none for a fix of a metric query\'s card', async () => {
+    post.mockResolvedValue(answer())
+    answersLevels()
+    panel([logs('A', 'one')])
+    await hook().run('write_query', 'errors')
+    expect((post.mock.calls[0][1] as { facts: { levels: object } }).facts.levels).not.toHaveProperty('ref')
+    other.mockClear()
+    await hook().run('explain_panel')
+    panel([up, logs('B', 'two')])
+    await hook().run('fix_query', '', {}, { ref: 'A' })
+    expect(levelSources()).toEqual([])
+  })
+
+  it('keeps the card\'s query when the model\'s question is answered', async () => {
+    post.mockResolvedValue(answer({ actions: [], ask: [{ field: 'x', question: 'which', choices: ['a'] }] } as never))
+    answersLevels()
+    panel([logs('A', 'one'), logs('B', 'two')])
+    await hook().run('fix_query', '', {}, { ref: 'B' })
+    other.mockClear()
+    await hook().answer()
+    expect(levelSources()).toEqual(['two'])
+  })
+
+  it('labels and metric names pass over a hidden query', async () => {
+    post.mockResolvedValue(answer())
+    const stores: Record<string, typeof source> = { pa: { ...source, labelNames: vi.fn(async () => ({ items: ['of_a'], truncated: false })) }, pb: { ...source, labelNames: vi.fn(async () => ({ items: ['of_b'], truncated: false })) } }
+    const sourceFor = vi.fn((name: string) => ({ source: stores[name] as never }))
+    panel([{ refId: 'A', store: 'prometheus', source: 'pa', expr: 'a_total', hide: true }, { refId: 'B', store: 'prometheus', source: 'pb', expr: 'b_total' }])
+    await hook({ sourceFor }).run('fix_query')
+    expect(post.mock.calls[0][1]).toMatchObject({ labels: ['of_b'] })
+    sourceFor.mockClear()
+    await hook({ sourceFor }).loadNames!('metric', 'b')
+    expect(sourceFor.mock.calls).toEqual([['pb']])
+  })
+
+  it('checks a filter in the language and with the variables of its log query, and takes the notice\'s button away once that query is edited', async () => {
+    answersLevels()
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="$ns"} |= "error"' } }] }))
+    panel([up, logs('B', 'two')])
+    await hook().run('write_query', 'errors')
+    const button = () => hook().told?.find((n) => n.id === 'words_search')?.action
+    expect(button()).toBeDefined()
+    typed({ queries: [up, { ...logs('B', 'two'), expr: '{app="mine"}' }] })
+    expect(button()).toBeUndefined()
+    expect(hook().told?.map((n) => n.id)).toContain('words_search')
+
+    resolveQueries.mockClear()
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="$ns"} | level="error"' } }] }))
+    panel([up, logs('B', 'two')])
+    await hook().run('write_query', 'errors')
+    expect(resolveQueries.mock.calls.map((c) => c[0])).toContainEqual([expect.objectContaining({ refId: 'B', store: 'loki', expr: '{app="$ns"} | level="error"' })])
+  })
+
   it('looks a metric name up in the metric query\'s store when a log query stands first', async () => {
     const named = { ...source, metrics: vi.fn(async () => ({ items: [{ name: 'other_up' }], truncated: false })) }
     const sourceFor = vi.fn(() => ({ source: named as never }))

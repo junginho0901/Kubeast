@@ -66,6 +66,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The panel editor's AI help passes over a hidden query when another can be read, tells the model which query the log levels are of, and takes a filter notice's button away once that query is edited
 - The panel editor's AI help says a namespace may be another cluster's only of a query to the shared metrics store, also when a log query stands first
 - The AI fix on an answer card tells the model the words, the emptiness reason and the rejected queries of the card's query, not of the panel's first query
 - The panel editor's AI help reads the log levels and checks a level filter for the panel's log query even when the first query reads another store
