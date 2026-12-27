@@ -214,6 +214,7 @@
       "memory": "Memory",
       "notSet": "not set",
       "noMetrics": "There is no usage reading for this Pod now.",
+      "noNodeMetrics": "There is no usage reading for this node now.",
       "nodeAllocation": "Node allocation",
       "nodeAllocationFor": "Node {{node}}",
       "nodeUse": "Node use now: CPU {{cpu}}, memory {{memory}}",
@@ -230,6 +231,7 @@
       },
       "unreadable": "{{part}} could not be read: {{reason}}",
       "parts": {
+        "nodeUsage": "The node's use",
         "pod": "The Pod",
         "logs": "The log",
         "usage": "The use",

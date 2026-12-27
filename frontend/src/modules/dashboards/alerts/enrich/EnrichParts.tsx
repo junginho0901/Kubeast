@@ -19,7 +19,7 @@ export function PartNote({ part, name }: { part: Part<unknown>; name: string }) 
   if (part.state === 'loading') return <p className="text-xs text-fg-neutral-subtle">{t('common.loading', { defaultValue: 'Loading…' })}</p>
   if (part.state === 'failed') return <p className="text-xs text-fg-critical-contrast" data-testid="enrich-unreadable">{t(`${P}.unreadable`, { part: t(`${P}.parts.${name}`), reason: part.reason })}</p>
   if (part.state === 'forbidden') return <p className="text-xs text-fg-neutral-subtle" data-testid="enrich-forbidden">{t(`${P}.forbidden`, { part: t(`${P}.parts.${name}`) })}</p>
-  if (part.state === 'no-metrics') return <p className="text-xs text-fg-neutral-subtle">{t(`${P}.noMetrics`)}</p>
+  if (part.state === 'no-metrics') return <p className="text-xs text-fg-neutral-subtle">{t(`${P}.${name === 'nodeUsage' ? 'noNodeMetrics' : 'noMetrics'}`)}</p>
   return null
 }
 

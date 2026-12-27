@@ -16,7 +16,7 @@ import { jobFact, jobPods, nodeFact, nodeUsage, podFact, podMetricRow, restarted
 export const ENRICH_STALE_MS = 120_000
 export const LOG_TAIL_LINES = 40
 
-// What one read came to: waiting, its answer, no access (hidden), the object gone, metrics not served, or why not.
+// What one read came to: waiting, its answer, no access, the object gone, metrics not served, or why not.
 export type Part<T> =
   | { state: 'idle' }
   | { state: 'loading' }
@@ -42,7 +42,7 @@ function part<T, U>(q: UseQueryResult<U>, enabled: boolean, pick: (d: U) => T): 
 export const ENRICH_QUERY_OPTIONS = { staleTime: ENRICH_STALE_MS, gcTime: ENRICH_STALE_MS + 30_000, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false } as const
 
 export interface EnrichReads {
-  // the person may read at all (the Pods key); without it nothing is asked and only the fixed words show
+  // the person may read at all (the Pods key); without it nothing is asked and the panel says so
   allowed: boolean
   // the alert is of another cluster than the selected one: nothing is read, the panel says so
   otherCluster: boolean

@@ -214,6 +214,7 @@
       "memory": "메모리",
       "notSet": "정해지지 않음",
       "noMetrics": "지금 이 Pod의 사용량 값이 없습니다.",
+      "noNodeMetrics": "지금 이 Node의 사용량 값이 없습니다.",
       "nodeAllocation": "Node 할당",
       "nodeAllocationFor": "Node {{node}}",
       "nodeUse": "Node 지금 사용: CPU {{cpu}}, 메모리 {{memory}}",
@@ -230,6 +231,7 @@
       },
       "unreadable": "{{part}}: 읽지 못했습니다({{reason}}).",
       "parts": {
+        "nodeUsage": "Node 사용량",
         "pod": "Pod",
         "logs": "로그",
         "usage": "사용량",

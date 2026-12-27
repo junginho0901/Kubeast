@@ -708,7 +708,7 @@ For a node alert it is the node's state, events, allocation and use, and for a J
 
 - A Pod alert reads the Pod (its answer holds the events), then the earlier log (the last 40 lines of one container), the namespace's Pod use and the Pod's node: four reads at most. An image alert reads the Pod only. A node alert reads the node, its events and the nodes' use. A Job alert reads the Job and its Pods.
 - Opening the same alert again within 120 seconds reads nothing. No read repeats on a timer or when the window gets focus again, and nothing is read before the window opens.
-- A read the person's keys refuse draws nothing. A read that fails says so in one line.
+- A read the person's keys refuse, and one that fails, says so in one line.
 - The earlier log is read through the Pod log route with `previous=1`, so it needs the same key as any Pod log and is written to the audit log as `k8s.pod.logs.read` with `previous` in its record. It is shown in the window only and is not handed to the AI context of the window.
 - The alert's own AI investigation does not draw this panel and reads nothing for it.
 
