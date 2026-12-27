@@ -45,7 +45,7 @@ import { Dialog } from './ui/Dialog'
 import { LoadingSection } from './ui/LoadingSection'
 import { TypeToConfirm, WarningBox } from './ui/AlertDialog'
 import { systemObject, type SystemReason } from './resource-detail/systemObject'
-import { customResourceTarget, deleteTarget, drawerObjectKey, needsCustomResourceLookup, objectResourceType } from './resource-detail/crDetail'
+import { customResourceTarget, deletePermissionName, deleteTarget, drawerObjectKey, needsCustomResourceLookup, objectResourceType } from './resource-detail/crDetail'
 import { drawerObjectLayer, followsObjectForChat, objectReadInterval } from './resource-detail/drawerObjectLayer'
 import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFollowsRead'
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
@@ -150,7 +150,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const readOnlyKind = kind === 'ValidatingAdmissionPolicy' || kind === 'MutatingAdmissionPolicy'
   // the cluster's answer too, as the create buttons: the Write role's edit cannot delete cluster-scoped objects,
   // Roles, Endpoints or quotas; hidden while a custom resource's CRD is looked up and while the cluster is asked
-  const mayDelete = useCanI(`resource.${permResource(kind)}.delete`, 'delete',
+  const mayDelete = useCanI(`resource.${deletePermissionName(kind, target?.rawJson)}.delete`, 'delete',
     readOnlyKind || resolving ? undefined : deleteTarget(kind, ns, name, target?.rawJson))
   const canDelete = !readOnlyKind && !resolving && mayDelete
   const panelRef = useRef<HTMLDivElement | null>(null)

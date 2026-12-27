@@ -39,6 +39,12 @@
 - **모델의 추가 헤더도 같습니다.** 추가 헤더가 저장된 모델에서 provider나 `base_url`의 scheme, host, port를 바꾸는 `PATCH /api/v1/ai/model-configs/{id}`는 400입니다. 헤더 값을 다시 보내거나(`***` 제외) `"extra_headers": {}`를 보내야 합니다.
 - 모델 편집 창에서 **Base URL**을 비우면 이제 저장된 주소가 지워집니다.
 
+## 커스텀 리소스 API
+
+`/api/v1/custom-resources/{group}/{version}/{plural}`(목록, 상세, 지우기)은 클러스터의 discovery에 나오는, Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다룹니다. 그 밖의 종류는 여기서 404이고 자기 경로를 씁니다.
+
+- **자기 권한이 있는 종류는 여기서도 그 권한을 묻습니다.** Gateway API 객체와 VerticalPodAutoscaler를 지우려면 `resource.<kind>.delete`(예: `resource.httproute.delete`, `resource.vpa.delete`)가 필요하고 `resource.customresource.delete`로는 지우지 않습니다. PolicyReport와 ClusterPolicyReport는 지우기에 `resource.policyreport.delete`, 읽기에 `resource.policyreport.read`가 필요합니다. 사용자 정의 역할이 계속 하려면 이 키를 주세요. 기본 Read, Write, Admin 역할은 할 일이 없습니다.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).

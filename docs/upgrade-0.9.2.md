@@ -41,9 +41,9 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 
 ## Custom resource API
 
-`/api/v1/custom-resources/{group}/{version}/{plural}` (list, describe, delete) serves a group, version and plural that a CustomResourceDefinition serves. Other kinds answer 404 there.
+`/api/v1/custom-resources/{group}/{version}/{plural}` (list, describe, delete) serves the resources of groups that are not Kubernetes' own, as the cluster's discovery lists them. Other kinds answer 404 there and keep their own routes.
 
-Before each call Kubeast reads that one CRD as the signed-in user, so the user needs `get` on `customresourcedefinitions`. `kubeast:cluster-reader` has it. A custom role or a grant limited to namespaces whose ClusterRoles do not give it gets the cluster's refusal.
+- **A Kind with a permission of its own asks it there too.** Deleting a Gateway API object or a VerticalPodAutoscaler takes `resource.<kind>.delete` (for example `resource.httproute.delete`, `resource.vpa.delete`), and no longer `resource.customresource.delete`. A PolicyReport or ClusterPolicyReport takes `resource.policyreport.delete`, and reading one takes `resource.policyreport.read`. Give a custom role these keys if it is to go on doing so. The built-in Read, Write and Admin roles need nothing.
 
 ## Rolling back to 0.9.x
 

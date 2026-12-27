@@ -219,7 +219,7 @@ func apiStatusCode(err error) int {
 
 // GetCustomResourceInstances lists instances of a specific CR type.
 func (s *Service) GetCustomResourceInstances(ctx context.Context, group, version, plural string) ([]map[string]interface{}, error) {
-	if err := s.requireCustomResource(ctx, group, version, plural); err != nil {
+	if _, err := s.CustomResourceKind(ctx, group, version, plural); err != nil {
 		return nil, err
 	}
 	if scope := scopeFromCtx(ctx); len(scope) > 0 {
@@ -245,7 +245,7 @@ func (s *Service) GetCustomResourceInstances(ctx context.Context, group, version
 // metadata and the events about it, found as kubectl describe finds them (involvedObject name and kind, in every
 // namespace for a cluster-scoped kind).
 func (s *Service) DescribeCustomResourceInstance(ctx context.Context, group, version, plural, namespace, name string) (map[string]interface{}, error) {
-	if err := s.requireCustomResource(ctx, group, version, plural); err != nil {
+	if _, err := s.CustomResourceKind(ctx, group, version, plural); err != nil {
 		return nil, err
 	}
 	t, err := s.customResourceObjectTable(ctx, group, version, plural, namespace, name)
@@ -318,7 +318,7 @@ func (s *Service) DescribeCustomResourceInstance(ctx context.Context, group, ver
 
 // DeleteCustomResourceInstance deletes a custom resource instance.
 func (s *Service) DeleteCustomResourceInstance(ctx context.Context, group, version, plural, namespace, name string) error {
-	if err := s.requireCustomResource(ctx, group, version, plural); err != nil {
+	if _, err := s.CustomResourceKind(ctx, group, version, plural); err != nil {
 		return err
 	}
 	gvr := schema.GroupVersionResource{

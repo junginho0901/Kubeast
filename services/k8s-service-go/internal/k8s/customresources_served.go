@@ -2,49 +2,87 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/kubernetes/scheme"
 )
 
-// requireCustomResource answers nil when a CustomResourceDefinition serves group/version/plural. The custom resource
-// reads and delete ask it first: their permission is for custom resources, and every other kind has routes of its own.
-// One CRD is read, by name and as the caller; when it cannot be read the kind is refused with that reason.
-func (s *Service) requireCustomResource(ctx context.Context, group, version, plural string) error {
-	dyn := s.dynamicCtx(ctx)
-	if dyn == nil {
-		return errNotLoaded
+// CustomResourceKind is the Kind the custom resource API serves at group/version/plural, from the cluster's discovery as
+// Kubeast keeps it: a resource of a group that is not one of Kubernetes' own. Every other kind has routes of its own.
+// When discovery cannot be read, or the group does not answer, the error says that instead of that there is none.
+func (s *Service) CustomResourceKind(ctx context.Context, group, version, plural string) (string, error) {
+	if ownAPIGroup(group) {
+		return "", customResourceError(http.StatusNotFound, metav1.StatusReasonNotFound,
+			fmt.Sprintf("%s/%s %s is not a custom resource", group, version, plural))
 	}
-	name := plural + "." + group
-	crd, err := dyn.Resource(crdGVR).Get(ctx, name, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		return notCustomResource(group, version, plural)
-	}
+	d, err := s.discover(ctx)
 	if err != nil {
-		return fmt.Errorf("cannot tell whether %s is a custom resource: read its CustomResourceDefinition: %w", name, err)
+		return "", unreadCustomResources(err)
 	}
-	// "a.b" of group "c" and "a" of group "b.c" are one CRD name
-	if g, _, _ := unstructured.NestedString(crd.Object, "spec", "group"); g != group {
-		return notCustomResource(group, version, plural)
-	}
-	if p, _, _ := unstructured.NestedString(crd.Object, "spec", "names", "plural"); p != plural {
-		return notCustomResource(group, version, plural)
-	}
-	versions, _, _ := unstructured.NestedSlice(crd.Object, "spec", "versions")
-	for _, v := range versions {
-		if m, ok := v.(map[string]interface{}); ok && m["name"] == version && m["served"] == true {
-			return nil
+	kind, ok := servedKind(d.lists, group, version, plural)
+	if !ok && s.newerAPIResources(ctx, d.read) {
+		if d, err = s.discover(ctx); err != nil {
+			return "", unreadCustomResources(err)
 		}
+		kind, ok = servedKind(d.lists, group, version, plural)
 	}
-	return notCustomResource(group, version, plural)
+	switch {
+	case ok:
+		return kind, nil
+	case slices.Contains(d.failed, group):
+		return "", customResourceError(http.StatusServiceUnavailable, metav1.StatusReasonServiceUnavailable,
+			fmt.Sprintf("cannot tell what %s/%s serves: the API group did not answer", group, version))
+	}
+	return "", customResourceError(http.StatusNotFound, metav1.StatusReasonNotFound,
+		fmt.Sprintf("%s/%s %s is not listed among the resources this cluster serves (one created just now takes a moment)", group, version, plural))
 }
 
-func notCustomResource(group, version, plural string) error {
-	return &apierrors.StatusError{ErrStatus: metav1.Status{
-		Status: metav1.StatusFailure, Code: http.StatusNotFound, Reason: metav1.StatusReasonNotFound,
-		Message: fmt.Sprintf("%s/%s %s is not a custom resource: no CustomResourceDefinition serves it", group, version, plural),
-	}}
+// ownAPIGroup says a group is one of Kubernetes' own: no dot in it, or compiled into the API server.
+func ownAPIGroup(group string) bool {
+	return !strings.Contains(group, ".") || scheme.Scheme.IsGroupRegistered(group) ||
+		group == "apiextensions.k8s.io" || group == "apiregistration.k8s.io"
+}
+
+func servedKind(lists []metav1.APIResourceList, group, version, plural string) (string, bool) {
+	gv := schema.GroupVersion{Group: group, Version: version}.String()
+	for _, l := range lists {
+		if l.GroupVersion != gv {
+			continue
+		}
+		for _, r := range l.APIResources {
+			if r.Name == plural && !strings.Contains(plural, "/") {
+				return r.Kind, true
+			}
+		}
+	}
+	return "", false
+}
+
+// IsPolicyReportResource says group and plural are the ones the Policy Reports screen reads.
+func IsPolicyReportResource(group, plural string) bool {
+	for _, gvr := range []schema.GroupVersionResource{policyReportGVR, clusterPolicyReportGVR} {
+		if gvr.Group == group && gvr.Resource == plural {
+			return true
+		}
+	}
+	return false
+}
+
+func unreadCustomResources(err error) error {
+	if errors.Is(err, errNotLoaded) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", customResourceError(http.StatusServiceUnavailable, metav1.StatusReasonServiceUnavailable,
+		"cannot tell which resources this cluster serves"), err)
+}
+
+func customResourceError(code int32, reason metav1.StatusReason, message string) error {
+	return &apierrors.StatusError{ErrStatus: metav1.Status{Status: metav1.StatusFailure, Code: code, Reason: reason, Message: message}}
 }

@@ -33,7 +33,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
-- The custom resource API (`/api/v1/custom-resources/{group}/{version}/{plural}`: list, describe, delete) serves what a CustomResourceDefinition serves; other kinds answer 404 there and keep their own routes. It reads that one CRD as you first, and says so when it cannot ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#custom-resource-api)).
+- The custom resource API (`/api/v1/custom-resources/{group}/{version}/{plural}`: list, describe, delete) serves the resources of groups that are not Kubernetes' own, and asks a Kind's own permission where it has one: Gateway API, VPA and Policy Reports ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#custom-resource-api)).
 - On a metrics store shared by several clusters, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again.
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
