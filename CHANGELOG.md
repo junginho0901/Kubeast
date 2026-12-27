@@ -43,8 +43,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- Service map and App map: a line with packets the network dropped is a failed one that says how many packets, not a grey line, and a missing Hubble drop metric is said instead of "no call failed"; a cut answer no longer reads as all calls shown; a line whose failed calls were not read is dotted and says so, and "errors only" does not then say that no call failed. An App map side with calls that could not be matched to one workload no longer says nothing called the app. Boxes of one name show their namespace.
-- Cluster View: a Node box whose read again failed says so over the Pods it holds, and the Pod window's Manifest tab says a failed read instead of loading for ever.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -151,6 +149,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A new scheme, host or port for a cluster's metrics, log, trace or profile store, or for a model, asks for the stored credentials or extra headers again, or removes them ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#a-new-store-or-model-address-asks-for-the-credentials-again)).
 - Emptying a model's Base URL in AI Models removes the stored address.
 - GPU Dashboard and the AI's GPU read say when DRA devices are held from a pool that no ResourceSlice publishes (the driver or its node may be gone, or the kubelet just restarted), or that the ResourceSlices were not read.
+- Service map and App map: a line with packets the network dropped is a failed one that says how many packets, not a grey line, and a missing Hubble drop metric is said instead of "no call failed"; a cut answer no longer reads as all calls shown; a line whose failed calls were not read is dotted and says so, and "errors only" does not then say that no call failed. An App map side with calls that could not be matched to one workload no longer says nothing called the app. Boxes of one name show their namespace.
+- Cluster View: a Node box whose read again failed says so over the Pods it holds, and the Pod window's Manifest tab says a failed read instead of loading for ever.
 
 ### Security
 
