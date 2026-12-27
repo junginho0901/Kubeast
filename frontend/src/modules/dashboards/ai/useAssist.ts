@@ -482,7 +482,9 @@ export function useAssist(i: AssistInput): AssistState {
         tried: tried.current.get(triedKey)?.filter((q) => extra?.fresh || q !== first),
         why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
       }) : screenFacts
-      const body = { ...requestBody(input), ...scope, ...(facts ? { facts } : {}) }
+      // label_names are the first query's unless that one is hidden: then the server is told whose they are
+      const said = facts && writes && head && head !== asked[0] ? { ...facts, labels_of: head.refId } : facts
+      const body = { ...requestBody(input), ...scope, ...(said ? { facts: said } : {}) }
       // the namespace names are checked by the server and are no input of the model
       setEstimate(estimateInputTokens({ ...body, namespaces: undefined }))
       const data = await postAssist(body, { cluster: cur.cluster })
@@ -608,7 +610,10 @@ export function useAssist(i: AssistInput): AssistState {
         if (written?.expr) {
           const store = (written.store || 'prometheus') as QueryStore
           const before = extra?.fresh ? undefined : cur.draft.form.queries.find((q) => q.refId === at)?.expr
-          tried.current.set(triedKey, [...(tried.current.get(triedKey) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
+          // kept for the query the answer wrote, which a later press on its card reads, and for this press's own
+          for (const key of new Set([triedKey, JSON.stringify([cur.cluster, store, written.source ?? '', text])])) {
+            tried.current.set(key, [...(tried.current.get(key) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
+          }
           // a fix asked without words keeps those that made the query it corrects
           const words = text || (madeBy.current?.query === cur.draft.form.queries.find((q) => q.refId === at)?.expr ? madeBy.current?.words ?? '' : '')
           madeBy.current = words ? { query: written.expr, words } : null

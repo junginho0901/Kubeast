@@ -185,6 +185,31 @@ describe('the AI help hook', () => {
     expect(resolveQueries.mock.calls.map((c) => c[0])).toContainEqual([expect.objectContaining({ refId: 'B', store: 'loki', expr: '{app="$ns"} | level="error"' })])
   })
 
+  it('says whose the label names are only when the first query is hidden', async () => {
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue({ data: { values: ['app'] } })
+    const of = () => (post.mock.calls.at(-1)![1] as { facts: { labels_of?: string } }).facts.labels_of
+    panel([logs('A', 'one', true), logs('B', 'two')])
+    await hook().run('write_query', 'errors')
+    expect(of()).toBe('B')
+    panel([logs('A', 'one'), logs('B', 'two', true)])
+    await hook().run('write_query', 'errors')
+    expect(of()).toBeUndefined()
+  })
+
+  it('still tells a card\'s second fix what the panel\'s fix wrote into its query and was not kept', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two')])
+    const write = async (expr: string, ref?: string) => {
+      post.mockResolvedValueOnce(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr } }] }))
+      await hook().run('fix_query', '', {}, ref ? { ref } : undefined)
+      return (post.mock.calls.at(-1)![1] as { facts: { tried?: string[] } }).facts.tried
+    }
+    await write('{app="b1"}')
+    await write('{app="b2"}', 'B')
+    expect(await write('{app="b3"}', 'B')).toEqual(['{app="b1"}'])
+  })
+
   it('looks a metric name up in the metric query\'s store when a log query stands first', async () => {
     const named = { ...source, metrics: vi.fn(async () => ({ items: [{ name: 'other_up' }], truncated: false })) }
     const sourceFor = vi.fn(() => ({ source: named as never }))
