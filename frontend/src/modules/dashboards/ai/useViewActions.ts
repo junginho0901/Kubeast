@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer, ScreenAction } from './assist'
@@ -107,6 +107,12 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   const latest = useRef(input)
   latest.current = input
   const running = useRef(false)
+  // the person left the view: an answer that comes then writes no address, which would take them back
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true }
+  }, [])
 
   const again = useRef<(text: string, looked?: Looked) => Promise<void>>(async () => {})
   // `looked`: the names a look gave, which this press carries
@@ -139,6 +145,7 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       // while the variables are read again the screen holds the lists and values of before, a value the person just picked
       // not among them: the answer is applied to what is read
       for (let i = 0; latest.current.loading && i < WAITS; i++) await new Promise((r) => setTimeout(r, WAIT_MS))
+      if (gone.current) return
       if (latest.current.loading) {
         setLate(true)
         return

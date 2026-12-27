@@ -190,7 +190,9 @@ describe('the wiring', () => {
 
   it('a press is one request that nothing but the person starts, and no value goes to the floating chat from here', () => {
     expect(hook.match(/await postAssist\(/g)).toHaveLength(1)
-    expect(hook).not.toMatch(/useEffect/)
+    // the one effect only notes that the view was left: it starts nothing
+    expect(hook.match(/useEffect\(/g)).toHaveLength(1)
+    expect(hook).toMatch(/useEffect\(\(\) => \{\s*gone\.current = false\s*return \(\) => \{ gone\.current = true \}\s*\}, \[\]\)/)
     expect(hook).not.toMatch(/useAIContext|setContext|layer/)
   })
 })
@@ -620,5 +622,17 @@ describe('what a look reads and sends again', () => {
     await hook(input).run('x')
     const rec = { added: [], removed: [{ key: 'a', operator: '=', value: '1' } as AdhocFilter], variables: [] }
     expect(undoOf(rec, screen({ base: [{ key: 'a', operator: '!=', value: '1' }] }))).toEqual({ write: null, kept: 1 })
+  })
+})
+
+describe('an answer that comes after the view was left', () => {
+  it('writes no address', async () => {
+    const { state, input } = page()
+    post.mockImplementationOnce(async () => {
+      fakeUnmount()
+      return { data: { say: 'ok', actions: [{ id: 'set_variable', args: { name: 'env', value: 'dev' } }], dropped: [] } }
+    })
+    await fakeRender(() => useViewActions(input)).run('x')
+    expect(state.writes).toBe(0)
   })
 })
