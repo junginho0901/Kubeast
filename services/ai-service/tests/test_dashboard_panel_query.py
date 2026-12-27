@@ -388,8 +388,11 @@ def test_a_quoted_text_cut_in_two_keeps_its_words():
 
 
 def test_an_open_flag_list_or_substitution_is_left_out_where_text_is_cut():
-    cases = json.loads((Path(__file__).parent / "fixtures" / "cut_list_cases.json").read_text())["cases"]
-    for case in cases:
+    table = json.loads((Path(__file__).parent / "fixtures" / "cut_list_cases.json").read_text())
+    for case in table["cut"]:
+        said = masked_cut.masked_cut(case["text"] + "…", len(case["text"]))
+        assert case["secret"] not in said, (case["name"], said)
+    for case in table["cases"]:
         assert masked_cut._before_open_list(case["text"]) == case["kept"], case["name"]
     said = masked_cut.masked_cut('run ["app", "--password", "Qz7demo-pw",' + ' "more",' * 40 + "…", 100)
     assert said == "run …", said
@@ -401,3 +404,18 @@ def test_the_search_for_an_open_list_grows_with_the_length_of_the_text():
         started = time.perf_counter()
         masked_cut._before_open_list(text)
         assert time.perf_counter() - started < 1, unit
+
+
+def test_a_place_between_items_is_read_once_for_all_lists(monkeypatch):
+    read = []
+
+    class Counted:
+        def match(self, *args):
+            read.append(None)
+            return separators.match(*args)
+
+    separators = masked_cut._SEPARATORS
+    monkeypatch.setattr(masked_cut, "_SEPARATORS", Counted())
+    text = """['"[['\\"'["1,1 """ * 250
+    masked_cut._open_flag_list(text)
+    assert len(read) < 0.75 * len(text), len(read)

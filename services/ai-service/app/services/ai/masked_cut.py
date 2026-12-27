@@ -24,6 +24,8 @@ _EMAIL_NUMBER = re.compile(r"<EMAIL_[0-9]+>")
 _SEPARATORS = re.compile(r"(?:[ \t\r\n,]|\\[rnt])*")
 _FLAG_SUBSTITUTION = re.compile(r"""(?:^|[ \t\n\["',])--?[A-Za-z][A-Za-z0-9-]*[ =]+\\*["'][^"'\n]*?\$\(""")
 _PARENS = re.compile(r"[()]")
+_PLAIN_ITEM = re.compile(r"(?:-?[0-9.]+|true|false|null|None|True|False)(?=[ \t\r\n,]|\Z)")
+_FLAG_ITEM = re.compile(r"--?[A-Za-z]")
 _VALUE_ENDS = " \t\r\n,;)}]\"'\\"  # what stands behind a closing quote
 _QUOTES = re.compile("""["']""")
 _STRING_END = re.compile(r'[\n"]')
@@ -68,6 +70,8 @@ def _open_quotes(head: str) -> str:
     opened: list = []  # (backslashes, quote)
     for mark in _QUOTES.finditer(head, start):
         i, c = mark.start(), mark[0]
+        if c == "'" and i > start and head[i - 1].isalnum() and i + 1 < len(head) and head[i + 1].isalnum():
+            continue
         b = 0
         while i - b > start and head[i - b - 1] == "\\":
             b += 1
@@ -190,10 +194,18 @@ def _open_flag_list(s: str) -> int:
                 end = (True, False)
                 break
             c = s[p + b]
+            if c in "bu" and s[p + b + 1:p + b + 2] in ("'", '"'):
+                p += 1
+                c = s[p + b]
+            plain = _PLAIN_ITEM.match(s, p)
+            if plain:
+                seen.append((at, False))
+                p = plain.end()
+                continue
             if c not in "\"'":
                 break
             item = p + b + 1
-            seen.append((at, s.startswith("-", item)))
+            seen.append((at, bool(_FLAG_ITEM.match(s, item))))
             i = closing(item, b, c)
             if i == len(s):
                 end = (True, False)
@@ -257,7 +269,10 @@ def masked_cut(text: str, limit: int) -> str:
     closing = ""
     cut = len(head) < len(text) or head.endswith("…")
     if cut:
-        head = _before_open_list(_at_break(head.removesuffix("…")))
+        first = redact.from_env()
+        first.pii = False
+        head = redact.redact_text(head.removesuffix("…"), first)[0]
+        head = _before_open_list(_at_break(head))
         closing = _open_quotes(head)
     opts = redact.from_env()
     numbers = _NUMBERS.get() if opts.numbered else None

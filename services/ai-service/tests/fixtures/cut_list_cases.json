@@ -23,6 +23,21 @@
     {"name": "a hyphen inside an item", "text": "[\"web-1\", \"web-2\", ", "kept": "[\"web-1\", \"web-2\", "},
     {"name": "a closed substitution", "text": "run -c \"$(date) done ", "kept": "run -c \"$(date) done "},
     {"name": "a substitution with no flag", "text": "cannot expand \"$(name ", "kept": "cannot expand \"$(name "},
-    {"name": "a flag list closed inside a string", "text": "msg=\"[\\\"-v\\\"] then ", "kept": "msg=\"[\\\"-v\\\"] then "}
+    {"name": "a flag list closed inside a string", "text": "msg=\"[\\\"-v\\\"] then ", "kept": "msg=\"[\\\"-v\\\"] then "},
+    {"name": "a number before the flag", "text": "run [80, \"--password\", \"Qz7demo-pw\",", "kept": "run "},
+    {"name": "null and true before the flag", "text": "[\"app\", null, true, \"--password\", \"Qz7demo-pw\",", "kept": ""},
+    {"name": "bytes items", "text": "[b'app', b'--password', b'Qz7demo-pw', ", "kept": ""},
+    {"name": "u items", "text": "[u'--password', u'Qz7demo-pw'", "kept": ""},
+    {"name": "a written line break between items", "text": "msg=\"[\\\"-k\\\",\\n\\\"Qz7demo-pw\\\"", "kept": "msg=\""},
+    {"name": "negative numbers", "text": "\"temps\":[\"-0.5\",\"1.2\",\"3.4\",", "kept": "\"temps\":[\"-0.5\",\"1.2\",\"3.4\","},
+    {"name": "notes that start with a dash", "text": "\"notes\":[\"- a\",\"b\",", "kept": "\"notes\":[\"- a\",\"b\","},
+    {"name": "two dashes alone", "text": "[\"disk is full\",\"--\",\"see log\",", "kept": "[\"disk is full\",\"--\",\"see log\","}
+  ],
+  "cut": [
+    {"name": "cut behind a closed list with a number", "text": "started [\"app\", 80, \"--password\", \"Qz7demo-pw\"]", "secret": "Qz7demo"},
+    {"name": "cut behind a closed list with a null", "text": "started [null, \"--password\", \"Qz7demo-pw\"]", "secret": "Qz7demo"},
+    {"name": "cut behind a value with the other quote", "text": "msg=\"login password='a \"b Qz7demo-pw Hk4t'", "secret": "Qz7demo"},
+    {"name": "cut behind a value in a string in JSON", "text": "{\"a\":\"b c\",\"msg\":\"level=error msg=\"password='say \"Qz7demo-pw Hk4t'", "secret": "Qz7demo"},
+    {"name": "an apostrophe in a word before the value", "text": "it's the '90s job password=\"it's Qz7demo-pw Hk4t", "secret": "Qz7demo"}
   ]
 }

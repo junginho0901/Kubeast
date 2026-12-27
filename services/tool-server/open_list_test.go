@@ -184,6 +184,7 @@ func TestAnOpenFlagListOrSubstitutionIsLeftOutWhereTextIsCut(t *testing.T) {
 	}
 	var table struct {
 		Cases []struct{ Name, Text, Kept string }
+		Cut   []struct{ Name, Text, Secret string }
 	}
 	if err := json.Unmarshal(raw, &table); err != nil || len(table.Cases) == 0 {
 		t.Fatal(err)
@@ -193,6 +194,18 @@ func TestAnOpenFlagListOrSubstitutionIsLeftOutWhereTextIsCut(t *testing.T) {
 			t.Errorf("%s: %q", c.Name, got)
 		}
 	}
+	limit := outputMaxBytes
+	defer func() { outputMaxBytes = limit }()
+	for _, c := range table.Cut {
+		if got := maskedHead(c.Text+"…", maskedHeadBytes, nil); strings.Contains(got, c.Secret) {
+			t.Errorf("%s: head %q", c.Name, got)
+		}
+		outputMaxBytes = len(c.Text)
+		if got := capAnswer([]byte(c.Text + "x")); strings.Contains(got, c.Secret) {
+			t.Errorf("%s: answer %q", c.Name, got)
+		}
+	}
+	outputMaxBytes = limit
 	said := `run ["app", "--password", "Qz7demo-pw",` + strings.Repeat(` "more",`, 2000)
 	if got := maskedHead(said, maskedHeadBytes, nil); got != "run …" {
 		t.Errorf("head %q", got)

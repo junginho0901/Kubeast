@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
@@ -25,7 +27,7 @@ func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	}
 	closing := ""
 	if cut {
-		head, found := atBreak(s)
+		head, found := atBreak(maskFirst(s))
 		if !found {
 			head = ""
 		}
@@ -37,6 +39,21 @@ func maskedHead(s string, most int, numbers *redact.Numbers) string {
 		masked += "…"
 	}
 	return masked
+}
+
+// maskFirst is s, a text cut at its end, with the secrets that are whole before the cut masked: what is left out for the
+// cut takes the closing quote or `]` of a value with it. Personal data is left to the mask that follows.
+func maskFirst(s string) string {
+	from := max(0, len(s)-maskedQuoteBytes)
+	if from > 0 {
+		if i := strings.IndexByte(s[from:], '\n'); i >= 0 {
+			from += i + 1
+		}
+	}
+	o := redactOpts
+	o.PII = false
+	masked, _ := redact.TextNumbered(strings.ToValidUTF8(s[from:], ""), o, nil)
+	return s[:from] + masked
 }
 
 // maskBeforeCut masks s, a text or a JSON answer, ahead of a cut. Where answers are numbered, two people keep two numbers
@@ -108,6 +125,9 @@ func openQuotes(s string) string {
 		if c != '"' && c != '\'' {
 			continue
 		}
+		if c == '\'' && i > from && i+1 < len(s) && inWord(utf8.DecodeLastRuneInString(s[:i])) && inWord(utf8.DecodeRuneInString(s[i+1:])) {
+			continue // an apostrophe
+		}
 		b := 0
 		for i-b > from && s[i-b-1] == '\\' {
 			b++
@@ -144,6 +164,8 @@ func openQuotes(s string) string {
 	}
 	return closing.String()
 }
+
+func inWord(r rune, _ int) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }
 
 // withoutEnd is masked, a text that was masked with closing behind it, without what is left of closing at its end.
 func withoutEnd(masked, closing string) string {
@@ -353,11 +375,20 @@ func openFlagList(s string) int {
 				break
 			}
 			c := s[p+b]
+			if (c == 'b' || c == 'u') && p+b+1 < len(s) && (s[p+b+1] == '\'' || s[p+b+1] == '"') {
+				p++
+				c = s[p+b]
+			}
+			if n := plainItem(s[p:]); n > 0 {
+				seen, flags = append(seen, at), append(flags, false)
+				p += n
+				continue
+			}
 			if c != '"' && c != '\'' {
 				break
 			}
 			item := p + b + 1
-			seen, flags = append(seen, at), append(flags, item < len(s) && s[item] == '-')
+			seen, flags = append(seen, at), append(flags, flagItem.MatchString(s[item:min(len(s), item+3)]))
 			i := closing(item, b, c)
 			if i == len(s) {
 				end = result{open: true}
@@ -374,6 +405,34 @@ func openFlagList(s string) int {
 		}
 	}
 }
+
+// flagItem is the start of an item that is a flag.
+var flagItem = regexp.MustCompile(`^--?[A-Za-z]`)
+
+// plainItem is the length of the number, boolean or null item s starts with; 0 where it starts with none.
+func plainItem(s string) int {
+	n := 0
+	if m := plainWord.FindString(s); m != "" {
+		n = len(m)
+	} else {
+		if n < len(s) && s[n] == '-' {
+			n++
+		}
+		digits := n
+		for n < len(s) && (s[n] == '.' || s[n] >= '0' && s[n] <= '9') {
+			n++
+		}
+		if n == digits {
+			return 0
+		}
+	}
+	if n < len(s) && strings.IndexByte(" \t\r\n,", s[n]) < 0 {
+		return 0
+	}
+	return n
+}
+
+var plainWord = regexp.MustCompile(`^(?:true|false|null|None|True|False)`)
 
 // flagSubstitution is a `$(` in the quoted value of a flag.
 var flagSubstitution = regexp.MustCompile(`(?:^|[ \t\n\["',])--?[A-Za-z][A-Za-z0-9-]*[ =]+\\*["'][^"'\n]*?\$\(`)
