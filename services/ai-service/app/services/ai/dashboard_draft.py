@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+from collections import Counter
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from app.database import utcnow
@@ -186,35 +187,64 @@ def _named(owner: tuple, path: tuple, shown: Any) -> str:
     return name or "/".join(path)
 
 
-def hidden_change(before: Dict[str, Any], after: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+def _hidden_in(places: Dict[tuple, str], shown: Any) -> Dict[tuple, List[str]]:
+    """place -> the pieces of its text the model was not given, for the places that have one."""
+    read = _places(shown)
+    out = {place: _hidden(text, read.get(place, "")) for place, text in places.items()}
+    return {place: pieces for place, pieces in out.items() if pieces}
+
+
+def _counted(hidden: Dict[tuple, List[str]]) -> "Counter[tuple]":
+    return Counter((owner, piece) for (owner, _), pieces in hidden.items() for piece in pieces)
+
+
+def hidden_change(before: Dict[str, Any], after: Dict[str, Any],
+                  told: Sequence[Dict[str, Any]] = ()) -> Tuple[List[str], List[Dict[str, Any]]]:
     """What after does to the pieces of before the model was never given.
     (the places whose text it writes anew without one: a place, panel or variable taken out, and a text moved within
     its panel or variable, are not ones;
-    the names of the panels and variables that hold fewer of one now, as the document as a whole does)."""
+    the panels and variables that lose one, each {"of": [kind, id], "name", "had": how many pieces it hid}: a panel or
+    variable that stays is counted by itself, one taken out by the whole document, so a new id alone loses nothing).
+    told: what the cards before this one already said; an entry stays until its panel hides as many as it had."""
     was, now, shown = _places(before), _places(after), _read_as(before)
-    read = _places(shown)
     held, holds = _by_owner(was), _by_owner(now)
     held_sets, holds_sets = {o: set(t) for o, t in held.items()}, {o: set(t) for o, t in holds.items()}
-    whole_before, whole_after = "\0".join(was.values()), "\0".join(now.values())
-    before_of, after_of = {o: "\0".join(t) for o, t in held.items()}, {o: "\0".join(t) for o, t in holds.items()}
-    lost, gone = [], []
-    for place, text in was.items():
+    hidden, left = _hidden_in(was, shown), _hidden_in(now, _read_as(after))
+    count_before, count_after = _counted(hidden), _counted(left)
+    whole_before = Counter(piece for pieces in hidden.values() for piece in pieces)
+    whole_after = Counter(piece for pieces in left.values() for piece in pieces)
+    had = Counter(owner for owner, _ in count_before.elements())
+    has = Counter(owner for owner, _ in count_after.elements())
+    gone = {tuple(entry["of"]): entry for entry in told if has[tuple(entry["of"])] < entry["had"]}
+    lost = []
+    for place, pieces in hidden.items():
         owner, path = place
-        pieces = _hidden(text, read.get(place, ""))
-        if not pieces:
-            continue
-        new = now.get(place)
+        text, new = was[place], now.get(place)
         if (new is not None and new != text and new not in held_sets[owner] and text not in holds_sets.get(owner, set())
                 and any(piece not in new for piece in pieces)):
             lost.append("/".join([*(p for p in owner if p), *path]))
-        if any(whole_after.count(piece) < whole_before.count(piece)
-               and after_of.get(owner, "").count(piece) < before_of[owner].count(piece) for piece in set(pieces)):
-            gone.append(_named(owner, path, shown))
-    return lost, list(dict.fromkeys(gone))
+        if owner not in gone and any(
+                count_after[(owner, piece)] < count_before[(owner, piece)] if owner in holds
+                else whole_after[piece] < whole_before[piece] for piece in set(pieces)):
+            gone[owner] = {"of": list(owner), "name": _named(owner, path, shown), "had": had[owner]}
+    return lost, list(gone.values())
 
 
 def lost_hidden(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
     return hidden_change(before, after)[0]
+
+
+async def told_of_waiting_card(db, session_id: str, user_id: str, cluster: str) -> List[Dict[str, Any]]:
+    """What the plan of the waiting card (the one waiting_card gives) said it loses, read from its saved call."""
+    rows = await _waiting(db, session_id, user_id, cluster)
+    if not rows:
+        return []
+    for message in reversed(await db.get_messages(session_id)):
+        for call in message.tool_calls or []:
+            if isinstance(call, dict) and call.get("approval_id") == rows[-1].id:
+                told = (call.get("plan") or {}).get("hidden_had")
+                return [t for t in told if isinstance(t, dict) and isinstance(t.get("of"), list) and isinstance(t.get("had"), int)] if isinstance(told, list) else []
+    return []
 
 
 NO_DRAFT_BEFORE = "The previous answer of this conversation made no draft."
@@ -229,12 +259,16 @@ def made_no_draft(messages: Sequence[Any]) -> bool:
                    for c in getattr(last, "tool_calls", None) or [])
 
 
+async def _waiting(db, session_id: str, user_id: str, cluster: str) -> list:
+    now = utcnow()
+    return [r for r in await db.list_tool_approvals(session_id, user_id, pending_only=True)
+            if r.tool == TOOL_NAME and r.cluster == cluster and r.expires_at > now]
+
+
 async def waiting_card(db, session_id: str, user_id: str, cluster: str) -> tuple:
     """(document, visibility) of this conversation's newest waiting create card on this cluster that can still be approved
     and can be a base; (None, None) without one. A card past its time is not one: nothing closes it until the next write."""
-    now = utcnow()
-    rows = [r for r in await db.list_tool_approvals(session_id, user_id, pending_only=True)
-            if r.tool == TOOL_NAME and r.cluster == cluster and r.expires_at > now]
+    rows = await _waiting(db, session_id, user_id, cluster)
     args = (rows[-1].args or {}) if rows else {}
     document = args.get("dashboard")
     if not isinstance(document, dict) or not isinstance(document.get("spec"), dict) or dashboard_base.too_big(document):

@@ -1267,6 +1267,11 @@ async def _session_chat_turn(
                     except Exception:  # the cards could not be read: the turn goes on as one without a base
                         held = None
                 if held is not None:
+                    try:
+                        service.dashboard_told = await dashboard_draft.told_of_waiting_card(
+                            db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
+                    except Exception:  # the saved calls could not be read: the new card says its own change alone
+                        service.dashboard_told = []
                     service.dashboard_base, service.dashboard_visibility = held, visibility
                     change_line = dashboard_draft.CHANGE_LINE
                     masked = dashboard_draft.base_block(held, getattr(getattr(service, "tool_server", None), "numbers", None))

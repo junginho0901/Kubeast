@@ -1628,7 +1628,12 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
     # what the model was given of this document hid some of it: a text written again must still hold those pieces
     changed_from = before if before is not None else base if base is not None else _same_dashboard(service, doc)
-    lost, hidden_gone = dashboard_draft.hidden_change(changed_from, doc) if changed_from is not None else ([], [])
+    lost, hidden_gone = [], []
+    if changed_from is not None:
+        # a saved dashboard is compared with itself; a card changed again also says what the card before it said
+        told = getattr(service, "dashboard_told", None) if before is None else None
+        # off the loop: a large document takes seconds to mask. Both documents are this turn's own and are only read.
+        lost, hidden_gone = await asyncio.to_thread(dashboard_draft.hidden_change, changed_from, doc, told or ())
     if lost:
         where = ("here in this editor" if before is None and getattr(service, "dashboard_base_from_screen", False) is True
                  else "in the dashboard's editor" if before is not None
@@ -1756,7 +1761,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if notes:
         plan["filled"] = notes[:MAX_NOTES_SHOWN]
     if hidden_gone:
-        plan["hidden_gone"] = hidden_gone[:MAX_NOTES_SHOWN]
+        plan["hidden_gone"] = list(dict.fromkeys(entry["name"] for entry in hidden_gone))[:MAX_NOTES_SHOWN]
+        plan["hidden_had"] = hidden_gone[:MAX_NOTES_SHOWN]
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)
     if tool.name == "dashboards_create":
