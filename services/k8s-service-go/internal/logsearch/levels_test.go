@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -174,6 +175,27 @@ func TestLevelValuesAndWhatCountsAsNone(t *testing.T) {
 	none, _ := levelsOf(lines(3, levelLine{label: map[string]string{"level": "unknown"}}), false, labelName)
 	if none.Name != "" || none.Kind != "" || none.WithLevel != 0 || len(none.Filters) != 0 || none.TextFilters["error"] == "" || none.Values == nil || none.Unclassified == nil {
 		t.Fatalf("%+v", none)
+	}
+}
+
+// One level written in several ways is one filter: the pattern it holds takes every way.
+func TestTheLevelFilterTakesEveryWayOfWritingTheLevel(t *testing.T) {
+	var sample []levelLine
+	for _, v := range []string{"error", "ERROR", "Err", "info"} {
+		sample = append(sample, levelLine{label: map[string]string{"severity": v}})
+	}
+	got, _ := levelsOf(sample, false, labelName)
+	_, quoted, _ := strings.Cut(got.Filters["error"], "=~")
+	pattern, err := strconv.Unquote(quoted)
+	if err != nil {
+		t.Fatalf("%q: %v", got.Filters["error"], err)
+	}
+	// a label matcher takes the whole value
+	whole := regexp.MustCompile("^(?:" + pattern + ")$")
+	for v, want := range map[string]bool{"error": true, "ERROR": true, "Err": true, "info": false} {
+		if whole.MatchString(v) != want {
+			t.Errorf("%s: %q matches = %v, want %v", got.Filters["error"], v, !want, want)
+		}
 	}
 }
 

@@ -399,3 +399,15 @@ def test_the_metric_labels_are_the_ones_the_coverage_map_reads():
 def test_what_does_not_show_a_name_kept_against_the_words_passes(monkeypatch, text, box, expr):
     out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", expr)]}, ("prometheus",), (box,), text=text)
     assert len(out["actions"]) == 1 and "namespace_held" not in out and "namespace_kept" not in out
+
+
+@pytest.mark.parametrize("store,expr,swapped", [
+    ("loki", '{k8s_namespace_name="nightly"} |= "timeout"', '{k8s_namespace_name="%s"} |= "timeout"'),
+    ("tempo", '{ resource.k8s.namespace.name = "nightly" && duration > 1s }', '{ resource.k8s.namespace.name = "%s" && duration > 1s }'),
+    ("prometheus", 'kube_pod_info{namespace="nightly",pod!~"tmp.*"}', 'kube_pod_info{namespace="%s",pod!~"tmp.*"}'),
+])
+def test_a_word_that_fits_two_namespaces_offers_both_and_keeps_the_rest_of_the_query(monkeypatch, store, expr, swapped):
+    out, _, _ = _press(monkeypatch, _answer(expr), store, namespaces=["web", "nightly-pay", "nightly-shop"])
+    assert out["actions"] == []
+    [found] = out["namespace_held"]
+    assert [(c["name"], c["expr"]) for c in found["choices"]] == [(n, swapped % n) for n in ("nightly-pay", "nightly-shop")]
