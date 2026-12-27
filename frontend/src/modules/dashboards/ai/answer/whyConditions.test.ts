@@ -299,3 +299,21 @@ describe('a query that names the ends of the range', () => {
     expect((await metric('x_total @ 100')).kind).toBe('match')
   })
 })
+
+describe('a threshold inside a subquery', () => {
+  it('is not said to be a metric with no series', async () => {
+    for (const q of ['max_over_time((x_total > 100)[1h:5m])', 'count_over_time((rate(x_total[5m]) > 5)[1h:1m])']) {
+      expect(await metric(q, metricStore(SERIES, ['> ']))).toEqual({ kind: 'unknown' })
+    }
+    // a subquery of one selector still tells that it reads nothing, and a threshold outside one is still the step
+    expect(await metric('max_over_time(nothing[1h:5m])')).toEqual({ kind: 'noSeries', selector: 'nothing[1h:5m]' })
+    expect(await metric('max_over_time((nothing)[1h:5m])')).toMatchObject({ kind: 'noSeries' })
+    expect(await metric('max_over_time(x_total[1h:5m]) > 100', metricStore(SERIES, ['> 100']))).toEqual({ kind: 'step', step: '> 100' })
+  })
+
+  it('reads a subquery of two selectors once', async () => {
+    const store = metricStore()
+    await metric('sum_over_time((x_total / x_total)[1h:1m]) > 5', store)
+    expect(new Set(store.reads).size).toBe(store.reads.length)
+  })
+})

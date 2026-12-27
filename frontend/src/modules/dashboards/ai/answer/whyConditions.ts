@@ -140,6 +140,7 @@ function required(query: string, n: Node, above: Node[] = [], out: Selector[] = 
 }
 
 const WRAPS = /^(OffsetExpr|StepInvariantExpr|MatrixSelector)$/
+const inner = (n: Node): Node => (/^(ParenExpr|OffsetExpr|StepInvariantExpr)$/.test(n.name) && n.kids[0] ? inner(n.kids[0]) : n)
 const STEPS = /^(FunctionCall|AggregateExpr|BinaryExpr|UnaryExpr)$/
 
 /** The selector as it can be read on its own: with its range and offset, else it is not what the query reads. Under a subquery that is the subquery: its times are not the end of the range. */
@@ -174,13 +175,18 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
       const m = matchers.find((x) => x.label === why.key && (why.kind !== 'noMatch' || (x.operator === why.filter.operator && x.value === why.filter.value))) as Matcher
       return why.kind === 'labelMissing' ? { kind: 'labelMissing', condition: query.slice(m.from, m.to), label: m.label } : noValue(query, m, why.values)
     }
+    const asks = new Set<string>()
     for (const s of selectors) {
       const node = read(s).node
       // counted, so the store answers one number and not every series; a range is counted by what is in it
       const asked = all(node, /^(MatrixSelector|SubqueryExpr)$/).length > 0 ? `count(present_over_time(${text(node)}))` : `count(${text(node)})`
+      // two selectors under one subquery are one read
+      if (asks.has(asked)) continue
+      asks.add(asked)
       const gone = await count(() => reads.empty(asked))
       if (gone === null) return { kind: 'unknown' }
-      if (gone) return { kind: 'noSeries', selector: text(node) }
+      // a subquery of more than a selector can be empty for its own comparison: that is not a metric with no series
+      if (gone) return node.name === 'SubqueryExpr' && inner(node.kids[0]).name !== 'VectorSelector' ? { kind: 'unknown' } : { kind: 'noSeries', selector: text(node) }
     }
     // up the first selector's own chain, one step at a time
     const first = read(selectors[0])
