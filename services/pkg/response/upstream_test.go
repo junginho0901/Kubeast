@@ -178,6 +178,16 @@ func TestARefusedRedirectIsNamed(t *testing.T) {
 	}
 }
 
+// A redirect that never ends reads the same way, however the last address was written.
+func TestTooManyRedirectsIsNamed(t *testing.T) {
+	for _, to := range []string{"http://store.example:9090/a", "//store.example:9091/a?b=c", "HTTP://store.example:9091/a"} {
+		err := &url.Error{Op: "Get", URL: to, Err: errors.New("stopped after 10 redirects")}
+		if got := Public(err); got != "server unreachable (too many redirects)" {
+			t.Errorf("%q shown as %q", to, got)
+		}
+	}
+}
+
 // What the log and the cluster's registrar read keeps the address, without its query and its user and password, whether or
 // not the address has a scheme.
 func TestLoggedAddressWithoutItsScheme(t *testing.T) {

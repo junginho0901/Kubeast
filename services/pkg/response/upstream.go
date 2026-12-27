@@ -24,7 +24,7 @@ const upstreamTimedOut = "server did not answer in time"
 // with no end costs one line, not the rest of the text. It looks for Go's own words, never for the shape of an address,
 // so a CIDR or a clusterIP in the Kubernetes API server's validation text is not touched.
 var failedCall = regexp.MustCompile(`(?:Get|Post|Put|Patch|Delete|Head|Options|parse) \\*"[a-z][a-z0-9+.-]*://[^"\n]*":.*` +
-	`|(?:Get|Post|Put|Patch|Delete|Head|Options) \\*".*: the store redirected (?:to another|from https).*` +
+	`|(?:Get|Post|Put|Patch|Delete|Head|Options) \\*".*: (?:the store redirected (?:to another|from https)|stopped after \d+ redirects).*` +
 	`|(?:dial|read|write|readfrom|writeto) (?:tcp|udp)\S* .*` +
 	`|lookup \S+ on \S+: .*|lookup \S+: (?:no such host|server misbehaving|i/o timeout|.*name resolution).*` +
 	`|proxy error from \S+ while dialing .*` +
@@ -42,6 +42,7 @@ var reasons = []struct {
 	say string
 }{
 	{regexp.MustCompile(`the store redirected (to another|from https)`), "the store's redirect was not followed"},
+	{regexp.MustCompile(`stopped after \d+ redirects`), "too many redirects"},
 	{regexp.MustCompile(`getting credentials`), "credentials could not be obtained"},
 	{regexp.MustCompile(`certificate signed by unknown authority`), "certificate signed by unknown authority"},
 	{regexp.MustCompile(`certificate has expired or is not yet valid`), "certificate has expired or is not yet valid"},
