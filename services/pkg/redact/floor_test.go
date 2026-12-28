@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -34,6 +35,34 @@ func TestSharedFloorTexts(t *testing.T) {
 		}
 		if got, _ := Text(c.Input, Options{Enabled: true}); got != c.Want {
 			t.Errorf("%s:\n got %q\nwant %q", c.Name, got, c.Want)
+		}
+	}
+}
+
+func TestSharedFloorDocuments(t *testing.T) {
+	raw, err := os.ReadFile("../../ai-service/tests/fixtures/redact_floor_doc_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Input, Hidden string
+		Want                any
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		// Want is a document's answer, read as JSON; Hidden is what the answer to a text does not show
+		if c.Want == nil {
+			if got, _ := Text(c.Input, Options{Enabled: true}); strings.Contains(got, c.Hidden) {
+				t.Errorf("%s: %q is shown", c.Name, c.Hidden)
+			}
+			continue
+		}
+		out, _, ok := JSON(c.Input, Options{Enabled: true})
+		var got any
+		if err := json.Unmarshal([]byte(out), &got); !ok || err != nil || !reflect.DeepEqual(got, c.Want) {
+			t.Errorf("%s:\n got %s", c.Name, out)
 		}
 	}
 }
@@ -94,11 +123,13 @@ func TestDecodedAndJSONValuesAreHeldToBothReadings(t *testing.T) {
 	if v := got.(map[string]any)["note"]; v != want {
 		t.Errorf("Object: got %q, want %q", v, want)
 	}
-	in, _ := json.Marshal(map[string]string{"note": s})
-	out, _, ok := JSON(string(in), Options{Enabled: true})
-	var back map[string]string
-	if err := json.Unmarshal([]byte(out), &back); !ok || err != nil || back["note"] != want {
-		t.Errorf("JSON: got %q, want the value %q", out, want)
+	// a member of a JSON answer, in a document held as a string
+	doc, _ := json.Marshal(map[string]any{"metadata": map[string]any{"annotations": map[string]string{
+		"kubectl.kubernetes.io/last-applied-configuration": `{"data": {"a": "https://u:=aa1111\nbb@h/p\n- --DB_PASSWORD\n- x"}}`,
+	}}})
+	out, _, ok := JSON(string(doc), Options{Enabled: true})
+	if !ok || strings.Contains(out, "aa1111") {
+		t.Errorf("JSON: got %q", out)
 	}
 }
 

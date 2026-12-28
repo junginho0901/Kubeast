@@ -13,6 +13,7 @@ from app.services.redact import Options, redact_command, redact_object, redact_t
 from app.services.redact_floor import keep_hidden
 
 _CASES = json.loads((Path(__file__).parent / "fixtures" / "redact_floor_cases.json").read_text(encoding="utf-8"))
+_DOCS = json.loads((Path(__file__).parent / "fixtures" / "redact_floor_doc_cases.json").read_text(encoding="utf-8"))
 _WORDS = re.compile(r"Zq[0-9]+k")
 
 
@@ -25,6 +26,15 @@ def test_shared_texts(case):
     # "floor" is what 0.9.1 answers, taken from its tag and not written again
     assert _floor(case["input"]) == case["floor"]
     assert redact_text(case["input"], Options())[0] == case["want"]
+
+
+@pytest.mark.parametrize("case", _DOCS, ids=[c["name"] for c in _DOCS])
+def test_shared_documents(case):
+    # "want" is a document's answer, read as JSON; "hidden" is what the answer to a text does not show
+    if "want" in case:
+        assert redact_object(json.loads(case["input"]))[0] == case["want"]
+    else:
+        assert case["hidden"] not in redact_text(case["input"], Options())[0]
 
 
 _PIECES = [
