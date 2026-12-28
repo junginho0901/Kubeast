@@ -21,6 +21,7 @@
 | use MCP clients | [AI and MCP](#ai-and-mcp) |
 | give people access limited to namespaces | [AI and MCP](#ai-and-mcp) |
 | count audit rows in a collector | a Helm write is now two rows ([Audit rows](#helm-writes-leave-two-audit-rows)) |
+| send audit rows out by webhook or email to an address that is link-local or a cloud metadata address, or through a proxy on one | give it another address ([Other answers](#other-answers-and-behaviour-that-change)) |
 | have people who read ConfigMaps without `resource.configmap.edit` (included in `resource.*.edit`) or `resource.secret.reveal` | [ConfigMap values](#configmap-values-are-partly-hidden) |
 | have a custom role with `resource.objects.read` and no `resource.*.read` | [Custom resource API](#custom-resource-api) |
 | have a release whose chart schema refers to an address or another file | [Chart schema](#a-chart-schema-that-refers-outside-itself) |
@@ -134,6 +135,7 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 - A metrics tenant without the cluster's own Prometheus URL is refused with a `400` (the tenant was never sent). One saved before does not stop changes of other fields.
 - A Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
 - Changing the cluster's Prometheus address on the cluster form (`prometheus_url` in `PATCH /api/v1/clusters/{id}`) clears the scrape interval of that metrics store: set it again.
+- An audit export by `webhook` or `email` (audit sink) refuses a link-local or cloud metadata address, a Service addressed by the bare name `metadata` and a proxy on a link-local address. No setting allows them: change the address. The auth-service log says `cloud metadata and link-local addresses are not allowed`; the rows wait and go out once the address is changed ([the list of addresses](audit-log-plan.md)).
 
 ## A cluster's refusal of the credential is a 502
 

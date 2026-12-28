@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- An audit export by webhook or email refuses link-local and cloud metadata addresses, and no setting allows them ([upgrading](docs/upgrade-0.9.2.md#other-answers-and-behaviour-that-change)).
 - AI dashboards: where a change touches only the namespace values of a panel's queries, the panel stays when it has no data there and the plan says it is empty; a unit written by another name (`seconds`) is refused with the one the screens draw (`s`); a `rate` window shorter than two collections of its store that answers nothing is written as `$__rate_interval` when that answers; the model is told to take requests, errors and latency from the services' own metrics before span metrics.
 - AI help, traces: the namespace attribute the cluster's trace store uses is sent to the model, also where the store lists no attribute names (Jaeger) or they could not be read, and a query that does not filter by the namespace you named says so. A namespace name written with that attribute is checked against yours like one written with the usual attributes.
 - AI help, metric names: the first read skips more words of grammar and of asking, searches a namespace written as a place (`in shop`) only when the other words are not enough, and where a list comes back cut, two words of the request are also read joined, such as `container_memory`.
@@ -79,6 +80,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A Warning event about a Node or PersistentVolume that names a namespace is read as that object's, so a node that is there is not said to be gone
 - The `symptom_start` argument tells the model that an alert can fire after the symptom began
 - The command that reads the generated admin password prints an empty line where the Secret has no such key, not the whole Secret
+- AI empty answers: a grant limited to namespaces is no longer told that the store has no series of a metric it only cannot see, and a comparison after `offset` or `@` is named as a filter.
 - Cluster Hygiene: a long list of lists that could not be read names three and shows the rest on a press, so the findings table keeps its place.
 - English: many lines that count things, such as proposals not applied, series not drawn or bars in a chart, use the singular when the count is 1.
 - An AI request to write or change a query whose reply was cut off at its length says that the answer was too long, that nothing was changed, and to ask for less.
