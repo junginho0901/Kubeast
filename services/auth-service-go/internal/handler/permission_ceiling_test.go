@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -176,35 +177,21 @@ func TestMissingPermissions_Ceiling(t *testing.T) {
 	}
 }
 
-// The tools that were renamed are not offered under the old key, and a custom role that still holds one can be saved.
-func TestRenamedToolKeysAreNotOfferedAndDoNotStopASave(t *testing.T) {
+// The tools that were renamed are neither offered nor taken under the old key: a save that names one is refused like
+// any unknown key (boot takes the stored ones out, repository.RemoveRenamedToolPermissions).
+func TestRenamedToolKeysAreUnknown(t *testing.T) {
 	old := []string{"ai.tool.prometheus_query", "ai.tool.prometheus_metrics", "ai.tool.prometheus_labels", "ai.tool.prometheus_rules",
 		"ai.tool.prometheus_targets", "ai.tool.loki_query", "ai.tool.loki_labels", "ai.tool.loki_patterns"}
 	now := []string{"ai.tool.metrics_query", "ai.tool.metrics_names", "ai.tool.metrics_labels", "ai.tool.metrics_rules",
 		"ai.tool.metrics_targets", "ai.tool.logs_query", "ai.tool.logs_labels", "ai.tool.logs_patterns"}
-	for _, key := range old {
-		if _, offered := catalog()[key]; offered {
-			t.Errorf("%s is still offered", key)
-		}
-	}
 	for _, key := range now {
 		if _, offered := catalog()[key]; !offered {
 			t.Errorf("%s is not offered", key)
 		}
 	}
-	if got := unknownPermissions(append(old, now...)); got != nil {
-		t.Fatalf("a role holding them would not save: %v", got)
-	}
-}
-
-// A renamed key gives nothing, so an editor who held it through a built-in role before the upgrade is not kept from a
-// custom role that still has it: the page sends it back and does not show it.
-func TestRenamedToolKeysDoNotStopAnEditorWhoHoldsTheNewOnes(t *testing.T) {
-	editor := auth.TokenPayload{Perms: auth.PermissionMatrix{"*": {"admin.roles.*"}, "dev": {"menu.*", "ai.tool.metrics_query"}}}
-	if got := missingPermissions(editor, []string{"menu.dashboard", "ai.tool.prometheus_query", "ai.tool.metrics_query"}, ""); got != nil {
-		t.Fatalf("missing = %v, want none", got)
-	}
-	if got := missingPermissions(editor, []string{"ai.tool.prometheus_query", "ai.tool.logs_query"}, "dev"); !reflect.DeepEqual(got, []string{"ai.tool.logs_query"}) {
-		t.Fatalf("missing on dev = %v, want the key that gives something", got)
+	got := unknownPermissions(append(append([]string{}, old...), now...))
+	slices.Sort(old)
+	if !reflect.DeepEqual(got, old) {
+		t.Fatalf("unknown = %v, want the old keys", got)
 	}
 }

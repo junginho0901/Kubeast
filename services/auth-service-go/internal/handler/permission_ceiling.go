@@ -55,11 +55,7 @@ func catalog() map[string]struct{} {
 
 // retiredPermissions were in the catalog and give nothing now. A stored role may still hold one, and the role page
 // sends back what it holds, so saving that role must not fail on it.
-var retiredPermissions = map[string]bool{"ai.tool.helm_execute": true,
-	// the metrics and log tools before they were renamed
-	"ai.tool.prometheus_query": true, "ai.tool.prometheus_metrics": true, "ai.tool.prometheus_labels": true,
-	"ai.tool.prometheus_rules": true, "ai.tool.prometheus_targets": true,
-	"ai.tool.loki_query": true, "ai.tool.loki_labels": true, "ai.tool.loki_patterns": true}
+var retiredPermissions = map[string]bool{"ai.tool.helm_execute": true}
 
 // unknownPermissions lists the requested keys that are not in the catalog.
 func unknownPermissions(perms []string) []string {
@@ -84,14 +80,10 @@ func unknownPermissions(perms []string) []string {
 // counts from the "*" entry only: "*" granted on one cluster is that cluster's
 // (as Kubernetes RBAC wants a ClusterRole's permissions granted cluster-wide).
 // Wildcard containment follows permMatches: holding resource.pod.read does not
-// cover resource.*.read, holding "*" covers everything. A retired key gives
-// nothing, so no one is short of it.
+// cover resource.*.read, holding "*" covers everything.
 func missingPermissions(actor auth.TokenPayload, perms []string, clusterID string) []string {
 	var missing []string
 	for _, p := range perms {
-		if retiredPermissions[p] {
-			continue
-		}
 		held := actor.HasPermission(p)
 		if !held && clusterID != "" {
 			held = actor.HasPermissionForCluster(p, clusterID)

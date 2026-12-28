@@ -107,6 +107,39 @@ func InvestigatorPermissionsWith(networkPolicy bool) []string {
 	return append(slices.Clone(InvestigatorPermissions), InvestigatorNetworkPolicyRead)
 }
 
+// renamedToolPermissions are the keys of the metrics and log tools before they were renamed.
+var renamedToolPermissions = []string{
+	"ai.tool.prometheus_query", "ai.tool.prometheus_metrics", "ai.tool.prometheus_labels", "ai.tool.prometheus_rules",
+	"ai.tool.prometheus_targets", "ai.tool.loki_query", "ai.tool.loki_labels", "ai.tool.loki_patterns",
+}
+
+// RemoveRenamedToolPermissions takes the old keys out of every role and says how many each role held. It runs at every
+// boot, so a key that a Pod of the version before stores during a roll-out goes at the next one. A role that held
+// nothing else is left with no permission.
+func (r *Repository) RemoveRenamedToolPermissions(ctx context.Context) (map[string]int, error) {
+	rows, err := r.pool.Query(ctx,
+		`WITH removed AS (
+		    DELETE FROM role_permissions p USING roles r
+		     WHERE r.id = p.role_id AND p.permission = ANY($1)
+		 RETURNING r.name)
+		 SELECT name, count(*) FROM removed GROUP BY name`, renamedToolPermissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]int{}
+	for rows.Next() {
+		var name string
+		var n int
+		if err := rows.Scan(&name, &n); err != nil {
+			return nil, err
+		}
+		out[name] = n
+	}
+	return out, rows.Err()
+}
+
 // SeedSystemRoles ensures the four system roles exist and migrates auth_users.role → role_id.
 func (r *Repository) SeedSystemRoles(ctx context.Context) error {
 	type seedRole struct {
