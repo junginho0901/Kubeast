@@ -392,7 +392,7 @@ def test_an_error_that_comes_every_so_often_has_not_ended_before_twice_its_gap(m
 
 
 def test_a_cited_metric_that_may_show_it_now_keeps_the_note_back(mode_on):
-    cs = calls((*LOGS, ended_log("08:50:30")), ("prometheus_query", {"query": "up"}, {"result": []}))
+    cs = calls((*LOGS, ended_log("08:50:30")), ("metrics_query", {"query": "up"}, {"result": []}))
     text = said_answer("## Root cause\nDeployment app-1 failed.", rca_block("Deployment/ns-1/app-1", (1, 2)))
     assert "cause_ended" not in fired(text, cs)
     assert "cause_ended" in fired(CAUSE_ANSWER, cs)  # not cited as evidence: the same calls, the note stands
@@ -572,7 +572,7 @@ def test_the_two_texts_of_windowvalues_and_this_one_each_keep_their_place(monkey
 
 def test_the_line_gives_the_order_and_the_cause_is_the_rule_not_the_configmap():
     words = prompts.ALERT_WHY_ORDER_LINE
-    assert words.index("prometheus_rules") < words.index("silences=true") < words.index("inhibit_rules")
+    assert words.index("metrics_rules") < words.index("silences=true") < words.index("inhibit_rules")
     assert "route" in words and "receivers" in words and "ConfigMap" in words and "Secret" in words
     assert "설정을 읽지 않고" in words and "ConfigMap 이름만으로 끝내지 마세요" in words and "ConfigMap이 아닙니다" not in words
 

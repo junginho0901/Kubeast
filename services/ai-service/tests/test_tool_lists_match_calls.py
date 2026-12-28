@@ -139,7 +139,7 @@ def test_an_all_cluster_holder_reads_kubeasts_records_from_a_cluster_it_holds_in
     assert "spans the cluster" in permissions.namespace_scope_error(another, CLUSTER, tool, {})
 
 
-@pytest.mark.parametrize("tool", ["hygiene", "hygiene_history", "nodes_log", "nodes_stats_summary", "prometheus_query", "alerts_list", "get_node_metrics"])
+@pytest.mark.parametrize("tool", ["hygiene", "hygiene_history", "nodes_log", "nodes_stats_summary", "metrics_query", "alerts_list", "get_node_metrics"])
 def test_what_reads_the_cluster_itself_stays_closed_to_a_limited_grant(tool):
     everything = _token({"*": ("*",), CLUSTER: ("ai.tool.*",)}, namespaces=LIMITED)
     assert "spans the cluster" in permissions.namespace_scope_error(everything, CLUSTER, tool, {})

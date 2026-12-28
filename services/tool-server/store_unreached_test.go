@@ -17,13 +17,13 @@ func TestStoreToolsAnswerAnUnreachedServiceWithTheFailure(t *testing.T) {
 		call func(context.Context, map[string]interface{}, http.Header) (string, error)
 		args map[string]interface{}
 	}{
-		{"loki_query", handleLokiQuery, map[string]interface{}{"logql": `{app="web"}`}},
-		{"loki_labels", handleLokiLabels, map[string]interface{}{}},
-		{"loki_patterns", handleLokiPatterns, map[string]interface{}{"selector": `{app="web"}`}},
-		{"prometheus_metrics", handlePrometheusMetrics, map[string]interface{}{}},
-		{"prometheus_labels", handlePrometheusLabels, map[string]interface{}{"label": "job"}},
-		{"prometheus_rules", handlePrometheusRules, map[string]interface{}{}},
-		{"prometheus_targets", handlePrometheusTargets, map[string]interface{}{}},
+		{"logs_query", handleLokiQuery, map[string]interface{}{"logql": `{app="web"}`}},
+		{"logs_labels", handleLokiLabels, map[string]interface{}{}},
+		{"logs_patterns", handleLokiPatterns, map[string]interface{}{"selector": `{app="web"}`}},
+		{"metrics_names", handlePrometheusMetrics, map[string]interface{}{}},
+		{"metrics_labels", handlePrometheusLabels, map[string]interface{}{"label": "job"}},
+		{"metrics_rules", handlePrometheusRules, map[string]interface{}{}},
+		{"metrics_targets", handlePrometheusTargets, map[string]interface{}{}},
 		{"traces_search", handleTracesSearch, map[string]interface{}{"traceql": `{ status = error }`}},
 		{"traces_get", handleTracesGet, map[string]interface{}{"trace_id": "abc123"}},
 		{"traces_tags", handleTracesTags, map[string]interface{}{}},

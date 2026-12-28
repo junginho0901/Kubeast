@@ -114,29 +114,29 @@ async def test_find_resource_and_explain_pass_through():
 async def test_feature_tools_pass_declared_arguments_only():
     service = _service()
     await execute_function_with_context(
-        service, "prometheus_query", {"promql": " up ", "range": "true", "since": "2h", "step": "30", "cluster": "x", "bogus": 1}, _ctx(),
+        service, "metrics_query", {"promql": " up ", "range": "true", "since": "2h", "step": "30", "cluster": "x", "bogus": 1}, _ctx(),
     )
-    service._call_tool_server.assert_awaited_once_with("prometheus_query", {"promql": "up", "since": "2h", "range": True, "step": 30})
+    service._call_tool_server.assert_awaited_once_with("metrics_query", {"promql": "up", "since": "2h", "range": True, "step": 30})
 
     # chart makes it a range query; chart, title and unit stay in ai-service (the chart is drawn from the result).
     service._call_tool_server.reset_mock()
-    await execute_function_with_context(service, "prometheus_query", {"promql": "up", "chart": "true", "title": "t", "unit": "bytes"}, _ctx())
-    service._call_tool_server.assert_awaited_once_with("prometheus_query", {"promql": "up", "range": True})
+    await execute_function_with_context(service, "metrics_query", {"promql": "up", "chart": "true", "title": "t", "unit": "bytes"}, _ctx())
+    service._call_tool_server.assert_awaited_once_with("metrics_query", {"promql": "up", "range": True})
 
     # The discovery tools and the absolute window pass their own arguments, nothing else.
     for tool, given, sent in [
-        ("prometheus_query", {"promql": "up", "since_time": "2d", "until_time": "2026-10-19T00:00:00Z", "namespace": "x"},
+        ("metrics_query", {"promql": "up", "since_time": "2d", "until_time": "2026-10-19T00:00:00Z", "namespace": "x"},
          {"promql": "up", "since_time": "2d", "until_time": "2026-10-19T00:00:00Z"}),
-        ("prometheus_metrics", {"pattern": " memory ", "limit": "20", "promql": "x"}, {"pattern": "memory", "limit": 20}),
-        ("prometheus_labels", {"selector": 'up{job="k"}', "label": "pod", "since": "6h", "limit": 50, "bogus": 1},
+        ("metrics_names", {"pattern": " memory ", "limit": "20", "promql": "x"}, {"pattern": "memory", "limit": 20}),
+        ("metrics_labels", {"selector": 'up{job="k"}', "label": "pod", "since": "6h", "limit": 50, "bogus": 1},
          {"selector": 'up{job="k"}', "label": "pod", "since": "6h", "limit": 50}),
-        ("prometheus_rules", {"rule": "Crash", "rule_type": "alert", "active_only": "true", "limit": 3},
+        ("metrics_rules", {"rule": "Crash", "rule_type": "alert", "active_only": "true", "limit": 3},
          {"rule": "Crash", "rule_type": "alert", "active_only": True}),
-        ("prometheus_targets", {"health": "down", "job": "kubelet", "cluster": "y"}, {"health": "down", "job": "kubelet"}),
-        ("loki_query", {"logql": ' sum(count_over_time({app="web"}[5m])) ', "namespace": "shop", "since_time": "2d", "step": "60", "limit": 20, "promql": "x"},
+        ("metrics_targets", {"health": "down", "job": "kubelet", "cluster": "y"}, {"health": "down", "job": "kubelet"}),
+        ("logs_query", {"logql": ' sum(count_over_time({app="web"}[5m])) ', "namespace": "shop", "since_time": "2d", "step": "60", "limit": 20, "promql": "x"},
          {"logql": 'sum(count_over_time({app="web"}[5m]))', "namespace": "shop", "since_time": "2d", "step": 60, "limit": 20}),
-        ("loki_labels", {"label": "k8s_pod_name", "namespace": "shop", "since": "6h", "limit": 5}, {"label": "k8s_pod_name", "namespace": "shop", "since": "6h"}),
-        ("loki_patterns", {"selector": '{app="web"}', "since": "3h", "logql": "x"}, {"selector": '{app="web"}', "since": "3h"}),
+        ("logs_labels", {"label": "k8s_pod_name", "namespace": "shop", "since": "6h", "limit": 5}, {"label": "k8s_pod_name", "namespace": "shop", "since": "6h"}),
+        ("logs_patterns", {"selector": '{app="web"}', "since": "3h", "logql": "x"}, {"selector": '{app="web"}', "since": "3h"}),
         ("traces_search", {"traceql": ' { status = error } ', "namespace": "shop", "limit": "5", "logql": "x"}, {"traceql": "{ status = error }", "namespace": "shop", "limit": 5}),
         ("traces_get", {"trace_id": "4bf92f3577b34da6", "since": "1h"}, {"trace_id": "4bf92f3577b34da6"}),
         ("traces_tags", {"scope": "span", "tag": "span.http.route", "limit": 3}, {"scope": "span", "tag": "span.http.route"}),
@@ -329,8 +329,8 @@ async def test_resource_graphs_calls_arguments_reach_tool_server_only_with_the_c
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("name,query", [
-    ("prometheus_query", {"promql": "up"}),
-    ("loki_query", {"logql": '{app="a"}'}),
+    ("metrics_query", {"promql": "up"}),
+    ("logs_query", {"logql": '{app="a"}'}),
     ("traces_search", {"traceql": "{}"}),
 ])
 async def test_a_window_written_with_an_offset_reaches_the_read_tool_as_written(name, query):

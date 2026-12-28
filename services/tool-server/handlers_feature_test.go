@@ -520,7 +520,7 @@ func TestFeatureArgsAndGate(t *testing.T) {
 		}
 	}
 	scoped := auth.TokenPayload{Perms: auth.PermissionMatrix{"c": {"ai.tool.*"}}, Namespaces: map[string][]string{"c": {"shop"}}}
-	if err := namespaceGate(scoped, "c", "prometheus_query", map[string]interface{}{"promql": "up"}); !errors.Is(err, errNamespaceScope) {
+	if err := namespaceGate(scoped, "c", "metrics_query", map[string]interface{}{"promql": "up"}); !errors.Is(err, errNamespaceScope) {
 		t.Fatalf("PromQL spans the cluster: %v", err)
 	}
 	if err := namespaceGate(scoped, "c", "issues", map[string]interface{}{}); err != nil {

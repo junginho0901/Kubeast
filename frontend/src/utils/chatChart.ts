@@ -1,6 +1,7 @@
 import { PANEL_STORE, exploreLinksOf } from '@/utils/exploreLinks'
+import { toolNameNow } from '@/utils/savedToolNames'
 
-// A graph the AI asked to show under its answer (prometheus_query or a loki_query metric query with chart=true,
+// A graph the AI asked to show under its answer (metrics_query or a logs_query metric query with chart=true,
 // ai-service app/services/ai/charts.py; `promql` holds the query either way):
 // the data, the query a module may keep, and the scale, tick and value helpers the chat's ChatChart draws with.
 
@@ -43,7 +44,7 @@ export function chartCallsOf(toolCalls: unknown[] | undefined): { chart: ChatCha
 }
 
 // The query behind a graph, which a module may keep (the dashboards module saves it as a panel): only a graph of a
-// prometheus_query call, whose chart names the query the call sent and the window it ran over, so what is kept is the
+// metrics_query call, whose chart names the query the call sent and the window it ran over, so what is kept is the
 // query and its window, never the points drawn. The window is written as a dashboard writes its time range: `now-<span>`
 // to `now` for a call that ran back from now (since, or since_time as a span), the times it ran over for a call that
 // named a time (until_time, or since_time as an RFC 3339 time).
@@ -66,14 +67,15 @@ const SINCE_SPAN = /^[0-9]+(m|h|d)$/
 
 export function chartQueryOf(call: unknown): ChatChartQuery | null {
   if (!call || typeof call !== 'object') return null
-  const { function: tool, args, chart, access } = call as { function?: unknown; args?: unknown; chart?: Partial<ChatChartData>; access?: { cluster?: unknown } }
+  const { function: called, args, chart, access } = call as { function?: unknown; args?: unknown; chart?: Partial<ChatChartData>; access?: { cluster?: unknown } }
+  const tool = toolNameNow(called)
   if (!chart || typeof chart !== 'object') return null
   // a log metric query or a trace metrics query: the call's own Explore link names the store and the window
-  if (tool === 'loki_query' || tool === 'traces_metrics') {
+  if (tool === 'logs_query' || tool === 'traces_metrics') {
     const q = callQueryOf(call)
     return q && q.kind === 'timeseries' && typeof chart.promql === 'string' && chart.promql.trim() === q.expr ? q : null
   }
-  if (tool !== 'prometheus_query') return null
+  if (tool !== 'metrics_query') return null
   const given = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>
   const expr = typeof chart.promql === 'string' ? chart.promql.trim() : ''
   if (!expr || typeof given.promql !== 'string' || given.promql.trim() !== expr) return null
@@ -96,10 +98,10 @@ export function chartQueryOf(call: unknown): ChatChartQuery | null {
   }
 }
 
-const READ_TOOLS = new Set(['prometheus_query', 'loki_query', 'traces_search', 'traces_metrics', 'traces_compare', 'traces_get'])
+const READ_TOOLS = new Set(['metrics_query', 'logs_query', 'traces_search', 'traces_metrics', 'traces_compare', 'traces_get'])
 const STORES = new Set(['prometheus', 'loki', 'victorialogs', 'tempo'])
 
-// What a metrics read asks for: a series (range, chart or a fixed window), else one value at the call (prometheus_query).
+// What a metrics read asks for: a series (range, chart or a fixed window), else one value at the call (metrics_query).
 function asksForRange(args: Record<string, unknown>): boolean {
   const on = (v: unknown) => ['true', '1'].includes(String(v ?? '').trim().toLowerCase())
   return on(args.range) || on(args.chart) || String(args.since_time ?? '').trim() !== '' || String(args.until_time ?? '').trim() !== ''
@@ -122,7 +124,8 @@ export function resultOf(call: unknown): Record<string, unknown> | null {
 // may open it, and the model wrote none of it. A call without such a link, or whose window is not plain, has none.
 export function callQueryOf(call: unknown): ChatChartQuery | null {
   if (!call || typeof call !== 'object') return null
-  const { function: tool, args, chart } = call as { function?: unknown; args?: unknown; chart?: Partial<ChatChartData> }
+  const { function: called, args, chart } = call as { function?: unknown; args?: unknown; chart?: Partial<ChatChartData> }
+  const tool = toolNameNow(called)
   if (typeof tool !== 'string' || !READ_TOOLS.has(tool)) return null
   const link = exploreLinksOf(call).find((l) => l.store !== PANEL_STORE && STORES.has(l.store))
   if (!link) return null
@@ -137,8 +140,8 @@ export function callQueryOf(call: unknown): ChatChartQuery | null {
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs <= 0 || toMs <= fromMs) return null
   const given = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>
   let kind: NonNullable<ChatChartQuery['kind']>
-  if (tool === 'prometheus_query') kind = asksForRange(given) ? 'timeseries' : 'table'
-  else if (tool === 'loki_query') kind = chart || resultOf(call)?.kind === 'metric' ? 'timeseries' : 'logs'
+  if (tool === 'metrics_query') kind = asksForRange(given) ? 'timeseries' : 'table'
+  else if (tool === 'logs_query') kind = chart || resultOf(call)?.kind === 'metric' ? 'timeseries' : 'logs'
   else if (tool === 'traces_metrics') kind = 'timeseries'
   else if (tool === 'traces_get') kind = 'traces'
   else kind = 'table'

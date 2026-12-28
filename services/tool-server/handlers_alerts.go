@@ -19,7 +19,7 @@ import (
 const (
 	alertsCap         = 50
 	silencesCap       = 200
-	alertsAlternative = "No alert store is configured for this cluster. Use prometheus_rules for the alerts the cluster's Prometheus rules fire; say silences are not visible here."
+	alertsAlternative = "No alert store is configured for this cluster. Use metrics_rules for the alerts the cluster's Prometheus rules fire; say silences are not visible here."
 )
 
 // silenceScopeAll is AI_SILENCE_SCOPE_ALL (chart ai.silenceScopeAll, off by default) by the one switch rule, read at each call.
@@ -136,9 +136,9 @@ func handleAlertsList(ctx context.Context, args map[string]interface{}, headers 
 	switch {
 	case reply.Total == 0 && state != "all":
 		result["hint"] = fmt.Sprintf("No %s alert%s in the alert store for this cluster. The counts in states are every state: ask state=all (or silenced) to see the others. "+
-			"Prometheus may still fire alerts that never reach this store: check prometheus_rules with active_only=true before saying nothing fires.", state, matching)
+			"Prometheus may still fire alerts that never reach this store: check metrics_rules with active_only=true before saying nothing fires.", state, matching)
 	case reply.Total == 0:
-		result["hint"] = "The alert store holds no alert" + matching + " for this cluster. Prometheus may still fire alerts that are not routed here: check prometheus_rules with active_only=true before saying nothing fires; an alert that never came may have no rule."
+		result["hint"] = "The alert store holds no alert" + matching + " for this cluster. Prometheus may still fire alerts that are not routed here: check metrics_rules with active_only=true before saying nothing fires; an alert that never came may have no rule."
 	}
 	if truncated {
 		result["truncated"] = true

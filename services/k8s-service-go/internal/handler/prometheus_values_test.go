@@ -35,7 +35,7 @@ func promValuesAPI(t *testing.T, instant, ranged *string) *Handler {
 }
 
 // Prometheus answers NaN for 0/0 (a throttling ratio of a pod with no CPU periods, a quantile over no requests) and
-// +Inf or -Inf for x/0. JSON holds neither: the whole answer was a 200 with no body, which the AI's prometheus_query read
+// +Inf or -Inf for x/0. JSON holds neither: the whole answer was a 200 with no body, which the AI's metrics_query read
 // as "unreadable reply: unexpected end of JSON input" and a drawer as no Prometheus. The value is null, its series and
 // every other series kept.
 func TestPrometheusQueryGivesANaNOrInfiniteValueAsNullAndKeepsEverySeries(t *testing.T) {
@@ -76,7 +76,7 @@ func TestPrometheusQueryRangeLeavesOutANaNOrInfinitePointAndKeepsTheRest(t *test
 			Results []map[string]json.RawMessage `json:"results"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil || len(reply.Results) != 2 {
-			t.Errorf("%s: not readable as the AI's prometheus_query reads it: %v %+v", value, err, reply)
+			t.Errorf("%s: not readable as the AI's metrics_query reads it: %v %+v", value, err, reply)
 		}
 	}
 }

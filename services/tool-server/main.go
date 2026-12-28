@@ -191,27 +191,27 @@ func buildToolRegistry() map[string]ToolDefinition {
 		Handler:     handleExplain,
 	})
 	register(ToolDefinition{
-		Name:        "prometheus_query",
+		Name:        "metrics_query",
 		Description: "Run PromQL against the cluster's Prometheus through Kubeast (instant or range)",
 		Handler:     handlePrometheusQuery,
 	})
 	register(ToolDefinition{
-		Name:        "prometheus_metrics",
+		Name:        "metrics_names",
 		Description: "Find metric names in the cluster's Prometheus, with type and help text",
 		Handler:     handlePrometheusMetrics,
 	})
 	register(ToolDefinition{
-		Name:        "prometheus_labels",
+		Name:        "metrics_labels",
 		Description: "Label names on the series a selector matches, or the values of one label",
 		Handler:     handlePrometheusLabels,
 	})
 	register(ToolDefinition{
-		Name:        "prometheus_rules",
+		Name:        "metrics_rules",
 		Description: "Alerting and recording rules of the cluster's Prometheus, with state and active alerts",
 		Handler:     handlePrometheusRules,
 	})
 	register(ToolDefinition{
-		Name:        "prometheus_targets",
+		Name:        "metrics_targets",
 		Description: "Scrape targets of the cluster's Prometheus and their health",
 		Handler:     handlePrometheusTargets,
 	})
@@ -266,17 +266,17 @@ func buildToolRegistry() map[string]ToolDefinition {
 		Handler:     handleLogSearch,
 	})
 	register(ToolDefinition{
-		Name:        "loki_query",
+		Name:        "logs_query",
 		Description: logWords("LogQL on the cluster's log store: newest lines, or series for a metric query (count_over_time, rate)", victoriaLogsQueryDescription),
 		Handler:     handleLokiQuery,
 	})
 	register(ToolDefinition{
-		Name:        "loki_labels",
+		Name:        "logs_labels",
 		Description: logWords("Label names, or one label's values, on the cluster's log streams", victoriaLogsLabelsDescription),
 		Handler:     handleLokiLabels,
 	})
 	register(ToolDefinition{
-		Name:        "loki_patterns",
+		Name:        "logs_patterns",
 		Description: logWords("Log patterns of the selected streams (Loki's pattern ingester), most lines first", victoriaLogsPatternsDescription),
 		Handler:     handleLokiPatterns,
 	})

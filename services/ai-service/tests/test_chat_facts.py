@@ -92,7 +92,7 @@ async def turn(monkeypatch, chat="ai", question="errors today?", served=STORES_O
     monkeypatch.setattr(streaming.budget_mod, "check", no_budget)
     with contextlib.suppress(ImportError):  # without the module the turn's words are what fails
         monkeypatch.setattr(importlib.import_module("app.services.ai.facts"), "fetch_clusters", fetch_clusters)
-    tools = [_tool(n) for n in ("k8s_get_resources", "prometheus_query", "loki_query", "traces_search")]
+    tools = [_tool(n) for n in ("k8s_get_resources", "metrics_query", "logs_query", "traces_search")]
     service = SimpleNamespace(
         model="claude-haiku-5-5", provider="openai", user_role="admin", tier="default", cluster_name=cluster,
         client=client, tool_contexts={}, tool_server=SimpleNamespace(last_redacted=None), _authorization="Bearer t",

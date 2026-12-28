@@ -13,15 +13,15 @@ func TestLogWords_VictoriaLogs(t *testing.T) {
 	got := logWordsSnapshot(t)
 	want := map[string]string{
 		"query_cut":            "The result is cut: do not answer from it. Aggregate (| stats by (…) count() n, | first 10 by (n desc)), add filters or narrow the window, then query again.",
-		"query_no_series":      "No series: no line matched. Check the field names and values with loki_labels, or widen the window.",
-		"query_no_line":        "No line matched. Check the field names and values with loki_labels, loosen the line filter, or widen the window.",
+		"query_no_series":      "No series: no line matched. Check the field names and values with logs_labels, or widen the window.",
+		"query_no_line":        "No line matched. Check the field names and values with logs_labels, loosen the line filter, or widen the window.",
 		"labels_cut":           "More values than listed: match the ones you need with a regex filter (field:~\"web-.*\") instead of listing them.",
-		"patterns_none":        "No patterns in the window: no line matched. Widen since, or count lines with loki_query.",
-		"patterns_alternative": "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {<namespace field>=\"<ns>\"} <level filter> | collapse_nums | stats by (_msg) count() lines, with the names and the level filter loki_labels gives.",
+		"patterns_none":        "No patterns in the window: no line matched. Widen since, or count lines with logs_query.",
+		"patterns_alternative": "This log store keeps no patterns. Count line shapes with logs_query instead, e.g. {<namespace field>=\"<ns>\"} <level filter> | collapse_nums | stats by (_msg) count() lines, with the names and the level filter logs_labels gives.",
 		"mcp_logsearch":        "Search the cluster's log store (VictoriaLogs) through Kubeast — also pods that no longer exist",
-		"mcp_loki_query":       "LogsQL on the cluster's log store (VictoriaLogs): newest lines, or series for a stats query",
-		"mcp_loki_labels":      "Field names, or one field's values, on the cluster's logs",
-		"mcp_loki_patterns":    "Log shapes of the selected lines (VictoriaLogs collapse_nums), most lines first",
+		"mcp_logs_query":       "LogsQL on the cluster's log store (VictoriaLogs): newest lines, or series for a stats query",
+		"mcp_logs_labels":      "Field names, or one field's values, on the cluster's logs",
+		"mcp_logs_patterns":    "Log shapes of the selected lines (VictoriaLogs collapse_nums), most lines first",
 	}
 	for k, v := range want {
 		if got[k] != v {

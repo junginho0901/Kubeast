@@ -66,15 +66,15 @@ NUMERIC_STRING_ARGS = {"port"}
 FEATURE_TOOL_ARGS = {
     # symptom_start is offered with AI_FAULT_ONSET only (tools.offer_fault_onset); tool-server reads it only with the switch
     "issues": ({"namespace", "severity", "symptom_start"}, set(), {"window_minutes"}),
-    "prometheus_query": ({"promql", "since", "since_time", "until_time"}, {"range"}, {"step"}),
-    "prometheus_metrics": ({"pattern"}, set(), {"limit"}),
-    "prometheus_labels": ({"selector", "label", "since"}, set(), {"limit"}),
-    "prometheus_rules": ({"rule", "rule_type"}, {"active_only"}, set()),
-    "prometheus_targets": ({"health", "job"}, set(), set()),
+    "metrics_query": ({"promql", "since", "since_time", "until_time"}, {"range"}, {"step"}),
+    "metrics_names": ({"pattern"}, set(), {"limit"}),
+    "metrics_labels": ({"selector", "label", "since"}, set(), {"limit"}),
+    "metrics_rules": ({"rule", "rule_type"}, {"active_only"}, set()),
+    "metrics_targets": ({"health", "job"}, set(), set()),
     "logsearch": ({"namespace", "text", "pod", "container", "workload_kind", "workload_name", "since"}, {"regex"}, {"limit"}),
-    "loki_query": ({"logql", "namespace", "since", "since_time", "until_time"}, set(), {"step", "limit"}),
-    "loki_labels": ({"label", "namespace", "since"}, set(), set()),
-    "loki_patterns": ({"selector", "namespace", "since", "since_time", "until_time"}, set(), set()),
+    "logs_query": ({"logql", "namespace", "since", "since_time", "until_time"}, set(), {"step", "limit"}),
+    "logs_labels": ({"label", "namespace", "since"}, set(), set()),
+    "logs_patterns": ({"selector", "namespace", "since", "since_time", "until_time"}, set(), set()),
     # source is offered to a cluster with two or more trace stores only (features.offer_trace_sources)
     # group, slow_trace_id and base_trace_id are offered with AI_TRACE_INSIGHTS only (trace_insights.offer_insights) and dropped without it
     "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time", "group", "source"}, set(), {"limit"}),
@@ -518,7 +518,7 @@ async def execute_function_with_context(
                         pass
                     continue
                 tool_args[key] = resolvers._coerce_limit(service, function_args.get(key), default=0, max_value=1_000_000)
-            if function_name == "prometheus_query" and _flag(function_args.get("chart")):
+            if function_name == "metrics_query" and _flag(function_args.get("chart")):
                 tool_args["range"] = True  # a graph needs points; chart/title/unit stay here (app/services/ai/charts.py)
             if function_name == "resource_graph" and _wants_calls(function_args.get("include")):
                 tool_args["include"] = ["calls"]

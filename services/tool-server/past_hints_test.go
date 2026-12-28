@@ -31,7 +31,7 @@ func eventsReply(events ...string) string {
 
 // What the answers say of where to read further back, of one namespace and of every namespace.
 var (
-	pastReadsOfShop = []string{`loki_query (where offered) {<namespace label>="shop"} <level filter>`, `kube_deployment_spec_replicas{namespace="shop"}`,
+	pastReadsOfShop = []string{`logs_query (where offered) {<namespace label>="shop"} <level filter>`, `kube_deployment_spec_replicas{namespace="shop"}`,
 		`kube_statefulset_replicas{namespace="shop"}`, `kube_pod_container_status_restarts_total{namespace="shop"}`, "range=true"}
 	pastReadsOfAll = []string{`{<namespace label>=~".+"} <level filter>`, "kube_deployment_spec_replicas and "}
 )
@@ -301,9 +301,9 @@ func TestPastHints_OnASearchWithoutAMatchSaysFromWhenToWhenItSearched(t *testing
 	}{
 		{"past the newest 2000 lines", timedLog{now: end, containers: [][]time.Time{long}}, args{"grep": "error"},
 			"# grep \"error\": 0 of 2000 lines matched\n# The lines searched run from " + long[100].Format(time.RFC3339) + " to " + end.Format(time.RFC3339) +
-				"; the log goes back to 2026-11-25T04:28:58Z, and what came before was not searched: a log store's tools (loki_query, logsearch, where offered) read it by time."},
+				"; the log goes back to 2026-11-25T04:28:58Z, and what came before was not searched: a log store's tools (logs_query, logsearch, where offered) read it by time."},
 		{"the whole log", timedLog{now: logNow, containers: [][]time.Time{minutes(logStart, 60)}}, args{"grep": "error"},
-			"# grep \"error\": 0 of 60 lines matched\n# The lines searched run from 2026-11-25T04:28:58Z to 2026-11-25T05:27:58Z, from the first line this log holds; a log store's tools (loki_query, logsearch, where offered) may have older ones."},
+			"# grep \"error\": 0 of 60 lines matched\n# The lines searched run from 2026-11-25T04:28:58Z to 2026-11-25T05:27:58Z, from the first line this log holds; a log store's tools (logs_query, logsearch, where offered) may have older ones."},
 		{"a window of it", timedLog{now: logNow, containers: [][]time.Time{minutes(logStart, 60)}}, args{"grep": "error", "since": "40m"},
 			"# The lines searched run from 2026-11-25T05:14:58Z to 2026-11-25T05:27:58Z; the log goes back to 2026-11-25T04:28:58Z, and what came before was not searched"},
 		{"of several containers", timedLog{now: end, containers: [][]time.Time{minutes(logStart, 3), long}}, args{"grep": "error", "all_containers": true},

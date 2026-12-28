@@ -301,18 +301,18 @@ Loki and the collector are set up separately ([docs/cluster-requirements.md §14
   - API: `GET /api/v1/namespaces/{ns}/logsearch/query?q=…` and `GET /api/v1/cluster/logsearch/query?q=…` (all NS, only without a scoped grant).
   - The gate (Pod read + `get pods/log` as the user's identity + the per-minute limit) and the audit readiness check are the same as structured search.
   - The former permission `admin.logsearch.query` is gone (DB migration 00019 removes it from roles).
-- **The AI's LogQL** (`loki_query`, `loki_labels` and `loki_patterns`): on clusters with log search on, **the AI of anyone who can use structured search** uses them. This does not depend on the screen's `logql` switch.
+- **The AI's LogQL** (`logs_query`, `logs_labels` and `logs_patterns`): on clusters with log search on, **the AI of anyone who can use structured search** uses them. This does not depend on the screen's `logql` switch.
   - The same injector as above adds the cluster (+Namespace) matcher to every selector, so the AI cannot read more widely than structured search.
   - What it gains is only expressiveness, such as counting, grouping and `| json`.
   - Metric queries such as `count_over_time`, `rate` and `topk` return series. The screen also plots them below the response (`chart=true`).
   - API: `GET /api/v1/[cluster/namespaces/{ns}/]logsearch/logql?q=&step=`, `…/logsearch/labels[?label=]`, `…/logsearch/patterns?q=<selector>` and `…/logsearch/estimate?q=` (the size the log store's index puts on the query: bytes, streams, chunks, entries; no line is read and no audit row is written).
     - The same gate: Pod read + `get pods/log` + per-minute limit.
     - Audit `k8s.pod.logs.logql` (`kind`). Label lists are not audited.
-  - **Volume limit** (`features.logSearch.queryMaxBytes`, default 0 = off): with a number of bytes set, `loki_query` first asks Loki's `index/stats` how much the streams of each selector of the query hold over the range, as mcp-grafana's lokiguard does.
+  - **Volume limit** (`features.logSearch.queryMaxBytes`, default 0 = off): with a number of bytes set, `logs_query` first asks Loki's `index/stats` how much the streams of each selector of the query hold over the range, as mcp-grafana's lokiguard does.
     - Past the limit it returns 400 with the size and how to narrow it (a shorter range, more label matchers), and reads nothing. The audit row is a failure with `estimated_bytes`.
     - Under it the answer carries `estimatedBytes`. A store without `index/stats` returns 404 while the limit is set.
     - Off, the index is not asked and the answer and the row are as before.
-  - Patterns need Loki's `pattern_ingester.enabled: true`. Without it, the AI gets "no patterns" and counts with `loki_query`.
+  - Patterns need Loki's `pattern_ingester.enabled: true`. Without it, the AI gets "no patterns" and counts with `logs_query`.
   - Loki returns only patterns that appear in 30 or more lines within the window (a fixed value in 3.7).
 
 ```yaml

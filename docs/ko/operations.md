@@ -298,17 +298,17 @@ Loki와 수집기는 따로 설치합니다([docs/ko/cluster-requirements.md §1
   - API `GET /api/v1/namespaces/{ns}/logsearch/query?q=…` · `GET /api/v1/cluster/logsearch/query?q=…`(전체 NS, 범위 부여가 없을 때만).
   - Pod 읽기 권한과 사용자 신원의 `get pods/log` 권한, 분당 한도, 감사 준비 상태는 구조화 검색과 같은 방식으로 확인합니다.
   - 예전 권한 `admin.logsearch.query`는 없어졌습니다(DB 마이그레이션 00019가 역할에서 지움).
-- AI의 LogQL(`loki_query`·`loki_labels`·`loki_patterns`): 클러스터에서 로그 검색을 켰고 사용자가 구조화 검색을 실행할 수 있으면 AI도 이 도구를 사용할 수 있습니다. 화면의 `logql` 스위치는 이 권한에 영향을 주지 않습니다.
+- AI의 LogQL(`logs_query`·`logs_labels`·`logs_patterns`): 클러스터에서 로그 검색을 켰고 사용자가 구조화 검색을 실행할 수 있으면 AI도 이 도구를 사용할 수 있습니다. 화면의 `logql` 스위치는 이 권한에 영향을 주지 않습니다.
   - 모든 선택자에 동일한 주입기가 클러스터(+Namespace) 매처를 추가합니다. 읽을 수 있는 범위는 구조화 검색과 같고, 세기·묶기·`| json` 같은 연산을 질의에 쓸 수 있습니다.
   - 메트릭 쿼리(`count_over_time`·`rate`·`topk`)는 시리즈를 반환합니다. 응답 아래에는 같은 시리즈를 그래프로도 표시합니다(`chart=true`).
   - API `GET /api/v1/[cluster/namespaces/{ns}/]logsearch/logql?q=&step=` · `…/logsearch/labels[?label=]` · `…/logsearch/patterns?q=<선택자>` · `…/logsearch/estimate?q=` (로그 저장소 인덱스가 어림한 질의 크기: bytes, streams, chunks, entries. 줄은 읽지 않고 감사 행도 남기지 않는다)
     - Pod 읽기 권한과 `get pods/log` 권한, 분당 한도도 똑같이 확인합니다.
     - 감사 액션은 `k8s.pod.logs.logql`이며 `kind`를 기록합니다. 레이블 목록 조회는 기록하지 않습니다.
-  - 조회량 한도(`features.logSearch.queryMaxBytes`, 기본 0 = 끔): 바이트 단위 한도를 지정하면 `loki_query`가 Loki의 `index/stats`에 먼저 질의합니다. 선택자별로 지정한 범위에서 읽을 스트림의 크기를 추정합니다(mcp-grafana lokiguard 방식).
+  - 조회량 한도(`features.logSearch.queryMaxBytes`, 기본 0 = 끔): 바이트 단위 한도를 지정하면 `logs_query`가 Loki의 `index/stats`에 먼저 질의합니다. 선택자별로 지정한 범위에서 읽을 스트림의 크기를 추정합니다(mcp-grafana lokiguard 방식).
     - 예상 크기가 한도를 넘으면 로그를 읽지 않고 400을 반환합니다. 응답에는 크기와 범위를 좁히는 방법(짧은 범위·라벨 매처 추가)을 담습니다. 감사 로그에는 `estimated_bytes`와 함께 failure를 기록합니다.
     - 예상 크기가 한도 이내이면 응답에 `estimatedBytes`를 포함합니다. 한도를 설정했지만 저장소가 `index/stats`를 제공하지 않으면 404를 반환합니다.
     - 한도를 끄면 색인을 조회하지 않습니다. 응답과 감사 기록은 기존 방식과 같습니다.
-  - 패턴 조회를 사용하려면 Loki에서 `pattern_ingester.enabled: true`를 설정하세요. 설정이 없으면 AI는 "패턴 없음"을 받고 `loki_query`로 집계합니다. Loki는 조회 기간에 30줄 이상 나타난 패턴만 반환합니다. 이 기준은 3.7의 고정값입니다.
+  - 패턴 조회를 사용하려면 Loki에서 `pattern_ingester.enabled: true`를 설정하세요. 설정이 없으면 AI는 "패턴 없음"을 받고 `logs_query`로 집계합니다. Loki는 조회 기간에 30줄 이상 나타난 패턴만 반환합니다. 이 기준은 3.7의 고정값입니다.
 
 ```yaml
 features:

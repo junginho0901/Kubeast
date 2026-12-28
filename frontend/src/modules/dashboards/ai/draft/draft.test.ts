@@ -42,7 +42,7 @@ describe('the card the draft stands on', () => {
 describe('the progress step', () => {
   it('names the step of the last call', () => {
     expect(stepOf(undefined)).toBe('start')
-    expect(stepOf([{ function: 'prometheus_labels' }])).toBe('metrics')
+    expect(stepOf([{ function: 'metrics_labels' }])).toBe('metrics')
     expect(stepOf([{ function: 'dashboards_search' }])).toBe('search')
     expect(stepOf([{ function: 'dashboards_create' }])).toBe('check')
     expect(stepOf([{ function: 'k8s_get_resources' }])).toBe('cluster')

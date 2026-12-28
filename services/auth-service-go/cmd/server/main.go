@@ -292,6 +292,14 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("system roles seeded")
+	removed, err := repo.RemoveRenamedToolPermissions(ctx)
+	if err != nil {
+		slog.Error("failed to remove renamed tool permissions", "error", err)
+		os.Exit(1)
+	}
+	if len(removed) > 0 {
+		slog.Info("removed renamed tool permissions from roles", "roles", removed)
+	}
 	warnRoleSettings(ctx, repo, cfg)
 
 	// Bootstrap default users

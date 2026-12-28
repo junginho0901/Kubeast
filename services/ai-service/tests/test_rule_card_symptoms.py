@@ -17,7 +17,7 @@ from tests.test_rule_cards import DEFAULTS, KINDS, DescribingService, chat_turn,
 from tests.test_switch_cases import CASES
 
 OFF, ON = rule_cards.Settings(True, True, DEFAULTS), rule_cards.Settings(True, True, rule_cards.cards_of("", "", True), True)
-TOOLS = [{"function": {"name": n}} for n in ("prometheus_query", "timeline", "k8s_get_pod_logs", "k8s_describe_resource")]
+TOOLS = [{"function": {"name": n}} for n in ("metrics_query", "timeline", "k8s_get_pod_logs", "k8s_describe_resource")]
 
 
 def card(kind, *phrases, alerts=(), terms=(), symptom_alerts=()):

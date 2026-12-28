@@ -14,7 +14,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
-// The loki_* tools' reads go through the structured search's door: a pod
+// The logs_* tools' reads go through the structured search's door: a pod
 // reader gets them, with the scope added.
 
 func (f *logSearchFixture) serve(handler func(http.ResponseWriter, *http.Request), r *http.Request) *httptest.ResponseRecorder {

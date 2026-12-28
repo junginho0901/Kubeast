@@ -98,7 +98,7 @@ helm install otel-collector open-telemetry/opentelemetry-collector --version 0.1
 ```
 
 - `prod-1`은 로그가 `k8s.cluster.name`으로 갖는 클러스터 이름입니다. 아래에서 Kubeast에 클러스터의 로그 레이블 값으로 주는 값과 같게 쓰세요.
-- Loki values는 로컬 디스크에서 프로세스 하나로 돌고, 패턴 인제스터를 켜며(AI의 `loki_patterns`), 테넌트 헤더를 쓰지 않습니다. 여러 클러스터가 함께 쓰거나 로그를 오래 보관하는 저장소는 오브젝트 스토리지와 분산 모드가 필요합니다. 차트 문서를 보세요.
+- Loki values는 로컬 디스크에서 프로세스 하나로 돌고, 패턴 인제스터를 켜며(AI의 `logs_patterns`), 테넌트 헤더를 쓰지 않습니다. 여러 클러스터가 함께 쓰거나 로그를 오래 보관하는 저장소는 오브젝트 스토리지와 분산 모드가 필요합니다. 차트 문서를 보세요.
 - 수집기는 `/var/log/pods`를 root로, 다른 사용자의 파일을 읽는 권한만 가진 채 읽고 Kubernetes API 접근이 필요 없습니다.
 - Kubeast 설정: `features.logSearch.enabled`, 그리고 이 클러스터에는 `features.logSearch.clusters` 또는 Admin → Clusters → Edit → Log search에서 Service = `loki/loki:3100`, Cluster label = 위의 값. Service는 클러스터의 API 서버로 읽으므로 Read 사용자에게는 `viewerProxyServices`의 `loki/loki:3100`과 그 `services/proxy`의 `get`이 필요합니다.
 - 확인: `/loki/api/v1/label/k8s_cluster_name/values`에 위의 값이 있고, 그 클러스터의 Pod 로그 검색이 줄을 돌려줍니다([cluster-requirements §14](cluster-requirements.md)).

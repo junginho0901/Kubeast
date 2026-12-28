@@ -16,7 +16,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 )
 
-// loki_query's volume estimate (features.logSearch.queryMaxBytes): off asks the index nothing and answers as before.
+// logs_query's volume estimate (features.logSearch.queryMaxBytes): off asks the index nothing and answers as before.
 func newVolumeFixture(t *testing.T, maxBytes int64, stats string) (*logSearchFixture, func() []string) {
 	t.Helper()
 	f := &logSearchFixture{store: &memAudit{}}

@@ -176,7 +176,7 @@ func TestResultDetails_OffEveryAnswerIsAsBefore(t *testing.T) {
 func TestResultDetails_OffTheSeriesTotalChangesNothing(t *testing.T) {
 	window := "2026-11-15T00:00:00Z" // a fixed end, so the two answers have the same start and end
 	for _, c := range []detailCase{
-		{name: "loki_query", handler: handleLokiQuery, args: args{"logql": `sum by (pod) (count_over_time({app="web"}[5m]))`, "since_time": "6h", "until_time": window},
+		{name: "logs_query", handler: handleLokiQuery, args: args{"logql": `sum by (pod) (count_over_time({app="web"}[5m]))`, "since_time": "6h", "until_time": window},
 			reply: `{"resultType":"matrix","series":` + seriesJSON(100, 130) + `,"truncated":true`},
 		// the points are timed inside the window (2026-11-14T18:00Z to 2026-11-15T00:00Z), as a store gives them
 		{name: "traces_metrics", handler: handleTracesMetrics, args: args{"traceql": "{} | rate()", "since_time": "6h", "until_time": window},

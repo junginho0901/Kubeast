@@ -31,7 +31,7 @@ func RegisterPods(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/logsearch/status", h.LogSearchStatus)
 	ai.Get("/api/v1/namespaces/{namespace}/logsearch/query", h.LogQLNamespace)
 	ai.Get("/api/v1/logsearch/query", h.LogQLAll)
-	// The AI's loki_* tools, through the structured search's door: labels, patterns, LogQL (lines or series).
+	// The AI's logs_* tools, through the structured search's door: labels, patterns, LogQL (lines or series).
 	stores.Get("/api/v1/namespaces/{namespace}/logsearch/labels", h.LogLabelsNamespace)
 	stores.Get("/api/v1/logsearch/labels", h.LogLabelsAll)
 	r.Get("/api/v1/namespaces/{namespace}/logsearch/estimate", h.LogEstimateNamespace)

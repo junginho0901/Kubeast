@@ -1,5 +1,5 @@
 // What the metric and log query tools say about why an answer is empty, in one line (`empty_why`), with AI_EMPTY_RESULT_WHY
-// (chart ai.emptyResultWhy): from what the call asked, and for prometheus_query one more read of the store, whether the
+// (chart ai.emptyResultWhy): from what the call asked, and for metrics_query one more read of the store, whether the
 // metric the query names has series at all. Said as what the answer can tell, never as a finding about the cluster.
 // Off, the answers and the reads are as they were.
 
@@ -71,7 +71,7 @@ func seriesCountOf(body []byte) int {
 	return int(v)
 }
 
-// promEmptyWhy is the line for a prometheus_query that matched no series: whether the store holds series of the metric the
+// promEmptyWhy is the line for a metrics_query that matched no series: whether the store holds series of the metric the
 // query names (one more read), with the window the query read.
 func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRange bool, start, end time.Time) string {
 	span := "the newest sample of each series within the store's lookback (5 minutes by default)"
@@ -104,9 +104,9 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 		if len(own) > 0 {
 			return "No series named " + metric + " in the last 5 minutes (the default lookback) in the namespaces your access here is limited to (" + notedNames(own) + "). The query reads those namespaces only, so series outside them or with no namespace label are not seen, and this does not say whether the metric is scraped." + more
 		}
-		return "The store holds no series named " + metric + " in its last 5 minutes (the default lookback): it is not scraped now, or its name differs (prometheus_metrics finds names); " + later + more
+		return "The store holds no series named " + metric + " in its last 5 minutes (the default lookback): it is not scraped now, or its name differs (metrics_names finds names); " + later + more
 	case n > 0:
-		reasons := "a label name or value differs (prometheus_labels lists them), none had a sample in " + span
+		reasons := "a label name or value differs (metrics_labels lists them), none had a sample in " + span
 		if filtersSeries(promql) {
 			reasons += ", or the query's comparison, and/unless or join filtered every series out"
 		}
@@ -152,7 +152,7 @@ func filtersWhy(promql string) string {
 	return ""
 }
 
-// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query, the window it read and its step.
+// lokiEmptyWhy is the line for a logs_query that matched nothing, from the query, the window it read and its step.
 // It says the selector matches no stream only for a query that is the selector alone, or the selector of a rate or a
 // count (inside sum, topk and the like), a function that is empty only where the selector is, with a range as long as
 // the step. Anything before the selector (a function such as absent_over_time, a word) or after it (a line filter, a
@@ -170,7 +170,7 @@ func lokiEmptyWhy(logql string, start, end time.Time, step time.Duration) string
 	case !selectorAlone(rest) || !emptyOnlyWithSelector(logql[:open]) || !rangeCoversStep(rest, step):
 		return "Nothing matched in " + window + ": the selector may match no stream, or what surrounds it (a function, a word, a filter, a pipeline, a comparison or a range shorter than the step) left nothing; the selector alone tells which."
 	}
-	return "Nothing matched in " + window + ": the selector matches no stream with a line in that window (a label name or value differs, or nothing was logged then; loki_labels lists them)."
+	return "Nothing matched in " + window + ": the selector matches no stream with a line in that window (a label name or value differs, or nothing was logged then; logs_labels lists them)."
 }
 
 // lokiBefore is what may stand before a selector for an empty answer to say no more than the selector's: nothing, or

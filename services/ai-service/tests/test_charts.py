@@ -1,4 +1,4 @@
-"""A graph under the answer: prometheus_query with chart=true becomes chart data in the result event and the
+"""A graph under the answer: metrics_query with chart=true becomes chart data in the result event and the
 saved tool call; the call is numbered on both events."""
 
 import json
@@ -79,7 +79,7 @@ class _Service:
 async def test_call_tool_numbers_the_call_and_carries_the_chart():
     service = _Service(range_result())
     events, entry, llm_text = await streaming._call_tool(
-        service, None, None, "s1", [], None, "prometheus_query", {"promql": "x", "chart": True, "title": "t"},
+        service, None, None, "s1", [], None, "metrics_query", {"promql": "x", "chart": True, "title": "t"},
         iteration=1, audit_actor=None, audit_http=None, call_id=3,
     )
     payload = json.loads(events[0].removeprefix("data: "))
@@ -95,7 +95,7 @@ async def test_call_tool_numbers_the_call_and_carries_the_chart():
 
     service = _Service(range_result())
     events, entry, _ = await streaming._call_tool(
-        service, None, None, "s1", [], None, "prometheus_query", {"promql": "x"},
+        service, None, None, "s1", [], None, "metrics_query", {"promql": "x"},
         iteration=1, audit_actor=None, audit_http=None, call_id=0,
     )
     payload = json.loads(events[0].removeprefix("data: "))
@@ -122,7 +122,7 @@ async def test_a_loki_metric_query_draws_too_and_a_log_query_does_not():
                          "series": 1, "results": [{"metric": {"k8s_pod_name": "web-1"}, "points": [{"t": 1700000000, "v": 3}, {"t": 1700000060, "v": 5}]}],
                          "step_seconds": 60})
     events, entry, llm_text = await streaming._call_tool(
-        _Service(metric), None, None, "s1", [], None, "loki_query", {"logql": "x", "chart": True, "title": "에러 수", "unit": "count"},
+        _Service(metric), None, None, "s1", [], None, "logs_query", {"logql": "x", "chart": True, "title": "에러 수", "unit": "count"},
         iteration=1, audit_actor=None, audit_http=None, call_id=1,
     )
     chart = json.loads(events[0].removeprefix("data: "))["chart"]
@@ -132,7 +132,7 @@ async def test_a_loki_metric_query_draws_too_and_a_log_query_does_not():
 
     lines = json.dumps({"logql": '{app="web"}', "kind": "log", "returned": 1, "lines": [{"line": "boom"}]})
     events, entry, _ = await streaming._call_tool(
-        _Service(lines), None, None, "s1", [], None, "loki_query", {"logql": "x", "chart": True},
+        _Service(lines), None, None, "s1", [], None, "logs_query", {"logql": "x", "chart": True},
         iteration=1, audit_actor=None, audit_http=None, call_id=2,
     )
     assert "chart" not in json.loads(events[0].removeprefix("data: ")) and "chart" not in entry
@@ -144,7 +144,7 @@ async def test_a_range_result_too_long_to_read_reaches_the_model_summed_up():
     results = [{"metric": {"k8s_pod_name": f"web-{i}"}, "points": [{"t": 1700000000 + 60 * k, "v": float(i)} for k in range(120)]} for i in range(30)]
     long = json.dumps({"logql": "sum by (k8s_pod_name) (rate({app=\"web\"}[5m]))", "kind": "metric", "range": True, "series": 30, "results": results})
     events, entry, llm_text = await streaming._call_tool(
-        _Service(long), None, None, "s1", [], None, "loki_query", {"logql": "x"},
+        _Service(long), None, None, "s1", [], None, "logs_query", {"logql": "x"},
         iteration=1, audit_actor=None, audit_http=None, call_id=0,
     )
     assert "chart" not in json.loads(events[0].removeprefix("data: ")) and "chart" not in entry
@@ -155,7 +155,7 @@ async def test_a_range_result_too_long_to_read_reaches_the_model_summed_up():
 
     # a short one is read as it is
     _, _, llm_text = await streaming._call_tool(
-        _Service(range_result()), None, None, "s1", [], None, "prometheus_query", {"promql": "x"},
+        _Service(range_result()), None, None, "s1", [], None, "metrics_query", {"promql": "x"},
         iteration=1, audit_actor=None, audit_http=None, call_id=1,
     )
     assert json.loads(llm_text)["results"][0]["metric"]["pod"] == "web-0"

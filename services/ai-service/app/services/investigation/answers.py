@@ -38,7 +38,7 @@ _GRANT = re.compile(r"forbidden: .* your grant on ")
 # Reads that show no symptom and no cause: what an alert or its rule says and which names there are. Their answers name
 # what an alert is about, not what is wrong with it (verdict.can_show, evidence.check).
 NO_SYMPTOM = frozenset({
-    "alerts_list", "alerts_inbox", "prometheus_rules", "prometheus_metrics", "prometheus_labels", "loki_labels",
+    "alerts_list", "alerts_inbox", "metrics_rules", "metrics_names", "metrics_labels", "logs_labels",
     "traces_tags", "k8s_find_resource", "k8s_explain", "k8s_get_available_api_resources", "can_i", "clusters_list",
 })
 
@@ -46,8 +46,8 @@ NO_SYMPTOM = frozenset({
 # thing asked (what a network policy allows, a release), where an empty list says something.
 _LISTS = frozenset({
     "alerts_inbox", "alerts_list", "anomaly_rank", "get_pod_metrics", "gitops_status", "issues", "k8s_count", "k8s_get_events",
-    "k8s_get_resources", "k8s_jq_query", "k8s_tabular_query", "logfiles", "logsearch", "loki_patterns", "loki_query",
-    "network_drops", "network_flows", "network_top_flows", "policy_reports", "prometheus_query", "resource_graph",
+    "k8s_get_resources", "k8s_jq_query", "k8s_tabular_query", "logfiles", "logsearch", "logs_patterns", "logs_query",
+    "network_drops", "network_flows", "network_top_flows", "policy_reports", "metrics_query", "resource_graph",
     "storage_summary", "timeline", "traces_compare", "traces_get", "traces_metrics", "traces_search",
 })
 # Keys of such an answer whose lists are about the call: what was searched, not read or may be meant, where to look.

@@ -72,7 +72,7 @@ func TestALogStoresKeyBlockIsMasked(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{"resultType": "streams", "effectiveQuery": "{}", "lines": lines, "total": len(lines)})
 	fakeK8sService(t, func(*http.Request) (int, string) { return http.StatusOK, string(body) })
 	for name, call := range map[string]func() (string, error){
-		"loki_query": func() (string, error) {
+		"logs_query": func() (string, error) {
 			return handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{a="b"}`, "namespace": "shop"}, bearer())
 		},
 		"log search": func() (string, error) {

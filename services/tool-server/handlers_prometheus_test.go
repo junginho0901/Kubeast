@@ -195,7 +195,7 @@ func TestPrometheusDiscoveryArgsAndScope(t *testing.T) {
 			t.Fatalf("%v: %v", good, err)
 		}
 	}
-	for _, tool := range []string{"prometheus_metrics", "prometheus_labels", "prometheus_rules", "prometheus_targets"} {
+	for _, tool := range []string{"metrics_names", "metrics_labels", "metrics_rules", "metrics_targets"} {
 		if _, ok := clusterWideTools[tool]; !ok {
 			t.Fatalf("%s spans the cluster: a namespace-scoped grant must not reach it", tool)
 		}

@@ -53,10 +53,15 @@
   "k8s_tabular_query",
   "limit_range_violations",
   "logfiles",
+  "logs_labels",
+  "logs_patterns",
+  "logs_query",
   "logsearch",
-  "loki_labels",
-  "loki_patterns",
-  "loki_query",
+  "metrics_labels",
+  "metrics_names",
+  "metrics_query",
+  "metrics_rules",
+  "metrics_targets",
   "network_drops",
   "network_flows",
   "network_policy_check",
@@ -67,11 +72,6 @@
   "optimization",
   "pod_rbac",
   "policy_reports",
-  "prometheus_labels",
-  "prometheus_metrics",
-  "prometheus_query",
-  "prometheus_rules",
-  "prometheus_targets",
   "resource_graph",
   "session_recordings",
   "storage_summary",
@@ -314,15 +314,15 @@
   "ai.tool.k8s_find_resource",
   "ai.tool.k8s_explain",
   "ai.tool.issues",
-  "ai.tool.prometheus_query",
-  "ai.tool.prometheus_metrics",
-  "ai.tool.prometheus_labels",
-  "ai.tool.prometheus_rules",
-  "ai.tool.prometheus_targets",
+  "ai.tool.metrics_query",
+  "ai.tool.metrics_names",
+  "ai.tool.metrics_labels",
+  "ai.tool.metrics_rules",
+  "ai.tool.metrics_targets",
   "ai.tool.logsearch",
-  "ai.tool.loki_query",
-  "ai.tool.loki_labels",
-  "ai.tool.loki_patterns",
+  "ai.tool.logs_query",
+  "ai.tool.logs_labels",
+  "ai.tool.logs_patterns",
   "ai.tool.traces_search",
   "ai.tool.traces_get",
   "ai.tool.traces_tags",
@@ -437,7 +437,7 @@
    "read": true
   },
   {
-   "tool": "prometheus_query",
+   "tool": "metrics_query",
    "args": {},
    "want": [
     "resource.objects.read"
@@ -446,7 +446,7 @@
    "read": true
   },
   {
-   "tool": "prometheus_metrics",
+   "tool": "metrics_names",
    "args": {},
    "want": [
     "resource.objects.read"
@@ -455,7 +455,7 @@
    "read": true
   },
   {
-   "tool": "prometheus_labels",
+   "tool": "metrics_labels",
    "args": {},
    "want": [
     "resource.objects.read"
@@ -464,7 +464,7 @@
    "read": true
   },
   {
-   "tool": "prometheus_rules",
+   "tool": "metrics_rules",
    "args": {},
    "want": [
     "resource.objects.read"
@@ -473,7 +473,7 @@
    "read": true
   },
   {
-   "tool": "prometheus_targets",
+   "tool": "metrics_targets",
    "args": {},
    "want": [
     "resource.objects.read"
@@ -757,7 +757,7 @@
    "read": true
   },
   {
-   "tool": "loki_query",
+   "tool": "logs_query",
    "args": {},
    "want": [
     "resource.pod.read"
@@ -766,7 +766,7 @@
    "read": true
   },
   {
-   "tool": "loki_labels",
+   "tool": "logs_labels",
    "args": {},
    "want": [
     "resource.pod.read"
@@ -775,7 +775,7 @@
    "read": true
   },
   {
-   "tool": "loki_patterns",
+   "tool": "logs_patterns",
    "args": {},
    "want": [
     "resource.pod.read"

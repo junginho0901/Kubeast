@@ -7,21 +7,21 @@ import { accessLine, accessSection, requestsBlock, type ToolAccess } from './too
 
 describe('pairing a tool result with its call', () => {
   const calls = [
-    { function: 'prometheus_query', call_id: 0, result: '' },
+    { function: 'metrics_query', call_id: 0, result: '' },
     { function: 'issues', call_id: 1, result: '' },
-    { function: 'prometheus_query', call_id: 2, result: '' },
+    { function: 'metrics_query', call_id: 2, result: '' },
   ]
 
   it('uses the call number when the server sends one', () => {
-    expect(resultTarget(calls, 'prometheus_query', 2)).toBe(2)
-    expect(resultTarget(calls, 'prometheus_query', 0)).toBe(0)
+    expect(resultTarget(calls, 'metrics_query', 2)).toBe(2)
+    expect(resultTarget(calls, 'metrics_query', 0)).toBe(0)
   })
 
   it('falls back to the oldest call of that tool still waiting', () => {
     const old = calls.map(({ call_id: _id, ...rest }) => rest)
-    expect(resultTarget(old, 'prometheus_query', undefined)).toBe(0)
+    expect(resultTarget(old, 'metrics_query', undefined)).toBe(0)
     old[0].result = 'done'
-    expect(resultTarget(old, 'prometheus_query', undefined)).toBe(2)
+    expect(resultTarget(old, 'metrics_query', undefined)).toBe(2)
     expect(resultTarget(old, 'logsearch', undefined)).toBe(-1)
   })
 

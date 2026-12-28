@@ -64,7 +64,7 @@ func TestLokiQuery_LinesCutAndEmpty(t *testing.T) {
 	}
 	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"resultType":"streams","lines":[]}` })
 	out, _ = handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{app="nope"}`}, bearer())
-	if m := decode(t, out); !strings.Contains(m["hint"].(string), "loki_labels") {
+	if m := decode(t, out); !strings.Contains(m["hint"].(string), "logs_labels") {
 		t.Fatalf("empty: %s", out)
 	}
 	if _, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": " "}, bearer()); err == nil {

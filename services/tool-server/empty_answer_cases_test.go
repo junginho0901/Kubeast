@@ -120,10 +120,10 @@ func emptyAnswerCaseSet(t *testing.T) []emptyAnswerCase {
 		{name: "the applications", tool: "gitops_status", args: args{}, kubectl: kubectlSays(app), holds: "something"},
 		{name: "no application of the project", tool: "gitops_status", args: args{"project": "other", "only_problems": true}, kubectl: kubectlSays(app), holds: "nothing"},
 		{name: "no application", tool: "gitops_status", args: args{"only_problems": true}, kubectl: kubectlSays(noApps), holds: "nothing"},
-		{name: "a range of no series the store warned about", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[],"warnings":["No StoreAPIs matched"]}`, holds: "nothing"},
-		{name: "a range of no series with a remark", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[],"infos":["PromQL info: metric might not be a counter"]}`, holds: "nothing"},
-		{name: "a range of no series with both", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[],"warnings":["No StoreAPIs matched"],"infos":["PromQL info: metric might not be a counter"]}`, holds: "nothing"},
-		{name: "a range of no series", tool: "prometheus_query", args: ranged, status: 200, body: `{"available":true,"results":[]}`, holds: "nothing"},
+		{name: "a range of no series the store warned about", tool: "metrics_query", args: ranged, status: 200, body: `{"available":true,"results":[],"warnings":["No StoreAPIs matched"]}`, holds: "nothing"},
+		{name: "a range of no series with a remark", tool: "metrics_query", args: ranged, status: 200, body: `{"available":true,"results":[],"infos":["PromQL info: metric might not be a counter"]}`, holds: "nothing"},
+		{name: "a range of no series with both", tool: "metrics_query", args: ranged, status: 200, body: `{"available":true,"results":[],"warnings":["No StoreAPIs matched"],"infos":["PromQL info: metric might not be a counter"]}`, holds: "nothing"},
+		{name: "a range of no series", tool: "metrics_query", args: ranged, status: 200, body: `{"available":true,"results":[]}`, holds: "nothing"},
 	} {
 		for _, details := range []bool{false, true} {
 			withDetails(t, details)

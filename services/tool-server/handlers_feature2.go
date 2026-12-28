@@ -32,7 +32,7 @@ const (
 	netpolChecksCap     = 40
 	netflowsGroupsCap   = 50
 	netflowsFlowsCap    = 20
-	netflowsAlternative = "No Hubble Relay is configured for this cluster (features.networkFlows). Use network_policy_check to see what NetworkPolicy allows, and prometheus_query for drop counters (hubble_drop_total) if Hubble metrics are scraped."
+	netflowsAlternative = "No Hubble Relay is configured for this cluster (features.networkFlows). Use network_policy_check to see what NetworkPolicy allows, and metrics_query for drop counters (hubble_drop_total) if Hubble metrics are scraped."
 	nfmRowsCap          = 50
 	nfmAlternative      = "No Network Flow Monitor monitor is configured for this cluster (features.networkFlowMonitor). Use network_flows where the cluster has a Hubble Relay or Calico's Whisker, and network_drops for drop counts."
 	costDefaultWin      = "24h"

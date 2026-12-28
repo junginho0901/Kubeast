@@ -13,6 +13,7 @@ from app.services.ai import prompts
 from app.services.ai.tools import get_tools_definition
 from tests.test_prompt_install_values import found
 from tests.test_v079_switches_off import V078, V079_SWITCHES, _what_the_model_reads
+from tests.renamed_tools import earlier
 
 SWITCH = "AI_CAUSE_QUESTIONS"
 OTHERS = ("AI_TIMELINE_CHANGES", "ANOMALY_RANK_ENABLED", "CALL_GRAPH_ENABLED")
@@ -23,7 +24,7 @@ COMBINATIONS = [on for n in range(len(OTHERS) + 1) for on in itertools.combinati
 # sentence on no_baseline (prompts.ANOMALY_NO_BASELINE, 104 characters and 230 bytes more).
 CHANGES, ANOMALY, CALLS = OTHERS
 # 12-20: gitops_status's two prompt lines name its tool choice, 48 characters and 52 bytes more in every row below; the rows are the prompt as it now is.
-# 12-27: the log line takes the level filter loki_labels gives, 160 characters and 373 bytes more in every row below.
+# 12-27: the log line takes the level filter logs_labels gives, 160 characters and 373 bytes more in every row below.
 BEFORE = {
     (): (26080, 36336, "b96fc1c6684b5957cc4bc170842c0e128cc5a581d2a0869746396c8729dad3c8"),
     (CHANGES,): (26823, 37529, "5ff2068fca459d3419f0c1705d6bbaca58d2f8e75dc4dc95143aa4140ec961f6"),
@@ -68,6 +69,7 @@ def test_the_switch_is_off_otherwise(monkeypatch, value):
 @pytest.mark.parametrize("value", [None, "", "false"])
 def test_off_the_prompt_is_to_the_byte_and_the_size_it_was(monkeypatch, on, value):
     off = _prompt(monkeypatch, *on, cause=value)
+    off = earlier(off)
     assert (len(off), len(off.encode()), hashlib.sha256(off.encode()).hexdigest()) == BEFORE[on]
     assert "원인을 묻는 질문" not in off and "no fault found" not in off
 

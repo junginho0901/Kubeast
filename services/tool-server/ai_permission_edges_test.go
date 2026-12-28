@@ -200,7 +200,7 @@ func TestNamespaceGate_AnAllClusterHolderReadsKubeastsRecordsFromAnyCluster(t *t
 	}
 	// These read the cluster itself; a global permission does not take a limited grant past them here either.
 	everything := auth.TokenPayload{Perms: auth.PermissionMatrix{"*": {"*"}, "c": {"ai.tool.*"}}, Namespaces: limited}
-	for _, tool := range []string{"hygiene", "hygiene_history", "nodes_log", "nodes_stats_summary", "prometheus_query", "alerts_list", "get_node_metrics"} {
+	for _, tool := range []string{"hygiene", "hygiene_history", "nodes_log", "nodes_stats_summary", "metrics_query", "alerts_list", "get_node_metrics"} {
 		if err := namespaceGate(everything, "c", tool, args{}); !errors.Is(err, errNamespaceScope) {
 			t.Errorf("%s: %v", tool, err)
 		}

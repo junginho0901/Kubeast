@@ -19,6 +19,7 @@
 | have a custom role copied from Write | add `resource.alertrule.write` to it ([Roles](#roles-copied-from-write)) |
 | have scripts that change a store or model address, replace a kubeconfig, save Helm values or shared dashboards, or read the status code | [addresses](#a-new-store-or-model-address-asks-for-the-credentials-again), [kubeconfig](#replacing-a-kubeconfig-can-ask-first), [Helm values](#saving-helm-values-can-ask-first), [502](#a-clusters-refusal-of-the-credential-is-a-502), [shared dashboards and other answers](#other-answers-and-behaviour-that-change) |
 | use MCP clients | [AI and MCP](#ai-and-mcp) |
+| have custom roles with AI tool permissions, MCP clients that name tools, or your own rule cards | [AI tool names](#ai-tool-names) |
 | give people access limited to namespaces | [AI and MCP](#ai-and-mcp) |
 | count audit rows in a collector | a Helm write is now two rows ([Audit rows](#helm-writes-leave-two-audit-rows)) |
 | send audit rows out by webhook or email to an address that is link-local or a cloud metadata address, or through a proxy on one | give it another address ([Other answers](#other-answers-and-behaviour-that-change)) |
@@ -121,6 +122,27 @@ The built-in Write role has the new permission `resource.alertrule.write`. A cus
 - With tool-server's `TOOL_SERVER_KUBECTL_PROXY=false`, the kubectl tools refuse a caller whose access is limited to namespaces.
 - MCP with an API key: when auth-service cannot check the key, the answer is `503` with `Retry-After`, not `401`.
 
+## AI tool names
+
+The metrics and log tools are named for what they read. Their permissions are `ai.tool.<name>`.
+
+| Old name | New name |
+|---|---|
+| `prometheus_query` | `metrics_query` |
+| `prometheus_metrics` | `metrics_names` |
+| `prometheus_labels` | `metrics_labels` |
+| `prometheus_rules` | `metrics_rules` |
+| `prometheus_targets` | `metrics_targets` |
+| `loki_query` | `logs_query` |
+| `loki_labels` | `logs_labels` |
+| `loki_patterns` | `logs_patterns` |
+
+- The built-in roles get the new permissions when the server starts. The old ones are taken out of every custom role when the server starts: pick the new ones in Admin → Roles. A role that held nothing but old ones is left with no permission, and a grant of it opens no cluster until you pick some. The auth-service logs the roles and the names it took from each.
+- If a save of a custom role is refused with `Unknown permissions` and an old name, reload the page. If it is still refused, a Pod of the version before wrote the name back during the upgrade: restart the auth-service (`kubectl -n kubeast rollout restart deploy/auth-service`).
+- MCP clients and your own rule cards (`ai.ruleCards.cards`) use the new names; an old name is not a tool.
+- The `tool` of the metric `kubeast_ai_tool_calls_total` and of the audit rows `ai.tool.call` and `ai.mcp.call` is the new name from the upgrade on. Rows written before keep the old one, so change a query or an alert of yours that names a tool.
+- Saved conversations are read as before.
+
 ## Helm writes leave two audit rows
 
 A rollback, values change, uninstall or test now writes a row before it runs (`after.phase: started`, result `unknown`) and a row with the outcome after it. A collector or report that counts one row for each write counts two.
@@ -150,7 +172,7 @@ helm rollback kubeast <revision> -n kubeast
 
 With `alerting.mode: c`, turn the engine off before you roll back, in the order of [Turning the engine on and off](configuration.md#alerting-mode-alertingmode): disable the rules and wait until their resolutions have gone out. Rolled back with the engine on, its firing alerts stay `firing` in the alert inbox, with nothing left to resolve them.
 
-0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
+0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`, and the eight new `ai.tool.` names under [AI tool names](#ai-tool-names). A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a wildcard such as `admin.*`, `ai.tool.*` or `*` can stay). The old tool permissions the upgrade took out are not put back: after the roll back, pick them again in the custom roles that are to have those tools. If the upgrade had not finished, restart the auth-service after the roll back (`kubectl -n kubeast rollout restart deploy/auth-service`): the built-in roles get their permissions when it starts.
 
 The upgrade moves the database from schema 61 to 68; migrations 00062 to 00066 and 00068 only add (00068 is a metrics store's scrape interval, which 0.9.x leaves alone and does not use; for a store scraped less often than every 15 seconds, set **Scrape interval** after the upgrade, in Admin → Clusters, or `features.prometheus.scrapeInterval`), and 00067 lets a profiles store be of kind `parca`. 0.9.x does not read a Parca store: while one is a cluster's default profiles store, a read there on 0.9.x that names no other store answers that profiles are not set up.
 

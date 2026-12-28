@@ -13,7 +13,7 @@
   [
    "k8s_get_pod_logs",
    "logsearch",
-   "loki_query"
+   "logs_query"
   ]
  ],
  "wait": "test \"$(kubectl -n $NS get pod -l app=config-loader -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}')\" -ge 2"
