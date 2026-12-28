@@ -25,6 +25,7 @@ beforeEach(() => {
   vi.resetModules()
   // a tab that has not reloaded yet (utils/quietImport)
   vi.stubGlobal('window', { sessionStorage: { getItem: () => null, setItem: () => {} } })
+  vi.stubGlobal('document', { querySelector: () => null })
 })
 
 const fresh = async () => ({ index: await import('./index'), places: await import('./places'), quiet: await import('../../../utils/quietImport') })
@@ -59,11 +60,11 @@ describe('a table that cannot be read', () => {
     const reload = vi.fn()
     const load = places.loadPlaces(['countries'])
     // Vite sends vite:preloadError while the import is still pending
-    quiet.onPreloadError(reload)
+    quiet.onPreloadError(undefined, reload)
     expect(reload).not.toHaveBeenCalled()
     await load
     // any other chunk that fails still reloads
-    quiet.onPreloadError(reload)
+    quiet.onPreloadError(undefined, reload)
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
@@ -73,11 +74,11 @@ describe('a table that cannot be read', () => {
     const reload = vi.fn()
     // settles with the first failure
     await places.loadPlaces(['airports'])
-    quiet.onPreloadError(reload)
+    quiet.onPreloadError(undefined, reload)
     expect(reload).not.toHaveBeenCalled()
     second.release()
     await settled()
-    quiet.onPreloadError(reload)
+    quiet.onPreloadError(undefined, reload)
     expect(reload).toHaveBeenCalledTimes(1)
   })
 

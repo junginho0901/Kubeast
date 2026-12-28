@@ -14,7 +14,7 @@ describe('vite:preloadError', () => {
     const heard = new Map<string, (e: unknown) => void>()
     const reload = vi.fn()
     vi.stubGlobal('window', { addEventListener: (name: string, f: (e: unknown) => void) => { heard.set(name, f) }, location: { reload }, sessionStorage: { getItem: () => null, setItem: () => {} } })
-    vi.stubGlobal('document', { getElementById: () => null })
+    vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null })
     await import('./main')
     const { quietImport } = await import('./utils/quietImport')
     let done = () => {}

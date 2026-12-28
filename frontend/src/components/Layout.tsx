@@ -26,6 +26,7 @@ import { ClusterBand } from './ClusterMark'
 import { markOf, markSummary } from './clusterMarkStyle'
 import { goToShortcutNames, useGoToShortcut } from './goto/useGoToShortcut'
 import GoToPlace from './goto/GoToPlace'
+import { quietImport } from '@/utils/quietImport'
 import { clearRecent, rememberRecent } from './goto/recent'
 import { fromParam } from './detailParam'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -63,7 +64,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Divider } from '@/components/ui/Divider'
 
 // the Go to window's code is fetched the first time it is opened
-const GoToWindow = lazy(() => import('./goto/GoToWindow'))
+const GoToWindow = lazy(() => quietImport(() => import('./goto/GoToWindow')))
 
 type NavItem = {
   name: string

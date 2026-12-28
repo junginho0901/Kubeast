@@ -11,8 +11,9 @@ const seen = vi.hoisted(() => ({ at: '/setup', reload: vi.fn() }))
 // what Vite does for a file it cannot fetch: the page's preload error first, then the rejected import
 const unread = vi.hoisted(() => async (): Promise<never> => {
   const { onPreloadError } = await import('./utils/quietImport')
-  onPreloadError(seen.reload)
-  throw new Error('Failed to fetch dynamically imported module')
+  const error = new Error('Failed to fetch dynamically imported module')
+  onPreloadError(error, seen.reload)
+  throw error
 })
 
 vi.mock('react-i18next', async (original) => ({ ...(await original<typeof import('react-i18next')>()), useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
@@ -47,7 +48,7 @@ describe('a screen outside the console whose file cannot be read', () => {
     m = await mount(createElement(App) as never)
     for (let i = 0; i < 5; i++) await m.settle()
     expect(seen.reload).toHaveBeenCalledTimes(1)
-    onPreloadError(seen.reload)
+    onPreloadError(new Error('Failed to fetch dynamically imported module'), seen.reload)
     expect(seen.reload).toHaveBeenCalledTimes(1)
     expect(m.find('screen-boundary')).not.toBeNull()
   })
