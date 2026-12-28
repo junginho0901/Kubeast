@@ -93,3 +93,25 @@ describe('the explanation and what the server read for it', () => {
     expect(html(state({ explanation: 'Pod x rises.' }))).not.toContain('ai-read-report')
   })
 })
+
+describe('the two ways of writing a query', () => {
+  const draw = (queries: { refId: string; expr?: string }[], over: Partial<AssistState> = {}) => renderToStaticMarkup(createElement(AssistPanel, { a: state(over), queries }))
+
+  it('offers a new query and a refinement of one that is there, and one button where there is none', () => {
+    const two = draw([{ refId: 'A', expr: 'up' }])
+    expect(two).toContain('dashboards.explore.ai.writeNew')
+    expect(two).toContain('data-testid="ai-refine"')
+    for (const one of [[{ refId: 'A', expr: '' }], [{ refId: 'A', expr: 'up' }, { refId: 'B', expr: 'up' }]]) {
+      const out = draw(one)
+      expect(out).toContain('dashboards.ai.writeQuery')
+      expect(out).not.toContain('data-testid="ai-refine"')
+    }
+  })
+
+  it('draws the card of the query the AI wrote, under the words that asked for it', () => {
+    const out = draw([{ refId: 'A', expr: 'sum(up)' }], { card: { ref: 'A', store: 'prometheus', query: 'sum(up)', before: 'up', said: 'all up', meta: {}, n: 1 } })
+    expect(out).toContain('dashboards.explore.ai.youAsked {&quot;words&quot;:&quot;all up&quot;')
+    expect(out).toContain('data-testid="ai-card"')
+    expect(out).toContain('data-testid="ai-query-diff"')
+  })
+})

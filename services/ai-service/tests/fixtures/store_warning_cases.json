@@ -1,0 +1,75 @@
+[
+ {
+  "name": "none",
+  "warnings": [],
+  "store_warnings": [],
+  "partial": false,
+  "store_notice": ""
+ },
+ {
+  "name": "blank",
+  "warnings": [
+   "  "
+  ],
+  "store_warnings": [],
+  "partial": false,
+  "store_notice": ""
+ },
+ {
+  "name": "part",
+  "warnings": [
+   "No StoreAPIs matched"
+  ],
+  "store_warnings": [
+   "No StoreAPIs matched"
+  ],
+  "partial": true,
+  "store_notice": ""
+ },
+ {
+  "name": "about the query",
+  "warnings": [
+   "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"\" for metric name \"up\""
+  ],
+  "store_warnings": [
+   "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"\" for metric name \"up\""
+  ],
+  "partial": false,
+  "store_notice": ""
+ },
+ {
+  "name": "two about the query and one part",
+  "warnings": [
+   "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"\" for metric name \"up\"",
+   "PromQL warning: quantile value should be between 0 and 1, got 95",
+   "No StoreAPIs matched"
+  ],
+  "store_warnings": [
+   "No StoreAPIs matched",
+   "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"\" for metric name \"up\""
+  ],
+  "partial": true,
+  "store_notice": ""
+ },
+ {
+  "name": "the store itself",
+  "warnings": [
+   "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
+  ],
+  "store_warnings": [],
+  "partial": false,
+  "store_notice": "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
+ },
+ {
+  "name": "the store itself and about the query",
+  "warnings": [
+   "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied",
+   "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"\" for metric name \"up\""
+  ],
+  "store_warnings": [
+   "PromQL warning: bucket label \"le\" is missing or has a malformed value of \"\" for metric name \"up\""
+  ],
+  "partial": false,
+  "store_notice": "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
+ }
+]

@@ -112,7 +112,7 @@ func TestJaegerTraceHandlers(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"traces":[]`) {
 		t.Fatalf("search %d %s", w.Code, w.Body)
 	}
-	if row, after := f.lastRow(t); row.Action != "k8s.traces.query" || after["effective"] != `jaeger api_v3: service_name="cart"; read the store URL` {
+	if row, after := f.lastRow(t); row.Action != "k8s.traces.query" || after["effective"] != `jaeger api_v3: service_name="cart"; spans not shown to be in the searched scope are not listed and not counted; read the store URL` {
 		t.Fatalf("audit %+v %v", row, after)
 	}
 

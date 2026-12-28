@@ -21,6 +21,8 @@ _WEEK_START = {"sunday": 0, "monday": 1, "saturday": 6}
 _STEP = re.compile(r"([+-])([0-9]*)(fy|fQ|[smhdwMyQ])|/(fy|fQ|[smhdwMyQ])")
 _SPAN = re.compile(r"\s*([0-9]+(?:\.[0-9]+)?)\s*(ms|s|m|h|d|w|M|y)\s*")
 _DELAY = re.compile(r"([0-9]+)(s|m|h|d)")
+UNREAD_FROM = "the panel's own relative time {span} does not read and is not applied, as on the screen"
+UNREAD_SHIFT = "the panel's own time shift {span} does not read and is not applied, as on the screen"
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _MS = timedelta(milliseconds=1)
 
@@ -183,6 +185,35 @@ def resolve(spec: Any, now: float) -> Optional[Range]:
     return Range(start, end, _Zone(zone).name)
 
 
+def _from_at(relative: str, end: int, zone: str) -> Optional[int]:
+    """Where a panel's relative time that is no plain span (now-6h, now/d) starts, or None when it does not read."""
+    return parse_time(relative if relative.startswith("now") else f"now-{relative}", end, False, "" if zone == "UTC" else zone)
+
+
+def unread_from(panel: Any, rng: Range) -> str:
+    """A panel's relative time as written when it does not read, so that panel_range leaves the dashboard's range as it
+    is and the screen says so (timeCompare.ts unreadFrom); "" otherwise."""
+    ext = panel.get("ext") if isinstance(panel, dict) and isinstance(panel.get("ext"), dict) else {}
+    relative = _text(ext.get("timeFrom"))
+    if not relative or parse_span(relative) is not None or _from_at(relative, rng.to_ms, rng.zone) is not None:
+        return ""
+    return relative
+
+
+def unread_shift(panel: Any) -> str:
+    """A panel's time shift as written when it does not read, so that panel_range does not apply it and the screen says
+    so (timeCompare.ts unreadShift); "" otherwise."""
+    ext = panel.get("ext") if isinstance(panel, dict) and isinstance(panel.get("ext"), dict) else {}
+    shift = _text(ext.get("timeShift"))
+    return shift if shift and parse_span(shift) is None else ""
+
+
+def unread_notes(panel: Any, rng: Range) -> list:
+    """What to say of a panel's own times that do not read, each cut at 60 characters."""
+    found = ((UNREAD_FROM, unread_from(panel, rng)), (UNREAD_SHIFT, unread_shift(panel)))
+    return [say.format(span=text if len(text) <= 60 else text[:60] + "…") for say, text in found if text]
+
+
 def panel_range(panel: Any, dash: Range) -> Range:
     """The range a panel reads: the dashboard's, with the panel's relative time and time shift written in."""
     ext = panel.get("ext") if isinstance(panel, dict) and isinstance(panel.get("ext"), dict) else {}
@@ -194,7 +225,7 @@ def panel_range(panel: Any, dash: Range) -> Range:
         if span is not None:
             start = end - span
         else:
-            at = parse_time(relative if relative.startswith("now") else f"now-{relative}", end, False, "" if dash.zone == "UTC" else dash.zone)
+            at = _from_at(relative, end, dash.zone)
             if at is not None:
                 start = at
     start, end = start - shift, end - shift

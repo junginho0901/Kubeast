@@ -14,7 +14,7 @@ import QueryEditor from '../../explore/QueryEditor'
 import type { CompletionSource } from '../../explore/source'
 import SearchPicker from '../SearchPicker'
 import type { PickerItem } from '../pickerList'
-import { useDebounced } from '../useDebounced'
+import { EXPR_SETTLE_MS, useDebounced } from '../useDebounced'
 import { explain, metricKind, stepQueries, suggestOperations, swapChoices, swapOperation, warnings, type MetricKind } from './hints'
 import { START_PATTERNS } from './patterns'
 import {
@@ -223,16 +223,16 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.metric])
   const info = [...list.answer.items, ...own.answer.items].find((m) => m.name === state.metric) ?? null
-  const kind: MetricKind = metricKind(state.metric, info?.type)
+  const kind: MetricKind = metricKind(state.metric, info?.types_differ ? undefined : info?.type)
   useEffect(() => {
     onMetric?.(state.metric ? info ?? { name: state.metric } : null)
     // told again when the metric or what the store keeps of it changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.metric, info?.type, info?.unit])
+  }, [state.metric, info?.type, info?.types_differ, info?.unit])
 
   const counted = !!seriesCounts && seriesCounts.size > 0
   const metricItems: PickerItem[] = orderBySeries(list.answer.items, counted && bySeries ? seriesCounts : undefined)
-    .map((m) => ({ value: m.name, label: m.name, hint: counted && bySeries && seriesCounts?.has(m.name) ? t('dashboards.builder.seriesCount', { count: seriesCounts.get(m.name) }) : m.type, detail: m.help }))
+    .map((m) => ({ value: m.name, label: m.name, hint: counted && bySeries && seriesCounts?.has(m.name) ? t('dashboards.builder.seriesCount', { count: seriesCounts.get(m.name) }) : m.types_differ ? t('dashboards.builder.typesDiffer') : m.type, detail: m.help }))
   const hints = suggestOperations(kind, state)
   const rangeAtFront = !!state.operations[0] && isRangeOperation(state.operations[0])
   const addable = OPERATIONS.filter((s) => !(s.kind === 'range' && rangeAtFront) && !(s.kind === 'query' && (depth > 0 || !state.metric)) && !hints.some((h) => h.id === s.id))
@@ -282,7 +282,7 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
           <Toggle on={bySeries} onChange={setBySeries} hint={t('dashboards.builder.bySeriesHint')} testId={`${testId}-by-series`}>{t('dashboards.builder.bySeries')}</Toggle>
         )}
         {state.metric && (info?.help || info?.type) && (
-          <p className="text-xs text-fg-neutral-muted" data-testid={`${testId}-metric-info`}>{[info?.type ? t(`dashboards.builder.kind.${kind}`) : '', info?.help].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-fg-neutral-muted" data-testid={`${testId}-metric-info`}>{[info?.types_differ ? t('dashboards.builder.typesDiffer') : info?.type ? t(`dashboards.builder.kind.${kind}`) : '', info?.help].filter(Boolean).join(' · ')}</p>
         )}
       </Section>
 
@@ -327,6 +327,22 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
   const { t } = useTranslation()
   // each answer is of the query text it was asked for, asked only by the step's button; a query that changes asks nothing
   const [answers, setAnswers] = useState<Record<string, PreviewAnswer | 'loading'>>({})
+  // the store's type of the metric, for the note to the AI: read here, as the code box has no form beside it
+  // a name typed in the code box is read once the typing stops, not on each letter
+  const named = useDebounced(state.metric, EXPR_SETTLE_MS)
+  const at = source?.at ?? ''
+  const own = useRead(`metric:${at}:${named}`, () => (source && named ? source.metrics(named) : Promise.resolve(NO_METRICS)), NO_METRICS)
+  useEffect(() => {
+    if (named) own.request()
+    // the read is of the metric named, asked again when another is picked, or another cluster or store
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [named, at])
+  // an answer of an earlier key says nothing of this one
+  const info = own.loading ? undefined : own.answer.items.find((m) => m.name === state.metric)
+  const kind = metricKind(state.metric, info?.types_differ ? undefined : info?.type)
+  // the note says only what the store says of the metric, never a type taken from how its name ends
+  const stored = !info?.types_differ && !['', 'unknown', 'untyped'].includes((info?.type ?? '').toLowerCase())
+  const noteKind = info?.types_differ ? 'differs between targets' : stored ? kind : undefined
   const steps = explain(state)
   if (!steps.length) return <p className="text-xs text-fg-neutral-muted">{t('dashboards.builder.explainEmpty')}</p>
   const sends = stepQueries(state, resolve)
@@ -362,7 +378,7 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
     </ol>
     <div className="mt-1">
       <AskNote
-        request={() => ({ task: 'explain_more', note: explainMoreNote({ query: isComplete(state) ? render(state) : '', steps, metricKind: metricKind(state.metric), warnings: warnings(state, metricKind(state.metric)).map((w) => w.code) }) })}
+        request={() => ({ task: 'explain_more', note: explainMoreNote({ query: isComplete(state) ? render(state) : '', steps, metricKind: noteKind, warnings: warnings(state, stored ? kind : 'unknown').map((w) => w.code) }) })}
         label={t('dashboards.ai.cells.explainMore')} testId="prom-builder-explain-ai"
       />
     </div>

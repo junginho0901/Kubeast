@@ -16,21 +16,21 @@ SETS = {"mode": ("AI_CAUSE_MODE",), "a14": A14}
 
 # "saved" written again when a saved answer got the cluster it read (ai/history_notes.py); only that hash changed.
 SUBSCRIPTION = {
-    ("mode", "draft"): {"claude_code": "811e64274f71a6193801c2e34401c6010c96cf4adc88f1d4eba04fef0adf6869",
-                        "events": "525dfebc8efa3236ab86200f6a88ea5999669ec6e400b8c434d4dcb4dba24c72",
-                        "rows": "6ac5c055577977a95c2f474aae5afe4c349e21f37c7b71ac9df525aa1ee68626",
+    ("mode", "draft"): {"claude_code": "cc5a2df6eb552a85b10a2ed51fc33c346e73afd65fd2b251b75596eb14aa8092",
+                        "events": "ec407d2fce227b94f1426b21607b1458058f855f96e9cb193a2115ad32126acc",
+                        "rows": "b95d66725a62c44288c8599bab266a3f1553c74c64ab5ad65776c1189a90661d",
                         "saved": "06d233d3796a25adcecad27ab1e1381e77097d6ee088b1797ffc7f687a6f3125"},
-    ("mode", "closed"): {"claude_code": "f2b75a47e5e62290319160589dab99920695a8ea75e9e585a8a68820ced87868",
-                         "events": "9b110aee1314a991c5a2f8d668f4ea620c923309e9a27c535a085991760fc8b3",
-                         "rows": "20875cf1b3cb36b5193d95bcfc5e2b93b2be592a480ccf69d394ad9db38ff0aa",
+    ("mode", "closed"): {"claude_code": "fa616df109aef7dd0fcace1b5dde84870f7864a3ae663f10323471ebc817fc91",
+                         "events": "62a7331ca05e0295adcd4217ae43627b66251de0dab39a116ea476067b778fe9",
+                         "rows": "b76e1b8024e1536d87396a9b61cf6d8f050e2e0b61715c97385ae9af70ff6108",
                          "saved": "065881e60840d118ea55920db227f4f6da91662294e8a16e20f73cfe4f0986ad"},
-    ("a14", "draft"): {"claude_code": "f4037472b6b887eee610a65fd1acb5c5fdd2be031ce9c4d082e7b279cb9c9557",
-                       "events": "507224efe60a8f87c4dc97570436c2e577d52a74b78a7f340c17faad0431939b",
-                       "rows": "e10df0506d4fc39854dc1d99c7833f2b9e4c1769d9c6a72b46b25d095df0f0f7",
+    ("a14", "draft"): {"claude_code": "5bab157bb8d351805f912bb8343958d7eb2c55ba1823e724ca4c96738c227de3",
+                       "events": "c0e4d8b091038e94df6f6fa637dd300df10dbc3c23f66d9605369acf0640ecef",
+                       "rows": "0ad25ff4658050d580873c4eb02015c6853105513237f0fc14de8bd7f588b9c0",
                        "saved": "c2572a49520a53410eb539e2da7354cf7df00972c6de06261911473181214d53"},
-    ("a14", "closed"): {"claude_code": "4c49b42cd81e4d1236dc0d2c002d660b1db60bb768eabd50cdfde38c5f8339e1",
-                        "events": "3c781a9ec66cc25959a4d73c1ccba74760fc89e9aee445f89227b82d8a61fa46",
-                        "rows": "f5697fa36eb25719e9f1ba784495c260a5e062b6ed27739cae9f9135b98f26f1",
+    ("a14", "closed"): {"claude_code": "569920d9b9cd9c8c1f8e14ed9039e00199ddf0a9645ba16678b0d02a828afaf5",
+                        "events": "dbc64571b6ce7270e379248a21c31aca2e1f1754f34068361f142e4f77f18ae5",
+                        "rows": "6d16e91320a27e17244dfe0f0261f7d2e892565192ff83c46d40802934dcd363",
                         "saved": "6341313608e161284574c0b95b35511c1802367be799201bd4f7badceb6b0303"},
 }
 # v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.

@@ -302,3 +302,22 @@ describe('every check the server can give a variable', () => {
     expect([...VARIABLE_CHECKS]).toEqual(['ok', 'empty', 'error', 'forbidden', 'no_store', 'unchecked', 'time', 'busy', 'not_checked'])
   })
 })
+
+describe('a change that drops a value the AI was given only hidden', () => {
+  it('names the panels in the plan, in both languages, and says nothing without one', () => {
+    const gone = { ...CHANGE, hidden_gone: ['Notes', 'M'] }
+    expect(table(gone)).toContain('Values the AI was given only hidden drop out of these panels: Notes, M')
+    expect(table(gone, 'ko')).toContain('AI에게 가려서 보낸 값이 이 패널에서 빠집니다: Notes, M')
+    expect(table(CHANGE)).not.toContain('dashboard-plan-hidden-gone')
+  })
+})
+
+describe('more names than a line shows', () => {
+  it('shows forty of them and counts the rest, in both languages', () => {
+    const many = { ...CHANGE, hidden_gone: Array.from({ length: 43 }, (_, i) => `P${i}`) }
+    expect(table(many)).toContain('P38, P39 and 3 more')
+    expect(table(many, 'ko')).toContain('P38, P39 외 3개')
+    expect(table(many)).not.toContain('P40')
+    expect(table({ ...CHANGE, hidden_gone: many.hidden_gone.slice(0, 40) })).not.toContain('more</p>')
+  })
+})

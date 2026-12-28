@@ -77,7 +77,9 @@ export default function CoveragePage() {
   // a failed read that leaves an earlier map on screen is told with that map, as one layer
   // the sources that could not be read leave the screen waiting for good, so it says so
   const sourcesFailed = avail.kind === 'waiting' && sources.readError !== undefined
-  const why = avail.kind === 'off' ? avail.why : sourcesFailed ? 'sources_failed' : avail.kind === 'ok' && read.isError && !read.data ? 'failed' : null
+  // with no Prometheus, a list of log or trace stores that was not read leaves nothing to wait for
+  const storesUnread = !!me.data && avail.kind === 'waiting' && !sourcesFailed && sources.metrics?.state === 'off' && !!(sources.logs.unread || sources.traces.unread)
+  const why = avail.kind === 'off' ? avail.why : sourcesFailed || storesUnread ? 'sources_failed' : avail.kind === 'ok' && read.isError && !read.data ? 'failed' : null
   const whyError = why === 'sources_failed' ? sources.readError : why === 'failed' ? read.error : undefined
   useAIContext(why ? coverageStateLayer(cluster, why, whyError) : null, [cluster, why, whyError])
   return (
@@ -91,7 +93,8 @@ export default function CoveragePage() {
         )}
       />
       {sourcesFailed && <ResultSection tone="critical" title={t('dashboards.coverage.sourcesFailed', { reason: failureText(sources.readError) })} data-testid="coverage-sources-failed" />}
-      {avail.kind === 'waiting' && !sourcesFailed && <LoadingSection label={t('dashboards.coverage.waiting')} testId="coverage-waiting" />}
+      {storesUnread && <ResultSection tone="critical" title={t('dashboards.signal.storesUnread')} data-testid="coverage-stores-unread" />}
+      {avail.kind === 'waiting' && !sourcesFailed && !storesUnread && <LoadingSection label={t('dashboards.coverage.waiting')} testId="coverage-waiting" />}
       {avail.kind === 'off' && <ResultSection title={t(`dashboards.coverage.off.${avail.why}`)} data-testid="coverage-off" />}
       {avail.kind === 'ok' && read.isPending && <LoadingSection label={t('dashboards.coverage.reading')} testId="coverage-reading" />}
       {avail.kind === 'ok' && read.isError && <ResultSection title={t(readStatus(read.error) === 403 ? 'dashboards.coverage.failedRefused' : 'dashboards.coverage.failed', { reason: failureText(read.error) })} data-testid="coverage-failed" />}

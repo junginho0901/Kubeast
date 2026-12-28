@@ -1961,7 +1961,19 @@
         "layout_item_removed": "뺀 패널의 자리를 뺌",
         "shared": "앞 패널과 같은 질의라 한 번만 읽음",
         "threshold_removed": "근거가 없는 기준선을 뺌 ({{before}})",
-        "threshold_unsure": "확인할 값: 말씀하신 기준선인지 확실하지 않음 ({{before}})"
+        "threshold_unsure": "확인할 값: 말씀하신 기준선인지 확실하지 않음 ({{before}})",
+        "from_template": "틀 {{before}}의 패널",
+        "template_not_put": "넣지 않음: 읽은 지표 이름에 {{before}}이(가) 없음",
+        "level_by_words": "줄에 등급 필드가 없어 줄의 글자로 오류를 찾음",
+        "not_put_no_store": "넣지 않음: 이 클러스터에는 Kubeast가 읽는 그런 저장소가 없음",
+        "not_put_forbidden": "넣지 않음: 읽을 권한이 없음",
+        "not_put_unread": "넣지 않음: 이번에는 저장소를 읽지 못함",
+        "not_put_level_unread": "넣지 않음: 로그 줄의 등급을 읽지 못함",
+        "not_put_no_level": "넣지 않음: 읽은 로그 줄에서 등급을 찾지 못해 등급별로 셀 수 없음",
+        "not_put_no_lines": "넣지 않음: 읽은 로그 줄이 없어 등급을 알 수 없음",
+        "not_put_no_trace_metric": "넣지 않음: 트레이스로 만든 걸린 시간 지표를 찾지 못함",
+        "first_value_unset": "{{before}}의 첫 값을 정하지 않아 목록의 첫 값으로 열림",
+        "from_ignored": "초안이 함께 쓴 것은 넣지 않고 Kubeast의 패널 그대로임: {{before}}"
       },
       "signals": {
         "requests": "요청",
@@ -1984,7 +1996,7 @@
         "unknown": "확인 못 함"
       },
       "reasons": {
-        "no_store": "이 클러스터에 저장소가 없음",
+        "no_store": "이 클러스터에는 Kubeast가 읽는 그런 저장소가 없음",
         "forbidden": "읽을 권한이 없음",
         "unread": "저장소를 읽지 못함",
         "names_unread": "지표 이름을 읽지 못함",
@@ -2003,6 +2015,9 @@
       "cluster": "클러스터",
       "time": "{{from}}부터 {{to}}까지",
       "passed": "확인함: 패널 {{count}}개, 질의 {{queries}}개를 본인 권한으로 실행했습니다. 저장하려면 카드에서 승인하세요.",
+      "checkedOnly": "확인함: 패널 {{count}}개, 질의 {{queries}}개를 본인 권한으로 실행했습니다.",
+      "hiddenGone": "AI에게 가려서 보낸 값이 이 패널에서 빠집니다: {{panels}}",
+      "hiddenGoneMore": "{{names}} 외 {{count}}개",
       "convertedPassed": "Grafana에서 변환함: 패널 {{count}}개. 질의는 실행하지 않았습니다. 가져오려면 카드에서 승인하세요.",
       "report": {
         "title": "변환 보고서",
@@ -3219,6 +3234,7 @@
       "notice": "로그 저장소의 줄입니다(없어진 Pod 포함). 검색마다 감사 로그에 남습니다.",
       "searching": "검색 중…",
       "noLines": "이 기간에 줄이 없습니다.",
+      "noMatch": "이 기간에 이 검색에 맞는 줄이 없습니다.",
       "warnings": "저장소가 이 읽기에 경고했습니다.\n{{warnings}}",
       "older": "더 이전",
       "hide": "접기",
@@ -4086,6 +4102,7 @@
       "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
+    "policyByPlugin": "정책 (host network: 플러그인에 따름)",
     "controls": {
       "zoomIn": "확대",
       "zoomOut": "축소",
@@ -7665,6 +7682,7 @@
     "empty": "클러스터가 없습니다. 접근 권한이 있는 클러스터만 여기에 보입니다.",
     "view": "보기",
     "field": {
+      "amTargetHint": "저장만 합니다. Kubeast는 아직 받는 곳을 쓰지 않고, 아래 칸도 읽는 곳이 없습니다.",
       "writeTarget": "규칙",
       "ruleNamespace": "규칙 Namespace",
       "ruleLabel": "규칙 레이블",
@@ -7688,7 +7706,7 @@
     },
     "window": {
       "title": "{{name}}의 Alerting targets",
-      "subtitle": "Kubeast가 이 클러스터의 알림 규칙과 받는 곳을 쓰는 위치입니다.",
+      "subtitle": "Kubeast가 이 클러스터의 알림 규칙을 어디에 쓸지 정합니다.",
       "readOnly": "설정을 볼 수만 있습니다. 바꾸려면 클러스터 수정 권한이 필요합니다.",
       "stale": "다른 사람이 먼저 저장해서 저장되지 않았습니다.",
       "saved": "{{name}}의 Alerting targets를 저장했습니다",

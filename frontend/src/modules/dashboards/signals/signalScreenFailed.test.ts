@@ -27,7 +27,7 @@ beforeAll(async () => {
 const sources = (extra: Record<string, unknown>) => ({
   profiles: { state: 'unknown' }, metrics: { state: 'unknown' }, logs: { state: 'unknown' }, traces: { state: 'unknown' }, ...extra,
 })
-const draw = (screen: 'metrics' | 'logs') => {
+const draw = (screen: 'metrics' | 'logs' | 'traces' | 'profiles') => {
   seen.layers.length = 0
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(SignalScreen, { screen })))
 }
@@ -60,5 +60,16 @@ describe('a signal screen of a person who may not read pod logs', () => {
     seen.sources = sources(held('off', false))
     expect(draw('logs')).toContain('This cluster has no logs to read here.')
     expect(seen.layers.at(-1)).toMatchObject({ data: { screen: 'logs', state: 'no_source' } })
+  })
+})
+
+describe('a signal screen of a cluster whose list of stores was not read', () => {
+  it('says so, and tells the chat the same, never that there is nothing to read', () => {
+    for (const screen of ['logs', 'traces', 'profiles'] as const) {
+      seen.sources = sources({ [screen]: { state: 'unknown', unread: true } })
+      const html = draw(screen)
+      expect(html).toContain('Which stores this cluster has could not be read.')
+      expect(seen.layers.at(-1)).toMatchObject({ data: { screen, state: 'sources_failed' } })
+    }
   })
 })

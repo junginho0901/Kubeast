@@ -166,7 +166,7 @@ func buildWorkloadGraph(
 			ID: podID, Kind: "Pod",
 			Name: pod.name, Namespace: pod.namespace,
 			Status: pod.status, Health: podHealthName(pod.health), Ready: pod.ready, Labels: pod.labels,
-			NodeName: pod.node, OwnerKind: ownerKind,
+			NodeName: pod.node, OwnerKind: ownerKind, HostNetwork: pod.hostNetwork,
 			InstanceLabel: pod.labels["app.kubernetes.io/instance"],
 		})
 

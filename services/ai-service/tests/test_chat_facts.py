@@ -158,6 +158,14 @@ async def test_the_three_reasons_read_differently_and_none_asks_to_connect_anyth
 
 
 @pytest.mark.parametrize("chat", CHATS)
+async def test_a_role_without_the_metric_and_trace_reads_is_told_that_it_is_the_role(monkeypatch, chat):
+    request, _ = await turn(monkeypatch, chat, perms=("ai.tool.k8s_get_resources",))
+    lines = {line.split(":")[0]: line for line in _question(request).splitlines() if " store:" in line}
+    for signal in ("- metrics store", "- log store", "- trace store"):
+        assert "this user's role in cluster self does not hold `" in lines[signal], lines[signal]
+
+
+@pytest.mark.parametrize("chat", CHATS)
 async def test_nothing_is_said_of_tools_when_all_are_offered(monkeypatch, chat):
     request, _ = await turn(monkeypatch, chat)
     assert "Not offered in this turn" not in _question(request)

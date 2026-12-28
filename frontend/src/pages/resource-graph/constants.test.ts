@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error the checker is a plain script with no types
 import { ratio, tokenColour } from '../../../scripts/token-contrast.mjs'
 import type { ColorMode } from '@/utils/colorMode'
-import { chosenChipStroke, edgeStroke, edgeStyles, isIssueNode, kindWeight, nodeColor, nodeState, pointsUp, statusColor } from './constants'
+import { chosenChipStroke, edgeStroke, edgeStyles, isIssueNode, kindWeight, nodeColor, nodeState, pointsUp, statusColor, edgeDrawn } from './constants'
 import { lineColorFor } from './traffic'
 
 // Every edge k8s-service draws (internal/k8s/resource_graph*.go), source → target.
@@ -131,5 +131,15 @@ describe('a chosen legend chip', () => {
         expect(ratio(chosenChipStroke(type, mode), fill), `${type} ${mode} ${fill}`).toBeGreaterThanOrEqual(3)
       }
     }
+  })
+})
+
+describe('edgeDrawn', () => {
+  const tr = (_key: string, fallback: string) => fallback
+  it('draws and names a policy line to a host network pod apart', () => {
+    expect(edgeDrawn('network_policy', false, tr)).toEqual({ strokeDasharray: '4 4', word: 'policy' })
+    expect(edgeDrawn('network_policy', true, tr)).toEqual({ strokeDasharray: '1 5', word: 'policy (host network: depends on the plugin)' })
+    expect(edgeDrawn('mounts', true, tr)).toEqual({ strokeDasharray: '5 5', word: 'mounts' })
+    expect(edgeDrawn('not_known', true, tr)).toEqual({ strokeDasharray: undefined, word: 'owns' })
   })
 })

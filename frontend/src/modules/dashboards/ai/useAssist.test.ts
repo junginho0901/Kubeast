@@ -5,12 +5,14 @@ const post = vi.hoisted(() => vi.fn())
 const other = vi.hoisted(() => vi.fn())
 const aiState = vi.hoisted(() => ({ value: 'on' }))
 const matrix = vi.hoisted(() => ({ value: {} as Record<string, string[]> }))
+// what "Why is it empty?" kept in the query client
+const whys = vi.hoisted(() => ({ value: [] as [unknown[], unknown][] }))
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: { permissions_matrix: matrix.value } }),
   // a fix press reads the scrape targets through the query client's cache: here no cache, the read as it is
-  useQueryClient: () => ({ getQueryData: () => undefined, fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
+  useQueryClient: () => ({ getQueryData: () => undefined, getQueriesData: () => whys.value, fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
 }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => aiState.value }))
 vi.mock('@/services/api', () => ({ api: { me: () => undefined } }))
@@ -58,6 +60,7 @@ beforeEach(() => {
   source.labelNames.mockClear()
   resolveQueries.mockClear()
   current = first
+  whys.value = []
   setDraft.mockReset()
   setDraft.mockImplementation((d: EditorDraft) => { current = d })
   aiState.value = 'on'
@@ -88,12 +91,171 @@ describe('the AI help hook', () => {
     expect(other.mock.calls.every((c) => String(c[0]).includes('/logsearch/labels'))).toBe(true)
   })
 
+  it('tells the levels of the panel\'s log query when its first query is a metric one, and holds a level filter to it', async () => {
+    const levels = (lines: number) => ({ lines, with_level: lines, name: 'level', kind: 'label', values: [], metadata_names: ['trace_id'], filters: { error: '| level="error"' }, text_filters: { error: '|= "error"' }, unclassified: [], failed: '' })
+    other.mockImplementation(async (_p: string, c?: { params?: { levels?: string; q?: string } }) => ({ data: { values: ['app'], ...(c?.params?.levels ? { levels: levels(c.params.levels === 'only' ? 0 : 9) } : {}) } }))
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="a"} | level="error"' } }] }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }, { refId: 'B', store: 'loki', expr: '{app="a"}' }] } }
+    await hook().run('write_query', 'errors of a')
+    const facts = (post.mock.calls[0][1] as { facts: { levels?: { name: string }; lists?: { of: string; ref?: string }[] } }).facts
+    expect(facts.levels?.name).toBe('level')
+    expect(facts.lists).toContainEqual(expect.objectContaining({ of: 'metadata', ref: 'B' }))
+    // no line of the written filter's selector was read, so the answer's filter was checked
+    expect(other.mock.calls.some((c) => c[1]?.params?.levels === 'only')).toBe(true)
+  })
+
+  it('tells the levels of the log query the answer card asks the fix of, not of the first log query', async () => {
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue({ data: { values: ['app'] } })
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', source: 'one', expr: '{app="a"}' }, { refId: 'B', store: 'victorialogs', source: 'two', expr: 'app:="b"' }] } }
+    await hook().run('fix_query', '', {}, { ref: 'B' })
+    const read = other.mock.calls.filter((c) => (c[1]?.params as { levels?: string } | undefined)?.levels)
+    expect(read.map((c) => (c[1]!.params as { source?: string }).source)).toEqual(['two'])
+  })
+
+  const levelsOf = (over: object = {}) => ({ lines: 9, with_level: 9, name: 'level', kind: 'label', values: [], metadata_names: [], filters: { error: '| level="error"' }, text_filters: { error: '|= "error"' }, unclassified: [], failed: '', ...over })
+  const answersLevels = (over: object = {}) => other.mockImplementation(async (_p: string, c?: { params?: { levels?: string } }) => ({ data: { values: ['app'], ...(c?.params?.levels ? { levels: levelsOf(over) } : {}) } }))
+  const levelSources = () => other.mock.calls.filter((c) => (c[1]?.params as { levels?: string } | undefined)?.levels === 'true').map((c) => (c[1]!.params as { source?: string }).source)
+  const logs = (refId: string, source: string, hide?: boolean) => ({ refId, store: 'loki', source, expr: '', ...(hide ? { hide } : {}) })
+  const panel = (queries: EditorDraft['form']['queries']) => { current = { ...first, form: { ...first.form, queries } } }
+  const up = { refId: 'A', store: 'prometheus', expr: 'up' }
+
+  it.each([
+    ['the first log query that is not hidden', [up, logs('B', 'one', true), logs('C', 'two')], 'two'],
+    ['the first of them when all are hidden', [up, logs('B', 'one', true), logs('C', 'two', true)], 'one'],
+  ])('reads the levels of %s, and says whose they are', async (_, queries, source) => {
+    post.mockResolvedValue(answer())
+    answersLevels()
+    panel(queries)
+    await hook().run('write_query', 'errors')
+    expect(levelSources()).toEqual([source])
+    expect((post.mock.calls[0][1] as { facts: { levels: { ref: string } } }).facts.levels.ref).toBe(source === 'two' ? 'C' : 'B')
+  })
+
+  it('does not say whose the levels are of a panel with one query, reads none for an explanation, and none for a fix of a metric query\'s card', async () => {
+    post.mockResolvedValue(answer())
+    answersLevels()
+    panel([logs('A', 'one')])
+    await hook().run('write_query', 'errors')
+    expect((post.mock.calls[0][1] as { facts: { levels: object } }).facts.levels).not.toHaveProperty('ref')
+    other.mockClear()
+    await hook().run('explain_panel')
+    panel([up, logs('B', 'two')])
+    await hook().run('fix_query', '', {}, { ref: 'A' })
+    expect(levelSources()).toEqual([])
+  })
+
+  it('keeps the card\'s query when the model\'s question is answered', async () => {
+    post.mockResolvedValue(answer({ actions: [], ask: [{ field: 'x', question: 'which', choices: ['a'] }] } as never))
+    answersLevels()
+    panel([logs('A', 'one'), logs('B', 'two')])
+    await hook().run('fix_query', '', {}, { ref: 'B' })
+    other.mockClear()
+    await hook().answer()
+    expect(levelSources()).toEqual(['two'])
+  })
+
+  it('labels and metric names pass over a hidden query', async () => {
+    post.mockResolvedValue(answer())
+    const stores: Record<string, typeof source> = { pa: { ...source, labelNames: vi.fn(async () => ({ items: ['of_a'], truncated: false })) }, pb: { ...source, labelNames: vi.fn(async () => ({ items: ['of_b'], truncated: false })) } }
+    const sourceFor = vi.fn((name: string) => ({ source: stores[name] as never }))
+    panel([{ refId: 'A', store: 'prometheus', source: 'pa', expr: 'a_total', hide: true }, { refId: 'B', store: 'prometheus', source: 'pb', expr: 'b_total' }])
+    await hook({ sourceFor }).run('fix_query')
+    expect(post.mock.calls[0][1]).toMatchObject({ labels: ['of_b'] })
+    sourceFor.mockClear()
+    await hook({ sourceFor }).loadNames!('metric', 'b')
+    expect(sourceFor.mock.calls).toEqual([['pb']])
+  })
+
+  const promStores = () => {
+    const of = (label: string) => ({ ...source, labelNames: vi.fn(async (_metric?: unknown) => ({ items: [label], truncated: false })) })
+    const stores: Record<string, ReturnType<typeof of>> = { pa: of('of_a'), pb: of('of_b') }
+    return { stores, sourceFor: vi.fn((name: string) => ({ source: stores[name] as never })) }
+  }
+  const metricQuery = (refId: string, store: string, expr: string) => ({ refId, store: 'prometheus', source: store, expr })
+  const sent = () => post.mock.calls[0][1] as { labels: string[]; facts: { lists: { of: string; ref?: string; names?: string[] }[] } }
+
+  it('reads the labels of the first metric query shown, under its own ref, when a log query stands first', async () => {
+    post.mockResolvedValue(answer())
+    answersLevels()
+    const { stores, sourceFor } = promStores()
+    panel([logs('A', 'one'), { ...metricQuery('B', 'pa', 'a_total'), hide: true }, metricQuery('C', 'pb', 'b_total')])
+    await hook({ sourceFor }).run('write_query', 'requests')
+    expect(stores.pb.labelNames.mock.calls).toEqual([['b_total']])
+    expect(stores.pa.labelNames).not.toHaveBeenCalled()
+    expect(sent().labels).toEqual(['app'])
+    expect(sent().facts.lists).toContainEqual(expect.objectContaining({ of: 'labels', ref: 'C', state: 'ok', names: ['of_b'] }))
+  })
+
+  it('reads the labels of the metric query the answer card asks the fix of, from its store', async () => {
+    post.mockResolvedValue(answer())
+    const { stores, sourceFor } = promStores()
+    panel([metricQuery('A', 'pa', 'a_total'), metricQuery('B', 'pb', 'b_total')])
+    await hook({ sourceFor }).run('fix_query', '', {}, { ref: 'B' })
+    expect(stores.pb.labelNames.mock.calls).toEqual([['b_total']])
+    expect(stores.pa.labelNames).not.toHaveBeenCalled()
+    expect(sent().labels).toEqual([])
+    expect(sent().facts.lists).toContainEqual({ of: 'labels', ref: 'B', state: 'ok', cut: false, names: ['of_b'] })
+  })
+
+  it('checks a filter in the language and with the variables of its log query, and takes the notice\'s button away once that query is edited', async () => {
+    answersLevels()
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="$ns"} |= "error"' } }] }))
+    panel([up, logs('B', 'two')])
+    await hook().run('write_query', 'errors')
+    const button = () => hook().told?.find((n) => n.id === 'words_search')?.action
+    expect(button()).toBeDefined()
+    typed({ queries: [up, { ...logs('B', 'two'), expr: '{app="mine"}' }] })
+    expect(button()).toBeUndefined()
+    expect(hook().told?.map((n) => n.id)).toContain('words_search')
+
+    resolveQueries.mockClear()
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="$ns"} | level="error"' } }] }))
+    panel([up, logs('B', 'two')])
+    await hook().run('write_query', 'errors')
+    expect(resolveQueries.mock.calls.map((c) => c[0])).toContainEqual([expect.objectContaining({ refId: 'B', store: 'loki', expr: '{app="$ns"} | level="error"' })])
+  })
+
+  it('says whose the label names are only when the first query is hidden', async () => {
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue({ data: { values: ['app'] } })
+    const of = () => (post.mock.calls.at(-1)![1] as { facts: { labels_of?: string } }).facts.labels_of
+    panel([logs('A', 'one', true), logs('B', 'two')])
+    await hook().run('write_query', 'errors')
+    expect(of()).toBe('B')
+    panel([logs('A', 'one'), logs('B', 'two', true)])
+    await hook().run('write_query', 'errors')
+    expect(of()).toBeUndefined()
+  })
+
+  it('still tells a card\'s second fix what the panel\'s fix wrote into its query and was not kept', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two')])
+    const write = async (expr: string, ref?: string) => {
+      post.mockResolvedValueOnce(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr } }] }))
+      await hook().run('fix_query', '', {}, ref ? { ref } : undefined)
+      return (post.mock.calls.at(-1)![1] as { facts: { tried?: string[] } }).facts.tried
+    }
+    await write('{app="b1"}')
+    await write('{app="b2"}', 'B')
+    expect(await write('{app="b3"}', 'B')).toEqual(['{app="b1"}'])
+  })
+
+  it('looks a metric name up in the metric query\'s store when a log query stands first', async () => {
+    const named = { ...source, metrics: vi.fn(async () => ({ items: [{ name: 'other_up' }], truncated: false })) }
+    const sourceFor = vi.fn(() => ({ source: named as never }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '' }, { refId: 'B', store: 'prometheus', source: 'second', expr: '' }] } }
+    expect(await hook({ sourceFor }).loadNames!('metric', 'oth')).toMatchObject({ items: ['other_up'] })
+    expect(sourceFor).toHaveBeenCalledWith('second')
+  })
+
   it('keeps a query of another language out of a log panel, and says the label names could not be read', async () => {
     post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }] }))
     other.mockRejectedValue(new Error('refused'))
     current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '{app="a"}' }] } }
     await hook().run('fix_query')
     expect(post.mock.calls[0][1]).toMatchObject({ metrics: [], labels: [] })
+    expect(post.mock.calls[0][1]).toMatchObject({ facts: { lists: [expect.objectContaining({ of: 'labels', state: 'failed' })] } })
     expect(current.form.queries[0].expr).toBe('{app="a"}')
     expect(hook().notices.map((n) => n.key)).toEqual(['namesUnread', 'otherLanguage'])
   })
@@ -173,6 +335,33 @@ describe('the AI help hook', () => {
     expect(body.metrics).toEqual(['up'])
     expect(body.labels).toEqual(['namespace', 'pod'])
     expect(source.labelNames).toHaveBeenCalledWith('cpu_seconds_total')
+  })
+
+  it('sends the label names of the metrics the words name when the box is empty', async () => {
+    post.mockResolvedValue(answer())
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: '' }] })
+    source.metrics.mockResolvedValueOnce({ items: [{ name: 'app_restarts_total' }], truncated: false })
+    await hook().run('write_query', 'restarts of each pod')
+    expect(source.labelNames).toHaveBeenCalledTimes(1)
+    expect(source.labelNames).toHaveBeenCalledWith('app_restarts_total')
+    expect(post.mock.calls[0][1]).toMatchObject({ labels: ['pod', 'namespace'] })
+  })
+
+  it('reads every label name when the model asks for more of a list of some metrics', async () => {
+    post.mockResolvedValue(answer({ actions: [], look_for: [{ list: 'labels', word: 'uri' }] } as never))
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: '' }] })
+    source.metrics.mockResolvedValueOnce({ items: [{ name: 'app_restarts_total' }, { name: 'node_load1' }], truncated: false })
+    await hook().run('write_query', 'restarts of each pod')
+    expect(source.labelNames.mock.calls).toEqual([['app_restarts_total'], ['']])
+  })
+
+  it('calls the labels a part where the list of metric names was itself cut', async () => {
+    post.mockResolvedValue(answer())
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: '' }] })
+    source.metrics.mockImplementation((async () => ({ items: [{ name: 'app_restarts_total' }], truncated: true })) as never)
+    await hook().run('write_query', 'restarts')
+    source.metrics.mockImplementation(async () => ({ items: [{ name: 'up' }], truncated: false }))
+    expect(post.mock.calls[0][1]).toMatchObject({ facts: { lists: expect.arrayContaining([expect.objectContaining({ of: 'labels', cut: true })]) } })
   })
 
   describe('metric names past the first 200', () => {
@@ -471,6 +660,46 @@ describe('what the server held back, in the editor', () => {
     expect(hook({ obs }).notPut?.namespaces?.map((q) => q.ref_id)).toEqual(['A'])
   })
 
+  it('leaves a unit changed by hand while a query waits to be picked', async () => {
+    current = { ...first, form: { ...first.form, unit: 'short', queries: [{ refId: 'A', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    post.mockResolvedValue(answer({ actions: [], namespace_held: [{ ...held('A'), with: [{ id: 'set_unit', args: { unit: 'bytes' } }] }] }))
+    await hook({ obs }).run('write_query', 'shop')
+    typed({ unit: 'percent' })
+    await hook({ obs }).putQuery('A', held('A').expr)
+    expect(current.form.queries[0].expr).toBe(held('A').expr)
+    expect(current.form.unit).toBe('percent')
+  })
+
+  it('leaves a unit changed by hand while the answer was awaited', async () => {
+    current = { ...first, form: { ...first.form, unit: 'short', queries: [{ refId: 'A', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    post.mockImplementationOnce(async () => {
+      typed({ unit: 'percent' })
+      hook({ obs })
+      return answer({ actions: [], namespace_held: [{ ...held('A'), with: [{ id: 'set_unit', args: { unit: 'bytes' } }] }] })
+    })
+    await hook({ obs }).run('write_query', 'shop')
+    await hook({ obs }).putQuery('A', held('A').expr)
+    expect(current.form.unit).toBe('percent')
+  })
+
+  it('leaves a unit changed by hand while more names are read for the answer', async () => {
+    current = { ...first, form: { ...first.form, unit: 'short', queries: [{ refId: 'A', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    let asked = 0
+    source.metrics.mockImplementation((async (word: string) => {
+      if (word === 'queue') { asked++; typed({ unit: 'percent' }); hook({ obs }) }
+      return { items: [{ name: 'up' }], truncated: true }
+    }) as never)
+    post.mockResolvedValue(answer({ actions: [], namespace_held: [{ ...held('A'), with: [{ id: 'set_unit', args: { unit: 'bytes' } }] }], look_for: [{ list: 'metrics', word: 'queue' }] } as never))
+    await hook({ obs }).run('write_query', 'shop')
+    source.metrics.mockImplementation(async () => ({ items: [{ name: 'up' }], truncated: false }))
+    expect(asked).toBe(1)
+    await hook({ obs }).putQuery('A', held('A').expr)
+    expect(current.form.unit).toBe('percent')
+  })
+
   it('moves the one query to the other store and asks the same words there', async () => {
     other.mockResolvedValue({ data: [] })
     post.mockResolvedValue(answer({ actions: [], store: 'logs' }))
@@ -603,7 +832,8 @@ describe('what a press in the editor sends of the screen', () => {
   it('sends the zone, what was drawn and the state of the name list', async () => {
     post.mockResolvedValue(answer())
     await hook({ timeZone: 'Asia/Seoul', drawn: { series: 2 } }).run('adjust', 'as bars')
-    expect(post.mock.calls[0][1].facts).toMatchObject({ time_zone: 'Asia/Seoul', drawn: { series: 2 }, lists: [{ of: 'metrics', state: 'ok' }] })
+    // the labels are of the box's metric alone, not of the listed `up`: said to be a part
+    expect(post.mock.calls[0][1].facts).toMatchObject({ time_zone: 'Asia/Seoul', drawn: { series: 2 }, lists: [{ of: 'metrics', state: 'ok' }, { of: 'labels', state: 'ok', cut: true }] })
   })
 
   it('reads the AI’s names on a count of their own, not the builder’s', async () => {
@@ -703,8 +933,10 @@ describe('a panel whose queries read more than one store', () => {
   it('looks for a word in the store of the query the list was of, and says none was found only when that store was read', async () => {
     post.mockResolvedValue(answer({ actions: [], look_for: [{ list: 'labels', word: 'tenant' }] } as never))
     let words = 0
-    other.mockImplementation(async (path: string) => {
+    other.mockImplementation(async (path: string, c?: { params?: { levels?: string } }) => {
       if (!String(path).includes('/logsearch/labels')) return { data: {} }
+      // the read of the log query's levels is no read of its label names
+      if (c?.params?.levels) return { data: { values: [] } }
       words += 1
       return { data: { values: words > 1 ? ['app', 'tenant_id'] : ['app'], truncated: true } }
     })
@@ -763,5 +995,63 @@ describe('a panel whose queries read more than one store', () => {
     hook({ cluster: 'c2' })
     expect(hook({ cluster: 'c2' }).told ?? []).toEqual([])
     source.metrics.mockImplementation(async () => ({ items: [{ name: 'up' }], truncated: false }))
+  })
+})
+
+describe('the answer card and the two ways of writing', () => {
+  const good = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{job="old"}' }] } }
+  const sent = (n = -1) => post.mock.calls.at(n)?.[1] as { panel: { queries: { expr: string }[] }; facts: Record<string, unknown> }
+
+  it('speaks of the query it put in, with what was there before, until the draft holds another', async () => {
+    current = good
+    post.mockResolvedValue(answer())
+    await hook({ error: '' }).run('write_query', 'cpu rate')
+    expect(hook().card).toMatchObject({ ref: 'A', query: 'rate(cpu[5m])', before: 'up{job="old"}', said: 'cpu rate' })
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }] })
+    expect(hook().card).toBeNull()
+  })
+
+  it('tells a fix from the card about the card\'s query: its words, why it is empty and what was not kept of it', async () => {
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{job="a"}' }, { refId: 'B', store: 'loki', expr: '' }] } }
+    const why = (query: string, kind: string): [unknown[], unknown] => [['dashboards', 'why-conditions', 'c1', '', '', '', '', query, new Date(1000).toISOString(), new Date(100_000).toISOString()], { kind }]
+    whys.value = [why('up{job="a"}', 'noLines'), why('{app="b"}', 'together')]
+    const set = (ref: string, expr: string) => answer({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }] })
+    post.mockResolvedValueOnce(set('A', 'up{job="a2"}'))
+    await hook().run('fix_query')
+    post.mockResolvedValueOnce(set('B', '{app="b"}'))
+    await hook().run('write_query', 'lines of b')
+    post.mockResolvedValueOnce(answer())
+    await hook({ empty: true }).run('fix_query', '', {}, { ref: 'B' })
+    expect(sent().facts).toMatchObject({ made_from: 'lines of b', result: { ref: 'B', rows: 0, why: 'each condition matches alone, none match together' } })
+    // what was tried for query A is none of B's
+    expect(sent().facts.tried).toBeUndefined()
+  })
+
+  it('says the metrics store is shared when a name is missing from a metric query, whichever query stands first, and of no other', async () => {
+    const obs = { write: 'on', metrics: { state: 'on', shared: true }, logs: { state: 'on', stores: ['loki'], names: { namespace: 'k8s_ns' } }, traces: { state: 'off' } } as never
+    other.mockImplementation(async (path: string) => (String(path).includes('/cluster/namespaces') ? { data: [{ name: 'a' }] } : { data: { values: [] } }))
+    const queries = [{ refId: 'A', store: 'loki', expr: '' }, { refId: 'B', store: 'prometheus', expr: '' }]
+    const written = async (ref: string, expr: string) => {
+      current = { ...first, form: { ...first.form, queries } }
+      post.mockResolvedValueOnce(answer({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }], namespace_unchecked: ['zz'] } as never))
+      await hook({ obs }).run('write_query', 'pods of zz')
+      return hook({ obs }).notices.map((n) => n.key)
+    }
+    expect(await written('B', 'up{namespace="zz"}')).toContain('namespaceShared')
+    expect(await written('A', '{k8s_ns="zz"}')).not.toContain('namespaceShared')
+  })
+
+  it('writes a new query without the one there, and refines it with the words that made it', async () => {
+    current = good
+    post.mockResolvedValue(answer())
+    await hook({ error: '' }).run('write_query', 'cpu rate', {}, { fresh: true })
+    expect(sent().panel.queries[0].expr).toBe('')
+    expect(hook().card?.before).toBeUndefined()
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(rate(cpu[5m]))' } }] }))
+    await hook({ error: '' }).run('write_query', 'add them up', {}, { refine: true })
+    expect(sent().panel.queries[0].expr).toBe('rate(cpu[5m])')
+    expect(sent().facts.made_from).toBe('cpu rate')
+    expect(hook().card).toMatchObject({ before: 'rate(cpu[5m])', query: 'sum(rate(cpu[5m]))' })
+    expect(post).toHaveBeenCalledTimes(2)
   })
 })

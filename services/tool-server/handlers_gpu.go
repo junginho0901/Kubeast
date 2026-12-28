@@ -251,7 +251,7 @@ func gpuUtilization(metrics map[string]interface{}, read bool) map[string]interf
 	available, _ := metrics["available"].(bool)
 	u["available"] = available
 	if warnings := metrics["warnings"]; warnings != nil {
-		u["warnings"] = warnings
+		u["warnings"] = cappedWarnings(warnings, nil)
 	}
 	if !available {
 		u["note"] = "This cluster has no Prometheus Kubeast can read, so utilization is not counted, not zero."

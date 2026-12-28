@@ -4,12 +4,13 @@
 // is sent is only ever a name: the metric name the selector starts with, a label name, the letters of a word — each
 // checked against Prometheus's name rules first — never a selector the person wrote.
 
+import i18n from 'i18next'
 import type { Levels } from '../ai/levelFit'
 import { queryApi, traceApi, type MetricInfo } from '../api'
 import { dashboardQueries, labelRange } from '../queries'
 import { LOGSQL_FIELD_NAME } from '../logsql'
 import { NO_STORE_DETAIL } from '../noStore'
-import { LABEL_NAME, METRIC_NAME, languageWords, rank, type CompletionContext, type QueryStore, type Suggestion } from './completion'
+import { LABEL_NAME, METRIC_NAME, languageWords, rank, type CompletionContext, type QueryStore, type Suggestion, seriesSelector } from './completion'
 
 export interface SuggestAnswer {
   items: Suggestion[]
@@ -49,6 +50,8 @@ export interface CompletionSource {
   attributeNames?: () => Promise<string[]>
   // the same read with what it lacks said: a part that failed beside the names that were read, and a list the store cut
   attributeRead?: () => Promise<NameAnswer>
+  // the label names on the series of these metrics, of every series when none is given; only on a metric source
+  seriesLabels?: (metric: string | readonly string[]) => Promise<NameAnswer>
   // the levels of the newest log lines of the range: of every line, or of one query's selector; only on a log source
   levels?: (query?: string) => Promise<Levels | undefined>
   // every metric name the read of one word gave (suggest shows only the best fifty), only on a metric source
@@ -234,10 +237,21 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     }
   }
 
+  async function seriesLabels(metric: string | readonly string[]): Promise<NameAnswer> {
+    const selector = seriesSelector(metric)
+    try {
+      const answer = await keep(['dashboards', 'explore', 'labels', cluster, source, selector ?? '', rangeKey], () => dashboardQueries.run(() => queryApi.labels(cluster, { selector, ...range, source: source || undefined })))
+      return { names: answer.names ?? [], truncated: !!answer.truncated || !!answer.warnings?.length, ...(answer.available === false ? { missing: true } : {}) }
+    } catch (err) {
+      return { names: [], ...unread(err), truncated: false }
+    }
+  }
+
   return {
     scope: { cluster, source },
     traceNames,
     attributeRead: store === 'prometheus' ? undefined : attributeRead,
+    seriesLabels: store === 'prometheus' ? seriesLabels : undefined,
     attributeNames: store === 'prometheus' ? undefined : async () => {
       const { names, failed } = await attributeRead()
       if (failed && names.length === 0) throw new Error(failed)
@@ -264,7 +278,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
           case 'metric': {
             if (store !== 'prometheus' || !/^[A-Za-z0-9_:]*$/.test(ctx.prefix)) return { items: rank(words, ctx.prefix) }
             const { names, truncated } = await metrics(ctx.prefix)
-            const found = names.map((n): Suggestion => ({ kind: 'metric', label: n.name, insert: n.name, detail: n.type || undefined }))
+            const found = names.map((n): Suggestion => ({ kind: 'metric', label: n.name, insert: n.name, detail: n.types_differ ? i18n.t('dashboards.builder.typesDiffer') : n.type || undefined }))
             return { items: rank([...words, ...found], ctx.prefix), truncated }
           }
           case 'labelName':

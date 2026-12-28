@@ -25,6 +25,7 @@ export function ConditionSaid({ state, onQuery, limited = false }: { state: Cond
     <div className="flex flex-col items-center gap-1 [overflow-wrap:anywhere]" data-testid="why-condition" data-kind={why.kind}>
       <p>
         {state.of ? `${t('dashboards.aiWhy.query', { refId: state.of })} ` : ''}
+        {why.offset ? `${why.offset.startsWith('-') ? t('dashboards.aiWhy.offsetLater', { offset: why.offset, by: why.offset.slice(1) }) : t('dashboards.aiWhy.offsetEarlier', { offset: why.offset, by: why.offset })} ` : ''}
         {t(`dashboards.aiWhy.${why.kind}`, params)}
       </p>
       {limited && why.kind !== 'unknown' && why.kind !== 'limit' && <p data-testid="why-condition-limited">{t('dashboards.aiWhy.limited')}</p>}

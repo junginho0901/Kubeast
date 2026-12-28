@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.services import redact
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import facts as facts_mod
-from app.services.ai import openai_compatible
+from app.services.ai import openai_compatible, query_rules
 from app.services.ai import screen_assist_scope as scope
 from app.services.ai.masked_writes import _placeholders
 from app.services.prompt_fence import inside_arrows
@@ -77,8 +77,8 @@ REGEX_BOUND_MAX = 100
 REGEX_BOUNDED_MAX = 3
 REGEX_UNBOUNDED_MAX = 3
 _ESCAPED = re.compile(r"\\.")
-_GROUP_QUANTIFIER = re.compile(r"^\s*(?:[*+]|\{\d)")
-_BOUND_START = re.compile(r"^\{\d")
+_GROUP_QUANTIFIER = re.compile(r"\s*(?:[*+]|\{\d)")
+_BOUND_START = re.compile(r"\{\d")
 _BOUNDED_REPEAT = re.compile(r"\{(\d+)(?:,(\d*))?\}")
 
 
@@ -105,7 +105,7 @@ def _scan_regex(plain: str) -> Tuple[bool, int]:
         elif c == ")":
             if stack:
                 holds = stack.pop()
-                quantified = bool(_GROUP_QUANTIFIER.match(plain[i + 1:]))
+                quantified = bool(_GROUP_QUANTIFIER.match(plain, i + 1))
                 if holds and quantified:
                     nested = True
                 if holds or quantified:
@@ -113,7 +113,7 @@ def _scan_regex(plain: str) -> Tuple[bool, int]:
         elif c in "*+":
             unbounded += 1
             mark()
-        elif c == "|" or (c == "?" and (i == 0 or plain[i - 1] != "(")) or (c == "{" and _BOUND_START.match(plain[i:])):
+        elif c == "|" or (c == "?" and (i == 0 or plain[i - 1] != "(")) or (c == "{" and _BOUND_START.match(plain, i)):
             mark()
         i += 1
     return nested, unbounded
@@ -633,7 +633,7 @@ def summarize(results: Any) -> Dict[str, Any]:
         values = [float(p["v"]) for p in points]
         first, last = values[0], values[-1]
         change = None if first == 0 else round((last - first) / abs(first) * 100, 1)
-        label = ", ".join(f"{k}={v}" for k, v in sorted((series.get("metric") or {}).items()) if k != "__name__")[:200]
+        label = ", ".join(f"{k}={v}" for k, v in sorted((series.get("metric") or {}).items()) if k != "__name__")
         rows.append({
             "series": _text(label, 200) or "(no labels)", "points": len(values), "first": _round(first), "last": _round(last),
             "min": _round(min(values)), "max": _round(max(values)), "mean": _round(sum(values) / len(values)),
@@ -947,12 +947,15 @@ def _stores(panel: Dict[str, Any]) -> set:
     return {q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict) and not str(q.get("store")).startswith("__expr")}
 
 
-def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False) -> str:
+def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False, labels_of: str = "") -> str:
     """The task's words for the stores the panel's queries read."""
     stores = _stores(panel)
     if task not in OTHER_WORDS or not any(s in OTHER_STORES for s in stores):
         return TASK_WORDS[task]
     words = OTHER_WORDS[task] + (_CUT_NAMES if names_cut else "")
+    # the screen says whose label_names are when they are not the first query's (that one is hidden)
+    if labels_of:
+        words = words.replace("the store of the first query holds", f"the store of query {labels_of} holds")
     if all(s in OTHER_STORES for s in stores):
         return words
     return words + "For a query whose store is prometheus: " + TASK_WORDS[task]
@@ -976,6 +979,15 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     panel = body.get("panel") or {}
     allowed = allowed_for(task, registered)
     facts = body.get("facts") or {}
+    if task not in scope.TASKS:
+        facts = {k: v for k, v in facts.items() if k not in facts_mod.QUERY_FIELDS}
+    elif facts.get("metric_help"):
+        # a description goes only beside a name that is sent
+        sent = set(_names(body.get("metrics")))
+        facts = {**facts, "metric_help": [d for d in facts["metric_help"] if d["name"] in sent]}
+    # the words the box was written from say nothing of an empty box
+    if "made_from" in facts and not any(str(q.get("expr") or "").strip() for q in panel.get("queries") or []):
+        facts = {k: v for k, v in facts.items() if k != "made_from"}
     listing = "\n".join(_listed(a, facts) for a in allowed) or "(none)"
     # Everything the screen sent, and what the reads made of the panel, goes through the redaction the tool results do
     # (REDACTION_*): a panel's title, a query, an error text or a label may hold a token or an address. The choices of the
@@ -998,7 +1010,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
         context = masked({
             "panel": {k: panel.get(k) for k in ("kind", "title", "unit", "queries", "thresholds", "suggested", "error", "empty", "shape")},
             **{k: panel[k] for k in ("transforms", "transform_input", "step", "targets") if panel.get(k) is not None},
-            "time": body.get("time"), "metric_names": _names(body.get("metrics")), "label_names": _names(body.get("labels"), 100),
+            "time": body.get("time"), "metric_names": query_rules.grouped(_names(body.get("metrics")), facts.get("metric_kinds") or {}), "label_names": _names(body.get("labels"), 100),
             "answers": body.get("answers") or {},
             **({"summary": summary} if summary is not None else {}),
         })
@@ -1006,9 +1018,12 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     stores = _stores(panel)
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
-    asks += scope.rules(task, panel, body.get("other_stores"))
+    asks += scope.rules(task, panel, body.get("other_stores"), made_from=facts.get("made_from"))
+    # a screen that sends no facts is asked as it was
+    if facts and task in scope.TASKS:
+        asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))
     user = (
-        f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES)}\n{asks}ACTIONS:\n{listing}\n"
+        f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES, facts.get('labels_of', ''))}\n{asks}ACTIONS:\n{listing}\n"
         f"Reply in the language of this interface: {body.get('lang') or 'en'}.\n"
         f"PERSON'S WORDS: <<<\n{_text(body.get('text'), MAX_TEXT)}\n>>>\n"
         f"SCREEN: <<<\n{inside_arrows(json.dumps(context, ensure_ascii=False, default=str))}\n>>>"
@@ -1139,9 +1154,13 @@ def notices_of(answer: Dict[str, Any], *, task: str, panel: Dict[str, Any], fact
         if any(entry["state"] in ("failed", "loading") for entry in lists):
             out.append({"id": "list_unread"})
     # a cut list of values is why nothing was changed, never a remark on a change that needed none of it
-    elif task == "adjust_view" and not answer.get("actions"):
-        if any(entry["cut"] and entry["of"].startswith("variable:") for entry in facts.get("lists") or []):
+    elif task == "adjust_view":
+        lists = [entry for entry in facts.get("lists") or [] if entry["of"].startswith("variable:")]
+        if not answer.get("actions") and any(entry["cut"] for entry in lists):
             out.append({"id": "list_cut"})
+        # a list that was not read is said with the answer too: what was picked was picked without it
+        if any(entry["state"] == "failed" for entry in lists):
+            out.append({"id": "list_unread"})
     return out
 
 

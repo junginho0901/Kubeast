@@ -194,3 +194,20 @@ func TestAlertsList_EmptyMissingAndRefused(t *testing.T) {
 		t.Fatal("alerts_list is not a cluster-wide tool")
 	}
 }
+
+// An alert without one of the matchers the store was asked with (a cluster label) was not asked for: the answer gives
+// the matchers, and an empty one does not speak for the whole store.
+func TestAlertsList_GivesTheMatchersItAskedWith(t *testing.T) {
+	const reply = `{"alerts":[],"total":0,"states":{},"byName":[],"silences":[],"filter":["cluster=\"prod\""]}`
+	fakeK8sService(t, func(*http.Request) (int, string) { return 200, reply })
+	for _, state := range []string{"firing", "all"} {
+		out, err := handleAlertsList(ctxFor("c1"), args{"state": state}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := decode(t, out)
+		if !reflect.DeepEqual(m["filter"], []interface{}{`cluster="prod"`}) || !strings.Contains(m["hint"].(string), "matching filter") {
+			t.Fatalf("%s: %s", state, out)
+		}
+	}
+}

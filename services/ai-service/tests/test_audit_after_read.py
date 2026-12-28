@@ -99,7 +99,7 @@ class _McpTools:
 
 
 def _mcp(monkeypatch, stored, permissions_of=("ai.mcp.use", "ai.tool.*", "resource.*.edit", "resource.*.read")):
-    async def write(**_kw):
+    async def write(**kw):
         return stored
 
     async def ready():
@@ -178,7 +178,7 @@ class _InvestigationModel:
         return FAKE_LOG
 
 
-async def _investigate(monkeypatch, stored):
+async def _investigate(monkeypatch, stored, rows=None):
     from app.services.investigation.settings import InvestigationSettings
 
     service = _InvestigationModel()
@@ -189,7 +189,9 @@ async def _investigate(monkeypatch, stored):
     async def build(_cfg, _token, _cluster):
         return service
 
-    async def write(**_kw):
+    async def write(**kw):
+        if rows is not None:
+            rows.append(kw)
         return stored
 
     async def ready():
@@ -268,3 +270,22 @@ async def test_the_model_calls_work_while_rows_can_be_stored(monkeypatch, call, 
     out = await call(RAW, payload=PAYLOAD, request={"provider": "openai", "model": "m"})
     assert ran and rows[0][0] == action
     assert out.get("success") is True or out.get("models")
+
+
+async def test_an_investigation_call_that_cannot_be_read_is_recorded_as_a_call(monkeypatch):
+    rows = []
+    cut = _call("k8s_get_pod_logs", {})
+    cut.function.arguments = '{"namespace": "ap'
+    create = _InvestigationModel._create
+
+    async def unreadable_first(self, **kw):
+        done = await create(self, **kw)
+        return _completion(calls=[cut]) if len(self.calls) == 1 else done
+
+    monkeypatch.setattr(_InvestigationModel, "_create", unreadable_first)
+    service, out = await _investigate(monkeypatch, stored=True, rows=rows)
+    assert [c["tool"] for c in out["tool_calls"]] == ["k8s_get_pod_logs"]
+    assert out["tool_calls"][0]["args"] == {} and "could not be read" in out["tool_calls"][0]["error"]
+    called = [r for r in rows if r["action"] == "ai.tool.call"]
+    assert [r["result"] for r in called] == ["failure"] and called[0]["after"]["tool"] == "k8s_get_pod_logs"
+    assert FAKE_LOG not in json.dumps(service.calls[-1])

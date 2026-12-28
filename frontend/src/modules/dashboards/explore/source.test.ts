@@ -4,6 +4,7 @@ const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(
 const traces = vi.hoisted(() => ({ tags: vi.fn() }))
 vi.mock('../api', () => ({ queryApi: api, traceApi: traces, QUERY_BASE: '/obs', dashboardsApi: {} }))
 
+import '../strings'
 import { contextAt, type CompletionContext, type QueryStore } from './completion'
 import { METRIC_NAMES_MAX, completionSource } from './source'
 
@@ -25,6 +26,17 @@ beforeEach(() => {
 })
 
 describe('the names a store holds for the AI help', () => {
+  it('are a metric store\'s label names on the metrics asked, in one read, and a failed read is said', async () => {
+    api.labels.mockResolvedValue({ available: true, names: ['job'], truncated: true })
+    const read = source('prometheus').seriesLabels
+    expect(await read?.(['up', 'node_load1'])).toEqual({ names: ['job'], truncated: true })
+    expect(api.labels).toHaveBeenCalledTimes(1)
+    expect(api.labels.mock.calls[0][1]).toMatchObject({ selector: '{__name__=~"up|node_load1"}' })
+    api.labels.mockRejectedValue(new Error('refused'))
+    expect(await read?.('x_total')).toMatchObject({ names: [], failed: 'refused' })
+    expect(source('loki').seriesLabels).toBeUndefined()
+  })
+
   it('are a log store\'s labels, a trace store\'s resource and span attributes, and none of a metric store', async () => {
     api.logLabels.mockResolvedValue({ values: ['k8s_namespace_name', 'app'] })
     for (const store of ['loki', 'victorialogs'] as const) expect(await source(store).attributeNames?.()).toEqual(['k8s_namespace_name', 'app'])
@@ -53,6 +65,12 @@ describe('the suggestions of a word', () => {
       ['metric', 'http_requests_total', 'counter'],
       ['metric', 'go_http_requests', undefined],
     ])
+  })
+
+  it('says a metric whose targets report different types differs, and names no one type', async () => {
+    api.metrics.mockResolvedValue({ available: true, metrics: [{ name: 'http_requests_total', type: 'counter', types_differ: true }], truncated: false })
+    const out = await source().suggest(ctxOf('prometheus', 'sum(rate(http|'))
+    expect(out.items.map((s) => s.detail)).toEqual(['Type differs between targets'])
   })
 
   it('filters a longer word from a shorter one whole answer, and asks again only past a cut one', async () => {

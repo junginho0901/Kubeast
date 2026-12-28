@@ -11,6 +11,13 @@ const STATS_PIPE_FUNCTIONS = new Set([
 ])
 
 /**
+ * The query with every `#` comment written as spaces, so what is left stands where it stood. A comment runs from a `#`
+ * outside a string to the end of its line (LogsQL, and PromQL and LogQL alike); a string that does not end keeps the rest.
+ */
+export const blankComments = (query: string): string =>
+  query.replace(/("(?:[^"\\]|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?$)|`[^`]*(?:`|$))|#[^\n]*/g, (all: string, string?: string) => string ?? ' '.repeat(all.length))
+
+/**
  * Whether a LogsQL query draws numbers: a pipe at the top level that starts with stats, by, or a stats function and its
  * `(` (`| stats by (…) count()`, `| count()`), in any case, as VictoriaLogs reads its words (it lowers them) and the
  * server tells them. Strings (", ', `) and # comments are passed over, and so is what stands inside parentheses (a subquery).

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The service panel as it draws and what it reads: the names alone until a service is chosen, then two instant queries
 // and one search; a plain line where the cluster has no span metrics.
 
-const state = vi.hoisted(() => ({ store: 'tempo' as string, traces: 'on' as string, namespaces: null as string[] | null, services: ['web'] as string[], instant: vi.fn(), search: vi.fn() }))
+const state = vi.hoisted(() => ({ store: 'tempo' as string, traces: 'on' as string, namespaces: null as string[] | null, services: ['web'] as string[], available: true, instant: vi.fn(), search: vi.fn() }))
 vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => ({ traces: { state: state.traces } }) }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ namespacesOn: () => state.namespaces }) }))
 
@@ -13,7 +13,7 @@ vi.mock('../useTraceStore', () => ({ useTraceStore: () => state.store }))
 // the window layer (focus and Escape) has its own test; this DOM has no focus
 vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: (p: { children: unknown }) => p.children }))
 vi.mock('../api', () => ({ queryApi: { instant: state.instant }, traceApi: { search: state.search } }))
-const answer = (_c: string, q: string) => Promise.resolve({ available: true, results: q.startsWith('group by (service_name)') ? state.services.map((s) => ({ metric: { service_name: s }, value: 1 })) : q.includes('SERVER') ? [{ metric: { span_name: 'GET /a' }, value: 40 }] : [] })
+const answer = (_c: string, q: string) => Promise.resolve({ available: state.available, results: q.startsWith('group by (service_name)') ? state.services.map((s) => ({ metric: { service_name: s }, value: 1 })) : q.includes('SERVER') ? [{ metric: { span_name: 'GET /a' }, value: 40 }] : [] })
 // the reads of a chosen service: every instant query but the names
 const serviceReads = () => state.instant.mock.calls.filter((c) => !(c[1] as string).startsWith('group by')).length
 vi.mock('@/components/ui/Select', () => ({
@@ -126,11 +126,34 @@ describe('the service panel', () => {
     expect(state.search).not.toHaveBeenCalled()
   })
 
+  it.each([['unknown', 'unreadable'], ['off', 'unreadable']])('says the trace store could not be read, not that it is another kind (%s, %s)', async (traces, store) => {
+    state.traces = traces
+    state.store = store
+    const m = await draw()
+    await m.click(m.find('service-detail-service'))
+    await m.settle()
+    await m.settle()
+    expect(m.find('service-detail-store-unread')!.textContent).toBe('dashboards.serviceDetail.storeUnread')
+    expect(m.find('service-detail-no-search')).toBeNull()
+    expect(state.search).not.toHaveBeenCalled()
+  })
+
   it.each([[null, 'dashboards.serviceDetail.noMetrics'], [['shop'], 'dashboards.serviceDetail.noMetricsLimited']])('says there are no span metrics (namespaces %s) and reads nothing more', async (namespaces, text) => {
     state.services = []
     state.namespaces = namespaces
     await draw()
     expect(mounted!.find('service-detail-no-metrics')!.textContent).toBe(text)
     expect(state.instant).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the Service details window of a cluster with no Prometheus', () => {
+  it('says there is none to read, not that it has no span metrics', async () => {
+    state.available = false
+    const m = await draw()
+    await vi.waitFor(() => expect(m.find('service-detail-no-metrics')).not.toBeNull())
+    expect(m.text()).toContain('dashboards.panel.noPrometheus')
+    state.available = true
+    await m.unmount()
   })
 })

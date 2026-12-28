@@ -315,6 +315,9 @@ type PromMetricInfo struct {
 	Type string `json:"type,omitempty"`
 	Help string `json:"help,omitempty"`
 	Unit string `json:"unit,omitempty"`
+	// the two entries read for the metric differ in their type, or their help; false says nothing of the other targets
+	TypesDiffer bool `json:"types_differ,omitempty"`
+	HelpDiffers bool `json:"help_differs,omitempty"`
 }
 
 // PrometheusMetricNames lists metric names seen in the last hour whose name
@@ -400,7 +403,7 @@ func (s *Service) PrometheusMetricNamesFor(ctx context.Context, pattern string, 
 	var meta map[string]PromMetricInfo
 	if _, nsScoped := promNamespacesOf(ctx); !nsScoped {
 		// refused room for it too: names alone, not a refusal of the names
-		if raw, err := s.promSharedData(ctx, src, "/api/v1/metadata?limit_per_metric=1"); err == nil {
+		if raw, err := s.promSharedData(ctx, src, "/api/v1/metadata?limit_per_metric=2"); err == nil {
 			meta = pickMetadata(raw, picked)
 		}
 	}

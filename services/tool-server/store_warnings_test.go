@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -100,6 +103,92 @@ func TestStoreWarnings_TheRegistrationLineIsNotAPartialAnswer(t *testing.T) {
 		lines, _ := m["store_warnings"].([]interface{})
 		if m["store_notice"] != notice || len(lines) != 2 || lines[0] != "first" || lines[1] != "second" || m["store_warnings_note"] == nil {
 			t.Fatalf("with a partial answer: %v", m)
+		}
+	}
+}
+
+// The store's remarks on a query (infos) reach the result apart from the warnings, as the screen keeps them: at most two
+// lines of 200 characters, with no sentence of ours, and nothing when there are none.
+func TestStoreInfos_ApartFromTheWarningsAndCut(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	base := storeQuery(t, storeAnswerNoWarnings)
+	long := strings.Repeat("é", 300)
+	out := storeQuery(t, strings.TrimSuffix(storeAnswerNoWarnings, "}")+`,"infos":["PromQL info: metric might not be a counter","`+long+`","a third line"]}`)
+	m := decode(t, out)
+	lines, _ := m["store_infos"].([]interface{})
+	if len(lines) != 2 || lines[0] != "PromQL info: metric might not be a counter" || utf8.RuneCountInString(lines[1].(string)) != 201 {
+		t.Fatalf("store_infos: %s", out)
+	}
+	if m["warnings"] != nil || m["store_warnings"] != nil || strings.Contains(out, "a third line") {
+		t.Fatalf("an info is not a warning: %s", out)
+	}
+	if same := storeQuery(t, strings.TrimSuffix(storeAnswerNoWarnings, "}")+`,"infos":["  "]}`); same != base {
+		t.Fatalf("blank infos:\n%s\nwant\n%s", same, base)
+	}
+}
+
+// A model reads a long result from its start and only so far: the store's remarks come before the series.
+func TestStoreInfos_BeforeTheSeries(t *testing.T) {
+	points := strings.TrimSuffix(strings.Repeat(`[1700000000,"1"],`, 60), ",")
+	series := strings.TrimSuffix(strings.Repeat(`{"metric":{"pod":"a"},"points":[`+points+`]},`, 3), ",")
+	out := storeQuery(t, `{"available":true,"results":[`+series+`],"infos":["PromQL info: metric might not be a counter"]}`)
+	if at := strings.Index(out, `"store_infos"`); at < 0 || at > strings.Index(out, `"results"`) {
+		t.Fatalf("store_infos after the results: %d", at)
+	}
+}
+
+// The cases ai-service's panel reads are tested with too (tests/test_dashboard_panel_query.py).
+func TestStoreWarnings_TheCasesSharedWithThePanelReads(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	raw, err := os.ReadFile("../ai-service/tests/fixtures/store_warning_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name          string   `json:"name"`
+		Warnings      []string `json:"warnings"`
+		StoreWarnings []string `json:"store_warnings"`
+		Partial       bool     `json:"partial"`
+		StoreNotice   string   `json:"store_notice"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatal(len(cases), err)
+	}
+	for _, c := range cases {
+		list, _ := json.Marshal(c.Warnings)
+		m := decode(t, storeQuery(t, storeAnswerWith(string(list))))
+		lines, _ := m["store_warnings"].([]interface{})
+		got := []string{}
+		for _, l := range lines {
+			got = append(got, l.(string))
+		}
+		notice, _ := m["store_notice"].(string)
+		if !slices.Equal(got, c.StoreWarnings) || (m["store_warnings_note"] != nil) != c.Partial || notice != c.StoreNotice {
+			t.Errorf("%s: %q note %v notice %q", c.Name, got, m["store_warnings_note"], notice)
+		}
+	}
+}
+
+// Prometheus's "infos" about the query reach the result apart from the warnings, two lines of 200 characters at most,
+// with the switch on or off; without them the result has no such key.
+func TestStoreInfos_CutAndSaidApartFromWarnings(t *testing.T) {
+	long := strings.Repeat("é", 300)
+	for _, on := range []string{"true", ""} {
+		t.Setenv("AI_STORE_WARNINGS", on)
+		out := storeQuery(t, `{"available":true,"results":[{"metric":{"pod":"a"},"value":[1700000000,"1"]}],"infos":["metric might not be a counter","`+long+`","a third line"]}`)
+		m := decode(t, out)
+		lines, ok := m["store_infos"].([]interface{})
+		if !ok || len(lines) != 2 || lines[0] != "metric might not be a counter" || utf8.RuneCountInString(lines[1].(string)) != 201 {
+			t.Fatalf("switch %q: %s", on, out)
+		}
+		if note, _ := m["store_infos_note"].(string); note != "The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result." || m["store_warnings"] != nil || m["warnings"] != nil || strings.Contains(out, "a third line") {
+			t.Errorf("switch %q: %s", on, out)
+		}
+		if at := func(k string) int { return strings.Index(out, `"`+k+`":`) }; at("store_infos") > at("results") {
+			t.Errorf("switch %q: the infos follow the results: %s", on, out)
+		}
+		if plain := decode(t, storeQuery(t, storeAnswerNoWarnings)); plain["store_infos"] != nil || plain["store_infos_note"] != nil {
+			t.Errorf("switch %q: an answer without infos has the keys", on)
 		}
 	}
 }

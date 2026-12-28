@@ -67,7 +67,7 @@ def _variables(doc: Any) -> Dict[str, Any]:
 def _reads(value: Any) -> set:
     """The variable names written anywhere in a value's strings."""
     if isinstance(value, str):
-        return {m.group("a") or m.group("b") or m.group("c") for m in plans._REF.finditer(value)}
+        return set(plans._read_names(value))  # ${name.field} reads name too
     items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
     return set().union(*(_reads(v) for v in items)) if items else set()
 
@@ -99,7 +99,8 @@ def apply(base: Any, operations: Any) -> Edited:
     # a placeholder the model reads in place of a hidden value must not be written where the value was
     if found := _placeholders({"operations": operations}):
         raise Refused("masked", f"the operations hold {', '.join(found[:5])}: a placeholder read in place of a value that is never given."
-                                " Leave that value out, or ask the user for it")
+                                " Leave that value out, or ask the user for it. If it stands inside a longer text, do not write that"
+                                " text again: leave it as it is and tell the user to change it on the screen")
     try:
         document = plans.apply_patch(base, operations)
     except plans.PatchError as e:

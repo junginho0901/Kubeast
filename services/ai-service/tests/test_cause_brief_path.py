@@ -131,6 +131,26 @@ def test_on_the_brief_gives_the_named_workloads_path_with_two_candidates(monkeyp
     assert brief.record["path"] == {"of": "Deployment/ordering/ordering-api", "in_front": 1, "calls": 1}
 
 
+@pytest.mark.parametrize("forbidden", [[], ["Service"]], ids=["no such Service", "Services not listed for this role"])
+def test_on_a_called_service_that_only_a_route_names_is_not_given_with_no_pods(monkeypatch, forbidden):
+    monkeypatch.setenv(SWITCH, "true")
+    service = "Service/archive/archive-indexer"
+    plan = cause_brief.Plan("why is ordering-api failing?", TOOLS, changes_view=True, now=fx.NOW, clock=lambda: 0.0)
+    while (step := plan.next_read()) is not None:
+        text = spec_yaml(step[1]) if step[0] == "k8s_get_resource_yaml" else fx.answer(STATE, "causeDiscovery", step[0], step[1], True)
+        if step == ("resource_graph", {"namespace": "archive"}):
+            data = json.loads(text)
+            assert any(n["id"] == service for n in data["nodes"])
+            data["nodes"] = [n for n in data["nodes"] if n["id"] != service]
+            data["edges"] = [e for e in data["edges"] if service not in (e["source"], e["target"])]
+            data["edges"].append({"type": "routes", "source": "Ingress/archive/web", "target": service})
+            data["forbidden_kinds"] = forbidden
+            text = json.dumps(data)
+        plan.took(step[0], step[1], ok=True, text=text)
+    path = path_of(plan.brief(12000))
+    assert path["calls"] == [] and path["hosts_not_listed"] == 2
+
+
 def test_on_no_value_of_the_environment_reaches_the_brief(monkeypatch):
     monkeypatch.setenv(SWITCH, "true")
     for state in fx.states():

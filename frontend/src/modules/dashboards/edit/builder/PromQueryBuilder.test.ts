@@ -12,7 +12,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import SearchPicker from '../SearchPicker'
 import { filterPickerItems, pickerMove } from '../pickerList'
 import { useDebounced } from '../useDebounced'
-import type { BuilderSource } from './source'
+import { builderSource, type BuilderSource } from './source'
 import type { CompletionSource } from '../../explore/source'
 
 // The builder as it first draws: the mode it is in, the note for a query it cannot hold, and the form or the code box
@@ -126,5 +126,135 @@ describe('a read that waits for the typing to stop', () => {
     expect(run()).toBe('a')
     await new Promise((r) => setTimeout(r, 40))
     expect(run()).toBe('abc')
+  })
+})
+
+describe('a metric whose targets report different types', () => {
+  const told = async (extra: Record<string, unknown>) => {
+    const items = [{ name: 'x_total', type: 'counter', help: 'h', ...extra }]
+    const own: BuilderSource = { ...source, metrics: async () => ({ items, truncated: false }) }
+    fakeUnmount()
+    // the form is a part of its own, which runs when React draws it: found by its state and drawn here
+    const [form] = elementsOf(draw('x_total', { source: own }), (p, type) => typeof type === 'function' && 'state' in p && 'depth' in p)
+    const part = form as unknown as { type: (p: unknown) => unknown; props: unknown }
+    fakeUnmount()
+    const run = () => part.type(part.props)
+    fakeRender(run)
+    await new Promise((done) => setTimeout(done, 0))
+    // the line under the metric is the one that ends with its help
+    return textsOf(fakeRender(run)).find((line) => line.endsWith(' · h'))
+  }
+
+  it('is said to differ, and no one type is named', async () => {
+    expect(await told({})).toBe('dashboards.builder.kind.counter · h')
+    expect(await told({ types_differ: true })).toBe('dashboards.builder.typesDiffer · h')
+  })
+})
+
+describe('the kind the builder goes by', () => {
+  // a part of the builder, found among what a draw hands React and drawn as React would, twice: the second sees what was read
+  const part = async (tree: unknown, match: (p: Record<string, unknown>) => boolean) => {
+    const [found] = elementsOf(tree, (p, type) => typeof type === 'function' && match(p))
+    const one = found as unknown as { type: (p: unknown) => unknown; props: unknown }
+    fakeUnmount()
+    const run = () => one.type(one.props)
+    fakeRender(run)
+    await new Promise((done) => setTimeout(done, 0))
+    return fakeRender(run)
+  }
+  const holding = (info: Record<string, unknown> & { name: string }): BuilderSource => ({ ...source, metrics: async () => ({ items: [info], truncated: false }) })
+
+  it('is the ending of the name when the targets report different types', async () => {
+    fakeUnmount()
+    const form = await part(draw('lat_count', { source: holding({ name: 'lat_count', type: 'summary', types_differ: true }) }), (p) => 'state' in p && 'depth' in p)
+    const [operations] = elementsOf(form, (p) => String(p.testId).endsWith('-add-operation'))
+    const items = operations.props.items as { value: string; recommended?: boolean }[]
+    expect(items.filter((i) => i.recommended).map((i) => i.value)).toContain('rate')
+  })
+
+  const noteOf = async (value: string, info: Record<string, unknown> & { name: string }) => {
+    fakeUnmount()
+    const run = () => PromQueryBuilder({ value, onChange: vi.fn(), onRun: vi.fn(), source: holding(info), completion, mode: 'code' })
+    const [toggle] = byId(fakeRender(run), 'prom-builder-explain-toggle')
+    ;(toggle.props.onCheckedChange as (on: boolean) => void)(true)
+    const explanation = await part(fakeRender(run), (p) => 'state' in p && !('depth' in p))
+    const [ask] = elementsOf(explanation, (p) => p.testId === 'prom-builder-explain-ai')
+    return (ask.props.request as () => { note: Record<string, unknown> })().note
+  }
+
+  it('in the note of the AI explanation is said to differ, never a type taken from the name', async () => {
+    const note = await noteOf('sum(jobs_total)', { name: 'jobs_total', type: 'gauge', types_differ: true })
+    expect(note.metric_kind).toBe('differs between targets')
+    expect(note.warnings).toBeUndefined()
+  })
+
+  it('is left out of the note where the store keeps none', async () => {
+    const note = await noteOf('sum(jobs_total)', { name: 'jobs_total', type: 'unknown' })
+    expect(note.metric_kind).toBeUndefined()
+    expect(note.warnings).toBeUndefined()
+  })
+
+  it('is of the cluster and store the builder reads now, and of none while that is being read', async () => {
+    fakeUnmount()
+    const holds = (cluster: string, type: string, store?: string) => builderSource({ cluster, store, read: (_key, read) => read(), api: { metrics: async () => ({ metrics: [{ name: 'jobs_total', type }] }) } as never })
+    let from = holds('a', 'gauge')
+    const run = () => PromQueryBuilder({ value: 'sum(jobs_total)', onChange: vi.fn(), onRun: vi.fn(), source: from, completion, mode: 'code' })
+    const [toggle] = byId(fakeRender(run), 'prom-builder-explain-toggle')
+    ;(toggle.props.onCheckedChange as (on: boolean) => void)(true)
+    const [found] = elementsOf(fakeRender(run), (p, type) => typeof type === 'function' && 'state' in p && !('depth' in p))
+    const explain = found as unknown as { type: (p: unknown) => unknown; props: Record<string, unknown> }
+    fakeUnmount()
+    const kind = () => {
+      const [ask] = elementsOf(fakeRender(() => explain.type({ ...explain.props, source: from })), (p) => p.testId === 'prom-builder-explain-ai')
+      return (ask.props.request as () => { note: Record<string, unknown> })().note.metric_kind
+    }
+    const read = async () => { kind(); await new Promise((done) => setTimeout(done, 0)); return kind() }
+    expect(await read()).toBe('gauge')
+    from = holds('b', 'counter')
+    expect(kind()).toBeUndefined()
+    expect(await read()).toBe('counter')
+    from = holds('b', 'summary', 'other')
+    expect(await read()).toBe('summary')
+  })
+
+  it('is read once for a name typed with the explanation open, after the typing stops', async () => {
+    fakeUnmount()
+    const metrics = vi.fn(async () => ({ items: [], truncated: false }))
+    const run = () => PromQueryBuilder({ value: 'up', onChange: vi.fn(), onRun: vi.fn(), source: { ...source, metrics }, completion, mode: 'code' })
+    const [toggle] = byId(fakeRender(run), 'prom-builder-explain-toggle')
+    ;(toggle.props.onCheckedChange as (on: boolean) => void)(true)
+    const [found] = elementsOf(fakeRender(run), (p, type) => typeof type === 'function' && 'state' in p && !('depth' in p))
+    const explain = (found as unknown as { type: (p: unknown) => unknown }).type
+    fakeUnmount()
+    vi.useFakeTimers()
+    try {
+      const typed = (metric: string) => fakeRender(() => explain({ state: { metric, labels: [], operations: [] }, source: { ...source, metrics } }))
+      typed('')
+      const name = 'jobs_total'
+      for (let n = 1; n <= name.length; n++) {
+        typed(name.slice(0, n))
+        await vi.advanceTimersByTimeAsync(100)
+      }
+      expect(metrics).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1000)
+      typed(name)
+      await vi.advanceTimersByTimeAsync(0)
+      typed(name)
+      expect(metrics.mock.calls).toEqual([[name]])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('in the note of the AI explanation is the store type, not what the name ends with', async () => {
+    fakeUnmount()
+    const run = () => PromQueryBuilder({ value: 'sum(pool_threads_count)', onChange: vi.fn(), onRun: vi.fn(), source: holding({ name: 'pool_threads_count', type: 'gauge' }), completion, mode: 'code' })
+    const [toggle] = byId(fakeRender(run), 'prom-builder-explain-toggle')
+    ;(toggle.props.onCheckedChange as (on: boolean) => void)(true)
+    const explanation = await part(fakeRender(run), (p) => 'state' in p && !('depth' in p))
+    const [ask] = elementsOf(explanation, (p) => p.testId === 'prom-builder-explain-ai')
+    const { note } = (ask.props.request as () => { note: Record<string, unknown> })()
+    expect(note.metric_kind).toBe('gauge')
+    expect(note.warnings).toBeUndefined()
   })
 })

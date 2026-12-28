@@ -10,6 +10,8 @@ list_clusters all go through here. Features are cached a minute per cluster.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional
@@ -223,6 +225,21 @@ async def fetch_features(k8s_client, cluster: Optional[str]) -> Optional[Dict[st
     return features
 
 
+async def scrape_intervals(k8s_client, cluster: Optional[str], seconds: float, doc: Any) -> Dict[str, str]:
+    """How often the cluster's metrics stores are scraped, by source (features.prometheus.scrapeIntervals), for a document
+    that uses $__rate_interval or $__interval; empty when none is set or the features were not read in time."""
+    text = "" if k8s_client is None else json.dumps(doc, default=str)
+    if "__rate_interval" not in text and "__interval" not in text:
+        return {}
+    try:
+        found = await asyncio.wait_for(fetch_features(k8s_client, cluster), max(0.0, seconds))
+    except Exception:
+        return {}
+    prometheus = found.get("prometheus") if isinstance(found, dict) else None
+    every = prometheus.get("scrapeIntervals") if isinstance(prometheus, dict) else None
+    return {k: v for k, v in every.items() if isinstance(v, str)} if isinstance(every, dict) else {}
+
+
 def gated(name: str) -> bool:
     return name in GATES or name in REQUIRED_PERMISSIONS
 
@@ -329,11 +346,17 @@ def offer_trace_sources(tools: List[Dict], features: Optional[Dict[str, Any]]) -
     return out
 
 
+_NOT_READ = object()
+
+
 async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     """The chat's tool list for the service's active cluster and token, timeline's changes view and the words of
     AI_QUIET_CHANGES, AI_TOOL_RESULT_DETAILS, AI_TRACE_SPAN_TABLE, AI_YAML_SPEC_FIRST, AI_FAULT_ONSET,
     CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP, AI_CAUSE_DISCOVERY and AI_LOG_READ_WHOLE only with their switches, and the
-    words of a Jaeger trace store only where it is one."""
+    words of a Jaeger trace store only where it is one.
+
+    A caller that has read the cluster's features itself leaves them in service.read_features (None: it did not get
+    them), and they are not read a second time."""
     tools = offer_alert_routing(offer_log_read_whole(offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools))))))))
     tools = offer_ended_and_silence_scope(tools)
     names = _names(tools)
@@ -342,7 +365,10 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     cluster = getattr(service, "cluster_name", None) or ""
     token = getattr(service, "token", None)
     features = None
-    if any(n in GATES or n in PARAM_GATES for n in names if permitted(n, token, cluster)):
+    known = getattr(service, "__dict__", {}).get("read_features", _NOT_READ)
+    if known is not _NOT_READ:
+        features = known
+    elif any(n in GATES or n in PARAM_GATES for n in names if permitted(n, token, cluster)):
         k8s = getattr(service, "k8s_service", None)
         features = await fetch_features(k8s, cluster) if k8s is not None else None
     from app.services.ai import trace_insights, window_values

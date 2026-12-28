@@ -41,6 +41,21 @@ export interface Suggestion {
 }
 
 export const METRIC_NAME = /^[A-Za-z_:][A-Za-z0-9_:]*$/
+
+// a name a selector can ask for: a dotted one (OpenTelemetry's) by a pattern only
+const SELECTED_NAME = /^[A-Za-z_:][A-Za-z0-9_:.]*$/
+
+/** Whether a label read's selector can name this metric. */
+export const selectable = (name: string): boolean => SELECTED_NAME.test(name)
+
+/** The series selector a label read asks: one metric by its name, several by a pattern of their names; none for no usable name. */
+export function seriesSelector(metric: string | readonly string[] = ''): string | undefined {
+  const names = (typeof metric === 'string' ? [metric] : metric).filter(selectable)
+  if (names.length === 0) return undefined
+  if (names.length === 1 && METRIC_NAME.test(names[0])) return names[0]
+  // the dot is the one character of these names a pattern reads as another
+  return `{__name__=~"${names.join('|').replaceAll('.', '[.]')}"}`
+}
 export const LABEL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 // promql/parser v0.316.0 functions.go, the entries not marked Experimental

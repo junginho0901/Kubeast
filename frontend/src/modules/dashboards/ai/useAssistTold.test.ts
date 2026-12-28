@@ -61,6 +61,29 @@ describe('the panel editor\'s help says what it knows', () => {
     await expect(hook().loadNames!('namespace', '')).rejects.toThrow('refused')
   })
 
+  it('sends a metric list that was not read as failed, not as a list with nothing in it', async () => {
+    source.metrics.mockResolvedValueOnce({ items: [], truncated: false, failed: '502' })
+    await hook().run('write_query', 'restarts')
+    const sent = post.mock.calls.at(-1)?.[1] as { facts: { lists: { of: string; state: string }[] } }
+    expect(sent.facts.lists.find((l) => l.of === 'metrics')).toMatchObject({ state: 'failed' })
+  })
+
+  it('writes nothing into the panel when the answer proposes nothing', async () => {
+    post.mockResolvedValue(reply({ say: 'This screen reads metrics only.', actions: [] }))
+    const setDraft = vi.fn()
+    const only = () => fakeRender(() => useAssist({ ...input(), setDraft }))
+    await only().run('write_query', 'lines with a timeout')
+    expect(setDraft).not.toHaveBeenCalled()
+    expect(only().say).toBe('This screen reads metrics only.')
+  })
+
+  it('offers every namespace to the choice: one past the first two hundred is found by typing it', async () => {
+    const many = Array.from({ length: 250 }, (_, i) => ({ name: `team-${String(i).padStart(3, '0')}` }))
+    get.mockResolvedValueOnce({ data: many }).mockResolvedValueOnce({ data: many })
+    expect(await hook().loadNames!('namespace', '')).toMatchObject({ truncated: true })
+    expect(await hook().loadNames!('namespace', 'team-249')).toEqual({ items: ['team-249'], truncated: false })
+  })
+
   it('an answer that could not be read is a failure for an explanation too', async () => {
     post.mockResolvedValue(reply({ say: '', actions: [], invalid: true }))
     await hook().run('explain_panel')

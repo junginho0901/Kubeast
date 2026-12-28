@@ -17,9 +17,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_time
+from app.services.ai import features
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_cut import clipped, masked_cut, numbered
+from app.services.k8s_client import K8sServiceClient
 
 TOOL = "dashboards_panel_query"
+FEATURES_SECONDS = 5.0  # for the stores' scrape intervals; without them the windows are those of no interval
 RANGE_PATH = "/api/v1/obs/prometheus/query_range"
 INSTANT_PATH = "/api/v1/obs/prometheus/query"
 MAX_SERIES = 12
@@ -55,15 +59,11 @@ def _round(value: float) -> float:
     return float(f"{value:.6g}")
 
 
-def _label(value: Any) -> str:
-    return str(value)[:MAX_LABEL_CHARS]
-
-
 def series_summary(item: Any) -> Dict[str, Any]:
     """One series of the pool's answer ({metric, points: [{t, v}]}) as its labels and five numbers."""
     item = item if isinstance(item, dict) else {}
     metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
-    labels = {_label(k): _label(v) for k, v in list(metric.items())[:MAX_LABELS]}
+    labels = {clipped(str(k), MAX_LABEL_CHARS): clipped(str(v), MAX_LABEL_CHARS) for k, v in list(metric.items())[:MAX_LABELS]}
     values = [n for p in (item.get("points") if isinstance(item.get("points"), list) else [])
               if isinstance(p, dict) for n in [_number(p.get("v"))] if n is not None]
     out: Dict[str, Any] = {"labels": labels, "points": len(values)}
@@ -119,9 +119,11 @@ def panel_note(doc: Any, panel: Any, own: dashboard_time.Range, said: str) -> st
     note = [said] if said else []
     time_from = str(plans._obj(plans._obj(panel).get("ext")).get("timeFrom") or "")
     zone = str(plans.spec_of(doc).get("timezone") or "").strip()
-    if zone in ("", "browser") and "/" in time_from and ROUNDED_IN_UTC not in said:
+    if zone in ("", "browser") and "/" in time_from and ROUNDED_IN_UTC not in said and not dashboard_time.unread_from(panel, own):
         note.append(ROUNDED_IN_UTC)
     start, end = own.seconds
+    unread = dashboard_time.unread_notes(panel, own)
+    note += unread
     if own.ended_early:
         note.append(ENDED_EARLY)
     if end - start > MAX_SPAN:
@@ -206,11 +208,65 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
                            "series": [series_summary(r) for r in results[:MAX_SERIES]]}
     if len(results) > MAX_SERIES:
         out["series_cut"] = len(results) - MAX_SERIES
+    out.update(store_said(data))
     if data.get("outOfScope"):
         out["note"] = "its series carry no namespace label, so they are outside the namespaces this person may read"
     return out
 
 
+# tool-server's sentence beside a store's warnings (services/tool-server/store_warnings.go storeWarningsPartial).
+STORE_PARTIAL = ("The store answered with part of the data: these series may be a part of what exists, so a missing series "
+                 "or a low value may come from that.")
+
+# tool-server's sentence beside a store's remarks (storeInfosNote there).
+STORE_INFOS_NOTE = ("The store's remarks on the query. Some are false positives (a counter name without _total). One that says "
+                    "samples were ignored or did not match means those samples are not in this result.")
+
+
+# k8s-service's two lines about the store itself (services/pkg/storeurl): no partial answer, so each is given whole and takes
+# no place of the store's own warnings, as tool-server gives them.
+STORE_NOTICES = (
+    "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so "
+    "the answer may hold other clusters' series; name the store by its URL to have them applied",
+    "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': "
+    "set it in Admin → Clusters.")
+
+
+# Prometheus' remark that the query is off, not that data was left out: passed on, but no partial answer.
+QUERY_WARNING = "PromQL warning: "
+
+
+def _capped(said: Any) -> List[str]:
+    """A store's own lines as they reach the model, bounded as tool-server's: blank ones dropped, two of 200 characters."""
+    lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
+    return [masked_cut(i, 200) for i in lines[:2]]
+
+
+def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The data fields of what the store said of a query: its warnings with the sentence that the answer may be a part, and
+    its remarks ("infos": not failures)."""
+    out: Dict[str, Any] = {}
+    said = data.get("warnings") if isinstance(data.get("warnings"), list) else []
+    if notices := [w for w in said if w in STORE_NOTICES]:
+        out["store_notice"] = notices[-1]
+    rest = [w for w in said if isinstance(w, str) and w.strip() and w not in STORE_NOTICES]
+    rest.sort(key=lambda w: w.strip().startswith(QUERY_WARNING))  # those of a part first, so the cap does not drop them
+    if warnings := _capped(rest):
+        out["store_warnings"] = warnings
+        if not rest[0].strip().startswith(QUERY_WARNING):
+            out["store_warnings_note"] = STORE_PARTIAL
+    if infos := _capped(data.get("infos")):
+        out["store_infos"], out["store_infos_note"] = infos, STORE_INFOS_NOTE
+    return out
+
+
+async def scrape_of(authorization: Optional[str], cluster: str, doc: Any) -> Dict[str, str]:
+    """features.scrape_intervals of the cluster, read as the person."""
+    k8s = K8sServiceClient(authorization=authorization, cluster_name=cluster)
+    return await features.scrape_intervals(k8s, cluster, FEATURES_SECONDS, doc)
+
+
+@numbered
 async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,
               now: float, numbers: Any = None, statuses: Optional[List[int]] = None,
               readable: Optional[Callable[[str], bool]] = None) -> tuple:
@@ -228,7 +284,7 @@ async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Opt
         return json.dumps({"error": str(e)}, ensure_ascii=False), None
     headers = {"Authorization": authorization.strip()} if authorization and authorization.strip() else {}
     client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
-    value = await _answer(client, path, args, cluster, now, readable)
+    value = await _answer(client, path, args, cluster, now, readable, authorization)
     if statuses is not None:
         statuses.append(_CODES.get(value.get("status"), 200))
     masked, stats = redact.redact_object(value, redact.from_env(), numbers=numbers)
@@ -239,7 +295,7 @@ async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Opt
 
 
 async def _answer(client, path: str, args: Dict[str, Any], cluster: str, now: float,
-                  readable: Optional[Callable[[str], bool]] = None) -> Dict[str, Any]:
+                  readable: Optional[Callable[[str], bool]] = None, authorization: Optional[str] = None) -> Dict[str, Any]:
     try:
         response = await client.request("GET", path)
     except Exception as e:  # the gateway did not answer
@@ -274,7 +330,8 @@ async def _answer(client, path: str, args: Dict[str, Any], cluster: str, now: fl
     rng, said = window(args, doc, now)
     own = so_far(dashboard_time.panel_range(panels[panel], rng), now)
     end, span = read_window(own)
-    rows = plans.panels(doc, values, span, check={panel})
+    every = await scrape_of(authorization, cluster, doc)
+    rows = plans.panels(doc, values, span, check={panel}, scrape=every)
     row = next((r for r in rows if r.id == panel), None)
     out: Dict[str, Any] = {"status": "ok", "dashboard": plans._words(plans._obj(doc.get("metadata")).get("title")),
                            "panel": panel, "title": row.title if row else "", "kind": row.kind if row else "",

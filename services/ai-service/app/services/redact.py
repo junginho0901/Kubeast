@@ -121,18 +121,24 @@ class Numbers:
         self._next: Dict[str, int] = {}  # per kind, one past the highest number, worked out when first needed
         self.values: Optional[Dict[str, str]] = None  # placeholder → value, only once keep_values is on
         self.held: set = set()
+        self.own: set = set()  # the placeholders of values that keep_own was called after
 
     def keep_values(self) -> None:
         """Keep each placeholder's value for this run's answer to the person who asked (the chat stream only)."""
         if self.values is None:
             self.values = {}
 
+    def keep_own(self) -> None:
+        """The placeholders given so far stand for values of this answer, so a later text that holds one (a text masked
+        before it was cut) does not count it as held. Go: Numbers.KeepOwn."""
+        self.own.update(self.values or ())
+
     def hold(self, text: str) -> None:
         """Count the numbered placeholders ``text`` already holds: the next new number goes past them and, while values
         are kept, none of them is given a value."""
         self.start_after(highest_numbers([text]))
         if self.values is not None and isinstance(text, str):
-            for p in held_placeholders(text):
+            for p in held_placeholders(text) - self.own:
                 self.held.add(p)
                 self.values.pop(p, None)
 

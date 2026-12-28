@@ -71,6 +71,9 @@ func handleAnomalyRank(ctx context.Context, args map[string]interface{}, headers
 	if err != nil || out != "" {
 		return out, err
 	}
+	if warnings, ok := reply["warnings"]; ok {
+		reply["warnings"] = cappedWarnings(warnings, numbersOf(ctx))
+	}
 	noteWiringFindings(reply)
 	return fitAnomalies(reply)
 }

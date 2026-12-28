@@ -52,7 +52,6 @@ describe('what the AI help is told', () => {
       }
     }
     walk(root)
-    // the view bar is wired with its own change (N9)
-    expect(senders.sort()).toEqual(['modules/dashboards/ai/postAssist.ts', 'modules/dashboards/ai/useViewActions.ts'])
+    expect(senders.sort()).toEqual(['modules/dashboards/ai/postAssist.ts'])
   })
 })

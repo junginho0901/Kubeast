@@ -210,7 +210,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     notSent: defaultRead ? undefined : missingNames, fromMs: ctx.fromMs, toMs: ctx.toMs, enabled: drawn && !noRead && !storeAbsent && seenRef.current,
   })
   const filterLabels = filterNames.labels
-  const readCtx = { ...ctx, ...(filterLabels ? { filterLabels } : {}), logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' }, scrapeIntervals: sources.scrapeIntervals } as typeof ctx
+  const readCtx = { ...ctx, ...(filterLabels ? { filterLabels } : {}), logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' }, scrapeIntervals: sources.scrapeIntervals, ...(!several && sources.traces.unread ? { traceListUnread: true } : {}) } as typeof ctx
   // a cluster that answered it has no store for any query of the panel is asked nothing: the panel says so (panelState)
   const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited && !filterNames.waiting && !(several && ONE_CLUSTER_KINDS.includes(panel.kind))
     ? panelRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }) : []
@@ -405,7 +405,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // (a cluster with no trace store holds no trace: that is said as the missing store, not as a missing trace)
     const traceMissing = panel.kind === 'traces' && requests.some((r) => r.kind === 'trace') && !storeAbsent
       && (isTraceNotFound(statusOf(read.error), errorText(read.error)) || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
-    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(readCtx, requests), limited: namespaceLimited, view: ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} scopedStore={granted} allNull={allNull} />
+    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(readCtx, requests), limited: namespaceLimited, view: `${ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}`}|${JSON.stringify(requests.map((r) => ['source' in r ? r.source : '', 'namespace' in r ? r.namespace : '', 'namespaces' in r ? r.namespaces : '']))}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} scopedStore={granted} allNull={allNull} />
   }
 
   // the alarm-only view: a panel with a series past its first threshold step stays sharp, the others are dim until hovered
@@ -552,6 +552,7 @@ function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: Adh
     filters: ctx.logNames ? inMetricNames(ctx.adhoc ?? [], ctx.logNames, ctx.filterLabels?.metricsLack.get(source ?? '')) : ctx.adhoc ?? [],
     source,
     since: whySince(ctx.fromMs, ctx.toMs, Date.now()),
+    span: Math.round((ctx.toMs - ctx.fromMs) / 1000),
     queries: requests,
   }
 }

@@ -2,7 +2,7 @@
   "jaeger_services": {
     "1_search": {
       "body": {
-        "effectiveQuery": "jaeger api_v3: service_name=\"basket-api\"; read obs/jaeger-query",
+        "effectiveQuery": "jaeger api_v3: service_name=\"basket-api\"; spans not shown to be in the searched scope are not listed and not counted; read obs/jaeger-query",
         "limit": 20,
         "traces": [
           {
@@ -121,7 +121,7 @@
   "jaeger_url": {
     "1_search": {
       "body": {
-        "effectiveQuery": "jaeger api_v3: service_name=\"basket-api\"; read the store URL",
+        "effectiveQuery": "jaeger api_v3: service_name=\"basket-api\"; spans not shown to be in the searched scope are not listed and not counted; read the store URL",
         "limit": 20,
         "traces": [
           {

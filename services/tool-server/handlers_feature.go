@@ -279,6 +279,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		More int `json:"more"`
 		// Warnings: what the store said of data it left out (k8s-service keeps five, each cut at 300 characters, and puts its registration line first)
 		Warnings []string `json:"warnings"`
+		// Infos: the store's remarks on the query (a metric that may not be a counter), not failures
+		Infos []string `json:"infos"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -339,14 +341,19 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	}
 	// what k8s-service warned about the numbers (part of the data, or a store that may hold other clusters' series): with
 	// AI_STORE_WARNINGS the capped lines and their note, without it the lines as they came
+	numbers := numbersOf(ctx)
 	if storeWarningsOn() {
 		notice, said := splitStoreNotice(reply.Warnings)
-		addStoreWarnings(result, said)
+		addStoreWarnings(result, said, numbers)
 		if notice != "" {
 			result["store_notice"] = notice
 		}
 	} else if len(reply.Warnings) > 0 {
 		result["warnings"] = reply.Warnings
+	}
+	// apart from the warnings, as the screen keeps them, and in a data field alone: the text is the store's
+	if said := capStoreLines(reply.Infos, numbers); len(said) > 0 {
+		result["store_infos"], result["store_infos_note"] = said, storeInfosNote
 	}
 	if resultDetails() {
 		window, emptyReason := "", ""
@@ -358,7 +365,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		addDetails(result, seriesCut(len(reply.Results)+reply.More, len(results), false, 0, mostPoints), window, emptyReason)
 	}
 	// the warnings first: a model reads a long result from its start and only so far
-	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note"}, nil)
+	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note", "store_infos", "store_infos_note"}, nil)
 }
 
 // promWindow is a range query's span: since_time (24h, 7d or an RFC3339 time)

@@ -307,7 +307,12 @@ func handleHelmRead(ctx context.Context, args map[string]interface{}, headers ht
 	case "values", "manifest", "notes", "hooks", "revision", "diff":
 		for _, key := range []string{"content", "diff"} {
 			if text, ok := reply[key].(string); ok && len(text) > helmTextCap {
-				reply[key] = text[:helmTextCap] + fmt.Sprintf(truncatedMarker, helmTextCap)
+				whole := len(text) <= 4*helmTextCap
+				if text = maskedHead(text, 4*helmTextCap, numbersOf(ctx)); whole && len(text) <= helmTextCap {
+					reply[key] = text // masking alone brought it within the cap: nothing is cut
+					continue
+				}
+				reply[key] = text[:min(len(text), helmTextCap)] + fmt.Sprintf(truncatedMarker, helmTextCap)
 				reply["truncated"] = true
 			}
 		}
@@ -503,6 +508,9 @@ func handleCanI(ctx context.Context, args map[string]interface{}, headers http.H
 	return marshalJSON(reply)
 }
 
+// graphHostNetworkNote is said when a NetworkPolicy line ends at a pod on its node's network.
+const graphHostNetworkNote = "A node with hostNetwork=true is a pod on the host network: whether a network_policy edge to it applies depends on the network plugin."
+
 // handleResourceGraph: the objects of one namespace and the edges between
 // them (owner, selector, volume, config references), capped, with counts by kind.
 func handleResourceGraph(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -564,6 +572,8 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	everyEdge, _ := reply["edges"].([]interface{})
 	capList(reply, "nodes", graphNodesCap)
 	keptFirst(reply)
+	aroundAhead(reply, namespace, argStringSlice(args, "around"))
+	noteHostNetwork(reply)
 	capList(reply, "edges", graphEdgesCap)
 	reply["namespace"] = namespace
 	noteEdgesCut(reply, everyEdge)
@@ -583,7 +593,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		reply["calls"] = json.RawMessage(ordered)
 	}
 	// the summary first, then the objects, the edges last
-	return marshalOrdered(reply, []string{"namespace", "volumes_note", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "edges_cut", "groups", "calls_note", "calls"},
+	return marshalOrdered(reply, []string{"namespace", "volumes_note", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "edges_cut", "groups", "host_network_note", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
 }
 
@@ -609,6 +619,24 @@ func noteEdgesCut(reply map[string]interface{}, all []interface{}) {
 		}
 	}
 	reply["edges_cut"] = cut
+}
+
+// noteHostNetwork says beside a NetworkPolicy line to a pod on the host network that the policy may not apply.
+func noteHostNetwork(reply map[string]interface{}) {
+	onHost := map[string]bool{}
+	nodes, _ := reply["nodes"].([]interface{})
+	for _, n := range nodes {
+		if m, _ := n.(map[string]interface{}); m["hostNetwork"] == true {
+			onHost[fmt.Sprint(m["id"])] = true
+		}
+	}
+	edges, _ := reply["edges"].([]interface{})
+	for _, e := range edges {
+		if m, _ := e.(map[string]interface{}); m["type"] == "network_policy" && onHost[fmt.Sprint(m["target"])] {
+			reply["host_network_note"] = graphHostNetworkNote
+			return
+		}
+	}
 }
 
 // keptFirst puts the edges a cut answer may lose last. After what owns and selects come the mounts and policy lines of
@@ -648,6 +676,61 @@ func keptFirst(reply map[string]interface{}) {
 		return 2 + nth[pod]
 	}
 	sort.SliceStable(edges, func(i, j int) bool { return rank(edges[i]) < rank(edges[j]) })
+}
+
+// graphAroundObjects and graphAroundOwners bound what aroundAhead moves: objects a read names, and owners of one object.
+const (
+	graphAroundObjects = 10
+	graphAroundOwners  = 20
+)
+
+// aroundAhead moves the mounts lines of the objects a read is for (`around`: Kind/name of its namespace, a ConfigMap,
+// Secret or PersistentVolumeClaim; the incident brief names its candidates) ahead of the other mounts and policy lines
+// keptFirst ordered, one pod's line of each owner. They stay behind what owns and selects.
+func aroundAhead(reply map[string]interface{}, namespace string, around []string) {
+	edges, _ := reply["edges"].([]interface{})
+	left := map[string]int{} // object id → the owners it may still take
+	for _, a := range around {
+		kind, name, ok := strings.Cut(a, "/")
+		if ok && (kind == "ConfigMap" || kind == "Secret" || kind == "PersistentVolumeClaim") && len(left) < graphAroundObjects {
+			left[kind+"/"+namespace+"/"+name] = graphAroundOwners
+		}
+	}
+	if len(left) == 0 {
+		return
+	}
+	field := func(e interface{}, key string) string {
+		m, _ := e.(map[string]interface{})
+		s, _ := m[key].(string)
+		return s
+	}
+	owner := map[string]string{}
+	for _, e := range edges {
+		if field(e, "type") == "owns" {
+			owner[field(e, "target")] = field(e, "source")
+		}
+	}
+	var front, moved, rest []interface{}
+	seen := map[[2]string]bool{}
+	for _, e := range edges {
+		kind, target := field(e, "type"), field(e, "target")
+		if kind != "mounts" && kind != "network_policy" && kind != "sa_used_by" && len(rest) == 0 {
+			front = append(front, e)
+			continue
+		}
+		of := owner[field(e, "source")]
+		if of == "" {
+			of = field(e, "source")
+		}
+		if kind == "mounts" && left[target] > 0 && !seen[[2]string{target, of}] {
+			seen[[2]string{target, of}] = true
+			left[target]--
+			moved = append(moved, e)
+			continue
+		}
+		rest = append(rest, e)
+	}
+	reply["edges"] = append(append(front, moved...), rest...)
 }
 
 // setCallsWindow sets the window of who calls whom: since_time (1h, 30m or an RFC3339 time) to until_time (RFC3339,
@@ -854,6 +937,9 @@ func handleNetworkDrops(ctx context.Context, args map[string]interface{}, header
 		"to name the Kubernetes NetworkPolicy rule, and network_flows for the connections themselves when the cluster has flow reads (a Hubble Relay or Calico's Whisker). " +
 		"notes workload_level: the metric has no pod label, so a pod's numbers are its workload's. A peer without a namespace is outside the cluster or not named by the agent; " +
 		"redacted: peers outside the user's namespaces show their namespace only."
+	if warnings, ok := reply["warnings"]; ok {
+		reply["warnings"] = cappedWarnings(warnings, numbersOf(ctx))
+	}
 	return marshalOrdered(reply, []string{"available", "warnings"}, nil)
 }
 

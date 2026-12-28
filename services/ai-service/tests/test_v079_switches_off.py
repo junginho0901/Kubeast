@@ -81,24 +81,26 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # tests/fixtures/log_store_golden/ only all_sha256.
 # 12-27: the chat and MCP tools are taken anew: audit_search's result says what a started entry of a Helm write is; no
 # other line changed.
+# 12-27: the floating messages are taken anew: the floating chat's system prompt holds the rules for screen data, which were
+# written inside the screen's data block; no other line changed.
 V078 = {
-    "chat messages ko": "dc177a6fb5ff2aba1addb8eac1ace60f133aa78669d1d299a045cf7375a2160e",
-    "chat messages en": "9799f953d32157ab23dcab2875e1a60189dcfdaf05434d668493870bd60cb624",
-    "chat messages fr": "48889e830480eafde477a7d72ad8e82f43ac3e966249b5ecc446134c72caf744",
-    "chat tools": "9ca0faab78bd681956ee807ef7071ad771f922e286762adbc2d54997f67babea",
-    "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
-    "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
-    "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
-    "floating tools": "b83f3b884adcadd3418488ee3b8478df35d3a5ffbd77243747a69219eb57cc6f",
-    "chat second call": "49ca12901c12f37687a88861bbb22f24671f57aaf16798d479e4393afdc7f2a2",
+    "chat messages ko": "f58f272b2c5111cd8a960b82fb0fa30b75b5d8f82029a0726542b90f9f5e803c",
+    "chat messages en": "06dc6161f7c729621c6c0823f1e472d707f5967e89b45b91756521a3aab59bf9",
+    "chat messages fr": "8ec8d61ea2c03de17a81c87ee1509984538dbf5bfacf12e6dd2db1b422b77a97",
+    "chat tools": "07e745dcd8e7c2afc9e2fd088b6136d25d19c1dff5fac93eab625c9f6844f087",
+    "floating messages ko": "35d3e4e88aaa952ee1022803d219a89bc806e89b0e4b2ccd918db30e1008ae76",
+    "floating messages en": "f5834bdbba2e214d44ca63e930641e8c0bf914083407b10c8c9e214380c4a04d",
+    "floating messages fr": "3c53d47721cc63fc4b3a9a8d1b3eda0376456f142415f83338a0cc0304be1dbd",
+    "floating tools": "d089c43a1a40c1542b62a5f7159cbe7f9db7f44040e6423029e173e0d75648da",
+    "chat second call": "ef0e98f3657d9cde1e1be4db71f31f88f0b9904199241ec09b0339e5a21cb300",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "2c7164b771074a343b46dbde8d4a8be6dc4d6c0e7395d85497c6dde20f7c913c",
+    "investigation first call": "0b08ad23483d1f1e9a7d7dd6c079f8a6bae43dbdc3dc6a75ba1707deb484cd90",
     "investigation second call": "38f8b92066992393a12a3ecedd3a41e963158ab2b8b31bd7889b2da0031b6f7a",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "010d5e5f4eeaca0557170cbfdf2a93e356578eb2d72dc4d252057038315650e1",
+    "mcp tools": "f85b5155d194d20cae4e52707dd1462c2aa5d67c81d3a3052a128de4b34bfdce",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

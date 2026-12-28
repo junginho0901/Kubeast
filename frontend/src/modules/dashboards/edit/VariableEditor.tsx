@@ -99,7 +99,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
   }, [labelValues, form.queryLabel, exprSettled, at])
 
   const nameItems = useMemo<PickerItem[]>(() => names.answer.items.map((n) => ({ value: n, label: n })), [names.answer.items])
-  const metricItems = useMemo<PickerItem[]>(() => metrics.answer.items.map((m) => ({ value: m.name, label: m.name, hint: m.type, detail: m.help })), [metrics.answer.items])
+  const metricItems = useMemo<PickerItem[]>(() => metrics.answer.items.map((m) => ({ value: m.name, label: m.name, hint: m.types_differ ? t('dashboards.builder.typesDiffer') : m.type, detail: m.help })), [metrics.answer.items, t])
 
   // the label names read, as a Group by variable may offer them (at most GROUP_NAMES_MAX)
   const groupNames = useMemo(() => groupNamesOf(names.answer.items), [names.answer.items])

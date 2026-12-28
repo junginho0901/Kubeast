@@ -91,7 +91,8 @@ def masked_write_refusal(tool: str, args: Any) -> Optional[str]:
         # A module's write (module_ai_tools): no kubectl, so only what the placeholder means.
         return (f"This write holds {', '.join(found[:_SHOWN])}: a placeholder the assistant reads in place of a value it is never given. "
                 "Saving it would put those letters where the real value is. Nothing was changed. "
-                "Leave that value out of the write, or ask the user for it, in this chat or on the screen.")
+                "Leave that value out of the write, or ask the user for it, in this chat or on the screen. "
+                "If it stands inside a longer text, do not write that text again: leave it as it is and tell the user to change it on the screen.")
     return (f"This write holds {', '.join(found[:_SHOWN])}: a placeholder the assistant reads in place of a value it is never given. "
             "Saving it would put those letters where the real value is. Nothing was changed. "
             "To change other fields, call k8s_patch_resource with those fields only, which leaves the rest as it is "

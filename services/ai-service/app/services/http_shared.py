@@ -6,11 +6,36 @@ connection pool per client, so that both leaked sockets and defeated pooling.
 Here the pool is shared per base URL and each request gets a thin scope that
 only adds its own headers and query params to every call.
 """
-from typing import Any, Callable, Dict, Optional, Tuple
+import asyncio
+import contextlib
+import weakref
+from typing import Any, AsyncIterator, Callable, Dict, Optional, Tuple
 
 import httpx
 
 _pools: Dict[Tuple[str, float], httpx.AsyncClient] = {}
+# Fewer than a pool's 100 connections. A read past it waits here, not in httpx's own queue: cancelling many reads
+# queued there at once can leave connections that never leave the pool (httpcore 1.0.9), and then no read gets one.
+AT_ONCE_PER_POOL = 80
+_gates: "weakref.WeakKeyDictionary[httpx.AsyncClient, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+
+
+@contextlib.asynccontextmanager
+async def _gate(pool: httpx.AsyncClient, timeout: Any) -> AsyncIterator[None]:
+    """One of the pool's AT_ONCE_PER_POOL places, waited for as long as the request would wait for a connection."""
+    gate = _gates.get(pool)
+    if gate is None:
+        gate = _gates[pool] = asyncio.Semaphore(AT_ONCE_PER_POOL)
+    seconds = httpx.Timeout(timeout).pool
+    try:
+        async with asyncio.timeout(seconds):
+            await gate.acquire()
+    except TimeoutError:
+        raise httpx.PoolTimeout(f"no free connection within {seconds:g} s") from None
+    try:
+        yield
+    finally:
+        gate.release()
 
 
 def shared_client(base_url: str, timeout: float) -> httpx.AsyncClient:
@@ -57,10 +82,20 @@ class ScopedClient:
         return kwargs
 
     async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
-        response = await self.pool.request(method, url, **self._merge(kwargs))
+        pool = self.pool
+        async with _gate(pool, kwargs.get("timeout", self.timeout)):
+            response = await pool.request(method, url, **self._merge(kwargs))
         if self.on_response is not None:
             self.on_response(response)
         return response
+
+    @contextlib.asynccontextmanager
+    async def stream(self, method: str, url: str, **kwargs: Any) -> AsyncIterator[httpx.Response]:
+        """A response read as it comes; it keeps its place in the pool until it is closed."""
+        pool = self.pool
+        async with _gate(pool, kwargs.get("timeout", self.timeout)):
+            async with pool.stream(method, url, **self._merge(kwargs)) as response:
+                yield response
 
     async def get(self, url: str, **kwargs: Any) -> httpx.Response:
         return await self.request("GET", url, **kwargs)

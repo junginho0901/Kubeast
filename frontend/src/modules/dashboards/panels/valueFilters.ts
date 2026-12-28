@@ -22,6 +22,11 @@ export interface VariableTarget {
   value: string[]
   options: string[]
   fallback: string[]
+  // several values may be picked
+  multi?: boolean
+  // the list holds only a part of the choices, or could not be read
+  cut?: boolean
+  unread?: boolean
 }
 
 /** One filter of a menu: `label = value` or `label != value`, pressed while it is in effect, with why it cannot be turned on. */
@@ -84,7 +89,7 @@ export function variableTargetsOf(defs: Variable[], resolved: ResolvedVariable[]
     const own = def?.query?.fn === 'label_values' && def.query.label ? def.query.label : r.name
     const first = r.options.find((o) => o.value !== ALL)?.value
     const fallback = savedCurrent(def?.current)?.value ?? (r.includeAll ? [ALL] : first !== undefined ? [first] : [])
-    return [{ name: r.name, label: own, value: r.value, options, fallback }]
+    return [{ name: r.name, label: own, value: r.value, options, fallback, ...(r.multi ? { multi: true } : {}), ...(r.truncated || r.partial?.length ? { cut: true } : {}), ...(r.error ? { unread: true } : {}) }]
   })
 }
 

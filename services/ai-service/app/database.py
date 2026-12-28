@@ -479,7 +479,8 @@ class DatabaseService:
         usage: Optional[Dict] = None,
     ) -> Optional[Message]:
         """An answer to `asked`, the question's (message id, text), saved only while that question is the conversation's
-        newest message; None when it is not. The session's row is locked for the look and the insert, as
+        newest message, a card's run report or rejection (usage ran, rejected) apart: one decided while the answer was
+        being written is saved first and dated after the answer here (_reports_after). None when it is not. The session's row is locked for the look and the insert, as
         session-service's AddAnswer locks it, so the page's save and this one cannot both go in."""
         from sqlalchemy import select, update
 
@@ -487,12 +488,14 @@ class DatabaseService:
         async with self.async_session() as db:
             # FOR NO KEY UPDATE: an insert of another message is not held up by its foreign key's lock
             await db.execute(select(Session.id).where(Session.id == session_id).with_for_update(key_share=True))
-            newest = (await db.execute(
-                select(Message.id, Message.role, Message.content)
+            rows = (await db.execute(
+                select(Message.id, Message.role, Message.content, Message.usage)
                 .where(Message.session_id == session_id)
                 .order_by(Message.created_at.desc(), Message.id.desc())
-                .limit(1)
-            )).first()
+                .limit(20)
+            )).all()
+            newest = next((row for row in rows if not (row.role == "assistant" and isinstance(row.usage, dict)
+                                                       and ("ran" in row.usage or "rejected" in row.usage))), None)
             if newest is None or newest.role != "user":
                 return None
             if newest.id != question_id if question_id is not None else newest.content != question:

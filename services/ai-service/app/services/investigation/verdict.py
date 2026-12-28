@@ -34,7 +34,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
-from app.services.ai import repeats
+from app.services.ai import repeats, tool_calls
 from app.services.investigation import answers, evidence, rca
 from app.services.investigation import result as inv_result
 from app.services.investigation import windows
@@ -580,6 +580,10 @@ def lists(tool_log: list[dict[str, Any]], facts: Facts, offered: Iterable[str]) 
         seen.add((*place, "not_run"))
         not_looked_at.append(item)
     for number, entry, reason, detail in failed:
+        # a call whose arguments could not be read names no read: the same tool answering later is its retry
+        if entry.get("error") == tool_calls.UNREADABLE_ARGS and any(
+                later > number and tool == entry.get("tool") for found in answered.values() for later, tool in found.items()):
+            continue
         if repeats.key(str(entry.get("tool") or ""), entry.get("args")) not in reads:
             not_looked_at.append({"call": number, "tool": str(entry.get("tool") or ""), "reason": reason,
                                   **({"detail": detail} if detail else {})})

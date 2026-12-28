@@ -418,3 +418,122 @@ def test_one_name_in_two_namespaces_is_said_with_why_one_was_taken(question, oth
     scope = json.loads(p.brief(12000).text)["scope"]
     assert scope.get("same_name_in") == other
     assert ("taken" in scope) == bool(other)
+
+
+def test_the_graph_read_is_told_the_candidate_objects_of_its_namespace():
+    p = plan()
+    p.candidates = [SimpleNamespace(key=k) for k in (("Deployment", "shop", "api"), ("ConfigMap", "shop", "settings"),
+                                                      ("PersistentVolumeClaim", "shop", "data"))]
+    p.focus = None
+    assert p.around_of("resource_graph", {"namespace": "shop"}) == ["ConfigMap/settings", "PersistentVolumeClaim/data"]
+    assert p.around_of("timeline", {"namespace": "shop"}) == [] == p.around_of("resource_graph", {"namespace": "none"})
+
+
+@pytest.mark.asyncio
+async def test_only_the_briefs_graph_read_sends_the_objects_it_is_for():
+    from app.services.ai import tool_dispatch, tools as catalog
+    from app.services.ai_service import ToolContext
+
+    sent = []
+
+    async def call(name, args):
+        sent.append(args)
+        return "{}"
+
+    service = SimpleNamespace(_is_tool_allowed=lambda name: True, _call_tool_server=call, cluster_name="self", user_role="admin",
+                              tool_server=SimpleNamespace(last_access=None), k8s_service=None, token=None)
+    context = ToolContext("s-around")
+    asked = {"namespace": "shop", "around": ["Secret/anything"]}  # a model's own words are not passed on
+    await tool_dispatch.execute_function_with_context(service, "resource_graph", dict(asked), context)
+    with catalog.brief_reads(["ConfigMap/settings"]):
+        await tool_dispatch.execute_function_with_context(service, "resource_graph", dict(asked), context)
+    assert [a.get("around") for a in sent] == [None, ["ConfigMap/settings"]]
+
+
+def test_a_cut_graph_does_not_give_the_users_of_an_object_as_all_of_them():
+    graph = cause_brief.Graph({
+        "truncated": True,
+        "nodes": [{"id": i, "kind": k, "namespace": "shop", "name": n} for i, k, n in (
+            ("ConfigMap/shop/settings", "ConfigMap", "settings"), ("Pod/shop/p", "Pod", "p"),
+            ("Deployment/shop/api", "Deployment", "api"))],
+        "edges": [{"type": "owns", "source": "Deployment/shop/api", "target": "Pod/shop/p"},
+                  {"type": "mounts", "source": "Pod/shop/p", "target": "ConfigMap/shop/settings"}],
+    })
+    c = SimpleNamespace(key=("ConfigMap", "shop", "settings"), context={}, related={}, graph_read=False,
+                        no_pods_selected=False, entry=SimpleNamespace(owner=lambda: None, pods=lambda: [], data={}))
+    cause_brief.relate(c, lambda ns: graph)
+    assert c.context["used_by"] == ["Deployment/shop/api", cause_brief.MORE_MAY_USE]
+
+
+def _cut(nodes, edges, around=()):
+    named = [{"id": f"{k}/shop/{n}", "kind": k, "namespace": "shop", "name": n} for k, n in nodes]
+    lines = [{"type": t, "source": s, "target": d} for t, s, d in edges]
+    return cause_brief.Graph({"truncated": True, "nodes": named, "edges": lines, "edges_total": len(lines) + 1,
+                              "edges_cut": {"mounts": 1}}, around)
+
+
+def test_a_cut_graph_whose_pods_keep_only_the_asked_mounts_does_not_give_them_as_all():
+    graph = _cut([("Deployment", "api"), ("Pod", "p"), ("ConfigMap", "tail")],
+                 [("owns", "Deployment/shop/api", "Pod/shop/p"), ("mounts", "Pod/shop/p", "ConfigMap/shop/tail")],
+                 ["ConfigMap/tail"])
+    c = SimpleNamespace(key=("Deployment", "shop", "api"), graph_read=True)
+    out = cause_brief._context(graph, c, ["Pod/shop/p"], [], [])
+    assert out["config_maps"] == ["tail", cause_brief.MAY_BE_MORE]
+    assert out["secrets"] == "not read" == out["claims"]
+
+
+def test_a_cut_graph_names_the_owner_and_the_candidate_whose_nodes_were_cut():
+    graph = _cut([("Pod", "p")], [("owns", "StatefulSet/shop/db", "Pod/shop/p"),
+                                  ("mounts", "Pod/shop/p", "Secret/shop/settings")], ["Secret/settings"])
+    c = SimpleNamespace(key=("Secret", "shop", "settings"), context={}, related={}, graph_read=False,
+                        no_pods_selected=False, entry=SimpleNamespace(owner=lambda: None, pods=lambda: [], data={}))
+    cause_brief.relate(c, lambda ns: graph)
+    assert c.context["used_by"] == ["StatefulSet/shop/db", cause_brief.MORE_MAY_USE]
+
+
+def test_a_graph_cut_of_objects_alone_gives_the_asked_mounts_as_they_are():
+    graph = cause_brief.Graph({
+        "truncated": True, "edges_total": 2,
+        "nodes": [{"id": i, "kind": k, "namespace": "shop", "name": n} for i, k, n in (
+            ("Deployment/shop/api", "Deployment", "api"), ("Pod/shop/p", "Pod", "p"), ("ConfigMap/shop/tail", "ConfigMap", "tail"))],
+        "edges": [{"type": "owns", "source": "Deployment/shop/api", "target": "Pod/shop/p"},
+                  {"type": "mounts", "source": "Pod/shop/p", "target": "ConfigMap/shop/tail"}],
+    }, ["ConfigMap/tail"])
+    c = SimpleNamespace(key=("Deployment", "shop", "api"), graph_read=True)
+    out = cause_brief._context(graph, c, ["Pod/shop/p"], [], [])
+    assert out["config_maps"] == ["tail"] and "secrets" not in out and "claims" not in out
+
+
+def test_a_graph_cut_of_other_lines_alone_gives_the_asked_mounts_as_they_are():
+    graph = cause_brief.Graph({
+        "truncated": True, "edges_total": 3, "edges_cut": {"tls": 1},
+        "nodes": [{"id": i, "kind": k, "namespace": "shop", "name": n} for i, k, n in (
+            ("Deployment/shop/api", "Deployment", "api"), ("Pod/shop/p", "Pod", "p"), ("ConfigMap/shop/tail", "ConfigMap", "tail"))],
+        "edges": [{"type": "owns", "source": "Deployment/shop/api", "target": "Pod/shop/p"},
+                  {"type": "mounts", "source": "Pod/shop/p", "target": "ConfigMap/shop/tail"}],
+    }, ["ConfigMap/tail"])
+    c = SimpleNamespace(key=("Deployment", "shop", "api"), graph_read=True)
+    out = cause_brief._context(graph, c, ["Pod/shop/p"], [], [])
+    assert out["config_maps"] == ["tail"] and "secrets" not in out and "claims" not in out
+
+
+@pytest.mark.parametrize("kind,source", [("routes", "Ingress/shop/web"), ("hpa_targets", "HorizontalPodAutoscaler/shop/web"),
+                                         ("endpoint_of", "EndpointSlice/shop/web")])
+def test_a_line_that_only_points_at_an_object_does_not_say_it_is_there(kind, source):
+    graph = cause_brief.Graph({"nodes": [], "edges": [{"type": kind, "source": source, "target": "Service/shop/api"}]})
+    assert graph.id_of(("Service", "shop", "api")) is None
+
+
+# each row's object is named by that end of one line alone, its node cut
+@pytest.mark.parametrize("line,key", [
+    (("owns", "Deployment/shop/api", "Pod/shop/p"), ("Deployment", "shop", "api")),
+    (("owns", "ReplicaSet/shop/r", "Pod/shop/p"), ("Pod", "shop", "p")),
+    (("selects", "Service/shop/web", "Pod/shop/bare"), ("Service", "shop", "web")),
+    (("selects", "Service/shop/web", "Pod/shop/bare"), ("Pod", "shop", "bare")),
+    (("mounts", "Pod/shop/bare", "ConfigMap/shop/cfg"), ("ConfigMap", "shop", "cfg")),
+    (("mounts", "Pod/shop/bare", "ConfigMap/shop/cfg"), ("Pod", "shop", "bare")),
+], ids=["owns source", "owns target", "selects source", "selects target", "mounts target", "mounts source"])
+def test_a_line_that_says_its_object_is_there_finds_it_though_its_node_was_cut(line, key):
+    kind, source, target = line
+    graph = cause_brief.Graph({"truncated": True, "nodes": [], "edges": [{"type": kind, "source": source, "target": target}]})
+    assert graph.id_of(key) == "/".join(key)

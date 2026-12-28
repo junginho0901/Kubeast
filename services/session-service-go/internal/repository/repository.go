@@ -328,8 +328,10 @@ func (r *Repository) AddMessage(ctx context.Context, sessionID, role, content st
 	return &m, nil
 }
 
-// AddAnswer adds an answer to question only while that question is the conversation's newest message, and says whether it
-// did: a stream that lost only its end had its answer saved by ai-service already. The session's row is locked for the
+// AddAnswer adds an answer to question only while that question is the conversation's newest message, a card's run report
+// or rejection (usage ran, rejected) apart, and says whether it did: a stream that lost only its end had its answer saved
+// by ai-service already. A card decided while its answer was still being written has that report saved first, so the
+// answer is dated just before it, as ai-service's _reports_after orders them. The session's row is locked for the
 // look and the insert, as ai-service's add_answer locks it, so the two cannot both save. NO KEY: an insert of another
 // message is not held up by its foreign key's lock.
 func (r *Repository) AddAnswer(ctx context.Context, sessionID, question, role, content string, toolCalls, usage *json.RawMessage) (bool, error) {
@@ -344,7 +346,10 @@ func (r *Repository) AddAnswer(ctx context.Context, sessionID, question, role, c
 	}
 	var newestRole, newest string
 	err = tx.QueryRow(ctx,
-		`SELECT role, content FROM messages WHERE session_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, sessionID,
+		// COALESCE: a row with no usage would otherwise be passed over and its answer saved a second time
+		`SELECT role, content FROM messages WHERE session_id = $1
+		 AND NOT (role = 'assistant' AND COALESCE(usage ?| array['ran','rejected'], false))
+		 ORDER BY created_at DESC, id DESC LIMIT 1`, sessionID,
 	).Scan(&newestRole, &newest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -354,9 +359,22 @@ func (r *Repository) AddAnswer(ctx context.Context, sessionID, question, role, c
 	}
 
 	now := time.Now().UTC()
+	at := now
+	if asked := askedApprovals(toolCalls); len(asked) > 0 {
+		var reported *time.Time
+		if err := tx.QueryRow(ctx,
+			`SELECT MIN(created_at) FROM messages WHERE session_id = $1 AND role = 'assistant'
+			 AND (usage->>'ran' = ANY($2) OR usage->>'rejected' = ANY($2))`, sessionID, asked,
+		).Scan(&reported); err != nil {
+			return false, err
+		}
+		if reported != nil {
+			at = reported.Add(-time.Microsecond)
+		}
+	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO messages (session_id, role, content, tool_calls, usage, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
-		sessionID, role, content, toolCalls, usage, now,
+		sessionID, role, content, toolCalls, usage, at,
 	); err != nil {
 		return false, err
 	}
@@ -364,6 +382,27 @@ func (r *Repository) AddAnswer(ctx context.Context, sessionID, question, role, c
 		return false, err
 	}
 	return true, tx.Commit(ctx)
+}
+
+// askedApprovals is the ids of the cards an answer's calls ask for. Their status is not read: the page saves a stopped
+// answer with the card as it last drew it (pending, expired), and a run's report does not come through here.
+func askedApprovals(toolCalls *json.RawMessage) []string {
+	if toolCalls == nil {
+		return nil
+	}
+	var calls []struct {
+		ID string `json:"approval_id"`
+	}
+	if json.Unmarshal(*toolCalls, &calls) != nil {
+		return nil
+	}
+	var asked []string
+	for _, c := range calls {
+		if c.ID != "" {
+			asked = append(asked, c.ID)
+		}
+	}
+	return asked
 }
 
 // GetMessageCount returns the number of messages in a session.
