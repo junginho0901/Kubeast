@@ -172,7 +172,7 @@ const conditionsTable = (conds: Obj[]): TableView => {
     rows: conds.map((c) => [dash(c.type), dash(c.status), dash(c.reason), dash(c.message), ...(generation ? [dash(c.observedGeneration)] : []), at(c.lastTransitionTime)]),
   }
 }
-const conditionsSection = (conds: Obj[]) => (conds.length ? section({ tables: [conditionsTable(conds)] }) : section({ rest: NONE }))
+const conditionsSection = (conds: Obj[]) => (conds.length ? section({ tables: [conditionsTable(conds)] }) : section({ notes: [NONE] }))
 // newest first, as kubectl's printEvent dates them
 const eventsSection = (events: Obj[]) => (events.length
   ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.slice(0, 50).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }] })
@@ -312,7 +312,12 @@ function vpaWant(c: VPA): View {
     ? [target.status?.desiredNumberScheduled ?? 0, target.status?.numberReady ?? 0, target.status?.numberAvailable ?? 0]
     : [target.spec?.replicas ?? 0, target.status?.readyReplicas ?? 0, target.status?.availableReplicas ?? 0])
   return {
-    badges: { Mode: dash(cells.Mode), Provided: dash(cells.Provided), CPU: dash(cells.CPU), Memory: dash(cells.Mem) },
+    // the CRD's CPU and Mem columns print the first container's target; with several containers the drawer names each
+    badges: {
+      Mode: dash(cells.Mode), Provided: dash(cells.Provided),
+      CPU: recs.length > 1 ? recs.map((r) => `${r.containerName} ${r.target.cpu}`).join(', ') : dash(cells.CPU),
+      Memory: recs.length > 1 ? recs.map((r) => `${r.containerName} ${r.target.memory}`).join(', ') : dash(cells.Mem),
+    },
     counts: {},
     sections: {
       Summary: section({ rows: { Name: m.name, Namespace: m.namespace, UID: m.uid, Created: at(m.creationTimestamp), 'Observed generation': dash(st.observedGeneration) } }),
@@ -431,7 +436,7 @@ function violationsWant(reports: Obj[], kind: string, name: string): Section {
   ]))
   return rows.length
     ? section({ tables: [{ head: ['result', 'policy', 'severity', 'message'].map((k) => say(`policyReports.table.${k}`, k)), rows: rows.sort() }] })
-    : section({ rest: NONE })
+    : section({ notes: [NONE] })
 }
 
 // the VPAs' target workloads (pause containers, nothing pulled) and a checkpoint with more annotations than a screen
