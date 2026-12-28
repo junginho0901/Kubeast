@@ -49,6 +49,7 @@ describe('a screen outside the console whose file cannot be read', () => {
     for (let i = 0; i < 5; i++) await m.settle()
     expect(seen.reload).toHaveBeenCalledTimes(1)
     onPreloadError(new Error('Failed to fetch dynamically imported module'), seen.reload)
+    await new Promise((r) => setTimeout(r, 5))
     expect(seen.reload).toHaveBeenCalledTimes(1)
     expect(m.find('screen-boundary')).not.toBeNull()
   })

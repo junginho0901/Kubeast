@@ -1,14 +1,15 @@
 // A lazy import whose caller shows its failure in place. Any other chunk that cannot be read reloads the page (a tab
 // opened before a deploy), which would lose what an editor has not saved.
 
-let quiet = 0
+// the failures such a caller shows, by the error itself: another file may fail while a quiet one is still on its way
+const shown = new WeakSet<object>()
 
 export async function quietImport<T>(load: () => Promise<T>): Promise<T> {
-  quiet += 1
   try {
     return await load()
-  } finally {
-    quiet -= 1
+  } catch (error) {
+    if (typeof error === 'object' && error !== null) shown.add(error)
+    throw error
   }
 }
 
@@ -35,9 +36,12 @@ function noteReload(error: unknown): boolean {
 }
 
 /**
- * What the page does on vite:preloadError, which is sent before the import's promise is rejected: it reloads, once for a
- * file. A reload not made leaves the rejection to the place that asked (its error boundary).
+ * What the page does on vite:preloadError: it reloads, once for a file. A reload not made leaves the rejection to the
+ * place that asked (its error boundary). The event is sent right before the import is rejected with the same error, so
+ * whether a quiet import asked is known a task later.
  */
 export function onPreloadError(error?: unknown, reload: () => void = () => window.location.reload()): void {
-  if (quiet === 0 && noteReload(error)) reload()
+  setTimeout(() => {
+    if (!(typeof error === 'object' && error !== null && shown.has(error)) && noteReload(error)) reload()
+  })
 }

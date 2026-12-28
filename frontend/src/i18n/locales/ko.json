@@ -645,7 +645,7 @@
     "noAccessibleCluster": "접근 가능한 클러스터 없음",
     "screenFailed": "이 화면을 그리지 못했습니다. 새로고침하세요.",
     "detailsFailed": "이 상세 정보를 그리지 못했습니다. 새로고침하세요.",
-    "dockFailed": "이 창을 그리지 못했습니다."
+    "dockFailed": "이 창을 그리지 못했습니다. 새로고침하세요."
   },
   "pods": {
     "noSeveralNamespaces": "이 서버는 Namespace 여러 개로 거르지 않습니다.",

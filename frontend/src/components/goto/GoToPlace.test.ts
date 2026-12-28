@@ -42,5 +42,7 @@ describe('the Go to window\'s place', () => {
   it('is where the console draws the window', () => {
     const layout = readFileSync(new URL('../Layout.tsx', import.meta.url), 'utf8')
     expect(layout).toMatch(/<GoToPlace .*\n\s*<GoToWindow /)
+    // said here, so its file does not reload the page (utils/quietImport)
+    expect(layout).toContain('const GoToWindow = lazy(() => quietImport(')
   })
 })

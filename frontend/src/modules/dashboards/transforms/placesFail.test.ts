@@ -14,6 +14,13 @@ vi.mock('./places/airports2', async () => {
   throw new Error('the chunk is gone')
 })
 
+// what each quiet import was rejected with
+const thrown = vi.hoisted(() => [] as unknown[])
+vi.mock('../../../utils/quietImport', async (original) => {
+  const real = await original<typeof import('../../../utils/quietImport')>()
+  return { ...real, quietImport: (load: () => Promise<unknown>) => real.quietImport(load).catch((e: unknown) => { thrown.push(e); throw e }) }
+})
+
 const frames = [{ refId: 'A', name: 'x', labels: { cc: 'KR' }, times: [1], values: [1] }]
 const answer = (readAt: number): PanelResult => ({ frames: [...frames], readKey: String(readAt) }) as unknown as PanelResult
 const steps = [{ id: 'fieldLookup', options: { lookupField: 'cc' } }]
@@ -23,6 +30,7 @@ const drawn = (index: typeof import('./index'), readAt: number, transforms: { id
 
 beforeEach(() => {
   vi.resetModules()
+  thrown.length = 0
   // a tab that has not reloaded yet (utils/quietImport)
   vi.stubGlobal('window', { sessionStorage: { getItem: () => null, setItem: () => {} } })
   vi.stubGlobal('document', { querySelector: () => null })
@@ -58,13 +66,14 @@ describe('a table that cannot be read', () => {
   it('does not reload the page', async () => {
     const { places, quiet } = await fresh()
     const reload = vi.fn()
-    const load = places.loadPlaces(['countries'])
-    // Vite sends vite:preloadError while the import is still pending
-    quiet.onPreloadError(undefined, reload)
+    await places.loadPlaces(['countries'])
+    expect(thrown).toHaveLength(1)
+    quiet.onPreloadError(thrown[0], reload)
+    await settled()
     expect(reload).not.toHaveBeenCalled()
-    await load
     // any other chunk that fails still reloads
-    quiet.onPreloadError(undefined, reload)
+    quiet.onPreloadError(new Error('another chunk'), reload)
+    await settled()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
@@ -74,12 +83,13 @@ describe('a table that cannot be read', () => {
     const reload = vi.fn()
     // settles with the first failure
     await places.loadPlaces(['airports'])
-    quiet.onPreloadError(undefined, reload)
-    expect(reload).not.toHaveBeenCalled()
+    expect(thrown).toHaveLength(1)
     second.release()
     await settled()
-    quiet.onPreloadError(undefined, reload)
-    expect(reload).toHaveBeenCalledTimes(1)
+    expect(thrown).toHaveLength(2)
+    for (const e of thrown) quiet.onPreloadError(e, reload)
+    await settled()
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('is not asked for at all by a panel with nothing that needs it', async () => {
