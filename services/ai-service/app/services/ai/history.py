@@ -24,6 +24,7 @@ from app.config import settings
 from app.services import redact
 from app.services.ai import history_notes, openai_compatible
 from app.services.ai import usage as usage_acct
+from app.services.ai.screen_assist_scope import sub_closed
 from app.services.prompt_fence import inside_arrows
 
 log = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ COMPACT_DIRECTIVE = (
     "Do not add anything."
 )
 
-_FENCE_RE = re.compile(r"(`{3,}).*?\1", re.DOTALL)  # a block ends at its own fence: a result holding backticks is in a longer one
+_FENCE_RE = re.compile(r"`{3,}")
 _BLOCK_TAG_RE = re.compile(r"</?(details|summary|p|div|br|ul|ol|li|pre)\b[^>]*>", re.IGNORECASE)
 _INLINE_TAG_RE = re.compile(r"</?(strong|em|b|i|code|span)\b[^>]*>", re.IGNORECASE)
 
@@ -147,14 +148,38 @@ def render_block(summary: Summary) -> dict[str, str]:
     }
 
 
+def _without_blocks(text: str) -> str:
+    """The text with a marker for each fenced block. A block ends at its own fence (a result holding backticks is in a
+    longer one): the most backticks of a row, three at least, that come again after them."""
+    rows = [m.span() for m in _FENCE_RE.finditer(text)]
+    longest = [0] * (len(rows) + 1)  # of the rows from each on
+    for n in range(len(rows) - 1, -1, -1):
+        longest[n] = max(rows[n][1] - rows[n][0], longest[n + 1])
+    out, at, n = [], 0, 0
+    while n < len(rows):
+        start = max(rows[n][0], at)
+        left = rows[n][1] - start
+        size = max(left // 2, min(left, longest[n + 1]))
+        if size < 3:
+            n += 1
+            continue
+        out += [text[at:start], "[output omitted]"]
+        if size <= left // 2:
+            at = start + 2 * size
+        else:
+            n = next(i for i in range(n + 1, len(rows)) if rows[i][1] - rows[i][0] >= size)
+            at = rows[n][0] + size
+    return "".join([*out, text[at:]])
+
+
 def to_plain(text: str) -> str:
     """Prose only: fenced blocks (commands, raw tool output) become a marker, HTML tags and bold markers go.
     Assistant answers are <details> sections around such output; their titles and conclusions stay."""
-    text = _FENCE_RE.sub("[output omitted]", text or "")
-    text = _BLOCK_TAG_RE.sub("\n", text)
-    text = _INLINE_TAG_RE.sub("", text)
+    text = _without_blocks(text or "")
+    text = sub_closed(_BLOCK_TAG_RE, "\n", text, ">")
+    text = sub_closed(_INLINE_TAG_RE, "", text, ">")
     text = text.replace("**", "").replace("`", "")
-    text = re.sub(r"[ \t]+\n", "\n", text)
+    text = re.sub(r"(?<![ \t])[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
@@ -185,7 +210,7 @@ async def _ask(service: Any, body: str, cap: int) -> tuple[str, Any, int, Option
         log.warning("history summary: model call failed: %s", e)
         return "", None, chars, str(e)
     text = to_plain(_text_of(resp))
-    text = re.sub(r"\s*\n\s*", " ", text)
+    text = re.sub(r"(?<!\s)\s*\n\s*", " ", text)
     if not text:
         return "", getattr(resp, "usage", None), chars, "empty summary"
     text, _stats = redact.redact_text(text, redact.from_env())

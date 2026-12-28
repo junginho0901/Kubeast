@@ -48,6 +48,7 @@ from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
 from app.services.ai import module_ai_tools
 from app.services.ai.masked_cut import clipped, numbered
+from app.services.ai.screen_assist_scope import strings_of
 
 BUILDER_TOOLS = ("dashboards_create", "dashboards_patch")
 # The import's write: a card of its own (import_card), no check of queries.
@@ -739,25 +740,29 @@ def _before_vector_fallback(expr: Any) -> Optional[str]:
     return left.strip() if depth == 0 and not quote and left.strip() else None
 
 
-_COMPARE_TO_NUMBER = re.compile(
-    r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|(?:==|!=|>=|<=|>|<)\s*(?:bool\s+)?[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?![\w.])""")
-_SELECTOR = re.compile(r"([A-Za-z_:][A-Za-z0-9_:]*)\s*\{([^{}]*)\}")
-_EQUAL_MATCHER = re.compile(r'([A-Za-z_]\w*)\s*(=~|=)\s*"((?:\\.|[^"\\])*)"')
+_COMPARE_TO_NUMBER = re.compile(r"(?:==|!=|>=|<=|>|<)\s*(?:bool\s+)?[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?![\w.])")
+# a selector, or a name alone: it has no body; and a matcher, or a name alone: it has no operator
+_SELECTOR = re.compile(r"([A-Za-z_:][A-Za-z0-9_:]*)(?:\s*\{([^{}]*)\})?")
+_EQUAL_MATCHER = re.compile(r'([A-Za-z_]\w*)(?:\s*(=~|=)\s*"((?:\\.|[^"\\])*)")?')
 
 
 def _without_comparisons(expr: str) -> str:
     """The expr with every comparison to a number taken off, at any depth (`count(x == 1)` -> `count(x)`)."""
-    return re.sub(r"\s+\)", ")", _COMPARE_TO_NUMBER.sub(lambda m: m.group(1) or "", expr)).strip()
+    out, at = [], 0
+    for start, end in [*strings_of(expr), (len(expr), len(expr))]:
+        out += [_COMPARE_TO_NUMBER.sub("", expr[at:start]), expr[start:end]]
+        at = end
+    return re.sub(r"(?<!\s)\s+\)", ")", "".join(out)).strip()
 
 
 def _required_labels(expr: str) -> Dict[str, set]:
     """Per metric of a selector with matchers, the label names its matchers need a value of (`=` a value, `=~` one that
     is not empty)."""
     need: Dict[str, set] = {}
-    for name, body in ((m.group(1), m.group(2)) for m in _SELECTOR.finditer(expr)):
+    for name, body in ((m.group(1), m.group(2)) for m in _SELECTOR.finditer(expr) if m.group(2)):
         for label, op, value in _EQUAL_MATCHER.findall(body):
             try:
-                wanted = bool(value) and (op == "=" or re.fullmatch(value, "") is None)
+                wanted = bool(op and value) and (op == "=" or re.fullmatch(value, "") is None)
             except re.error:
                 wanted = False
             if wanted and label != "__name__":

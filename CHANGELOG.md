@@ -320,6 +320,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Copy panel to another dashboard finds dashboards past the first page by title; comparing traces of two clusters links each service's search to its own cluster.
 - AI help on a dashboard panel and in Explore now takes the screen's facts (time zone, picked namespace, the names it listed, log levels, what it drew), says when a list was cut, not read or has no store, keeps a held query's unit and kind with it, explains log and trace count queries, and calls no model when there is nothing to explain.
 - AI help: an answer given as a list of text parts is read, the metric names of a grant limited to namespaces say which namespaces they were read in, and a metrics query is left out of a trace answer only when no trace store answers one.
+- AI help, dashboard drafts and the chat's summary of earlier messages: reading the strings, names and filters of a very long query, and the code blocks and tags of a very long message, takes much less time.
 - A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - AI chat: a tool call whose arguments cannot be read is not run, and shows that as its result; two calls a server sends under one index stay two.
 - The AI chats know the current time in the screen's time zone, and say why a metrics, log, trace or profile tool is missing (permission, no store that Kubeast reads, or not checked).
