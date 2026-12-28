@@ -135,7 +135,7 @@ SYMPTOM_START_PARAM = "symptom_start"
 SYMPTOM_START = {
     "type": "string",
     "description": "When the symptom asked about began, if known (the time the question names, or the first error a result showed): an RFC3339 "
-                   "time, or 10m, 2h back from now. What failed from more than 5 minutes before it is marked background",
+                   "time, or 10m, 2h back from now; an alert can fire after it began. What failed from more than 5 minutes before it is marked background",
 }
 
 # What traces_get and k8s_get_resource_yaml say they answer with, and what they answer with AI_TRACE_SPAN_TABLE and
