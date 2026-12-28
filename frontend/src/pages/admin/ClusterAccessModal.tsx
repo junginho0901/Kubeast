@@ -63,6 +63,10 @@ export default function ClusterAccessModal({
   const grantsRefusal = refusalText(grantsError)
   const usersRefusal = refusalText(usersError)
   const rolesRefusal = refusalText(rolesError)
+  // A save sends the grant's namespaces again, so it goes by a read that has answered: a grant still being read again
+  // after a change holds the old list, and an old empty one lifts the limit. Asked outside the query cache: a cached
+  // read waits for the connection while offline, and the save behind it would go out later.
+  const readGrant = async (userId: string) => (await api.getClusterUserRoles(cluster.id)).find((g) => g.user_id === userId)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [changed, setChanged] = useState<string | null>(null)
   const userLabel = (userId: string) => {
@@ -86,8 +90,17 @@ export default function ClusterAccessModal({
       : refusalText(err)
   }
   const setMutation = useMutation({
-    mutationFn: ({ userId, role, namespaces }: { userId: string; role: string; namespaces?: string[] }) =>
-      api.setUserClusterRole(userId, cluster.id, role, namespaces ?? grants.find((g) => g.user_id === userId)?.namespaces),
+    mutationFn: async (v: { userId: string; role: string; namespaces?: string[]; add?: boolean }) => {
+      // A row changes its grant as it is now: one removed since is not made again, and a change of the namespaces alone
+      // sends the role the grant has by now.
+      const grant = await readGrant(v.userId)
+      if (!v.add && !grant) {
+        invalidate()
+        throw new Error(tr('cluster.access.grantGone', 'The user no longer has a role on this cluster, so nothing was saved.'))
+      }
+      if (!v.add && v.namespaces && grant) v.role = grant.role // the done line names what was sent
+      return api.setUserClusterRole(v.userId, cluster.id, v.role, v.namespaces ?? grant?.namespaces)
+    },
     onMutate: () => { setRefusal(null); setChanged(null) },
     onSuccess: (_, v) => { invalidate(); setChanged(tr('cluster.access.roleSet', 'Set {{user}}: {{role}}', { user: userLabel(v.userId), role: v.role })) },
     onError: (err) => setRefusal(grantRefusal(err)),
@@ -113,7 +126,7 @@ export default function ClusterAccessModal({
   const onAdd = () => {
     if (!addUserId) return
     // a refused grant keeps the choice on screen beside its reason
-    setMutation.mutate({ userId: addUserId, role: addRole, namespaces: addNamespaces }, {
+    setMutation.mutate({ userId: addUserId, role: addRole, namespaces: addNamespaces, add: true }, {
       onSuccess: () => {
         setAddUserId('')
         setAddNamespaces([])

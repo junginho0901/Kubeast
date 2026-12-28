@@ -64,6 +64,10 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   // Rows drawn from an answer that did not come would read "No access", and a change would send no namespaces.
   const readRefusal = refusalText(userRolesError ?? grantsError ?? clustersError)
   const rolesRefusal = refusalText(rolesError)
+  // A save sends the grant's namespaces again, so it goes by a read that has answered: the list on screen is empty while
+  // the grants are being read, and an empty list lifts the limit. Asked outside the query cache: a cached read waits
+  // for the connection while offline, and the save behind it would go out later.
+  const readGrant = async (clusterId: string) => (await api.getUserClusterGrants(userID)).find((g) => g.cluster_id === clusterId)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [changed, setChanged] = useState<string | null>(null)
   const clusterName = (id: string) => clusters.find((c) => c.id === id)?.display_name ?? id
@@ -81,8 +85,18 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
       : refusalText(err)
   }
   const setMutation = useMutation({
-    mutationFn: ({ clusterId, role, namespaces }: { clusterId: string; role: string; namespaces?: string[] }) =>
-      api.setUserClusterRole(userID, clusterId, role, namespaces ?? namespacesOf(clusterId)),
+    mutationFn: async (v: { clusterId: string; role: string; namespaces?: string[] }) => {
+      // A row that showed a role changes that grant as it is now: one removed since is not made again, and a change of
+      // the namespaces alone sends the role the grant has by now.
+      const shown = !!userRoles[v.clusterId]
+      const grant = await readGrant(v.clusterId)
+      if (shown && !grant) {
+        invalidate()
+        throw new Error(tr('admin.userClusterRoles.grantGone', 'The user no longer has a role on this cluster, so nothing was saved.'))
+      }
+      if (v.namespaces && grant) v.role = grant.role // the done line names what was sent
+      return api.setUserClusterRole(userID, v.clusterId, v.role, v.namespaces ?? grant?.namespaces)
+    },
     onMutate: () => { setRefusal(null); setChanged(null) },
     onSuccess: (_, v) => { invalidate(); setChanged(tr('admin.userClusterRoles.roleSet', 'Set {{cluster}}: {{role}}', { cluster: clusterName(v.clusterId), role: v.role })) },
     onError: (err) => setRefusal(grantRefusal(err)),
