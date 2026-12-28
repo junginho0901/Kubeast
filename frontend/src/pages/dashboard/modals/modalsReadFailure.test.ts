@@ -163,7 +163,7 @@ describe('a metrics store that holds several clusters', () => {
   const table = { namespace: 'shop', window_hours: 24, source: 'prometheus', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_mixes_clusters: true }
 
   it('does not say earlier Pods are counted, on screen or to the floating chat', async () => {
-    for (const [lng, said, unsaid] of [['en', 'earlier Pods are not counted. Set', 'earlier Pods counted'], ['ko', '이전 Pod는 세지 않았습니다', '이전 Pod 포함']]) {
+    for (const [lng, said, unsaid] of [['en', 'of the Pods running now only; earlier Pods are not counted', 'earlier Pods counted'], ['ko', '모두 지금 도는 Pod만, 이전 Pod는 세지 않음', '이전 Pod까지']]) {
       const instance = i18next.createInstance()
       await instance.use(initReactI18next).init({ lng, resources: { en: { translation: en }, ko: { translation: ko } }, interpolation: { escapeValue: false } })
       layers.length = 0

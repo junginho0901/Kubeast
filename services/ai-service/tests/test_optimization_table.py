@@ -140,4 +140,5 @@ def test_a_store_that_could_not_be_read_is_said_to_the_explanation():
 def test_the_chat_tool_says_prometheus_usage_is_of_the_running_pods():
     described = next(t["function"]["description"] for t in K8S_READONLY_TOOLS if t["function"]["name"] == "optimization")
     assert "memory peaks count the workload's earlier Pods too; CPU is of Pods running now only: less after a rollout, except for a StatefulSet." in described
-    assert "store_mixes_clusters" in described and "pricing.currency" in described
+    assert "store_mixes_clusters: the usage may be another cluster's, and earlier Pods are not counted." in described
+    assert "pricing.currency" in described
