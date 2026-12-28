@@ -29,12 +29,6 @@ _EN_WILL = re.compile(r"\b(?:let me|i'll|i will|i am going to|i'm going to|first
                       r"(?:check|look|find|inspect|read|investigate|examine|query|list|search|see|review|get|fetch)\b", re.I)
 
 
-# An answer that waits for the person (a question back, "tell me the name and I'll look") or speaks of later questions:
-# what it will read is not due yet.
-_WAITS = re.compile(r"[?\uff1f]|(?:시|으|하|되|르)면[\s,]|앞으로|언제든|다음 (?:질문|요청)|"
-                    r"\b(?:if (?:you|anything|there)|once you|tell me|send me|give me|pick|choose|approve|let me know|from now on)\b", re.I)
-
-
 def enabled() -> bool:
     """AI_ASK_ONCE_MORE (chart ai.askOnceMore, default off), read with the one switch rule (app/services/switch.py)."""
     return switch.env_on("AI_ASK_ONCE_MORE")
@@ -47,11 +41,6 @@ def announces(answer: str) -> bool:
         return False
     last = [s for s in _SENTENCE_END.split(text) if s.strip()][-1].strip()
     return bool(_KO_WILL.search(last) and _KO_READ.search(last)) or bool(_EN_WILL.search(last))
-
-
-def left_unread(answer: str) -> bool:
-    """announces, of an answer that waits for nothing from the person: nothing more is coming, and nothing was read."""
-    return announces(answer) and not _WAITS.search(answer)
 
 
 def unfinished(answer: str, *, calls: int, tools_offered: bool, steps_left: int) -> Optional[str]:

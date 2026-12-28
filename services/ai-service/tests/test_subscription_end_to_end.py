@@ -17,6 +17,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from app.services.ai.chat_steps import unread_note
 from app import api, security
 from app.database import DatabaseService
 from app.services import audit_writer, claude_code, model_config_service as mcs
@@ -161,7 +162,7 @@ async def test_a_subscriptions_answer_goes_from_the_route_to_the_saved_answer_an
     assert prompt == QUESTION and options.system_prompt
     # the next question: the earlier answer is history without its tool block
     events = await ask("And now?")
-    assert events[-1] == "[DONE]" and text_of(events) == "Still 1 pod."
+    assert events[-1] == "[DONE]" and text_of(events) == f"Still 1 pod.\n\n{unread_note('and now')}"
     later, _ = sdk.state["options"][1]
     assert later.startswith("Conversation so far:\n<<<\nUser: " + QUESTION) and later.endswith("Current request:\nAnd now?")
     assert "ordering-api runs 1 pod, and it is Running." in later and "<details" not in later

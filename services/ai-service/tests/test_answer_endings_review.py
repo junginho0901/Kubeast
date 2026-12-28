@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 import pytest
 from sqlalchemy import update
 
+from app.services.ai.chat_steps import unread_note
 from app.database import AUDIT_UNAVAILABLE_RESULT, INTERRUPTED_RESULT, ToolApproval
 from app.services.ai import formatters, tool_turn
 from tests.test_answer_endings import last, words
@@ -104,7 +105,7 @@ async def test_a_server_that_gives_no_finish_reason_but_its_usage_last_ended_its
     usage = NS(choices=[], usage=NS(prompt_tokens=5, completion_tokens=2, total_tokens=7, prompt_tokens_details=None))
     await ask(Pod(world), Script([chunk("All of it."), usage]), "list")
     saved = await last(world)
-    assert saved.content == "All of it." and "cut" not in saved.usage
+    assert saved.content == f"All of it.\n\n{unread_note('list')}" and "cut" not in saved.usage
 
 
 async def test_an_answer_with_no_finish_reason_is_not_called_incomplete(world):

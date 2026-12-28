@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from typing import Any, Optional
 
-from app.services.ai.language import detect_response_language
+from app.services.ai.language import Undecided, detect_response_language
 
 DEFAULT_STEPS = 20
 STEPS_RANGE = (1, 100)
@@ -33,9 +33,11 @@ def max_steps() -> int:
 def final_message(question: str) -> str:
     """The last call's user message. It names the language of the question, as the language directive does: an English
     sentence that names none can turn a Korean question's answer English."""
+    language = ("the language the LANGUAGE OVERRIDE above calls for" if isinstance(question, Undecided)
+                else f"{detect_response_language(question)}, the language of the question")
     return (
         "You cannot call any more tools for this answer. Answer the question now from what you have read, and say plainly "
-        f"what you could not read or check. Write the answer in {detect_response_language(question)}, the language of the question."
+        f"what you could not read or check. Write the answer in {language}."
     )
 
 
@@ -74,17 +76,31 @@ def cut_note(question: str, finish_reason: Optional[str]) -> str:
     return said[0] if detect_response_language(question) == "Korean" else said[1]
 
 
+# The line under an answer of a turn that had read tools and called none: a fact about the turn, no judgement of the answer
+_UNREAD_NOTES = ("※ 이번 답은 클러스터를 새로 읽지 않고 쓴 것입니다.", "Note: this answer was written without a new read of the cluster.")
+
+
 def unread_note(question: str) -> str:
-    """The line under an answer that says it will check something and called no tool, in the language of the question."""
-    if detect_response_language(question) == "Korean":
-        return "※ 확인하겠다고만 하고 아무것도 읽지 않았습니다. 이어서 확인해 달라고 하세요."
-    return "Note: this answer only says what it will check, and nothing was read. Ask it to go on."
+    """The line, in the language of the question."""
+    return _UNREAD_NOTES[0] if detect_response_language(question) == "Korean" else _UNREAD_NOTES[1]
+
+
+def without_unread_note(answer: str) -> str:
+    """A saved answer without the line at its end, as the model reads the history: the line is the server's, not words to
+    write again."""
+    for line in _UNREAD_NOTES:
+        if answer.rstrip().endswith(line):
+            return answer.rstrip()[:-len(line)].rstrip()
+    return answer
 
 
 def no_answer(question: str, setting: str, finish_reason: Optional[str] = None, *, used_all: bool = True) -> str:
     """What the chat shows when an answer has no text, in the language of the question: that the calls are used up,
     unless the answer ended at its length or the provider's filter stopped it (the last finish reason), or the run that
-    would have written it did not start (NOT_STARTED)."""
+    would have written it did not start (NOT_STARTED). In both languages where the model was to choose (Undecided):
+    there is no answer to go by."""
+    if isinstance(question, Undecided):
+        return "\n\n".join(no_answer(one, setting, finish_reason, used_all=used_all) for one in (str(question), ""))
     korean = detect_response_language(question) == "Korean"
     if finish_reason == NOT_STARTED:
         if korean:

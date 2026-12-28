@@ -155,6 +155,12 @@ async def test_a_log_link_or_a_read_that_failed_gets_no_panel_read(features, pan
 
 
 @pytest.mark.asyncio
+async def test_a_query_holding_a_placeholder_for_a_masked_value_gets_no_panel_read(features, panels):
+    _, entry, _ = await call(PanelService(Token("resource.dashboard.read")), args={"promql": 'up{owner="<EMAIL_1>"}'})
+    assert [l["store"] for l in entry["explore_links"]] == ["prometheus"] and panels["reads"] == []
+
+
+@pytest.mark.asyncio
 async def test_at_most_three_panels_and_one_read_for_an_answer(features, panels):
     panels["items"] = [panel(i) for i in range(5)]
     service = PanelService(Token("resource.dashboard.read"))

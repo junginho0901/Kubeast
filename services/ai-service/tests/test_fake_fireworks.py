@@ -12,6 +12,7 @@ import json
 import openai
 import pytest
 
+from app.services.ai.chat_steps import unread_note
 from app.api_public import _list_models, _test_openai_compatible
 from tests.provider_fakes import (USAGE, FakeFireworks, answered, chat_events, chatter, error, errors, investigator,
                                   shown_text)
@@ -85,7 +86,7 @@ async def test_a_providers_own_api_shows_a_call_written_in_content_as_before(mon
     fake = FakeFireworks(calls_in_content=True)
     serve(monkeypatch, handler=fake)
     events = await chat_events(chatter(monkeypatch, "openai", None, "gpt-4o-mini", Kept()))
-    assert errors(events) == [] and shown_text(events) == WRITTEN
+    assert errors(events) == [] and shown_text(events) == f"{WRITTEN}\n\n{unread_note('why')}"
     out, _ = await investigate(investigator("openai", None, "gpt-4o-mini"))
     assert out.answer == WRITTEN
 
