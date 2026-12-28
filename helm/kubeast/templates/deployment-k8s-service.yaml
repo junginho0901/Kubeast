@@ -182,7 +182,7 @@ spec:
             {{- end }}
             - name: MC_MAX_CLUSTERS
               value: "{{ include "kubeast.number" $.Values.multicluster.maxClusters }}"
-            {{- if and $api (not $query) (eq (toString (dig "dashboards" "enabled" false ($.Values.modules | default dict))) "true") }}
+            {{- if and $api (not $query) }}
             - name: MC_MAX_CLUSTERS_PER_PANEL
               value: {{ include "kubeast.quoteNumber" (dig "maxClustersPerPanel" 10 $.Values.multicluster) }}
             {{- with $pool.perPersonPerMinute }}

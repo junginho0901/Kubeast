@@ -2683,8 +2683,10 @@ alerting:
 # cutting a cluster off on the kind dev install (docs/configuration.md "Stages of new values").
 multicluster:
   maxClusters: 20
-  # Dashboards module: the most clusters one panel of a `*` dashboard is asked of (its cluster variable's several
-  # values); each more is one more read a query a refresh. Read by the screens, not a permission limit.
+  # The most clusters one panel of a `*` dashboard reads at a time (dashboards module: its cluster variable's several
+  # values, each cluster more being one more read a query a refresh), and Fleet's Resources tab where there is one, each
+  # counted on its own. Fleet's overview reads every cluster the person can reach. Sent to the screens with or without
+  # the module; not a permission limit.
   # Stage: alpha, not run yet: a dashboard over that many registered clusters (docs/configuration.md "Stages of new values").
   maxClustersPerPanel: 10
   healthcheckIntervalSec: 60

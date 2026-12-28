@@ -836,7 +836,7 @@ serviceKnowledge:
 # Multi-cluster load/failure isolation tuning
 multicluster:
   maxClusters: 20
-  maxClustersPerPanel: 10   # dashboards module: the most clusters one panel of a `*` dashboard is asked of; a limit of the screens, not of permissions
+  maxClustersPerPanel: 10   # the most clusters one panel of a `*` dashboard (dashboards module) reads at a time, and Fleet's Resources tab where there is one, each counted on its own; Fleet's overview reads every cluster the person can reach; sent with the module off too; not a limit of permissions
   healthcheckIntervalSec: 60   # 0 = no health check; a cluster then reads "unknown", not "healthy"
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # requests in a row that could not reach the API server (no response to any call) that open a cluster's breaker; 0 = off, no request fails fast

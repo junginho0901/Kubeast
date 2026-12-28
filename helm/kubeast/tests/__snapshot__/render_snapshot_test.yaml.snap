@@ -600,6 +600,8 @@ AI chats kept 180 days:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -4280,6 +4282,8 @@ AI off:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -7473,6 +7477,8 @@ Secrets of your own:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -11202,6 +11208,8 @@ ci module on:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -19792,6 +19800,8 @@ defaults:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -23639,6 +23649,8 @@ deploy module on:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -27485,6 +27497,8 @@ streams on:
                   value: api
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
@@ -31623,6 +31637,8 @@ two pods of each service:
                   value: "60"
                 - name: MC_MAX_CLUSTERS
                   value: "20"
+                - name: MC_MAX_CLUSTERS_PER_PANEL
+                  value: "10"
                 - name: MC_HEALTHCHECK_INTERVAL_SEC
                   value: "60"
                 - name: MC_QUERY_CACHE_TTL_SEC
