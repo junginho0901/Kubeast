@@ -122,7 +122,7 @@ test.describe('explore: the stores and the AI under the query box', () => {
     await expect(page.getByTestId('explore-query')).toHaveCount(0)
   })
 
-  test('"Write the query": one request when pressed, the query goes in the box and is run, and Undo puts the old one back', async ({ page }) => {
+  test('"Write the query": one request when pressed, the query goes in the box and is run, Undo puts the old one back, and only Refine sends the old one', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     const bodies: any[] = []
     const ranges = rangeReads(page)
@@ -137,17 +137,23 @@ test.describe('explore: the stores and the AI under the query box', () => {
     await page.getByTestId('explore-ai-text').fill('how many are up')
     expect(ranges, 'nothing is run before the press').toEqual([])
     await expect(page.getByTestId('explore-ran')).toHaveCount(0)
+    // with a query in the box the button writes a new one, sent without it
+    await expect(page.getByTestId('explore-ai-write')).toHaveText('Write new')
     await page.getByTestId('explore-ai-write').click()
     await expect(page.getByTestId('explore-ai-say')).toHaveText('A query for it.', { timeout: 30_000 })
     await expectQuery(page, 'sum(rate(up[5m]))')
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).toMatchObject({ task: 'write_query', text: 'how many are up', actions: ['set_query', 'set_time_range'] })
-    expect(bodies[0].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'prometheus', expr: 'up' })
+    expect(bodies[0].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'prometheus', expr: '' })
     await expectRan(page, ranges, 'sum(rate(up[5m]))')
     await expect(page.getByTestId('explore-ai-text'), 'the words that were answered are taken out').toHaveValue('')
     await page.getByTestId('explore-ai-undo').click()
     await expectQuery(page, 'up')
     await expect(page.getByTestId('explore-ai-undo')).toHaveCount(0)
+    await page.getByTestId('explore-ai-text').fill('by job')
+    await page.getByTestId('explore-ai-refine').click()
+    await expect.poll(() => bodies.length).toBe(2)
+    expect(bodies[1].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'prometheus', expr: 'up' })
   })
 
   test('an example question of the empty result asks the AI once on this screen: the question is what is sent, the answer is in the box and is run, and no chat draft is sent', async ({ page }) => {
