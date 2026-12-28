@@ -30,7 +30,7 @@ func TestPostgres_AWriteChecksTheRowItHolds(t *testing.T) {
 	if err := s.Delete(ctx, id, check); !errors.Is(err, refused) {
 		t.Fatalf("a delete the check refuses: %v", err)
 	}
-	want := Held{Owner: "u1", Visibility: Private, Cluster: "c1", Folder: "team-a", Name: "web", Version: 2}
+	want := Held{Owner: "u1", Visibility: Private, Cluster: "c1", Folder: "team-a", Name: "web", Version: 2, EditAccess: EditInherit}
 	if len(seen) != 2 || !reflect.DeepEqual(seen[0], want) || !reflect.DeepEqual(seen[1], want) {
 		t.Fatalf("the checks saw %+v, want %+v twice", seen, want)
 	}

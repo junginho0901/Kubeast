@@ -38,12 +38,13 @@ func (m *memTrash) TrashList(_ context.Context, q store.TrashQuery) ([]store.Tra
 	defer m.mu.Unlock()
 	var out []store.TrashEntry
 	for id, d := range m.ds.rows {
-		if !m.ds.deleted[id] || m.expired[id] || m.ds.ended(id) || !(d.Visibility == store.Shared || d.Owner == q.Viewer || q.ByTeam && d.Visibility == store.Team && d.Provision != nil) || !q.Clusters.Has(d.Doc.Metadata.Scope.Cluster) {
+		if !m.ds.deleted[id] || m.expired[id] || m.ds.ended(id) || !(d.Visibility == store.Shared || d.Owner == q.Viewer || q.ByTeam && d.Visibility == store.Team && (d.Provision != nil || d.EditAccess == store.EditOwner && q.Manage.Has(d.Doc.Metadata.Scope.Cluster))) ||
+			!(d.EditAccess == store.EditInherit || d.Owner == q.Viewer || q.Manage.Has(d.Doc.Metadata.Scope.Cluster)) || !q.Clusters.Has(d.Doc.Metadata.Scope.Cluster) {
 			continue
 		}
 		md := d.Doc.Metadata
 		out = append(out, store.TrashEntry{Summary: store.Summary{ID: id, Name: md.Name, Title: md.Title, Folder: md.Folder, Tags: md.Tags,
-			Scope: md.Scope, Owner: d.Owner, Visibility: d.Visibility, Teams: d.Teams, Provision: d.Provision, Version: md.Version, UpdatedAt: d.UpdatedAt}, DeletedAt: trashDeletedAt})
+			Scope: md.Scope, Owner: d.Owner, Visibility: d.Visibility, EditAccess: d.EditAccess, Teams: d.Teams, Provision: d.Provision, Version: md.Version, UpdatedAt: d.UpdatedAt}, DeletedAt: trashDeletedAt})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, false, nil
@@ -60,7 +61,7 @@ func (m *memTrash) Undelete(_ context.Context, id string, _ int, check store.Che
 	}
 	md := d.Doc.Metadata
 	if check != nil {
-		if err := check(store.Held{Owner: d.Owner, Visibility: d.Visibility, Cluster: md.Scope.Cluster, Folder: md.Folder, Name: md.Name, Version: md.Version}); err != nil {
+		if err := check(store.Held{Owner: d.Owner, Visibility: d.Visibility, Cluster: md.Scope.Cluster, Folder: md.Folder, Name: md.Name, Version: md.Version, EditAccess: d.EditAccess, Teams: d.Teams}); err != nil {
 			return store.Dashboard{}, err
 		}
 	}

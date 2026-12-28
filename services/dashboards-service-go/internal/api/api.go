@@ -238,16 +238,21 @@ type envelope struct {
 	Visibility string          `json:"visibility"`
 	Teams      []store.TeamRef `json:"teams,omitempty"`
 	Owner      string          `json:"owner_user_id"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	// EditAccess is "inherit" or "owner" (view only for others); CanEdit is whether the caller's permissions let them
+	// change the dashboard.
+	EditAccess string    `json:"edit_access"`
+	CanEdit    bool      `json:"can_edit"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 	// ExpiresAt is when a temporary dashboard ends; the key is left out for any other.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// Provisioned is set for a dashboard kept from files; the key is left out for any other.
 	Provisioned *provisionedMark `json:"provisioned,omitempty"`
 }
 
-func (a *API) envelopeOf(d store.Dashboard) envelope {
-	return envelope{Dashboard: d.Doc, Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpiresAt: d.ExpiresAt,
+func (a *API) envelopeOf(ctx context.Context, p auth.TokenPayload, d store.Dashboard) envelope {
+	return envelope{Dashboard: d.Doc, Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, EditAccess: d.EditAccess,
+		CanEdit: a.canEdit(ctx, p, dashboardFacts(d)), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpiresAt: d.ExpiresAt,
 		Provisioned: a.provisionedOf(d.Provision)}
 }
 
@@ -262,6 +267,8 @@ type summary struct {
 	Visibility string          `json:"visibility"`
 	Teams      []store.TeamRef `json:"teams,omitempty"`
 	Owner      string          `json:"owner_user_id"`
+	EditAccess string          `json:"edit_access"`
+	CanEdit    bool            `json:"can_edit"`
 	Version    int             `json:"version"`
 	UpdatedAt  time.Time       `json:"updated_at"`
 	// Description is the start of the dashboard's description (at most store.SummaryDescriptionMax characters), for a list that shows one line of it.
@@ -283,9 +290,10 @@ func shortDescription(s string) string {
 }
 
 // facts is what an audit row holds of a dashboard: no text of its panels or queries.
-func facts(doc model.Dashboard, visibility string) map[string]any {
+func facts(doc model.Dashboard, visibility, editAccess string) map[string]any {
 	return map[string]any{
-		"name": doc.Metadata.Name, "title": doc.Metadata.Title, "folder": doc.Metadata.Folder,
+		"edit_access": editAccess,
+		"name":        doc.Metadata.Name, "title": doc.Metadata.Title, "folder": doc.Metadata.Folder,
 		"scope": doc.Metadata.Scope, "visibility": visibility, "version": doc.Metadata.Version,
 		"panels": len(doc.Spec.Panels),
 	}
@@ -344,7 +352,7 @@ func (w *write) store(before, after any, code string) {
 // fail answers the failure and stores its row.
 func (w *write) fail(rw http.ResponseWriter, status int, code, detail string, after any) {
 	w.store(nil, after, code)
-	if code == errLocked || code == errProvisioned {
+	if code == errLocked || code == errProvisioned || code == errViewOnly {
 		// a screen tells these from a version conflict or a taken name, which are 409 too, by the code
 		writeJSON(rw, status, map[string]string{"detail": detail, "code": code})
 		return
@@ -389,26 +397,33 @@ func storedRefusalOf(p auth.TokenPayload, cluster string) *refusal {
 	return refusalOf(p, PermWrite, cluster)
 }
 
-// stillWritable is a write's check of the row it holds (store.Check): the dashboard is still one p sees (shared, theirs,
-// or shared with their team; 404 as for none) and may write on its cluster, whatever the read before the write said.
+// stillWritable is a write's check of the row it holds (store.Check): the dashboard is still one p sees (404 as for
+// none), one p may write on its cluster, and one its edit_access lets p change, whatever the read before the write said.
 func (a *API) stillWritable(ctx context.Context, p auth.TokenPayload, h store.Held) *refusal {
-	if !a.seen(ctx, p, h.Owner, h.Visibility, h.Teams) {
+	level := a.levelOf(ctx, p, heldFacts(h))
+	if level == levelNone {
 		return &refusal{http.StatusNotFound, errNotFound, "No dashboard has this id", nil}
 	}
-	return storedRefusalOf(p, h.Cluster)
+	if e := storedRefusalOf(p, h.Cluster); e != nil {
+		return e
+	}
+	if level < levelEdit {
+		return viewOnlyRefusal(h.EditAccess, h.Cluster)
+	}
+	return nil
 }
 
 // lockedDetail is what a write to a locked dashboard is told.
 const lockedDetail = "The dashboard is locked against changes (editable: false). Unlock it first; unlocking changes nothing else in the same save"
 
 // lockRefusal is a write's check of the lock on the row it holds: a locked dashboard takes no write but one that only
-// unlocks it (409 dashboard_locked). visibility and teams are those the save would leave; unlocking changes none of them
-// either. It is a guard against a change by mistake, not a permission: whoever may write the dashboard may unlock it.
-func lockRefusal(h store.Held, doc *model.Dashboard, visibility string, teams []int) *refusal {
+// unlocks it (409 dashboard_locked). visibility, teams and editAccess are those the save would leave; unlocking changes
+// none of them either. It is a guard against a change by mistake, not a permission: whoever may write the dashboard may unlock it.
+func lockRefusal(h store.Held, doc *model.Dashboard, visibility string, teams []int, editAccess string) *refusal {
 	if !h.Locked {
 		return nil
 	}
-	if doc != nil && h.Current != nil && !doc.Locked() && model.SameButLock(*doc, *h.Current) && visibility == h.Visibility &&
+	if doc != nil && h.Current != nil && !doc.Locked() && model.SameButLock(*doc, *h.Current) && visibility == h.Visibility && editAccess == h.EditAccess &&
 		(visibility != store.Team || sameTeams(teams, store.TeamIDs(h.Teams))) {
 		return nil
 	}
@@ -567,7 +582,7 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 	}
 	q := search.Query{Text: qv.Get("q"), Tags: qv["tag"], Folders: qv["folder"], Metrics: qv["metric"]}
 	lq := store.ListQuery{Viewer: p.UserID, Clusters: readableClusters(p), Search: q, Limit: limit, After: qv.Get("after"),
-		Author: qv.Get("author"), ByTeam: a.Teams != nil}
+		Author: qv.Get("author"), ByTeam: a.Teams != nil, Manage: clustersHolding(p, PermManage)}
 	if a.Marks != nil {
 		lq.Starred, lq.StarsFirst = flag(qv.Get("starred")), flag(qv.Get("stars_first"))
 	}
@@ -603,7 +618,7 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		items = append(items, summary{ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags, Scope: d.Scope,
-			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
+			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, EditAccess: d.EditAccess, CanEdit: a.canEdit(r.Context(), p, summaryFacts(d)), Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
 	}
 	answer := map[string]any{"items": items, "total": len(items), "more": next != ""}
 	if teamsUnread(r.Context()) {
@@ -673,7 +688,7 @@ func readableClusters(p auth.TokenPayload) store.Clusters {
 // grant there that is not limited to no namespace.
 func (a *API) mayList(ctx context.Context, p auth.TokenPayload, d store.Summary) bool {
 	c := d.Scope.Cluster
-	return a.seen(ctx, p, d.Owner, d.Visibility, d.Teams) && may(p, PermRead, c) && !limitedToNone(p, c)
+	return a.seen(ctx, p, summaryFacts(d)) && may(p, PermRead, c) && !limitedToNone(p, c)
 }
 
 // readOne is the dashboard of the route's id for a read (a dashboard, its versions and the document of each, its
@@ -695,7 +710,7 @@ func (a *API) readOne(w http.ResponseWriter, r *http.Request, p auth.TokenPayloa
 		response.InternalError(w, r, err)
 		return store.Dashboard{}, false
 	}
-	if refusedRead(w, p, a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams), d.Doc.Metadata.Scope.Cluster) {
+	if refusedRead(w, p, a.seen(r.Context(), p, dashboardFacts(d)), d.Doc.Metadata.Scope.Cluster) {
 		return store.Dashboard{}, false
 	}
 	return d, true
@@ -735,7 +750,7 @@ func (a *API) scope(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 		return
 	}
-	if refusedRead(w, p, a.seen(r.Context(), p, s.Owner, s.Visibility, s.Teams), s.Scope.Cluster) {
+	if refusedRead(w, p, a.seen(r.Context(), p, summaryFacts(s)), s.Scope.Cluster) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": s.ID, "scope": s.Scope})
@@ -758,7 +773,7 @@ func (a *API) get(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, shaped)
 			return
 		}
-		writeJSON(w, http.StatusOK, a.envelopeOf(d))
+		writeJSON(w, http.StatusOK, a.envelopeOf(r.Context(), p, d))
 	}
 }
 
@@ -878,7 +893,7 @@ func (a *API) validate(w http.ResponseWriter, r *http.Request) {
 	// tag or variable-name limits is refused only what it adds); any other is checked whole
 	var prev *model.Dashboard
 	if id := doc.Metadata.ID; idShape.MatchString(id) {
-		if d, err := a.Store.Get(r.Context(), id); err == nil && a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams) && may(p, PermRead, d.Doc.Metadata.Scope.Cluster) && !limitedToNone(p, d.Doc.Metadata.Scope.Cluster) {
+		if d, err := a.Store.Get(r.Context(), id); err == nil && a.seen(r.Context(), p, dashboardFacts(d)) && may(p, PermRead, d.Doc.Metadata.Scope.Cluster) && !limitedToNone(p, d.Doc.Metadata.Scope.Cluster) {
 			prev = &d.Doc
 		}
 	}
@@ -895,8 +910,18 @@ type saveBody struct {
 	Visibility string          `json:"visibility,omitempty"`
 	// Teams names, by ID (organizations.id), the teams a dashboard of visibility "team" is shared with; an update that
 	// leaves it out keeps them.
-	Teams   []int  `json:"teams,omitempty"`
-	Message string `json:"message,omitempty"`
+	Teams []int `json:"teams,omitempty"`
+	// EditAccess is "inherit" or "owner" (view only for others); an update that leaves it out keeps it.
+	EditAccess *string `json:"edit_access,omitempty"`
+	Message    string  `json:"message,omitempty"`
+}
+
+// editAccessProblems is the check of a body's edit_access.
+func editAccessProblems(v *string) []model.Problem {
+	if v == nil || *v == store.EditInherit || *v == store.EditOwner {
+		return nil
+	}
+	return []model.Problem{{Path: "edit_access", Message: `must be "inherit" or "owner"`}}
 }
 
 // createBody is saveBody and, for a dashboard made as temporary, the hours it lasts (an update takes no such field).
@@ -936,6 +961,11 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	}
 	expires, expiryProblems := a.expiry(asked.ExpiresInHours)
 	problems = append(problems, expiryProblems...)
+	problems = append(problems, editAccessProblems(body.EditAccess)...)
+	editAccess := store.EditInherit
+	if body.EditAccess != nil {
+		editAccess = *body.EditAccess
+	}
 	if len(problems) > 0 {
 		row.invalid(w, problems)
 		return
@@ -977,7 +1007,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	doc.Metadata.ID = a.NewID()
 	doc.Metadata.Version = 1
 	row.target(doc.Metadata.ID, cluster)
-	stored, err := a.Store.Create(r.Context(), store.Dashboard{Doc: doc, Owner: p.UserID, Visibility: visibility, Teams: teamRefs(teamsFor(visibility, body.Teams)), ExpiresAt: expires}, body.Message, a.Keep)
+	stored, err := a.Store.Create(r.Context(), store.Dashboard{Doc: doc, Owner: p.UserID, Visibility: visibility, Teams: teamRefs(teamsFor(visibility, body.Teams)), EditAccess: editAccess, ExpiresAt: expires}, body.Message, a.Keep)
 	switch {
 	case errors.Is(err, store.ErrNameTaken):
 		row.fail(w, http.StatusConflict, errNameTaken, nameTakenDetail(doc), nil)
@@ -989,7 +1019,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
 	default:
-		after := facts(stored.Doc, stored.Visibility)
+		after := facts(stored.Doc, stored.Visibility, stored.EditAccess)
 		if stored.Visibility == store.Team {
 			after["teams"] = teamNamesOf(stored.Teams)
 		}
@@ -1005,7 +1035,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 		a.variableLinkRows(r, p, stored.Doc.Metadata.ID, stored.Doc.Metadata.Scope.Cluster, nil, variableLinkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
 			stored.Doc = shown
-			writeJSON(w, http.StatusCreated, a.envelopeOf(stored))
+			writeJSON(w, http.StatusCreated, a.envelopeOf(r.Context(), p, stored))
 		}
 	}
 }
@@ -1081,8 +1111,8 @@ type refusal struct {
 func (e *refusal) Error() string { return e.code + ": " + e.detail }
 
 // writeOne is the dashboard of the route's id for a write: a failure row and its answer when the id is no UUID (400, the
-// row naming no target), there is none, it is another's private one (404 both) or the caller may not write on its
-// cluster.
+// row naming no target), there is none, it is another's private one (404 both), the caller may not write on its
+// cluster, or it is view only for them.
 func (a *API) writeOne(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write, seenAlso ...func(store.Dashboard) bool) (store.Dashboard, bool) {
 	id := chi.URLParam(r, "id")
 	if !idShape.MatchString(id) {
@@ -1091,7 +1121,11 @@ func (a *API) writeOne(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 	}
 	row.target(id, "")
 	d, err := a.Store.Get(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && !a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams) &&
+	var seenAs level
+	if err == nil {
+		seenAs = a.levelOf(r.Context(), p, dashboardFacts(d))
+	}
+	if errors.Is(err, store.ErrNotFound) || (err == nil && seenAs == levelNone &&
 		!slices.ContainsFunc(seenAlso, func(also func(store.Dashboard) bool) bool { return also(d) })) {
 		row.fail(w, http.StatusNotFound, errNotFound, "No dashboard has this id", nil)
 		return store.Dashboard{}, false
@@ -1103,6 +1137,11 @@ func (a *API) writeOne(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 	}
 	row.target(id, d.Doc.Metadata.Scope.Cluster)
 	if e := storedRefusalOf(p, d.Doc.Metadata.Scope.Cluster); e != nil {
+		row.fail(w, e.status, e.code, e.detail, e.after)
+		return store.Dashboard{}, false
+	}
+	if seenAs == levelView {
+		e := viewOnlyRefusal(d.EditAccess, d.Doc.Metadata.Scope.Cluster)
 		row.fail(w, e.status, e.code, e.detail, e.after)
 		return store.Dashboard{}, false
 	}
@@ -1124,14 +1163,15 @@ func readsToWrite(w http.ResponseWriter, p auth.TokenPayload, row *write, curren
 // save stores doc as the next version of current and answers it, with its row: the dashboard keeps the teams it has.
 func (a *API) save(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write, current store.Dashboard, asked int,
 	doc model.Dashboard, visibility, message string, extra map[string]any) {
-	a.saveWith(w, r, p, row, current, asked, doc, visibility, nil, message, extra)
+	a.saveWith(w, r, p, row, current, asked, doc, visibility, nil, nil, message, extra)
 }
 
-// saveWith is save with the teams a dashboard of visibility team is shared with from now on: nil keeps those it has.
+// saveWith is save with the teams a dashboard of visibility team is shared with from now on and its edit_access: nil
+// keeps what it has.
 func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write, current store.Dashboard, asked int,
-	doc model.Dashboard, visibility string, teams []int, message string, extra map[string]any) {
+	doc model.Dashboard, visibility string, teams []int, access *string, message string, extra map[string]any) {
 	id := current.Doc.Metadata.ID
-	before := facts(current.Doc, current.Visibility)
+	before := facts(current.Doc, current.Visibility, current.EditAccess)
 	if current.Visibility == store.Team {
 		before["teams"] = teamNamesOf(current.Teams)
 	}
@@ -1151,6 +1191,12 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		}
 		if visibility == store.Team && current.Visibility == store.Team {
 			if e := ownerOnlyTeams(p, current.Owner, current.Doc.Metadata.Scope.Cluster, current.Teams, teams); e != nil {
+				row.fail(w, e.status, e.code, e.detail, e.after)
+				return
+			}
+		}
+		if access != nil {
+			if e := editAccessRefusal(p, current.Owner, current.Doc.Metadata.Scope.Cluster, current.EditAccess, *access); e != nil {
 				row.fail(w, e.status, e.code, e.detail, e.after)
 				return
 			}
@@ -1231,7 +1277,11 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		if h.Version != asked {
 			return &store.VersionConflict{Asked: asked, Current: h.Version}
 		}
-		if e := lockRefusal(h, &doc, visibility, teams); e != nil {
+		next := h.EditAccess
+		if access != nil {
+			next = *access
+		}
+		if e := lockRefusal(h, &doc, visibility, teams, next); e != nil {
 			return e
 		}
 		if doc.Metadata.Scope.Cluster != h.Cluster {
@@ -1247,6 +1297,9 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 				return e
 			}
 		}
+		if e := editAccessRefusal(p, h.Owner, h.Cluster, h.EditAccess, next); e != nil {
+			return e
+		}
 		if len(reach) > 0 {
 			return &unreached{reach}
 		}
@@ -1256,7 +1309,13 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 	// committed version is left without its success row and no team keeps a dashboard that was moved off it.
 	newTeams := teamsFor(visibility, teams)
 	var stored store.Dashboard
-	if a.Teams != nil {
+	if access != nil {
+		if au, ok := a.Store.(store.AccessUpdater); ok {
+			stored, err = au.UpdateWithAccess(r.Context(), id, asked, doc, visibility, *access, p.UserID, message, a.Keep, check, newTeams, a.Teams != nil)
+		} else {
+			err = errors.New("the store does not save a dashboard and its edit_access together")
+		}
+	} else if a.Teams != nil {
 		if tu, ok := a.Store.(store.TeamsUpdater); ok {
 			stored, err = tu.UpdateWithTeams(r.Context(), id, asked, doc, visibility, p.UserID, message, a.Keep, check, newTeams)
 		} else {
@@ -1291,7 +1350,7 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		row.store(before, nil, err.Error())
 		response.InternalError(w, r, err)
 	default:
-		after := facts(stored.Doc, stored.Visibility)
+		after := facts(stored.Doc, stored.Visibility, stored.EditAccess)
 		if stored.Visibility == store.Team {
 			after["teams"] = teamNamesOf(stored.Teams)
 		}
@@ -1306,7 +1365,7 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		a.variableLinkRows(r, p, id, stored.Doc.Metadata.Scope.Cluster, variableLinkMap(&current.Doc), variableLinkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
 			stored.Doc = shown
-			writeJSON(w, http.StatusOK, a.envelopeOf(stored))
+			writeJSON(w, http.StatusOK, a.envelopeOf(r.Context(), p, stored))
 		}
 	}
 }
@@ -1345,12 +1404,13 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 	} else if !(visibility == store.Team && current.Visibility == store.Team && sameTeams(teams, store.TeamIDs(current.Teams))) {
 		problems = append(problems, a.teamProblems(r.Context(), visibility, teams)...) // the teams it has are not asked again
 	}
+	problems = append(problems, editAccessProblems(body.EditAccess)...)
 	if len(problems) > 0 {
 		row.invalid(w, problems)
 		return
 	}
 	doc.Metadata.ID = current.Doc.Metadata.ID
-	a.saveWith(w, r, p, row, current, asked, doc, visibility, teamsFor(visibility, teams), body.Message, nil)
+	a.saveWith(w, r, p, row, current, asked, doc, visibility, teamsFor(visibility, teams), body.EditAccess, body.Message, nil)
 }
 
 func (a *API) remove(w http.ResponseWriter, r *http.Request) {
@@ -1365,7 +1425,7 @@ func (a *API) remove(w http.ResponseWriter, r *http.Request) {
 		row.bodyProblem(w, err)
 		return
 	}
-	before := facts(current.Doc, current.Visibility)
+	before := facts(current.Doc, current.Visibility, current.EditAccess)
 	err := a.Store.Delete(r.Context(), current.Doc.Metadata.ID, checked(func(h store.Held) *refusal {
 		if a.clearsSource(p, h.Visibility, h.Provision) {
 			return storedRefusalOf(p, h.Cluster)
@@ -1380,7 +1440,7 @@ func (a *API) remove(w http.ResponseWriter, r *http.Request) {
 			}
 			return provisionedRefusal(p, h.Cluster, h.Provision)
 		}
-		return lockRefusal(h, nil, "", nil)
+		return lockRefusal(h, nil, "", nil, "")
 	}))
 	var refused *refusal
 	switch {

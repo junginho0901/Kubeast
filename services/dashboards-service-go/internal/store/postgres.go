@@ -29,9 +29,9 @@ type PG struct {
 
 var _ Store = PG{}
 
-const columns = `id::text, slug, title, description, tags, folder, scope_cluster, scope_namespaces, owner_user_id,
+var columns = `id::text, slug, title, description, tags, folder, scope_cluster, scope_namespaces, owner_user_id,
 	visibility, api_version, spec, source, version, created_at, updated_at, expires_at,
-	provision_source, provision_missing_since IS NOT NULL`
+	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards")
 
 // live is what a row must be to be read: not deleted, and not a temporary dashboard whose time has passed (a read
 // leaves such a dashboard out before the sweep marks it deleted).
@@ -41,13 +41,17 @@ type scanner interface{ Scan(dest ...any) error }
 
 func scanDashboard(row scanner) (Dashboard, error) {
 	var d Dashboard
-	var spec, source []byte
+	var spec, source, teams []byte
 	m := &d.Doc.Metadata
 	var from *string
 	var missing bool
 	if err := row.Scan(&m.ID, &m.Name, &m.Title, &m.Description, &m.Tags, &m.Folder, &m.Scope.Cluster,
 		&m.Scope.Namespaces, &d.Owner, &d.Visibility, &d.Doc.APIVersion, &spec, &source, &m.Version, &d.CreatedAt,
-		&d.UpdatedAt, &d.ExpiresAt, &from, &missing); err != nil {
+		&d.UpdatedAt, &d.ExpiresAt, &from, &missing, &d.EditAccess, &teams); err != nil {
+		return Dashboard{}, err
+	}
+	var err error
+	if d.Teams, err = teamsRead(teams); err != nil {
 		return Dashboard{}, err
 	}
 	d.Provision = provisionOf(from, missing)
@@ -123,11 +127,12 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	args := []any{q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text,
 		textArray(q.Search.Tags), textArray(q.Search.Folders), textArray(q.Search.Metrics),
 		after.set, after.at, after.id, q.Limit + 1, q.Author, q.Starred}
+	args = append(args, manageArgs(q)...)
 	// a question about a Grafana uid adds its condition, the index's own (migration 00060: uids up to MaxSourceUID), so the
 	// plan can use the index; any other question has no condition on the source
 	byUID := ""
 	if q.UID != "" {
-		byUID = fmt.Sprintf(` AND length(source->>'uid') <= %d AND source->>'uid' = $15`, model.MaxSourceUID)
+		byUID = fmt.Sprintf(` AND length(source->>'uid') <= %d AND source->>'uid' = $18`, model.MaxSourceUID)
 		args = append(args, q.UID)
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, `+starredColumn+` FROM dash_dashboards
@@ -141,10 +146,6 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	rows.Close()
-	if err := fillTeams(ctx, s.Pool, out); err != nil {
-		return nil, "", err
-	}
 	if len(out) <= q.Limit {
 		return out, "", nil
 	}
@@ -154,15 +155,32 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 }
 
 // listFilter is what a list keeps before its order and its page: $1 the viewer, $2 to $4 the clusters, $5 the title
-// patterns (search.Patterns), $6 to $8 the tags, folders and metrics, $13 the author ("" is any) and $14 whether only the viewer's starred
-// ones. $9 to $12 are the page's cursor and limit, which the list adds; so is $15, the Grafana uid, when one is asked.
+// patterns (search.Patterns), $6 to $8 the tags, folders and metrics, $13 the author ("" is any), $14 whether only the viewer's starred
+// ones and $15 to $17 the clusters of manageArgs. $9 to $12 are the page's cursor and limit, which the list adds; so is
+// $18, the Grafana uid, when one is asked (the stars-first list's group).
 func listFilter(byTeam, teamSync bool) string {
-	return live + ` AND (visibility = 'shared' OR owner_user_id = $1` + teamClause(byTeam, teamSync) + `)
+	return live + ` AND (visibility = 'shared' OR owner_user_id = $1` + teamClause(byTeam, teamSync) + `
+		OR (visibility = 'team' AND edit_access = 'owner' AND ` + manageSQL(15) + `))
 		AND (($2 AND scope_cluster <> ALL($3)) OR (NOT $2 AND scope_cluster = ANY($4)))
 		AND ` + search.TitleSQL("search_title", "$5") + `
 		AND tags @> $6 AND (cardinality($7::text[]) = 0 OR folder = ANY($7)) AND metrics @> $8
 		AND ($13 = '' OR owner_user_id = $13)
 		AND (NOT $14 OR EXISTS (SELECT 1 FROM dash_stars m WHERE m.user_id = $1 AND m.dashboard_id = dash_dashboards.id))`
+}
+
+// manageSQL holds a row to the clusters of the three arguments from $first on: every, except and only.
+func manageSQL(first int) string {
+	return fmt.Sprintf(`(($%d::bool AND scope_cluster <> ALL($%d::text[])) OR (NOT $%d::bool AND scope_cluster = ANY($%d::text[])))`,
+		first, first+1, first, first+2)
+}
+
+// manageArgs are the arguments of manageSQL for a list: no cluster while team sharing is off.
+func manageArgs(q ListQuery) []any {
+	c := q.Manage
+	if !q.ByTeam {
+		c = Clusters{}
+	}
+	return []any{c.Every, textArray(c.Except), textArray(c.Only)}
 }
 
 // starredColumn is the viewer's mark on the row; the viewer's marks are read only when the list asked for them.
@@ -191,22 +209,20 @@ func (s PG) listStarsFirst(ctx context.Context, q ListQuery) ([]Summary, string,
 		return nil, "", err
 	}
 	text := search.Patterns(q.Search.Text)
+	args := []any{q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text,
+		textArray(q.Search.Tags), textArray(q.Search.Folders), textArray(q.Search.Metrics),
+		after.set, after.at, after.id, q.Limit + 1, q.Author, q.Starred}
+	args = append(append(args, manageArgs(q)...), after.group)
 	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, starred FROM (
 		SELECT *, EXISTS (SELECT 1 FROM dash_stars m WHERE m.user_id = $1 AND m.dashboard_id = dash_dashboards.id) AS starred
-		FROM dash_dashboards WHERE `+listFilter(q.ByTeam, s.TeamSync)+`) listed
-		WHERE (NOT $9 OR starred::int < $15 OR (starred::int = $15 AND (updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))))
-		ORDER BY starred DESC, updated_at DESC, id LIMIT $12`,
-		q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text,
-		textArray(q.Search.Tags), textArray(q.Search.Folders), textArray(q.Search.Metrics),
-		after.set, after.at, after.id, q.Limit+1, q.Author, q.Starred, after.group)
+		FROM dash_dashboards WHERE `+listFilter(q.ByTeam, s.TeamSync)+`) dash_dashboards
+		WHERE (NOT $9 OR starred::int < $18 OR (starred::int = $18 AND (updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))))
+		ORDER BY starred DESC, updated_at DESC, id LIMIT $12`, args...)
 	if err != nil {
 		return nil, "", err
 	}
 	out, err := scanSummaries(rows)
 	if err != nil {
-		return nil, "", err
-	}
-	if err := fillTeams(ctx, s.Pool, out); err != nil {
 		return nil, "", err
 	}
 	if len(out) <= q.Limit {
@@ -259,14 +275,19 @@ func starsCursorOf(s string) (starsCursor, error) {
 // summaryColumns are what a list's row and a Head read: the metadata, never the spec or the source.
 var summaryColumns = `id::text, slug, title, tags, folder, scope_cluster, scope_namespaces, owner_user_id, visibility, version,
 	updated_at, expires_at, left(description, ` + strconv.Itoa(SummaryDescriptionMax) + `),
-	provision_source, provision_missing_since IS NOT NULL`
+	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards")
 
 func scanSummary(row scanner, extra ...any) (Summary, error) {
 	var d Summary
 	var from *string
 	var missing bool
+	var teams []byte
 	if err := row.Scan(append([]any{&d.ID, &d.Name, &d.Title, &d.Tags, &d.Folder, &d.Scope.Cluster, &d.Scope.Namespaces, &d.Owner,
-		&d.Visibility, &d.Version, &d.UpdatedAt, &d.ExpiresAt, &d.Description, &from, &missing}, extra...)...); err != nil {
+		&d.Visibility, &d.Version, &d.UpdatedAt, &d.ExpiresAt, &d.Description, &from, &missing, &d.EditAccess, &teams}, extra...)...); err != nil {
+		return Summary{}, err
+	}
+	var err error
+	if d.Teams, err = teamsRead(teams); err != nil {
 		return Summary{}, err
 	}
 	d.Provision = provisionOf(from, missing)
@@ -286,9 +307,6 @@ func (s PG) Head(ctx context.Context, id string) (Summary, error) {
 	d, err := scanSummary(s.Pool.QueryRow(ctx, `SELECT `+summaryColumns+` FROM dash_dashboards WHERE id = $1 AND `+live, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Summary{}, ErrNotFound
-	}
-	if err == nil && d.Visibility == Team {
-		d.Teams, err = teamsOf(ctx, s.Pool, id)
 	}
 	return d, err
 }
@@ -328,9 +346,6 @@ func (s PG) Get(ctx context.Context, id string) (Dashboard, error) {
 	d, err := scanDashboard(s.Pool.QueryRow(ctx, `SELECT `+columns+` FROM dash_dashboards WHERE id = $1 AND `+live, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Dashboard{}, ErrNotFound
-	}
-	if err == nil && d.Visibility == Team {
-		d.Teams, err = teamsOf(ctx, s.Pool, id)
 	}
 	return d, err
 }
@@ -376,18 +391,18 @@ func insertDashboard(ctx context.Context, tx pgx.Tx, d Dashboard) (Dashboard, er
 	title, metrics := searchColumns(d.Doc)
 	stored, err := scanDashboard(tx.QueryRow(ctx, `INSERT INTO dash_dashboards (id, slug, title, description, tags, folder,
 		scope_cluster, scope_namespaces, owner_user_id, visibility, api_version, spec, source, version, search_title, metrics,
-		expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 1, $14, $15, $16) RETURNING `+columns,
+		expires_at, edit_access)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 1, $14, $15, $16, coalesce(nullif($17, ''), 'inherit')) RETURNING `+columns,
 		m.ID, m.Name, m.Title, m.Description, textArray(m.Tags), m.Folder, m.Scope.Cluster, textArray(m.Scope.Namespaces),
-		d.Owner, d.Visibility, d.Doc.APIVersion, spec, source, title, metrics, d.ExpiresAt))
+		d.Owner, d.Visibility, d.Doc.APIVersion, spec, source, title, metrics, d.ExpiresAt, d.EditAccess))
 	if nameTaken(err) {
 		return Dashboard{}, ErrNameTaken
 	}
 	return stored, err
 }
 
-// updateDashboard writes doc over the row id as its next version.
-func updateDashboard(ctx context.Context, tx pgx.Tx, id string, doc model.Dashboard, visibility string) (Dashboard, error) {
+// updateDashboard writes doc over the row id as its next version; editAccess "" keeps the row's.
+func updateDashboard(ctx context.Context, tx pgx.Tx, id string, doc model.Dashboard, visibility, editAccess string) (Dashboard, error) {
 	spec, source, err := documentJSON(doc)
 	if err != nil {
 		return Dashboard{}, err
@@ -396,10 +411,11 @@ func updateDashboard(ctx context.Context, tx pgx.Tx, id string, doc model.Dashbo
 	title, metrics := searchColumns(doc)
 	stored, err := scanDashboard(tx.QueryRow(ctx, `UPDATE dash_dashboards SET slug = $2, title = $3, description = $4,
 		tags = $5, folder = $6, scope_cluster = $7, scope_namespaces = $8, visibility = $9, api_version = $10, spec = $11,
-		source = $12, version = version + 1, updated_at = now(), search_title = $13, metrics = $14
+		source = $12, version = version + 1, updated_at = now(), search_title = $13, metrics = $14,
+		edit_access = coalesce(nullif($15, ''), edit_access)
 		WHERE id = $1 RETURNING `+columns,
 		id, m.Name, m.Title, m.Description, textArray(m.Tags), m.Folder, m.Scope.Cluster, textArray(m.Scope.Namespaces),
-		visibility, doc.APIVersion, spec, source, title, metrics))
+		visibility, doc.APIVersion, spec, source, title, metrics, editAccess))
 	if nameTaken(err) {
 		return Dashboard{}, ErrNameTaken
 	}
@@ -411,9 +427,10 @@ func hold(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) 
 	var h Held
 	var editable, from *string
 	var missing bool
+	var teams []byte
 	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, slug, version, spec #>> '{ext,editable}',
-		provision_source, provision_missing_since IS NOT NULL
-		FROM dash_dashboards WHERE id = $1 AND `+live+` FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &editable, &from, &missing)
+		provision_source, provision_missing_since IS NOT NULL, edit_access, `+teamsColumn("dash_dashboards")+`
+		FROM dash_dashboards WHERE id = $1 AND `+live+` FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &editable, &from, &missing, &h.EditAccess, &teams)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Held{}, ErrNotFound
 	}
@@ -421,6 +438,9 @@ func hold(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) 
 		return Held{}, err
 	}
 	h.Provision = provisionOf(from, missing)
+	if h.Teams, err = teamsRead(teams); err != nil {
+		return Held{}, err
+	}
 	if editable != nil && *editable == "false" {
 		// the document as the held row has it, read after the lock was taken
 		cur, err := scanDashboard(tx.QueryRow(ctx, `SELECT `+columns+` FROM dash_dashboards WHERE id = $1`, id))
@@ -430,6 +450,7 @@ func hold(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) 
 		h.Locked, h.Current = cur.Doc.Locked(), &cur.Doc
 	}
 	if h.Visibility == Team {
+		// a statement that waited for the lock read the names as they were before the wait: read them again
 		if h.Teams, err = teamsOf(ctx, tx, id); err != nil {
 			return Held{}, err
 		}
@@ -443,16 +464,21 @@ func hold(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) 
 }
 
 func (s PG) Update(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, author, message string, keep Retention, check Check) (Dashboard, error) {
-	return s.update(ctx, id, asked, doc, visibility, author, message, keep, check, nil, false)
+	return s.update(ctx, id, asked, doc, visibility, "", author, message, keep, check, nil, false)
 }
 
 // UpdateWithTeams is Update with the names the dashboard is shared with written in the same transaction: teams for
 // visibility team, none otherwise. The save and its names stand or fall together.
 func (s PG) UpdateWithTeams(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, author, message string, keep Retention, check Check, teams []int) (Dashboard, error) {
-	return s.update(ctx, id, asked, doc, visibility, author, message, keep, check, teams, true)
+	return s.update(ctx, id, asked, doc, visibility, "", author, message, keep, check, teams, true)
 }
 
-func (s PG) update(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, author, message string, keep Retention, check Check, teams []int, withTeams bool) (Dashboard, error) {
+// UpdateWithAccess is Update, or UpdateWithTeams with withTeams, that writes the dashboard's edit_access too.
+func (s PG) UpdateWithAccess(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, editAccess, author, message string, keep Retention, check Check, teams []int, withTeams bool) (Dashboard, error) {
+	return s.update(ctx, id, asked, doc, visibility, editAccess, author, message, keep, check, teams, withTeams)
+}
+
+func (s PG) update(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, editAccess, author, message string, keep Retention, check Check, teams []int, withTeams bool) (Dashboard, error) {
 	if !validID(id) {
 		return Dashboard{}, ErrNotFound
 	}
@@ -468,7 +494,7 @@ func (s PG) update(ctx context.Context, id string, asked int, doc model.Dashboar
 	if held.Version != asked {
 		return Dashboard{}, &VersionConflict{Asked: asked, Current: held.Version}
 	}
-	stored, err := updateDashboard(ctx, tx, id, doc, visibility)
+	stored, err := updateDashboard(ctx, tx, id, doc, visibility, editAccess)
 	if err != nil {
 		return Dashboard{}, err
 	}

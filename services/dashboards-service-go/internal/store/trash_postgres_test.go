@@ -52,7 +52,7 @@ func TestPostgres_ADeletedDashboardIsInTheTrashAndComesBackAsItWasWithItsLinks(t
 	if _, err := s.Undelete(ctx, id, 30, func(h Held) error { seen = h; return refused }); !errors.Is(err, refused) {
 		t.Fatalf("an undelete the check refuses: %v", err)
 	}
-	if want := (Held{Owner: "u1", Visibility: Shared, Cluster: "c1", Folder: "team-a", Name: "web", Version: 1}); !reflect.DeepEqual(seen, want) {
+	if want := (Held{Owner: "u1", Visibility: Shared, Cluster: "c1", Folder: "team-a", Name: "web", Version: 1, EditAccess: EditInherit}); !reflect.DeepEqual(seen, want) {
 		t.Fatalf("the check saw %+v, want %+v", seen, want)
 	}
 	if _, err := s.Get(ctx, id); !errors.Is(err, ErrNotFound) {

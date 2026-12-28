@@ -1106,7 +1106,8 @@ def field_value(value: Any) -> Dict[str, Any]:
     return shown
 
 
-def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None) -> Tuple[List[Dict[str, Any]], int]:
+def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None,
+              edit_access: Optional[str] = None) -> Tuple[List[Dict[str, Any]], int]:
     """What a write sets or changes besides its panels and variables, and how many more fields it leaves out: for a
     create (before None), the visibility and each member the document sets; for a change of a saved dashboard, each
     member whose value differs from the saved one, added, changed or removed, with its value before and after."""
@@ -1116,6 +1117,8 @@ def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None)
     rows: List[Dict[str, Any]] = []
     if before is None and visibility is not None:
         rows.append({"field": "visibility", "after": field_value(visibility)})
+    if before is None and edit_access == "owner":
+        rows.append({"field": "edit_access", "after": field_value(edit_access)})
     for path in [p for _name, p in FIELDS] + others:
         name, after = known.get(path, ".".join(path)), _at(doc, path)
         if before is None:

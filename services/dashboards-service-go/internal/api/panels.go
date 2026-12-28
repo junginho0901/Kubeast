@@ -64,7 +64,8 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 		clusters = append(clusters, "*", "") // "" is stored for "*" too (readableClusters)
 	}
 	rows, next, err := a.Store.List(r.Context(), store.ListQuery{Viewer: p.UserID, Clusters: store.Clusters{Only: clusters},
-		Search: search.Query{Metrics: names}, Limit: panelCandidates, ByTeam: a.Teams != nil})
+		Search: search.Query{Metrics: names}, Limit: panelCandidates, ByTeam: a.Teams != nil,
+		Manage: clustersHolding(p, PermManage)})
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
@@ -80,6 +81,10 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			response.InternalError(w, r, err)
 			return
+		}
+		// the document is of the row as it is now: judged again
+		if c := d.Doc.Metadata.Scope.Cluster; !a.seen(r.Context(), p, dashboardFacts(d)) || !may(p, PermRead, c) || limitedToNone(p, c) {
+			continue
 		}
 		for name, panel := range d.Doc.Spec.Panels {
 			if m, reads := panelReads(panel, names, keys); reads {

@@ -124,6 +124,7 @@ aiTools:
       properties:
         dashboard: {type: object, description: "The dashboard document (kubeast.io/dashboards/v1alpha1)."}
         visibility: {type: string, enum: [private, shared], description: "private (the default) or shared with whoever reads the cluster's dashboards."}
+        edit_access: {type: string, enum: [inherit, owner], description: "Send owner only when the user asks that others may only view it; inherit (the default) lets whoever writes the cluster's dashboards change it."}
         message: {type: string, maxLength: 255, description: "A short note for the first version, at most 255 characters."}
       required: [dashboard]
     route: {method: POST, path: /api/v1/dashboards/}

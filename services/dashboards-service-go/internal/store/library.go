@@ -74,6 +74,7 @@ type LibraryListQuery struct {
 // LibraryUse is one panel of a dashboard that is a library panel's.
 type LibraryUse struct {
 	DashboardID, Title, Folder, Cluster, Owner, Visibility, PanelKey string
+	EditAccess                                                       string
 	Teams                                                            []TeamRef // of a dashboard of visibility team
 }
 
@@ -292,6 +293,8 @@ func holdRow(ctx context.Context, tx pgx.Tx, table, id string, check Check) (Hel
 	if err != nil {
 		return Held{}, err
 	}
+	// a library item has no edit_access and no teams
+	h.EditAccess, h.Teams = EditInherit, []TeamRef{}
 	if check != nil {
 		if err := check(h); err != nil {
 			return Held{}, err
@@ -361,7 +364,7 @@ func (s PG) LibraryUses(ctx context.Context, id string) ([]LibraryUse, error) {
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, u.panel_key
+	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, u.panel_key, d.edit_access, `+teamsColumn("d")+`
 		FROM dash_library_panel_uses u JOIN dash_dashboards d ON d.id = u.dashboard_id AND `+live+`
 		WHERE u.library_panel_id = $1 ORDER BY d.title, d.id, u.panel_key`, id)
 	if err != nil {
@@ -371,24 +374,17 @@ func (s PG) LibraryUses(ctx context.Context, id string) ([]LibraryUse, error) {
 	out := []LibraryUse{}
 	for rows.Next() {
 		var u LibraryUse
-		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.PanelKey); err != nil {
+		var teams []byte
+		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.PanelKey, &u.EditAccess, &teams); err != nil {
+			return nil, err
+		}
+		if u.Teams, err = teamsRead(teams); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
-	}
-	rows.Close()
-	of := make([]PlaylistItem, len(out))
-	for i, u := range out {
-		of[i] = PlaylistItem{DashboardID: u.DashboardID, Visibility: u.Visibility}
-	}
-	if err := itemTeams(ctx, s.Pool, of); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Teams = of[i].Teams
 	}
 	return out, nil
 }

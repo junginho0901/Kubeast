@@ -43,6 +43,7 @@ func newTeamHarness(t *testing.T) *teamHarness {
 	}}
 	hs.bin = newMemTrash(hs.store, hs.lib)
 	a.Trash, a.Marks = hs.bin, newMemMarks(hs.store)
+	hs.api = a
 	r := chi.NewRouter()
 	a.Routes(r, func(next http.Handler) http.Handler { return next })
 	hs.h = r

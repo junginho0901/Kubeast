@@ -63,7 +63,7 @@ func (m *memVariables) held(id string, check store.Check) (*store.LibraryVariabl
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: v.Owner, Visibility: v.Visibility, Cluster: v.Cluster, Folder: v.Folder, Name: v.Name, Version: v.Version, UID: v.UID}); err != nil {
+		if err := check(store.Held{Owner: v.Owner, Visibility: v.Visibility, Cluster: v.Cluster, Folder: v.Folder, Name: v.Name, Version: v.Version, UID: v.UID, EditAccess: store.EditInherit, Teams: []store.TeamRef{}}); err != nil {
 			return nil, err
 		}
 	}
@@ -440,7 +440,7 @@ func TestALibraryVariableInUseIsNotDeletedAndNamesOnlyWhatTheCallerMayRead(t *te
 	hs := newHarness(t)
 	v := hs.createVariable(writer, "job", "c1", "shared")
 	hs.vars.uses[v.ID] = []store.LibraryVariableUse{
-		{DashboardID: "d1", Title: "Seen", Folder: "f", Cluster: "c1", Owner: writer.UserID, Visibility: store.Shared, Variable: "job"},
+		{DashboardID: "d1", Title: "Seen", Folder: "f", Cluster: "c1", Owner: writer.UserID, Visibility: store.Shared, EditAccess: store.EditInherit, Variable: "job"},
 		{DashboardID: "d2", Title: "Their secret", Folder: "hidden", Cluster: "c1", Owner: otherWriter.UserID, Visibility: store.Private, Variable: "job"},
 		{DashboardID: "d3", Title: "Other cluster", Folder: "hidden", Cluster: "c2", Owner: otherWriter.UserID, Visibility: store.Shared, Variable: "job"},
 	}

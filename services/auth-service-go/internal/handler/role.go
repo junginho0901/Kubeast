@@ -723,6 +723,7 @@ func dashboardsPermissions() []permissionCategory {
 		{115, "Dashboards", []perm{
 			{"resource.dashboard.read", "View the dashboards of the cluster (the dashboards module)"},
 			{"resource.dashboard.write", "Create, change, delete and restore the dashboards of the cluster (the dashboards module)"},
+			{"resource.dashboard.manage", "Change the view-only dashboards of the cluster, see its view-only team dashboards, and choose who else may edit (the dashboards module)"},
 			{"ai.tool.dashboards_search", "Read tool: find dashboards (also needs viewing the dashboards)"},
 			{"ai.tool.dashboards_get", "Read tool: one dashboard's panels, queries and variables (also needs viewing the dashboards)"},
 			{"ai.tool.dashboards_signal_links", "Read tool: a span's logs, metrics and pod, and a pod's traces, as the trace view links them (also needs viewing pods)"},

@@ -32,8 +32,11 @@ var (
 // PlaylistItem is one dashboard of a playlist as a read shows it: what the reader's permission to read it is decided
 // on (cluster, visibility, owner, the teams of a team one) and its name.
 type PlaylistItem struct {
-	DashboardID, Title, Folder, Cluster, Owner, Visibility string
-	Teams                                                  []TeamRef
+	DashboardID, Title, Cluster, Owner, Visibility string
+	EditAccess                                     string
+	Teams                                          []TeamRef
+	// Folder is nil while it was not read, which is not the folder of no name
+	Folder *string
 }
 
 // Playlist is a stored playlist: the dashboards in their order. A dashboard deleted since is not in Items and is
@@ -133,47 +136,12 @@ func (s PG) PlaylistList(ctx context.Context, q PlaylistListQuery) ([]PlaylistSu
 	return out, false, nil
 }
 
-// itemTeams reads the teams of the items of visibility team, in one query when there are any.
-func itemTeams(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, items []PlaylistItem) error {
-	var ids []string
-	for _, it := range items {
-		if it.Visibility == Team {
-			ids = append(ids, it.DashboardID)
-		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	rows, err := q.Query(ctx, `SELECT t.dashboard_id::text, o.id, o.name, o.type FROM dash_dashboard_teams t JOIN organizations o ON o.id = t.team_id
-		WHERE t.dashboard_id = ANY($1::uuid[]) ORDER BY o.name, o.id`, ids)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	teams := map[string][]TeamRef{}
-	for rows.Next() {
-		var id, typ string
-		var t TeamRef
-		if err := rows.Scan(&id, &t.ID, &t.Name, &typ); err != nil {
-			return err
-		}
-		t.Source = sourceOf(typ)
-		teams[id] = append(teams[id], t)
-	}
-	for i := range items {
-		items[i].Teams = teams[items[i].DashboardID]
-	}
-	return rows.Err()
-}
-
 // playlistItems reads the dashboards of playlist id in their order, those not deleted or ended, and how many were gone.
 func playlistItems(ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }, id string) ([]PlaylistItem, int, error) {
 	rows, err := q.Query(ctx, `SELECT i.position, d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility,
-		d.deleted_at IS NOT NULL OR (d.expires_at IS NOT NULL AND d.expires_at <= now())
+		d.deleted_at IS NOT NULL OR (d.expires_at IS NOT NULL AND d.expires_at <= now()), d.edit_access, `+teamsColumn("d")+`
 		FROM dash_playlist_items i JOIN dash_dashboards d ON d.id = i.dashboard_id
 		WHERE i.playlist_id = $1 ORDER BY i.position`, id)
 	if err != nil {
@@ -185,7 +153,11 @@ func playlistItems(ctx context.Context, q interface {
 		var pos int
 		var it PlaylistItem
 		var deleted bool
-		if err := rows.Scan(&pos, &it.DashboardID, &it.Title, &it.Folder, &it.Cluster, &it.Owner, &it.Visibility, &deleted); err != nil {
+		var teams []byte
+		if err := rows.Scan(&pos, &it.DashboardID, &it.Title, &it.Folder, &it.Cluster, &it.Owner, &it.Visibility, &deleted, &it.EditAccess, &teams); err != nil {
+			return nil, 0, err
+		}
+		if it.Teams, err = teamsRead(teams); err != nil {
 			return nil, 0, err
 		}
 		if deleted {
@@ -197,8 +169,7 @@ func playlistItems(ctx context.Context, q interface {
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
-	rows.Close()
-	return items, gone, itemTeams(ctx, q, items)
+	return items, gone, nil
 }
 
 func (s PG) PlaylistGet(ctx context.Context, id string) (Playlist, error) {
@@ -229,7 +200,7 @@ func (s PG) PlaylistHeads(ctx context.Context, ids []string) (map[string]Playlis
 	if len(valid) == 0 {
 		return out, nil
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility FROM dash_dashboards d
+	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, d.edit_access, `+teamsColumn("d")+` FROM dash_dashboards d
 		WHERE d.id = ANY($1::uuid[]) AND d.deleted_at IS NULL AND (d.expires_at IS NULL OR d.expires_at > now())`, valid)
 	if err != nil {
 		return nil, err
@@ -238,16 +209,16 @@ func (s PG) PlaylistHeads(ctx context.Context, ids []string) (map[string]Playlis
 	var items []PlaylistItem
 	for rows.Next() {
 		var it PlaylistItem
-		if err := rows.Scan(&it.DashboardID, &it.Title, &it.Folder, &it.Cluster, &it.Owner, &it.Visibility); err != nil {
+		var teams []byte
+		if err := rows.Scan(&it.DashboardID, &it.Title, &it.Folder, &it.Cluster, &it.Owner, &it.Visibility, &it.EditAccess, &teams); err != nil {
+			return nil, err
+		}
+		if it.Teams, err = teamsRead(teams); err != nil {
 			return nil, err
 		}
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	if err := itemTeams(ctx, s.Pool, items); err != nil {
 		return nil, err
 	}
 	for _, it := range items {
@@ -330,6 +301,8 @@ func holdPlaylist(ctx context.Context, tx pgx.Tx, id string, check Check) (Held,
 	if err != nil {
 		return Held{}, err
 	}
+	// a playlist has no edit_access, teams or folder
+	h.EditAccess, h.Teams = EditInherit, []TeamRef{}
 	if check != nil {
 		if err := check(h); err != nil {
 			return Held{}, err

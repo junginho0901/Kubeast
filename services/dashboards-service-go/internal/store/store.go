@@ -22,6 +22,13 @@ const (
 	Team    = "team"
 )
 
+// Who besides its owner changes a dashboard (edit_access): whoever writes dashboards of its cluster, or only its owner
+// and the cluster's dashboard administrators.
+const (
+	EditInherit = "inherit"
+	EditOwner   = "owner"
+)
+
 var (
 	// ErrNotFound: no dashboard of that id that is not deleted, or no kept version of that number.
 	ErrNotFound = errors.New("not found")
@@ -65,6 +72,8 @@ type ListQuery struct {
 	// visibility and cluster rules apply to it as to any other question, so a dashboard the viewer may not see is
 	// not found; it is read by List alone, not by the stars-first list.
 	UID string
+	// Manage is the clusters whose view-only team dashboards Viewer sees without being of their teams (ByTeam only).
+	Manage Clusters
 	// ByTeam adds the dashboards of visibility team that name one of Viewer's teams (auth_users.team and, with the
 	// login-group sync on, auth_user_teams), read in the same query. False leaves a team dashboard to its owner, as the
 	// list was before team sharing.
@@ -79,6 +88,8 @@ type Held struct {
 	UID string
 	// Teams are the teams the row is shared with: read for a row of visibility team alone, nil for any other.
 	Teams []TeamRef
+	// EditAccess is the row's edit_access, "" when it was not read.
+	EditAccess string
 	// Locked says the row's document holds editable: false (model.Dashboard.Locked), read with the row held; Current is
 	// that document then (nil for a row that is not locked), so a check can tell a save that only unlocks from others.
 	Locked  bool
@@ -114,6 +125,7 @@ type Summary struct {
 	Owner, Visibility       string
 	Version                 int
 	UpdatedAt               time.Time
+	EditAccess              string
 	// Starred is set by a list that asked for the marks of its viewer (ListQuery Starred or StarsFirst).
 	Starred bool
 	// Teams are the teams a row of visibility team is shared with, nil for any other.
@@ -149,6 +161,8 @@ type Dashboard struct {
 	Doc        model.Dashboard
 	Owner      string
 	Visibility string
+	// EditAccess is EditInherit or EditOwner; a create with "" stores EditInherit.
+	EditAccess string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	// Teams are the teams a dashboard of visibility team is shared with, nil for any other. Create stores them with
@@ -170,6 +184,12 @@ type Version struct {
 	Message   string    `json:"message"`
 	CreatedAt time.Time `json:"created_at"`
 	Cluster   string    `json:"cluster,omitempty"`
+}
+
+// AccessUpdater is a store that writes a dashboard's edit_access with a save: UpdateWithAccess is Update, or with
+// withTeams the save that writes the team names too, and sets edit_access to editAccess.
+type AccessUpdater interface {
+	UpdateWithAccess(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, editAccess, author, message string, keep Retention, check Check, teams []int, withTeams bool) (Dashboard, error)
 }
 
 // Store is what the API reads and writes.

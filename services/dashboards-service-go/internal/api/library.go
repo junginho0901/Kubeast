@@ -256,7 +256,7 @@ func (a *API) libraryUses(w http.ResponseWriter, r *http.Request) {
 	items, hidden := []item{}, 0
 	for _, u := range uses {
 		// a dashboard of its team is read by its team, as in a playlist
-		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Teams: u.Teams}) {
+		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Folder: &u.Folder, Teams: u.Teams, EditAccess: u.EditAccess}) {
 			hidden++
 			continue
 		}

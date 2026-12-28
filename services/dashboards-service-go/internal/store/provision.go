@@ -169,7 +169,7 @@ func (s PG) provisionOnce(ctx context.Context, f ProvisionFile, keep Retention) 
 		}
 		doc := f.Doc
 		doc.Metadata.ID = row.ID
-		if stored, err = updateDashboard(ctx, tx, row.ID, doc, f.Visibility); err != nil {
+		if stored, err = updateDashboard(ctx, tx, row.ID, doc, f.Visibility, ""); err != nil {
 			return ProvisionResult{}, err
 		}
 	}

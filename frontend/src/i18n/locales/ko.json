@@ -4856,6 +4856,7 @@
         "resource_helm_test": "Release 테스트 실행",
         "resource_dashboard_read": "클러스터의 대시보드 보기(대시보드 모듈)",
         "resource_dashboard_write": "클러스터의 대시보드 만들기·바꾸기·삭제·되돌리기(대시보드 모듈)",
+        "resource_dashboard_manage": "클러스터의 보기만 대시보드 고치기, 보기만 팀 대시보드 보기, 남이 고칠 수 있는지 정하기(대시보드 모듈)",
         "ai_tool_dashboards_search": "읽기 도구: 대시보드 찾기(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_get": "읽기 도구: 대시보드 하나의 패널·쿼리·변수(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_signal_links": "읽기 도구: 트레이스 화면이 잇는 대로 스팬의 로그·지표·Pod와 Pod의 트레이스(Pod 보기 권한도 필요)",

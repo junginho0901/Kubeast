@@ -73,7 +73,7 @@ type playlistEnvelope struct {
 
 // mayPlay says whether p may read a playlist's dashboard, as a read of the dashboard itself decides it.
 func (a *API) mayPlay(ctx context.Context, p auth.TokenPayload, it store.PlaylistItem) bool {
-	return a.seen(ctx, p, it.Owner, it.Visibility, it.Teams) && may(p, PermRead, it.Cluster) && !limitedToNone(p, it.Cluster)
+	return a.seen(ctx, p, itemFacts(it)) && may(p, PermRead, it.Cluster) && !limitedToNone(p, it.Cluster)
 }
 
 func (a *API) playlistEnvelopeOf(ctx context.Context, p auth.TokenPayload, l store.Playlist) playlistEnvelope {
@@ -85,7 +85,7 @@ func (a *API) playlistEnvelopeOf(ctx context.Context, p auth.TokenPayload, l sto
 			e.Hidden++
 			continue
 		}
-		e.Items = append(e.Items, playlistItemEnvelope{DashboardID: it.DashboardID, Title: it.Title, Folder: it.Folder})
+		e.Items = append(e.Items, playlistItemEnvelope{DashboardID: it.DashboardID, Title: it.Title, Folder: *it.Folder})
 	}
 	return e
 }

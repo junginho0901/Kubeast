@@ -25,6 +25,8 @@ type TrashEntry struct {
 type TrashQuery struct {
 	Viewer   string
 	Clusters Clusters
+	// Manage is the clusters whose view-only dashboards Viewer brings back though another's; ByTeam adds their team ones.
+	Manage   Clusters
 	KeepDays int
 	Limit    int
 	// ByTeam adds the dashboards kept from files of visibility team that name one of Viewer's teams: their owner is no
@@ -65,10 +67,13 @@ func (s PG) TrashList(ctx context.Context, q TrashQuery) ([]TrashEntry, bool, er
 	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, deleted_at FROM dash_dashboards
 		WHERE deleted_at IS NOT NULL AND deleted_at > now() - make_interval(days => $1)
 		AND (expires_at IS NULL OR expires_at > now())
-		AND (visibility = 'shared' OR owner_user_id = $2`+provisionedTeamClause(q.ByTeam, s.TeamSync)+`)
+		AND (visibility = 'shared' OR owner_user_id = $2`+provisionedTeamClause(q.ByTeam, s.TeamSync)+`
+			OR ($7::bool AND visibility = 'team' AND edit_access = 'owner' AND `+manageSQL(8)+`))
+		AND (edit_access = 'inherit' OR owner_user_id = $2 OR `+manageSQL(8)+`)
 		AND (($3 AND scope_cluster <> ALL($4)) OR (NOT $3 AND scope_cluster = ANY($5)))
 		ORDER BY deleted_at DESC, id LIMIT $6`,
-		trashDays(q.KeepDays), q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), limit+1)
+		trashDays(q.KeepDays), q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), limit+1,
+		q.ByTeam, q.Manage.Every, textArray(q.Manage.Except), textArray(q.Manage.Only))
 	if err != nil {
 		return nil, false, err
 	}
@@ -90,20 +95,6 @@ func (s PG) TrashList(ctx context.Context, q TrashQuery) ([]TrashEntry, bool, er
 	if more {
 		out = out[:limit]
 	}
-	// teams are read for the rows kept from files alone: a person's line shows none, as before
-	var kept []Summary
-	var at []int
-	for i := range out {
-		if out[i].Provision != nil {
-			kept, at = append(kept, out[i].Summary), append(at, i)
-		}
-	}
-	if err := fillTeams(ctx, s.Pool, kept); err != nil {
-		return nil, false, err
-	}
-	for k, i := range at {
-		out[i].Summary = kept[k]
-	}
 	return out, more, nil
 }
 
@@ -120,17 +111,22 @@ func provisionedTeamClause(on, sync bool) string {
 // check run on it.
 func holdTrashed(ctx context.Context, tx pgx.Tx, id string, keepDays int, check Check) error {
 	var h Held
-	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, slug, version FROM dash_dashboards
+	var teams []byte
+	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, slug, version, edit_access, `+teamsColumn("dash_dashboards")+` FROM dash_dashboards
 		WHERE id = $1 AND deleted_at IS NOT NULL AND deleted_at > now() - make_interval(days => $2)
 		AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE`,
-		id, trashDays(keepDays)).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version)
+		id, trashDays(keepDays)).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &h.EditAccess, &teams)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	if h.Teams, err = teamsRead(teams); err != nil {
+		return err
+	}
 	if h.Visibility == Team {
+		// as hold: the names are read again after a wait for the lock
 		if h.Teams, err = teamsOf(ctx, tx, id); err != nil {
 			return err
 		}

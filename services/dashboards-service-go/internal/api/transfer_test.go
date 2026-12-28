@@ -688,7 +688,7 @@ func TestTheImportRowHoldsCountsAndNoTextOfTheDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := map[string]bool{"name": true, "title": true, "folder": true, "scope": true, "visibility": true, "version": true,
-		"panels": true, "source_kind": true, "schema_version": true, "report": true, "renamed_from": true}
+		"panels": true, "source_kind": true, "schema_version": true, "report": true, "renamed_from": true, "edit_access": true}
 	for k := range keys {
 		if !allowed[k] {
 			t.Errorf("the row holds %q: %s", k, after)

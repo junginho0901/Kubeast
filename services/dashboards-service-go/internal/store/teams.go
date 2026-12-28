@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -119,36 +121,32 @@ func teamsOf(ctx context.Context, q queryer, id string) ([]TeamRef, error) {
 	return out, rows.Err()
 }
 
-// fillTeams reads the teams of the rows of visibility team in one query, when there are any.
-func fillTeams(ctx context.Context, q queryer, rows []Summary) error {
-	var ids []string
-	at := map[string]int{}
-	for i, r := range rows {
-		if r.Visibility == Team {
-			ids = append(ids, r.ID)
-			at[r.ID] = i
-			rows[i].Teams = []TeamRef{}
-		}
+// teamsColumn reads the teams of a row of the table (or alias) named, with the row itself: NULL for a row not of
+// visibility team, [] for a team one no team of which is left.
+func teamsColumn(table string) string {
+	return `CASE WHEN ` + table + `.visibility = 'team' THEN (SELECT coalesce(json_agg(json_build_object('id', o.id, 'name', o.name, 'type', o.type)
+		ORDER BY o.name, o.id), '[]'::json) FROM dash_dashboard_teams dt JOIN organizations o ON o.id = dt.team_id
+		WHERE dt.dashboard_id = ` + table + `.id) END`
+}
+
+// teamsRead is what teamsColumn read: nil for NULL, else the teams, never nil.
+func teamsRead(raw []byte) ([]TeamRef, error) {
+	if raw == nil {
+		return nil, nil
 	}
-	if len(ids) == 0 {
-		return nil
+	var found []struct {
+		ID   int    `json:"id"`
+		Name string `json:"name"`
+		Type string `json:"type"`
 	}
-	found, err := q.Query(ctx, `SELECT t.dashboard_id::text, o.id, o.name, o.type FROM dash_dashboard_teams t JOIN organizations o ON o.id = t.team_id
-		WHERE t.dashboard_id = ANY($1::uuid[]) ORDER BY o.name, o.id`, ids)
-	if err != nil {
-		return err
+	if err := json.Unmarshal(raw, &found); err != nil {
+		return nil, fmt.Errorf("teams of a dashboard: %w", err)
 	}
-	defer found.Close()
-	for found.Next() {
-		var id, typ string
-		var t TeamRef
-		if err := found.Scan(&id, &t.ID, &t.Name, &typ); err != nil {
-			return err
-		}
-		t.Source = sourceOf(typ)
-		rows[at[id]].Teams = append(rows[at[id]].Teams, t)
+	out := make([]TeamRef, 0, len(found))
+	for _, t := range found {
+		out = append(out, TeamRef{ID: t.ID, Name: t.Name, Source: sourceOf(t.Type)})
 	}
-	return found.Err()
+	return out, nil
 }
 
 func (s PG) UserTeams(ctx context.Context, userID string) ([]int, error) {

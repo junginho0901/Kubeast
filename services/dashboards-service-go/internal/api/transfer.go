@@ -215,7 +215,7 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 	base := doc.Metadata.Name
 	var stored store.Dashboard
 	for n := 1; ; n++ {
-		stored, err = a.Store.Create(r.Context(), store.Dashboard{Doc: *doc, Owner: p.UserID, Visibility: visibility}, message, a.Keep)
+		stored, err = a.Store.Create(r.Context(), store.Dashboard{Doc: *doc, Owner: p.UserID, Visibility: visibility, EditAccess: store.EditInherit}, message, a.Keep)
 		if !errors.Is(err, store.ErrNameTaken) || asked || n == nameTries {
 			break
 		}
@@ -234,8 +234,8 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
 	default:
-		answer := importAnswer{envelope: a.envelopeOf(stored), Report: report}
-		after := facts(stored.Doc, stored.Visibility)
+		answer := importAnswer{envelope: a.envelopeOf(r.Context(), p, stored), Report: report}
+		after := facts(stored.Doc, stored.Visibility, stored.EditAccess)
 		if doc.Source != nil {
 			after["source_kind"] = doc.Source.Kind
 			if doc.Source.SchemaVersion > 0 {
@@ -253,8 +253,8 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		row.store(nil, after, "")
 		a.libraryLinkRows(r, p, stored.Doc.Metadata.ID, cluster, nil, linkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
-			answer.envelope = a.envelopeOf(store.Dashboard{Doc: shown, Owner: stored.Owner, Visibility: stored.Visibility,
-				CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt})
+			answer.envelope = a.envelopeOf(r.Context(), p, store.Dashboard{Doc: shown, Owner: stored.Owner, Visibility: stored.Visibility,
+				EditAccess: stored.EditAccess, Teams: stored.Teams, CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt})
 			writeJSON(w, http.StatusCreated, answer)
 		}
 	}

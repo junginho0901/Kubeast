@@ -136,15 +136,20 @@ async def dashboard_draft(
         # the base and the names are read inside the stream, so the keepalive covers them
         document = body.base.document if body.base is not None else None
         visibility = None
+        edit_access = None
         note = ""
         held = None
         try:
             db = await conversation()
             if document is None:
                 document, visibility = await draft.waiting_card(db, session_id, payload.user_id, cluster)
+                if document is not None:
+                    edit_access = await draft.waiting_edit_access(db, session_id, payload.user_id, cluster)
             elif body.base.origin == "card":  # who sees it, only when the sent document is the waiting card's own
                 held, seen = await draft.waiting_card(db, session_id, payload.user_id, cluster)
                 visibility = seen if held == document else None
+                if held == document:
+                    edit_access = await draft.waiting_edit_access(db, session_id, payload.user_id, cluster)
             # the waiting card is what changes: what its plan said it drops is said again on the next card
             if body.base is None or (body.base.origin == "card" and held == document):
                 service.dashboard_told = await draft.told_of_waiting_card(db, session_id, payload.user_id, cluster)
@@ -163,6 +168,7 @@ async def dashboard_draft(
             )
         if document is not None:
             service.dashboard_base, service.dashboard_visibility = document, visibility
+            service.dashboard_edit_access = edit_access
             service.dashboard_base_from_screen = body.base is not None
         parts = [part for part in (note, material.text if material is not None else "") if part]
         def tool_filter(tools):

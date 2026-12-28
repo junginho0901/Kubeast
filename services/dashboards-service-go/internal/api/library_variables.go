@@ -191,7 +191,7 @@ func (a *API) variableUses(w http.ResponseWriter, r *http.Request) {
 	}
 	items, hidden := []item{}, 0
 	for _, u := range uses {
-		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Teams: u.Teams}) {
+		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Folder: &u.Folder, Teams: u.Teams, EditAccess: u.EditAccess}) {
 			hidden++
 			continue
 		}

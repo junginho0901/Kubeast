@@ -84,7 +84,7 @@ func (s *memStore) List(_ context.Context, q store.ListQuery) ([]store.Summary, 
 	var found []store.Dashboard
 	for id, d := range s.rows {
 		doc := d.Doc
-		if !s.gone(id) && (d.Visibility == store.Shared || d.Owner == q.Viewer || s.teamSees(q, *d)) && (q.Author == "" || d.Owner == q.Author) && (q.UID == "" || (doc.Source != nil && doc.Source.UID == q.UID)) && q.Clusters.Has(doc.Metadata.Scope.Cluster) &&
+		if !s.gone(id) && (d.Visibility == store.Shared || d.Owner == q.Viewer || s.teamSees(q, *d) || q.ByTeam && d.Visibility == store.Team && d.EditAccess == store.EditOwner && q.Manage.Has(doc.Metadata.Scope.Cluster)) && (q.Author == "" || d.Owner == q.Author) && (q.UID == "" || (doc.Source != nil && doc.Source.UID == q.UID)) && q.Clusters.Has(doc.Metadata.Scope.Cluster) &&
 			search.Match(&doc, q.Search) {
 			found = append(found, *d)
 		}
@@ -115,7 +115,7 @@ func (s *memStore) List(_ context.Context, q store.ListQuery) ([]store.Summary, 
 	for _, d := range found[start:end] {
 		m := d.Doc.Metadata
 		out = append(out, store.Summary{ID: m.ID, Name: m.Name, Title: m.Title, Folder: m.Folder, Tags: m.Tags, Scope: m.Scope,
-			Owner: d.Owner, Visibility: d.Visibility, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, ExpiresAt: d.ExpiresAt, Description: m.Description})
+			Owner: d.Owner, Visibility: d.Visibility, EditAccess: d.EditAccess, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, ExpiresAt: d.ExpiresAt, Description: m.Description})
 	}
 	if end < len(found) {
 		return out, found[end-1].Doc.Metadata.ID, nil
@@ -144,7 +144,7 @@ func (s *memStore) Head(ctx context.Context, id string) (store.Summary, error) {
 	}
 	m := d.Doc.Metadata
 	return store.Summary{ID: m.ID, Name: m.Name, Title: m.Title, Folder: m.Folder, Tags: m.Tags, Scope: m.Scope, Owner: d.Owner,
-		Visibility: d.Visibility, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, ExpiresAt: d.ExpiresAt}, nil
+		Visibility: d.Visibility, EditAccess: d.EditAccess, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, ExpiresAt: d.ExpiresAt}, nil
 }
 
 // teamSees is the Postgres list's team clause: ByTeam, a dashboard of visibility team that names the viewer's team.
@@ -176,6 +176,9 @@ func (s *memStore) Create(_ context.Context, d store.Dashboard, _ string, _ stor
 	if len(d.Teams) == 0 {
 		d.Teams = nil
 	}
+	if d.EditAccess == "" {
+		d.EditAccess = store.EditInherit // the column's default
+	}
 	s.rows[id] = &d
 	s.versions[id] = map[int]model.Dashboard{1: d.Doc}
 	return d, nil
@@ -190,7 +193,7 @@ func (s *memStore) held(id string, check store.Check) (*store.Dashboard, error) 
 	m := d.Doc.Metadata
 	if check != nil {
 		h := store.Held{Owner: d.Owner, Visibility: d.Visibility, Cluster: m.Scope.Cluster, Folder: m.Folder, Name: m.Name,
-			Version: m.Version, Teams: d.Teams}
+			Version: m.Version, Teams: d.Teams, EditAccess: d.EditAccess}
 		if d.Doc.Locked() {
 			cur := d.Doc
 			if s.jsonb {
@@ -206,16 +209,20 @@ func (s *memStore) held(id string, check store.Check) (*store.Dashboard, error) 
 }
 
 func (s *memStore) Update(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, a, m string, k store.Retention, check store.Check) (store.Dashboard, error) {
-	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, nil, false)
+	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, nil, false, "")
 }
 
 // UpdateWithTeams saves and sets the names together, as the Postgres one does in one transaction: with teamsFail set
 // nothing is changed.
 func (s *memStore) UpdateWithTeams(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, a, m string, k store.Retention, check store.Check, teams []int) (store.Dashboard, error) {
-	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, teams, true)
+	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, teams, true, "")
 }
 
-func (s *memStore) update(_ context.Context, id string, asked int, doc model.Dashboard, visibility, _, _ string, _ store.Retention, check store.Check, teams []int, withTeams bool) (store.Dashboard, error) {
+func (s *memStore) UpdateWithAccess(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, access, a, m string, k store.Retention, check store.Check, teams []int, withTeams bool) (store.Dashboard, error) {
+	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, teams, withTeams, access)
+}
+
+func (s *memStore) update(_ context.Context, id string, asked int, doc model.Dashboard, visibility, _, _ string, _ store.Retention, check store.Check, teams []int, withTeams bool, access string) (store.Dashboard, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, err := s.held(id, check)
@@ -233,6 +240,9 @@ func (s *memStore) update(_ context.Context, id string, asked int, doc model.Das
 	}
 	doc.Metadata.ID, doc.Metadata.Version = id, d.Doc.Metadata.Version+1
 	d.Doc, d.Visibility = doc, visibility
+	if access != "" { // one that names none keeps it
+		d.EditAccess = access
+	}
 	if withTeams {
 		d.Teams = teamsNamed(teams)
 	}

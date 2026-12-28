@@ -40,6 +40,7 @@ type LibraryVariable struct {
 // LibraryVariableUse is one variable of a dashboard that is a library variable's.
 type LibraryVariableUse struct {
 	DashboardID, Title, Folder, Cluster, Owner, Visibility, Variable string
+	EditAccess                                                       string
 	Teams                                                            []TeamRef // of a dashboard of visibility team
 }
 
@@ -227,7 +228,7 @@ func (s PG) LibraryVariableUses(ctx context.Context, id string) ([]LibraryVariab
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, u.variable_name
+	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, u.variable_name, d.edit_access, `+teamsColumn("d")+`
 		FROM dash_library_variable_uses u JOIN dash_dashboards d ON d.id = u.dashboard_id AND `+live+`
 		WHERE u.library_variable_id = $1 ORDER BY d.title, d.id, u.variable_name`, id)
 	if err != nil {
@@ -237,24 +238,17 @@ func (s PG) LibraryVariableUses(ctx context.Context, id string) ([]LibraryVariab
 	out := []LibraryVariableUse{}
 	for rows.Next() {
 		var u LibraryVariableUse
-		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.Variable); err != nil {
+		var teams []byte
+		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.Variable, &u.EditAccess, &teams); err != nil {
+			return nil, err
+		}
+		if u.Teams, err = teamsRead(teams); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
-	}
-	rows.Close()
-	of := make([]PlaylistItem, len(out))
-	for i, u := range out {
-		of[i] = PlaylistItem{DashboardID: u.DashboardID, Visibility: u.Visibility}
-	}
-	if err := itemTeams(ctx, s.Pool, of); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Teams = of[i].Teams
 	}
 	return out, nil
 }

@@ -179,7 +179,7 @@ func (m *memLibrary) held(id string, check store.Check) (*store.LibraryPanel, er
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Folder: p.Folder, Name: p.Name, Version: p.Version, UID: p.UID}); err != nil {
+		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Folder: p.Folder, Name: p.Name, Version: p.Version, UID: p.UID, EditAccess: store.EditInherit, Teams: []store.TeamRef{}}); err != nil {
 			return nil, err
 		}
 	}
@@ -238,7 +238,7 @@ func (m *memLibrary) LibraryUses(_ context.Context, id string) ([]store.LibraryU
 		for k, p := range d.Doc.Spec.Panels {
 			if p.Library != nil && p.Library.ID == id {
 				out = append(out, store.LibraryUse{DashboardID: did, Title: d.Doc.Metadata.Title, Folder: d.Doc.Metadata.Folder,
-					Cluster: d.Doc.Metadata.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility, PanelKey: k, Teams: d.Teams})
+					Cluster: d.Doc.Metadata.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility, PanelKey: k, Teams: d.Teams, EditAccess: d.EditAccess})
 			}
 		}
 	}

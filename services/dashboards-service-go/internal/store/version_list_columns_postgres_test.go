@@ -137,6 +137,8 @@ func roleWithoutDocuments(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
 	for _, stmt := range []string{
 		"CREATE ROLE " + role + " NOLOGIN",
 		"GRANT SELECT ON dash_dashboards TO " + role,
+		// the teams of a row are read with it (teamsColumn), whatever its visibility
+		"GRANT SELECT ON dash_dashboard_teams, organizations TO " + role,
 		"GRANT SELECT (dashboard_id, version, scope_cluster, author_user_id, message, created_at) ON dash_versions TO " + role,
 	} {
 		if _, err := pool.Exec(ctx, stmt); err != nil {

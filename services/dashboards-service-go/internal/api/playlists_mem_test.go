@@ -32,7 +32,7 @@ func (m *memPlaylists) head(id string) (store.PlaylistItem, bool) {
 		return store.PlaylistItem{}, false
 	}
 	md := d.Doc.Metadata
-	return store.PlaylistItem{Teams: d.Teams, DashboardID: id, Title: md.Title, Folder: md.Folder, Cluster: md.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility}, true
+	return store.PlaylistItem{Teams: d.Teams, DashboardID: id, Title: md.Title, Folder: &md.Folder, Cluster: md.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility, EditAccess: d.EditAccess}, true
 }
 
 func (m *memPlaylists) filled(p store.Playlist) store.Playlist {
@@ -129,7 +129,7 @@ func (m *memPlaylists) held(id string, check store.Check) (*store.Playlist, erro
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Name: p.Name, Version: p.Version}); err != nil {
+		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Name: p.Name, Version: p.Version, EditAccess: store.EditInherit, Teams: []store.TeamRef{}}); err != nil {
 			return nil, err
 		}
 	}

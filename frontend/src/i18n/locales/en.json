@@ -4753,6 +4753,7 @@
         "resource_helm_test": "Run release tests",
         "resource_dashboard_read": "View the dashboards of the cluster (the dashboards module)",
         "resource_dashboard_write": "Create, change, delete and restore the dashboards of the cluster (the dashboards module)",
+        "resource_dashboard_manage": "Change the view-only dashboards of the cluster, see its view-only team dashboards, and choose who else may edit (the dashboards module)",
         "ai_tool_dashboards_search": "Read tool: find dashboards (also needs viewing the dashboards)",
         "ai_tool_dashboards_get": "Read tool: one dashboard's panels, queries and variables (also needs viewing the dashboards)",
         "ai_tool_dashboards_signal_links": "Read tool: a span's logs, metrics and pod, and a pod's traces, as the trace view links them (also needs viewing pods)",

@@ -1579,11 +1579,12 @@ def _owner_only(service, read: Any, before: Dict[str, Any], doc: Dict[str, Any])
 def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     """The plan's fields (dashboard_plan.fields_of): what the write sets or changes besides panels and variables, a
     create's visibility among them (private unless the call says shared)."""
-    visibility = None
+    visibility = edit_access = None
     if before is None:
         asked = args.get("visibility") if isinstance(args, dict) else None
         visibility = "private" if asked is None else asked
-    fields, more = plans.fields_of(doc, before=before, visibility=visibility)
+        edit_access = args.get("edit_access") if isinstance(args, dict) else None
+    fields, more = plans.fields_of(doc, before=before, visibility=visibility, edit_access=edit_access)
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
@@ -1953,6 +1954,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         held = getattr(service, "dashboard_visibility", None)
         if args is not written_args and held and not args.get("visibility"):
             args = {**args, "visibility": held}
+        held = getattr(service, "dashboard_edit_access", None)
+        if args is not written_args and held and not args.get("edit_access"):
+            args = {**args, "edit_access": held}
     named, answer, read = await module_ai_tools.changed_document(tool, args, authorization=authorization,
                                                                  cluster=cluster, numbers=numbers)
     if answer is not None:
@@ -2002,7 +2006,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         return Card(named, _answer(refused, numbers), None)
     # operations whose check ends unmade (a service cut off or answering 503) are sent again: what they start from stays as it
     # was. A whole document sent is kept, the next operations apply to it
-    before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_sent_refused")}
+    before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_edit_access", "dashboard_sent_refused")}
 
     def unmade(answer: str) -> Card:
         if tool.name == "dashboards_create" and args is not written_args and isinstance((written_args or {}).get("operations"), list):
@@ -2013,6 +2017,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
         # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
         service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
+        service.dashboard_edit_access = (args or {}).get("edit_access")
         service.dashboard_sent_refused = True  # until this check has made its card
     # A dashboard of every cluster reads the chat's cluster, as its screen reads the cluster the console picks.
     reads_on = cluster if named in ("", "*") else named
@@ -2066,6 +2071,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS + HELD, "problems": found}, numbers), None)
         args, expanded = {**args, "dashboard": doc}, True
         service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
+        service.dashboard_edit_access = args.get("edit_access")
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
     # person; the write still sends the link. A document without a link is left as it is and nothing is read.
     # the links the document already held before this change: a base's only where it holds the definition or says missing
