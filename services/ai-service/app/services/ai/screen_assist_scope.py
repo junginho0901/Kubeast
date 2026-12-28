@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import difflib
 import re
+from bisect import bisect_left
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 KINDS = ("metrics", "logs", "traces")
@@ -23,9 +24,12 @@ MAX_CHOICES = 5
 _SIMILAR = 0.6
 
 # a quoted string of any of the query languages
-_STRING = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`[^`]*`')
+_STRING = r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`[^`]*`'
+_QUOTE = re.compile("[\"'`]")
+# the same as far as it can be read: its group holds the closing quote, or nothing when it has none
+_READ = re.compile(r'"(?:[^"\\]|\\.)*("?)|\'(?:[^\'\\]|\\.)*(\'?)|`[^`]*(`?)')
 # a string (one that does not end keeps the rest), or a comment
-_COMMENT = re.compile(r'''("(?:[^"\\]|\\[\s\S])*(?:"|\\?\Z)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?\Z)|`[^`]*(?:`|\Z))|#[^\n]*''')
+_COMMENT = re.compile(r'''("(?:[^"\\]|\\[\s\S])*"?|'(?:[^'\\]|\\[\s\S])*'?|`[^`]*`?)|#[^\n]*''')
 
 
 def blank_comments(expr: str) -> str:
@@ -33,12 +37,62 @@ def blank_comments(expr: str) -> str:
     return _COMMENT.sub(lambda m: m.group(1) or " " * len(m.group()), expr)
 
 
+def _string_end(expr: str, at: int) -> int:
+    """Where the string that starts at `at` ends, past its closing quote; 0 when none starts there or it has no end."""
+    read = _READ.match(expr, at)
+    return read.end() if read and read.group(read.lastindex) else 0
+
+
+def strings_of(expr: str, quote: re.Pattern = _QUOTE, read_from: re.Pattern = _READ) -> List[Tuple[int, int]]:
+    """(start, end) of each string of a query, first to last. A quote that opens none is passed over alone, and what comes
+    after it is read as if it were not there. `quote` finds the quotes that count, `read_from` reads as _READ does."""
+    out: List[Tuple[int, int]] = []
+    # up to where a quote of each kind is known to open none: one was read that far without its end
+    open_to: Dict[str, int] = {}
+    at = 0
+    while found := quote.search(expr, at):
+        start, kind = found.start(), found.group()
+        at = start + 1
+        if start < open_to.get(kind, 0):
+            continue
+        read = read_from.match(expr, start)
+        if read.group(read.lastindex):
+            at = read.end()
+            out.append((start, at))
+        else:
+            open_to[kind] = read.end()
+    return out
+
+
+def inside(at: int, spans: List[Tuple[int, int]]) -> bool:
+    """Whether a place is in one of the spans, past its start. The spans stand first to last and do not overlap."""
+    n = bisect_left(spans, (at,))
+    return n > 0 and at < spans[n - 1][1]
+
+
+def replaced(expr: str, spans: List[Tuple[int, int]], by: Optional[str] = None) -> str:
+    """The query with `by` in place of each of the spans; without it, "_" in place of each of their characters."""
+    out, at = [], 0
+    for start, end in spans:
+        out += [expr[at:start], "_" * (end - start) if by is None else by]
+        at = end
+    return "".join([*out, expr[at:]])
+
+
+def sub_closed(pattern: re.Pattern, by: str, text: str, end: str) -> str:
+    """pattern.sub(by, text) for a pattern whose every match ends with the character `end`: there is none past the last."""
+    cut = text.rfind(end) + 1
+    return pattern.sub(by, text[:cut]) + text[cut:]
+
+
 # what no namespace name holds: a variable or a template ($x, [[x]], {{.x}}, <x>), a wildcard, a call, a LogsQL negation
 _NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!/]")
 # a regular expression that only lists plain names
 _PLAIN_NAMES = re.compile(r"[A-Za-z0-9_-]+(?:\|[A-Za-z0-9_-]+)*")
 _BARE = r'[^\s,(){}|"\'`]+'
-_ITEM = re.compile(rf"\s*(?:{_STRING.pattern}|{_BARE})\s*")
+# a value up to where it ends, whatever it is written in
+_RUN = r"""[^"'`,}\s)]*"""
+_ITEM = re.compile(rf"\s*(?:{_STRING}|{_BARE})\s*")
 
 # the LogQL stages whose name="value" is a JSON path, a template or a label to take off, up to the next stage
 _NO_MATCH_STAGE = re.compile(r"\|\s*(?:json|logfmt|label_format|drop|keep)\b[^|\[)]*")
@@ -160,9 +214,9 @@ def _labels(store: str, log_label: str) -> List[str]:
 def _value(store: str, expr: str, at: int) -> Optional[Tuple[int, int, int]]:
     """(start, end, after) of the one value written at `at`: a quoted string, or in LogsQL a bare word. None when there
     is none, or when it goes on as a prefix or a call."""
-    quoted = _STRING.match(expr, at)
-    if quoted:
-        start, end, after = quoted.start() + 1, quoted.end() - 1, quoted.end()
+    after = _string_end(expr, at)
+    if after:
+        start, end = at + 1, after - 1
     elif store == "victorialogs":
         bare = re.compile(_BARE).match(expr, at)
         if not bare:
@@ -183,8 +237,7 @@ def _in_list(expr: str, at: int) -> List[Tuple[int, int]]:
             return []
         text = item.group().strip()
         start = item.start() + item.group().index(text)
-        quoted = _STRING.fullmatch(text)
-        out.append((start + 1, start + len(text) - 1) if quoted else (start, start + len(text)))
+        out.append((start + 1, start + len(text) - 1) if _QUOTE.match(text) else (start, start + len(text)))
         at = item.end()
         if expr[at:at + 1] == ")":
             return out
@@ -197,13 +250,13 @@ def _any_of(expr: str, at: int) -> List[Tuple[int, int]]:
     """The spans of the values of a LogsQL field:(a OR b) group that starts at `at`; none for anything else in it."""
     out: List[Tuple[int, int]] = []
     # each may be written as an exact one: (=a OR ="b")
-    item = re.compile(rf"\s*=?\s*(?P<value>{_STRING.pattern}|{_BARE})\s*")
+    item = re.compile(rf"\s*(?:=\s*)?(?P<value>{_STRING}|{_BARE})\s*")
     while True:
         found = item.match(expr, at)
         if not found:
             return []
         text, start = found["value"], found.start("value")
-        out.append((start + 1, start + len(text) - 1) if _STRING.fullmatch(text) else (start, start + len(text)))
+        out.append((start + 1, start + len(text) - 1) if _QUOTE.match(text) else (start, start + len(text)))
         at = found.end()
         if expr[at:at + 1] == ")":
             return out
@@ -224,9 +277,9 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
     # LogsQL also writes field:value (a phrase) and field:=value, with or without quotes
     op = r"(:=|=(?![~=])|:(?!=|~))" if store == "victorialogs" else r"(=~|=(?![~=]))" if store in ("prometheus", "loki") else r"(=~|=(?![~=]))"
     matcher = re.compile(rf'(?<![\w.$\-])(["\']?)(?:{name})\1\s*{op}\s*')
-    strings = [m.span() for m in _STRING.finditer(expr)]
+    strings = strings_of(expr)
     # strings blanked, so a "|" inside one ends no stage
-    bare = _STRING.sub(lambda s: "_" * len(s.group()), expr)
+    bare = replaced(expr, strings)
     skipped = [m.span() for m in _NO_MATCH_STAGE.finditer(bare)] if store == "loki" else []
     out: List[Span] = []
 
@@ -238,12 +291,12 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
     if store == "victorialogs":
         # a stream filter writes a list without ":" — {name in ("a","b")}
         for m in re.finditer(rf'(?<![\w.$\-])(["\']?)(?:{name})\1\s+in\s*\(', expr):
-            if not (any(a < m.start() < b for a, b in strings) or _negated(bare[:m.start()])):
+            if not (inside(m.start(), strings) or _negated(bare[:m.start()])):
                 for start, end in _in_list(expr, m.end()):
                     take(start, end)
 
     for m in matcher.finditer(expr):
-        if any(a < m.start() < b for a, b in strings) or any(a < m.start() < b for a, b in skipped):
+        if inside(m.start(), strings) or inside(m.start(), skipped):
             continue
         if store == "victorialogs" and _negated(bare[:m.start()]):
             continue
@@ -295,8 +348,8 @@ def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: L
     """The filters of a query that give a named namespace to another label, each with the query that gives it to the
     namespace label instead. For the screen to offer when the query returned nothing: an app may have the same name."""
     text = expr if store == "tempo" else blank_comments(expr)
-    strings = [m.span() for m in _STRING.finditer(text)]
-    bare = _STRING.sub(lambda s: "_" * len(s.group()), text)
+    strings = strings_of(text)
+    bare = replaced(text, strings)
     skipped = [m.span() for m in _NO_MATCH_STAGE.finditer(bare)] if store == "loki" else []
     op = r"(?::=|=~|=|:)" if store == "victorialogs" else r"(?:=~|=(?![~=]))"
     matcher = re.compile(rf'(?<![\w.$\-/])(?P<label>\.?[A-Za-z_][\w.\-/]*)\s*{op}\s*"(?P<value>[^"\\]*)"')
@@ -306,7 +359,7 @@ def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: L
         label, name = m["label"], m["value"]
         if name not in named or label.startswith("__") or "namespace" in label or label in _labels(store, log_label):
             continue
-        if any(a < m.start() < b for a, b in strings) or any(a < m.start() < b for a, b in skipped):
+        if inside(m.start(), strings) or inside(m.start(), skipped):
             continue
         # the query reads another namespace already: the two filters could not both hold
         if (store == "victorialogs" and _negated(bare[:m.start()])) or theirs - {name}:
@@ -323,9 +376,15 @@ def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: L
     for m in reversed([m for m in found if (m["label"], m["value"]) == (label, name)]):
         rewritten = rewritten[:m.start("label")] + to + rewritten[m.end("label"):]
     # one written another way (a pattern, other quotes) would be left behind: a half-changed query is not offered
-    left = rf"""(?<![\w.$\-/]){re.escape(label)}["']?\s*(?::=|!=|!~|=~|=|:)\s*["'`]?[^"'`,}}\s)]*(?<![\w\-]){re.escape(name)}(?![\w\-])"""
-    if re.search(left, rewritten if store == "tempo" else blank_comments(rewritten)):
-        return []
+    left = rf"""(?<![\w.$\-/]){re.escape(label)}["']?\s*(?::=|!=|!~|=~|=|:)\s*["'`]?"""
+    asks = re.compile(rf"{left}{_RUN}(?<![\w\-]){re.escape(name)}(?![\w\-])")
+    text, read = rewritten if store == "tempo" else blank_comments(rewritten), 0
+    for m in re.finditer(left, text):
+        # one inside a value just read has nothing after it that was not read with it
+        if m.end() > read:
+            if asks.match(text, m.start()):
+                return []
+            read = re.compile(_RUN).match(text, m.end()).end()
     return [{"name": name, "label": label, "was": expr, "expr": rewritten}]
 
 

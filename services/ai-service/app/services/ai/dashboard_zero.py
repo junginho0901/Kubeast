@@ -3,26 +3,30 @@ read gives for what it selects (`levels=only`), and a TraceQL query's resource c
 that "no error line" keeps no dashboard from its card while a name or a level nothing writes still does."""
 import json
 import re
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.services.ai import plain_names
 from app.services.ai.masked_cut import clipped
-from app.services.ai.screen_assist_scope import blank_comments
+from app.services.ai.screen_assist_scope import blank_comments, inside, replaced, strings_of
 
 # The words of the two classes of a level (frontend utils/logLines/logLines.ts).
 ERROR_LEVELS = ("error", "err", "fatal", "panic", "critical", "crit", "emerg", "alert")
 WARN_LEVELS = ("warn", "warning")
 
 _STRING = r'"(?:\\.|[^"\\])*"|`[^`]*`'
-_STRINGS = re.compile(_STRING)
-# a stream selector (or a LogsQL stream filter), strings skipped
-_SELECTOR = re.compile(r'\{(?:' + _STRING + r'|[^{}"`])*\}')
+_QUOTE = re.compile('["`]')
+_SINGLE = re.compile("'")
+_MARK = re.compile('[{}"`]')
+_TO_QUOTE = re.compile(r'(?:[^"\\]|\\[^"\n])*')
 _LEVEL_NAME = re.compile(r"(?:^|[._])(?:level|severity|lvl|loglevel)(?:[._](?:name|text))?$", re.I)
+# a name that is no filter's: it has no group; a NOT or a - at its end may still be the next filter's
+_OTHER_NAME = r'|[A-Za-z_][\w.\-]*(?=\bNOT\s|-")|[A-Za-z_][\w.\-]*'
 _MATCHER = re.compile(
     r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?P<op>:=|:~|=~|!~|!=|=|:)\s*'
-    r'(?P<value>' + _STRING + r'|in\([^)]*\)|[A-Za-z_][\w\-]*)')
+    r'(?P<value>' + _STRING + r'|in\([^)]*\)|[A-Za-z_][\w\-]*)' + _OTHER_NAME)
 # a level filtered through a function or a group (severity:i(error), lvl:(error OR fatal)): its values are not read here
-_UNREAD_LEVEL = re.compile(r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?::=|:~|=~|=|:)\s*(?!in\()(?:[A-Za-z_]\w*)?\(')
+_UNREAD_LEVEL = re.compile(r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?::=|:~|=~|=|:)\s*(?!in\()(?:[A-Za-z_]\w*)?\('
+                           + _OTHER_NAME)
 # what names no line: the parsers' and formats' own arguments, range and time filters, a metric query's offset
 _NO_FILTER = re.compile(r"\|\s*(?:json|logfmt|regexp|pattern|unpack\w*|label_format|line_format)\b[^|\[)]*|\[[^\]]*\]|\b_time:\S+")
 _UNWRAP = re.compile(r"\|\s*unwrap\b")
@@ -40,20 +44,70 @@ def _unquoted(text: str) -> str:
     return text[1:-1] if text.startswith("`") else text
 
 
+def _strings(expr: str) -> List[Tuple[int, int]]:
+    """(start, end) of each string of a query; a single quote is a character like another."""
+    return strings_of(expr, _QUOTE)
+
+
+def _emptied(expr: str) -> str:
+    return replaced(expr, _strings(expr), '""')
+
+
+def _selectors(expr: str) -> List[Tuple[int, int]]:
+    """(start, end) of each stream selector (or LogsQL stream filter): a brace up to the next one outside a string, when
+    that one closes it. What is a string is read from the opening brace on."""
+    marks = [m.start() for m in _MARK.finditer(expr)]
+    # by mark, read from the last to the first: where a selector that is read as far as this mark ends (0: it does not)
+    ends = [0] * (len(marks) + 1)
+    # the next quote of each kind, and by double quote the one that closes what it opens
+    quote = tick = None
+    closed: Dict[int, Optional[int]] = {}
+    for n in range(len(marks) - 1, -1, -1):
+        at, mark = marks[n], expr[marks[n]]
+        if mark == "}":
+            ends[n] = at + 1
+        elif mark == "`":
+            ends[n] = 0 if tick is None else ends[tick + 1]
+            tick = n
+        elif mark == '"':
+            read = _TO_QUOTE.match(expr, at + 1).end()
+            closed[n] = None
+            if quote is not None and read >= marks[quote] - 1:  # up to the next quote, or to the backslash before it
+                closed[n] = quote if read == marks[quote] else closed[quote]
+            ends[n] = 0 if closed[n] is None else ends[closed[n] + 1]
+            quote = n
+    out: List[Tuple[int, int]] = []
+    for n, at in enumerate(marks):
+        if expr[at] == "{" and ends[n + 1] and at >= (out[-1][1] if out else 0):
+            out.append((at, ends[n + 1]))
+    return out
+
+
+def _unselected(expr: str) -> str:
+    return replaced(expr, _selectors(expr), " ")
+
+
+def _filters_left(expr: str) -> str:
+    """The query without what names no line. Past the last "]" a "[" opens no range, and ends a stage's arguments as ")" does."""
+    cut = expr.rfind("]") + 1
+    return _NO_FILTER.sub(" ", expr[:cut] + expr[cut:].replace("[", ")"))
+
+
 def _level_filters(expr: str) -> List[Tuple[str, str, List[str], bool]]:
     """(name, op, values, inside a stream selector) of each filter of expr that keeps lines of some level."""
-    strings = [m.span() for m in _STRINGS.finditer(expr)]
-    selectors = [m.span() for m in _SELECTOR.finditer(expr)]
+    strings, selectors = _strings(expr), _selectors(expr)
     out = []
-    for m in _MATCHER.finditer(expr):
+    # an "in(" past the last ")" has no list: "in" is a value like another
+    cut = expr.rfind(")") + 1
+    for m in _MATCHER.finditer(expr[:cut] + expr[cut:].replace("(", ",")):
         start = m.start("name")
-        if m.group("neg") or m.group("op") in ("!=", "!~") or any(a < start < b for a, b in strings):
+        if m.group("neg") or m.group("op") in (None, "!=", "!~") or inside(start, strings):
             continue
-        name, value = _unquoted(m.group("name")), m.group("value")
+        name, value = _unquoted(expr[slice(*m.span("name"))]), expr[slice(*m.span("value"))]
         if not _LEVEL_NAME.search(name):
             continue
         values = [_unquoted(v.strip()) for v in value[3:-1].split(",") if v.strip()] if value.startswith("in(") else [_unquoted(value)]
-        out.append((name, m.group("op"), values, any(a < start < b for a, b in selectors)))
+        out.append((name, m.group("op"), values, inside(start, selectors)))
     return out
 
 
@@ -80,19 +134,19 @@ def selectors_of(expr: str) -> str:
 
 
 def _unread_level_filter(expr: str) -> bool:
-    strings = [m.span() for m in _STRINGS.finditer(expr)]
-    return any(not m.group("neg") and _LEVEL_NAME.search(_unquoted(m.group("name")))
-               and not any(a < m.start("name") < b for a, b in strings) for m in _UNREAD_LEVEL.finditer(expr))
+    strings = _strings(expr)
+    return any(m.group("name") and not m.group("neg") and _LEVEL_NAME.search(_unquoted(m.group("name")))
+               and not inside(m.start("name"), strings) for m in _UNREAD_LEVEL.finditer(expr))
 
 
 def _narrows(expr: str, store: str) -> bool:
     """Whether the query holds a filter or a comparison past what it selects: without one, lines that are there and
     no value is a read that does not work (or a name that is wrong), no true zero."""
     if store == "victorialogs":
-        head, _, pipes = _SELECTOR.sub(" ", expr).partition("|")
-        head = _NO_FILTER.sub(" ", head).replace("*", " ").strip()
+        head, _, pipes = _unselected(expr).partition("|")
+        head = _filters_left(head).replace("*", " ").strip()
         return bool(head) or bool(re.search(r"(?:^|\|)\s*(?:filter|where)\b|[<>]", pipes))
-    rest = _NO_FILTER.sub(" ", _SELECTOR.sub(" ", _STRINGS.sub('""', _SELECTOR.sub(" ", expr))))
+    rest = _filters_left(_unselected(_emptied(_unselected(expr))))
     return bool(_COMPARED.search(rest))
 
 
@@ -143,7 +197,8 @@ _KEEPING_PIPE = re.compile(r"(?:stats|sort|order|limit|head|fields|keep|delete|d
 
 def _pipes(expr: str) -> List[str]:
     """The stages past a LogsQL query's filters, strings emptied."""
-    bare = re.sub(r"'(?:\\.|[^'\\])*'", '""', _STRINGS.sub('""', expr))
+    bare = _emptied(expr)
+    bare = replaced(bare, strings_of(bare, _SINGLE), '""')
     return [p.strip() for p in bare.split("|")[1:]]
 
 
@@ -154,7 +209,7 @@ def _only_level(term: str) -> bool:
         inside = _terms(term[1:-1])
         return bool(inside) and all(t.lower() in ("and", "or", "not") or _only_level(t) for t in inside)
     found = _MATCHER.fullmatch(term)
-    return found is not None and bool(_LEVEL_NAME.search(_unquoted(found.group("name"))))
+    return found is not None and bool(found.group("name")) and bool(_LEVEL_NAME.search(_unquoted(found.group("name"))))
 
 
 # a _time filter of a length only, which lies inside the window read; a date, a range or ">1d" may not
@@ -190,7 +245,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     if _unread_level_filter(expr):
         return None
     zero = ("ok", f"0 in {where}: the lines it selects are there, its filters or comparison leave none"
-            ) if _narrows(expr, store) and not _UNWRAP.search(_STRINGS.sub('""', expr)) else None
+            ) if _narrows(expr, store) and not _UNWRAP.search(_emptied(expr)) else None
     # a LogsQL zero is a true one only where the lines were read with every filter but the level's
     covered = store != "victorialogs" or _covered(expr, selector)
     # else the zero is not shown to be a true one; what was read still says that lines of the selection are there
@@ -203,7 +258,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     asked = _level_filters(expr)
     if not asked:
         return zero
-    if _PARSER.search(_STRINGS.sub('""', expr)):
+    if _PARSER.search(_emptied(expr)):
         return "empty", (f"no log line in {where}; its level is parsed from the line, which this check cannot see: "
                          "filter as logs_labels says")
     values = [v for _, _, found, _ in asked for v in found]
@@ -250,16 +305,16 @@ def trace_selection(expr: str) -> Optional[str]:
     parted (spansets combined, `||`, a name whose scope is not written, the root's service) or nothing is left out and
     the pipe compares nothing."""
     text = expr.strip()
-    spanset = _SELECTOR.match(text)
-    if spanset is None:
+    start, end = next(iter(_selectors(text)), (0, 0))
+    if start or not end:
         return None
-    rest = _STRINGS.sub('""', text[spanset.end():]).strip()
-    body = spanset.group(0)[1:-1]
-    bare = _STRINGS.sub('""', body)
+    rest = _emptied(text[end:]).strip()
+    body = text[1:end - 1]
+    bare = _emptied(body)
     if (rest and (not rest.startswith("|") or rest.startswith("||"))) or "{" in rest or "||" in bare:
         return None
     parts, start = [], 0
-    masked = _STRINGS.sub(lambda m: "_" * len(m.group(0)), body)
+    masked = replaced(body, _strings(body))
     for cut in re.finditer("&&", masked):
         parts.append(body[start:cut.start()])
         start = cut.end()
@@ -268,7 +323,7 @@ def trace_selection(expr: str) -> Optional[str]:
     for part in (p.strip() for p in parts):
         if _RESOURCE_EQUALS.fullmatch(part):
             kept.append(part)
-        elif re.search(r"[=!]~?\s*(?:parent\.)?resource\.", _STRINGS.sub('""', part)) or re.match(r"\(*\s*(?:\.|(?:parent\.)?resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*[=!]", part):  # may select by a resource name: not to be dropped
+        elif re.search(r"[=!]~?\s*(?:parent\.)?resource\.", _emptied(part)) or re.match(r"\(*\s*(?:\.|(?:parent\.)?resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*[=!]", part):  # may select by a resource name: not to be dropped
             return None
     selected = "{ " + " && ".join(kept) + " }" if kept else "{ }"
     compared = re.search(r"[<>=]", re.sub(r"\bwith\s*\([^)]*\)", "", rest))

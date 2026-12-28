@@ -54,10 +54,20 @@ async function logReadWholeOn(request: APIRequestContext, token: string) {
 }
 
 const json = (text: string) => JSON.parse(text)
-// k8s_get_events answers a list; with ai.toolResultDetails on, one with no event is {events: [], empty_reason}
+// k8s_get_events answers a list. With more events than one answer holds it is {events, total, shown, note}; with
+// ai.toolResultDetails on, one with no event is {events: [], empty_reason}; with past hints, {events, past_hint}.
 const eventRows = (text: string) => {
   const body = json(text)
   if (Array.isArray(body)) return body
+  if (body.total !== undefined) {
+    expect(body).toEqual({ events: expect.any(Array), total: expect.any(Number), shown: body.events.length, note: expect.any(String) })
+    expect(body.total).toBeGreaterThan(body.shown)
+    return body.events
+  }
+  if (body.past_hint !== undefined) {
+    expect(body).toEqual({ past_hint: expect.any(String), events: expect.any(Array) })
+    return body.events
+  }
   expect(body).toEqual({ events: [], empty_reason: expect.any(String) })
   return []
 }

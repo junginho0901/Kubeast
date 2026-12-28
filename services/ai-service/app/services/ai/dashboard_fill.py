@@ -301,7 +301,26 @@ def _step_ops(panels, targets, slow, before=None) -> Tuple[list, list]:
 
 
 # a rate over one fixed window, `rate(x{...}[1m])`; a variable's or a subquery's window is left as written
-_RATE_WINDOW = re.compile(r'(\b(?:rate|irate)\s*\((?:[^()\[\]"]|"(?:\\.|[^"\\])*")*)\[((?:\d+(?:ms|[smhd]))+)\]')
+_RATE = re.compile(r"\b(?:rate|irate)\s*\(")
+_FIXED_WINDOW = re.compile(r"\[((?:\d+(?:ms|[smhd]))+)\]")
+
+
+def _window_starts(expr: str) -> List[int]:
+    """For each place of a query, taken as outside a string: where the first bracket after it stands when that is a "[",
+    else -1. Worked out from the end, so each place is read once."""
+    end = len(expr)
+    out, within = [-1] * (end + 2), [-1] * (end + 2)  # within: the same for a place taken as inside a string
+    for i in range(end - 1, -1, -1):
+        c = expr[i]
+        if c == '"':
+            out[i], within[i] = within[i + 1], out[i + 1]
+            continue
+        out[i] = i if c == "[" else -1 if c in "()]" else out[i + 1]
+        if c != "\\":
+            within[i] = within[i + 1]
+        elif expr[i + 1:i + 2] != "\n":  # no string holds a backslash at the end of a line
+            within[i] = within[i + 2]
+    return out
 
 
 def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Optional[Tuple[str, str]]:
@@ -313,17 +332,22 @@ def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Opti
     every = parse_interval(str((scrape or {}).get(str(q.get("source") or ""), "")))
     if (q.get("store") or "prometheus") != "prometheus" or not every or (ref, expr) in saved:
         return None
-    short: List[str] = []
-
-    def widen(m: "re.Match[str]") -> str:
-        window = parse_interval(m.group(2))
-        if window is None or window >= 2 * every:
-            return m.group(0)
-        short.append(m.group(2))
-        return m.group(1) + "[$__rate_interval]"
-
-    written = _RATE_WINDOW.sub(widen, expr)
-    return (written, short[0]) if short else None
+    starts = _window_starts(expr)
+    written: List[str] = []
+    at, had, read = 0, "", set()
+    for rate in _RATE.finditer(expr):
+        start = starts[rate.end()]
+        if rate.start() < at or start < 0 or start in read:
+            continue
+        read.add(start)
+        found = _FIXED_WINDOW.match(expr, start)
+        if not found:
+            continue
+        window = parse_interval(found.group(1))
+        short = window is not None and window < 2 * every
+        written += [expr[at:start], "[$__rate_interval]" if short else found.group()]
+        at, had = found.end(), had or (found.group(1) if short else "")
+    return ("".join([*written, expr[at:]]), had) if had else None
 
 
 def _window_ops(panels, targets, scrape, wide: set, before=None) -> Tuple[list, list]:
