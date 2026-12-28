@@ -56,9 +56,7 @@ def _pinned_before_the_name_rule(request, monkeypatch):
 # The same for the line under an answer of a turn that called no tool (chat_steps.unread_note): these modules hold an
 # answer's words without it; test_chat_turn_edges.py holds the line.
 _PINNED_BEFORE_THE_UNREAD_NOTE = frozenset((
-    "test_answer_endings", "test_answer_endings_review", "test_ask_once_more", "test_ask_once_more_subscription",
-    "test_ask_once_more_with_cause_naming", "test_cause_conclusion", "test_failed_answer_saved", "test_fake_fireworks",
-    "test_subscription_end_to_end"))
+    "test_ask_once_more", "test_ask_once_more_subscription", "test_ask_once_more_with_cause_naming"))
 
 
 @pytest.fixture(autouse=True)

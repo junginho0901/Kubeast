@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from typing import Any, Optional
 
-from app.services.ai.language import detect_response_language
+from app.services.ai.language import Undecided, detect_response_language
 
 DEFAULT_STEPS = 20
 STEPS_RANGE = (1, 100)
@@ -33,9 +33,11 @@ def max_steps() -> int:
 def final_message(question: str) -> str:
     """The last call's user message. It names the language of the question, as the language directive does: an English
     sentence that names none can turn a Korean question's answer English."""
+    language = ("the language the LANGUAGE OVERRIDE above calls for" if isinstance(question, Undecided)
+                else f"{detect_response_language(question)}, the language of the question")
     return (
         "You cannot call any more tools for this answer. Answer the question now from what you have read, and say plainly "
-        f"what you could not read or check. Write the answer in {detect_response_language(question)}, the language of the question."
+        f"what you could not read or check. Write the answer in {language}."
     )
 
 

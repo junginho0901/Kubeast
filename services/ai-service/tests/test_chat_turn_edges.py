@@ -262,6 +262,23 @@ async def test_a_turn_that_could_not_read_has_no_line(monkeypatch, tool, kwargs)
     assert "".join(e.get("content", "") for e in events if isinstance(e, dict)).strip() == "Two pods."
 
 
+def test_the_last_call_names_no_language_the_model_is_to_choose():
+    from app.services.ai.chat_steps import final_message
+    from app.services.ai.language import spoken
+
+    assert "LANGUAGE OVERRIDE above" in final_message(spoken("ledger-worker", ["파드 봐줘"]))
+    assert "Write the answer in Korean" in final_message("파드 봐줘")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply,line", [("Two pods.", "Note: this answer was written without a new read of the cluster."),
+                                        ("파드가 둘입니다.", "※ 이번 답은 클러스터를 새로 읽지 않고 쓴 것입니다.")])
+async def test_the_line_is_in_the_language_the_model_chose(monkeypatch, reply, line):
+    events, _, _ = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("파드 봐줘", "why is it so"), reply=reply)
+
+    assert "".join(e.get("content", "") for e in events if isinstance(e, dict)).strip() == f"{reply}\n\n{line}"
+
+
 def test_the_model_reads_no_line_of_an_earlier_answer():
     from app.services.ai.chat_steps import unread_note
     from app.services.ai_service import AIService

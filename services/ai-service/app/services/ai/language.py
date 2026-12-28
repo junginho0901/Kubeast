@@ -11,7 +11,6 @@
 #     항상 끼므로 ASCII 비율 비교는 무의미.
 
 import re
-import unicodedata
 from typing import Sequence
 
 
@@ -34,72 +33,37 @@ def detect_response_language(text: str) -> str:
 
 
 _CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
-# A line a machine wrote, by its shape alone: a time, a level, a command with a flag or a short one, `key=value`, a brace,
-# a YAML line, columns, or an error chain of two `: `. Any other line is the person's: an English message answered in
-# English is the worse of the two to lose.
-_PASTED = re.compile(r"^\s*(?:\$ |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|PANIC)\b[^,]*[:=\]]"
-                     r"|(?:[Ee]rror|[Ww]arning|fatal|panic)(?: [^,:]*\))?:|\[\s*(?:\d|(?i:error|warn|info|debug|fatal)\b)|[{<]"
-                     r"|[\w.-]+=\S|(?:- )?[\w./-]+:(?: \S+)?\s*$|(?:kubectl|helm) (?=.*\s--?\w|\S+(?: \S+)?\s*$))"
-                     r"|\S {2,}\S+ {2,}\S|\t| \| .* \| |: .*\S: ")
 # words the person quotes are not the ones they speak in
 _QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|‘[^’\n]*’|「[^」\n]*」|(?<![\w])'[^'\n]*'(?![A-Za-z])")
-_WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
-# words an English sentence is built of, whatever it is about (those a query uses too, by, from, and, or, on, are left
-# out), and the verbs a request starts with
-_SENTENCE = frozenset("a an the is are was were be it its this that these those there i you we they he she my your our me "
-                      "us them what why how when where who which whose can could do does did will would should may must has "
-                      "have had don doesn didn isn aren wasn won couldn shouldn let not but if then than of in at to for "
-                      "with about into tell show give english".split())
-_REQUEST = frozenset("check compare delete describe explain find fix get list look restart scale show tell".split())
-_BEFORE_A_REQUEST = frozenset("please ok okay yes and now then also".split())
 
 
-def _says_a_language(line: str) -> bool:
-    """A line of the person's own that is a sentence or a request, not a name or a reply of a word."""
-    tokens = [t.strip(",;:.!?()\"'\u201c\u201d") for t in line.split()]
-    tokens = [t for t in tokens if t]
-    words = [t.lower().split("'")[0] for t in tokens if _WORD.fullmatch(t)]
-    if "english" in words:
-        return True
-    if len(tokens) < 2:
-        return False
-    asked = [t.lower() for t in tokens]
-    while asked and asked[0] in _BEFORE_A_REQUEST:
-        asked = asked[1:]
-    if len(asked) > 1 and asked[0] in _REQUEST:  # a verb and what it is asked of
-        return True
-    if any(word in _SENTENCE for word in words):
-        return True
-    # by its length: a run of plain words, or a question of three
-    return len(words) >= (3 if line.rstrip().endswith("?") else 4) and "," not in line
+class Undecided(str):
+    """The answer's language is left to the model: the conversation has Korean and the current message has none outside
+    quotes and code. The value is the person's last Korean message, for what needs a language with no answer to go by."""
 
 
-def _pasted(line: str) -> bool:
-    # a question is the person's own
-    return not line.rstrip().endswith("?") and bool(_PASTED.search(line))
-
-
-def only_names(text: str) -> bool:
-    """Whether a message says no language: names, numbers, code, pasted output or a reply of a word or two."""
-    if not (text or "").strip():
-        return False
-    rest = _CODE_SPAN.sub(" ", text)
-    if any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in rest):
-        return False
-    return not any(_says_a_language(line) for line in rest.splitlines() if not _pasted(line))
+def _own(text: str) -> str:
+    return _QUOTED.sub(" ", _CODE_SPAN.sub(" ", text or ""))
 
 
 def spoken(message: str, earlier: Sequence[str]) -> str:
-    """The message whose language the answer is in: this one, or the person's last one that says a language when this
-    one says none (only_names)."""
-    if detect_response_language(message) == "Korean":
-        # an English sentence that quotes Korean or comes with a pasted line that has some is answered in English
-        own = "\n".join(line for line in _QUOTED.sub(" ", _CODE_SPAN.sub(" ", message)).splitlines() if not _pasted(line)).strip()
-        english = own and detect_response_language(own) == "English" and not only_names(own)
-        return own if english else message
-    if not only_names(message):
+    """The message whose language the answer is in, or Undecided. Code decides two cases only: Korean outside quotes and
+    code is answered in Korean, and with no Korean earlier a message without it is answered in English."""
+    own = _own(message)
+    if detect_response_language(own) == "Korean":
         return message
-    return next((said for said in reversed(earlier) if said and not only_names(said)), message)
+    korean = next((said for said in reversed(earlier) if detect_response_language(_own(said)) == "Korean"), None)
+    if korean is not None:
+        return Undecided(korean)
+    return own if own.strip() else message  # Korean that is only quoted does not name the language
+
+
+def for_lines(said: str, answer: str) -> str:
+    """What a line of the server's under `answer` takes its language from: the answer's own words where the model chose."""
+    own = _own(answer)
+    if isinstance(said, Undecided) and own.strip() and detect_response_language(own) == "English":
+        return ""
+    return said
 
 
 # part of the line after the history, in every turn of AI Chat
@@ -118,13 +82,21 @@ EARLIER_TURNS_RULE = (
 def build_language_directive(user_message: str) -> str:
     """LLM 의 system message 마지막에 주입할 언어 강제 directive."""
     lang = detect_response_language(user_message)
-    return (
-        f"LANGUAGE OVERRIDE (highest priority): The user's current message is in {lang}. "
-        f"You MUST write your entire response in {lang}, regardless of the language used "
-        f"in earlier turns or the rest of this system prompt. Keep command names, code, "
-        f"and Kubernetes resource identifiers verbatim."
-        + (f"\n{NAME_RULE}" if NAME_RULE else "")
-    )
+    if isinstance(user_message, Undecided):
+        said = (
+            "LANGUAGE OVERRIDE (highest priority): The user has been writing in Korean and the current message has no Korean "
+            "of the user's own. If it holds an English sentence or request the user wrote, write your entire response in "
+            "English. If it holds only names, numbers, logs, errors, YAML, command output or a reply of a word or two, write "
+            "your entire response in the language of the user's earlier messages (Korean, unless the user has since asked for "
+            "or changed to another). "
+        )
+    else:
+        said = (
+            f"LANGUAGE OVERRIDE (highest priority): The user's current message is in {lang}. "
+            f"You MUST write your entire response in {lang}, regardless of the language used "
+            f"in earlier turns or the rest of this system prompt. "
+        )
+    return said + "Keep command names, code, and Kubernetes resource identifiers verbatim." + (f"\n{NAME_RULE}" if NAME_RULE else "")
 
 
 def ui_language_directive(lang: str) -> str:

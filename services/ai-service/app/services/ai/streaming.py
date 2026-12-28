@@ -2066,12 +2066,13 @@ async def _session_chat_turn(
         cut = ended if not explained and chat_steps.cut_note(spoken, ended) else None
         in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
         last_text = str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content
-        note = chat_steps.cut_note(spoken, cut) if cut else ""
+        said = language.for_lines(spoken, last_text)  # the server's lines are in the answer's language
+        note = chat_steps.cut_note(said, cut) if cut else ""
         # a turn that had a read tool and called none: said under its answer, after the line about a cut if there is one.
         # The floating chat (system_prompt_override) answers from what its screen sends.
         if not explained and system_prompt_override is None and not tool_calls_log \
                 and any(not is_write_tool(t["function"]["name"]) for t in tools or []):
-            note = "\n\n".join(filter(None, (note, chat_steps.unread_note(spoken))))
+            note = "\n\n".join(filter(None, (note, chat_steps.unread_note(said))))
         if note:
             line = _under(last_text, note)
             yield f"data: {json.dumps({'content': line}, ensure_ascii=False)}\n\n"
