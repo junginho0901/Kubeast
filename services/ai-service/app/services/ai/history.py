@@ -24,6 +24,7 @@ from app.config import settings
 from app.services import redact
 from app.services.ai import history_notes, openai_compatible
 from app.services.ai import usage as usage_acct
+from app.services.ai.screen_assist_scope import sub_closed
 from app.services.prompt_fence import inside_arrows
 
 log = logging.getLogger(__name__)
@@ -175,8 +176,8 @@ def to_plain(text: str) -> str:
     """Prose only: fenced blocks (commands, raw tool output) become a marker, HTML tags and bold markers go.
     Assistant answers are <details> sections around such output; their titles and conclusions stay."""
     text = _without_blocks(text or "")
-    text = _BLOCK_TAG_RE.sub("\n", text)
-    text = _INLINE_TAG_RE.sub("", text)
+    text = sub_closed(_BLOCK_TAG_RE, "\n", text, ">")
+    text = sub_closed(_INLINE_TAG_RE, "", text, ">")
     text = text.replace("**", "").replace("`", "")
     text = re.sub(r"(?<![ \t])[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)

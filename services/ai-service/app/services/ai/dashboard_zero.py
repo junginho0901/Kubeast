@@ -19,8 +19,8 @@ _SINGLE = re.compile("'")
 _MARK = re.compile('[{}"`]')
 _TO_QUOTE = re.compile(r'(?:[^"\\]|\\[^"\n])*')
 _LEVEL_NAME = re.compile(r"(?:^|[._])(?:level|severity|lvl|loglevel)(?:[._](?:name|text))?$", re.I)
-# a name that is no filter's: it has no group; a NOT at its end may still be the next filter's
-_OTHER_NAME = r'|[A-Za-z_][\w.\-]*(?=\bNOT\s)|[A-Za-z_][\w.\-]*'
+# a name that is no filter's: it has no group; a NOT or a - at its end may still be the next filter's
+_OTHER_NAME = r'|[A-Za-z_][\w.\-]*(?=\bNOT\s|-")|[A-Za-z_][\w.\-]*'
 _MATCHER = re.compile(
     r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?P<op>:=|:~|=~|!~|!=|=|:)\s*'
     r'(?P<value>' + _STRING + r'|in\([^)]*\)|[A-Za-z_][\w\-]*)' + _OTHER_NAME)
@@ -87,15 +87,23 @@ def _unselected(expr: str) -> str:
     return replaced(expr, _selectors(expr), " ")
 
 
+def _filters_left(expr: str) -> str:
+    """The query without what names no line. Past the last "]" a "[" opens no range, and ends a stage's arguments as ")" does."""
+    cut = expr.rfind("]") + 1
+    return _NO_FILTER.sub(" ", expr[:cut] + expr[cut:].replace("[", ")"))
+
+
 def _level_filters(expr: str) -> List[Tuple[str, str, List[str], bool]]:
     """(name, op, values, inside a stream selector) of each filter of expr that keeps lines of some level."""
     strings, selectors = _strings(expr), _selectors(expr)
     out = []
-    for m in _MATCHER.finditer(expr):
+    # an "in(" past the last ")" has no list: "in" is a value like another
+    cut = expr.rfind(")") + 1
+    for m in _MATCHER.finditer(expr[:cut] + expr[cut:].replace("(", ",")):
         start = m.start("name")
         if m.group("neg") or m.group("op") in (None, "!=", "!~") or inside(start, strings):
             continue
-        name, value = _unquoted(m.group("name")), m.group("value")
+        name, value = _unquoted(expr[slice(*m.span("name"))]), expr[slice(*m.span("value"))]
         if not _LEVEL_NAME.search(name):
             continue
         values = [_unquoted(v.strip()) for v in value[3:-1].split(",") if v.strip()] if value.startswith("in(") else [_unquoted(value)]
@@ -136,9 +144,9 @@ def _narrows(expr: str, store: str) -> bool:
     no value is a read that does not work (or a name that is wrong), no true zero."""
     if store == "victorialogs":
         head, _, pipes = _unselected(expr).partition("|")
-        head = _NO_FILTER.sub(" ", head).replace("*", " ").strip()
+        head = _filters_left(head).replace("*", " ").strip()
         return bool(head) or bool(re.search(r"(?:^|\|)\s*(?:filter|where)\b|[<>]", pipes))
-    rest = _NO_FILTER.sub(" ", _unselected(_emptied(_unselected(expr))))
+    rest = _filters_left(_unselected(_emptied(_unselected(expr))))
     return bool(_COMPARED.search(rest))
 
 

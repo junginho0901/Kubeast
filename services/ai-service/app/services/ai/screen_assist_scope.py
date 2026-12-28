@@ -79,6 +79,12 @@ def replaced(expr: str, spans: List[Tuple[int, int]], by: Optional[str] = None) 
     return "".join([*out, expr[at:]])
 
 
+def sub_closed(pattern: re.Pattern, by: str, text: str, end: str) -> str:
+    """pattern.sub(by, text) for a pattern whose every match ends with the character `end`: there is none past the last."""
+    cut = text.rfind(end) + 1
+    return pattern.sub(by, text[:cut]) + text[cut:]
+
+
 # what no namespace name holds: a variable or a template ($x, [[x]], {{.x}}, <x>), a wildcard, a call, a LogsQL negation
 _NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!/]")
 # a regular expression that only lists plain names
