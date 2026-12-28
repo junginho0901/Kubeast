@@ -194,8 +194,9 @@ const readScreen = (page: Page): Promise<Shown> =>
     for (const g of root.querySelectorAll('[data-testid^="facets-"]')) {
       const id = g.getAttribute('data-testid')!.slice('facets-'.length)
       chips[id] = Object.fromEntries([...g.querySelectorAll('button')].map((b) => {
-        const spans = [...b.querySelectorAll('span')]
-        return [(spans[1]?.textContent ?? '').trim(), (spans[2]?.textContent ?? '').trim()]
+        const count = b.querySelector('.chip-count')
+        const value = b.querySelector('.chip-label > span:not(.chip-count)')
+        return [(value?.textContent ?? '').trim(), (count?.textContent ?? '').trim()]
       }))
     }
     return { rows, chips, total: (root.querySelector('[data-testid="list-pager"]')?.textContent ?? '').trim() }

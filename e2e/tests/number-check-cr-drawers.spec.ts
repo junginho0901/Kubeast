@@ -176,7 +176,7 @@ const conditionsSection = (conds: Obj[]) => (conds.length ? section({ tables: [c
 // newest first, as kubectl's printEvent dates them
 const eventsSection = (events: Obj[]) => (events.length
   ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.slice(0, 50).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }] })
-  : section({ rest: NONE }))
+  : section({ notes: [NONE] }))
 // a map in the order the server writes it (Go: by key)
 const byKey = (m: Record<string, unknown> = {}) => Object.keys(m).sort().map((k) => [k, m[k]] as const)
 const tags = (m?: Record<string, string>) => byKey(m).map(([k, v]) => `${k}: ${v}`)
@@ -191,7 +191,7 @@ function folded(label: string, data: object): string {
   const json = JSON.stringify(data, null, 2)
   const lines = json.split('\n')
   const preview = lines.length > 3 ? `${lines.slice(0, 3).join('\n')}\n  ...` : json
-  return [label, `(${Object.keys(data).length} keys)`, '▶', 'expand', preview.replace(/\s+/g, ' ').trim()].join(' ')
+  return [label, `(${Object.keys(data).length} keys)`, 'expand', preview.replace(/\s+/g, ' ').trim()].join(' ')
 }
 function shown(v: unknown, depth = 0): string {
   if (v === null || v === undefined) return '-'
