@@ -11,7 +11,7 @@
 #     항상 끼므로 ASCII 비율 비교는 무의미.
 
 import re
-from typing import Sequence
+from typing import Optional, Sequence
 
 
 def detect_response_language(text: str) -> str:
@@ -34,7 +34,7 @@ def detect_response_language(text: str) -> str:
 
 _CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
 # words the person quotes are not the ones they speak in
-_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|‘[^’\n]*’|「[^」\n]*」|(?<![\w])'[^'\n]*'(?![A-Za-z])")
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^“”\n]*”|‘[^‘’\n]*’|「[^「」\n]*」|(?<![\w])'[^'\n]*'(?![A-Za-z])")
 
 
 class Undecided(str):
@@ -46,12 +46,30 @@ def _own(text: str) -> str:
     return _QUOTED.sub(" ", _CODE_SPAN.sub(" ", text or ""))
 
 
+# a row of a table, an item of a list (numbered too) or a quoted line: what was read, not the words that answer
+_LISTED = ("|", ">", "- ", "* ", "+ ")
+_NUMBERED = re.compile(r"\d{1,3}[.)] ")
+
+
+def _hangul_share(answer: str) -> Optional[float]:
+    """The share of Hangul among the letters of an answer's sentences: what is outside code, quotes, tables, lists and
+    quoted lines. None when no sentence with a letter is left."""
+    text = answer or ""
+    if text.count("```") % 2:  # an answer that was cut may leave its block open
+        text += "\n```"
+    lines = (line.lstrip() for line in _own(text).splitlines())
+    said = "".join(line for line in lines if not (line.startswith(_LISTED) or _NUMBERED.match(line)))
+    hangul, latin = sum("가" <= ch <= "힣" for ch in said), sum(ch.isascii() and ch.isalpha() for ch in said)
+    return hangul / (hangul + latin) if hangul + latin else None
+
+
 def answer_language(answer: str) -> str:
-    """The language an answer is written in, by the share of Hangul in its own words, "" when it has none: an English answer
-    may show a Korean log line, and a Korean one is full of English names."""
-    own = _own(answer)
-    hangul, latin = sum("가" <= ch <= "힣" for ch in own), sum(ch.isascii() and ch.isalpha() for ch in own)
-    return "" if not hangul + latin else "Korean" if hangul >= 0.2 * (hangul + latin) else "English"
+    """The language an answer is written in where it is plain: "English" with next to no Hangul in its sentences, "Korean"
+    with a fifth or more, "" between the two or with no sentence."""
+    share = _hangul_share(answer)
+    if share is None or 0.05 <= share < 0.2:
+        return ""
+    return "English" if share < 0.05 else "Korean"
 
 
 UNDECIDED_LINE = (
@@ -76,8 +94,10 @@ def spoken(message: str, earlier: Sequence[str], answered: str = "") -> str:
 
 
 def for_lines(said: str, answer: str) -> str:
-    """What a line of the server's under `answer` takes its language from: the answer's own words where the model chose."""
-    return "" if isinstance(said, Undecided) and answer_language(answer) == "English" else said
+    """What a line of the server's under `answer` takes its language from: the answer's sentences where the model chose.
+    A line needs one of the two, so below a fifth of Hangul is English here."""
+    share = _hangul_share(answer)
+    return "" if isinstance(said, Undecided) and share is not None and share < 0.2 else said
 
 
 # part of the line after the history, in every turn of AI Chat

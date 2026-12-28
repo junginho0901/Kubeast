@@ -1,9 +1,11 @@
 """Code decides the answer's language in two cases: Korean outside quotes and code is Korean, and with no Korean earlier a
 message without it is English. In a Korean conversation a message without Korean is left to the model, by one instruction."""
+import time
+
 import pytest
 
 from tests.test_chat_turn_edges import one_turn
-from app.services.ai.language import Undecided, build_language_directive, detect_response_language, for_lines, spoken
+from app.services.ai.language import Undecided, answer_language, build_language_directive, detect_response_language, for_lines, spoken
 
 EARLIER = ["depot 네임스페이스에서 죽는 파드 있어?"]
 
@@ -68,7 +70,6 @@ async def test_the_words_for_no_answer_to_a_bare_name_are_in_the_conversations_l
 # the answer before says what the conversation is in by now
 @pytest.mark.parametrize("answered", ["Two pods are restarting.",
                                       'The log says "결제 서버 연결에 실패했습니다" and "잠시 후 다시 시도해 주세요" every minute.',
-                                      "The payment call is failing: the log line reads 결제 실패, twice an hour, from the ledger pods.",
                                       "```\n결제 서버 연결에 실패했습니다\n```\nThe payment call fails."])
 @pytest.mark.parametrize("message", ["ledger-worker", "why does it restart"])
 def test_after_an_english_answer_a_message_without_korean_is_answered_in_english(answered, message):
@@ -97,3 +98,46 @@ def test_the_words_for_no_answer_are_in_both_languages_where_the_model_chose(fin
     english = no_answer("show me", "chat.maxSteps", finish, used_all=used_all)
     assert both == f"{korean}\n\n{english}"
     assert isinstance(spoken("ledger-worker", EARLIER, both), Undecided)  # it says nothing of the conversation's language
+
+
+_PODS = [f"ledger-worker-deployment-7d9f8b6c5-x{i}kzq CrashLoopBackOff" for i in range(16)]
+_LIST = "\n".join(f"- {pod}" for pod in _PODS)
+_TABLE = "\n".join(["| name | status |", "|---|---|", *(f"| {pod} |" for pod in _PODS)])
+
+
+# a Korean answer that is mostly names: what was read does not say what the answer is in
+@pytest.mark.parametrize("answered", [_LIST, _TABLE, "\n".join(f"{i}. {pod}" for i, pod in enumerate(_PODS)),
+                                      f"파드 목록입니다.\n\n{_LIST}", f"{_TABLE}\n\n위 파드가 재시작 중입니다.",
+                                      f"파드 목록입니다.\n{_LIST}\n모두 재시작 중입니다.", f"> {_PODS[0]}\n\n로그에 남은 줄입니다.",
+                                      f"파드 목록입니다.\n```\n{_TABLE}", f"```\n{_TABLE}"])
+@pytest.mark.parametrize("message", ["ledger-worker", "ok"])
+def test_after_a_korean_answer_of_lists_or_tables_the_model_chooses(answered, message):
+    assert isinstance(spoken(message, [*EARLIER, message], answered), Undecided)
+
+
+@pytest.mark.parametrize("answered", ["The payment call is failing: the log line reads 결제 실패, twice an hour, from the ledger pods.",
+                                      "파드 상태 ledger-worker CrashLoopBackOff Pending"])
+def test_an_answer_between_the_two_is_left_to_the_model(answered):
+    assert answer_language(answered) == ""
+    assert isinstance(spoken("ledger-worker", EARLIER, answered), Undecided)
+
+
+def test_an_english_answer_that_shows_a_korean_log_is_still_english():
+    for answered in ("The pod fails. The log:\n```\n결제 서버 연결 실패\n```", "Two lines were read.\n> 결제 서버 연결 실패",
+                     "Two pods are restarting:\n- 결제 서버 연결 실패"):
+        assert answer_language(answered) == "English"
+
+
+def test_a_server_line_under_a_list_is_korean_and_under_an_english_answer_english():
+    said = spoken("ledger-worker", EARLIER)
+    for answer in (_LIST, _TABLE, f"파드 목록입니다.\n{_LIST}"):
+        assert detect_response_language(for_lines(said, answer)) == "Korean"
+    assert detect_response_language(for_lines(said, f"Sixteen pods restart.\n{_LIST}")) == "English"
+
+
+@pytest.mark.parametrize("unit", ["“a", "‘a", "「a", '"a', " 'a", "`a", "```a", "|", "- "])
+def test_a_long_message_of_unclosed_marks_is_read_at_once(unit):
+    text = (unit * 64000)[:64000]
+    start = time.perf_counter()
+    spoken(text, [text], text)
+    assert time.perf_counter() - start < 1
