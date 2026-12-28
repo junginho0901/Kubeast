@@ -310,6 +310,8 @@ _JSON_PAIR_PLAIN = re.compile(r'(")([A-Za-z0-9_.\-]+)("[ \t]*:[ \t]*")((?:[^"\\\
 # The pair inside a JSON string: its quotes escaped once, the value's own escapes with two or three backslashes. A value cut
 # short ends with its line, or with the string that holds it.
 _JSON_PAIR_ESCAPED = re.compile(r'(\\")([A-Za-z0-9_.\-]+)(\\"[ \t]*:[ \t]*\\")((?:[^"\\\r\n]|\\\\\\"|\\\\\\\\|\\{1,3}[^"\\\r\n])*+)(\\{0,2}"|\\{0,3}\r?$)', re.M)
+# _JSON_PAIR_ESCAPED over lines: YAML folds a long string, and a shell script may break one.
+_JSON_PAIR_LINES = re.compile(r'(\\")([A-Za-z0-9_.\-]+)(\\"[ \t]*:[ \t]*\\")((?:[^"\\]|\\\\\\"|\\\\\\\\|\\{1,3}[^"\\])*+)(\\")')
 _ENV_VALUE = r'''(?:[^"\r\n \t]++|[ \t]++(?=[^\r\n \t]))*+'''
 _ENV_LIST_YAML = re.compile(
     r'^([ \t]*+(?:-[ \t]*+)?name:[ \t]*+"?([A-Za-z0-9_.\-]++)"?[ \t]*+\r?\n[ \t]*+value:[ \t]*+)("?)(' + _ENV_VALUE + r')("?)[ \t]*+(\r?)$',
@@ -1942,8 +1944,10 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         text = _mask_json_lists(text, stats)
         if '\\"' in text:
             text = _sub_count(_JSON_PAIR_PLAIN, text, _pair, stats, "key_name")
-            text = _sub_count(_JSON_PAIR_ESCAPED, text, _pair, stats, "key_name")
+            text = _sub_count(_JSON_PAIR_LINES, text, _pair, stats, "key_name")
         text = _sub_count(_JSON_PAIR, text, _pair, stats, "key_name")
+        if '\\"' in text:
+            text = _sub_count(_JSON_PAIR_ESCAPED, text, _pair, stats, "key_name")
         if '"name' in text:
             text = _sub_count(_ENV_VALUE_FIRST_JSON, text, _env_value_first, stats, "key_name")
             text = _sub_count(_ENV_VALUE_FIRST_ESCAPED, text, _env_value_first, stats, "key_name")
