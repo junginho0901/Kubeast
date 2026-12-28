@@ -12,18 +12,16 @@ import SnackbarProvider from './components/ui/Snackbar'
 import { PageContextProvider } from './components/PageContextProvider'
 import { usePermission } from './hooks/usePermission'
 import ScreenBoundary from './components/ScreenBoundary'
-import { quietImport } from './utils/quietImport'
 import type { ModuleContract, ModuleRedirect, ModuleRoute } from './modules/contract'
 import ModuleOn from './modules/ModuleOn'
 import { MODULES, redirectAddress } from './modules/registry'
 
 // Every page is its own chunk, fetched on first navigation: the modules' pages from their contracts (modules/registry),
 // these here. Login stays in the entry chunk because it is the first screen.
-// outside the console's frame: a file that cannot be read says so (OwnPlace), and does not reload the page over and over
-const Setup = lazy(() => quietImport(() => import('./pages/Setup')))
+const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
 // An AI agent's sign-in lands here (chart mcp.oauth.enabled); the page says "not found" while that is off.
-const OAuthConsent = lazy(() => quietImport(() => import('./pages/OAuthConsent')))
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 // A route's own check of the person (ModuleRoute.allows): anyone it refuses goes where a refused page goes.

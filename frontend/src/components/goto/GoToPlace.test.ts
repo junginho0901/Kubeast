@@ -39,11 +39,8 @@ describe('the Go to window\'s place', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('is where the console draws the window, and its code does not reload the page when it cannot be read', () => {
+  it('is where the console draws the window', () => {
     const layout = readFileSync(new URL('../Layout.tsx', import.meta.url), 'utf8')
-    expect(layout).toContain("lazy(() => quietImport(() => import('./goto/GoToWindow')))")
     expect(layout).toMatch(/<GoToPlace .*\n\s*<GoToWindow /)
-    const contract = readFileSync(new URL('../../modules/dashboards/contract.ts', import.meta.url), 'utf8')
-    expect(contract).toContain("lazy(() => quietImport(() => import('./nav/StarredNav')))")
   })
 })

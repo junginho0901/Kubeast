@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
 
-// Set up and the consent screen stand outside the console's frame: a file of theirs that cannot be read is said on the
-// page. A reload would ask for the same file again, and again.
+// Set up and the consent screen stand outside the console's frame: a file of theirs that cannot be read reloads the page
+// once, and the page that comes back says so.
 
 const seen = vi.hoisted(() => ({ at: '/setup', reload: vi.fn() }))
 // what Vite does for a file it cannot fetch: the page's preload error first, then the rejected import
@@ -37,12 +37,18 @@ afterEach(async () => {
 })
 
 describe('a screen outside the console whose file cannot be read', () => {
-  it.each(['/setup', '/oauth/consent'])('says so on %s and does not reload the page', async (at) => {
+  it.each(['/setup', '/oauth/consent'])('reloads once on %s, then says so', async (at) => {
     seen.at = at
     seen.reload.mockClear()
+    const kept = new Map<string, string>()
+    Object.assign(window, { sessionStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } })
+    // the page the reload brings asks again (a module once mocked stays read, so it is asked here)
+    const { onPreloadError } = await import('./utils/quietImport')
     m = await mount(createElement(App) as never)
     for (let i = 0; i < 5; i++) await m.settle()
-    expect(seen.reload).not.toHaveBeenCalled()
+    expect(seen.reload).toHaveBeenCalledTimes(1)
+    onPreloadError(seen.reload)
+    expect(seen.reload).toHaveBeenCalledTimes(1)
     expect(m.find('screen-boundary')).not.toBeNull()
   })
 })

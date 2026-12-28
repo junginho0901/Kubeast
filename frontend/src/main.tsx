@@ -17,7 +17,7 @@ window.addEventListener('unhandledrejection', (e) => {
 })
 
 // Route chunks are hashed; a tab opened before a deploy may reference chunks
-// that no longer exist. Reload to pick up the new index.html (not for an import its caller handles: quietImport).
+// that no longer exist. Reload once to pick up the new index.html (not for an import its caller handles: quietImport).
 window.addEventListener('vite:preloadError', () => onPreloadError())
 
 const queryClient = appQueryClient()

@@ -13,7 +13,7 @@ describe('vite:preloadError', () => {
   it('reloads the page, but not while a quiet import is pending', async () => {
     const heard = new Map<string, (e: unknown) => void>()
     const reload = vi.fn()
-    vi.stubGlobal('window', { addEventListener: (name: string, f: (e: unknown) => void) => { heard.set(name, f) }, location: { reload } })
+    vi.stubGlobal('window', { addEventListener: (name: string, f: (e: unknown) => void) => { heard.set(name, f) }, location: { reload }, sessionStorage: { getItem: () => null, setItem: () => {} } })
     vi.stubGlobal('document', { getElementById: () => null })
     await import('./main')
     const { quietImport } = await import('./utils/quietImport')

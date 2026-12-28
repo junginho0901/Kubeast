@@ -21,7 +21,11 @@ const steps = [{ id: 'fieldLookup', options: { lookupField: 'cc' } }]
 const queries = [{ refId: 'A', expr: 'x', ext: { format: 'table' } }] as never
 const drawn = (index: typeof import('./index'), readAt: number, transforms: { id: string; options: Record<string, unknown> }[] = steps) => index.transformResult(answer(readAt), transforms, 'table', queries)
 
-beforeEach(() => { vi.resetModules() })
+beforeEach(() => {
+  vi.resetModules()
+  // a tab that has not reloaded yet (utils/quietImport)
+  vi.stubGlobal('window', { sessionStorage: { getItem: () => null, setItem: () => {} } })
+})
 
 const fresh = async () => ({ index: await import('./index'), places: await import('./places'), quiet: await import('../../../utils/quietImport') })
 const settled = () => new Promise((r) => setTimeout(r, 20))
