@@ -140,6 +140,7 @@ def test_the_metrics_a_query_reads(expr, names):
     ("NOT NOT level:error", []),
     ('_time:5m-"level":error', []),
     ("x:in(a) level:in(error", [("level", ":", ["in"], False)]),
+    ('"a(.level":error', [("a(.level", ":", ["error"], False)]),
     ('x "level":in(error, "warn")', [("level", ":", ["error", "warn"], False)]),
     ('{a="\\"level=x"} | level = `error`', [("level", "=", ["error"], False)]),
 ])
@@ -168,8 +169,8 @@ def test_the_query_string_of_an_address_stays_out_of_the_log():
     assert debug_dump.logged_text("https://h/p?sig=x&k=y z https://h/q ? ://a?") == "https://h/p?… z https://h/q ? ://a?…"
 
 
-def test_a_spanset_in_parentheses_has_no_selection():
-    assert dashboard_zero.trace_selection('({ resource.a = "b" && duration > 1s })') is None
+def test_a_spanset_after_something_else_has_no_selection():
+    assert dashboard_zero.trace_selection('x { duration > 1s && resource.a = "b" }') is None
     assert dashboard_zero.trace_selection('{ resource.a = "b" && duration > 1s }') == '{ resource.a = "b" }'
 
 
