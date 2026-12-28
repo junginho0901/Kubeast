@@ -49,7 +49,7 @@ func (h *Handler) LogQLSearchAll(w http.ResponseWriter, r *http.Request) {
 }
 
 // openLogDoor is the structured search's door for the other log store reads
-// (the AI's loki_* tools): log search on for the cluster, resource.pod.read, a
+// (the AI's logs_* tools): log search on for the cluster, resource.pod.read, a
 // namespace for a namespace-scoped grant, the request read (prepare, 400),
 // get pods/log as the user and the per-user rate. Refusals past the request
 // read are audited as action ("" = a read that is not audited).

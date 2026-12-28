@@ -2311,7 +2311,7 @@ features:
     # LogQL written by hand on the screen, for anyone who may search logs:
     # the cluster and namespace matchers are added to every stream selector
     # before the query leaves, log queries only, audited as
-    # k8s.pod.logs.logql. Off unless asked. (The AI's loki_* tools do not
+    # k8s.pod.logs.logql. Off unless asked. (The AI's logs_* tools do not
     # depend on this switch.)
     logql: false
     # The AI's logs_query asks the store's index first (Loki's index stats,

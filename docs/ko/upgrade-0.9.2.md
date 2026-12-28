@@ -138,6 +138,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 
 - 기본 역할은 서버가 켜질 때 새 권한을 받습니다. 이전 권한이 있던 사용자 정의 역할은 Admin → Roles에서 새 권한을 다시 고릅니다. 이전 권한은 역할에 남지만 아무것도 주지 않습니다.
 - MCP 클라이언트와 직접 만든 rule card(`ai.ruleCards.cards`)는 새 이름을 씁니다. 이전 이름의 도구는 없습니다.
+- 지표 `kubeast_ai_tool_calls_total`의 `tool`과 감사 행 `ai.tool.call`, `ai.mcp.call`의 도구 이름은 업그레이드한 뒤부터 새 이름입니다. 전에 쓰인 행은 이전 이름을 그대로 가지므로, 도구 이름을 적은 질의나 알림이 있으면 고치십시오.
 - 저장된 대화는 전처럼 읽힙니다.
 
 ## Helm 쓰기는 감사 행 둘을 남깁니다
@@ -168,7 +169,7 @@ helm rollback kubeast <revision> -n kubeast
 
 `alerting.mode: c`를 켰으면 되돌리기 전에 [엔진 켜기 · 끄기](configuration.md#알림-모드-alertingmode)의 순서로 먼저 끕니다. 규칙을 끄고 해소 알림이 나갈 때까지 기다립니다. 엔진을 켠 채 되돌리면 울리던 알림이 알림함에 `firing`으로 남고 해소를 보낼 것이 없습니다.
 
-0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).
+0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`, 그리고 [AI 도구 이름](#ai-도구-이름)의 새 `ai.tool.` 이름 여덟 개입니다(0.9.x는 이전 이름을 씁니다). 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).
 
 업그레이드는 데이터베이스를 스키마 61에서 68로 올립니다. 마이그레이션 00062~00066과 00068은 더하기만 하고(00068은 지표 저장소의 수집 간격이며 0.9.x는 건드리지도 쓰지도 않습니다. 15초보다 뜸하게 수집하는 저장소는 업그레이드 뒤 Admin → Clusters의 **수집 간격** 칸이나 `features.prometheus.scrapeInterval`에 적으세요), 00067은 프로파일 저장소 종류로 `parca`를 허용합니다. 0.9.x는 Parca 저장소를 읽지 않습니다. Parca 저장소가 클러스터의 기본 프로파일 저장소이면, 0.9.x에서 다른 저장소를 지정하지 않은 읽기는 프로파일이 설정되지 않았다고 답합니다.
 
