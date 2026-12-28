@@ -22,7 +22,7 @@ from app.services import switch
 
 # How an answer writes the way between two ends of a call, and what reads one back ("->" or "→", spaces around or not).
 EDGE_MARK = " -> "
-_EDGE_SPLIT = re.compile(r"\s*(?:->|→)\s*")
+_EDGE_SPLIT = re.compile(r"(?:(?<!\s)\s+)?(?:->|→)\s*")
 
 EDGE_CALLS_DESCRIPTION = (
     " Read it too when requests are slow and nothing fails, restarts or changed: edge_gaps lists the calls whose time grew against the "

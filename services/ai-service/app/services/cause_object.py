@@ -128,7 +128,7 @@ def _is_name(name: str) -> bool:
 _YAML_KIND = re.compile(r"^kind:[ \t]*([A-Za-z]+)[ \t]*$", re.M)
 _DESCRIBE_NAME = re.compile(r"^Name:[ \t]+(\S+)[ \t]*$", re.M)
 _DESCRIBE_NAMESPACE = re.compile(r"^Namespace:[ \t]+(\S+)[ \t]*$", re.M)
-_DESCRIBE_CREATED = re.compile(r"^CreationTimestamp:[ \t]+(.+?)[ \t]*$", re.M)  # "Thu, 13 Oct 2026 11:00:00 +0000"
+_DESCRIBE_CREATED = re.compile(r"^CreationTimestamp:[ \t]+([^ \t\n](?:.*[^ \t\n])?|[ \t])", re.M)  # "Thu, 13 Oct 2026 11:00:00 +0000"
 
 
 def _created(read: "_Read") -> Optional[datetime]:

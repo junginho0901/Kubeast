@@ -13,7 +13,8 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from app.services.ai import dashboard_plan as plans
 from app.services.ai.dashboard_fill import _list, _obj, _pointer
-from app.services.ai.dashboard_signals import _STRING, metric_names_of
+from app.services.ai.dashboard_signals import metric_names_of
+from app.services.ai.screen_assist_scope import replaced, strings_of
 
 # unit -> (dimension, size in the dimension's base: a ratio, seconds, bytes, bits)
 _DIMENSIONS = {
@@ -236,13 +237,13 @@ _MEASURED = re.compile(r"/|\b(?:i?rate|deriv|avg|avg_over_time|quantile|histogra
 
 
 def _counts(expr: str) -> bool:
-    bare = _STRING.sub('""', expr)
+    bare = replaced(expr, strings_of(expr), '""')
     return bool(_COUNTS.match(expr)) or bool(_STATE.search(bare) and not _MEASURED.search(bare))
 
 
 def _of_a_limit(expr: str) -> bool:
     """A division by a limit, an allocatable or a capacity."""
-    bare = _STRING.sub('""', expr)
+    bare = replaced(expr, strings_of(expr), '""')
     _left, slash, right = bare.partition("/")
     return bool(slash) and any(re.search(r"limit|allocatable|capacity", n) for n in metric_names_of(right))
 
@@ -267,7 +268,7 @@ def _ruled(t: float, unit: str, mode: str, panel: Dict[str, Any], rules: Sequenc
     for rule in rules:
         if set(metric_names_of(rule)) != measured:
             continue
-        for found in _COMPARED.findall(_STRING.sub('""', rule)):
+        for found in _COMPARED.findall(replaced(rule, strings_of(rule), '""')):
             n = float(found)
             if _same(t, n) or (unit == "percent" and _same(t, n * 100)):
                 return True

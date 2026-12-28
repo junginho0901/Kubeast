@@ -121,7 +121,7 @@ _SOURCE_FILE = re.compile(
 _IMAGE_TAIL = re.compile(r"/[a-z0-9][a-z0-9._-]*(?:/[a-z0-9._-]+)*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[0-9a-f]{64})")
 _IPV4_START = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}")
 _VERSION_BEFORE = re.compile(r"(?:version[ :=]*v?|@)$", re.IGNORECASE)
-_QUERY = re.compile(r"(://[^\s\"'?]*)\?[^\s\"']*")
+_QUERY = re.compile(r"(://[^\s\"'?]*)(\?[^\s\"']*)?")
 _LOG_CHARS = 2000
 
 
@@ -182,7 +182,7 @@ def public_error(err: Any, secrets: Iterable[Optional[str]] = ()) -> str:
 
 def logged_text(text: str) -> str:
     """Text for a log line: credentials masked, a URL's query string (tokens ride in it) cut, length capped."""
-    text, _ = redact_text(_QUERY.sub(r"\1?…", text), _ERROR_RULES)
+    text, _ = redact_text(_QUERY.sub(lambda m: m.group(1) + ("?…" if m.group(2) else ""), text), _ERROR_RULES)
     return text[:_LOG_CHARS]
 
 

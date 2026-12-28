@@ -17,8 +17,8 @@ from app.services import switch
 
 ENV = "AI_TOOL_RESULTS_COMPACT"
 
-# a link the answer carries to a console screen: [text](/path...), as console_links gives them
-_LINK = re.compile(r"\]\(/[^)\s]*\)")
+# a link the answer carries to a console screen: [text](/path...), as console_links gives them; its group is the closing ")"
+_LINK = re.compile(r"\]\(/[^)\s]*(\)?)")
 
 
 def on() -> bool:
@@ -48,4 +48,4 @@ def was_cut(sent: str) -> bool:
 
 
 def links_in(answer: str) -> int:
-    return len(_LINK.findall(answer or ""))
+    return sum(map(bool, _LINK.findall(answer or "")))
