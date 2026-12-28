@@ -26,7 +26,7 @@ var leftEmptyByTheMiddleware = map[string]string{
 // Both readers must see one token alike: a claim one of them forgets is a limit
 // the other services keep and this one drops.
 func TestAuthMiddlewareReadsATokenAsTheOtherServicesDo(t *testing.T) {
-	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestAuthMiddlewareReadsATokenAsTheOtherServicesDo(t *testing.T) {
 // A token from before the per-cluster format is refused by both, so neither
 // service treats it as a token with no permissions.
 func TestBothReadersRefuseAFlatPermissionClaim(t *testing.T) {
-	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestBothReadersRefuseAFlatPermissionClaim(t *testing.T) {
 
 func signed(t *testing.T, mgr *JWTManager, claims jwt.MapClaims) string {
 	t.Helper()
-	tok, err := mgr.sign(claims)
+	tok, err := mgr.signWith(claims, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

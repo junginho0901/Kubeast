@@ -134,10 +134,6 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 			rows: [][]any{{pending.owner, "c", 2, 30, pending.namespaces}}},
 	)...)
 	repo := repository.New(pool)
-	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := config.Config{
 		APIKeys:                config.APIKeysConfig{Enabled: true, MaxDays: 90},
 		AccessRequests:         config.AccessRequestsConfig{Enabled: true, MaxHours: 8, Roles: []string{"Write"}},
@@ -147,6 +143,10 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 	}
 	if settings != nil {
 		settings(&cfg)
+	}
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, cfg.CookieSecure)
+	if err != nil {
+		t.Fatal(err)
 	}
 	store := &recordedAudit{}
 	authHandler := handler.NewAuthHandler(repo, mgr, cfg, store)

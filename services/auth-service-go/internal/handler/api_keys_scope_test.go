@@ -111,7 +111,7 @@ func TestNarrowForAPIKey(t *testing.T) {
 // the other services do, which is where the identity on the cluster comes from.
 func keyTokenValidator(t *testing.T) (*security.JWTManager, *auth.JWTValidator) {
 	t.Helper()
-	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

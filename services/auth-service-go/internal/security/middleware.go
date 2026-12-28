@@ -220,15 +220,13 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 					return
 				}
 				tokenStr = strings.TrimSpace(parts[1])
-			} else if cookieName != "" {
-				if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
-					if auth.IsOAuthMarked(c.Value) {
-						response.Error(w, http.StatusUnauthorized, "Invalid token")
-						return
-					}
-					tokenStr = c.Value
-					fromCookie = true
+			} else {
+				cookie, err := auth.SessionCookieToken(r, cookieName)
+				if err != nil {
+					response.Error(w, http.StatusUnauthorized, "Invalid token")
+					return
 				}
+				tokenStr, fromCookie = cookie, cookie != ""
 			}
 			if tokenStr == "" {
 				response.Error(w, http.StatusUnauthorized, "Missing Authorization header")

@@ -91,6 +91,7 @@ func main() {
 		Issuer:          cfg.JWTIssuer,
 		Audience:        cfg.JWTAudience,
 		TokenVersionURL: cfg.AuthTokenVersionURL,
+		CookieName:      cfg.AuthCookieName,
 	})
 	// The writes' audit rows: the same table and fail-closed rule as the other services.
 	pgAudit := audit.NewPostgresStore(pool, audit.ServiceDashboards)

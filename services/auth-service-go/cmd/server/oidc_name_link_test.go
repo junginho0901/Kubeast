@@ -47,6 +47,12 @@ func storedLinkAccountHolding(passwordHash, email, source, roleName string) pgRu
 
 func startLinkProvider(t *testing.T, settings func(*config.OIDCConfig), rules ...pgRule) *linkProvider {
 	t.Helper()
+	return startLinkProviderWith(t, settings, config.Config{}, rules...)
+}
+
+// startLinkProviderWith is startLinkProvider with the handler made from cfg.
+func startLinkProviderWith(t *testing.T, settings func(*config.OIDCConfig), cfg config.Config, rules ...pgRule) *linkProvider {
+	t.Helper()
 	db, pool := startFakePG(t, append(rules,
 		sessionState(0),
 		pgRule{match: "SELECT token_version FROM auth_users", oids: []uint32{integerOID}, rows: [][]any{{0}}},
@@ -54,7 +60,7 @@ func startLinkProvider(t *testing.T, settings func(*config.OIDCConfig), rules ..
 			oids: []uint32{integerOID, textOID, textOID, booleanOID, stampOID, stampOID},
 			rows: [][]any{{roleMember, "Member", "", "t", pgNow(), pgNow()}}},
 	)...)
-	p := startLinkProviderOn(t, pool, settings, config.Config{})
+	p := startLinkProviderOn(t, pool, settings, cfg)
 	p.db = db
 	return p
 }
@@ -92,10 +98,10 @@ func startLinkProviderOn(t *testing.T, pool *pgxpool.Pool, settings func(*config
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
 	var err error
-	if p.keys, err = security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5); err != nil {
+	if p.keys, err = security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.mgr, err = security.NewJWTManager(t.TempDir(), "iss", "aud", 5); err != nil {
+	if p.mgr, err = security.NewJWTManager(t.TempDir(), "iss", "aud", 5, cfg.CookieSecure); err != nil {
 		t.Fatal(err)
 	}
 	oidc := config.OIDCConfig{

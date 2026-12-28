@@ -287,7 +287,7 @@ func startOIDCProvider(t *testing.T) *oidcProvider {
 	})
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
-	keys, err := security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5)
+	keys, err := security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

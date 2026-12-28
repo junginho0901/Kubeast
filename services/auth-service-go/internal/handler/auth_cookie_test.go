@@ -3,7 +3,9 @@ package handler
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
@@ -29,7 +31,11 @@ func TestSetAuthCookie_SecureFromConfig(t *testing.T) {
 			req.Header.Set("X-Forwarded-Proto", tc.proto)
 			h.setAuthCookie(rr, req, "tok")
 			cookies := rr.Result().Cookies()
-			if len(cookies) != 1 || cookies[0].Name != "kubeast.token" {
+			want := "kubeast.token"
+			if tc.secure {
+				want = "__Host-kubeast.token"
+			}
+			if len(cookies) != 1 || cookies[0].Name != want {
 				t.Fatalf("cookies = %v", cookies)
 			}
 			if cookies[0].Secure != tc.secure {
@@ -45,7 +51,7 @@ func TestSetAuthCookie_SecureFromConfig(t *testing.T) {
 // The OIDC callback's clear of the state cookie follows the same configuration
 // as the cookie it clears (OIDCLogin sets it with Secure: CookieSecure).
 func TestOIDCCallbackStateCookieClear_SecureFromConfig(t *testing.T) {
-	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +59,15 @@ func TestOIDCCallbackStateCookieClear_SecureFromConfig(t *testing.T) {
 		h := &AuthHandler{jwtMgr: mgr, auditStore: &memAuditStore{}, cfg: config.Config{CookieSecure: secure, OIDC: config.OIDCConfig{Enabled: true}}}
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/oidc/callback?state=s1&code=c1", nil)
-		req.AddCookie(&http.Cookie{Name: oidcStateCookie, Value: "not-a-signed-state"})
+		name, path := "kubeast.oidc", "/api/v1/auth/oidc"
+		if secure {
+			name, path = "__Host-kubeast.oidc", "/"
+		}
+		req.AddCookie(&http.Cookie{Name: name, Value: "not-a-signed-state"})
 		h.OIDCCallback(rr, req)
 		var cleared *http.Cookie
 		for _, c := range rr.Result().Cookies() {
-			if c.Name == oidcStateCookie {
+			if c.Name == name {
 				cleared = c
 			}
 		}
@@ -67,8 +77,44 @@ func TestOIDCCallbackStateCookieClear_SecureFromConfig(t *testing.T) {
 		if cleared.Secure != secure {
 			t.Fatalf("Secure = %v, want %v", cleared.Secure, secure)
 		}
-		if !cleared.HttpOnly || cleared.SameSite != http.SameSiteLaxMode || cleared.Path != "/api/v1/auth/oidc" {
+		if !cleared.HttpOnly || cleared.SameSite != http.SameSiteLaxMode || cleared.Path != path {
 			t.Fatalf("HttpOnly/SameSite/Path unchanged: %+v", cleared)
+		}
+	}
+}
+
+// A __Host- state cookie is the only one a Secure install's callback takes: another host of the site can plant the plain
+// name with its own signed state, to sign the person in to its account.
+func TestOIDCCallbackRefusesAStateCookieUnderThePlainName(t *testing.T) {
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie, err := signState(mgr.SharedSecret(), oidcState{State: "s1", Nonce: "n", Verifier: "v", Exp: time.Now().Add(time.Minute).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		secure bool
+		name   string
+		taken  bool
+	}{
+		{true, "kubeast.oidc", false},
+		{true, "__Host-kubeast.oidc", true},
+		{false, "kubeast.oidc", true},
+	} {
+		h := &AuthHandler{jwtMgr: mgr, auditStore: &memAuditStore{}, cfg: config.Config{CookieSecure: c.secure, OIDC: config.OIDCConfig{Enabled: true}}}
+		rr := httptest.NewRecorder()
+		// error=denied: a callback that takes the state answers the provider's refusal before it reaches the provider
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/oidc/callback?state=s1&error=denied", nil)
+		req.AddCookie(&http.Cookie{Name: c.name, Value: cookie})
+		h.OIDCCallback(rr, req)
+		want := "oidc_state"
+		if c.taken {
+			want = "oidc_denied"
+		}
+		if got := rr.Header().Get("Location"); !strings.Contains(got, want) {
+			t.Errorf("secure=%v, cookie %s: went to %q, want %s", c.secure, c.name, got, want)
 		}
 	}
 }

@@ -13,7 +13,16 @@ Kubeast는 비밀번호 로그인에 두 번째 요소(일회용 코드, 패스�
 세션 토큰은 `HttpOnly` 쿠키로만 주고받습니다.
 스크립트와 CI에서는 아래의 API 키를 사용하세요.
 비밀번호로 로그인하는 스크립트라면 로그인 응답의 `Set-Cookie` 헤더에서 토큰을 읽어도 됩니다.
-기본 쿠키 이름은 `kubeast.token`입니다. auth-service에 `AUTH_COOKIE_NAME`을 설정했다면 지정한 이름을 사용합니다.
+`auth.cookieSecure: true`(기본값)이면 쿠키 이름은 `__Host-kubeast.token`이고, `false`이면 `kubeast.token`입니다.
+
+### 세션 쿠키 이름
+
+브라우저는 `__Host-` 쿠키를 Secure이고 `Path=/`이며 `Domain`이 없을 때만 저장합니다. 그래서 같은 사이트의 다른 호스트 페이지가 이 쿠키를 만들거나 덮어쓸 수 없습니다. SSO 상태 쿠키에도 같은 앞말이 붙습니다(`__Host-kubeast.oidc`).
+
+- 업그레이드 전에 로그인한 브라우저를 위해 `kubeast.token`도 읽지만, 업그레이드 전에 발급한 토큰만 받습니다. 그 뒤에 발급한 토큰은 이 이름으로 오면 거절합니다.
+- API 키로 바꾼 토큰, 알림 조사관의 토큰, MCP OAuth 토큰은 `Authorization` 헤더로만 받고 쿠키로는 받지 않습니다.
+- `auth.cookieSecure: false`(plain http)이면 앞말이 없고, 같은 사이트의 다른 호스트가 쿠키를 심는 것을 막지 못합니다.
+- compose나 직접 만든 배포에서는 `AUTH_COOKIE_NAME`으로 이름을 바꿉니다. 쿠키를 읽는 auth, k8s, session, dashboards, ai 다섯 서비스에 같은 값을 넣으세요. `__Host-`나 `__Secure-`로 시작하는 이름은 Secure 쿠키에서만 되고, 아니면 auth-service가 시작하지 않습니다. `__Secure-`는 다른 호스트가 쿠키를 심는 것을 막지 못합니다. Helm 차트에는 이 이름을 바꾸는 값이 없습니다.
 
 ## API 키 (자동화)
 

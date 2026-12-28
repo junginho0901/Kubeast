@@ -118,7 +118,7 @@ func main() {
 	var jwtMgr *security.JWTManager
 	if !cfg.MigrateOnly {
 		var err error
-		if jwtMgr, err = security.NewJWTManager(cfg.KeyDir, cfg.JWTIssuer, cfg.JWTAudience, cfg.JWTExpiresMinutes); err != nil {
+		if jwtMgr, err = security.NewJWTManager(cfg.KeyDir, cfg.JWTIssuer, cfg.JWTAudience, cfg.JWTExpiresMinutes, cfg.CookieSecure); err != nil {
 			slog.Error("failed to initialize JWT manager", "error", err)
 			os.Exit(1)
 		}

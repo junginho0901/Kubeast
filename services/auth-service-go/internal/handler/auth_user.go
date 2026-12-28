@@ -243,7 +243,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, "Failed to create token")
 		return
 	}
-	h.setAuthCookie(w, r, token)
+	h.signInCookie(w, token)
 
 	// successful login — actor + target 둘 다 같은 user (본인 로그인).
 	h.writeAuditLog(r, "user.login.success", &user.ID, &user.Email, &user.ID, &user.Email, nil, nil)
@@ -252,37 +252,29 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, model.LoginResponse{User: user.ToResponseWithPermissions(permissions)})
 }
 
-// setAuthCookie stores the token in the HttpOnly session cookie (what browser
-// WebSocket upgrades authenticate with).
+// setAuthCookie stores a sign-in's token re-issued (a refresh, a password change) in the session cookie, which browser
+// WebSocket upgrades authenticate with too. A cookie under the plain name stays beside the first __Host- one, so a pod
+// of the release before, still serving during an upgrade, goes on taking it; it is removed once the request shows the
+// browser holds both.
 func (h *AuthHandler) setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
-	// Secure comes from configuration, not from X-Forwarded-Proto: a proxy in
-	// between rewrites that header, and the deployment knows whether it is
-	// reached over TLS.
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cfg.AuthCookieName,
-		Value:    token,
-		Path:     "/",
-		MaxAge:   h.cfg.JWTExpiresMinutes * 60,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		// Strict: the cookie never rides a cross-site request. Deep links still
-		// work — the first request only fetches the SPA's static HTML.
-		SameSite: http.SameSiteStrictMode,
-	})
+	// Secure, and with it the __Host- name, comes from configuration, not from X-Forwarded-Proto: a proxy in between
+	// rewrites that header, and the deployment knows whether it is reached over TLS.
+	auth.SetSessionCookie(w, h.cfg.AuthCookieName, token, h.cfg.JWTExpiresMinutes*60, h.cfg.CookieSecure)
+	if auth.HasBothSessionCookies(r, h.cfg.AuthCookieName) {
+		auth.ClearPlainSessionCookie(w, h.cfg.AuthCookieName, h.cfg.CookieSecure)
+	}
 }
 
-// clearAuthCookie removes the session cookie (same attributes as setAuthCookie
-// so the browser matches it).
+// signInCookie stores a new sign-in's token and removes the cookie under the plain name, so that an earlier person's
+// cookie there is not used by a pod of the release before.
+func (h *AuthHandler) signInCookie(w http.ResponseWriter, token string) {
+	auth.SetSessionCookie(w, h.cfg.AuthCookieName, token, h.cfg.JWTExpiresMinutes*60, h.cfg.CookieSecure)
+	auth.ClearPlainSessionCookie(w, h.cfg.AuthCookieName, h.cfg.CookieSecure)
+}
+
+// clearAuthCookie removes the session cookie under both of its names.
 func (h *AuthHandler) clearAuthCookie(w http.ResponseWriter, _ *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cfg.AuthCookieName,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		SameSite: http.SameSiteStrictMode,
-	})
+	auth.ClearSessionCookie(w, h.cfg.AuthCookieName, h.cfg.CookieSecure)
 }
 
 // Refresh handles POST /auth/refresh: re-issues a token for the caller from
@@ -382,16 +374,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Same attributes as setAuthCookie so the browser matches the cookie it holds.
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cfg.AuthCookieName,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		SameSite: http.SameSiteStrictMode,
-	})
+	h.clearAuthCookie(w, r)
 	response.JSON(w, http.StatusOK, map[string]bool{"success": true})
 }
 
@@ -422,8 +405,8 @@ func (h *AuthHandler) endSignIn(r *http.Request, userID, email string, signIn in
 // sessionToken returns the raw session token from the cookie or the
 // Authorization header ("" when neither is present).
 func (h *AuthHandler) sessionToken(r *http.Request) string {
-	if c, err := r.Cookie(h.cfg.AuthCookieName); err == nil && c.Value != "" && !auth.IsOAuthMarked(c.Value) {
-		return c.Value
+	if token, err := auth.SessionCookieToken(r, h.cfg.AuthCookieName); err == nil && token != "" {
+		return token
 	}
 	if hdr := r.Header.Get("Authorization"); strings.HasPrefix(hdr, "Bearer ") {
 		return strings.TrimPrefix(hdr, "Bearer ")

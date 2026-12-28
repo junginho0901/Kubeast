@@ -248,7 +248,7 @@ func TestMiddleware_CookieAuthNeedsCSRFHeaderForWrites(t *testing.T) {
 	v := newValidator(s)
 	tok := sign(t, s.key, "kid-a")
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mw := v.MiddlewareWithCookie("kubeast.token", ok)
+	mw := v.Middleware(ok)
 
 	do := func(method string, cookie, bearer, xrw bool) int {
 		req := httptest.NewRequest(method, "/api/v1/namespaces", nil)

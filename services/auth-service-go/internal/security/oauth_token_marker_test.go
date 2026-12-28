@@ -11,7 +11,7 @@ import (
 // The gateway sends a token made for an OAuth grant to the MCP address only, and tells it by the first characters of
 // the token: those must be what an OAuth token starts with and no other kind does, and the token must still validate.
 func TestAnOAuthTokenStartsWithTheCharactersTheGatewayMatches(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestAnOAuthTokenStartsWithTheCharactersTheGatewayMatches(t *testing.T) {
 	keyTok, _ := m.CreateAPIKeyToken("u1", "u1@example.com", "Member", perms, roles, nil, 0, "key-1")
 	sessionTok, _ := m.CreateToken("u1", "u1@example.com", "Member", perms, roles, nil, 0)
 	for name, tok := range map[string]string{"an API key token": keyTok, "a session token": sessionTok} {
-		if strings.HasPrefix(tok, OAuthTokenGatewayPrefix) || strings.Contains(tok[:60], "eyJLdWJlYXN0") {
+		if strings.Contains(tok, OAuthTokenGatewayPrefix) {
 			t.Errorf("%s must not carry the OAuth mark", name)
 		}
 	}

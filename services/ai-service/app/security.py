@@ -1,3 +1,4 @@
+import base64
 import hmac
 import json
 import logging
@@ -423,7 +424,11 @@ def decode_access_token(token: str) -> TokenPayload:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
-AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME", "kubeast.token")
+AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME") or "kubeast.token"
+HOST_COOKIE_PREFIX = "__Host-"
+SECURE_COOKIE_PREFIX = "__Secure-"
+# The JWT header field that says where a token may travel, and its values (services/pkg/auth session_cookie.go).
+TOKEN_USE_HEADER = "Kubeast-Token-Use"
 CSRF_HEADER = "x-requested-with"
 CSRF_HEADER_VALUE = "XMLHttpRequest"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -452,6 +457,59 @@ def marked_token_hop_allowed(request: Request) -> bool:
     return bool(want) and bool(got) and hmac.compare_digest(got.encode(), want.encode())
 
 
+def _cookie_values(request: Request, name: str) -> list:
+    """The values of every cookie called exactly name, in order, over all Cookie headers, split as the Go services split
+    them (net/http). request.cookies is not used: it trims any whitespace character off a name and keeps the last of a
+    repeated one."""
+    values = []
+    for header in request.headers.getlist("cookie"):
+        for part in header.split(";"):
+            key, _, value = part.strip(" \t\r\n").partition("=")
+            if key.strip(" \t\r\n") != name:
+                continue
+            if len(value) > 1 and value[0] == value[-1] == '"':
+                value = value[1:-1]
+            if all(" " <= c < "\x7f" and c not in '";\\' for c in value):
+                values.append(value)
+    return values
+
+
+def _token_use(token: str) -> str:
+    """TOKEN_USE_HEADER of a token's header, unverified; "" when there is none or the header cannot be read."""
+    segment = token.partition(".")[0]
+    try:
+        header = json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
+        return str(header.get(TOKEN_USE_HEADER, ""))
+    except (ValueError, AttributeError):
+        return ""
+
+
+def session_cookie_token(request: Request) -> str:
+    """The token of the request's session cookie, "" when it carries none; 401 for one that must not sign it in. The
+    rules are SessionCookieToken's in services/pkg/auth: a __Host- cookie alone when one came, else the first of the plain
+    name; two __Host- cookies, a token for the Authorization header only, and a Secure-cookie install's token under the
+    plain name are refused."""
+    refused = HTTPException(status_code=401, detail="Invalid token")
+    current, plain = AUTH_COOKIE_NAME, ""
+    if not current.startswith((HOST_COOKIE_PREFIX, SECURE_COOKIE_PREFIX)):
+        current, plain = HOST_COOKIE_PREFIX + AUTH_COOKIE_NAME, AUTH_COOKIE_NAME
+    values = _cookie_values(request, current)
+    if len(values) > 1 and current.startswith(HOST_COOKIE_PREFIX):
+        raise refused
+    under_plain = False
+    if not values and plain:
+        values, under_plain = _cookie_values(request, plain), True
+    token = values[0] if values else ""
+    if not token:
+        return ""
+    if " " in token or is_oauth_marked(token):
+        raise refused
+    use = _token_use(token)
+    if use in ("oauth", "header-only") or (use == "host-cookie" and under_plain):
+        raise refused
+    return token
+
+
 def bearer_or_cookie(request: Request) -> str:
     """The caller's credential as a "Bearer <token>" string.
 
@@ -465,11 +523,9 @@ def bearer_or_cookie(request: Request) -> str:
         if is_oauth_marked(authorization) and not marked_token_hop_allowed(request):
             raise HTTPException(status_code=401, detail="Invalid token")
         return authorization
-    token = request.cookies.get(AUTH_COOKIE_NAME, "")
+    token = session_cookie_token(request)
     if not token:
         raise HTTPException(status_code=401, detail="Missing Authorization header")
-    if is_oauth_marked(token):
-        raise HTTPException(status_code=401, detail="Invalid token")
     if request.method.upper() not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_HEADER_VALUE:
         raise HTTPException(status_code=403, detail="Missing X-Requested-With header")
     return f"Bearer {token}"

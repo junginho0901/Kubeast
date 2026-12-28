@@ -40,6 +40,15 @@ const (
 	oidcStateTTL    = 10 * time.Minute
 )
 
+// stateCookie is the state cookie's name and path. A Secure one takes the __Host- prefix, which asks for Path=/, so
+// another host of the site cannot plant its own state and sign a person in to its account.
+func (h *AuthHandler) stateCookie() (name, path string) {
+	if h.cfg.CookieSecure {
+		return auth.HostCookiePrefix + oidcStateCookie, "/"
+	}
+	return oidcStateCookie, "/api/v1/auth/oidc"
+}
+
 // oidcClient holds the lazily discovered provider (discovery needs the
 // network, so it is not done at startup and a provider outage does not stop
 // the service).
@@ -400,10 +409,11 @@ func (h *AuthHandler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// Lax, not Strict: the callback arrives as a top-level navigation from the
 	// provider (cross-site), which Strict cookies would not accompany.
+	stateName, statePath := h.stateCookie()
 	http.SetCookie(w, &http.Cookie{
-		Name:     oidcStateCookie,
+		Name:     stateName,
 		Value:    cookie,
-		Path:     "/api/v1/auth/oidc",
+		Path:     statePath,
 		MaxAge:   int(oidcStateTTL.Seconds()),
 		HttpOnly: true,
 		Secure:   h.cfg.CookieSecure,
@@ -421,12 +431,13 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	c, err := r.Cookie(oidcStateCookie)
+	stateName, statePath := h.stateCookie()
+	c, err := r.Cookie(stateName)
 	if err != nil {
 		h.oidcFail(w, r, "oidc_state", "", errors.New("missing state cookie"))
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Value: "", Path: "/api/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: h.cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: stateName, Value: "", Path: statePath, MaxAge: -1, HttpOnly: true, Secure: h.cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
 	st, err := verifyState(h.jwtMgr.SharedSecret(), c.Value, time.Now())
 	if err != nil || q.Get("state") == "" || q.Get("state") != st.State {
 		h.oidcFail(w, r, "oidc_state", "", fmt.Errorf("state check failed: %v", err))
@@ -541,7 +552,7 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
 	}
-	h.setAuthCookie(w, r, token)
+	h.signInCookie(w, token)
 	loginAfter := map[string]any{"method": "oidc", "issuer": h.cfg.OIDC.IssuerURL}
 	if groupsLookup != "" {
 		loginAfter["groups_lookup"] = groupsLookup

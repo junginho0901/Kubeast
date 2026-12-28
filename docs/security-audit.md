@@ -6,7 +6,16 @@
 
 Password sign-in checks only the password. Kubeast doesn't offer one-time codes or passkeys as a second factor for password sign-in. If you require a second factor, use your identity provider ([OIDC](oidc.md)) and set `auth.passwordLogin` to `admin-only` or `off` ([OIDC](oidc.md#2-common-steps), step 6). The provider's policy determines which factors to check. Kubeast doesn't read `acr` or `amr` to find out which ones the provider used.
 
-Sign-in and refresh responses carry the session token only in the `HttpOnly` cookie. Neither response includes it in the body. Scripts and CI use an API key. A script that signs in with a password can instead read the token from the `Set-Cookie` header of the sign-in response. The cookie is `kubeast.token` unless the install sets `AUTH_COOKIE_NAME` on auth-service.
+Sign-in and refresh responses carry the session token only in the `HttpOnly` cookie. Neither response includes it in the body. Scripts and CI use an API key. A script that signs in with a password can instead read the token from the `Set-Cookie` header of the sign-in response. With `auth.cookieSecure: true` (the default) the cookie is `__Host-kubeast.token`; with `false` it is `kubeast.token`.
+
+### The session cookie's name
+
+A browser keeps a `__Host-` cookie only when it is Secure, has `Path=/` and no `Domain`, so a page on another host of the same site cannot set or replace it. The single sign-on state cookie takes the same prefix (`__Host-kubeast.oidc`).
+
+- The services still read `kubeast.token`, for a browser that signed in before the upgrade, but only for a token issued before the upgrade. A token issued since is refused under that name.
+- A token exchanged for an API key, the alert investigator's token and an MCP OAuth token are taken from the `Authorization` header only, never from a cookie.
+- With `auth.cookieSecure: false` (plain http) the name has no prefix, and nothing stops another host of the same site from planting a cookie.
+- In a compose or hand-made deployment, `AUTH_COOKIE_NAME` changes the name. Set the same value on all five services that read the cookie: auth, k8s, session, dashboards and ai. A name that starts with `__Host-` or `__Secure-` needs Secure cookies; auth-service does not start otherwise. `__Secure-` does not stop another host from setting the cookie. The Helm chart has no value for this name.
 
 ## API keys (automation)
 

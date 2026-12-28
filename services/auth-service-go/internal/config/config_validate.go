@@ -6,12 +6,16 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
 )
 
 // Validate rejects settings the service would otherwise mishandle silently.
 // Called once at startup; an error is fatal.
 func (c Config) Validate() error {
+	if !c.CookieSecure && auth.HasCookiePrefix(c.AuthCookieName) {
+		return fmt.Errorf("AUTH_COOKIE_NAME=%s needs COOKIE_SECURE=true: a browser drops a __Host- or __Secure- cookie that is not Secure, so nobody could sign in", c.AuthCookieName)
+	}
 	switch c.PasswordLogin {
 	case "on", "admin-only", "off":
 	default:

@@ -209,6 +209,8 @@ type JWKSConfig struct {
 	// failure without asking again (default 2s, below auth-service's Retry-After; negative asks every time), so an
 	// outage does not send every request of the user to auth-service and its database.
 	TokenVersionFailurePause time.Duration
+	// CookieName is the session cookie's name (AUTH_COOKIE_NAME); empty is DefaultSessionCookie.
+	CookieName string
 }
 
 // JWTValidator validates JWTs using JWKS public keys.
@@ -496,15 +498,10 @@ func IsOAuthMarked(token string) bool {
 }
 
 // Middleware returns an HTTP middleware that validates JWT tokens.
-// It checks the Authorization header first, then falls back to a cookie
-// (needed for browser WebSocket connections which can't set custom headers).
+// It checks the Authorization header first, then falls back to the session
+// cookie named JWKSConfig.CookieName (needed for browser WebSocket connections
+// which can't set custom headers).
 func (v *JWTValidator) Middleware(next http.Handler) http.Handler {
-	return v.MiddlewareWithCookie("kubeast.token", next)
-}
-
-// MiddlewareWithCookie returns middleware that checks Authorization header first,
-// then falls back to the named cookie for token extraction.
-func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var tokenStr string
 
@@ -521,15 +518,13 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 		//    login; also what WebSocket upgrades carry). A query-string token is
 		//    not accepted: it ends up in access logs, history and Referer.
 		fromCookie := false
-		if tokenStr == "" && cookieName != "" {
-			if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
-				if IsOAuthMarked(c.Value) {
-					response.Error(w, http.StatusUnauthorized, "Invalid token")
-					return
-				}
-				tokenStr = c.Value
-				fromCookie = true
+		if tokenStr == "" {
+			cookie, err := SessionCookieToken(r, v.cfg.CookieName)
+			if err != nil {
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
+				return
 			}
+			tokenStr, fromCookie = cookie, cookie != ""
 		}
 
 		if tokenStr == "" {

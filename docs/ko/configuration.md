@@ -28,6 +28,7 @@ auth:
   passwordMinLength: 12
   # 세션 쿠키 Secure(HTTPS에서만 전송). TLS 뒤(Ingress, Gateway API)에서는 true로 두세요.
   # localhost가 아닌 주소를 plain http로 쓸 때만 false로 바꿉니다. 이때 true로 두면 로그인 쿠키가 버려집니다.
+  # true면 로그인 쿠키 이름이 __Host-kubeast.token, false면 kubeast.token입니다(security-audit.md).
   cookieSecure: true
   # 클러스터에는 로그인한 사용자 본인(이메일)으로 impersonation합니다.
   # 최종 판단은 클러스터 RBAC이 하고, K8s audit에 사용자가 남습니다.

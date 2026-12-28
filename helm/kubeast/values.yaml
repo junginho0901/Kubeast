@@ -75,7 +75,8 @@ auth:
   # Session and OIDC state cookies carry the Secure attribute (browsers send
   # them only over HTTPS). Keep true behind TLS; set false only when Kubeast
   # is reached over plain http on an address other than localhost (browsers
-  # would otherwise drop the cookie and sign-in silently fails).
+  # would otherwise drop the cookie and sign-in silently fails). With true the
+  # sign-in cookie is named __Host-kubeast.token, with false kubeast.token.
   cookieSecure: true
   # Password sign-in: "on" / "admin-only" (only admin.email, as the break-glass
   # path when the identity provider is down) / "off". Quoted: YAML reads a bare

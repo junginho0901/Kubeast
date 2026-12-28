@@ -2,9 +2,15 @@
 and a cookie-authenticated request that can change state must carry
 X-Requested-With (CSRF). Bearer calls are exempt."""
 
-from fastapi import Depends, FastAPI
+import base64
+import json
+from pathlib import Path
+
+import pytest
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
+from app import security
 from app.security import AUTH_COOKIE_NAME, bearer_or_cookie
 
 
@@ -76,3 +82,44 @@ def test_bearer_write_is_exempt_and_wins_over_cookie():
     r = _client("cookie-tok").post("/w", headers={"Authorization": "Bearer api-tok"})
     assert r.status_code == 200
     assert r.json()["cred"] == "Bearer api-tok"
+
+
+def _token(use: str, label: str) -> str:
+    """A token by its header alone, which is all the cookie rules read."""
+    header = {"Kubeast-Token-Use": use, "alg": "RS256"} if use else {"alg": "RS256"}
+    encoded = base64.urlsafe_b64encode(json.dumps(header, separators=(",", ":")).encode()).rstrip(b"=").decode()
+    return f"{encoded}.{label}.sig"
+
+
+TOKENS = {
+    "session": _token("", "session"),
+    "host": _token("host-cookie", "host"),
+    "headeronly": _token("header-only", "headeronly"),
+    "oauth": _token("oauth", "oauth"),
+}
+# the cases the Go services read the cookie by (services/pkg/auth TestSessionCookieCases)
+CASES = json.loads((Path(__file__).parents[2] / "pkg/auth/testdata/session_cookie_cases.json").read_text())
+
+
+def _request(headers: list) -> Request:
+    raw = [(b"cookie", h.encode("latin-1")) for h in headers]
+    return Request({"type": "http", "method": "GET", "headers": raw})
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["about"] for c in CASES])
+def test_session_cookie_cases(case, monkeypatch):
+    monkeypatch.setattr(security, "AUTH_COOKIE_NAME", case["name"] or "kubeast.token")
+    headers = []
+    for header in case["headers"]:
+        for label, token in TOKENS.items():
+            header = header.replace("{" + label + "}", token)
+        headers.append(header)
+    try:
+        got = security.session_cookie_token(_request(headers))
+    except HTTPException as refused:
+        assert refused.status_code == 401
+        got = "refused"
+    # by label, so that no token's text is printed
+    for label, token in TOKENS.items():
+        got = got.replace(token, label)
+    assert got == case["want"]

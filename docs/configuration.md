@@ -29,6 +29,7 @@ auth:
   passwordMinLength: 12
   # Session cookie Secure flag (the cookie is sent only over HTTPS). Keep true behind TLS (Ingress or Gateway API).
   # Set false only when you use a non-localhost address over plain http; otherwise the login cookie is dropped.
+  # With true the sign-in cookie is named __Host-kubeast.token, with false kubeast.token (security-audit.md).
   cookieSecure: true
   # Impersonates the logged-in user (email) on the cluster. The cluster RBAC makes
   # the final decision, and the user shows up in the K8s audit log.
