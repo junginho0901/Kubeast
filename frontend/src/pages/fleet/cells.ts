@@ -28,7 +28,7 @@ export function countCell(
   if (read.error) return { state: failureState(read.error) }
   if (!read.data) return { state: read.isLoading ? 'loading' : 'none' }
   const n = kind === 'nodes' ? read.data.node_count : read.data.pod_count
-  if (typeof n === 'number') return { text: String(n), estimated: read.data.estimated?.includes(kind), partial: read.data.partial?.includes(kind) }
+  if (typeof n === 'number') return { text: n.toLocaleString('en-US'), estimated: read.data.estimated?.includes(kind), partial: read.data.partial?.includes(kind) }
   return { state: read.data.refused?.includes(kind) ? 'forbidden' : 'notCounted' }
 }
 
@@ -47,5 +47,5 @@ export function alertsCell(read: Read<{ counts_by_cluster?: Record<string, numbe
   if (!read.data) return { state: read.isLoading ? 'loading' : 'none' }
   const by = read.data.counts_by_cluster
   if (!by) return { state: 'none' }
-  return cluster in by ? { text: String(by[cluster]) } : { state: 'forbidden' }
+  return cluster in by ? { text: by[cluster].toLocaleString('en-US') } : { state: 'forbidden' }
 }

@@ -1898,6 +1898,8 @@ export interface PodListRow {
   created_at: string
   deletion_timestamp?: string
   service_account_name?: string
+  /** the card colour, in a passive page only */
+  health?: 'ok' | 'warn' | 'error'
 }
 
 /** The Pods list's summary cards, over the namespaces, the search and the label selector, before the state a pressed card keeps. */
@@ -1927,6 +1929,11 @@ export interface PodPage {
   /** the revision sent is current: no rows came */
   unchanged?: boolean
   source: 'index' | 'list'
+  /** the server understood `passive=1`; a server from before it sends none */
+  passive?: boolean
+  /** a passive page of every namespace for a grant limited to namespaces: how many were read, and which the cluster refused */
+  namespaces_read?: number
+  namespaces_refused?: string[]
   /** with `groups`: the matched pods per namespace, largest first, the rest as "(other)" */
   by_namespace?: { name: string; count: number }[]
   /** a drawer table's conditions as the server applied them; a server from before them sends none */
@@ -2025,6 +2032,10 @@ export interface PodPageParams {
   namespaces?: string
   /** one of the card states: ready, not_ready, pending, completed, terminating, error, restarted */
   state?: string
+  /** the cluster to read, in place of the selected one */
+  cluster?: string
+  /** 1: a read that starts no watch (the table of several clusters) */
+  passive?: 1
 }
 
 export interface PodRbacRule {

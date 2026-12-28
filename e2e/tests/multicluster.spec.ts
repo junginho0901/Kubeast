@@ -136,7 +136,7 @@ test.describe('More than one cluster', () => {
     for (const c of clusters) {
       const row = page.getByTestId(`fleet-row-${c.id}`)
       await expect(row).toContainText(label(c))
-      await expect(row.getByTestId('fleet-nodes')).toHaveText(/^≈?\d+$/, { timeout: 20000 })
+      await expect(row.getByTestId('fleet-nodes')).toHaveText(/^≈?[\d,]+$/, { timeout: 20000 })
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await expectFits(page, 'fleet-table')
