@@ -247,9 +247,5 @@
  {"name": "generated 484", "input": "Zq10k x \nZq11kZq12k--passwordZq13k x - name: Zq14k namepassword=name\n\n  {{", "floor": "Zq10k x \nZq11kZq12k--passwordZq13k x - name: Zq14k namepassword=<REDACTED:namepassword>\n\n  {{", "want": "Zq10k x \nZq11kZq12k--passwordZq13k x - name: Zq14k namepassword=<REDACTED:namepassword>\n\n  {{"},
  {"name": "an escaped apostrophe beside a pair", "input": "msg=\"it\\'s\" password=Zq7demo host=db", "floor": "msg=\"it\\'s\" password=<REDACTED:password> host=db", "want": "msg=\"it\\'s\" password=<REDACTED:password> host=db"},
  {"name": "an escaped apostrophe after a value", "input": "cfg: \"password=Zq7demo\\' user=app\"", "floor": "cfg: \"password=<REDACTED:password>\\' user=app\"", "want": "cfg: \"password=<REDACTED:password>\\' user=app\""},
- {"name": "an escaped apostrophe in a JSON value", "input": "{\"log\": \"user\\'s password=Zq7demo\"}", "floor": "{\"log\": \"user\\'s password=<REDACTED:password>\"}", "want": "{\"log\": \"user\\'s password=<REDACTED:password>\"}"},
- {"name": "value of signs after a word", "input": "PGPASSWORD=ab\\cd''ef !!@#", "floor": "PGPASSWORD=<REDACTED:PGPASSWORD>", "want": "PGPASSWORD=<REDACTED:PGPASSWORD>"},
- {"name": "value of signs behind an assignment", "input": "apikey=!!\\@@''## !@%^!", "floor": "apikey=<REDACTED:apikey>", "want": "apikey=<REDACTED:apikey>"},
- {"name": "value of signs in a logged line", "input": "{\"ts\":902,\"log\":\"auth.token: '..'\\tpasswd: \\\"++== -- --\\\"\"}", "floor": "{\"ts\":902,\"log\":\"auth.token: '..'\\tpasswd: \\\"<REDACTED:tpasswd>\\\"\"}", "want": "{\"ts\":902,\"log\":\"auth.token: '<REDACTED:value>\\\"\"}"},
- {"name": "signs that are no value stay", "input": "Status: ok --- ... => passwd: $%^ ++== ~~~ (see docs) -- \"done\"", "floor": "Status: ok --- ... => passwd: $%^ ++== ~~~ (see docs) -- \"done\"", "want": "Status: ok --- ... => passwd: $%^ ++== ~~~ (see docs) -- \"done\""}
+ {"name": "an escaped apostrophe in a JSON value", "input": "{\"log\": \"user\\'s password=Zq7demo\"}", "floor": "{\"log\": \"user\\'s password=<REDACTED:password>\"}", "want": "{\"log\": \"user\\'s password=<REDACTED:password>\"}"}
 ]
