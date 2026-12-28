@@ -31,7 +31,7 @@ const (
 	inboxCandidatesCap     = 20
 	permInvestigationsRead = "admin.investigations.read"
 
-	inboxAlternative  = "Investigations are off on this installation (features.alertInvestigation). Read the alert with alerts_list and prometheus_rules and look into it with the read tools."
+	inboxAlternative  = "Investigations are off on this installation (features.alertInvestigation). Read the alert with alerts_list and metrics_rules and look into it with the read tools."
 	inboxNotFoundHint = "Only what Alertmanager sent to Kubeast's webhook is in the Alerts inbox; alerts_list reads the alert store, which can hold more. Say the alert is not in the inbox instead of guessing another name."
 )
 

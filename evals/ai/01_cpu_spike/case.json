@@ -11,7 +11,7 @@
  ],
  "tools": [
   [
-   "prometheus_query",
+   "metrics_query",
    "get_pod_metrics"
   ]
  ],

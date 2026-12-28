@@ -19,6 +19,7 @@
 | Write를 복사한 사용자 정의 역할이 있습니다 | `resource.alertrule.write`를 넣습니다([역할](#write를-복사한-역할)) |
 | 저장소·모델 주소 변경, kubeconfig 교체, Helm 값 저장, 공유 대시보드 저장, 상태 코드 판독을 하는 스크립트가 있습니다 | [주소](#저장소나-모델의-주소를-바꾸면-인증-정보를-다시-넣습니다), [kubeconfig](#kubeconfig-교체가-먼저-물을-수-있습니다), [Helm 값](#helm-값-저장이-먼저-물을-수-있습니다), [502](#클러스터의-자격-증명-거절은-502입니다), [공유 대시보드와 그 밖의 응답](#그-밖에-달라지는-응답과-동작) |
 | MCP 클라이언트를 씁니다 | [AI와 MCP](#ai와-mcp) |
+| AI 도구 권한이 있는 사용자 정의 역할, 도구 이름을 적는 MCP 클라이언트, 직접 만든 rule card가 있습니다 | [AI 도구 이름](#ai-도구-이름) |
 | 네임스페이스로 제한한 권한을 줍니다 | [AI와 MCP](#ai와-mcp) |
 | 수집기에서 감사 행 수를 셉니다 | Helm 쓰기 하나가 두 행입니다([감사 행](#helm-쓰기는-감사-행-둘을-남깁니다)) |
 | 감사 행을 webhook이나 email로 링크로컬이나 클라우드 메타데이터 주소로, 또는 그런 주소의 프록시를 거쳐 내보냅니다 | 다른 주소로 바꿉니다([그 밖의 동작](#그-밖에-달라지는-응답과-동작)) |
@@ -121,6 +122,27 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - tool-server의 `TOOL_SERVER_KUBECTL_PROXY=false`이면 kubectl 도구는 네임스페이스로 제한된 사용자를 거절합니다.
 - API 키로 쓰는 MCP: auth-service가 키를 확인할 수 없으면 `401`이 아니라 `Retry-After`가 붙은 `503`을 답합니다.
 
+## AI 도구 이름
+
+지표와 로그를 읽는 도구의 이름이 저장소 이름에서 읽는 대상의 이름으로 바뀌었습니다. 권한은 `ai.tool.<이름>`입니다.
+
+| 이전 이름 | 새 이름 |
+|---|---|
+| `prometheus_query` | `metrics_query` |
+| `prometheus_metrics` | `metrics_names` |
+| `prometheus_labels` | `metrics_labels` |
+| `prometheus_rules` | `metrics_rules` |
+| `prometheus_targets` | `metrics_targets` |
+| `loki_query` | `logs_query` |
+| `loki_labels` | `logs_labels` |
+| `loki_patterns` | `logs_patterns` |
+
+- 기본 역할은 서버가 켜질 때 새 권한을 받습니다. 이전 권한은 서버가 켜질 때 모든 사용자 정의 역할에서 지워지므로 Admin → Roles에서 새 권한을 고르십시오. 이전 권한만 있던 역할은 권한이 없는 역할이 되며, 권한을 고를 때까지 그 역할을 받은 것만으로는 어떤 클러스터에도 들어갈 수 없습니다. auth-service는 역할 이름과 지운 권한 이름을 로그에 남깁니다.
+- 사용자 정의 역할을 저장할 때 이전 이름이 적힌 `Unknown permissions`로 거절되면 화면을 새로 고치십시오. 그래도 거절되면 업그레이드하는 동안 이전 버전의 Pod가 그 이름을 다시 쓴 것입니다. auth-service를 다시 시작하십시오(`kubectl -n kubeast rollout restart deploy/auth-service`).
+- MCP 클라이언트와 직접 만든 rule card(`ai.ruleCards.cards`)는 새 이름을 씁니다. 이전 이름의 도구는 없습니다.
+- 지표 `kubeast_ai_tool_calls_total`의 `tool`과 감사 행 `ai.tool.call`, `ai.mcp.call`의 도구 이름은 업그레이드한 뒤부터 새 이름입니다. 전에 쓰인 행은 이전 이름을 그대로 가지므로, 도구 이름을 적은 질의나 알림이 있으면 고치십시오.
+- 저장된 대화는 전처럼 읽힙니다.
+
 ## Helm 쓰기는 감사 행 둘을 남깁니다
 
 롤백, 값 변경, 삭제, 시험은 실행 전에 한 행(`after.phase: started`, 결과 `unknown`)을 쓰고 끝난 뒤 결과 행을 씁니다. 쓰기 하나를 한 행으로 세는 수집기나 보고서는 둘로 셉니다.
@@ -150,7 +172,7 @@ helm rollback kubeast <revision> -n kubeast
 
 `alerting.mode: c`를 켰으면 되돌리기 전에 [엔진 켜기 · 끄기](configuration.md#알림-모드-alertingmode)의 순서로 먼저 끕니다. 규칙을 끄고 해소 알림이 나갈 때까지 기다립니다. 엔진을 켠 채 되돌리면 울리던 알림이 알림함에 `firing`으로 남고 해소를 보낼 것이 없습니다.
 
-0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).
+0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`, 그리고 [AI 도구 이름](#ai-도구-이름)의 새 `ai.tool.` 이름 여덟 개입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`, `ai.tool.*`, `*` 같은 와일드카드는 그대로 둡니다). 업그레이드가 지운 이전 도구 권한은 되살아나지 않으므로, 되돌린 뒤 그 도구가 필요한 사용자 정의 역할에서 다시 고르십시오. 업그레이드가 끝나기 전에 되돌렸으면 auth-service를 한 번 다시 시작하십시오(`kubectl -n kubeast rollout restart deploy/auth-service`). 기본 역할은 auth-service가 켜질 때 권한을 받습니다.
 
 업그레이드는 데이터베이스를 스키마 61에서 68로 올립니다. 마이그레이션 00062~00066과 00068은 더하기만 하고(00068은 지표 저장소의 수집 간격이며 0.9.x는 건드리지도 쓰지도 않습니다. 15초보다 뜸하게 수집하는 저장소는 업그레이드 뒤 Admin → Clusters의 **수집 간격** 칸이나 `features.prometheus.scrapeInterval`에 적으세요), 00067은 프로파일 저장소 종류로 `parca`를 허용합니다. 0.9.x는 Parca 저장소를 읽지 않습니다. Parca 저장소가 클러스터의 기본 프로파일 저장소이면, 0.9.x에서 다른 저장소를 지정하지 않은 읽기는 프로파일이 설정되지 않았다고 답합니다.
 

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ai_eval_rca as rca  # noqa: E402
 
 CALLS = [{"tool": "timeline", "failed": False}, {"tool": "k8s_get_resources", "failed": False},
-         {"tool": "loki_query", "failed": True}]
+         {"tool": "logs_query", "failed": True}]
 
 TRUTH = {
     "control": False,
@@ -656,7 +656,7 @@ def test_stored_result_scores_as_the_block_it_came_from():
     block = {"no_fault": False, "causes": [cause("ConfigMap/shop-x/settings-b", evidence=[1, 3])], "path": GOOD_PATH, "ruled_out": []}
     result = {"version": 1, "status": "ok", "no_fault": False, "path": GOOD_PATH, "ruled_out": [], "hypotheses": [],
               "causes": [{"resource": "ConfigMap/shop-x/settings-b", "kind": "config_change", "started_at": "2026-11-13T10:01:00Z",
-                          "evidence": [{"call": 1, "tool": "timeline"}, {"call": 3, "tool": "loki_query", "failed": True}]}]}
+                          "evidence": [{"call": 1, "tool": "timeline"}, {"call": 3, "tool": "logs_query", "failed": True}]}]}
     assert rca.score_block(*rca.block_of_result(result), TRUTH, CALLS) == rca.score_rca(answer(block), TRUTH, CALLS)
     assert rca.block_of_result(None) == (None, "missing")
     assert rca.block_of_result({"status": "invalid", "causes": []}) == (None, "invalid")

@@ -25,6 +25,7 @@ from tests.test_evidence_check import PODS, POD_TABLE, _reads_pods, _service, ca
 from tests.test_investigation_ledger import hypothesis
 from tests.test_investigation_narrowing import NarrowService, anomaly_rank_on
 from tests.test_investigation_window import STARTED, at_now
+from tests.renamed_tools import earlier
 
 ON = dict(max_steps=5, evidence_check=True, verdict=True)
 WEB, DB = "Deployment/apps/web", "StatefulSet/apps/db"
@@ -32,7 +33,7 @@ CHANGES = {"view": "changes", "namespace": "apps"}
 
 
 def sha(value) -> str:
-    return hashlib.sha256((value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)).encode()).hexdigest()
+    return hashlib.sha256(earlier(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)).encode()).hexdigest()
 
 
 def block(outcome="cause_found", causes=(), symptom=None, no_fault=False, **extra):
@@ -292,7 +293,7 @@ READS = [
     evidence.Read("k8s_get_resources", PODS, text=POD_TABLE),
     evidence.Read("k8s_get_pod_logs", {"pod_name": "db-0"}, failed=True),
     evidence.Read("timeline", CHANGES, text="Deployment/apps/web revision 4"),
-    evidence.Read("prometheus_rules", {"name": "WebDown"}, text="alert WebDown: up{deployment=\"web\"} == 0"),
+    evidence.Read("metrics_rules", {"name": "WebDown"}, text="alert WebDown: up{deployment=\"web\"} == 0"),
     evidence.Read("k8s_get_resources", PODS, same_as=1),  # a refused repeat stands for call 1
     evidence.Read("timeline", {"namespace": "apps"}, text="Warning BackOff Pod/web-1"),
 ]
@@ -424,7 +425,7 @@ def test_a_pods_log_shows_the_symptom_of_the_pod_it_was_read_of_though_no_line_n
     # the name in what narrows the read, another tool's answer, and a namespace's read
     ("Deployment/apps/web", log_of("cache-5c8d7f9b6f-k4x2z", grep="web", container="web"), {}),
     ("Deployment/apps/web", log_of(WEB_POD, tool="network_flows"), {}),
-    ("Deployment/apps/web", evidence.Read("loki_query", {"logql": '{app="web"}', "namespace": "apps"}, text=LINES), {"names": ["web"]}),
+    ("Deployment/apps/web", evidence.Read("logs_query", {"logql": '{app="web"}', "namespace": "apps"}, text=LINES), {"names": ["web"]}),
     ("Deployment/apps/web", evidence.Read("k8s_get_events", {"namespace": "apps"}, text="Warning BackOff"), {"names": ["web"]}),
     # an answer that names its object: what it names counts, not what was asked for (a name not found is searched for)
     ("Deployment/apps/web", evidence.Read("k8s_get_resource_yaml", {"resource_type": "deployment", "resource_name": "web", "namespace": "apps"},
@@ -724,7 +725,7 @@ def not_found(name, **more):
 
 def test_a_narrowings_normal_checks_are_normal_and_those_it_did_not_run_were_not_looked_at():
     facts, log = facts_of(("anomaly_rank", {"namespace": "apps"}, json.dumps(NARROWED)))
-    got = verdict.lists(log, facts, ["anomaly_rank", "loki_query", "traces_search", "k8s_get_events", "timeline"])
+    got = verdict.lists(log, facts, ["anomaly_rank", "logs_query", "traces_search", "k8s_get_events", "timeline"])
     assert got["checked_normal"] == [{"check": "issues", **PLACE}, {"check": "memory_near_limit", **PLACE},
                                      {"check": "cpu_throttling", **PLACE, "partial": "the first 100 series"}]
     # the sources its checks read count as read; a check that found something is in neither list
@@ -849,15 +850,15 @@ def test_an_issue_check_that_lists_something_takes_the_narrowings_away(extra):
 def test_the_sources_are_those_the_calls_read_and_a_call_that_gave_no_answer_read_none():
     facts, log = facts_of(
         ("timeline", CHANGES, "{}"),
-        ("loki_query", {"logql": "x"}, None, "forbidden"),
-        ("prometheus_query", {"promql": "up"}, json.dumps({"status": "unavailable", "feature": "prometheus", "reason": "no Prometheus",
+        ("logs_query", {"logql": "x"}, None, "forbidden"),
+        ("metrics_query", {"promql": "up"}, json.dumps({"status": "unavailable", "feature": "prometheus", "reason": "no Prometheus",
                                                            "alternative": "get_pod_metrics"})),
         ("k8s_get_pod_logs", {"pod_name": "gone"}, not_found("gone")),
         ("traces_search", {"q": "a"}, None, "timed out"),
         ("traces_search", {"q": "a"}, "{}"),  # the same read answered
         ("k8s_delete_resource", {"name": "web"}, None, verdict.NOT_A_READ),
         ("k8s_describe_resource", {"name": "web"}, "Name: web"),
-        ("prometheus_rules", {}, "{}"),  # reads no source of its own
+        ("metrics_rules", {}, "{}"),  # reads no source of its own
     )
     log.append({"tool": "timeline", "args": {"namespace": "apps"}, "step": 2, "repeat_of": 1})  # not run: read nothing new
     got = verdict.lists(log, facts, READONLY_TOOL_NAMES)
@@ -866,8 +867,8 @@ def test_the_sources_are_those_the_calls_read_and_a_call_that_gave_no_answer_rea
     assert got["not_looked_at"] == [
         {"source": "logs", "reason": "no_answer"}, {"source": "metrics", "reason": "no_answer"}, {"source": "network", "reason": "not_called"},
         {"source": "alerts", "reason": "not_called"},
-        {"call": 2, "tool": "loki_query", "reason": "failed", "detail": "forbidden"},
-        {"call": 3, "tool": "prometheus_query", "reason": "unavailable", "detail": "no Prometheus"},
+        {"call": 2, "tool": "logs_query", "reason": "failed", "detail": "forbidden"},
+        {"call": 3, "tool": "metrics_query", "reason": "unavailable", "detail": "no Prometheus"},
         {"call": 4, "tool": "k8s_get_pod_logs", "reason": "not_found"}]
     assert got["checked_normal"] == []
 
@@ -1006,7 +1007,7 @@ POD = "Pod/apps/web-1"
 
 @pytest.mark.parametrize("tool, raw", [
     ("k8s_get_resources", json.dumps({"status": "not_found", "name": "web-1"})), ("k8s_describe_resource", not_found("web-1")),
-    ("k8s_get_resource_yaml", not_found("web-1")), ("prometheus_query", NO_SERIES), ("k8s_get_resources", "No resources found in web-1 namespace.\n"),
+    ("k8s_get_resource_yaml", not_found("web-1")), ("metrics_query", NO_SERIES), ("k8s_get_resources", "No resources found in web-1 namespace.\n"),
     ("k8s_get_pod_logs", json.dumps({"status": "container_required", "pod": "web-1", "namespace": "apps", "containers": ["a", "b"], "hint": "x"})),
     ("k8s_get_pod_logs", '# grep "web-1": 0 of 200 lines matched'),
     ("alerts_list", json.dumps({"alerts": [{"labels": {"pod": "web-1"}}]})),  # the alert itself
@@ -1022,15 +1023,15 @@ async def test_no_fault_is_not_kept_on_an_answer_that_only_repeats_the_name(monk
 @pytest.mark.asyncio
 async def test_a_cause_is_not_kept_on_an_empty_answer_that_repeats_the_name(monkeypatch):
     given = answer("A cause was found.", "cause_found", [cause(POD, [1])], shown(POD, 1))
-    out, service = await run_of(monkeypatch, [("prometheus_query", {"promql": 'up{pod="web-1"}'}, NO_SERIES)], given, {"pod": "web-1"})
+    out, service = await run_of(monkeypatch, [("metrics_query", {"promql": 'up{pod="web-1"}'}, NO_SERIES)], given, {"pod": "web-1"})
     kept = out["result"]
     assert (kept["verdict"]["outcome"], kept["verdict"]["why"]) == ("cannot_tell", ["symptom_not_shown", "cause_not_shown"])
     # the evidence check, with the verdict on, does not take it for the cause either
     assert (kept["causes"][0]["verified"], kept["causes"][0]["reason"]) == (False, "empty_answer")
     ask = service.completions.calls[2]["messages"][-1]["content"]
-    assert '[call 1] prometheus_query {"promql": "up{pod=\\"web-1\\"}"} — answered, holding nothing' in ask
+    assert '[call 1] metrics_query {"promql": "up{pod=\\"web-1\\"}"} — answered, holding nothing' in ask
     # the symptom shown by another call does not make the empty one show the cause
-    calls = [("prometheus_query", {"promql": 'up{pod="web-1"}'}, NO_SERIES), ("k8s_get_resources", PODS, "NAME STATUS\nweb-1 CrashLoopBackOff")]
+    calls = [("metrics_query", {"promql": 'up{pod="web-1"}'}, NO_SERIES), ("k8s_get_resources", PODS, "NAME STATUS\nweb-1 CrashLoopBackOff")]
     for switches in ({}, {"evidence_check": False, "ledger": True}):
         given = answer("A cause was found.", "cause_found", [cause(POD, [1])], shown(POD, 2), hypotheses=[hypothesis(resource=POD, **{"for": [1]})])
         out, _ = await run_of(monkeypatch, calls, given, {"pod": "web-1"}, **switches)
@@ -1043,7 +1044,7 @@ async def test_a_cause_is_not_kept_on_an_empty_answer_that_repeats_the_name(monk
 @pytest.mark.asyncio
 async def test_with_the_verdict_off_the_evidence_check_reads_an_empty_answer_as_it_did(monkeypatch):
     given = answer("A cause was found.", "cause_found", [cause(POD, [1])], shown(POD, 1))
-    out, service = await run_of(monkeypatch, [("prometheus_query", {"promql": 'up{pod="web-1"}'}, NO_SERIES)], given, {"pod": "web-1"}, verdict=False)
+    out, service = await run_of(monkeypatch, [("metrics_query", {"promql": 'up{pod="web-1"}'}, NO_SERIES)], given, {"pod": "web-1"}, verdict=False)
     assert out["result"]["causes"][0]["verified"] is True and len(service.completions.calls) == 2 and "verdict" not in out["result"]
 
 
@@ -1084,11 +1085,11 @@ async def test_an_alert_of_a_namespace_is_answered_by_an_issue_check_that_lists_
 
 
 @pytest.mark.parametrize("tool, raw, is_empty", [
-    ("prometheus_query", NO_SERIES, True), ("prometheus_query", {"promql": "up", "series": 0, "results": None}, True),
-    ("prometheus_query", {"promql": "up", "series": 1, "results": [{"metric": {}, "value": [1, "0"]}]}, False),
-    ("loki_query", {"logql": "x", "effective_query": "x", "kind": "log", "returned": 0, "lines": []}, True),
-    ("loki_query", {"logql": "x", "kind": "metric", "series": 0, "results": [], "step_seconds": 15}, True),
-    ("loki_patterns", {"selector": "{}", "total": 0, "patterns": []}, True), ("logsearch", {"lines": [], "returned": 0}, True),
+    ("metrics_query", NO_SERIES, True), ("metrics_query", {"promql": "up", "series": 0, "results": None}, True),
+    ("metrics_query", {"promql": "up", "series": 1, "results": [{"metric": {}, "value": [1, "0"]}]}, False),
+    ("logs_query", {"logql": "x", "effective_query": "x", "kind": "log", "returned": 0, "lines": []}, True),
+    ("logs_query", {"logql": "x", "kind": "metric", "series": 0, "results": [], "step_seconds": 15}, True),
+    ("logs_patterns", {"selector": "{}", "total": 0, "patterns": []}, True), ("logsearch", {"lines": [], "returned": 0}, True),
     ("logsearch", {"lines": [{"line": "x"}], "returned": 1}, False), ("traces_search", {"traceql": "{}", "returned": 0, "traces": []}, True),
     ("traces_compare", {"traces": 0, "fastest": [], "typical": [], "slowest": [], "traceql": "{}"}, True),
     ("traces_compare", {"traces": 3, "fastest": [{"id": 1}], "typical": [], "slowest": []}, False),
@@ -1120,7 +1121,7 @@ def test_an_answer_holds_something_or_nothing(tool, raw, is_empty):
 
 @pytest.mark.parametrize("raw", [None, 7, "{", "[", {}, {"results": {"deep": [[], {}]}}, "[" * 5000, {"count": True}, {"total": "0", "items": "x"}])
 def test_an_answer_of_any_shape_is_read_for_what_it_holds_without_an_error(raw):
-    for tool in ("prometheus_query", "k8s_count", "k8s_get_pod_logs", "logfiles"):
+    for tool in ("metrics_query", "k8s_count", "k8s_get_pod_logs", "logfiles"):
         assert answers.empty(tool, raw) in (True, False)
         assert answers.raw_outcome(tool, raw) == (None, None) and answers.unread(tool, raw, None) is None and answers.unread_detail(tool, raw) == ""
 
@@ -1413,17 +1414,17 @@ def test_a_lone_surrogate_is_in_nothing_the_result_or_the_report_keeps():
     raw = {"status": "unavailable", "feature": "prometheus", "reason": f"down {SURROGATE} now", "alternative": "x"}
     rank = {"namespace": f"a{SURROGATE}pps", "findings": [], "normal": [f"rest{SURROGATE}arts"], "window": {"start": SURROGATE + "t"},
             "workload": {"kind": "Deployment", "name": f"w{SURROGATE}eb"}, "not_run": [{"check": f"c{SURROGATE}", "reason": f"r{SURROGATE}"}]}
-    facts, log = facts_of(("prometheus_query", {"q": SURROGATE}, json.dumps(raw)), ("anomaly_rank", {}, json.dumps(rank)),
-                          ("loki_query", {}, None, f"refused {SURROGATE}"), ("issues", {"namespace": SURROGATE + "n"}, json.dumps({"total": 0, "issues": []})))
+    facts, log = facts_of(("metrics_query", {"q": SURROGATE}, json.dumps(raw)), ("anomaly_rank", {}, json.dumps(rank)),
+                          ("logs_query", {}, None, f"refused {SURROGATE}"), ("issues", {"namespace": SURROGATE + "n"}, json.dumps({"total": 0, "issues": []})))
     given = block("cause_found", [cause(WEB, [1])], {"resource": f"Deployment/apps/w{SURROGATE}eb", "evidence": [SURROGATE + "9"]})
     got = checked(given)
     for kept in (verdict.shape(given, got, log, facts, []), verdict.note(got, "en"), verdict.note(got, "ko"), [verdict.reason_text(p) for p in got.problems]):
         json.dumps(kept, ensure_ascii=False).encode("utf-8")  # a lone surrogate cannot be written as UTF-8
     kept = verdict.shape(given, got, log, facts, [])
-    assert {"call": 1, "tool": "prometheus_query", "reason": "unavailable", "detail": "down  now"} in kept["not_looked_at"]
+    assert {"call": 1, "tool": "metrics_query", "reason": "unavailable", "detail": "down  now"} in kept["not_looked_at"]
     assert "restarts" in [i["check"] for i in kept["checked_normal"]] and kept["symptom"]["resource"] == "Deployment/apps/web"
     whole = {"status": "unavailable", "feature": "prometheus", "reason": "\U0001F600 down", "alternative": "x"}  # a whole pair stays
-    facts, log = facts_of(("prometheus_query", {}, json.dumps(whole)))
+    facts, log = facts_of(("metrics_query", {}, json.dumps(whole)))
     assert "\U0001F600 down" in json.dumps(verdict.lists(log, facts, []), ensure_ascii=False)
 
 
@@ -1487,7 +1488,7 @@ async def test_why_a_workloads_alert_is_not_answered_says_the_workload_is_missin
     out, _ = await run_of(monkeypatch, [("k8s_describe_resource", {"name": "db"}, "Name: db")], given, {"deployment": "web"}, language="ko")
     assert out["report"].endswith("- 증상의 근거로 댄 1번 호출이 돌려준 결과에 알림의 레이블이 가리키는 워크로드가 나오지 않음")
     # without a workload it is the symptom's object, and only the calls that hold something are named
-    calls = [("prometheus_query", {"promql": 'up{pod="cache"}'}, json.dumps({"promql": 'up{pod="cache"}', "series": 0, "results": []})),
+    calls = [("metrics_query", {"promql": 'up{pod="cache"}'}, json.dumps({"promql": 'up{pod="cache"}', "series": 0, "results": []})),
              ("k8s_describe_resource", {"name": "x"}, "Name: other")]
     given = answer("A cause was found.", "cause_found", [cause(DB, [2])], shown("Pod/apps/cache", 1, 2))
     out, _ = await run_of(monkeypatch, calls, given, {})
@@ -1550,7 +1551,7 @@ async def test_a_grant_limited_to_namespaces_does_not_read_nodes_and_its_issue_c
 
 
 @pytest.mark.parametrize("raw, tool, args", [
-    (NO_SERIES, "prometheus_query", {"promql": 'up{pod="web-1"}'}), (not_found("web-1"), "k8s_describe_resource", {"name": "web-1"}),
+    (NO_SERIES, "metrics_query", {"promql": 'up{pod="web-1"}'}), (not_found("web-1"), "k8s_describe_resource", {"name": "web-1"}),
 ])
 @pytest.mark.asyncio
 async def test_a_cause_whose_calls_hold_nothing_says_so_and_not_that_its_name_is_missing(monkeypatch, raw, tool, args):

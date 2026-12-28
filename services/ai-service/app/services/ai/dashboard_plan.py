@@ -659,6 +659,7 @@ def is_formula(query: Any) -> bool:
 
 
 _FORMULA_REF = re.compile(r"\$(?:\{([^}]+)\}|([A-Za-z_]\w*))")
+_BARE_REF = re.compile(r"\$([A-Za-z_]\w*)")
 
 
 def _formula_reads(query: Dict[str, Any]) -> List[str]:
@@ -667,7 +668,8 @@ def _formula_reads(query: Dict[str, Any]) -> List[str]:
     text = ext["expression"].strip()
     if ext["type"] == "reduce":
         return [re.sub(r"^\$\{?|\}?$", "", text)]
-    return [a or b for a, b in _FORMULA_REF.findall(text)]
+    closed = text.rfind("}") + 1  # a brace after the last one that closes names nothing
+    return [*(a or b for a, b in _FORMULA_REF.findall(text[:closed])), *_BARE_REF.findall(text[closed:])]
 
 
 def _reads_itself(queries: List[Any], fed: set) -> List[str]:

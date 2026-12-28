@@ -33,7 +33,7 @@ export function stateText(state: HypothesisState, tr: Tr): string {
   return tr(`investigations.result.state.${state}`, STATE_TEXT[state] ?? state)
 }
 
-// "#3 prometheus_query": the call's number in the report's tool calls and its tool.
+// "#3 metrics_query": the call's number in the report's tool calls and its tool.
 export function callLabel(ref: InvestigationCallRef): string {
   return `#${ref.call} ${ref.tool}`
 }

@@ -40,7 +40,7 @@ func TestMetricsAbsent_NamesPrometheusOnlyWhenOnAndConnected(t *testing.T) {
 			}
 		})
 	}
-	// a grant limited to namespaces is refused prometheus_query unless the scoped reads are on: the words do not send it there
+	// a grant limited to namespaces is refused metrics_query unless the scoped reads are on: the words do not send it there
 	for _, scoped := range []string{"", "true"} {
 		t.Setenv("AI_METRICS_ABSENT_PROMETHEUS", "true")
 		t.Setenv(promNamespaceScopedReadsEnv, scoped)

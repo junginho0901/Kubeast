@@ -1,4 +1,4 @@
-# Feature gate: prometheus_query and logsearch are offered only where the
+# Feature gate: metrics_query and logsearch are offered only where the
 # cluster serves them; the other tools pass untouched; an unreachable
 # k8s-service keeps the gated tools out; features are cached per cluster.
 
@@ -30,16 +30,16 @@ def _clear_cache():
 
 def test_gated_names_by_feature_and_cluster():
     feats = {"prometheus": {"enabled": True}, "logSearch": {"enabled": True, "clusters": ["self"]}}
-    names = ["k8s_get_resources", "issues", "prometheus_query", "logsearch"]
+    names = ["k8s_get_resources", "issues", "metrics_query", "logsearch"]
     assert features.gated_names(names, feats, "self") == names
-    assert features.gated_names(names, feats, "other") == ["k8s_get_resources", "issues", "prometheus_query"]
+    assert features.gated_names(names, feats, "other") == ["k8s_get_resources", "issues", "metrics_query"]
     assert features.gated_names(names, {"prometheus": {"enabled": False}, "logSearch": {"enabled": False}}, "self") == ["k8s_get_resources", "issues"]
     # k8s-service did not answer: the gated tools stay out, the rest stay in.
     assert features.gated_names(names, None, "self") == ["k8s_get_resources", "issues"]
     # The gate knows every feature tool the whitelist carries.
     gated = {t["function"]["name"] for t in K8S_READONLY_TOOLS if t["function"]["name"] in features.GATES}
-    assert gated == {"prometheus_query", "prometheus_metrics", "prometheus_labels", "prometheus_rules", "prometheus_targets",
-                     "logsearch", "loki_query", "loki_labels", "loki_patterns", "traces_search", "traces_get", "traces_tags",
+    assert gated == {"metrics_query", "metrics_names", "metrics_labels", "metrics_rules", "metrics_targets",
+                     "logsearch", "logs_query", "logs_labels", "logs_patterns", "traces_search", "traces_get", "traces_tags",
                      "traces_metrics", "traces_compare", "alerts_list", "network_flows", "network_drops", "network_top_flows", "cost", "policy_reports",
                      "alerts_inbox", "logfiles", "anomaly_rank"}
     # alerts_list comes and goes with the alert store
@@ -52,7 +52,7 @@ def test_gated_names_by_feature_and_cluster():
     assert features.gated_names(tr, {"traceStore": {"enabled": True, "clusters": ["self"]}}, "other") == []
     assert features.gated_names(tr, {"traceStore": {"enabled": False}}, "self") == []
     # the LogQL tools come and go with log search
-    loki = ["loki_query", "loki_labels", "loki_patterns"]
+    loki = ["logs_query", "logs_labels", "logs_patterns"]
     assert features.gated_names(loki, {"logSearch": {"enabled": True, "clusters": ["self"]}}, "self") == loki
     assert features.gated_names(loki, {"logSearch": {"enabled": True, "clusters": ["self"]}}, "other") == []
     # network_flows comes and goes with the clusters that have flow reads (a Hubble Relay or Calico's Whisker)
@@ -164,9 +164,9 @@ async def test_gate_tools_skips_the_features_call_when_no_permitted_feature_tool
 
 
 def test_filter_tools_keeps_order_and_ungated_tools():
-    tools = _tools("get_cluster_overview", "prometheus_query", "k8s_get_pod_logs", "logsearch", "issues")
+    tools = _tools("get_cluster_overview", "metrics_query", "k8s_get_pod_logs", "logsearch", "issues")
     out = features.filter_tools(tools, {"prometheus": {"enabled": True}, "logSearch": {"enabled": False}}, "self")
-    assert _names(out) == ["get_cluster_overview", "prometheus_query", "k8s_get_pod_logs", "issues"]
+    assert _names(out) == ["get_cluster_overview", "metrics_query", "k8s_get_pod_logs", "issues"]
     assert _names(features.filter_tools(tools, None, "self")) == ["get_cluster_overview", "k8s_get_pod_logs", "issues"]
 
 
@@ -174,13 +174,13 @@ def test_filter_tools_keeps_order_and_ungated_tools():
 async def test_gate_tools_fetches_once_per_cluster_and_caches():
     k8s = SimpleNamespace(get_features=AsyncMock(return_value={"prometheus": {"enabled": True}, "logSearch": {"enabled": True, "clusters": ["c1"]}}))
     service = SimpleNamespace(cluster_name="c1", k8s_service=k8s)
-    tools = _tools("issues", "prometheus_query", "logsearch")
-    assert _names(await features.gate_tools(tools, service)) == ["issues", "prometheus_query", "logsearch"]
-    assert _names(await features.gate_tools(tools, service)) == ["issues", "prometheus_query", "logsearch"]
+    tools = _tools("issues", "metrics_query", "logsearch")
+    assert _names(await features.gate_tools(tools, service)) == ["issues", "metrics_query", "logsearch"]
+    assert _names(await features.gate_tools(tools, service)) == ["issues", "metrics_query", "logsearch"]
     assert k8s.get_features.await_count == 1
 
     other = SimpleNamespace(cluster_name="c2", k8s_service=SimpleNamespace(get_features=AsyncMock(return_value={"prometheus": {"enabled": True}, "logSearch": {"enabled": True, "clusters": ["c1"]}})))
-    assert _names(await features.gate_tools(tools, other)) == ["issues", "prometheus_query"]
+    assert _names(await features.gate_tools(tools, other)) == ["issues", "metrics_query"]
 
 
 @pytest.mark.asyncio
@@ -196,11 +196,11 @@ async def test_gate_tools_without_feature_tools_does_not_call_k8s():
 async def test_gate_tools_when_k8s_service_fails_drops_feature_tools():
     k8s = SimpleNamespace(get_features=AsyncMock(side_effect=Exception("connection refused")))
     service = SimpleNamespace(cluster_name="c1", k8s_service=k8s)
-    out = await features.gate_tools(_tools("issues", "prometheus_query", "logsearch", "k8s_get_events"), service)
+    out = await features.gate_tools(_tools("issues", "metrics_query", "logsearch", "k8s_get_events"), service)
     assert _names(out) == ["issues", "k8s_get_events"]
     # A failure is not cached: the next build asks again.
     assert k8s.get_features.await_count == 1
-    await features.gate_tools(_tools("prometheus_query"), service)
+    await features.gate_tools(_tools("metrics_query"), service)
     assert k8s.get_features.await_count == 2
 
 

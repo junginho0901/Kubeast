@@ -24,7 +24,7 @@ func storeReads(t *testing.T) map[string]string {
 	t.Helper()
 	got := map[string]string{}
 	for name, call := range map[string]func() (string, error){
-		"loki_query": func() (string, error) {
+		"logs_query": func() (string, error) {
 			return handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{a="b"}`, "namespace": "shop"}, bearer())
 		},
 		"log search": func() (string, error) {

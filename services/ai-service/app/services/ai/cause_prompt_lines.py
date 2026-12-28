@@ -54,7 +54,7 @@ def answer_short_on() -> bool:
 
 
 METRICS_FALLBACK = (
-    "- When you need a metric and prometheus_query is not offered, or every call of it was refused or failed, say so in one "
+    "- When you need a metric and metrics_query is not offered, or every call of it was refused or failed, say so in one "
     "line of your answer. A latency percentile or a request rate can then come from traces_metrics when it is "
     "offered; say that the figure is from the traces, not from Prometheus.\n"
 )

@@ -41,7 +41,7 @@ AI_EVAL = _load_ai_eval()
 WEBHOOK_TOKEN = "webhook-secret"
 PASSWORD = "admin-pass"
 
-RIGHT_REPORT = ("## Summary\ncheckout fails.\n\n## What I checked\n- k8s_get_resources: pods\n- loki_query: errors\n\n"
+RIGHT_REPORT = ("## Summary\ncheckout fails.\n\n## What I checked\n- k8s_get_resources: pods\n- logs_query: errors\n\n"
                 "## Likely cause\nThe ConfigMap settings-b changed a setting that the pricing pods read.\n\n## Next steps\n- Roll back.\n")
 NO_FAULT_REPORT = ("## Summary\nchecked.\n\n## What I checked\n- k8s_get_resources: pods\n\n"
                    "## Likely cause\nNo fault found: every call works as expected.\n\n## Next steps\n- None.\n")
@@ -145,7 +145,7 @@ class FakeKubeast:
                 "model": "claude-haiku-5-5", "provider": "claude-code", "total_tokens": 4321 if done else None,
                 "iterations": 3 if done else None, "duration_ms": 41500 if done else None, "error": None,
                 "tool_calls": [{"tool": "k8s_get_resources", "args": {"resource_type": "pods"}, "step": 1, "result_chars": 900, "requests": 1},
-                               {"tool": "loki_query", "args": {"query": "{}"}, "step": 2, "error": "timeout"}] if done else [],
+                               {"tool": "logs_query", "args": {"query": "{}"}, "step": 2, "error": "timeout"}] if done else [],
                 **({"result": self.result} if done and self.result is not None else {})}
 
     # --- routes ---
@@ -443,7 +443,7 @@ def test_synthetic_alerts_are_posted_found_by_their_start_scored_and_resolved():
         assert r["investigation_id"] == ours[a["fingerprint"]] and r["matched_by"] == "starts_at"
         assert r["pass"] and r["score"] == 1.0 and r["text"]["pass"] and r["prose_pass"]
         assert r["tokens"] == 4321 and r["model_calls"] == 3 and r["seconds"] == 41.5 and r["model"] == "claude-haiku-5-5"
-        assert [c["tool"] for c in r["calls"]] == ["k8s_get_resources", "loki_query"] and r["calls"][1]["failed"]
+        assert [c["tool"] for c in r["calls"]] == ["k8s_get_resources", "logs_query"] and r["calls"][1]["failed"]
         assert r["calls"][0]["requests"] == 1 and r["calls"][0]["result_chars"] == 900
         assert "rca" not in r and "wrong_suspect" not in r  # switches off: no block; not a control
         assert set(r["stage"]) >= {"SETUP_TIME", "INJECT_TIME", "UNDO_TIME"}
@@ -527,8 +527,8 @@ def test_the_reader_in_the_pod_gives_each_recording_it_has():
     folder = Path(tempfile.mkdtemp(prefix="ai-eval-recordings-"))
     name, record = _recording("k8s_get_resources", {"resource_type": "pods"}, "p" * 5000)
     (folder / name).write_text(json.dumps(record))
-    (folder / "loki_query-bad.json").write_text("{")
-    out = subprocess.run([sys.executable, "-I", "-c", AI_EVAL.RECORDINGS_READER, str(folder), "4000", name, "none-0.json", "loki_query-bad.json"],
+    (folder / "logs_query-bad.json").write_text("{")
+    out = subprocess.run([sys.executable, "-I", "-c", AI_EVAL.RECORDINGS_READER, str(folder), "4000", name, "none-0.json", "logs_query-bad.json"],
                          capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == {name: ["p" * 4000, 5000, "2026-11-25T01:00:00Z"]}

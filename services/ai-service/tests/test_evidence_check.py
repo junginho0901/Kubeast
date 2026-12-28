@@ -242,9 +242,9 @@ def test_a_cause_given_only_reads_of_alerts_rules_or_names_is_not_verified(tool)
 
 def test_the_reads_that_show_no_cause_are_those_that_show_no_symptom():
     assert verdict.NO_SYMPTOM is answers.NO_SYMPTOM
-    assert {"alerts_inbox", "alerts_list", "prometheus_rules", "k8s_find_resource"} <= answers.NO_SYMPTOM
+    assert {"alerts_inbox", "alerts_list", "metrics_rules", "k8s_find_resource"} <= answers.NO_SYMPTOM
     assert not answers.NO_SYMPTOM & {"k8s_get_resources", "k8s_get_events", "k8s_describe_resource", "k8s_get_pod_logs", "timeline",
-                                     "prometheus_query", "issues", "anomaly_rank"}
+                                     "metrics_query", "issues", "anomaly_rank"}
 
 
 def test_the_second_ask_lists_what_failed_and_every_call():

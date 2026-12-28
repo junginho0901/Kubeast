@@ -14,6 +14,7 @@ import re
 from typing import Collection
 
 from app.services import switch
+from app.services.ai.screen_assist_scope import strings_of
 
 RULE = (
     "- Where traces_search is offered, look at the requests before the objects: traces_tags(tag=\"service.name\") lists the "
@@ -90,7 +91,8 @@ def rule_for(offered: Collection[str]) -> str:
 
 
 # A double-quoted string, else a single-quoted one that holds no double quote or backslash, else any other text.
-_PIECES = re.compile(r'''("(?:[^"\\]|\\.)*")|('[^'"\\]*')''')
+_QUOTE = re.compile("[\"']")
+_READ = re.compile(r'''"(?:[^"\\]|\\.)*("?)|'[^'"\\]*('?)''')
 _EQ2 = re.compile(r"(?<![=!<>~])==(?!=)")
 _BARE_SERVICE = re.compile(r"(?<![\w.])service\.name")
 _STATUS_HEAD = re.compile(r"(?<![\w.])(status\s*=\s*)$")
@@ -99,11 +101,11 @@ _STATUS_HEAD = re.compile(r"(?<![\w.])(status\s*=\s*)$")
 def _pieces(text: str) -> list:
     """text cut into [kind, text] pairs: "s" for a quoted string (either kind), "o" for what is between them."""
     out, at = [], 0
-    for m in _PIECES.finditer(text):
-        if m.start() > at:
-            out.append(["o", text[at:m.start()]])
-        out.append(["s", m.group(0)])
-        at = m.end()
+    for start, end in strings_of(text, _QUOTE, _READ):
+        if start > at:
+            out.append(["o", text[at:start]])
+        out.append(["s", text[start:end]])
+        at = end
     if at < len(text):
         out.append(["o", text[at:]])
     return out

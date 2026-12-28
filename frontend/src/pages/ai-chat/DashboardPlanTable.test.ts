@@ -80,7 +80,7 @@ describe('reading the plan a tool call carries', () => {
   })
 
   it('lists under the answer only the plans no card shows', () => {
-    const calls = [{ function: 'dashboards_create', plan: HELD, call_id: 0 }, { function: 'dashboards_create', plan: PASSED, call_id: 1, approval_id: 'ap1' }, { function: 'prometheus_query', result: 'x' }]
+    const calls = [{ function: 'dashboards_create', plan: HELD, call_id: 0 }, { function: 'dashboards_create', plan: PASSED, call_id: 1, approval_id: 'ap1' }, { function: 'metrics_query', result: 'x' }]
     expect(heldPlans(calls).map((p) => p.plan.problems)).toEqual([3])
     expect(heldPlans(undefined)).toEqual([])
   })
@@ -200,7 +200,7 @@ describe('an answer with a builder write', () => {
   })
 
   it('draws no plan for an answer without one', () => {
-    expect(bubble([{ function: 'prometheus_query', result: 'x' }])).not.toContain('dashboard-plan')
+    expect(bubble([{ function: 'metrics_query', result: 'x' }])).not.toContain('dashboard-plan')
     expect(layers).toEqual([])
   })
 })

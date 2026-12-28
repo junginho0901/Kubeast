@@ -42,9 +42,9 @@ const chart = (over: Partial<ChatChartData> = {}): ChatChartData => ({
   truncated: false,
   ...over,
 })
-const promCall = (c = chart()) => ({ function: 'prometheus_query', args: { promql: c.promql, chart: true }, result: '', chart: c })
+const promCall = (c = chart()) => ({ function: 'metrics_query', args: { promql: c.promql, chart: true }, result: '', chart: c })
 const lokiCall = (c = chart({ title: 'Errors', promql: 'sum(count_over_time({k8s_namespace_name="shop"} |= "error" [5m]))' })) =>
-  ({ function: 'loki_query', args: { logql: c.promql, chart: true }, result: '', chart: c })
+  ({ function: 'logs_query', args: { logql: c.promql, chart: true }, result: '', chart: c })
 
 const draw = (toolCalls: unknown[], actions?: ChatChartAction[]) => {
   const charts = createElement(ChatCharts, { toolCalls })
@@ -93,7 +93,7 @@ describe("the actions under a chat answer's graph", () => {
 
 describe('a saved read whose query holds a placeholder for a masked value', () => {
   const call = (query: string) => ({
-    function: 'loki_query',
+    function: 'logs_query',
     args: { logql: query },
     result: JSON.stringify({ kind: 'log', lines: [{ time: '2026-12-04T00:00:00Z', line: 'login failed' }] }),
     explore_links: [{ store: 'loki', query, path: '/explore?store=loki&expr=&kind=logs&from=1000&to=2000&cluster=c1' }],

@@ -144,7 +144,7 @@ async def test_a_role_without_an_ai_read_gives_the_model_none_of_its_names(monke
 
     monkeypatch.setattr(api, "gate_tools", gate)
     monkeypatch.setattr(dashboard_material, "reader", lambda authorization: stores)
-    out = await api.read_material(_service(["prometheus_metrics", "dashboards_create"]), "Bearer x", "c1", "m")
+    out = await api.read_material(_service(["metrics_names", "dashboards_create"]), "Bearer x", "c1", "m")
     assert "Metric names" in out.text and "Log label" not in out.text and "Namespaces" not in out.text
     assert [p for p, _ in stores.seen if p == dashboard_builder.LOG_LABELS_PATH] == [] and out.unread == []
 

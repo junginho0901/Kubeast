@@ -14,8 +14,8 @@ const link = (store: string, query: string, kind: string, hours = 1, namespace =
 const call = (fn: string, args: Record<string, unknown>, result: unknown, links: unknown[], chart?: unknown) =>
   ({ function: fn, args, result: typeof result === 'string' ? result : JSON.stringify(result), explore_links: links, ...(chart ? { chart } : {}) })
 
-const instant = call('prometheus_query', { promql: 'up' }, { range: false, results: [{ metric: { pod: 'a', __name__: 'up' }, value: 1 }, { metric: { pod: 'b' }, value: 0 }] }, [link('prometheus', 'up', 'timeseries', 0.1)])
-const logs = call('loki_query', { logql: '{app="web"}' }, { kind: 'log', lines: [{ ts: '2026-12-04T00:00:01Z', line: 'boom' }, { ts: 'x', line: 'ok' }] }, [link('loki', '{app="web"}', 'logs', 1, 'shop')])
+const instant = call('metrics_query', { promql: 'up' }, { range: false, results: [{ metric: { pod: 'a', __name__: 'up' }, value: 1 }, { metric: { pod: 'b' }, value: 0 }] }, [link('prometheus', 'up', 'timeseries', 0.1)])
+const logs = call('logs_query', { logql: '{app="web"}' }, { kind: 'log', lines: [{ ts: '2026-12-04T00:00:01Z', line: 'boom' }, { ts: 'x', line: 'ok' }] }, [link('loki', '{app="web"}', 'logs', 1, 'shop')])
 const search = call('traces_search', { traceql: '{ status = error }' }, { traces: [{ traceId: 'ab12', matched: 3, spans: [{ spanId: 's', name: 'SECRET-NAME', attrs: { prompt: 'x' } }] }, { traceId: 'not hex', matched: 1 }] }, [link('tempo', '{ status = error }', 'traces')])
 
 describe('the query of a read that is no prometheus graph', () => {
@@ -25,7 +25,7 @@ describe('the query of a read that is no prometheus graph', () => {
     expect(callQueryOf(search)).toMatchObject({ store: 'tempo', kind: 'table' })
   })
   it('keeps a fixed window as the times it ran over', () => {
-    const fixed = call('loki_query', { logql: 'x', since_time: '2026-12-04T00:00:00Z', until_time: '2026-12-04T01:00:00Z' }, { kind: 'log', lines: [] }, [link('loki', 'x', 'logs')])
+    const fixed = call('logs_query', { logql: 'x', since_time: '2026-12-04T00:00:00Z', until_time: '2026-12-04T01:00:00Z' }, { kind: 'log', lines: [] }, [link('loki', 'x', 'logs')])
     expect(callQueryOf(fixed)?.range).toEqual({ from: '2026-12-04T00:00:00.000Z', to: '2026-12-04T01:00:00.000Z' })
   })
   it('is none without a link of the call, for an address that is not Explore, or for another tool', () => {
@@ -35,7 +35,7 @@ describe('the query of a read that is no prometheus graph', () => {
   })
   it('makes a log metric and a trace metrics graph a query too, and leaves a log graph with no link as it was', () => {
     const c = { title: 'Errors', unit: '', promql: 'rate({a="b"}[5m])', series: [{ label: 'x', points: [[1, 2]] }], start: '2026-12-04T00:00:00Z', end: '2026-12-04T01:00:00Z' } as unknown as ChatChartData
-    const lokiMetric = call('loki_query', { logql: c.promql, chart: true }, { kind: 'metric' }, [link('loki', c.promql, 'timeseries')], c)
+    const lokiMetric = call('logs_query', { logql: c.promql, chart: true }, { kind: 'metric' }, [link('loki', c.promql, 'timeseries')], c)
     expect(chartQueryOf(lokiMetric)).toMatchObject({ store: 'loki', kind: 'timeseries', title: 'Errors' })
     expect(chartQueryOf({ ...lokiMetric, explore_links: undefined })).toBeNull()
   })

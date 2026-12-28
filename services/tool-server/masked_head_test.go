@@ -193,7 +193,7 @@ func TestACallWithNoTableGivesOnePersonOneNumber(t *testing.T) {
 	toolServerForSecrets(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(storeAnswerWith(`["from ann@example.com` + strings.Repeat(" b", 150) + `","bob@example.com and ann@example.com"]`)))
 	})
-	got := callTool(t, "prometheus_query", map[string]interface{}{"promql": `sum(up{pod="a"})`})
+	got := callTool(t, "metrics_query", map[string]interface{}{"promql": `sum(up{pod="a"})`})
 	if strings.Count(got.Content, "<EMAIL_1>") != 2 || strings.Count(got.Content, "<EMAIL_2>") != 1 {
 		t.Fatalf("%s %s", got.Content, got.Error)
 	}

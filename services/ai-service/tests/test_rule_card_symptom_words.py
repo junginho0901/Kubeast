@@ -10,6 +10,7 @@ import pytest
 from app.services import rule_cards
 from app.services.ai.tools import get_tools_definition
 from app.services.tool_whitelists import READONLY_TOOL_NAMES
+from tests.renamed_tools import earlier
 
 OFF = rule_cards.cards_of("", "")
 ON = rule_cards.cards_of("", "", True)
@@ -346,6 +347,6 @@ def test_with_the_switch_off_the_cards_read_as_they_did_before_the_symptoms():
     tools = {tool for card in OFF for check in card.checks for tool in check.tools}
     text = "\n".join(rule_cards.render([card], tools, source=source)[0]
                      for card in OFF for source in (rule_cards.INVESTIGATION_SOURCE, rule_cards.CHAT_SOURCE))
-    assert hashlib.sha256(text.encode()).hexdigest() == OFF_CARDS
+    assert hashlib.sha256(earlier(text).encode()).hexdigest() == OFF_CARDS
 
 

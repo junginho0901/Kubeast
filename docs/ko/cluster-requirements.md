@@ -42,7 +42,7 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 | Argo CD 가드 | Argo CD 추적 어노테이션 — §12 | `gitops.argocd.enabled`(끔) | 배지·경고 없음 |
 | AI `timeline`의 `view: "changes"`. 모델에 이 보기를 제공하려면 `ai.timelineChanges`를 켜야 합니다. 기본값이 켬인 `ai.causeMode`를 켠 채로 두면 사건 요약에서도 변경 내역을 읽으므로 k8s-service가 changes 경로의 요청을 처리합니다. 이 경로는 요청한 사용자의 권한으로 읽고 시각·관리자·이름·이미지·필드와 키 이름만 반환합니다. 값은 반환하지 않습니다. | 사용자의 ReplicaSet·ControllerRevision·ConfigMap·Secret(메타데이터만 요청, `as=PartialObjectMetadataList`)·HPA·파드·노드 `list`, Argo CD가 돌아가는 곳이면 `applications.argoproj.io` `list` — §1. 특정 네임스페이스의 변경 내역을 조회할 때는 두 경우에 추가 권한이 필요합니다. `ai.timelineChangesMore`를 켰거나 `ai.causeMode`의 사건 요약에서 조회하는 경우에는 해당 네임스페이스에서 Job·NetworkPolicy·Service·Deployment·StatefulSet의 `list` 권한도 필요합니다. 이때는 모두 메타데이터만 요청하며 필요한 권한은 `view`에 있습니다. `view`에는 Secret이 없어 Read는 Secret과 Helm 릴리스를 못 읽습니다. 네임스페이스 없이 부르면 전체 네임스페이스의 재시작에는 클러스터 전체 파드 `list`가 필요합니다(접근 검토로 확인) | — | 목록 조회가 거부된 출처는 `summary.not_read`(전체 재시작은 `summary.skipped`)에 표시하고 개수는 null로 반환합니다. 일부 네임스페이스에만 권한이 없으면 허용된 범위만 집계하고 해당 출처의 이름을 `summary.not_read_in`에 표시합니다. 다른 출처는 정상적으로 반환합니다 |
 | 리비전 diff(`features.timelineDiff.enabled`, alpha, 기본 꺼짐): Deployment·StatefulSet·DaemonSet의 Rollback 창과 Timeline 롤아웃 줄이 두 리비전의 파드 템플릿을 비교 | 그 네임스페이스의 ReplicaSet(Deployment) 또는 ControllerRevision(StatefulSet·DaemonSet)에 대한 사용자의 `list` — 리비전 목록과 같은 읽기입니다. 쿠버네티스가 남긴 리비전(`revisionHistoryLimit`, Deployment 기본 10)만 비교할 수 있습니다. 답에서 환경 변수 값, 자격 증명처럼 보이는 명령·인자, last-applied 주석은 가려집니다 | — | 쿠버네티스가 버린 리비전은 남은 번호를 알려 주는 404, `list`가 없으면 클러스터의 403 |
-| `ai.causeDiscovery`(AI `issues`, `anomaly_rank`, `logsearch`, `loki_query`, `k8s_check_service_connectivity`) | `issues`와 `anomaly_rank`: 사용자의 Service `list`(셀렉터·포트·kubectl의 last-applied 주석이 든 객체 전체). 네임스페이스를 준 `issues`: 그 네임스페이스의 NetworkPolicy `list`와, 두 스위치와 상관없이 `ai.timelineChangesMore`를 켠 위 changes 보기가 읽는 것. `logsearch`와 `loki_query`: 줄에 나온 파드의 `get`(네임스페이스마다 kubectl 읽기 한 번, 파드 많아야 3개). `k8s_check_service_connectivity`: Service 셀렉터로 파드 `list` | `ai.causeDiscovery`(켬) | Service: 까닭이 든 `Collector` 행 `service_wiring`(`NotChecked`). NetworkPolicy나 changes 보기의 출처: 그 이름이 든 `Collector` 행 `changes_near`(`NotRead`). 파드: `after_start_seconds` 없는 `shapes_note`, 또는 `path.not_read`. 나머지 결과는 정상적으로 반환합니다 |
+| `ai.causeDiscovery`(AI `issues`, `anomaly_rank`, `logsearch`, `logs_query`, `k8s_check_service_connectivity`) | `issues`와 `anomaly_rank`: 사용자의 Service `list`(셀렉터·포트·kubectl의 last-applied 주석이 든 객체 전체). 네임스페이스를 준 `issues`: 그 네임스페이스의 NetworkPolicy `list`와, 두 스위치와 상관없이 `ai.timelineChangesMore`를 켠 위 changes 보기가 읽는 것. `logsearch`와 `logs_query`: 줄에 나온 파드의 `get`(네임스페이스마다 kubectl 읽기 한 번, 파드 많아야 3개). `k8s_check_service_connectivity`: Service 셀렉터로 파드 `list` | `ai.causeDiscovery`(켬) | Service: 까닭이 든 `Collector` 행 `service_wiring`(`NotChecked`). NetworkPolicy나 changes 보기의 출처: 그 이름이 든 `Collector` 행 `changes_near`(`NotRead`). 파드: `after_start_seconds` 없는 `shapes_note`, 또는 `path.not_read`. 나머지 결과는 정상적으로 반환합니다 |
 | `ai.quietChanges`(위 changes 보기와 AI `issues`) | changes 보기: 목록을 더 읽지 않습니다(쓰는 파드는 원래 읽는 파드에서). 지정한 네임스페이스에서는 클러스터 Prometheus의 §3 kube-state-metrics 레플리카 시리즈. `issues`: 사용자의 Service `list`(접근 검토로 확인) — 개요 인포머(`kubeast:cache`로 감시)가 답하고, 이 점검을 위해 목록을 따로 읽지 않음 | `ai.quietChanges`(켬) | 레플리카 수: `summary.notes.replica_history`와 null. Service: 까닭(그 클러스터에 인포머가 안 돎, 또는 사용자가 Service를 list할 수 없음)이 든 `Collector` 행 `service_endpoints`(`NotChecked`), 점검의 나머지는 그대로 |
 | NetworkPolicy 보기와 연결 확인 | NetworkPolicy를 강제하는 네트워크 플러그인, 관련 네임스페이스 읽기 권한 — §7 | — | 결과는 정책에 따른 판정입니다. 실제로 규칙을 적용하는지는 클러스터의 네트워크 플러그인에 달려 있습니다. 규칙이 사용자가 읽지 못하는 네임스페이스 레이블을 쓰면 "알 수 없음" |
 | 최근 흐름(드로어, AI `network_flows`) | TLS로 서비스하는 Cilium Hubble Relay, Relay Service의 `services/proxy` create 권한 — §16 | `features.networkFlows.enabled`(끔) | 화면 항목과 도구가 숨겨지고 API는 404를 반환합니다. 클러스터 권한이 없으면 403입니다 |
@@ -296,15 +296,15 @@ VictoriaMetrics는 Prometheus 질의 API를 제공하므로 화면과 AI 도구�
   - 클러스터 구성은 테넌트 경로가 필요해 자동 발견 대상에서 제외합니다. 다음 중 하나로 지정하세요.
     - 경로를 포함한 Service: `monitoring/vmselect-<이름>:8481/select/<테넌트>/prometheus`
     - 중앙 저장소 주소: `http://vmselect-<이름>.<ns>.svc:8481/select/0/prometheus`, 클러스터 레이블 값과 함께
-- 알림 규칙(AI `prometheus_rules`): 규칙은 vmalert에 있습니다.
+- 알림 규칙(AI `metrics_rules`): 규칙은 vmalert에 있습니다.
   - 단일 서버나 vmselect에 `-vmalert.proxyURL=<vmalert 주소>`가 설정되어 있어야 `/api/v1/rules`가 vmalert 규칙을 돌려줍니다.
   - 이 설정이 없으면 VM은 빈 목록을 반환합니다. Kubeast는 실제 "규칙 없음"과 구분해 "이 저장소는 규칙을 주지 않는다"고 안내합니다.
-- 수집 대상(AI `prometheus_targets`): 저장소 구성에 따라 결과가 다릅니다.
+- 수집 대상(AI `metrics_targets`): 저장소 구성에 따라 결과가 다릅니다.
   - 단일 서버가 직접 수집하면(`-promscrape.config`) 수집 대상 목록을 반환합니다.
   - vmagent나 원격 쓰기로 받으면 빈 목록이 옵니다.
   - vmselect는 그 API가 없어 400 `unsupported path requested`를 돌려줍니다.
   - 빈 목록과 400인 경우 모두 `up` 지표로 대신합니다.
-- 메타데이터(AI `prometheus_metrics`의 타입·설명): v1.137부터 기본으로 저장합니다(`-enableMetadata`). 메모리에만 저장하므로 재시작하면 다시 쌓일 때까지 이름만 보입니다.
+- 메타데이터(AI `metrics_names`의 타입·설명): v1.137부터 기본으로 저장합니다(`-enableMetadata`). 메모리에만 저장하므로 재시작하면 다시 쌓일 때까지 이름만 보입니다.
 - 공유 저장소에는 클러스터마다 값이 필요합니다: 등록된 클러스터 둘 이상이 같은 주소와 테넌트를 읽으면(설치 전체 `features.prometheus.url` 포함) 그 안에 클러스터 레이블 값이 없는 클러스터는 읽지 않습니다. 읽기는 409("이 저장소는 다른 클러스터와 공유되는데 이 클러스터의 값이 없음")로 답하고, 그렇게 저장하면 400이며, 관리 → 클러스터 → Check의 Prometheus 줄이 빨갛게 바뀝니다. 값 없이 읽는 클러스터가 있는 주소에 다른 클러스터를 저장하는 것도 그 클러스터 이름을 알려 주는 400입니다(주소 비교 방식은 [여러 클러스터가 읽는 지표·로그 저장소](operations.md#여러-클러스터가-읽는-지표로그-저장소)). 이 클러스터의 시리즈만 담는 저장소는 값이 필요 없습니다. 여러 클러스터의 시리즈를 담는 저장소는 Kubeast에 그중 한 클러스터만 등록했더라도 값이 필요합니다. 값이 없으면 읽기에 클러스터 조건이 붙지 않아 Prometheus 수치, 최적화 추천, PVC 사용량에 다른 클러스터의 시리즈가 섞일 수 있고, 읽기를 거절하거나 Check 줄을 빨갛게 바꾸는 것도 없습니다. 이때 저장소의 kube_node_info에 클러스터 레이블 값이 둘 이상이면 질의 답에 경고가 붙고 Check 줄이 노랗게 바뀝니다. 클러스터 안 Service로 지정한 저장소는 그 클러스터의 API 서버로 읽으므로 세지 않습니다. Service로 지정한 지표 저장소에는 클러스터 값과 테넌트를 둘 수 없습니다. API 서버를 거치는 질의에는 적용되지 않기 때문입니다. 그렇게 저장하면 400이고, 전에 그렇게 저장한 등록은 두 값 없이 읽고, 질의 답에 경고가 붙으며 Check 줄은 노란색입니다. 그 클러스터에서 네임스페이스로 제한된 사람은 409입니다. 여러 클러스터를 담는 저장소(예: 클러스터 안의 Thanos Query)는 URL과 클러스터 값으로 지정하고, 이 클러스터의 시리즈만 담는 Service라면 값과 테넌트를 비우세요.
 - 클러스터 레이블 주입: 여러 클러스터가 함께 쓰는 저장소라면 Kubeast가 Prometheus 파서로 `cluster="<값>"`을 넣습니다.
   - 그래서 MetricsQL 전용 문법(`WITH`, `[d]` 없는 `rate(x)` 등)은 400으로 거부됩니다.
@@ -622,10 +622,10 @@ receivers:
 
 ## 14. 로그 저장소 (로그 검색)
 
-Kubeast는 Loki 데이터를 읽기만 합니다. 읽는 경로는 `query_range`, `labels`, `label/<이름>/values`, `patterns`, `index/stats`입니다. AI의 `loki_query`는 메트릭 쿼리도 씁니다. 마지막 경로는 AI의 미리 좁히기 `anomaly_rank`가 로그를 검사하기 전에 읽고, `features.logSearch.queryMaxBytes`를 지정하면 `loki_query`도 읽습니다. AI의 `loki_query`는 네임스페이스 라벨 이름을 바꿔 `query_range`를 한 번 더 읽을 수 있고, 오류 낱말로 센 결과가 있으면 그 줄의 등급을 한 번 더 읽습니다.
+Kubeast는 Loki 데이터를 읽기만 합니다. 읽는 경로는 `query_range`, `labels`, `label/<이름>/values`, `patterns`, `index/stats`입니다. AI의 `logs_query`는 메트릭 쿼리도 씁니다. 마지막 경로는 AI의 미리 좁히기 `anomaly_rank`가 로그를 검사하기 전에 읽고, `features.logSearch.queryMaxBytes`를 지정하면 `logs_query`도 읽습니다. AI의 `logs_query`는 네임스페이스 라벨 이름을 바꿔 `query_range`를 한 번 더 읽을 수 있고, 오류 낱말로 센 결과가 있으면 그 줄의 등급을 한 번 더 읽습니다.
 모두 GET이므로 Grafana 데이터소스 프록시로도 읽을 수 있습니다. Loki와 수집기는 설치하지 않습니다.
 
-패턴(`loki_patterns`)을 쓰려면 Loki에 `pattern_ingester: enabled: true`가 있어야 하며, 꺼져 있으면 이 도구만 "없음"을 반환합니다.
+패턴(`logs_patterns`)을 쓰려면 Loki에 `pattern_ingester: enabled: true`가 있어야 하며, 꺼져 있으면 이 도구만 "없음"을 반환합니다.
 Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 30줄 이상 나타난 패턴입니다.
 
 미리 좁히기의 로그 검사(`anomaly_rank`):

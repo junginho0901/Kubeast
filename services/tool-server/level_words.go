@@ -1,5 +1,5 @@
-// The level of log lines, as k8s-service reads it from the newest lines (logsearch/labels?levels=): what loki_labels
-// says of it, and what a loki_query that found nothing with a level in it says.
+// The level of log lines, as k8s-service reads it from the newest lines (logsearch/labels?levels=): what logs_labels
+// says of it, and what a logs_query that found nothing with a level in it says.
 
 package main
 
@@ -148,7 +148,7 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	}
 	selected := "the selector's newest lines (other filters not applied)"
 	if name := levelNotRead(logql); lv.Name == "" && name != "" {
-		return fmt.Sprintf("The query filters on %s, which is not a name this check reads (level, severity, lvl, loglevel), so whether the lines have it is not known: see whether loki_labels lists it (values or metadata_names) and look at its values before saying there is none of that level, or filter by the level written in the text: %s. %s", name, textFilterList(lv.TextFilters), foundByWord)
+		return fmt.Sprintf("The query filters on %s, which is not a name this check reads (level, severity, lvl, loglevel), so whether the lines have it is not known: see whether logs_labels lists it (values or metadata_names) and look at its values before saying there is none of that level, or filter by the level written in the text: %s. %s", name, textFilterList(lv.TextFilters), foundByWord)
 	}
 	if lv.Name == "" && parsesLines.MatchString(logql) {
 		return fmt.Sprintf("None of %d of %s has a level field in the store. The query takes it out of the lines with a parser, which this check did not run, so whether the lines write it is not known. To check, filter by the level written in the text: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
@@ -170,7 +170,7 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 		out += " The other lines have no such field, so this 0 says nothing about them. For those: " + textFilterList(lv.TextFilters) + "."
 	}
 	if n := len(lv.Unclassified); n > 0 {
-		out += " Values that are not level words (a number, for one) are not covered by the filters loki_labels gives: judge what they mean and filter on the values themselves."
+		out += " Values that are not level words (a number, for one) are not covered by the filters logs_labels gives: judge what they mean and filter on the values themselves."
 		if n == len(lv.Values) && filtersOn(logql, lv.Name) {
 			return out + " This 0 does not mean none of that level."
 		}
@@ -256,7 +256,7 @@ func wordCount(ctx context.Context, headers http.Header, namespace, logql string
 		return said + unreadLevels
 	case lv.Lines == 0:
 	case lv.Name != "" && len(lv.Unclassified) > 0:
-		return said + " The lines keep their level in " + lv.Name + " with values that are not level words: judge from its values (loki_labels) which are errors."
+		return said + " The lines keep their level in " + lv.Name + " with values that are not level words: judge from its values (logs_labels) which are errors."
 	case lv.Name != "" && lv.WithLevel < lv.Lines && byField != "" && byText != "":
 		return said + fmt.Sprintf(" %d of the %d newest lines keep a level in %s: for errors by level use %s, and for the other lines %s. %s", lv.WithLevel, lv.Lines, lv.Name, byField, byText, textOnly)
 	case lv.Name != "" && lv.WithLevel == lv.Lines && byField != "":

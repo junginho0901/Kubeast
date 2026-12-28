@@ -20,7 +20,7 @@ beforeAll(async () => {
 })
 
 const PATH = '/explore?store=prometheus&expr=up&kind=timeseries&from=1&to=2&cluster=kind-a'
-const call = { function: 'prometheus_query', explore_links: [{ store: 'prometheus', query: 'up', path: PATH }] }
+const call = { function: 'metrics_query', explore_links: [{ store: 'prometheus', query: 'up', path: PATH }] }
 
 function draw(modules: string[] | undefined, perms: string[], toolCalls: unknown[] = [call], namespaces?: string[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -180,11 +180,11 @@ describe('a stored panel link whose list was cut', () => {
   const words = en.aiChat.morePanels
 
   it('says that other panels may read the metric, once', () => {
-    const html = draw(['dashboards'], [EXPLORE_PERMISSION], [{ function: 'prometheus_query', explore_links: [panel('a'), panel('b', true)] }])
+    const html = draw(['dashboards'], [EXPLORE_PERMISSION], [{ function: 'metrics_query', explore_links: [panel('a'), panel('b', true)] }])
     expect(html.split(words)).toHaveLength(2)
   })
 
   it('says nothing for a list that was whole', () => {
-    expect(draw(['dashboards'], [EXPLORE_PERMISSION], [{ function: 'prometheus_query', explore_links: [panel('a')] }])).not.toContain(words)
+    expect(draw(['dashboards'], [EXPLORE_PERMISSION], [{ function: 'metrics_query', explore_links: [panel('a')] }])).not.toContain(words)
   })
 })

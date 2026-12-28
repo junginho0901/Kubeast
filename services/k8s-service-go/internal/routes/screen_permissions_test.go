@@ -182,7 +182,7 @@ func TestTheRouteBehindAToolAsksWhatTheTableSays(t *testing.T) {
 		{"get_cluster_overview", nil, http.MethodGet, "/api/v1/overview"},
 		{"get_node_metrics", nil, http.MethodGet, "/api/v1/metrics/nodes"},
 		{"get_pod_metrics", nil, http.MethodGet, "/api/v1/metrics/pods?namespace=x"},
-		{"prometheus_query", nil, http.MethodGet, "/api/v1/prometheus/query?query=up"},
+		{"metrics_query", nil, http.MethodGet, "/api/v1/prometheus/query?query=up"},
 		{"traces_search", nil, http.MethodGet, "/api/v1/traces/search"},
 		{"issues", nil, http.MethodGet, "/api/v1/issues?namespace=x"},
 		{"anomaly_rank", nil, http.MethodGet, "/api/v1/namespaces/x/anomalies"},

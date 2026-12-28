@@ -7,7 +7,7 @@ investigated in AI Chat as every alert investigation is:
   (prompts.cause_mode_message, investigation/prompt.py);
 - at most TOOL_LIMIT tools, in the order of TOOL_ORDER among those the turn would offer anyway (pick_tools): the permission
   tables and the feature gates decide first, this only leaves tools out; where alerts_list is offered with `routing` and the
-  question names alerts, silences or inhibitions (asks_about_alerts), prometheus_rules and alerts_list come first;
+  question names alerts, silences or inhibitions (asks_about_alerts), metrics_rules and alerts_list come first;
 - each call is counted by the axes its tool and arguments read (axes_of, TOOL_AXES); once, before the answer, the model is
   told the axes the offered tools could read and no call read (Turn.note_before_answer) — no order, one note at most, none
   while the last round's calls all failed or fewer than two model calls are left;
@@ -349,7 +349,7 @@ SUGGEST = {
     NETWORK_POLICY: ("network_policy_check", "network_policy_effective"),
     DNS: ("k8s_get_resources", "k8s_get_pod_logs"),
     CONFIG: ("k8s_get_resource_yaml", "k8s_describe_resource"),
-    RESOURCES: ("get_pod_metrics", "prometheus_query"),
+    RESOURCES: ("get_pod_metrics", "metrics_query"),
     ADMISSION: ("k8s_get_resources", "policy_reports"),
     SCHEDULING: ("k8s_describe_resource", "get_node_metrics"),
     TRACES: ("traces_search", "traces_compare"),
@@ -412,9 +412,9 @@ TOOL_AXES: dict[str, Reads] = {
     # logs
     "k8s_get_pod_logs": Reads((LOGS,)),
     "logsearch": Reads((LOGS,)),
-    "loki_query": Reads((LOGS,)),
-    "loki_patterns": Reads((LOGS,)),
-    "loki_labels": Reads(),
+    "logs_query": Reads((LOGS,)),
+    "logs_patterns": Reads((LOGS,)),
+    "logs_labels": Reads(),
     "logfiles": Reads((LOGS,)),
     "traces_search": Reads((LOGS,)),
     "traces_get": Reads((LOGS,)),
@@ -437,11 +437,11 @@ TOOL_AXES: dict[str, Reads] = {
     # use and metrics
     "get_pod_metrics": Reads((RESOURCES,)),
     "get_node_metrics": Reads((RESOURCES, SCHEDULING)),
-    "prometheus_query": Reads((RESOURCES,)),
-    "prometheus_metrics": Reads(),
-    "prometheus_labels": Reads(),
-    "prometheus_rules": Reads(),
-    "prometheus_targets": Reads(),
+    "metrics_query": Reads((RESOURCES,)),
+    "metrics_names": Reads(),
+    "metrics_labels": Reads(),
+    "metrics_rules": Reads(),
+    "metrics_targets": Reads(),
     "alerts_list": Reads(),
     "cost": Reads((RESOURCES,)),
     "optimization": Reads((RESOURCES,)),
@@ -588,11 +588,11 @@ TOOL_LIMIT = 24
 TOOL_ORDER = (
     "issues", "anomaly_rank", "k8s_describe_resource", "k8s_get_pod_logs", "k8s_get_events", "k8s_get_resources", "timeline",
     "k8s_get_resource_yaml", "k8s_find_resource", "k8s_check_service_connectivity", "network_policy_check", "resource_graph",
-    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_search", "traces_get", "traces_compare",
-    "alerts_list", "prometheus_rules", "traces_metrics", "alerts_inbox",
-    "helm_read", "k8s_jq_query", "loki_query", "network_policy_effective", "gitops_status",
-    "prometheus_metrics", "loki_patterns", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
-    "k8s_count", "storage_summary", "prometheus_labels", "loki_labels", "traces_tags",
+    "get_pod_metrics", "get_node_metrics", "metrics_query", "logsearch", "traces_search", "traces_get", "traces_compare",
+    "alerts_list", "metrics_rules", "traces_metrics", "alerts_inbox",
+    "helm_read", "k8s_jq_query", "logs_query", "network_policy_effective", "gitops_status",
+    "metrics_names", "logs_patterns", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
+    "k8s_count", "storage_summary", "metrics_labels", "logs_labels", "traces_tags",
     "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
     "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",
 )
@@ -600,7 +600,7 @@ TOOL_ORDER = (
 # A question that speaks of the alert store's own objects (alerts, silences, inhibitions) takes the rules and the alerts
 # among the tools when alerts_list is offered with `routing`: the two are far down TOOL_ORDER and would not be picked.
 _ALERT_TOPIC = re.compile(r"\balert\w*|\bsilenc\w*|\binhibit\w*|\bfir(?:e|es|ed|ing)(?![a-z])|알림|알람|경보|얼럿|알럿|얼러트|노티|무음|사일런스|억제|(?<![서어])울(?:리|려|렸|린|릴|림|립)")
-ALERT_FIRST = ("prometheus_rules", "alerts_list")
+ALERT_FIRST = ("metrics_rules", "alerts_list")
 
 
 def asks_about_alerts(text: str) -> bool:
@@ -638,8 +638,8 @@ def note_turns_on() -> bool:
 
 
 # ai.causeToolDiscovery: the tools that find the names a query tool takes, offered with it past TOOL_LIMIT.
-DISCOVERY_PAIRS = {"prometheus_query": ("prometheus_metrics", "prometheus_labels"), "traces_search": ("traces_tags",),
-                   "loki_query": ("loki_labels",)}
+DISCOVERY_PAIRS = {"metrics_query": ("metrics_names", "metrics_labels"), "traces_search": ("traces_tags",),
+                   "logs_query": ("logs_labels",)}
 DISCOVERY_MAX = 3
 
 
@@ -1718,13 +1718,13 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
 
 def investigation_turn(tools: Sequence[dict], *, start: Optional[datetime] = None, naming_after: bool = False,
                        grant: Sequence[str] = (), language: str = "", symptom: str = "") -> Turn:
-    """The mode for one alert investigation: its alert asks why. prometheus_rules first, as its prompt reads it first.
+    """The mode for one alert investigation: its alert asks why. metrics_rules first, as its prompt reads it first.
     `language`: the name of the language the settings give the report ("Korean"), which the run after a note is told.
     `start`: the alert's start; `naming_after`: ai.causeNaming asks about its rca block in the second ask (runner.settle);
     `grant`: the namespaces the run's token is limited to (grant_of), whose axes outside it are neither noted nor counted
     (Turn.outside_rule goes into the prompt); `symptom`: the alert's name and summary, which with ai.causeTraceFirst tell
     whether the trace reads are an axis of their own (trace_first.axis)."""
-    picked = pick_tools(tools, first=("prometheus_rules",))
+    picked = pick_tools(tools, first=("metrics_rules",))
     turn = Turn(offered=frozenset(tool_name(t) for t in picked), report=True, tools=picked, start=start,
                 naming_after=naming_after, outside=outside_grant(grant), language=language)
     turn.trace_axis = trace_first.axis(turn.offered, symptom)

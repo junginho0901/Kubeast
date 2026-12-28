@@ -14,7 +14,7 @@
  ],
  "tools": [
   [
-   "prometheus_rules",
+   "metrics_rules",
    "alerts_list"
   ]
  ]

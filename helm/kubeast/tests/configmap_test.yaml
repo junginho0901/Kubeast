@@ -444,7 +444,7 @@ tests:
           alerts: [PaymentsDBLatencyHigh]
           checks:
             - check: The database's slow queries over the window
-              tools: [prometheus_query]
+              tools: [metrics_query]
       ai.ruleCards.remove: [network_policy, dns]
     asserts:
       - equal:
@@ -458,7 +458,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_RULE_CARDS
-          value: '[{"alerts":["PaymentsDBLatencyHigh"],"checks":[{"check":"The database''s slow queries over the window","tools":["prometheus_query"]}],"kind":"payments-db","title":"Payments database slow"}]'
+          value: '[{"alerts":["PaymentsDBLatencyHigh"],"checks":[{"check":"The database''s slow queries over the window","tools":["metrics_query"]}],"kind":"payments-db","title":"Payments database slow"}]'
       - equal:
           path: data.AI_RULE_CARDS_REMOVE
           value: network_policy,dns
