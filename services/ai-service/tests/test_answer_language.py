@@ -5,7 +5,8 @@ import time
 import pytest
 
 from tests.test_chat_turn_edges import one_turn
-from app.services.ai.language import Undecided, answer_language, build_language_directive, detect_response_language, for_lines, spoken
+from app.services.ai.language import (LAST_SAID, UNDECIDED_LINE, Undecided, answer_language, build_language_directive, detect_response_language, for_lines, spoken,
+                                      undecided_line)
 
 EARLIER = ["depot 네임스페이스에서 죽는 파드 있어?"]
 
@@ -141,3 +142,60 @@ def test_a_long_message_of_unclosed_marks_is_read_at_once(unit):
     start = time.perf_counter()
     spoken(text, [text], text)
     assert time.perf_counter() - start < 1
+
+
+# an answer asked for as a table or names alone, with a title over it or without
+@pytest.mark.parametrize("answered", [f"### ledger\n\n{_TABLE}", f"**ledger**\n\n{_TABLE}\n\n**search**:\n\n{_TABLE}", _TABLE, "ledger-config\nsearch-config\n", _LIST,
+                                      f"{_TABLE}\n... (truncated) ..."])
+def test_after_only_a_table_or_names_the_model_goes_by_the_users_last_sentence(answered):
+    assert answer_language(answered) == ""
+    said = spoken("ledger-worker", [*EARLIER, "pods in ledger, table only", "ledger-worker"], answered)
+    assert isinstance(said, Undecided)
+    assert LAST_SAID in undecided_line(said) and "go on in Korean" not in undecided_line(said)
+    assert LAST_SAID in build_language_directive(said)
+
+
+@pytest.mark.parametrize("answered", ["", "파드 목록입니다.", f"파드 목록입니다.\n\n{_TABLE}", f"16개입니다.\n\n{_TABLE}\n... (truncated) ..."])
+def test_after_an_answer_that_says_its_language_the_lines_are_as_before(answered):
+    said = spoken("ledger-worker", [*EARLIER, "ledger-worker"], answered)
+    assert undecided_line(said) == UNDECIDED_LINE and LAST_SAID not in build_language_directive(said)
+
+
+def test_a_long_line_with_no_space_is_read_at_once():
+    for unit in ("a", "**a", "#", "a  "):
+        start = time.perf_counter()
+        answer_language((unit * 64000)[:64000] + " b")
+        assert time.perf_counter() - start < 1
+
+
+# answers with no sentence: a table, names alone or code alone, after a Korean or an English request
+_BARE = ["| 배포 | 상태 |\n|---|---|\n| checkout | 대기 |", "| deploy | state |\n|---|---|\n| checkout | waiting |",
+         "checkout-api\ncart-api\norder-worker", "```\ncheckout-api 0/1 Pending\n```", "```\n주문 처리 실패\n```",
+         "## checkout\n\n```yaml\nreplicas: 0\n```", "**checkout**\n\n1. cart-api\n2. order-worker"]
+
+
+@pytest.mark.parametrize("answered", _BARE)
+@pytest.mark.parametrize("asked", ["표로만 보여줘", "names only please"])
+def test_after_an_answer_with_no_sentence_the_users_last_sentence_is_named(answered, asked):
+    earlier = ["checkout 배포 상태 알려줘", asked, "cart-api"]
+    said = spoken("cart-api", earlier, answered)
+    assert isinstance(said, Undecided) and said.unsaid
+    assert LAST_SAID in build_language_directive(said) and LAST_SAID in undecided_line(said)
+
+
+@pytest.mark.parametrize("answered", _BARE)
+def test_a_conversation_with_no_korean_stays_english_after_an_answer_with_no_sentence(answered):
+    said = spoken("cart-api", ["show me the checkout pods", "cart-api"], answered)
+    assert not isinstance(said, Undecided) and detect_response_language(said) == "English"
+
+
+@pytest.mark.parametrize("answered", ["The checkout pods are pending.", "Two are waiting:\n\n" + _BARE[1]])
+def test_after_a_switch_to_english_an_english_sentence_still_decides_it(answered):
+    said = spoken("cart-api", ["checkout 배포 상태 알려줘", "answer in English from now", "cart-api"], answered)
+    assert not isinstance(said, Undecided) and detect_response_language(said) == "English"
+
+
+@pytest.mark.parametrize("answered", ["대기 중인 파드가 둘입니다.", "## checkout\n\n파드 두 개가 대기 중입니다.\n\n" + _BARE[1]])
+def test_after_a_switch_back_to_korean_the_line_is_the_usual_one(answered):
+    said = spoken("cart-api", ["show me the checkout pods", "이제 한국어로 알려줘", "cart-api"], answered)
+    assert isinstance(said, Undecided) and not said.unsaid and undecided_line(said) == UNDECIDED_LINE

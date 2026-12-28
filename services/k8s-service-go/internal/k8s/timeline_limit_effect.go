@@ -54,8 +54,8 @@ type LimitMeasure struct {
 	OOMKilled     *float64 `json:"oom_killed,omitempty"`
 }
 
-// resourceContainers are the (regular) containers whose resources are among the fields that differ; an init container's
-// metrics carry its name without the "init:" the changes view puts in front.
+// resourceContainers are the containers, init ones too, whose resources are among the fields that differ; an init
+// container's metrics carry its name without the "init:" the changes view puts in front.
 func resourceContainers(changed []FieldChange) []string {
 	var out []string
 	for _, c := range changed {
@@ -90,14 +90,20 @@ func limitQueries(namespace, set string, containers []string, d time.Duration) [
 	}
 	pods := `namespace="` + namespace + `",pod=~"` + strings.ReplaceAll(podNameBase(set), ".", "[.]") + `[a-z0-9]+",container=~"` + strings.Join(names, "|") + `"`
 	r := fmt.Sprintf("%ds", int(d.Seconds()))
+	// kube-state-metrics names an init container's series (a sidecar's too) apart; a container has one of the two
+	state := func(fn, metric, more string) string {
+		return `(` + fn + `(kube_pod_container_` + metric + `{` + pods + more + `}[` + r + `]) or ` +
+			fn + `(kube_pod_init_container_` + metric + `{` + pods + more + `}[` + r + `]))`
+	}
+	restarts := state("increase", "status_restarts_total", "")
 	return [3]string{
 		`sum(increase(container_cpu_cfs_throttled_periods_total{` + pods + `}[` + r + `])) / ` +
 			`sum(increase(container_cpu_cfs_periods_total{` + pods + `}[` + r + `]) > 0)`,
 		`max(max by (pod, container) (max_over_time(container_memory_working_set_bytes{` + pods + `}[` + r + `])) / ` +
-			`max by (pod, container) (max_over_time(kube_pod_container_resource_limits{` + pods + `,resource="memory"}[` + r + `]) > 0))`,
-		`(sum(increase(kube_pod_container_status_restarts_total{` + pods + `}[` + r + `]) * on (namespace, pod, container) group_left ` +
-			`max by (namespace, pod, container) (max_over_time(kube_pod_container_status_last_terminated_reason{` + pods + `,reason="OOMKilled"}[` + r + `])))) ` +
-			`or (sum(increase(kube_pod_container_status_restarts_total{` + pods + `}[` + r + `])) * 0)`,
+			`max by (pod, container) (` + state("max_over_time", "resource_limits", `,resource="memory"`) + ` > 0))`,
+		`(sum(` + restarts + ` * on (namespace, pod, container) group_left ` +
+			`max by (namespace, pod, container) (` + state("max_over_time", "status_last_terminated_reason", `,reason="OOMKilled"`) + `))) ` +
+			`or (sum(` + restarts + `) * 0)`,
 	}
 }
 

@@ -41,6 +41,8 @@ class Undecided(str):
     """The answer's language is left to the model: the conversation has Korean and the current message has none outside
     quotes and code. The value is the person's last Korean message, for what needs a language with no answer to go by."""
 
+    unsaid = False  # the answer before has no sentence that says what the conversation is in: only a table, a list or names
+
 
 def _own(text: str) -> str:
     return _QUOTED.sub(" ", _CODE_SPAN.sub(" ", text or ""))
@@ -49,16 +51,18 @@ def _own(text: str) -> str:
 # a row of a table, an item of a list (numbered too) or a quoted line: what was read, not the words that answer
 _LISTED = ("|", ">", "- ", "* ", "+ ")
 _NUMBERED = re.compile(r"\d{1,3}[.)] ")
+# a heading, a label in bold, a name on a line of its own or the mark of a long answer cut for the model: no sentence either
+_LABEL = re.compile(r"#|\*\*[^*]*\*\*:?\s*$|[^\s가-힣]+\s*$|\.\.\. \(truncated\) \.\.\.")
 
 
-def _hangul_share(answer: str) -> Optional[float]:
+def _hangul_share(answer: str, labels: bool = True) -> Optional[float]:
     """The share of Hangul among the letters of an answer's sentences: what is outside code, quotes, tables, lists and
-    quoted lines. None when no sentence with a letter is left."""
+    quoted lines, and without `labels` outside headings and names too. None when no sentence with a letter is left."""
     text = answer or ""
     if text.count("```") % 2:  # an answer that was cut may leave its block open
         text += "\n```"
     lines = (line.lstrip() for line in _own(text).splitlines())
-    said = "".join(line for line in lines if not (line.startswith(_LISTED) or _NUMBERED.match(line)))
+    said = "".join(line for line in lines if not (line.startswith(_LISTED) or _NUMBERED.match(line) or not labels and _LABEL.match(line)))
     hangul, latin = sum("가" <= ch <= "힣" for ch in said), sum(ch.isascii() and ch.isalpha() for ch in said)
     return hangul / (hangul + latin) if hangul + latin else None
 
@@ -66,7 +70,7 @@ def _hangul_share(answer: str) -> Optional[float]:
 def answer_language(answer: str) -> str:
     """The language an answer is written in where it is plain: "English" with next to no Hangul in its sentences, "Korean"
     with a fifth or more, "" between the two or with no sentence."""
-    share = _hangul_share(answer)
+    share = _hangul_share(answer, labels=False)
     if share is None or 0.05 <= share < 0.2:
         return ""
     return "English" if share < 0.05 else "Korean"
@@ -79,17 +83,29 @@ UNDECIDED_LINE = (
 )
 
 
+# where the answer before does not say what the conversation is in, the user's last sentence does
+LAST_SAID = "the language of the last sentence or request the user wrote before it"
+
+
+def undecided_line(said: Undecided) -> str:
+    """The line beside a message the model chooses the language of."""
+    return UNDECIDED_LINE.replace("go on in Korean", f"go on in {LAST_SAID}") if said.unsaid else UNDECIDED_LINE
+
+
 def spoken(message: str, earlier: Sequence[str], answered: str = "") -> str:
     """The message whose language the answer is in, or Undecided. Code decides two cases only: Korean outside quotes and
     code is answered in Korean, and with no Korean earlier a message without it is answered in English."""
     own = _own(message)
     if detect_response_language(own) == "Korean":
         return message
-    if answer_language(answered) == "English":  # the conversation is in English by now
+    now = answer_language(answered)
+    if now == "English":  # the conversation is in English by now
         return own if own.strip() else message
     korean = next((said for said in reversed(earlier) if detect_response_language(_own(said)) == "Korean"), None)
     if korean is not None:
-        return Undecided(korean)
+        said = Undecided(korean)
+        said.unsaid = bool(answered) and not now
+        return said
     return own if own.strip() else message  # Korean that is only quoted does not name the language
 
 
@@ -121,8 +137,9 @@ def build_language_directive(user_message: str) -> str:
             "LANGUAGE OVERRIDE (highest priority): The user has been writing in Korean and the current message has no Korean "
             "of the user's own. If it holds an English sentence or request the user wrote, write your entire response in "
             "English. If it holds only names, numbers, logs, errors, YAML, command output or a reply of a word or two, write "
-            "your entire response in the language of the user's earlier messages (Korean, unless the user has since asked for "
-            "or changed to another). "
+            "your entire response in "
+            + (LAST_SAID if user_message.unsaid else "the language of the user's earlier messages (Korean, unless the user has since asked for or changed to another)")
+            + ". "
         )
     else:
         said = (
