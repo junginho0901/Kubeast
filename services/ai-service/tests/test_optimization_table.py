@@ -112,6 +112,11 @@ def test_a_store_of_several_clusters_is_said_to_the_explanation():
     assert "the usage may be another cluster's" in render_optimization_table(mixed)
     assert "사용량이 다른 클러스터의 것일 수 있고 이전 Pod는 세지 않았습니다" in render_optimization_table(mixed, lang="ko")
     assert "another cluster" not in render_optimization_table(SAMPLE)
+    # the source line agrees with it
+    assert "earlier Pods counted" not in render_optimization_table(mixed)
+    assert "이전 Pod 포함" not in render_optimization_table(mixed, lang="ko")
+    assert "of the Pods running now only" in render_optimization_table(mixed)
+    assert "지금 도는 Pod만" in render_optimization_table(mixed, lang="ko")
 
 
 def test_no_usage_is_said_truly_for_an_empty_a_failed_and_an_unread_store():
