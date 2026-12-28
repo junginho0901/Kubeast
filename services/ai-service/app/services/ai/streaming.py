@@ -1305,7 +1305,7 @@ async def _session_chat_turn(
         # our own fixed sentence, outside the data blocks and after the system text, which the model's cache keeps
         facts.attach(messages, change_line)
         if isinstance(spoken, language.Undecided):  # beside the message it is about: a subscription's system text stands before the history
-            facts.attach(messages, language.UNDECIDED_LINE)
+            facts.attach(messages, language.undecided_line(spoken))
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"

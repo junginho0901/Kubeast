@@ -342,3 +342,15 @@ async def test_the_line_is_under_a_subscriptions_answer_too(monkeypatch):
 
     assert "new read of the cluster" in shown(turn) and "new read of the cluster" in kept(turn)["content"]
     assert len(turn.cc.requests) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answered", ["| deploy | state |\n|---|---|\n| checkout | waiting |", "checkout-api\ncart-api",
+                                      "```\ncheckout-api 0/1 Pending\n```"])
+async def test_the_line_sent_after_an_answer_with_no_sentence_names_the_last_sentence(monkeypatch, answered):
+    from app.services.ai.language import LAST_SAID
+
+    _, _, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("checkout 상태 알려줘", "cart-api"),
+                                 answered=answered, reply="Two pods.")
+
+    assert asked(calls).endswith(f"go on in {LAST_SAID}.")
