@@ -9,7 +9,7 @@
 #   KIND_CLUSTER_NAME=kubeast-dev2 KIND_HOST_PORT=30081 scripts/kind-deploy.sh   # a second cluster
 #
 # After the first install: http://localhost:30080, admin password =
-#   kubectl -n kubeast get secret kubeast-secrets -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'
+#   kubectl -n kubeast get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'
 # Day-to-day rebuilds of one service: scripts/rebuild-kind.sh <service>.
 set -euo pipefail
 
@@ -121,5 +121,5 @@ done
 
 echo "═══ Done ═══"
 echo "  URL:   http://localhost:${KIND_HOST_PORT}"
-echo "  admin: kubectl -n ${NAMESPACE} get secret kubeast-secrets -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'"
+echo "  admin: kubectl -n ${NAMESPACE} get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'"
 echo "  demo:  read / read · write / write"

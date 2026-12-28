@@ -73,7 +73,7 @@ done
 
 # Shows the admin password in plain text: kubectl decodes it, so no base64 binary is needed
 # and the same line works in PowerShell.
-PW_CMD="kubectl -n $NAMESPACE get secret kubeast-secrets -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'"
+PW_CMD="kubectl -n $NAMESPACE get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'"
 
 printf "\n${CYAN}  ┌──────────────────────────────────────────┐${NC}\n"
 printf "${CYAN}  │${NC}  ${BOLD}Kubeast installer${NC}                       ${CYAN}│${NC}\n"
@@ -232,7 +232,7 @@ else
 fi
 
 ADMIN_PW=$(kubectl -n "$NAMESPACE" get secret kubeast-secrets \
-  -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode}}' 2>/dev/null || echo "")
+  -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}' 2>/dev/null || echo "")
 ok "Done"
 
 LINE="════════════════════════════════════════════════════════════"
