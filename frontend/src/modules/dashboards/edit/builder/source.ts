@@ -139,7 +139,9 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
   async function labelValues(label: string, metric: string, others: LabelFilter[] = []): Promise<NamesAnswer> {
     if (!LABEL_NAME.test(label)) return { items: [], truncated: false }
     const narrowing = others.filter((f) => f.op === '=' && f.value !== '' && f.label !== label && LABEL_NAME.test(f.label))
-    const selector = METRIC_NAME.test(metric) ? selectorText({ metric, labels: narrowing, operations: [] }) : undefined
+    // a name with dots cannot stand before the braces: it is matched as __name__
+    const plain = METRIC_NAME.test(metric)
+    const selector = seriesSelector(metric) ? selectorText({ metric: plain ? metric : '', labels: plain ? narrowing : [{ label: '__name__', op: '=', value: metric }, ...narrowing], operations: [] }) : undefined
     try {
       const answer = await counted(['dashboards', 'explore', 'labelValues', cluster, label, selector ?? '', since, ...named], () => api.labels(cluster, { label, selector, since, source: store }))
       return { items: answer.values ?? [], truncated: !!answer.truncated, warnings: answer.warnings }

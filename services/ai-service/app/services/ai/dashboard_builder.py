@@ -42,6 +42,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
 from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals
+from app.services.ai import plain_names
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
@@ -159,6 +160,10 @@ TEMPLATE_PROBLEMS = ("Nothing was saved and the user got no card: the template p
                      "out and say why in your answer, or write its queries yourself, and call the tool again.")
 INVALID = ("Nothing was saved and the user got no card: the check of this dashboard found the problems below. Fix each "
            "one and call {tool} again. Leave out a panel whose problem says tries {tries}, and say why in your answer.")
+# Behind a refusal of a create whose document is held: the next call's operations start from it (_from_base), so the same
+# operations sent again do not apply.
+HELD = (" The document as this call wrote it is held: what this call changed is in it already. The operations of your next "
+        "call start from it, so send only the ones that fix these problems.")
 # A change whose document names another cluster than the saved dashboard's: dashboards-service refuses it (a patch does
 # not move a dashboard; its owner's save of the whole document does), so the check refuses it before anything is read.
 MOVED = ("Nothing was saved and the user got no card: a change does not move a dashboard to another cluster. Send the "
@@ -1076,9 +1081,9 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
             if not names:
                 query.message += f"; {metric} has no series in the last {since}"
             elif missing and not held[key].get("truncated"):
-                have = sorted(str(n) for n in names if n != "__name__")
+                have, _ = plain_names.plain(plain_names.NAME, sorted(str(n) for n in names if n != "__name__"))
                 query.message += (f"; {metric} has series but none with the label {', '.join(missing)}"
-                                  f" (its labels: {', '.join(have[:MAX_LABELS_SAID])})")
+                                  f" (its labels: {', '.join(have[:MAX_LABELS_SAID]) or 'none shown'})")
 
 
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:
@@ -1724,7 +1729,12 @@ def _from_base(service, tool, args: Any) -> tuple:
                             "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to {on}"
                                        f"{'' if from_screen else ', or the whole document in dashboard'}."}
     if edited.unchanged:
-        return None, args, {"status": "unchanged", "message": "No card was made: the operations change nothing in the document. Tell the user so."}
+        if sent is not None and getattr(service, "dashboard_sent_refused", False) is True:
+            message = ("No card was made: the document your last call left already holds these changes, and that call was refused "
+                       "and got no card. Send the operations that fix what it was refused for.")
+        else:
+            message = "No card was made: the operations change nothing in the document. Tell the user so."
+        return None, args, {"status": "unchanged", "message": message}
     if linked := _linked_panels_changed(base, edited.document):
         return None, args, {"status": "invalid", "error": "library_panel",
                             "message": f"Nothing was saved and the user got no card: {', '.join(linked[:5])} is linked to a library panel, "
@@ -1921,9 +1931,6 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                                f"it {where}.",
                                     "problems": [{"path": path, "message": "holds a value you were not given"} for path in lost[:5]]},
                                    numbers), None)
-    if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
-        # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
-        service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
     if before is not None and _cluster_of(doc) != _cluster_of(before):
         # No plan: a card or a plan would name the cluster the dashboard is on, not the one the change writes.
         return Card(named, _answer({"status": "invalid", "message": MOVED, "error": "the change moves the dashboard to another cluster",
@@ -1931,6 +1938,20 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                    numbers), None)
     if before is not None and (refused := _owner_only(service, read, before, doc)) is not None:
         return Card(named, _answer(refused, numbers), None)
+    # operations whose check ends unmade (a service cut off or answering 503) are sent again: what they start from stays as it
+    # was. A whole document sent is kept, the next operations apply to it
+    before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_sent_refused")}
+
+    def unmade(answer: str) -> Card:
+        if tool.name == "dashboards_create" and args is not written_args and isinstance((written_args or {}).get("operations"), list):
+            for name, value in before_call.items():
+                setattr(service, name, value)
+        return Card(named, answer, None)
+
+    if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
+        # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
+        service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
+        service.dashboard_sent_refused = True  # until this check has made its card
     # A dashboard of every cluster reads the chat's cluster, as its screen reads the cluster the console picks.
     reads_on = cluster if named in ("", "*") else named
     headers = {"Authorization": authorization.strip()} if authorization and authorization.strip() else {}
@@ -1957,9 +1978,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             if templates is None:
                 templates = await _template_list(client, reads_on, deadline)
             if templates is None:
-                return Card(named, _answer({"status": "invalid", "error": "templates_unread",
-                                            "message": "Nothing was saved and the user got no card: the templates could not be read. "
-                                                       "Write the queries of those panels yourself."}, numbers), None)
+                return unmade(_answer({"status": "invalid", "error": "templates_unread",
+                                       "message": "Nothing was saved and the user got no card: the templates could not be read. "
+                                                  "Write the queries of those panels yourself."}, numbers))
             _status, listed, cut = await names()
             doc, taken, not_put, found = dashboard_fill.expand(
                 doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
@@ -1975,11 +1996,11 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         found += [f"${n} is read and has no definition: write the variable whole, or write no query that reads it" for n in undefined]
         if found or not plans.panels_of(doc):
             # operations of the next call apply to the document as this one wrote it
-            service.dashboard_sent = written
+            service.dashboard_sent, service.dashboard_sent_refused = written, True
             found += [f"panel {r['panel']}: {r['from']} needs {', '.join(r['metrics'][:5])}, which this cluster has not"
                       if "metrics" in r else f"panel {r['panel']}: not put ({r['why']})" for r in not_put]
             found = [f.replace("which this cluster has not", "which is not among the metric names read") for f in found]
-            return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS, "problems": found}, numbers), None)
+            return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS + HELD, "problems": found}, numbers), None)
         args, expanded = {**args, "dashboard": doc}, True
         service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
@@ -1989,7 +2010,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     ids, too_many = plans.links_to_read(doc, held)
     found, unread = await _library_variables(client, ids, deadline) if ids else ({}, None)
     if unread is not None:
-        return Card(named, json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}), None)
+        return unmade(json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}))
     link_refusals = [too_many] if too_many else []
     checked = doc
     if not too_many:
@@ -2045,9 +2066,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     try:
         schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
     except Exception as e:  # dashboards-service did not answer, or not within the check's time: the write would not either
-        return Card(named, json.dumps({"error": f"could not check the dashboard ({type(e).__name__})"}, ensure_ascii=False), None)
+        return unmade(json.dumps({"error": f"could not check the dashboard ({type(e).__name__})"}, ensure_ascii=False))
     if refused is not None:
-        return Card(named, module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0], None)
+        return unmade(module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0])
     if before is None and schema is not None:
         schema = schema + link_problems(doc, base)
     if link_refusals:
@@ -2114,9 +2135,10 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if tool.name == "dashboards_create":
         completed = _stored_args(tool, written_args, args, completed, cluster)
     if not failed and not schema:
+        service.dashboard_sent_refused = False
         return Card(named, None, plan, completed)
     found = plans.problems(rows, schema, tries)
-    return Card(named, _answer({"status": "invalid", "message": INVALID.format(tool=tool.name, tries=MAX_TRIES),
+    return Card(named, _answer({"status": "invalid", "message": INVALID.format(tool=tool.name, tries=MAX_TRIES) + (HELD if tool.name == "dashboards_create" else ""),
                                 "error": f"the check found {len(found)} problems", "problems": found, **_not_put(plan)}, numbers), plan)
 
 
@@ -2273,5 +2295,7 @@ def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     absent = [{"signal": row.get("signal"), "state": row.get("state"),
                "why": _ABSENT_WHY.get(row.get("why") or row.get("state"), "not checked")}
               for row in (plan.get("checklist") or {}).get("rows") or [] if row.get("state") != "present"]
-    return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {}),
+    # "kept" alone reads as a query that failed or was not looked at: named for what it is
+    checked = {("unchanged_not_reread" if k == "kept" else k): v for k, v in plan["checked"].items()}
+    return {"checked": checked, **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {}),
             **({"not_on_the_board": absent} if absent else {}), **_not_put(plan)}

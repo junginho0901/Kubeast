@@ -2,6 +2,50 @@
 
 # Upgrading from 0.9.x to 0.9.2
 
+## In short
+
+**Every install**
+
+1. Back up the database, then upgrade ([Upgrade](#upgrade)). Database migrations 00062 to 00068 run by themselves (schema 61 to 68).
+2. If you registered clusters other than the one Kubeast is installed in, apply the target cluster RBAC to each of them again ([why](#service-knowledge-and-slo-resources-alpha)). Without it only the SLO resources of those clusters are not read; everything else works as before.
+3. Reload screens left open over the upgrade.
+
+**Only if it applies to you**
+
+| If you | Then |
+|---|---|
+| come from 0.9.0 | read [what 0.9.1 changed](upgrade-0.9.1.md#2-what-behaves-differently) and do [its four checks](upgrade-0.9.1.md#3-after-you-upgrade) |
+| have a Helm hook that runs for more than 5 minutes | raise `features.helmReleases.hookTimeout` ([Helm hooks](#helm-hooks-have-a-time-limit)) |
+| have a custom role copied from Write | add `resource.alertrule.write` to it ([Roles](#roles-copied-from-write)) |
+| have scripts that change a store or model address, replace a kubeconfig, save Helm values or shared dashboards, or read the status code | [addresses](#a-new-store-or-model-address-asks-for-the-credentials-again), [kubeconfig](#replacing-a-kubeconfig-can-ask-first), [Helm values](#saving-helm-values-can-ask-first), [502](#a-clusters-refusal-of-the-credential-is-a-502), [shared dashboards and other answers](#other-answers-and-behaviour-that-change) |
+| use MCP clients | [AI and MCP](#ai-and-mcp) |
+| give people access limited to namespaces | [AI and MCP](#ai-and-mcp) |
+| count audit rows in a collector | a Helm write is now two rows ([Audit rows](#helm-writes-leave-two-audit-rows)) |
+| have people who read ConfigMaps without `resource.configmap.edit` (included in `resource.*.edit`) or `resource.secret.reveal` | [ConfigMap values](#configmap-values-are-partly-hidden) |
+| have a custom role with `resource.objects.read` and no `resource.*.read` | [Custom resource API](#custom-resource-api) |
+| have a release whose chart schema refers to an address or another file | [Chart schema](#a-chart-schema-that-refers-outside-itself) |
+| have a store with authentication or a tenant behind a redirect | [Store redirects](#store-redirects-with-authentication-or-a-tenant) |
+| have a metrics store that several clusters share | add the cluster label to rules without it ([Rules on a shared metrics store](#rules-on-a-shared-metrics-store)) |
+| have a metrics store scraped less often than every 15 seconds | set **Scrape interval** (Admin → Clusters, or `features.prometheus.scrapeInterval`) |
+
+**Nothing to do**
+
+- No chart value is removed or renamed.
+- New features that have a switch are off until you turn them on: `serviceKnowledge.enabled`, `ai.serviceKnowledge` and `modules.dashboards.provisioning` are off, and `alerting.mode` stays `a`. New screens without a switch show after the upgrade, such as Infra Map (beta), the Dock and, with two or more clusters, Fleet.
+
+## Upgrade
+
+Back up the database first ([Database backup and restore](database-backup-restore.md)): the schema goes from 61 to 68.
+
+```bash
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
+  -n kubeast --reset-then-reuse-values
+```
+
+With Docker Compose, upgrade with `./install-docker.sh --port <your port>` from the `v0.9.2` checkout. If you run `docker compose up -d` yourself, run `docker compose restart gateway` after it.
+
+From 0.8.5 or earlier, upgrade to 0.9.0 first ([Upgrading from 0.8.5 to 0.9.0](upgrade-0.9.0.md)).
+
 ## Service knowledge and SLO resources (alpha)
 
 - `serviceKnowledge.enabled` is off by default. Turned on, `GET /api/v1/cluster/service-context` answers the owner, tier, lifecycle, runbook and SLO a workload declares in the annotations (else labels) `service.kubeast.io/owner`, `/tier`, `/lifecycle`, `/runbook` and `/slo`; `serviceKnowledge.keys` renames them. A workload's and a pod's window then show them under "Service context", and show no such section where nothing is declared, unless the SLO resources could not be read: then it says so.
@@ -20,6 +64,8 @@
 
 `modules.dashboards.provisioning` ([Dashboards](dashboards.md#dashboards-from-files)) is off after an upgrade, and nothing changes until it is turned on. The new permission `admin.dashboards.provisioning` is given to no role, but a role that already holds `admin.*` (or `*`) holds it from the upgrade on. Rolled back to 0.9.x, the dashboards made from files stay as ordinary ones that can be changed or deleted; after upgrading again, a scan writes the files over those changes and brings a deleted one back.
 
+## Rules on a shared metrics store
+
 On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.x does not read.
 
 ## Helm hooks have a time limit
@@ -27,6 +73,9 @@ On a metrics store that several clusters share, a rule without the cluster label
 - **A hook that ran for more than 5 minutes now fails.** A value change, rollback, uninstall or test in Kubeast waits `features.helmReleases.hookTimeout` (default `5m`) for each hook run, and for each delete of a hook before or after it, as `helm --timeout` does. Before, there was no limit, so a long database migration hook could succeed. Raise the value if you have one.
 - The limit is for each wait, not for the whole action. The screen stops waiting after 55 seconds and says that the action may still be running; the server goes on with it.
 - A rollback that fails leaves its revision `failed` instead of `pending-rollback`. If the server stops in the middle of a rollback, the release stays `pending-rollback`; roll back once more.
+
+## Saving Helm values can ask first
+
 - `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` with the list of resources it answered (or that the preview's `removes` holds) to delete them. A save that would delete one that is not in the list is refused again. Reload a screen left open over the upgrade.
 
 ## A chart schema that refers outside itself
@@ -37,7 +86,7 @@ On a metrics store that several clusters share, a rule without the cluster label
 
 ## ConfigMap values are partly hidden
 
-From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secret.reveal` reads ConfigMaps with some values hidden: Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside ([Features](features.md)). Other secrets in a ConfigMap, such as `DB_PASSWORD: …`, are still shown. With the built-in roles this is Read. There is no switch: give a role that needs the whole value `resource.secret.reveal`.
+From 0.9.2 a user who holds neither `resource.configmap.edit` (included in `resource.*.edit`) nor `resource.secret.reveal` reads ConfigMaps with some values hidden: Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside ([Features](features.md)). Other secrets in a ConfigMap, such as `DB_PASSWORD: …`, are still shown. With the built-in roles this is Read. There is no switch: give a role that needs the whole value `resource.secret.reveal`.
 
 ## A new store or model address asks for the credentials again
 
@@ -59,7 +108,43 @@ A metrics, log, trace, profile or alert store that has authentication or a tenan
 
 - **A custom role with `resource.objects.read` and no `resource.*.read` does not read PolicyReports or ClusterPolicyReports here either**, as on the Policy Reports screen. Give it `resource.*.read` to let it.
 
+## Roles copied from Write
+
+The built-in Write role has the new permission `resource.alertrule.write`. A custom role copied from Write does not get it. Until you add it, a holder of that role cannot grant Write: the request is refused with `cannot grant permissions you do not hold`.
+
+## AI and MCP
+
+- **An argument that a write tool does not define is now refused** (`takes no argument …`), in AI Chat before the approval card and in tool-server for MCP clients. Nothing is run. A client that sends extra arguments has to stop sending them. A value that cannot be used as written, two arguments that say the same thing and a namespace given for a cluster-wide kind are refused the same way.
+- An approval card for a rollout undo that was made before the upgrade names no revision and does not run; ask for the undo again.
+- **With access limited to namespaces, the AI and MCP tools answer of those namespaces** and their Namespace objects. Other objects that have no namespace are answered as `cannot be seen in this scope`.
+- With tool-server's `TOOL_SERVER_KUBECTL_PROXY=false`, the kubectl tools refuse a caller whose access is limited to namespaces.
+- MCP with an API key: when auth-service cannot check the key, the answer is `503` with `Retry-After`, not `401`.
+
+## Helm writes leave two audit rows
+
+A rollback, values change, uninstall or test now writes a row before it runs (`after.phase: started`, result `unknown`) and a row with the outcome after it. A collector or report that counts one row for each write counts two.
+
+## Other answers and behaviour that change
+
+- A read that names a log or trace store the cluster does not have is a `404`, or a `503` while the cluster's stores cannot be read. The install's store no longer answers it.
+- A large answer of a log, trace, profile or metrics store can be a `503` that says to narrow the read, when k8s-service finds no memory for it within 10 seconds (`kubeast_store_read_refusals_total` counts them).
+- Reads and custom resource routes answer `400` to a name Kubernetes cannot have.
+- Saving a shared or team dashboard, or a shared library panel, is a `400` that names the field when it newly names a cluster the person saving may not read, or a store that the cluster does not have or the person may not read. Sharing it with more people checks every name in it.
+- Cluster Hygiene: a count from lists that could not be read shows `N+` or "Not read" instead of 0. Sign-offs saved before 0.9.2 carry no such mark and keep their 0.
+- A metrics tenant without the cluster's own Prometheus URL is refused with a `400` (the tenant was never sent). One saved before does not stop changes of other fields.
+- A Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
+- Changing the cluster's Prometheus address on the cluster form (`prometheus_url` in `PATCH /api/v1/clusters/{id}`) clears the scrape interval of that metrics store: set it again.
+
+## A cluster's refusal of the credential is a 502
+
+- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in. `GET /api/v1/cluster/cost/status` answers the same `502` where it answered `200` with `check_failed`. `GET /api/v1/cluster/cost` answered `502` before and now carries the `code`.
+
 ## Rolling back to 0.9.x
+
+```bash
+helm history kubeast -n kubeast                        # the revision before the upgrade
+helm rollback kubeast <revision> -n kubeast
+```
 
 With `alerting.mode: c`, turn the engine off before you roll back, in the order of [Turning the engine on and off](configuration.md#alerting-mode-alertingmode): disable the rules and wait until their resolutions have gone out. Rolled back with the engine on, its firing alerts stay `firing` in the alert inbox, with nothing left to resolve them.
 
@@ -103,7 +188,3 @@ SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exi
 A variable the dashboard could not be filled from (another person's private one, or one of another cluster) stays as its link, also in the trash and in older versions; 0.9.x reads it without a definition. A dashboard grows by the definitions it takes, at most 16 KiB each, so one near the size limit of a save may be refused at its next save.
 
 Upgrading again does not link the variables again: they stay the copies the SQL made, so link them again on the dashboard where you want the library's definition.
-
-## A cluster's refusal of the credential is a 502
-
-- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in.

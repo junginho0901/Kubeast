@@ -144,8 +144,13 @@ func TestOpenCostCheckFailureNeverLeaksItsCauseStatus(t *testing.T) {
 		h := metricsHandler(t, api.URL)
 		everything := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}
 		w := httptest.NewRecorder()
-		h.GetCost(w, logSearchRequestAs("/api/v1/cost?window=24h", "c1", "", everything))
-		if w.Code != c.want || !strings.Contains(w.Body.String(), "could not check for OpenCost") {
+		h.ClusterMiddleware(http.HandlerFunc(h.GetCost)).ServeHTTP(w, logSearchRequestAs("/api/v1/cost?window=24h&cluster=c1", "c1", "", everything))
+		// refused credentials are named as every other read of the cluster names them
+		says := "could not check for OpenCost"
+		if c.listCode == 401 || c.healthzCode == 401 {
+			says = "cluster_credentials_refused"
+		}
+		if w.Code != c.want || !strings.Contains(w.Body.String(), says) {
 			t.Errorf("%s: %d %s, want %d", c.name, w.Code, w.Body, c.want)
 		}
 		api.Close()

@@ -2,6 +2,7 @@
   "dashboards": {
     "aiFacts": {
       "notice": {
+        "nothing_changed": "Nothing was changed: what the answer proposed was not accepted.",
         "no_store": "No store was found for this cluster to read the names from.",
         "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
         "cut": "The end of the answer was cut off.",
@@ -425,6 +426,7 @@
       "ofQuery": "Query {{ref}}:",
       "clusterMoved": "The cluster changed while the AI was working, so its answer was not used.",
       "storeMoved": "A query changed its data source or was removed while the AI was working, so what the answer said for it was not used.",
+      "nameTooLong": "The name of this query is over 64 characters, so it was not sent to the AI. AI help takes names of up to 64 characters.",
       "otherStoreAlso": {
         "logs": "If you are after log lines, they are in the log store.",
         "metrics": "If you are after metrics, they are in the metrics store.",

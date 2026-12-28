@@ -248,7 +248,7 @@ def test_the_builder_the_zero_note_and_the_screen_mask_before_they_cut():
     said.append(dashboard_builder._words_of("x " * 23 + key + " tail", 60))
     levels = {"name": "level", "lines": 3, "with_level": 3, "values": [{"value": "v " * 9 + key}]}
     said.append(str(dashboard_zero.log_verdict('{app="a"} | level="verbose"', levels, "the last hour")))
-    assert "seen: v v" in said[-1]
+    assert "seen: none shown (left out as not plain names: 1)" in said[-1]
     said.append(screen_assist.summarize([{"metric": {"url": "x " * 92 + key}, "points": [{"t": 1, "v": 1}]}])["series"][0]["series"])
     for text in said:
         assert "AKIA" not in text, text

@@ -108,6 +108,13 @@ describe('the clusters of a new API key', () => {
 describe('Cluster access', () => {
   const draw = () => fakeRender(() => ClusterAccessSection({ me: undefined }))
   const NONE = 'You have no cluster access yet.'
+  it('says the settings could not be read, not a list, when the config read fails', () => {
+    ui.failed = ['access-requests/config']
+    const said = words(byId(draw(), 'cluster-access-config-failed'))
+    expect(said).toContain('Could not read the Cluster access settings: ')
+    expect(said).not.toContain('the list')
+    expect(i18n.getFixedT('ko')('accessRequests.mine.configReadFailed', { reason: 'x' })).toBe('Cluster access 설정을 읽지 못했습니다: x')
+  })
   it('says the clusters could not be read, not that there is no access', () => {
     ui.failed = ['clusters-accessible']
     const tree = draw()

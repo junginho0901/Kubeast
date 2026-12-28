@@ -65,6 +65,28 @@ func capAnswer(output []byte) string {
 	return maskOpenQuote(beforeOpenList(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
 }
 
+// answerHead is what capAnswer reads of output, copied out of one past the cap so the rest is not held while a call waits.
+func answerHead(output []byte) []byte {
+	if len(output) <= outputMaxBytes {
+		return output
+	}
+	return append([]byte(nil), output[:outputMaxBytes+1]...)
+}
+
+// placedAnswer is capAnswer of output, masking one past the cap holding a place for big answers. The place is given
+// back before the answer's last mask takes one, so no call holds two. size is what kubectl printed, output its answerHead.
+func placedAnswer(ctx context.Context, output []byte, size int) (string, error) {
+	if len(output) <= outputMaxBytes {
+		return string(output), nil
+	}
+	release, err := bigAnswerSlots.Take(ctx)
+	if err != nil {
+		return "", fmt.Errorf("%w: this answer (%d bytes) waited for one of the %d places for big answers until the call ended, so it was not read; ask again", errBusy, size, bigAnswerSlots.Cap())
+	}
+	defer release()
+	return capAnswer(output), nil
+}
+
 // endBuffer keeps the last max bytes written to it, holding at most about twice that.
 type endBuffer struct {
 	max int
@@ -155,38 +177,85 @@ func runKubectlKeepingEnd(ctx context.Context, args ...string) (string, bool, er
 }
 
 func runKubectl(ctx context.Context, headers http.Header, args ...string) (string, error) {
-	argv, done, err := kubectlCommand(ctx, args)
+	output, err := kubectlPrinted(ctx, nil, args)
 	if err != nil {
 		return "", err
 	}
-	defer done()
-	output, err := kubectlRun(ctx, argv, nil)
-	if err != nil {
-		errText := strings.TrimSpace(capOutput(output))
-		if errText == "" {
-			errText = err.Error()
-		}
-		return "", kubectlFailed(errText)
-	}
-
-	return capAnswer(output), nil
+	size := len(output)
+	output = answerHead(output)
+	return placedAnswer(ctx, output, size)
 }
 
 func runKubectlWithInput(ctx context.Context, headers http.Header, input string, args ...string) (string, error) {
-	argv, done, err := kubectlCommand(ctx, args)
+	output, err := kubectlPrinted(ctx, &input, args)
 	if err != nil {
 		return "", err
 	}
+	size := len(output)
+	output = answerHead(output)
+	return placedAnswer(ctx, output, size)
+}
+
+// writeNotKept answers a run that changed the cluster and whose output found no place: it is not a failure.
+const writeNotKept = "kubectl ran and ended without an error. Its output (%d bytes) was not kept: tool-server was busy. Do not run it again for its output; check with a read."
+
+// runKubectlWrite is runKubectl for the run that makes a change, never for a read made before it.
+func runKubectlWrite(ctx context.Context, headers http.Header, args ...string) (string, error) {
+	output, err := kubectlPrinted(ctx, nil, args)
+	if err != nil {
+		return "", err
+	}
+	size := len(output)
+	output = answerHead(output)
+	return writtenAnswer(ctx, output, size), nil
+}
+
+// runKubectlWriteWithInput is runKubectlWrite of a manifest.
+func runKubectlWriteWithInput(ctx context.Context, headers http.Header, input string, args ...string) (string, error) {
+	output, err := kubectlPrinted(ctx, &input, args)
+	if err != nil {
+		return "", err
+	}
+	size := len(output)
+	output = answerHead(output)
+	return writtenAnswer(ctx, output, size), nil
+}
+
+// writtenAnswer is placedAnswer of a change that was made.
+func writtenAnswer(ctx context.Context, output []byte, size int) string {
+	answer, err := placedAnswer(ctx, output, size)
+	if err != nil {
+		return fmt.Sprintf(writeNotKept, size)
+	}
+	return answer
+}
+
+// cutFailure is a failed run whose text was cut: how kubectl ended was said at the end that was cut off, so it is
+// added to the text once that is masked.
+type cutFailure struct {
+	error
+	status string
+}
+
+// kubectlPrinted is what one kubectl run printed; a run that failed is its error.
+func kubectlPrinted(ctx context.Context, input *string, args []string) ([]byte, error) {
+	argv, done, err := kubectlCommand(ctx, args)
+	if err != nil {
+		return nil, err
+	}
 	defer done()
-	output, err := kubectlRun(ctx, argv, &input)
+	output, err := kubectlRun(ctx, argv, input)
 	if err != nil {
 		errText := strings.TrimSpace(capOutput(output))
 		if errText == "" {
 			errText = err.Error()
 		}
-		return "", kubectlFailed(errText)
+		if len(output) > outputMaxBytes {
+			return nil, cutFailure{error: kubectlFailed(errText), status: err.Error()}
+		}
+		return nil, kubectlFailed(errText)
 	}
-	return capAnswer(output), nil
+	return output, nil
 }
 
 // errNoPerson refuses a kubectl run whose context names no person while impersonationEnabled, proxy or direct, with a

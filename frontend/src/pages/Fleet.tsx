@@ -19,6 +19,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { INBOX_CLUSTERS_MAX, inboxClusterIds, inboxState } from '@/utils/alertInbox'
 import { healthDotClass } from '@/utils/clusterHealth'
 import { failureText } from '@/utils/failureText'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { clusterNodeQueries } from '@/utils/nodeMetrics'
 import { alertsCell, countCell, failureState, percentCell, type Cell } from './fleet/cells'
@@ -61,6 +62,8 @@ export default function Fleet() {
     cpu: percentCell(cpu[i]),
     memory: percentCell(memory[i]),
     alerts: alertsCell(alerts, c.id, asked.includes(c.id)),
+    // the cluster's API server refused what Kubeast holds: the sentence other screens show, on its short words
+    refusal: isClusterCredentialsRefused(counts[i].error) ? failureText(counts[i].error) : undefined,
     // the count is of what Kubeast was sent: for a cluster that does not answer, what it sent last
     alertsNote: counts[i].error && failureState(counts[i].error) === 'unreachable'
       ? tr('fleet.alertsLast', 'From the alerts received before it stopped answering')
@@ -69,6 +72,7 @@ export default function Fleet() {
 
   const words: Record<string, string> = {
     forbidden: tr('fleet.forbidden', 'Permission needed'),
+    refused: tr('fleet.refused', 'Credentials refused'),
     unreachable: tr('fleet.unreachable', 'Unreachable'),
     rateLimited: tr('fleet.rateLimited', 'Rate limited'),
     noAnswer: tr('fleet.noAnswer', 'No answer'),
@@ -84,11 +88,11 @@ export default function Fleet() {
     if ('text' in cell) return cell.estimated ? tr('fleet.estimated', 'About this many') : undefined
     return cell.state === 'notRead' ? tr('fleet.notReadNote', 'Alert counts are read for {{shown}} clusters at once.', { shown: INBOX_CLUSTERS_MAX }) : undefined
   }
-  const draw = (cell: Cell, testId: string, note?: string) => (
+  const draw = (cell: Cell, testId: string, note?: string, refusal?: string) => (
     <td className="py-3 px-4 text-right text-xs whitespace-nowrap" data-testid={testId}>
       <span
         className={'text' in cell ? 'text-fg-neutral' : 'text-fg-neutral-muted'}
-        title={note && 'text' in cell ? note : noteOf(cell)}
+        title={note && 'text' in cell ? note : 'state' in cell && cell.state === 'refused' ? refusal : noteOf(cell)}
       >
         {said(cell)}
       </span>
@@ -107,7 +111,7 @@ export default function Fleet() {
     summary: `fleet: ${rows.length} clusters`,
     data: {
       clusters: rows.map((r) => ({
-        cluster: r.cluster.id, health: r.cluster.health_status, version: r.version, nodes: said(r.nodes), pods: said(r.pods),
+        cluster: r.cluster.id, health: r.cluster.health_status, ...(r.refusal ? { refused: r.refusal } : {}), version: r.version, nodes: said(r.nodes), pods: said(r.pods),
         cpu: said(r.cpu), memory: said(r.memory), firing_alerts: alertsOn ? said(r.alerts) : undefined,
       })),
       ...(list.isError ? failureFields('refresh', list.error) : {}),
@@ -170,15 +174,15 @@ export default function Fleet() {
                       {r.cluster.display_name || r.cluster.id}
                     </LinkButton>
                   </td>
-                  <td className="py-3 px-4 text-xs">
+                  <td className="py-3 px-4 text-xs" title={r.refusal}>
                     <span className="inline-flex items-center gap-1.5">
                       <span className={`h-2 w-2 rounded-full ${healthDotClass(r.cluster.health_status)}`} aria-hidden="true" />
-                      {r.cluster.health_status ? tr(`cluster.admin.healthValue.${r.cluster.health_status}`, r.cluster.health_status) : '-'}
+                      {r.refusal ? words.refused : r.cluster.health_status ? tr(`cluster.admin.healthValue.${r.cluster.health_status}`, r.cluster.health_status) : '-'}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-xs font-mono truncate" title={r.version} data-testid="fleet-version">{r.version}</td>
-                  {draw(r.nodes, 'fleet-nodes')}
-                  {draw(r.pods, 'fleet-pods')}
+                  {draw(r.nodes, 'fleet-nodes', undefined, r.refusal)}
+                  {draw(r.pods, 'fleet-pods', undefined, r.refusal)}
                   {draw(r.cpu, 'fleet-cpu')}
                   {draw(r.memory, 'fleet-memory')}
                   {alertsOn && draw(r.alerts, 'fleet-alerts', r.alertsNote)}

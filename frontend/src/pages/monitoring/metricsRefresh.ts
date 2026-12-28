@@ -42,7 +42,7 @@ export const METRICS_NOT_SERVED_MS = 60_000
  * How the Nodes and Pods tabs read: every 5 s, a failure tried twice more, and neither a refused read nor the answer that
  * says metrics-server is missing tried again. A refused read is not asked again on the 5 s, and the answer that the
  * cluster serves no metrics.k8s.io is asked again after the minute k8s-service keeps that answer, so a
- * metrics-server installed since shows. A cluster that refuses the credentials is asked after that minute too. Both are asked again when the tab is opened again or another cluster (or
+ * metrics-server installed since shows. A cluster that refuses the credentials is asked after that minute too. Each is asked again when the tab is opened again or another cluster (or
  * namespace) is chosen, which is a query of its own, as the banner forgets its refusals on the route and the cluster.
  */
 export function metricsReadPace() {

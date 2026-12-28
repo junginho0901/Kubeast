@@ -7,8 +7,8 @@ import { patchFeatures } from './screen-stand-ins'
 // routes are answered here: this holds the screen and what it asks. It skips where the dashboards module is off.
 
 const source = (over: Record<string, unknown> = {}) => ({
-  name: 'e2e-files', visibility: 'shared', last_scan_at: '2026-01-01T00:00:00Z', files: 3, unchanged: 1, created: 1, updated: 0, restored: 0,
-  missing: 0, ignored: 0, failed: 1, failures: [{ file: 'broken.json', reason: 'e2e: not a dashboard' }], complete: false, ...over,
+  name: 'e2e-files', visibility: 'shared', last_scan_at: '2026-01-01T00:00:00Z', files: 9, created: 2, updated: 3, unchanged: 4, restored: 5,
+  missing: 6, ignored: 7, failed: 1, failures: [{ file: 'broken.json', reason: 'e2e: not a dashboard' }], complete: false, ...over,
 })
 const status = (sources: unknown[]) => ({ pod: 'dashboards-e2e', watch: 'on', reconcile_minutes: 5, sources })
 
@@ -37,11 +37,13 @@ test.describe('the dashboard files tab', () => {
   }
 
   test('lists each source with its counts and the files that failed, and reads again on request', async ({ page }) => {
-    const answers = { reload: { status: 200, json: status([source({ failed: 0, failures: [], complete: true, created: 2 })]) }, asked: [] as string[] }
+    const answers = { reload: { status: 200, json: status([source({ failed: 0, failures: [], complete: true, created: 8 })]) }, asked: [] as string[] }
     await open(page, answers)
     const row = page.getByTestId('provisioning-row')
     await expect(row).toHaveCount(1)
-    await expect(row).toContainText('e2e-files')
+    // files, created, updated, unchanged, restored, missing, ignored, failed: each cell its own number
+    const cells = (counts: number[]) => [/e2e-files/, 'shared', /\d/, ...counts.map(String)]
+    await expect(row.locator('td')).toHaveText(cells([9, 2, 3, 4, 5, 6, 7, 1]))
     await expect(page.getByTestId('provisioning-failures')).toContainText('broken.json')
     await expect(page.getByTestId('provisioning-failures')).toContainText('e2e: not a dashboard')
     await expect(page.getByTestId('provisioning-incomplete')).toBeVisible()
@@ -51,6 +53,7 @@ test.describe('the dashboard files tab', () => {
     await expect(page.getByTestId('provisioning-failures')).toHaveCount(0)
     await expect(page.getByTestId('provisioning-incomplete')).toHaveCount(0)
     await expect(page.getByTestId('provisioning-note')).toHaveCount(0)
+    await expect(row.locator('td')).toHaveText(cells([9, 8, 3, 4, 5, 6, 7, 0]))
     expect(answers.asked).toEqual(['GET status', 'POST reload'])
   })
 

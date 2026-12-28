@@ -54,9 +54,20 @@ describe('LogSearchView with nothing found', () => {
   it('says the same of a written query, which may filter the lines out', async () => {
     const m = await draw()
     await m.click(m.find('logsearch-logql')!)
+    await m.change(m.find('logsearch-logql-query')!, '{} |= "x"')
     const form = m.findAll((n) => n.nodeName === 'FORM')[0]
     await act(async () => { (m.props(form) as { onSubmit: (e: unknown) => void }).onSubmit({ preventDefault() {} }) })
     await m.settle()
     expect(m.find('logsearch-empty')?.textContent).toBe('No line matches this search in this range.')
+  })
+
+  it.each(['{}', '*', ''])('says there are no lines in the range of a written query that keeps every line: %s', async (written) => {
+    const m = await draw()
+    await m.click(m.find('logsearch-logql')!)
+    await m.change(m.find('logsearch-logql-query')!, written)
+    const form = m.findAll((n) => n.nodeName === 'FORM')[0]
+    await act(async () => { (m.props(form) as { onSubmit: (e: unknown) => void }).onSubmit({ preventDefault() {} }) })
+    await m.settle()
+    expect(m.find('logsearch-empty')?.textContent).toBe('No lines in this range.')
   })
 })

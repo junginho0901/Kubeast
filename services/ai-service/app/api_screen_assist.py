@@ -14,7 +14,7 @@ import time
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from app.security import TokenPayload, bearer_or_cookie, require_auth
 from app.services.ai import budget as budget_mod
@@ -42,12 +42,19 @@ def _small(value: Any, what: str) -> Any:
 
 class QueryState(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    ref_id: str = Field(max_length=16)
+    ref_id: str = Field(max_length=facts_mod.REF_MAX)
     store: str = Field("prometheus", max_length=16)
     # the store of that kind the query reads, by its registered name; empty = the cluster's default
     source: str = Field("", max_length=64)
     expr: str = Field("", max_length=sa.MAX_EXPR)
     hidden: bool = False
+
+
+def named_queries(queries: Any) -> Any:
+    """A request's queries without those whose name is past what is taken: the others are answered all the same."""
+    if not isinstance(queries, list):
+        return queries
+    return [q for q in queries if not (isinstance(q, dict) and isinstance(q.get("ref_id"), str) and len(q["ref_id"]) > facts_mod.REF_MAX)]
 
 
 class PanelState(BaseModel):
@@ -56,6 +63,20 @@ class PanelState(BaseModel):
     title: str = Field("", max_length=200)
     unit: str = Field("", max_length=40)
     queries: List[QueryState] = Field(default_factory=list, max_length=12)
+    # how many queries were left out for their names (never sent by a screen)
+    _left_out: int = PrivateAttr(0)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _named(cls, data, handler):
+        queries = data.get("queries") if isinstance(data, dict) else None
+        if not isinstance(queries, list):
+            return handler(data)
+        kept = named_queries(queries)
+        made = handler({**data, "queries": kept})
+        made._left_out = len(queries) - len(kept)
+        return made
+
     thresholds: List[Dict[str, Any]] = Field(default_factory=list, max_length=8)
     suggested: List[str] = Field(default_factory=list, max_length=8)
     # what the preview showed: its error, or that it drew nothing; the shape of the answer as the editor counts it
@@ -319,7 +340,8 @@ async def screen_assist(
     started = time.monotonic()
     registered = sa.offered(body.actions, task=body.task, tries=body.tries)
     panel = body.panel.model_dump() if body.panel is not None else {}
-    facts = facts_mod.clean(sa.masked(facts_mod.flattened(sa.masked(body.facts))) if isinstance(body.facts, dict) else None, sent=set(sa._names(body.metrics)))
+    facts = facts_mod.clean(sa.masked(facts_mod.flattened(sa.masked(body.facts))) if isinstance(body.facts, dict) else None, sent=set(sa._names(body.metrics)),
+                            refs={q["ref_id"] for q in sa.masked(panel.get("queries") or [])})
     summary: Optional[Dict[str, Any]] = None
     evidence: List[Dict[str, Any]] = []
     if body.task == "explain_panel":
@@ -340,7 +362,8 @@ async def screen_assist(
         return {"say": "", "actions": [], "ask": [], "dropped": [], "invalid": False, "summary": summary, "model": "",
                 "usage": usage_acct.usage_event(None, prompt_chars=0), "tries": tries}
     view = body.view.model_dump() if body.view is not None else None
-    messages = sa.build_messages(body.task, {**body.model_dump(), "panel": panel, "view": view, "note": body.note, "facts": facts}, registered, summary)
+    messages = sa.build_messages(body.task, {**body.model_dump(), "panel": panel, "view": view, "note": body.note, "facts": facts,
+                                            "left_out_queries": body.panel._left_out if body.panel is not None else 0}, registered, summary)
     service = await build_service(authorization, cluster)
     chars = usage_acct.prompt_chars(messages)
 
@@ -384,6 +407,11 @@ async def screen_assist(
     notices = [{"id": "no_metrics_query", "args": {"kind": unanswerable}}] if unanswerable else []
     notices += sa.notices_of(answer, task=body.task, panel=panel, facts=facts, namespaces=body.namespaces, log_label=body.namespace_label,
                               truncated=body.namespaces_truncated)
+    # every change the answer proposed was dropped: its sentence may say one was made
+    proposes = body.task not in ("explain_panel", "explain_transform") and body.task not in sa.NOTE_TASKS
+    if (body.facts is not None and proposes and answer["dropped"] and not answer["actions"] and not moved
+            and not answer.get("namespace_held") and not unanswerable and not answer["invalid"]):
+        notices.append({"id": "nothing_changed"})
     extra = {**({"notices": notices} if notices else {}), **({"look_for": words} if (words := sa.look_for_of(parsed, facts)) else {}),
              **({"cut": True} if cut else {})}
     if answer["invalid"]:

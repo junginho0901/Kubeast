@@ -112,7 +112,7 @@ export interface AssistInput {
   drawn?: Facts['drawn']
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong'; params: Record<string, string> }
 
 // The query the answer card speaks of: the one query of the panel the AI last wrote, as long as the draft holds it
 export interface AnswerCardState {
@@ -184,6 +184,9 @@ export interface AssistState {
   forget: () => void
 }
 
+// facts.REF_MAX of the server: the longest query name a request takes, in characters
+const MAX_REF = 64
+
 const detailOf = (err: unknown): string => {
   const e = err as { response?: { data?: { detail?: unknown }; status?: number }; message?: string }
   const detail = e?.response?.data?.detail
@@ -254,6 +257,9 @@ export function useAssist(i: AssistInput): AssistState {
   const tried = useRef(new Map<string, string[]>())
   const cardCount = useRef(0)
   const cardRef = useRef<string | undefined>(undefined)
+  // a query taken away takes its lists with it: one added later under its name is not the one they are of
+  const refIds = new Set(i.draft.form.queries.map((q) => q.refId))
+  for (const key of tried.current.keys()) if (!refIds.has((JSON.parse(key) as string[])[4])) tried.current.delete(key)
   // every cluster's name: a name in the person's words may be a cluster's and not a namespace's
   const clusters = useQuery({ queryKey: ['clusters-accessible'], queryFn: () => clustersApi.listClusters(true), enabled: available, retry: false, staleTime: 30_000 })
   const clusterNames = useRef<readonly ClusterName[]>([])
@@ -347,6 +353,12 @@ export function useAssist(i: AssistInput): AssistState {
       const unread = (failed: string | undefined) => {
         const key = failed === 'budget' ? 'namesBudget' : 'namesUnread'
         if (failed && !notes.some((n) => n.key === key)) notes.push({ key, params: { reason: failed } })
+      }
+      // a query whose name is past what a request takes is not sent, so a press about it asks nothing
+      const pressed = asked.find((q) => q.refId === extra?.ref) ?? head
+      if ((task === 'fix_query' || task === 'write_query') && pressed && [...pressed.refId].length > MAX_REF) {
+        setNotices([{ key: 'nameTooLong', params: {} }])
+        return
       }
       const writes = task === 'fix_query' || task === 'write_query' || task === 'adjust'
       // the namespace list is read beside the names
@@ -476,7 +488,7 @@ export function useAssist(i: AssistInput): AssistState {
       }
       const scope = await scoped
       // the query the press is about: the answer card's on its fix, else the panel's first
-      const subject = asked.find((q) => q.refId === extra?.ref) ?? asked[0]
+      const subject = asked.find((q) => q.refId === extra?.ref) ?? head
       const screenFacts = onTables ? undefined : factsOf({
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists,
         // with several queries the model is told which one the levels are of
@@ -487,7 +499,9 @@ export function useAssist(i: AssistInput): AssistState {
       const first = subject?.expr ?? ''
       const sentExpr = subject && cur.resolveQueries ? cur.resolveQueries([subject])[0]?.expr ?? first : first
       // the queries turned down are of one cluster and store: the same words elsewhere ask for another query
-      const triedKey = JSON.stringify([cur.cluster, storeOf(subject), subject?.source ?? '', text])
+      // a list is of one query of the panel, so another of the same store is told none of it, whatever text both hold
+      const triedOf = (store: string, source = '', ref = '') => JSON.stringify([cur.cluster, store, source, text, ref])
+      const triedKey = triedOf(storeOf(subject), subject?.source, subject?.refId)
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
@@ -577,24 +591,37 @@ export function useAssist(i: AssistInput): AssistState {
       // the level filter of that log query is held to what the lines of its selector carry
       const levelNotices: LevelNotice[] = []
       let fitted = putIn
-      if (levels && levelStore?.levels && logQ) {
-        const readLevels = levelStore.levels
+      // a fix asked of a metric query's card read no levels: when the answer writes a log query all the same, that
+      // query's are read now
+      let fitQ = logQ
+      let fitLevels = levels
+      let fitStore = levelStore
+      if (!fitQ && writes) {
+        fitQ = asked.find((q) => logStores.includes(storeOf(q)) && putIn.some((x) => x.id === 'set_query' && x.args.ref_id === q.refId))
+        fitStore = fitQ ? storeFor(fitQ, cur.draft.time) : undefined
+        fitLevels = await fitStore?.levels?.().catch(() => undefined)
+      }
+      if (fitLevels && fitStore?.levels && fitQ) {
+        const readLevels = fitStore.levels
+        const known = fitLevels
+        const of = fitQ
         // the lines of the query as the panel sends it; of one that is not sent nothing is known
         const read = async (expr: string) => {
-          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...logQ, expr }])[0].expr ?? '' : expr
+          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...of, expr }])[0].expr ?? '' : expr
           return sent.trim() && !/\$\{?\w/.test(sent) ? readLevels(sent) : undefined
         }
         fitted = await Promise.all(putIn.map(async (x) => {
-          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== logQ.refId) return x
-          const fit = await levelFit({ levels, query: x.args.expr, store: storeOf(logQ) as 'loki' | 'victorialogs', read })
+          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== of.refId) return x
+          const fit = await levelFit({ levels: known, query: x.args.expr, store: storeOf(of) as 'loki' | 'victorialogs', read })
           levelNotices.push(...fit.notices.map((n): LevelNotice => ({
-            id: n.id, args: n.args, ref: logQ.refId,
+            id: n.id, args: n.args, ref: of.refId,
             ...(n.action ? { action: { id: n.action.id, run: () => { void putQueryNow.current(String(x.args.ref_id), n.action!.query); setTold((now) => now.filter((m) => m.id !== n.id)) } } } : {}),
           })))
           return { ...x, args: { ...x.args, expr: fit.query } }
         }))
-        if (latest.current.cluster !== cur.cluster) return
       }
+      // the levels may have been read for this answer: it is dropped if another cluster is shown by now
+      if (latest.current.cluster !== cur.cluster) return
       setSay(data.say)
       setAsks(data.ask)
       const put = actions.some((x) => x.id === 'set_query')
@@ -623,10 +650,9 @@ export function useAssist(i: AssistInput): AssistState {
         if (written?.expr) {
           const store = (written.store || 'prometheus') as QueryStore
           const before = extra?.fresh ? undefined : cur.draft.form.queries.find((q) => q.refId === at)?.expr
-          // kept for the query the answer wrote, which a later press on its card reads, and for this press's own
-          for (const key of new Set([triedKey, JSON.stringify([cur.cluster, store, written.source ?? '', text])])) {
-            tried.current.set(key, [...(tried.current.get(key) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
-          }
+          // kept for the query the answer wrote into, and for the one this press was about
+          const expr = written.expr
+          for (const key of new Set([triedKey, triedOf(store, written.source, at)])) tried.current.set(key, [...new Set((tried.current.get(key) ?? []).filter((q) => q !== expr)), expr].slice(-3))
           // a fix asked without words keeps those that made the query it corrects
           const words = text || (madeBy.current?.query === cur.draft.form.queries.find((q) => q.refId === at)?.expr ? madeBy.current?.words ?? '' : '')
           madeBy.current = words ? { query: written.expr, words } : null
@@ -814,7 +840,7 @@ export function useAssist(i: AssistInput): AssistState {
   const shownCard = card && i.draft.form.queries.find((q) => q.refId === card.ref)?.expr === card.query ? card : null
   cardRef.current = shownCard?.ref
 
-  const shownTold = told.map((n: LevelNotice) => (n.action && n.ref !== undefined && n.on !== queryAs(i.draft, n.ref) ? { ...n, action: undefined } : n))
+  const shownTold = told.map((n: LevelNotice) => (n.action && n.ref !== undefined && (!n.on || n.on !== queryAs(i.draft, n.ref)) ? { ...n, action: undefined } : n))
 
   return { available, changes, card: shownCard, labelNames, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told: shownTold, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }

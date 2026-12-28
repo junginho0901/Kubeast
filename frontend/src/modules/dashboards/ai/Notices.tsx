@@ -9,7 +9,7 @@ import type { Notice } from './postAssist'
 const KNOWN = new Set([
   'cut', 'other_namespace', 'cluster_name', 'no_metrics_query', 'list_cut', 'list_part', 'list_unread',
   'names_found', 'names_found_more', 'names_none', 'names_unread', 'no_store', 'own_namespaces',
-  'no_lines', 'text_search', 'level_unchecked', 'level_not_swapped', 'words_search',
+  'no_lines', 'text_search', 'level_unchecked', 'level_not_swapped', 'words_search', 'nothing_changed',
 ])
 
 export type NoticeAction = 'useNames' | 'askNames' | 'undoText' | 'byLevel' | 'chooseNamespace' | 'openCluster'

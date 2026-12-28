@@ -140,6 +140,8 @@ type HygieneCheckSummary struct {
 	// when this report's target is below it (the check did not run).
 	Since   int  `json:"since,omitempty"`
 	Applies bool `json:"applies"`
+	// NotRead: a list the check reads was not read, so its 0 is not "none found".
+	NotRead bool `json:"not_read,omitempty"`
 }
 
 // HygieneCollector is a list the report could not read (its checks are skipped).
@@ -153,6 +155,112 @@ type HygieneCounts struct {
 	Warning  int `json:"warning"`
 	Info     int `json:"info"`
 	Exempt   int `json:"exempt"`
+	// Set where a check that gives the count did not read all of its lists: CountShort or CountNoneRead. They are
+	// numbers so that a release without them still reads a stored report's counts as map[string]int.
+	CriticalNotRead int `json:"critical_not_read,omitempty"`
+	WarningNotRead  int `json:"warning_not_read,omitempty"`
+	InfoNotRead     int `json:"info_not_read,omitempty"`
+	ExemptNotRead   int `json:"exempt_not_read,omitempty"`
+}
+
+const (
+	// CountShort: some of the checks that give the count read their lists, so it says at least.
+	CountShort = 1
+	// CountNoneRead: none did, so a 0 says nothing.
+	CountNoneRead = 2
+)
+
+// hygieneCheckReads are the lists (HygieneCollector.What) each check's findings come from.
+var hygieneCheckReads = map[string][]string{
+	"pss.privileged":                      {"pods"},
+	"pss.host-namespaces":                 {"pods"},
+	"pss.hostpath":                        {"pods"},
+	"pss.host-ports":                      {"pods"},
+	"pss.capabilities":                    {"pods"},
+	"pss.other-baseline":                  {"pods"},
+	"pss.restricted":                      {"pods"},
+	"image.latest":                        {"pods"},
+	"resources.memory-limit":              {"pods"},
+	"resources.requests":                  {"pods"},
+	"ns.pss-label":                        {"namespaces"},
+	"ns.network-policy":                   {"namespaces", "networkpolicies"},
+	"ns.default-used":                     {"pods"},
+	"sa.default-token":                    {"pods"},
+	"rbac.cluster-admin":                  {"clusterrolebindings", "rolebindings"},
+	"rbac.wildcard":                       {"clusterroles", "roles"},
+	"tls.expiry":                          {"secrets"},
+	"upgrade.removed-api.helm":            {"helm"},
+	"upgrade.removed-api.crd":             {"customresourcedefinitions"},
+	"upgrade.deprecated-api.requests":     {"metrics"},
+	"upgrade.webhook.fail-closed":         {"validatingwebhookconfigurations", "mutatingwebhookconfigurations", "services", "endpointslices"},
+	"upgrade.pdb.blocks-drain":            {"poddisruptionbudgets"},
+	"upgrade.node.skew":                   {"nodes"},
+	"upgrade.kube-proxy.ipvs":             {"pods", "nodes", "kube-proxy"},
+	"upgrade.pod.git-repo":                {"pods"},
+	"upgrade.service.external-ips":        {"services"},
+	"upgrade.scheduling.v1alpha2":         {"scheduling.k8s.io/v1alpha2"},
+	"upgrade.node.cgroup-v1":              {"nodes"},
+	"reliability.single-replica":          {"deployments", "statefulsets"},
+	"reliability.no-readiness-probe":      {"deployments", "statefulsets", "daemonsets"},
+	"reliability.terminating-stuck":       {"pods"},
+	"reliability.service-no-endpoints":    {"services", "endpointslices"},
+	"reliability.ingress-backend-missing": {"ingresses", "services"},
+	"efficiency.pv-released":              {"persistentvolumes"},
+	"efficiency.pvc-unused":               {"persistentvolumeclaims", "pods", "deployments", "statefulsets", "daemonsets", "cronjobs", "jobs"},
+	"reliability.no-pdb":                  {"deployments", "statefulsets", "poddisruptionbudgets"},
+	"reliability.no-topology-spread":      {"deployments", "statefulsets"},
+	"efficiency.orphan-configmap":         append([]string{"configmaps"}, orphanUseLists...),
+	"efficiency.orphan-secret":            append([]string{"secrets"}, orphanUseLists...),
+}
+
+// hygieneHigherSeverities are the severities a check's findings can have besides its own.
+var hygieneHigherSeverities = map[string]string{
+	"tls.expiry":                      HygieneCritical,
+	"upgrade.deprecated-api.requests": HygieneCritical,
+	"upgrade.webhook.fail-closed":     HygieneCritical,
+	"upgrade.node.skew":               HygieneCritical,
+}
+
+// hygieneNeverExempt are the checks whose findings no annotation exempts.
+var hygieneNeverExempt = map[string]bool{"upgrade.deprecated-api.requests": true, "upgrade.scheduling.v1alpha2": true}
+
+// markNotRead marks the checks that did not read their lists and the counts that those checks give.
+func markNotRead(rep *HygieneReport, failed map[string]bool, target int) {
+	read, unread := map[string]bool{}, map[string]bool{}
+	for i := range rep.Checks {
+		c := &rep.Checks[i]
+		// without the server version there is no target, and no upgrade check ran
+		c.NotRead = target == 0 && failed["serverversion"] && strings.HasPrefix(c.ID, "upgrade.")
+		if c.Applies {
+			for _, list := range hygieneCheckReads[c.ID] {
+				c.NotRead = c.NotRead || failed[list]
+			}
+		} else if !c.NotRead {
+			continue
+		}
+		counts := []string{c.Severity, hygieneHigherSeverities[c.ID]}
+		if !hygieneNeverExempt[c.ID] {
+			counts = append(counts, "exempt")
+		}
+		for _, key := range counts {
+			if c.NotRead {
+				unread[key] = true
+			} else {
+				read[key] = true
+			}
+		}
+	}
+	state := func(key string) int {
+		switch {
+		case !unread[key]:
+			return 0
+		case read[key]:
+			return CountShort
+		}
+		return CountNoneRead
+	}
+	n := &rep.Counts
+	n.CriticalNotRead, n.WarningNotRead, n.InfoNotRead, n.ExemptNotRead = state(HygieneCritical), state(HygieneWarning), state(HygieneInfo), state("exempt")
 }
 
 type HygieneReport struct {
@@ -291,7 +399,7 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 			in.CRDs = l.Items
 		}
 		// scheduling.k8s.io/v1alpha2 exists only on clusters that served it; its absence is not a failure.
-		if rl, err := discovery.ToDiscoveryInterfaceWithContext(s.discoveryCtx(ctx)).ServerResourcesForGroupVersionWithContext(ctx, "scheduling.k8s.io/v1alpha2"); err == nil && rl != nil {
+		if rl, err := discovery.ToDiscoveryInterfaceWithContext(s.discoveryCtx(ctx)).ServerResourcesForGroupVersionWithContext(ctx, "scheduling.k8s.io/v1alpha2"); !apierrors.IsNotFound(err) && ok("scheduling.k8s.io/v1alpha2", err) && rl != nil {
 			for _, r := range rl.APIResources {
 				if strings.Contains(r.Name, "/") || !contains(r.Verbs, "list") {
 					continue
@@ -617,6 +725,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 		c.Since = hygieneCheckSince[c.ID]
 		c.Applies = target > 0 && hygieneCheckApplies(c.ID, target) || !strings.HasPrefix(c.ID, "upgrade.")
 	}
+	markNotRead(&rep, in.Failed, target)
 	return rep
 }
 
@@ -1247,7 +1356,7 @@ func (b *hygieneBuilder) report(now time.Time, excluded []string, collectors []H
 			rep.Counts.Info++
 		}
 	}
-	rep.Findings = b.findings
+	rep.Findings = append(rep.Findings, b.findings...)
 	if len(rep.Findings) > hygieneMaxFindings {
 		rep.Findings, rep.Truncated = rep.Findings[:hygieneMaxFindings], true
 	}

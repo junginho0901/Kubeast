@@ -24,7 +24,8 @@ export async function metricLabelsFor(
   }
   const named = [...(own ? [own] : []), ...namedMetrics(question, metrics)]
   const asked = [...new Set(named.map(readAs))].filter(selectable).slice(0, LABEL_METRICS_MAX)
-  const bound = named.some((n) => n.endsWith('_bucket') && readAs(n) !== n && asked.includes(readAs(n)))
+  // a histogram read as its count one has `le`, whichever of its three names the question chose
+  const bound = asked.some((n) => n.endsWith('_count') && known.has(n.replace(/_count$/, '_bucket')))
   // with no metric asked every series is read, which leaves none out
   const partial = asked.length > 0 && (partList || [...known].some((n) => !asked.includes(readAs(n))))
   try {

@@ -149,7 +149,8 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
     return (
       <Card data-testid="account-cluster-access">
         <SectionHead title={tr('accessRequests.mine.title', 'Cluster access')} />
-        <ReadFailed error={configError} onRetry={() => void readConfigAgain()} data-testid="cluster-access-config-failed" />
+        <ReadFailed error={configError} onRetry={() => void readConfigAgain()} data-testid="cluster-access-config-failed"
+          title={tr('accessRequests.mine.configReadFailed', 'Could not read the Cluster access settings: {{reason}}', { reason: failureText(configError) })} />
       </Card>
     )
   }

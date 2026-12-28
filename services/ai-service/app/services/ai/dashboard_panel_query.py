@@ -216,7 +216,9 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
 
 # tool-server's sentence beside a store's warnings (services/tool-server/store_warnings.go storeWarningsPartial).
 STORE_PARTIAL = ("The store answered with part of the data: these series may be a part of what exists, so a missing series "
-                 "or a low value may come from that.")
+                 "or a low value may come from that."
+                 " If your answer rests on them, for a number or for saying something is not there, tell the person once that "
+                 "the data was partial.")
 
 # tool-server's sentence beside a store's remarks (storeInfosNote there).
 STORE_INFOS_NOTE = ("The store's remarks on the query. Some are false positives (a counter name without _total). One that says "
