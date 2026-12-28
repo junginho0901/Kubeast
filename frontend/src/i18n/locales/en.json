@@ -650,7 +650,7 @@
     "noAccessibleCluster": "No accessible cluster",
     "screenFailed": "This screen could not be drawn. Reload the page.",
     "detailsFailed": "These details could not be drawn. Reload the page.",
-    "dockFailed": "This window could not be drawn."
+    "dockFailed": "This window could not be drawn. Reload the page."
   },
   "pods": {
     "noSeveralNamespaces": "This server does not filter by several namespaces.",

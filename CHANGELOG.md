@@ -87,8 +87,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI help of the panel editor, Explore and the view filters: an answer that proposes no change and asks nothing has a line saying nothing was changed; an explanation with no text is reported as unreadable.
 - AI `loki_patterns`: a selector that names the namespace by another store's label and matches nothing is run once more with the cluster's configured label, and the tool's answer says so.
 - AI `loki_query`: a query that names the namespace by another store's label (`namespace`, `k8s_namespace_name`) and finds nothing, or groups by it and no series has it, is run once more with the cluster's configured label. The tool's answer says so first and asks the model to say it; a condition that such a name leaves meaningless is pointed out.
+- A part of the console that cannot be loaded reloads the page once for a file and then says it could not be drawn, instead of reloading over and over, however long the file took to fail; where the browser keeps no tab storage it does not reload by itself. Set up and the sign-in consent screen say so on the page
 - Templates tab: a card says it is in use as soon as a dashboard is made from it, a second one takes a free name, and a card in use names the metrics the cluster lacks
-- A part of the sidebar's starred list, or the Go to window, that cannot be loaded says so in its place: the console no longer reloads over and over or goes blank
+- A part of the sidebar's starred list, or the Go to window, that cannot be loaded says so in its place without reloading the page, so typed text is not lost; the console no longer goes blank
 - Templates tab: making a dashboard from one form of a template no longer removes its card while another form has data too; the card stays and says it is in use
 - Reloading a page with the dashboards module on no longer blanks the whole screen, sidebar included, while the sidebar's starred list is fetched
 - Alerts → Receivers & routes: a save or delete sends nothing where another person has signed in than the one the tab shows, in this tab or another one, however often it is pressed

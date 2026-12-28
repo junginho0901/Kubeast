@@ -30,7 +30,7 @@ const CoverageScreen = lazy(() => import('./coverage/CoveragePage'))
 const ServiceMapScreen = lazy(() => import('./serviceMap/ServiceMapPage'))
 const AppMapScreen = lazy(() => import('./appMap/AppMapPage'))
 const AppMapTab = lazy(() => import('./appMap/AppMapTab'))
-// on every screen: a chunk that cannot be read says so in its place, and does not reload the console over and over
+// asked for when the pointer passes the icon rail: said in its place, so no typed text goes with a reload
 const StarredNav = lazy(() => quietImport(() => import('./nav/StarredNav')))
 const SaveChartAsPanel = lazy(() => import('./chat/SaveChartAsPanel'))
 const ReadAgain = lazy(() => import('./chat/ReadAgain'))
@@ -116,7 +116,7 @@ export const dashboardsModule: ModuleContract = {
     { id: 'dashboards-guided-checks', order: 20, panel: GuidedChecks },
   ],
   // the dashboards in the Go to window (Ctrl+K): read once when the first letter is typed there, for a person who holds the read key
-  goTo: { group: 'Dashboards', permission: 'resource.dashboard.read', load: () => import('./goTo').then((m) => m.dashboardGoToItems()) },
+  goTo: { group: 'Dashboards', permission: 'resource.dashboard.read', load: () => quietImport(() => import('./goTo')).then((m) => m.dashboardGoToItems()) },
   // the marks people gave the dashboard AI's answers, under Admin > AI usage's table, read once when the screen opens
   aiUsagePanels: [{ id: 'dashboards-ai-marks', order: 10, panel: AIMarksPanel }],
   // the "Rules" tab of the Alerts screen: the cluster's alerting rules, read once when the tab is pressed
