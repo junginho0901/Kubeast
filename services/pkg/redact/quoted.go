@@ -47,11 +47,10 @@ func quotedEnd(s string, q, indent int) (end int, closed bool) {
 	return len(strings.TrimRight(s, " \t\r\n")), false
 }
 
-// escapesAsInPython spells a double-quoted text for Go's YAML, which reads two escapes another way than the YAML library of
-// ai-service: it refuses an escaped slash, which JSON and YAML have, and takes an escaped apostrophe, which they have not.
-func escapesAsInPython(lit string) (string, bool) {
-	if !strings.Contains(lit, `\/`) && !strings.Contains(lit, `\'`) {
-		return lit, true
+// plainSlashes spells an escaped slash, which JSON and YAML have, as the slash: Go's YAML refuses the escape.
+func plainSlashes(lit string) string {
+	if !strings.Contains(lit, `\/`) {
+		return lit
 	}
 	var out strings.Builder
 	at := 0
@@ -59,18 +58,15 @@ func escapesAsInPython(lit string) (string, bool) {
 		if lit[i] != '\\' {
 			continue
 		}
-		switch i++; lit[i] {
-		case '\'':
-			return "", false
-		case '/':
+		if i++; lit[i] == '/' {
 			out.WriteString(lit[at : i-1])
 			at = i
 		}
 	}
-	return out.String() + lit[at:], true
+	return out.String() + lit[at:]
 }
 
-func decodeQuoted(lit string, closed bool) (string, bool) {
+func decodeQuoted(lit string, closed bool, reading int) (string, bool) {
 	if !closed {
 		if lit[0] == '"' {
 			lit = cutEscape.ReplaceAllStringFunc(lit, func(m string) string {
@@ -83,11 +79,8 @@ func decodeQuoted(lit string, closed bool) (string, bool) {
 		}
 		lit += lit[:1]
 	}
-	if lit[0] == '"' {
-		var ok bool
-		if lit, ok = escapesAsInPython(lit); !ok {
-			return "", false
-		}
+	if lit[0] == '"' && reading != readFloor {
+		lit = plainSlashes(lit)
 	}
 	var v string
 	if yaml.Unmarshal([]byte(lit), &v) != nil {
@@ -166,7 +159,7 @@ func maskQuotedScalars(s string, o Options, n *Numbers, st *Stats) string {
 		if !long && !file && !strings.Contains(lit, `\`) {
 			continue
 		}
-		text, ok := decodeQuoted(lit, closed)
+		text, ok := decodeQuoted(lit, closed, o.reading)
 		if !ok {
 			continue
 		}
@@ -184,7 +177,7 @@ func maskQuotedScalars(s string, o Options, n *Numbers, st *Stats) string {
 			if long && lit[0] == '\'' {
 				if kept, found := maskAsWritten(lit, closed, o, n); kept != lit {
 					repl = kept
-					text, _ = decodeQuoted(kept, true)
+					text, _ = decodeQuoted(kept, true, o.reading)
 					st.merge(found)
 				}
 			}

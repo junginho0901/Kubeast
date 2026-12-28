@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.redact import Options, redact_command, redact_text
+from app.services.redact import Options, redact_command, redact_object, redact_text
 from app.services.redact_floor import keep_hidden
 
 _CASES = json.loads((Path(__file__).parent / "fixtures" / "redact_floor_cases.json").read_text(encoding="utf-8"))
@@ -45,6 +45,10 @@ def test_a_word_the_older_rules_do_not_show_is_not_shown(few):
         text = "".join(parts)
         shown = set(_WORDS.findall(_floor(text)))
         assert set(_WORDS.findall(redact_text(text, Options())[0])) <= shown, text
+
+
+def test_a_decoded_member_is_held_to_both_readings():
+    assert redact_object({"note": r',PASSWORD:"aaaa1111\\\"'})[0] == {"note": ',PASSWORD:"<REDACTED:PASSWORD>"'}
 
 
 @pytest.mark.parametrize("text", ["", "\r\n", "<REDACTED:password>", "password: <REDACTED:password>\r\n", "password=" + "x " * 100_000])

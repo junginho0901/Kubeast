@@ -76,6 +76,32 @@ func TestAWordTheOlderRulesDoNotShowIsNotShown(t *testing.T) {
 	}
 }
 
+// The two languages read an escaped apostrophe each as its YAML library does, so these answers are Go's alone.
+func TestAnEscapedApostropheInADoubleQuotedValue(t *testing.T) {
+	s := "log: \"user\\'s config:\\n  client_secret: Zq7demoLm8demo\\n  host: db\""
+	want := "log: \"user's config:\\n  client_secret: <REDACTED:client_secret>\\n  host: db\""
+	if got := floorText(s); got != want {
+		t.Errorf("0.9.1's reading\n got %q\nwant %q", got, want)
+	}
+	if got, _ := Text(s, Options{Enabled: true}); got != want {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestDecodedAndJSONValuesAreHeldToBothReadings(t *testing.T) {
+	s, want := `,PASSWORD:"aaaa1111\\\"`, `,PASSWORD:"<REDACTED:PASSWORD>"`
+	got, _ := Object(map[string]any{"note": s}, Options{Enabled: true})
+	if v := got.(map[string]any)["note"]; v != want {
+		t.Errorf("Object: got %q, want %q", v, want)
+	}
+	in, _ := json.Marshal(map[string]string{"note": s})
+	out, _, ok := JSON(string(in), Options{Enabled: true})
+	var back map[string]string
+	if err := json.Unmarshal([]byte(out), &back); !ok || err != nil || back["note"] != want {
+		t.Errorf("JSON: got %q, want the value %q", out, want)
+	}
+}
+
 func TestTimeWithManyNames(t *testing.T) {
 	var text, now strings.Builder
 	for i := 0; i < 30000; i++ {
