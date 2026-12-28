@@ -84,10 +84,14 @@ func unknownPermissions(perms []string) []string {
 // counts from the "*" entry only: "*" granted on one cluster is that cluster's
 // (as Kubernetes RBAC wants a ClusterRole's permissions granted cluster-wide).
 // Wildcard containment follows permMatches: holding resource.pod.read does not
-// cover resource.*.read, holding "*" covers everything.
+// cover resource.*.read, holding "*" covers everything. A retired key gives
+// nothing, so no one is short of it.
 func missingPermissions(actor auth.TokenPayload, perms []string, clusterID string) []string {
 	var missing []string
 	for _, p := range perms {
+		if retiredPermissions[p] {
+			continue
+		}
 		held := actor.HasPermission(p)
 		if !held && clusterID != "" {
 			held = actor.HasPermissionForCluster(p, clusterID)

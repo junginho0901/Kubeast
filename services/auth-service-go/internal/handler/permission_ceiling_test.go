@@ -196,3 +196,15 @@ func TestRenamedToolKeysAreNotOfferedAndDoNotStopASave(t *testing.T) {
 		t.Fatalf("a role holding them would not save: %v", got)
 	}
 }
+
+// A renamed key gives nothing, so an editor who held it through a built-in role before the upgrade is not kept from a
+// custom role that still has it: the page sends it back and does not show it.
+func TestRenamedToolKeysDoNotStopAnEditorWhoHoldsTheNewOnes(t *testing.T) {
+	editor := auth.TokenPayload{Perms: auth.PermissionMatrix{"*": {"admin.roles.*"}, "dev": {"menu.*", "ai.tool.metrics_query"}}}
+	if got := missingPermissions(editor, []string{"menu.dashboard", "ai.tool.prometheus_query", "ai.tool.metrics_query"}, ""); got != nil {
+		t.Fatalf("missing = %v, want none", got)
+	}
+	if got := missingPermissions(editor, []string{"ai.tool.prometheus_query", "ai.tool.logs_query"}, "dev"); !reflect.DeepEqual(got, []string{"ai.tool.logs_query"}) {
+		t.Fatalf("missing on dev = %v, want the key that gives something", got)
+	}
+}
