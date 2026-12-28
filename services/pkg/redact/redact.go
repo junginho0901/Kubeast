@@ -149,6 +149,9 @@ var jsonPair = regexp.MustCompile(`(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?
 // jsonPairEscaped is jsonPair inside a JSON string: its quotes escaped once, the value's own escapes with two or three
 // backslashes. A value cut short ends with its line, or with the string that holds it.
 var jsonPairEscaped = regexp.MustCompile(`(?m)(\\")([A-Za-z0-9_.\-]+)(\\"[ \t]*:[ \t]*\\")((?:[^"\\\r\n]|\\\\\\"|\\\\\\\\|\\{1,3}[^"\\\r\n])*)(\\{0,2}"|\\{0,3}\r?$)`)
+
+// jsonPairLines is jsonPairEscaped over lines: YAML folds a long string, and a shell script may break one.
+var jsonPairLines = regexp.MustCompile(`(\\")([A-Za-z0-9_.\-]+)(\\"[ \t]*:[ \t]*\\")((?:[^"\\]|\\\\\\"|\\\\\\\\|\\{1,3}[^"\\])*)(\\")`)
 var jsonPairPlain = regexp.MustCompile(`(")([A-Za-z0-9_.\-]+)("[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)*)(")`)
 
 // envListYAML / envListJSON: a container env entry `- name: X_PASSWORD` +
@@ -948,7 +951,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		s = maskJSONLists(s, &st)
 		pairs := []*regexp.Regexp{jsonPair}
 		if strings.Contains(s, `\"`) {
-			pairs = []*regexp.Regexp{jsonPairPlain, jsonPairEscaped, jsonPair}
+			pairs = []*regexp.Regexp{jsonPairPlain, jsonPairLines, jsonPair, jsonPairEscaped}
 		}
 		for _, re := range pairs {
 			s = replaceCount(re, s, func(m string) string {

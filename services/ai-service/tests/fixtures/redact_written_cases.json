@@ -534,6 +534,16 @@
    "name": "env entry cut inside an escape of its value",
    "input": "[{\"name\":\"DB_PASSWORD\",\"value\":\"Qz7demo\\",
    "want": "[{\"name\":\"DB_PASSWORD\",\"value\":\"<REDACTED:DB_PASSWORD>\\"
+  },
+  {
+   "name": "pair inside a string, value over two lines",
+   "input": "level=info body=\"{\\\"password\\\": \\\"Qz7demo-pw\nLm8demo\\\"}\" z=TAILok",
+   "want": "level=info body=\"{\\\"password\\\": \\\"<REDACTED:password>\\\"}\" z=TAILok"
+  },
+  {
+   "name": "pair inside a string folded as YAML writes a long one",
+   "input": "  app.json: \"{\\\"h0\\\":\\\"that then\\\",\\\"DB_PASSWORD\\\":\\\"Server=db.example;User Id=app;Password=Qz7demo-pw\n    Lm8demo;Encrypt=true\\\",\\t\\\"z\\\":\\\"TAILok\\\"}\"",
+   "want": "  app.json: \"{\\\"h0\\\":\\\"that then\\\",\\\"DB_PASSWORD\\\":\\\"<REDACTED:DB_PASSWORD>\\\",\\t\\\"z\\\":\\\"TAILok\\\"}\""
   }
  ],
  "kept": [
