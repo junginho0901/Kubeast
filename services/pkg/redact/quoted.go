@@ -47,6 +47,29 @@ func quotedEnd(s string, q, indent int) (end int, closed bool) {
 	return len(strings.TrimRight(s, " \t\r\n")), false
 }
 
+// escapesAsInPython spells a double-quoted text for Go's YAML, which reads two escapes another way than the YAML library of
+// ai-service: it refuses an escaped slash, which JSON and YAML have, and takes an escaped apostrophe, which they have not.
+func escapesAsInPython(lit string) (string, bool) {
+	if !strings.Contains(lit, `\/`) && !strings.Contains(lit, `\'`) {
+		return lit, true
+	}
+	var out strings.Builder
+	at := 0
+	for i := 0; i+1 < len(lit); i++ {
+		if lit[i] != '\\' {
+			continue
+		}
+		switch i++; lit[i] {
+		case '\'':
+			return "", false
+		case '/':
+			out.WriteString(lit[at : i-1])
+			at = i
+		}
+	}
+	return out.String() + lit[at:], true
+}
+
 func decodeQuoted(lit string, closed bool) (string, bool) {
 	if !closed {
 		if lit[0] == '"' {
@@ -59,6 +82,12 @@ func decodeQuoted(lit string, closed bool) (string, bool) {
 			})
 		}
 		lit += lit[:1]
+	}
+	if lit[0] == '"' {
+		var ok bool
+		if lit, ok = escapesAsInPython(lit); !ok {
+			return "", false
+		}
 	}
 	var v string
 	if yaml.Unmarshal([]byte(lit), &v) != nil {

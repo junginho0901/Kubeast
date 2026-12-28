@@ -23,7 +23,7 @@ import os
 import re
 import secrets
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, Iterator, Optional, Tuple
 
 import yaml
@@ -40,6 +40,21 @@ class Options:
     # (REDACTION_NUMBERED, chart ai.redaction.numbered, default false). Off: one address keeps one <EMAIL_n> within a
     # text, the other kinds are <REDACTED:kind>, and no table is used.
     numbered: bool = False
+    # Which rules read a text: today's ("now"), 0.9.1's ("floor"), or both, where what either hides is hidden.
+    reading: str = ""
+    done: dict = field(default_factory=dict, repr=False, compare=False)  # what the first reading of a text leaves for the second
+
+    def once(self, step: Callable, *text: Any) -> Any:
+        """step(*text), kept for the other reading, which asks for most of the same."""
+        key = (step, *text)
+        if key not in self.done:
+            self.done[key] = step(*text)
+        return self.done[key]
+
+    def step(self, rule: Callable, text: str, stats: "Stats") -> str:
+        text, found = self.once(_counted, rule, text)
+        stats.merge(found)
+        return text
 
     def on(self, rule: str) -> bool:
         return self.enabled and rule not in self.disabled
@@ -61,6 +76,11 @@ class Stats:
 
     def as_dict(self) -> Optional[Dict[str, Any]]:
         return {"count": self.count, "kinds": dict(self.kinds)} if self.count else None
+
+
+def _counted(rule: Callable, text: str) -> Tuple[str, Stats]:
+    stats = Stats()
+    return rule(text, stats), stats
 
 
 # The personal-data rules whose placeholder carries a number (<EMAIL_1>, <PHONE_2>, <RRN_1>, <CARD_1>): the same value gets
@@ -364,12 +384,16 @@ def _is_short_password(key: str) -> bool:
 # A word every sensitive key holds. They look ahead of the key-name rules: nearly all text holds none.
 _CREDENTIAL_WORDS = ("pass", "pwd", "secret", "token", "key", "credential", "dsn", "connection")
 _ANY_CREDENTIAL_WORD = re.compile("|".join(_CREDENTIAL_WORDS), re.I | re.A)
+_LOWER_CREDENTIAL_WORD = re.compile("|".join(_CREDENTIAL_WORDS))  # on a text in lower case: several times as fast
 _PROVIDER_PREFIXES = ("sk-", "AIza", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xox", "hf_")
 
 
 def _holds_credential_word(text: str) -> bool:
     lower = text.lower()
-    return any(word in lower for word in _CREDENTIAL_WORDS)
+    for word in _CREDENTIAL_WORDS:
+        if word in lower:
+            return True
+    return False
 
 
 def _may_read_fold(text: str, *words: str) -> bool:
@@ -434,11 +458,11 @@ def _counts_what_passed(normalized_key: str, value: str) -> bool:
 _COMMAND_AFTER = re.compile(r"^[ \t]+(?:[A-Za-z_][A-Za-z0-9_]*=|[./~][^ \t]*(?:[ \t]|$)|[A-Za-z0-9_.\-]+[ \t]+-{1,2}[A-Za-z])")
 
 
-def _left_to_the_word_rule(key: str, line: str) -> bool:
+def _left_to_the_word_rule(key: str, line: str, word: Optional[re.Pattern] = None) -> bool:
     """KEY=word stays with the rule for a line's words when the command after the word is not the value: always under a
     glued name, as PGPASSWORD=x psql has to, and under a name standing apart when the rest reads as a command. Whatever that
     rule cannot read as one word is masked to the end of the line."""
-    m = _INLINE_PAIR.search(line)
+    m = (word or _INLINE_PAIR).search(line)
     if not m or m.group(2) != key:
         return False
     separated = bool(_SEPARATED_KEY.search(_normalize_key(key)))
@@ -995,7 +1019,9 @@ def _sub_url_credentials(text: str, stats: Stats) -> str:
             continue
         end = _URL_AUTHORITY_END.search(text, cut)
         cut = text.rfind("@", cut, end.start() if end else len(text))
-        if cut == p or text[p:cut] == _URL_MASK:
+        # or the whole userinfo is that mark
+        marked = text[p:cut] == _URL_MASK or (text[p:cut] == "password>" and text[h.start(2) : p].endswith("://<REDACTED:"))
+        if cut == p or marked:
             continue  # nothing there, or masked before: it stays as it is and is not counted again
         out.append(text[at:p])
         out.append(_URL_MASK)
@@ -1172,25 +1198,34 @@ def _sub_emails(text: str, repl: Callable[[str], str], stats: Stats) -> str:
     return "".join(out) + text[at:]
 
 
-def _sub_on_credential_lines(pattern: re.Pattern, text: str, repl, stats: Stats, kind: str) -> str:
-    """_sub_count for a rule that reads one line at a time, on the lines holding a credential word."""
+def _sub_on_credential_lines(pattern: re.Pattern, needs: str, text: str, repl, stats: Stats, kind: str) -> str:
+    """_sub_count for a rule that reads one line at a time, on the lines holding a credential word and one of the characters
+    of needs, which the rule cannot match without."""
     out: list = []
     written = 0
     at = 0
+    lower, words = text.lower(), _LOWER_CREDENTIAL_WORD
+    if len(lower) != len(text):  # a letter whose small one is longer: the places would not be the text's
+        lower, words = text, _ANY_CREDENTIAL_WORD
     while True:
-        m = _ANY_CREDENTIAL_WORD.search(text, at)
+        m = words.search(lower, at)
         if not m:
             break
         start = text.rfind("\n", 0, m.start()) + 1
         end = text.find("\n", m.end())
         end = len(text) if end == -1 else end
         line = text[start:end]
+        at = end
+        for c in needs:
+            if c in line:
+                break
+        else:
+            continue
         replaced = _sub_count(pattern, line, repl, stats, kind)
         if replaced != line:
             out.append(text[written:start])
             out.append(replaced)
             written = end
-        at = end
     if not written:
         return text
     out.append(text[written:])
@@ -1775,6 +1810,19 @@ def _quoted_end(s: str, q: int, indent: int) -> Tuple[int, bool]:
             i += 1
 
 
+# What yaml.safe_load reads another way than _unfold_single, or refuses: other line breaks, a document mark, control characters.
+_NOT_PLAIN_TEXT = re.compile("[^\t\n\x20-\x7e\xa0-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd\U00010000-\U0010ffff]|\n(?:---|\\.\\.\\.)")
+_FOLDED_BREAK = re.compile(r"[ \t]*\n[ \t\n]*")
+
+
+def _unfold_single(lit: str) -> Optional[str]:
+    """yaml.safe_load for a single-quoted scalar, without its walk over every character; None when it has to be asked."""
+    body = lit[1:-1].replace("\r\n", "\n").replace("\r", "\n")
+    if "'" in body.replace("''", "") or _NOT_PLAIN_TEXT.search(body):
+        return None
+    return _FOLDED_BREAK.sub(lambda m: "\n" * (m.group(0).count("\n") - 1) or " ", body.replace("''", "'"))
+
+
 def _decode_quoted(lit: str, closed: bool) -> Optional[str]:
     if not closed:
         if lit[0] == '"':
@@ -1784,6 +1832,8 @@ def _decode_quoted(lit: str, closed: bool) -> Optional[str]:
                 odd = (len(before) - len(before.rstrip("\\"))) % 2 == 1  # the backslash is the second of a pair
                 lit = before + (m.group(0)[1:] if odd else "")
         lit += lit[:1]
+    if lit[0] == "'" and (plain := _unfold_single(lit)) is not None:
+        return plain
     try:
         value = yaml.safe_load(lit)
     except (yaml.YAMLError, ValueError):
@@ -1836,7 +1886,7 @@ def _mask_quoted_scalars(text: str, o: Options, numbers: Optional[Numbers], stat
         file = bool(_FILE_KEY.search(key))
         if not long and not file and "\\" not in lit:
             continue
-        value = _decode_quoted(lit, closed)
+        value = o.once(_decode_quoted, lit, closed)
         if value is None:
             continue
         if long and key == "value" and line_start:
@@ -1850,7 +1900,7 @@ def _mask_quoted_scalars(text: str, o: Options, numbers: Optional[Numbers], stat
             if long and lit[0] == "'":
                 kept, found = _mask_as_written(lit, closed, o, numbers)
                 if kept != lit:
-                    repl, value = kept, _decode_quoted(kept, True) or ""
+                    repl, value = kept, o.once(_decode_quoted, kept, True) or ""
                     stats.merge(found)
             if file or "\n" in value:
                 red, found = redact_text(value, o, numbers)
@@ -1872,12 +1922,27 @@ def _mask_quoted_scalars(text: str, o: Options, numbers: Optional[Numbers], stat
 def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Optional[Numbers] = None) -> Tuple[str, Stats]:
     """Redact free text (logs, YAML, JSON, describe output). With Options.numbered, personal data is numbered with
     ``numbers`` (one run's table), without it from 1 for this text; with numbered off ``numbers`` is not read."""
-    stats = Stats()
     if not text:
-        return text or "", stats
+        return text or "", Stats()
     o = opts or from_env()
+    if o.reading or not o.enabled:
+        return _read_text(text, o, numbers)
+    from app.services import redact_floor  # it reads this module
+
+    o = replace(o, done={})
+    now, stats = _read_text(text, replace(o, reading="now"), numbers)
+    floor, _ = _read_text(text, replace(o, reading="floor", numbered=False), None)
+    now, n = redact_floor.keep_hidden(text, now, floor)
+    stats.add("key_name", n)
+    return now, stats
+
+
+def _read_text(text: str, o: Options, numbers: Optional[Numbers]) -> Tuple[str, Stats]:
+    from app.services import redact_floor  # it reads this module
+
+    stats, floor = Stats(), o.reading == "floor"
     if _names_secret(text):
-        text, n = _strip_secret_documents(text)
+        text, n = o.once(_strip_secret_documents, text)
         stats.add("secret", n)
     if not o.enabled:
         return text, stats
@@ -1887,7 +1952,7 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
     if o.on("private_key") and "PRIVATE KEY" in text:
         text = _sub_private_key(text, stats)
     if o.on("url_credentials") and "://" in text and "@" in text:
-        text = _sub_url_credentials(text, stats)
+        text = redact_floor.mask_urls(text, stats) if floor else _sub_url_credentials(text, stats)
     if o.on("url_credentials") and _may_read_fold(text, "hooks.slack", "discord"):
         text = _sub_count(_WEBHOOK_URL, text, _webhook_sub, stats, "url_credentials")
     if o.on("url_credentials") and _may_read_fold(text, ".logic.azure.com") and _may_read_fold(text, "sig="):
@@ -1938,10 +2003,14 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
                 return m.group(0)
             return m.group(1) + "<REDACTED:" + m.group(4) + ">" + m.group(3)
 
-        text = _mask_block_values(text, stats)
-        text = _mask_folded_values(text, stats)
-        text = _mask_list_values(text, stats)
-        text = _mask_json_lists(text, stats)
+        text = o.step(_mask_block_values, text, stats)
+        if not floor:
+            text = _mask_folded_values(text, stats)
+        text = o.step(_mask_list_values, text, stats)
+        text = o.step(_mask_json_lists, text, stats)
+        if floor:
+            text = redact_floor.mask_names(text, stats)
+    if not floor and o.on("key_name") and _holds_credential_word(text):
         if '\\"' in text:
             text = _sub_count(_JSON_PAIR_PLAIN, text, _pair, stats, "key_name")
             text = _sub_count(_JSON_PAIR_LINES, text, _pair, stats, "key_name")
@@ -1955,18 +2024,18 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             text = _sub_count(_ENV_CUT_JSON, text, _env_json, stats, "key_name")
             text = _sub_count(_ENV_LIST_ESCAPED, text, _env_json, stats, "key_name")
         text = _mask_quoted_lines(text, stats)
-        text = _sub_on_credential_lines(_KEY_VALUE_LINE, text, _line, stats, "key_name")
+        text = _sub_on_credential_lines(_KEY_VALUE_LINE, ":=", text, _line, stats, "key_name")
         if "name:" in text and "value:" in text:
             text = _sub_count(_ENV_LIST_YAML, text, _env_yaml, stats, "key_name")
-        text = _sub_on_credential_lines(_INLINE_QUOTED, text, _mask_inline_quoted, stats, "key_name")
-        text = _sub_on_credential_lines(_INLINE_PAIR, text, _mask_inline_pair, stats, "key_name")
+        text = _sub_on_credential_lines(_INLINE_QUOTED, "\"'", text, _mask_inline_quoted, stats, "key_name")
+        text = _sub_on_credential_lines(_INLINE_PAIR, "=", text, _mask_inline_pair, stats, "key_name")
     if o.on("key_name"):
-        text = _mask_alertmanager_config(text, stats)
+        text = o.step(_mask_alertmanager_config, text, stats)
     from app.services import redact_written  # it reads this module
 
-    if o.on("authorization"):
+    if not floor and o.on("authorization"):
         text = redact_written.mask_headers(text, stats)
-    if o.on("key_name"):
+    if not floor and o.on("key_name"):
         text = redact_written.mask_written(text, stats)
         from app.services import redact_lists
 
@@ -2935,7 +3004,7 @@ def _redact_json_value(s: str, o: Options) -> Optional[Tuple[str, Stats]]:
 def _mask_last_applied_text(text: str, o: Options, stats: Stats) -> str:
     if _LAST_APPLIED_NAME not in text:
         return text
-    o = Options(enabled=o.enabled, pii=False, disabled=o.disabled, numbered=o.numbered)  # personal data is read once, after this
+    o = replace(o, pii=False)  # personal data is read once, after this
     lines = text.split("\n")
     out: list = []
     i = 0
@@ -3015,15 +3084,29 @@ def _mask_secret_fields(value: dict, stats: Stats) -> None:
         stats.add("secret", 1)
 
 
-def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = False, _stats: Optional[Stats] = None,
-                  numbers: Optional[Numbers] = None, _am: int = 0) -> Tuple[Any, Stats]:
+def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = False,
+                  numbers: Optional[Numbers] = None) -> Tuple[Any, Stats]:
     """Redact a decoded JSON/YAML value in place: credential-looking keys lose
     their values, a container env entry's value follows its name, every string
     goes through redact_text, and a mapping with kind: Secret (or an item
     without a kind in a SecretList) loses data/stringData wherever they sit
     under it, with the last-applied annotation of any annotations under it. ``numbers`` is passed to redact_text."""
-    stats = _stats if _stats is not None else Stats()
     o = opts or from_env()
+    if o.reading or not o.enabled:
+        stats = Stats()
+        return _read_object(value, o, _secret, stats, numbers, 0), stats
+    from app.services import redact_floor  # it reads this module
+
+    source, floor, stats = redact_floor.copy_of(value), redact_floor.copy_of(value), Stats()
+    now = _read_object(value, replace(o, reading="now"), _secret, stats, numbers, 0)
+    floor = _read_object(floor, replace(o, reading="floor", numbered=False), _secret, Stats(), None, 0)
+    now, n = redact_floor.keep_hidden_in(source, now, floor)
+    stats.add("key_name", n)
+    return now, stats
+
+
+def _read_object(value: Any, o: Options, _secret: bool, stats: Stats, numbers: Optional[Numbers], _am: int) -> Any:
+    floor = o.reading == "floor"
     if isinstance(value, dict):
         secret = _secret or value.get("kind") == "Secret"
         secret_list = value.get("kind") == "SecretList"
@@ -3038,8 +3121,9 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                 skip.add("yaml")
         from app.services import redact_written  # it reads this module
 
-        redact_written.mask_members(value, stats, o.on("authorization"), o.on("key_name"))
-        if o.on("key_name"):
+        if not floor:
+            redact_written.mask_members(value, stats, o.on("authorization"), o.on("key_name"))
+        if not floor and o.on("key_name"):
             from app.services import redact_lists
 
             redact_lists.mask_command_members(value, stats)
@@ -3084,7 +3168,7 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                 # A typed list's items carry no kind of their own; kubectl reads them as the list's (apimachinery decodeToList).
                 for i, item in enumerate(v):
                     own_kind = isinstance(item, dict) and isinstance(item.get("kind"), str) and item["kind"] != ""
-                    v[i], _ = redact_object(item, o, secret or (isinstance(item, dict) and not own_kind), stats, numbers, _am)
+                    v[i] = _read_object(item, o, secret or (isinstance(item, dict) and not own_kind), stats, numbers, _am)
                 continue
             child_am = _am
             if o.on("key_name"):
@@ -3098,21 +3182,21 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                     child_am = 2
                 elif _am in (2, 4) and _normalize_key(k) == "http_headers":
                     child_am = 3
-            value[k], _ = redact_object(v, o, secret, stats, numbers, child_am)
-        return value, stats
+            value[k] = _read_object(v, o, secret, stats, numbers, child_am)
+        return value
     if isinstance(value, list):
-        if o.on("key_name"):
+        if not floor and o.on("key_name"):
             from app.services import redact_lists
 
             redact_lists.mask_list_items(value, stats)
         for i, v in enumerate(value):
-            value[i], _ = redact_object(v, o, _secret, stats, numbers, _am)
-        return value, stats
+            value[i] = _read_object(v, o, _secret, stats, numbers, _am)
+        return value
     if isinstance(value, str):
         out, s = redact_text(value, o, numbers)
         stats.merge(s)
-        return out, stats
-    return value, stats
+        return out
+    return value
 
 
 # --- command lines --------------------------------------------------------------
@@ -3124,8 +3208,8 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
 _ARG_SEP = "\x1f"  # joins a command's arguments for the rules below, which read it as a space
 _WORD = r"""("[^"\x1f]*"|'[^'\x1f]*'|[^\s"',;|&)\]\x1f]+)"""
 _CREDENTIAL_WORD = r"(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?|dsn|connection[_-]?string|pgpass|[_.\-]pass)"
-_WORD_ASSIGN = re.compile(r"""(--from-file=["']?|^|[^\w.\-])(-{0,2}[\w.\-]*""" + _CREDENTIAL_WORD + r"[\w.\-]*)([ \t]*[=:][ \t]*)" + _WORD, re.I | re.A)
-_WORD_FLAG = re.compile(r"(^|[^\w.\-])(--?[\w.\-]*" + _CREDENTIAL_WORD + r"[\w.\-]*)([\s\x1f]+)" + _WORD, re.I | re.A)
+_WORD_ASSIGN = re.compile(r"""(--from-file=["']?|^|[^\w.\-])((?=[\w.\-]*""" + _CREDENTIAL_WORD + r")[\w.\-]*+)([ \t]*[=:][ \t]*)" + _WORD, re.I | re.A)
+_WORD_FLAG = re.compile(r"(^|[^\w.\-])(-(?=[\w.\-]*" + _CREDENTIAL_WORD + r")[\w.\-]*+)([\s\x1f]+)" + _WORD, re.I | re.A)
 # What holds a credential by its place, not its name: -p is a port or a path outside these programs, and a header's whole
 # value is the credential, a scheme word included.
 _PLACED_CREDENTIALS = [
