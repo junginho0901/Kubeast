@@ -165,6 +165,8 @@ describe('ScreenBoundary', () => {
     })
     await drawWindow(true)
     expect(container.textContent).toContain(en.layout.dockFailed)
+    // the second time its file cannot be read the page is not reloaded for it (utils/quietImport), so the card says what to do
+    expect(en.layout.dockFailed).toContain('Reload the page.')
     expect(container.textContent).toContain("Cannot read properties of undefined (reading 'map')")
     await press(en.common.close)
     expect(closeWindow).toHaveBeenCalledTimes(1)

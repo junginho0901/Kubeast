@@ -141,8 +141,9 @@ test.describe('AI Prometheus discovery tools', () => {
     expect(none.total).toBe(0)
     expect(none.hint).toMatch(/No metric name (contains that text|holds these parts)/)
     const noneRules = await tool(request, token, 'prometheus_rules', { cluster: 'self', rule: 'KubeastE2EPrometheusUp' })
-    expect(noneRules.rules[0]).toMatchObject({ state: 'inactive' })
-    expect(noneRules.rules[0].alerts ?? []).toEqual([])
+    // a rule of a shared store with no cluster label and no alert here is counted and not named
+    expect(noneRules.rules).toEqual([])
+    expect(noneRules.unlabelled).toBe(1)
     const noneLabels = await tool(request, token, 'prometheus_labels', { cluster: 'self', label: 'namespace' })
     expect(noneLabels.values).toEqual([])
     expect((await tool(request, token, 'prometheus_targets', { cluster: 'self' })).total).toBe(0)

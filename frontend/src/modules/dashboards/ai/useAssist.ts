@@ -1,3 +1,5 @@
+import { asFractions, offeredFractions, type DrawnRange } from './thresholdScale'
+import { offerValues, type ValueOffer } from './valueOffer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -28,7 +30,7 @@ import { isExpressionTarget } from '../expressions'
 import type { Panel, Query } from '../model'
 import type { ObsSources } from '@/utils/obsSources'
 import type { Held } from './NotPut'
-import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, type StoreSignal } from './queryScope'
+import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, traceNamespaceAttribute, traceNamespaceLeft, type StoreSignal } from './queryScope'
 import type { LoadNames } from './AskChoices'
 import { postAssist, serverNotices } from './postAssist'
 import type { ShownNotice } from './Notices'
@@ -91,6 +93,8 @@ export interface AssistInput {
   // what the preview showed: its error words, or that it drew nothing
   error: string
   empty: boolean
+  // the lowest and highest value drawn: kept on the screen, never sent
+  drawnValues?: DrawnRange
   shape?: Record<string, unknown>
   source: BuilderSource
   // what the cluster has connected; none: the query tasks are held to nothing
@@ -112,7 +116,7 @@ export interface AssistInput {
   drawn?: Facts['drawn']
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong' | 'traceNamespaceLeft' | 'thresholdsScaled'; params: Record<string, string> }
 
 // The query the answer card speaks of: the one query of the panel the AI last wrote, as long as the draft holds it
 export interface AnswerCardState {
@@ -206,6 +210,9 @@ const reads = (keys: Iterable<string>): boolean => [...keys].some((k) => k.start
 
 // What `failure` holds when the model's answer was no JSON object the help could read (the parts say it in words)
 export const UNREADABLE_ANSWER = 'unreadable_answer'
+// and when it was none because the model's reply ended at its length
+export const CUT_ANSWER = 'cut_answer'
+export const ANSWER_FAILURES: Record<string, string> = { [UNREADABLE_ANSWER]: 'dashboards.ai.unreadable', [CUT_ANSWER]: 'dashboards.ai.answerCut' }
 
 // The held fields the person has not changed since the AI set them (`set`: the draft as the AI left it)
 const stillAI = (list: Change[], set: EditorDraft | null, draft: EditorDraft): Change[] => {
@@ -362,7 +369,10 @@ export function useAssist(i: AssistInput): AssistState {
       }
       const writes = task === 'fix_query' || task === 'write_query' || task === 'adjust'
       // the namespace list is read beside the names
-      const scoped = writes && cur.obs ? queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore) : undefined
+      // the namespace label sent is a log store's where the panel reads one: a trace store's is another name
+      const labelStore = (asked.find((q) => ['loki', 'victorialogs'].includes(storeOf(q)))?.store ?? lead) as QueryStore
+      const scoped = writes && cur.obs ? queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore, labelStore) : undefined
+      const traceAttribute = (store: string) => (cur.obs ? traceNamespaceAttribute(cur.obs, store as QueryStore) : undefined)
       // a query that reads a metrics store registered by name gets that store's names (one named by a variable: the
       // default store's); what the AI reads is counted apart from the builder's budget
       const reader = (q?: Query) => {
@@ -424,10 +434,10 @@ export function useAssist(i: AssistInput): AssistState {
       const leadStore = logs || lead === 'tempo' ? storeFor(head!) : undefined
       if (leadStore) {
         // a fix is often pressed with no words: the query and why it failed rank the names then
-        const read = await attributeNamesFor(leadStore, text.trim() || `${head!.expr ?? ''} ${cur.error}`)
+        const read = await attributeNamesFor(leadStore, text.trim() || `${head!.expr ?? ''} ${cur.error}`, traceAttribute(lead))
         labels = read.names
         unread(read.missing ? undefined : read.failed)
-        lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.names.length), cut: read.cut })
+        lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.held ?? read.names.length), cut: read.cut })
       }
       const metricRead = await metricLabels
       if (metricRead) {
@@ -452,8 +462,8 @@ export function useAssist(i: AssistInput): AssistState {
             const found = await findMetricNames(namesOf(q), words, { clusters: clusterWords(clusterNames.current), limit: ATTRIBUTE_NAMES_MAX })
             return { of: 'metrics', ref: q.refId, state: state(found.missing, found.failed, found.names.length), cut: found.cut, names: found.names }
           }
-          const read = await attributeNamesFor(storeFor(q), words)
-          return { of: 'labels', ref: q.refId, state: state(read.missing, read.failed, read.names.length), cut: read.cut, names: read.names }
+          const read = await attributeNamesFor(storeFor(q), words, traceAttribute(storeOf(q)))
+          return { of: 'labels', ref: q.refId, state: state(read.missing, read.failed, read.held ?? read.names.length), cut: read.cut, names: read.names }
         })))
       }
       const levels = await levelsRead
@@ -580,10 +590,12 @@ export function useAssist(i: AssistInput): AssistState {
         ...(ownNamespaces ? [{ id: 'own_namespaces', args: { names: ownNamespaces } }] : []),
       ])
       if (data.invalid) {
-        setFailure(UNREADABLE_ANSWER)
+        setFailure(data.cut ? CUT_ANSWER : UNREADABLE_ANSWER)
         return
       }
       if (explain || task === 'explain_transform') {
+        // a model that was asked and wrote no text leaves no empty panel behind
+        if (!data.say && data.model) setFailure(UNREADABLE_ANSWER)
         setExplanation(data.say)
         setReadSummary(data.summary)
         return
@@ -636,10 +648,17 @@ export function useAssist(i: AssistInput): AssistState {
         if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
         if (missing.length > 0 && actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
+      // a trace query without the namespace the words name is said, never left for the person to find
+      const left = putIn.flatMap((x) => (x.id === 'set_query' && storeAt(x.args.ref_id) === 'tempo'
+        ? traceNamespaceLeft([text, ...Object.values(given)].join(' '), scope?.namespaces, String(x.args.expr), traceAttribute('tempo'))
+        : []))
+      if (left.length > 0) notes.push({ key: 'traceNamespaceLeft', params: { name: [...new Set(left)].join(', ') } })
+      const scaled = asFractions(fitted, { unit: cur.draft.form.unit, words: text })
+      if (scaled.from.length > 0) notes.push({ key: 'thresholdsScaled', params: { from: scaled.from.join(', '), to: scaled.to.join(', ') } })
       setNotices([...notes])
       // what the person changed while the answer was awaited: a query picked later leaves it too
       const movedWaiting = changedKeys(cur.draft, latest.current.draft)
-      const done = apply({ actions: fitted, dropped }, cur.draft, otherLanguage)
+      const done = apply({ actions: scaled.actions, dropped }, cur.draft, otherLanguage)
       // the draft as the answer left it, before anything more is read: what changes from here on is the person's
       const answeredAs = done?.draft ?? latest.current.draft
       const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
@@ -687,6 +706,17 @@ export function useAssist(i: AssistInput): AssistState {
         n.id.startsWith('names_found') ? { ...n, action: { id: 'useNames', run: () => { lookedUp.current = found; void runNow.current(task, text, given, extra) } } } : n
       ))
       if (offered.length > 0) setTold((now) => [...now, ...offered.filter((n) => n.id !== 'list_cut' || !now.some((m) => m.id === 'list_cut'))])
+      // an answer that proposed nothing and asks nothing, whatever its sentence says it did or will do
+      else if (data.actions.length + data.dropped.length === 0 && !data.ask?.length && !data.namespace_held && !data.namespace_kept && !data.store) {
+        setTold((now) => [...now, { id: 'nothing_done' }])
+      }
+      // thresholds far above what is drawn are offered as fractions, not changed; a threshold edited since stays
+      const offer = scaled.from.length === 0 ? offeredFractions(scaled.actions, { unit: cur.draft.form.unit, range: cur.drawnValues }) : undefined
+      if (offer && done?.changes.some((c) => c.key === 'thresholds')) {
+        const notice: ShownNotice = { id: 'thresholds_far', args: { from: offer.from.join(', '), to: offer.to.join(', '), max: String(Number(offer.max.toPrecision(3))) } }
+        notice.action = { id: 'asFractions', run: () => { apply({ actions: [offer.action], dropped: [] }, answeredAs, new Set()); setTold((now) => now.filter((n) => n.id !== 'thresholds_far')) } }
+        setTold((now) => [...now, notice])
+      }
       // a change of the panel that proposes no query read no names to speak of
       if (namesCut && !wrote && (task !== 'adjust' || queried)) setTold((now) => (now.some((n) => n.id === 'list_cut') ? now : [...now, { id: 'list_cut' }]))
       // a name is said to be kept only of a query the draft now holds
@@ -698,8 +728,22 @@ export function useAssist(i: AssistInput): AssistState {
         putAs[k.ref_id] = expr
         return true
       }))
-      if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0) {
-        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: answeredAs, movedWaiting })
+      const elsewhere = still(data.namespace_elsewhere, (q) => q.ref_id).filter((q) => {
+        const expr = done?.draft.form.queries.find((x) => x.refId === q.ref_id)?.expr
+        if (expr?.trim() !== q.was.trim()) return false
+        putAs[q.ref_id] = expr
+        return true
+      })
+      // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has
+      const values: ValueOffer[] = task === 'fix_query' && cur.empty
+        ? (await Promise.all(asked.filter((q) => ['prometheus', 'loki'].includes(storeOf(q)) && (!extra?.ref || q.refId === extra.ref)).slice(0, 2).map(async (q) => {
+          const expr = answeredAs.form.queries.find((x) => x.refId === q.refId)?.expr ?? ''
+          return offerValues(storeFor(q, cur.draft.time), q.refId, expr).catch(() => [])
+        }))).flat()
+        : []
+      if (latest.current.cluster !== cur.cluster) return
+      if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0 || elsewhere.length > 0 || values.length > 0) {
+        setNotPut({ namespaces: heldQueries, fill, kept: inBox, elsewhere, values, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: answeredAs, movedWaiting })
       }
     } catch (err) {
       setFailure(detailOf(err))
@@ -718,6 +762,8 @@ export function useAssist(i: AssistInput): AssistState {
     const rest = notPut?.namespaces?.filter((q) => q.ref_id !== ref) ?? []
     const fill = notPut?.fill?.filter((q) => q.ref_id !== ref) ?? []
     const kept = notPut?.kept?.filter((q) => q.ref_id !== ref) ?? []
+    const elsewhere = notPut?.elsewhere?.filter((q) => q.ref_id !== ref) ?? []
+    const values = notPut?.values?.filter((q) => q.ref_id !== ref) ?? []
     const came = actionsBeside((notPut?.namespaces?.find((q) => q.ref_id === ref) ?? notPut?.fill?.find((q) => q.ref_id === ref))?.with)
     // a field changed by hand since the press stays; the picked query's own box is what the pick replaces
     const own = [`query:${ref}`, `expr:${ref}`]
@@ -733,7 +779,7 @@ export function useAssist(i: AssistInput): AssistState {
       setCard((c) => (c && c.ref === ref ? { ...c, query: expr, before: undefined } : c))
     }
     // a query the draft refused stays offered
-    if (wrote || !done?.refused.length) setNotPut(rest.length > 0 || fill.length > 0 || kept.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, put: true } : null)
+    if (wrote || !done?.refused.length) setNotPut(rest.length + fill.length + kept.length + elsewhere.length + values.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, elsewhere, values, put: true } : null)
     if (wrote) {
       triesNow.current = heldTries.current
       setTries(heldTries.current)
@@ -797,12 +843,22 @@ export function useAssist(i: AssistInput): AssistState {
       const namespaces = held.namespaces?.filter((q) => !moved.has(q.ref_id)) ?? []
       const fill = held.fill?.filter((q) => !moved.has(q.ref_id)) ?? []
       const kept = held.kept?.filter((q) => !moved.has(q.ref_id)) ?? []
-      return namespaces.length > 0 || fill.length > 0 || kept.length > 0 ? { ...held, namespaces, fill, kept, store: undefined } : null
+      const elsewhere = held.elsewhere?.filter((q) => !moved.has(q.ref_id)) ?? []
+      const values = held.values?.filter((q) => !moved.has(q.ref_id)) ?? []
+      return namespaces.length + fill.length + kept.length + elsewhere.length + values.length > 0 ? { ...held, namespaces, fill, kept, elsewhere, values, store: undefined } : null
     })
   }, [askedOf])
-  // of a query the person has edited since, nothing is said to be kept
-  const keptNow = notPut?.kept?.filter((k) => i.draft.form.queries.find((q) => q.refId === k.ref_id)?.expr === notPut.putAs?.[k.ref_id])
-  const shownNotPut = !notPut ? null : keptNow?.length === notPut.kept?.length ? notPut : notPut.namespaces?.length || notPut.fill?.length || keptNow?.length || notPut.store ? { ...notPut, kept: keptNow } : null
+  // of a query the person has edited since, nothing is said to be kept; another label or value is offered only while it
+  // stands as it was, the other label only while it returns nothing
+  const queryNow = (ref: string) => i.draft.form.queries.find((q) => q.refId === ref)?.expr
+  const shownNotPut = ((): Held | null => {
+    if (!notPut) return null
+    const kept = notPut.kept?.filter((k) => queryNow(k.ref_id) === notPut.putAs?.[k.ref_id])
+    const elsewhere = i.empty ? notPut.elsewhere?.filter((e) => queryNow(e.ref_id) === notPut.putAs?.[e.ref_id]) : []
+    const values = notPut.values?.filter((v) => queryNow(v.ref_id) === v.was)
+    const left = [notPut.namespaces, notPut.fill, kept, elsewhere, values].some((list) => list?.length)
+    return left || notPut.store ? { ...notPut, kept, elsewhere, values } : null
+  })()
 
   const forget = useCallback(() => { before.current = null; after.current = null; heldNow.current = []; setHeld([]) }, [])
   const undo = useCallback(() => {

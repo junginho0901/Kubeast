@@ -401,7 +401,8 @@ async def screen_assist(
         answer = {**answer, "say": said, "invalid": False}
     unanswerable = sa.drop_unanswerable(answer, panel, facts)
     answer, held = scope.check(answer, parsed, task=body.task, panel=panel, other_stores=body.other_stores, namespaces=body.namespaces,
-                               truncated=body.namespaces_truncated, log_label=body.namespace_label, words=" ".join([body.text, *body.answers.values()]))
+                               truncated=body.namespaces_truncated, log_label=body.namespace_label, words=" ".join([body.text, *body.answers.values()]),
+                               labels=body.labels)
     answer["dropped"] += [{"id": "set_query", "reason": why} for why in held]
     moved = sa.hold_with(answer)
     notices = [{"id": "no_metrics_query", "args": {"kind": unanswerable}}] if unanswerable else []

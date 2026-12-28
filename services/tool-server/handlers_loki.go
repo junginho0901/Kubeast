@@ -84,7 +84,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	q.Set("limit", strconv.Itoa(limit))
 
-	var reply struct {
+	type queryReply struct {
 		ResultType     string                   `json:"resultType"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
 		Lines          []interface{}            `json:"lines"`
@@ -95,9 +95,39 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		Newest         string                   `json:"newest"`
 		Backend        string                   `json:"backend"`
 		Warnings       []string                 `json:"warnings"`
+		NamespaceLabel string                   `json:"namespaceLabel"`
 	}
+	var reply queryReply
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", q, logAlternative, &reply); done {
 		return out, err
+	}
+	// a query that names the namespace as another store would, and found nothing or grouped by nothing, is run once
+	// more with the name this store keeps it under
+	labelNote := ""
+	if renamed, was, grouped := asNamespaceLabel(logql, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); len(was) > 0 {
+		nothing := len(reply.Lines) == 0 && len(reply.Series) == 0
+		if nothing || (grouped && noneCarries(reply.Series, was)) {
+			again := url.Values{}
+			for k, v := range q {
+				again[k] = v
+			}
+			again.Set("q", renamed)
+			var second queryReply
+			_, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", again, logAlternative, &second)
+			switch {
+			case done || err != nil:
+				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. The query with %s gave no answer, so this result is of the query as written: do not read it as none.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+			case len(second.Lines) == 0 && len(second.Series) == 0:
+				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				reply, logql = second, renamed
+			default:
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query as written was run again with that name, and this is its result. Say so in the answer. Use %s in further queries and in alert or dashboard expressions.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				reply, logql = second, renamed
+			}
+		}
+	}
+	if renamed, was, _ := asNamespaceLabel(logql, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); labelNote == "" && renamed != logql && countsWhatItLeavesOut(logql, was) {
+		labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s: this result may count what the query means to leave out, or give 0 where nothing was looked at. Write %s.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 	}
 	result := map[string]interface{}{
 		"logql":           logql,
@@ -154,6 +184,13 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		if emptyResultWhyKube() {
 			result["empty_why"] = result["empty_why"].(string) + kubeWhy(ctx, headers, kubeInputFromLogQL(logql, namespace, kubeWindow(start, end)))
 		}
+	}
+	if labelNote != "" {
+		result["namespace_label_note"] = labelNote
+	}
+	counted := reply.ResultType == "matrix" && len(reply.Series) > 0 // only a count that found something is worth the read
+	if said := wordCount(ctx, headers, namespace, logql, start, end, logStoreKindIsVictoriaLogs(reply.Backend), counted); said != "" {
+		result["counted_by"] = said
 	}
 	if truncated {
 		result["truncated"] = true
@@ -308,14 +345,37 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	if _, _, err := lokiWindow(args, q); err != nil {
 		return "", wrapBadRequest(err.Error())
 	}
-	var reply struct {
+	type patternsReply struct {
 		Patterns       []map[string]interface{} `json:"patterns"`
 		Total          int                      `json:"total"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
 		Backend        string                   `json:"backend"`
+		NamespaceLabel string                   `json:"namespaceLabel"`
 	}
+	var reply patternsReply
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &reply); done {
 		return out, err
+	}
+	// as loki_query: a selector with another store's namespace label that matched nothing is run again with this one's
+	labelNote := ""
+	if renamed, was, _ := asNamespaceLabel(selector, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); len(was) > 0 && reply.Total == 0 {
+		again := url.Values{}
+		for k, v := range q {
+			again[k] = v
+		}
+		again.Set("q", renamed)
+		var second patternsReply
+		_, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", again, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &second)
+		switch {
+		case done || err != nil:
+			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. The read with %s gave no answer: do not read this as no patterns.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+		case second.Total == 0:
+			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+			reply, selector = second, renamed
+		default:
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector as written was run again with that name, and these are its patterns. Say so in the answer.", reply.NamespaceLabel, strings.Join(was, ", "))
+			reply, selector = second, renamed
+		}
 	}
 	patterns := reply.Patterns
 	if len(patterns) > lokiPatternsCap {
@@ -339,6 +399,9 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	case reply.Total == 0:
 		result["hint"] = logWordsFor(reply.Backend, "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query.", victoriaLogsNoPatternsHint)
 	}
+	if labelNote != "" {
+		result["namespace_label_note"] = labelNote
+	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
-	return marshalJSON(result)
+	return logAnswer(result)
 }

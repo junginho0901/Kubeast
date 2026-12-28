@@ -252,7 +252,7 @@ export function applyActions(start: EditorDraft, actions: ScreenAction[], ctx: {
         break
       }
       case 'set_unit': {
-        if (typeof a.unit !== 'string' || !/^[A-Za-z0-9%/ _.:()-]{1,40}$/.test(a.unit)) { refuse('bad_args'); break }
+        if (typeof a.unit !== 'string' || !/^[A-Za-z0-9µ%/ _.:()-]{1,40}$/.test(a.unit)) { refuse('bad_args'); break }
         draft = { ...draft, form: { ...f, unit: a.unit } }
         note('unit', f.unit, a.unit)
         break
@@ -405,17 +405,24 @@ export interface HeldQuery { ref_id: string; names: string[]; expr: string; choi
 // `unseen` says the kept name is not in the cluster's list
 export interface KeptQuery { ref_id: string; names: string[]; named: string[]; unseen: boolean; choices: { name: string; expr: string }[] }
 
+// a named namespace the query gives to another label: `was` as the answer wrote it, `expr` with the namespace label
+export interface ElsewhereQuery { ref_id: string; name: string; label: string; was: string; expr: string }
+
 export interface AssistAnswer {
   say: string
   actions: ScreenAction[]
   ask: Ask[]
   dropped: { id: string; reason: string }[]
   invalid?: boolean
+  // the answer was cut at its length
+  cut?: boolean
   tries: number
   // the queries held back for their namespace (screen_assist_scope.py)
   namespace_held?: HeldQuery[]
   // the queries put in with a name kept from the box, to tell the person of
   namespace_kept?: KeptQuery[]
+  // offered when the query returned nothing
+  namespace_elsewhere?: ElsewhereQuery[]
   // the names the query holds that a cut list could not check
   namespace_unchecked?: string[]
   // what the person looks for is in this other kind of store

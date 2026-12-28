@@ -65,7 +65,7 @@ describe('the lines, density and facets', () => {
 
   it('draws the density, the volume and no read', async () => {
     await show(logs)
-    expect(one('logs-density-error').textContent).toContain('1 errors')
+    expect(one('logs-density-error').textContent).toContain('1 error')
     expect(all('logs-volume-bar')).toHaveLength(48)
     expect(get).not.toHaveBeenCalled()
   })

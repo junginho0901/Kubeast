@@ -3,8 +3,13 @@ import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, namespacesOn: () => null }) }))
+vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ known: true, names: ['dashboards'] }) }))
 
-import { ChatCharts } from './ChatChart'
+import { ChatCalls, ChatCharts } from './ChatChart'
+import { ChatExploreLinks } from './ChatExploreLinks'
+import { holdsMaskPlaceholder } from '@/utils/exploreLinks'
+import MASK_CASES from '@/utils/maskPlaceholder.cases.json'
 import { ChatChartActionsContext } from '@/contexts/ChatChartActionsContext'
 import { ChatSessionClusterContext } from '@/contexts/ChatSessionClusterContext'
 import type { ChatChartAction } from '@/modules/contract'
@@ -83,5 +88,33 @@ describe("the actions under a chat answer's graph", () => {
     expect(draw(calls, [])).toBe(none)
     expect(none).not.toContain('data-testid="action-')
     expect(seen).toEqual([])
+  })
+})
+
+describe('a saved read whose query holds a placeholder for a masked value', () => {
+  const call = (query: string) => ({
+    function: 'loki_query',
+    args: { logql: query },
+    result: JSON.stringify({ kind: 'log', lines: [{ time: '2026-12-04T00:00:00Z', line: 'login failed' }] }),
+    explore_links: [{ store: 'loki', query, path: '/explore?store=loki&expr=&kind=logs&from=1000&to=2000&cluster=c1' }],
+  })
+  const drawn = (query: string) => {
+    const toolCalls = [call(query)]
+    return renderToStaticMarkup(createElement(ChatChartActionsContext.Provider, { value: [fakeAction('a', 10)] },
+      createElement('div', null, createElement(ChatCalls, { toolCalls }), createElement(ChatExploreLinks, { toolCalls }))))
+  }
+
+  it('keeps its stored lines and has no link and no action', () => {
+    const html = drawn('{app="web"} |= "<EMAIL_1>"')
+    expect(html).toContain('login failed')
+    expect(html).not.toContain('data-testid="explore-link"')
+    expect(html).not.toContain('data-testid="action-a"')
+    // the same read of a plain query has all three
+    const plain = drawn('{app="web"}')
+    for (const part of ['login failed', 'data-testid="explore-link"', 'data-testid="action-a"']) expect(plain).toContain(part)
+  })
+
+  it('is told by the placeholders the server reads', () => {
+    for (const c of MASK_CASES.cases) expect(holdsMaskPlaceholder(c.text), c.text).toBe(c.held)
   })
 })

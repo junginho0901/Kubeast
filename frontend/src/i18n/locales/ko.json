@@ -94,6 +94,8 @@
     "search": "Namespace, 이름, 내용, 종류, 컨테이너, 예외 사유 검색…",
     "truncated": "발견 {{total}}건 중 심각한 순으로 {{shown}}건만 목록에 넣었습니다. 카드와 점검 항목 탭은 전부 셉니다.",
     "collectors": "다음 목록을 읽지 못해 그 점검을 건너뛰었습니다:",
+    "collectorsAll": "목록 {{count}}개 모두 보기",
+    "collectorsFewer": "접기",
     "lastReview": "마지막 서명 {{when}} · {{who}}",
     "noReview": "아직 서명 없음",
     "nextDue": "다음 기한 {{when}}",
@@ -471,7 +473,7 @@
   },
   "fleet": {
     "refused": "자격 증명 거절",
-    "subtitle": "접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 화면을 열거나 Refresh를 누를 때 읽습니다.",
+    "subtitle": "접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 화면을 열거나 새로고침을 누를 때 읽습니다.",
     "col": {
       "cluster": "클러스터",
       "health": "상태",
@@ -483,7 +485,7 @@
       "alerts": "울리는 알림",
       "alertsNote": "Kubeast가 받은 알림 중 울리는 것의 수입니다. 알림을 Kubeast로 보내지 않는 클러스터, 오래 죽어 있어 알림이 상태 확인 안 됨으로 넘어간 클러스터도 0입니다."
     },
-    "refresh": "Refresh",
+    "refresh": "새로고침",
     "forbidden": "권한 필요",
     "unreachable": "연결 안 됨",
     "rateLimited": "요청 제한",
@@ -645,7 +647,7 @@
     "noAccessibleCluster": "접근 가능한 클러스터 없음",
     "screenFailed": "이 화면을 그리지 못했습니다. 새로고침하세요.",
     "detailsFailed": "이 상세 정보를 그리지 못했습니다. 새로고침하세요.",
-    "dockFailed": "이 창을 그리지 못했습니다."
+    "dockFailed": "이 창을 그리지 못했습니다. 새로고침하세요."
   },
   "pods": {
     "noSeveralNamespaces": "이 서버는 Namespace 여러 개로 거르지 않습니다.",
@@ -1960,6 +1962,7 @@
       "codes": {
         "min_step": "최소 간격을 1m으로 적음: 1분마다 수집해도 그래프가 그려짐",
         "slow_series": "최소 간격을 5m로 적음: 이 지표는 5분마다 들어옴",
+        "window_widened": "창 {{before}}이(가) 저장소의 수집 두 번보다 짧아 $__rate_interval로 적음",
         "placed": "자리가 없던 패널을 놓음",
         "laid_out_again": "겹치거나 격자를 벗어난 패널을 다시 놓음",
         "layout_item_removed": "뺀 패널의 자리를 뺌",
@@ -2770,6 +2773,7 @@
       "run": "AI 설명",
       "source": {
         "prometheus": "Prometheus · 최근 {{hours}}시간 · 메모리 최대는 같은 워크로드의 이전 Pod까지, CPU p95는 지금 도는 Pod만(최근에 배포했으면 이보다 짧음, StatefulSet은 제외)",
+        "prometheusRunningOnly": "Prometheus · 최근 {{hours}}시간 · 메모리 최대값과 CPU p95 모두 지금 도는 Pod만, 이전 Pod는 세지 않음",
         "metricsServer": "metrics-server · 순간값 1회",
         "none": "사용량 데이터 없음(Prometheus에 이 Namespace의 시리즈가 없거나 Prometheus가 없고, metrics-server도 값을 주지 않음)",
         "noneStoreRefused": "사용량 데이터 없음(메트릭 저장소를 여기서 읽지 않고, metrics-server도 값을 주지 않음)",
@@ -3070,7 +3074,7 @@
     "noColours": "화면 색을 읽지 못해 지도를 그리지 않습니다.",
     "tooManyInNamespace": "이 Namespace는 그리기에 너무 많습니다. Cluster View를 쓰세요.",
     "allNamespaces": "전체 Namespace",
-    "description": "클러스터의 Ingress, Service, Node, Pod를 3D로 봅니다. 화면을 열 때와 Refresh를 누를 때 읽습니다.",
+    "description": "클러스터의 Ingress, Service, Node, Pod를 3D로 봅니다. 화면을 열 때와 새로고침을 누를 때 읽습니다.",
     "namespace": "Namespace",
     "view": "보는 방향",
     "zoomIn": "확대",
@@ -6715,6 +6719,7 @@
     "discardMessage": "창을 닫으면 여기에 쓴 값이 사라집니다.",
     "discardUnknown": "창을 닫으면 여기에 쓴 값이 사라집니다. 저장됐는지는 목록에서 확인해 주시기 바랍니다.",
     "discard": "Discard",
+    "personChanged": "시작한 뒤에 다른 사람이 로그인해서 아무것도 보내지 않았습니다. 페이지를 새로 고치세요.",
     "saveUnchecked": "먼저 읽지 못해서 저장하지 않았습니다: {{reason}}",
     "cutAway": "목록이 잘려 이 객체가 들어 있지 않아 다시 읽지 못했습니다.",
     "readKeep": "다시 읽고 내가 바꾼 것 유지",
@@ -7366,7 +7371,7 @@
     "once": "Once",
     "previous": "Previous container",
     "load": "Load logs",
-    "refresh": "Refresh",
+    "refresh": "새로고침",
     "notLoaded": "Load logs를 눌러 로그를 읽으세요.",
     "find": "Find",
     "previousMatch": "이전 일치",
@@ -7445,6 +7450,8 @@
     "chooseOne": "Namespace를 하나만 고르면 볼 수 있는 것이 나옵니다."
   },
   "goto": {
+    "failed": "Go to를 불러오지 못했습니다. 페이지를 새로 고치세요.",
+    "listFailed": "{{group}} 목록을 불러오지 못했습니다. 페이지를 새로 고치세요.",
     "placeholder": "화면, 클러스터, Pod, 종류",
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",
@@ -7672,7 +7679,8 @@
     "sideNav": {
       "collapse": "메뉴 접기",
       "expand": "메뉴 펴기",
-      "pending": "대기 중인 접근 요청: {{count}}건"
+      "pending": "대기 중인 접근 요청: {{count}}건",
+      "belowFailed": "아래 줄을 불러오지 못했습니다. 페이지를 새로 고치세요."
     }
   },
   "dataSources": {

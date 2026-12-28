@@ -550,6 +550,13 @@ def test_an_evidence_line_opens_explore_on_the_store_the_query_names():
     assert [e["path"].partition("&cluster=c1")[2] for e in links] == ["&source=long+term", ""]
 
 
+def test_no_evidence_line_for_a_query_holding_a_placeholder_for_a_masked_value():
+    token = SimpleNamespace(namespaces={}, has_permission_for_cluster=lambda p, c: True)
+    queries = [{"ref_id": "A", "store": "prometheus", "expr": 'up{owner="<EMAIL_1>"}'}, {"ref_id": "B", "store": "prometheus", "expr": "up"}]
+    links = sa.evidence_links(queries, {"reads": 2, "queries": [{"ref_id": "A"}, {"ref_id": "B"}]}, (1, 2, 1), "c1", token)
+    assert [e["ref_id"] for e in links] == ["B"]
+
+
 def test_no_evidence_line_for_a_person_who_may_not_open_explore_or_for_a_task_that_reads_nothing(monkeypatch):
     client, _, _, _ = _client(monkeypatch, answer={"say": "x", "actions": []}, permissions=(sa.PERMISSION, sa.READ_PERMISSION))
     window = {"start": 1000, "end": 4600, "step": 60}

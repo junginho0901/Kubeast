@@ -13,7 +13,7 @@ const SAID: Record<Place, { key: string; defaultValue: string }> = {
   screen: { key: 'layout.screenFailed', defaultValue: 'This screen could not be drawn. Reload the page.' },
   drawer: { key: 'layout.detailsFailed', defaultValue: 'These details could not be drawn. Reload the page.' },
   chat: { key: 'floatingChat.failed', defaultValue: 'AI Chat could not be drawn. Reload the page.' },
-  dock: { key: 'layout.dockFailed', defaultValue: 'This window could not be drawn.' },
+  dock: { key: 'layout.dockFailed', defaultValue: 'This window could not be drawn. Reload the page.' },
 }
 
 // What a screen, the detail drawer, the floating chat or a Dock window that threw while drawing shows in its place: a

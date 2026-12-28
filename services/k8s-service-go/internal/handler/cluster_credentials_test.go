@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alerts"
@@ -82,9 +84,16 @@ func TestAClusterRefusingItsCredentialsIsNamedNotASignOut(t *testing.T) {
 		"/api/v1/cost":                          h.GetCost,
 		"/api/v1/cost/status":                   h.GetCostStatus,
 		"/api/v1/gpu/dashboard":                 h.GetGPUDashboard,
+		// one kind of custom resource: discovery is read first, to name the kind
+		"/api/v1/custom-resources/example.com/v1/widgets":                  h.GetCustomResourceInstances,
+		"/api/v1/custom-resources/example.com/v1/widgets/ns1/one/describe": h.DescribeCustomResourceInstance,
 	} {
 		req := httptest.NewRequest(http.MethodGet, target+"?cluster=c1", nil)
-		req = req.WithContext(auth.WithPayload(req.Context(), everything))
+		route := chi.NewRouteContext()
+		for key, value := range map[string]string{"group": "example.com", "version": "v1", "plural": "widgets", "namespace": "ns1", "name": "one"} {
+			route.URLParams.Add(key, value)
+		}
+		req = req.WithContext(context.WithValue(auth.WithPayload(req.Context(), everything), chi.RouteCtxKey, route))
 		w := httptest.NewRecorder()
 		h.ClusterMiddleware(read).ServeHTTP(w, req)
 		var body map[string]string

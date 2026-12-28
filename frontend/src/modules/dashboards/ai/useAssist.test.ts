@@ -21,7 +21,7 @@ vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 
 import { panelForm } from '../edit/draft'
 import type { AssistAnswer, EditorDraft } from './assist'
-import { TOOL_PERMISSION, UNREADABLE_ANSWER, readTargets, useAssist, type AssistInput } from './useAssist'
+import { ANSWER_FAILURES, CUT_ANSWER, TOOL_PERMISSION, UNREADABLE_ANSWER, readTargets, useAssist, type AssistInput } from './useAssist'
 
 // The AI help's hook: one request per press and none by itself, the answer's actions fill the draft and one undo takes
 // them back, a third applied query proposal is the last, and nothing it does writes a dashboard (S3: LLM calls = presses,
@@ -645,6 +645,14 @@ describe('the AI help hook', () => {
     expect(setDraft).not.toHaveBeenCalled()
   })
 
+  it('says the answer was too long when what it could not read ended at its length', async () => {
+    post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [], invalid: true, cut: true, tries: 0 } })
+    await hook().run('write_query', 'x')
+    expect(hook().failure).toBe(CUT_ANSWER)
+    expect(ANSWER_FAILURES[hook().failure]).toBe('dashboards.ai.answerCut')
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
   it('is not offered without the tool grant, the dashboards grant or AI, and changes only with the write grant', () => {
     matrix.value = { c1: ['resource.dashboard.read'] }
     expect(hook().available).toBe(false)
@@ -1195,5 +1203,54 @@ describe('the answer card and the two ways of writing', () => {
     expect(sent().facts.made_from).toBe('cpu rate')
     expect(hook().card).toMatchObject({ before: 'rate(cpu[5m])', query: 'sum(rate(cpu[5m]))' })
     expect(post).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('what the screen adds to a query answer', () => {
+  const queryAs = (expr: string) => ({ id: 'set_query' as const, args: { ref_id: 'A', expr } })
+  const offer = { ref_id: 'A', name: 'reef', label: 'app', was: 'up{app="reef"}', expr: 'up{namespace="reef"}' }
+
+  it('offers the namespace label only while the query returned nothing and stands as written', async () => {
+    post.mockResolvedValue(answer({ actions: [queryAs(offer.was)], namespace_elsewhere: [offer] }))
+    await hook().run('write_query', 'errors of reef')
+    expect(hook({ empty: true }).notPut?.elsewhere).toEqual([offer])
+    expect(hook().notPut).toBeNull()
+    typed({ queries: [{ ...current.form.queries[0], expr: 'up' }] })
+    expect(hook({ empty: true }).notPut).toBeNull()
+  })
+
+  const thresholds = (value: number) => answer({ actions: [{ id: 'set_thresholds', args: { steps: [{ color: 'state-ok' }, { value, color: 'state-crit' }] } }] })
+  const steps = () => current.form.steps.map((s) => s.value).join()
+
+  it('writes a said percentage as a fraction on a panel of fractions, and says which', async () => {
+    current = { ...first, form: { ...first.form, unit: 'percentunit' } }
+    post.mockResolvedValue(thresholds(1))
+    await hook().run('adjust', 'red above 1%')
+    expect(steps()).toContain('0.01')
+    expect(hook().notices).toContainEqual({ key: 'thresholdsScaled', params: { from: '1', to: '0.01' } })
+  })
+
+  it('leaves the numbers on a panel with no unit and offers fractions far above the values drawn, which a press puts in', async () => {
+    post.mockResolvedValue(thresholds(80))
+    await hook({ drawnValues: { min: 0, max: 40 } }).run('adjust', 'red above 80%')
+    expect(steps()).toContain('80')
+    expect(hook().told).toEqual([])
+    post.mockResolvedValue(thresholds(80))
+    await hook({ drawnValues: { min: 0, max: 0.05 } }).run('adjust', 'red above 80%')
+    expect(steps()).toContain('80')
+    const far = hook().told!.find((n) => n.id === 'thresholds_far')!
+    far.action!.run()
+    expect(steps()).toContain('0.8')
+    expect(hook().told!.some((n) => n.id === 'thresholds_far')).toBe(false)
+    hook().undo()
+    expect(steps()).not.toContain('0.8')
+  })
+
+  it('names a filter value the store does not have after a fix of a query that found nothing', async () => {
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '{app="kelp"}' }] } }
+    post.mockResolvedValue(answer({ actions: [] }))
+    other.mockImplementation(async (_url: string, o?: { params?: { label?: string } }) => ({ data: { values: o?.params?.label ? ['kelp-web'] : ['app'] } }))
+    await hook({ empty: true, error: '' }).run('fix_query')
+    expect(hook({ empty: true }).notPut?.values?.map((v) => [v.value, v.choices[0].name])).toEqual([['kelp', 'kelp-web']])
   })
 })

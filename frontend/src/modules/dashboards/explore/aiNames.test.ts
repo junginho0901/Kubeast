@@ -139,8 +139,8 @@ describe('the reads of a question', () => {
 
   it('go past words no metric name holds, two at a time, five at most', async () => {
     const s = store(NAMES)
-    const got = await findMetricNames(s.read, 'please give me the cpu usage')
-    expect(s.asked).toEqual(['please', 'give', 'cpu', 'usage'])
+    const got = await findMetricNames(s.read, 'alpha bravo cpu usage')
+    expect(s.asked).toEqual(['alpha', 'bravo', 'cpu', 'usage'])
     expect(got.names).toEqual(['container_cpu_usage_seconds_total'])
     const none = store(NAMES)
     await findMetricNames(none.read, 'alpha bravo charlie delta echo foxtrot')
@@ -149,8 +149,8 @@ describe('the reads of a question', () => {
 
   it('do not stop at letters inside another word of a name', async () => {
     const s = store(NAMES.concat('overused_clients', 'misseen_total'))
-    await findMetricNames(s.read, 'see all cpu')
-    expect(s.asked).toEqual(['see', 'all', 'cpu'])
+    await findMetricNames(s.read, 'use isse cpu')
+    expect(s.asked).toEqual(['use', 'isse', 'cpu'])
   })
 
   it('read a word that is also a namespace name after the others', async () => {
@@ -187,9 +187,9 @@ describe('the reads of a question', () => {
     api.metrics.mockResolvedValue({ available: false })
     const s = source('prometheus')
     expect(await s.metricNames?.('cpu')).toEqual({ names: [], truncated: false, missing: true })
-    const got = await findMetricNames(s.metricNames!, 'please give me cpu usage')
+    const got = await findMetricNames(s.metricNames!, 'alpha bravo cpu usage')
     expect(got.missing).toBe(true)
-    expect(got.words).toEqual(['please', 'give'])
+    expect(got.words).toEqual(['alpha', 'bravo'])
     api.logLabels.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 404, data: { detail: 'log search is not configured for this cluster' } } }))
     expect(await source('loki').attributeRead?.()).toMatchObject({ names: [], missing: true })
     api.logLabels.mockRejectedValue(new Error('refused'))

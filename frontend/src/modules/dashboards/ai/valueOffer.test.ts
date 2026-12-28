@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ labels: vi.fn(), logLabels: vi.fn() }))
+vi.mock('../api', () => ({ queryApi: api, traceApi: {}, QUERY_BASE: '/obs', dashboardsApi: {} }))
+
+import '../strings'
+import { completionSource } from '../explore/source'
+import { offerValues } from './valueOffer'
+
+const values: Record<string, string[]> = { app: ['harbor-api', 'kelp', 'quillfish-web'], namespace: ['reef'] }
+const store = (over: { truncated?: boolean; failed?: string } = {}) => ({
+  suggest: async (c: { label?: string; prefix: string }) => ({
+    items: (values[c.label!] ?? []).filter((v) => v.includes(c.prefix)).map((v) => ({ kind: 'value' as const, label: v, insert: v })), ...over,
+  }),
+})
+
+describe('the values offered for a filter the store does not have', () => {
+  it('names the filter and puts the nearest values in its place', async () => {
+    const expr = 'sum(rate(x_total{namespace="reef",app="quillfish"}[5m]))'
+    const [offer] = await offerValues(store(), 'A', expr)
+    expect([offer.label, offer.value, offer.was]).toEqual(['app', 'quillfish', expr])
+    expect(offer.choices[0]).toEqual({ name: 'quillfish-web', expr: expr.replace('"quillfish"', '"quillfish-web"') })
+  })
+  it('offers nothing for values the store has, a variable, a negation, or a list that was not whole', async () => {
+    expect(await offerValues(store(), 'A', 'up{namespace="reef",app="kelp"}')).toEqual([])
+    expect(await offerValues(store(), 'A', 'up{app="$app",namespace!="nowhere",pod=~"a.*"}')).toEqual([])
+    expect(await offerValues(store({ truncated: true }), 'A', 'up{app="nowhere"}')).toEqual([])
+    expect(await offerValues(store({ failed: 'x' }), 'A', 'up{app="nowhere"}')).toEqual([])
+  })
+
+  it('swaps every place of the filter, and reads each metric\'s own values', async () => {
+    const ratio = 'sum(rate(x_total{app="reef",code="a"}[5m])) / sum(rate(x_total{app="reef"}[5m]))'
+    const own = { suggest: async (c: { label?: string; prefix: string; metric?: string }) => ({
+      items: ({ app: ['reef-web'], code: ['a'], job: c.metric === 'requests_total' ? ['kelp'] : ['reef'] }[c.label!] ?? [])
+        .filter((v) => v.includes(c.prefix)).map((v) => ({ kind: 'value' as const, label: v, insert: v })),
+    }) }
+    const [offer] = await offerValues(own, 'A', ratio)
+    expect(offer.choices[0].expr).toBe(ratio.replaceAll('"reef"', '"reef-web"'))
+    expect(await offerValues(own, 'A', 'errors_total{job="reef"} / requests_total{job="kelp"}')).toEqual([])
+    // one written another way would be left behind
+    expect(await offerValues(own, 'A', 'x_total{app="reef"} / x_total{app=~"reef|kelp"}')).toEqual([])
+    expect(await offerValues(own, 'A', 'x_total{app="reef"} / x_total{app!="reef"}')).toEqual([])
+    expect(await offerValues(own, 'A', 'x_total{app="reef"} / x_total{app!~"reef"}')).toEqual([])
+  })
+
+  it('says nothing over a list the server cut, as the console\'s own reader gets it', async () => {
+    const values = Array.from({ length: 200 }, (_, n) => `aa-${n}`)
+    api.labels.mockResolvedValue({ available: true, values, truncated: true })
+    api.logLabels.mockResolvedValue({ values, truncated: true })
+    for (const [store, expr] of [['prometheus', 'up{pod="zz-real"}'], ['loki', '{pod="zz-real"}']] as const) {
+      const source = completionSource({ store, cluster: 'c', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_key, read) => read() })
+      expect(await offerValues(source, 'A', expr)).toEqual([])
+    }
+    api.labels.mockResolvedValue({ available: true, values: ['aa-1'] })
+    const whole = completionSource({ store: 'prometheus', cluster: 'c', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_key, read) => read() })
+    expect(await offerValues(whole, 'A', 'up{pod="zz-real"}')).toHaveLength(1)
+  })
+})

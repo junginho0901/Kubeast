@@ -6,7 +6,8 @@ import { CLUSTER, login, moduleOff } from './dashboards-ui-support'
 // an address naming a store the cluster lacks gets the quiet "store missing" block (with a button for each store there
 // is, and no query box, no Run, no read), and with no store at all it says there is nothing to explore and offers none.
 // The AI under the query box ("Write the query", "Fix with AI") makes one request each, when pressed, puts the query it
-// gets in the box without running it or saving anything, and can be undone; it is not drawn where the AI is off.
+// gets in the box and runs it as a press of Run would (useAnswerRun.ts), saves nothing, and can be undone; it is not
+// drawn where the AI is off.
 //
 // The stores and the AI switch are stood in on the features and Prometheus status answers, and the model's answer on
 // POST /api/v1/ai/screen-assist, so the spec needs no model and spends no tokens. "Write the query" first reads the metric names from the cluster's Prometheus for the model's
@@ -42,6 +43,23 @@ async function standIn(page: Page, has: Has): Promise<void> {
 
 const explore = (extra: Record<string, string> = {}) =>
   `/explore?${new URLSearchParams({ cluster: CLUSTER, store: 'prometheus', kind: 'timeseries', from: 'now-1h', to: 'now', ...extra })}`
+
+/** The queries of the range reads the page sends, in order. */
+function rangeReads(page: Page): string[] {
+  const out: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (RANGE.test(u.pathname)) out.push(u.searchParams.get('query') ?? '')
+  })
+  return out
+}
+
+/** The page ran `expr` and nothing else: the reads, the address and the line over the result say so. */
+async function expectRan(page: Page, reads: string[], expr: string): Promise<void> {
+  await expect(page.getByTestId('explore-ran')).toBeVisible({ timeout: 20_000 })
+  await expect.poll(() => [...new Set(reads)], { timeout: 20_000 }).toEqual([expr])
+  await expect.poll(() => new URL(page.url()).searchParams.get('expr')).toBe(expr)
+}
 
 const answer = (expr: string) => ({ say: 'A query for it.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr } }], ask: [], dropped: [], tries: 1 })
 
@@ -104,11 +122,10 @@ test.describe('explore: the stores and the AI under the query box', () => {
     await expect(page.getByTestId('explore-query')).toHaveCount(0)
   })
 
-  test('"Write the query": one request when pressed, the query goes in the box and is not run, and Undo puts the old one back', async ({ page }) => {
+  test('"Write the query": one request when pressed, the query goes in the box and is run, Undo puts the old one back, and only Refine sends the old one', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     const bodies: any[] = []
-    const ranges: string[] = []
-    page.on('request', (r) => { if (RANGE.test(new URL(r.url()).pathname)) ranges.push(r.url()) })
+    const ranges = rangeReads(page)
     await page.route(SCREEN_ASSIST, (route) => {
       bodies.push(route.request().postDataJSON())
       return route.fulfill({ json: answer('sum(rate(up[5m]))') })
@@ -118,24 +135,31 @@ test.describe('explore: the stores and the AI under the query box', () => {
     expect(bodies, 'nothing is asked until the person presses').toHaveLength(0)
     await setQuery(page, 'up')
     await page.getByTestId('explore-ai-text').fill('how many are up')
+    expect(ranges, 'nothing is run before the press').toEqual([])
+    await expect(page.getByTestId('explore-ran')).toHaveCount(0)
+    // with a query in the box the button writes a new one, sent without it
+    await expect(page.getByTestId('explore-ai-write')).toHaveText('Write new')
     await page.getByTestId('explore-ai-write').click()
     await expect(page.getByTestId('explore-ai-say')).toHaveText('A query for it.', { timeout: 30_000 })
     await expectQuery(page, 'sum(rate(up[5m]))')
     expect(bodies).toHaveLength(1)
-    expect(bodies[0]).toMatchObject({ task: 'write_query', text: 'how many are up', actions: ['set_query'] })
-    expect(bodies[0].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'prometheus', expr: 'up' })
-    expect(ranges, 'the query in the box is not run by the AI').toEqual([])
-    await expect(page).not.toHaveURL(/[?&]expr=/)
+    expect(bodies[0]).toMatchObject({ task: 'write_query', text: 'how many are up', actions: ['set_query', 'set_time_range'] })
+    expect(bodies[0].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'prometheus', expr: '' })
+    await expectRan(page, ranges, 'sum(rate(up[5m]))')
+    await expect(page.getByTestId('explore-ai-text'), 'the words that were answered are taken out').toHaveValue('')
     await page.getByTestId('explore-ai-undo').click()
     await expectQuery(page, 'up')
     await expect(page.getByTestId('explore-ai-undo')).toHaveCount(0)
+    await page.getByTestId('explore-ai-text').fill('by job')
+    await page.getByTestId('explore-ai-refine').click()
+    await expect.poll(() => bodies.length).toBe(2)
+    expect(bodies[1].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'prometheus', expr: 'up' })
   })
 
-  test('an example question of the empty result asks the AI once on this screen: the question is the text, the answer is in the box, nothing is run and no chat draft is sent', async ({ page }) => {
+  test('an example question of the empty result asks the AI once on this screen: the question is what is sent, the answer is in the box and is run, and no chat draft is sent', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     const bodies: any[] = []
-    const ranges: string[] = []
-    page.on('request', (r) => { if (RANGE.test(new URL(r.url()).pathname)) ranges.push(r.url()) })
+    const ranges = rangeReads(page)
     await page.route(SCREEN_ASSIST, (route) => {
       bodies.push(route.request().postDataJSON())
       return route.fulfill({ json: answer('sum(rate(up[5m]))') })
@@ -148,13 +172,13 @@ test.describe('explore: the stores and the AI under the query box', () => {
     const chip = page.getByTestId('explore-ai-q-a')
     await expect(chip).toBeVisible({ timeout: 20_000 })
     const asked = (await chip.innerText()).trim()
+    expect(ranges, 'nothing is run before the press').toEqual([])
     await chip.click()
     await expectQuery(page, 'sum(rate(up[5m]))', { timeout: 30_000 })
     expect(bodies).toHaveLength(1)
-    expect(bodies[0]).toMatchObject({ task: 'write_query', text: asked, actions: ['set_query'] })
-    await expect(page.getByTestId('explore-ai-text')).toHaveValue(asked)
-    expect(ranges, 'the query in the box is not run by the AI').toEqual([])
-    await expect(page.getByTestId('explore-ran')).toHaveCount(0)
+    expect(bodies[0]).toMatchObject({ task: 'write_query', text: asked, actions: ['set_query', 'set_time_range'] })
+    await expectRan(page, ranges, 'sum(rate(up[5m]))')
+    await expect(page.getByTestId('explore-ai-text'), 'the question that was answered is taken out').toHaveValue('')
     expect(await page.evaluate(() => (window as unknown as { __drafts: number }).__drafts)).toBe(0)
   })
 
@@ -240,7 +264,7 @@ test.describe('explore: the stores and the AI under the query box', () => {
     await expect(page.getByTestId('explore-ai-undo')).toHaveCount(0)
   })
 
-  test('a failed run offers "Fix with AI", whose request carries the failure and whose answer fills the box without running it', async ({ page }) => {
+  test('a failed run offers "Fix with AI", whose request carries the failure and whose answer fills the box', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     await page.route(RANGE, (route) => route.fulfill({ status: 400, json: { detail: '1:5: parse error: unexpected end of input' } }))
     const bodies: any[] = []

@@ -6,6 +6,7 @@ import { changedKeys as fieldsThatDiffer, type Change, type EditorDraft } from '
 import { resolveQueries as resolveQueriesOf } from '../ai/resolveQueries'
 import { AskNoteScope } from '../ai/AskNote'
 import { drawnOf } from '../ai/facts'
+import { drawnRange } from '../ai/thresholdScale'
 import { useAssist } from '../ai/useAssist'
 import type { PanelShown } from '../panelState'
 import { useTranslation } from 'react-i18next'
@@ -249,6 +250,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     cluster: preview.cluster, scopeCluster: context.scopeCluster, dashboardId: context.dashboardId ?? '', draft, setDraft, suggested,
     error: brokenPreviewError(told), empty: !stale && told?.state === 'no_data',
     shape: answerShape ? shapeLayer(answerShape) : undefined,
+    drawnValues: stale || !result ? undefined : drawnRange(result.frames),
     source, sourceFor, obs: sources, window: readWindow, timeZone: context.timezone,
     // what the preview says it drew: nothing while its queries are not the form's
     drawn: stale ? undefined : drawnOf(told), panel: { title: form.title, unit: form.unit }, written, resolveQueries, transformInfo,

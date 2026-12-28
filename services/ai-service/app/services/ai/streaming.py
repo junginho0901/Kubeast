@@ -16,6 +16,7 @@ import json
 import time
 from typing import Callable, Optional, TYPE_CHECKING
 
+from app.services.tool_whitelists import is_write_tool
 from app.services import cause_naming
 from app.services.ai import access as access_mod
 from app.services.ai import attachments as attachments_mod
@@ -35,7 +36,7 @@ from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import history_notes
 from app.services.ai import limits
-from app.services.ai import once_more
+from app.services.ai import language, once_more
 from app.services.ai import read_scope
 from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
@@ -1128,6 +1129,10 @@ async def _session_chat_turn(
             if msg.role in ["user", "assistant"]
         ]
         older_history, recent_history = history_mod.split_history(history_for_model)
+        # the message whose language the answer is in: a bare name or number keeps the conversation's
+        answered = next((m.content for m in reversed(history_for_model) if m.role == "assistant"), "")
+        spoken = language.spoken(message, [m.content for m in history_for_model if m.role == "user"],
+                                 service._sanitize_history_content("assistant", answered))
 
         messages = [{
             "role": "system",
@@ -1189,7 +1194,8 @@ async def _session_chat_turn(
         # and any prior Korean conversation turns.
         messages.append({
             "role": "system",
-            "content": service._build_language_directive(message),
+            "content": service._build_language_directive(spoken)
+            + (f"\n{language.EARLIER_TURNS_RULE}" if sum(m.role == "user" for m in history_for_model) > 1 else ""),
         })
 
         # 확장점: 호출자가 넘긴 추가 블록 (ex. 플로팅 page_context).
@@ -1227,7 +1233,7 @@ async def _session_chat_turn(
                 messages.append({"role": "system", "content": note})
         offered_names = [t.get("function", {}).get("name") for t in tools]  # before the cause mode picks its own
         # ai.causeMode: a cause question in AI Chat gets its tools and prompt, and the axes its calls read are counted.
-        cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service))
+        cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service), said=spoken)
                  if system_prompt_override is None and not dashboard_builder.builds(message, tools) else None)
         limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
         if cause is not None:
@@ -1298,6 +1304,8 @@ async def _session_chat_turn(
             facts.attach(messages, base_block)
         # our own fixed sentence, outside the data blocks and after the system text, which the model's cache keeps
         facts.attach(messages, change_line)
+        if isinstance(spoken, language.Undecided):  # beside the message it is about: a subscription's system text stands before the history
+            facts.attach(messages, language.undecided_line(spoken))
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"
@@ -1560,7 +1568,7 @@ async def _session_chat_turn(
                     parts = parts + cause.shown_parts(cc_turn.parts, answered=False)
                     read = tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else ""
                     request = messages + transcript + [{"role": "user", "content": read + cause.language_line()
-                                                        + chat_steps.final_message(message)}]
+                                                        + chat_steps.final_message(spoken)}]
                     turns_before += run_limit
                     cc_before += run_limit  # a run cut at its limit is counted as spent that many (assumed: the limit's own unit)
                     req_before += run_limit
@@ -1617,7 +1625,7 @@ async def _session_chat_turn(
             # ai.causeNoiseGuard: the two calls that write a draft offer no tool, so a note and the counter check keep their calls
             withheld = final or noise_guard.withheld(cause, iteration, max_steps)
             if final:
-                messages.append({"role": "user", "content": read_so_far + chat_steps.final_message(message)})
+                messages.append({"role": "user", "content": read_so_far + chat_steps.final_message(spoken)})
 
             # GPT 호출 (Function Calling)
             log.debug("[AI Service] Session Chat API 호출 (Iteration %s) - 요청 모델: %s", iteration, service.model)
@@ -1996,7 +2004,7 @@ async def _session_chat_turn(
                 messages.extend(transcript)
                 gathered, read_so_far = len(messages), (tool_turn.tool_results_text(cc_results) + "\n\n" if cc_results else "")
             # the chosen model writes the answer from what the reading model had when it wrote its own
-            written = await conclusion.write(messages[:gathered], closing=read_so_far + chat_steps.final_message(message), tools=tools,
+            written = await conclusion.write(messages[:gathered], closing=read_so_far + chat_steps.final_message(spoken), tools=tools,
                                              usage=turn_usage, answer_tokens=4096, remaining=lambda: cause_conclusion.SECONDS,
                                              draft=assistant_content, turn=cause)
             iteration += 1
@@ -2030,11 +2038,11 @@ async def _session_chat_turn(
         if final and not assistant_content.strip():
             explained = True
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
-            assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
+            assistant_content = chat_steps.no_answer(spoken, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
         elif not assistant_content.strip():  # an earlier step ended with no text (a filter, the length, or nothing said)
             explained = True
-            assistant_content = chat_steps.no_answer(message, limit_setting, ended, used_all=False)
+            assistant_content = chat_steps.no_answer(spoken, limit_setting, ended, used_all=False)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
             if delegated and not answer_apart and any(kind == "text" for kind, _ in parts):
                 parts.append(("text", assistant_content))  # below, only an answer with no text part is added
@@ -2059,11 +2067,18 @@ async def _session_chat_turn(
                 else:
                     assistant_content += more
 
-        cut = ended if not explained and chat_steps.cut_note(message, ended) else None
-        if cut:
-            in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
-            line = _under(str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content,
-                          chat_steps.cut_note(message, cut))
+        cut = ended if not explained and chat_steps.cut_note(spoken, ended) else None
+        in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
+        last_text = str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content
+        said = language.for_lines(spoken, last_text)  # the server's lines are in the answer's language
+        note = chat_steps.cut_note(said, cut) if cut else ""
+        # a turn that had a read tool and called none: said under its answer, after the line about a cut if there is one.
+        # The floating chat (system_prompt_override) answers from what its screen sends.
+        if not explained and system_prompt_override is None and not tool_calls_log \
+                and any(not is_write_tool(t["function"]["name"]) for t in tools or []):
+            note = "\n\n".join(filter(None, (note, chat_steps.unread_note(said))))
+        if note:
+            line = _under(last_text, note)
             yield f"data: {json.dumps({'content': line}, ensure_ascii=False)}\n\n"
             if in_parts:
                 parts.append(("text", line))

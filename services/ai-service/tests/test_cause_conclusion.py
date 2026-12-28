@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.services.ai.chat_steps import unread_note
 from app.services import model_config_service as mcs, model_uses
 from app.services.ai import cause_conclusion, cause_mode, chat_steps
 from app.services.ai import tools as catalog
@@ -193,7 +194,7 @@ async def test_another_question_never_reads_the_choice(monkeypatch):
 
     events, saved, sent, _ = await chat(monkeypatch, [[text_chunk("Here they are."), tokens_chunk(50)]],
                                         question="Show me the logs of app-1.", resolver=never)
-    assert shown(events) == "Here they are." and len(sent) == 1 and kept(saved).get("usage", {}).get("cause_conclusion") is None
+    assert shown(events) == f"Here they are.\n\n{unread_note('Show')}" and len(sent) == 1 and kept(saved).get("usage", {}).get("cause_conclusion") is None
 
 
 @pytest.mark.asyncio

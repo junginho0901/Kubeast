@@ -134,7 +134,7 @@
         "check": "error_log_counts",
         "target": "container app",
         "verdict": "anomalous",
-        "summary": "9 lines matching (?i)(error|exception|fatal|panic) in the window, 2 in the window before",
+        "summary": "9 lines holding (?i)(error|exception|fatal|panic) (the words, whatever the level) in the window, 2 in the window before",
         "before": 2,
         "now": 9,
         "ratio": 4.5

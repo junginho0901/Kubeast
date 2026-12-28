@@ -387,8 +387,11 @@ func mapList(m map[string]interface{}, key string) []map[string]interface{} {
 	return nil
 }
 
+// clusterScopedKinds: kinds with no namespace, whatever the reporter of an event wrote in it.
+var clusterScopedKinds = map[string]bool{"Node": true, "PersistentVolume": true}
+
 func issueID(kind, ns, name string) string {
-	if ns == "" {
+	if ns == "" || clusterScopedKinds[kind] {
 		return kind + "/" + name
 	}
 	return kind + "/" + ns + "/" + name
@@ -670,6 +673,9 @@ func mergeEvents(issues []Issue, events []map[string]interface{}, now time.Time,
 		kind, ns, name := mapStr(obj, "kind"), mapStr(obj, "namespace"), mapStr(obj, "name")
 		if kind == "" || name == "" {
 			continue
+		}
+		if clusterScopedKinds[eventObjectKind(kind, mapStr(obj, "api_version"))] {
+			ns = ""
 		}
 		id := issueID(eventObjectKind(kind, mapStr(obj, "api_version")), ns, name)
 		reason, msg, count, ts := mapStr(e, "reason"), mapStr(e, "message"), mapInt(e, "count"), last.UTC().Format(time.RFC3339)

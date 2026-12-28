@@ -17,7 +17,7 @@ import { alertingReceiverApi, type AlertingListedReceiver, type AlertingReceiver
 import { useConfirm } from '@/services/confirm'
 import { refusal } from '@/utils/alertingAnswer'
 import { failureText } from '@/utils/failureText'
-import { lastTabPerson } from '@/services/personStorage'
+import { lastTabPerson, samePerson } from '@/services/personStorage'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import ReceiverEditDialog from './ReceiverEditDialog'
 import { readLeft, sameLeft, withLeft, writeLeft, type LeftSecret } from './receiverLeft'
@@ -100,6 +100,7 @@ export default function ReceiversTab() {
 
   const remove = async (row: AlertingReceiverRow) => {
     const id = `${row.namespace}/${row.name}`
+    const same = samePerson()
     const ok = await confirm({ title: t('alertReceivers.deleteTitle'), message: t('alertReceivers.deleteMessage', { name: id }), confirmLabel: t('alertReceivers.delete'), danger: true })
     if (!ok) return
     setStatus('')
@@ -119,13 +120,17 @@ export default function ReceiversTab() {
       await read.refetch()
       return
     }
+    // the delete would go with the session of whoever is signed in now
+    if (!same()) return setStatus(t('alertReceivers.personChanged'))
     await send({ namespace: row.namespace, name: row.name, resourceVersion: row.resourceVersion! }, gone)
   }
   // from the button: where the list does not say the object is gone, the delete takes the object too, so it is asked first
   const sendAgain = async (x: LeftSecret) => {
     const { namespace, name, resourceVersion, made } = x
     const gone = !!list && !list.truncated && !read.isError && !holds(x)
+    const same = samePerson()
     if (!made && !gone && !(await confirm({ title: t('alertReceivers.deleteTitle'), message: t('alertReceivers.deleteMessage', { name: `${namespace}/${name}` }), confirmLabel: t('alertReceivers.delete'), danger: true }))) return
+    if (!same()) return setStatus(t('alertReceivers.personChanged'))
     await send({ namespace, name, resourceVersion, made }, true)
   }
   // again: the object is gone and the delete is for its Secret, so only "there is none" ends it

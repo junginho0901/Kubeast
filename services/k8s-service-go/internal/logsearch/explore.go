@@ -68,6 +68,8 @@ type PatternsResult struct {
 	EffectiveQuery string    `json:"effectiveQuery"`
 	// Backend as Result.Backend.
 	Backend string `json:"backend,omitempty"`
+	// NamespaceLabel as Result.NamespaceLabel.
+	NamespaceLabel string `json:"namespaceLabel,omitempty"`
 }
 
 type matrixResponse struct {

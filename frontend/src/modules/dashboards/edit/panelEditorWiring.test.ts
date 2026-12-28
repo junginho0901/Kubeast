@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 
 const previewCtx = vi.hoisted(() => ({ value: null as unknown }))
+const assisted = vi.hoisted(() => ({ input: null as { drawnValues?: unknown } | null }))
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-i18next')>()), useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
@@ -12,7 +13,7 @@ vi.mock('@/hooks/useObsSources', async () => {
   return { useObsSources: () => obsSourcesOf({ cluster: '', features: undefined, prometheus: undefined, can: () => true }) }
 })
 vi.mock('../PanelFrame', () => ({ default: 'PanelFrame' }))
-vi.mock('../ai/useAssist', () => ({ useAssist: () => ({ available: false, changes: false, busy: false, held: [], asks: [], answers: {}, say: '', explanation: '', failure: '', tries: 0, dropped: 0 }) }))
+vi.mock('../ai/useAssist', () => ({ useAssist: (i: { drawnValues?: unknown }) => (assisted.input = i, { available: false, changes: false, busy: false, held: [], asks: [], answers: {}, say: '', explanation: '', failure: '', tries: 0, dropped: 0 }) }))
 vi.mock('./panel/usePreview', () => ({ usePreview: () => ({ ctx: previewCtx.value, cluster: 'c1', refresh: vi.fn() }) }))
 vi.mock('./panel/usePreviewReads', () => ({ usePreviewReads: () => ({ status: {}, reading: false, stop: () => undefined }) }))
 vi.mock('./panel/useSources', async (importOriginal) => ({ ...(await importOriginal<typeof import('./panel/useSources')>()), useBuilderSources: () => ({ source: {}, completion: {} }) }))
@@ -49,6 +50,13 @@ describe('the panel editor', () => {
     fakeUnmount()
     const dash = (cards({ ...base, ext: { maxDataPoints: 900 } }).props.reads as { interval: string })
     expect([dash.interval, own.interval]).toEqual(['10m', '15s'])
+  })
+
+  it('hands the AI help the lowest and highest value the preview drew', () => {
+    const frame = elementsOf(draw(base), (_p, type) => type === 'PanelFrame')[0] as El
+    ;(frame.props.onRead as (r: unknown) => void)({ moreSeries: 0, logs: [], logsTruncated: false, frames: [{ refId: 'A', name: 'a', labels: {}, times: [1, 2], values: [0.25, null] }, { refId: 'A', name: 'b', labels: {}, times: [1], values: [0.9] }] })
+    draw(base)
+    expect(assisted.input?.drawnValues).toEqual({ min: 0.25, max: 0.9 })
   })
 
   it('hands the options the names the series are drawn under', () => {

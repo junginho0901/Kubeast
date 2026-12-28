@@ -197,7 +197,7 @@ function panelOf(v: unknown): PlanPanel | null {
   }
 }
 
-export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'placed', 'laid_out_again', 'shared', 'threshold_removed', 'threshold_unsure', 'from_template', 'template_not_put', 'level_by_words', 'not_put_no_store', 'not_put_forbidden', 'not_put_unread', 'not_put_level_unread', 'not_put_no_level', 'not_put_no_lines', 'not_put_no_trace_metric', 'first_value_unset', 'from_ignored']
+export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'placed', 'laid_out_again', 'shared', 'threshold_removed', 'threshold_unsure', 'from_template', 'template_not_put', 'level_by_words', 'not_put_no_store', 'not_put_forbidden', 'not_put_unread', 'not_put_level_unread', 'not_put_no_level', 'not_put_no_lines', 'not_put_no_trace_metric', 'first_value_unset', 'from_ignored', 'window_widened']
 export const SIGNALS: readonly string[] = ['requests', 'errors', 'latency', 'saturation', 'logs', 'traces', 'cpu', 'memory', 'disk', 'network', 'restarts', 'not_ready']
 export const SIGNAL_STATES: readonly string[] = ['present', 'unavailable', 'left_out', 'unknown']
 export const SIGNAL_REASONS: readonly string[] = ['no_store', 'forbidden', 'unread', 'names_unread', 'no_metric_name', 'not_checked', 'names_truncated', 'label_only']

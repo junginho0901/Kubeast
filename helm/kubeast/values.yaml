@@ -15,7 +15,7 @@ chartVersion: ""
 # Leave password empty to have helm install generate one (20 random letters and digits, randAlphaNum).
 # Read the generated password with:
 #   kubectl -n <namespace> get secret kubeast-secrets \
-#     -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'
+#     -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'
 admin:
   email: admin
   password: ""

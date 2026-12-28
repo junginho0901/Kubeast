@@ -64,7 +64,8 @@ async def test_a_read_past_the_gate_waits_its_pool_timeout_and_is_let_in_when_on
     held = [asyncio.create_task(client.get(f"/{i}")) for i in range(2)]
     await asyncio.sleep(0.05)
     with pytest.raises(httpx.PoolTimeout):
-        await client.get("/late", timeout=0.05)
+        # bounded here too: with no limit at the gate the test would hang, not fail
+        await asyncio.wait_for(client.get("/late", timeout=0.05), 5)
 
     async def streamed():
         async with client.stream("GET", "/stream") as response:

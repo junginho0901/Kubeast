@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -138,5 +139,30 @@ func TestHygiene_FailedAlphaDiscoveryIsNotRead(t *testing.T) {
 		if listed != want || marked != want {
 			t.Errorf("%d: listed %v, marked %v, want %v", status, listed, marked, want)
 		}
+	}
+}
+
+// Refused credentials are the report's error, not one unread list after another.
+func TestHygiene_RefusedCredentialsAreTheError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Unauthorized","message":"Unauthorized","code":401}`))
+	}))
+	defer srv.Close()
+	rc := &rest.Config{Host: srv.URL}
+	cs, err := kubernetes.NewForConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dyn, err := dynamic.NewForConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{clientset: cs, dynamic: dyn, discovery: cs.Discovery(), restConfig: rc})
+	rep, err := s.CollectHygiene(context.Background(), HygieneOptions{})
+	if !apierrors.IsUnauthorized(err) || len(rep.Checks) != 0 {
+		t.Fatalf("err %v, %d checks", err, len(rep.Checks))
 	}
 }

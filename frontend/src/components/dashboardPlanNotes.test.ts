@@ -72,7 +72,7 @@ describe('the notes of a dashboards builder plan', () => {
 describe('the notes of the template, log, trace and latency panels', () => {
   // the codes ai-service dashboard_builder writes into plan.filled for them: one the screen does not know is dropped
   const CODES = ['from_template', 'template_not_put', 'level_by_words', 'not_put_no_store', 'not_put_forbidden', 'not_put_unread',
-    'not_put_level_unread', 'not_put_no_level', 'not_put_no_lines', 'not_put_no_trace_metric', 'first_value_unset', 'from_ignored']
+    'not_put_level_unread', 'not_put_no_level', 'not_put_no_lines', 'not_put_no_trace_metric', 'first_value_unset', 'from_ignored', 'window_widened']
 
   it('each have a line in both languages', () => {
     const plan = { ...BASE, filled: CODES.map((code) => ({ code, panel: 'rate', before: 'x' })) }

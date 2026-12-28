@@ -34,6 +34,11 @@ const NAMESPACE =/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
 
 const QUERY_MAX = 4000
 
+/** A query holding this has a placeholder where a masked value was: run or opened as it is, it asks for something else.
+ * The server's rule letter for letter (ai-service masked_writes, held by maskPlaceholder.cases.json and its test). */
+const MASKED_PLACEHOLDER = /(?:<|\\u003[cC])(REDACTED:[^<>"'\\\r\n]*|(?:EMAIL|PHONE|RRN|CARD)_[0-9]+)(?:>|\\u003[eE])/
+export const holdsMaskPlaceholder = (query: string): boolean => MASKED_PLACEHOLDER.test(query)
+
 /** The links of one tool call as the saved call or the stream's event holds them; an entry that is not Explore's address on this console is left out. */
 export function exploreLinksOf(call: unknown): ExploreLink[] {
   const raw = (call as { explore_links?: unknown } | null | undefined)?.explore_links

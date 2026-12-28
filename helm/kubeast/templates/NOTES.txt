@@ -45,7 +45,7 @@ in bash, zsh and PowerShell.
 {{- else }}
     Password   generated at install; this prints it:
 
-    kubectl -n {{ $ns }} get secret {{ include "kubeast.secretsName" . }} -o go-template='{{ "{{" }}.data.DEFAULT_ADMIN_PASSWORD | base64decode | println{{ "}}" }}'
+    kubectl -n {{ $ns }} get secret {{ include "kubeast.secretsName" . }} -o go-template='{{ "{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}" }}'
 {{- end }}
 
 [4] Change the admin password right after signing in

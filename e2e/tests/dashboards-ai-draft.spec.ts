@@ -191,7 +191,12 @@ test.describe('new dashboard: Make it with the AI', () => {
     expect(w.calls.draft).toBe(1)
     expect(Object.keys(w.calls.bodies[0])).toEqual(['message'])
     expect(w.calls.headers[0]).toBe(CLUSTER)
-    await expect(page.getByTestId('ai-draft-plan').getByText('Targets up')).toBeVisible()
+    // beside the preview of the card the plan is folded: a press on its line opens it
+    const plan = page.getByTestId('ai-draft-plan')
+    await expect(plan).not.toHaveAttribute('open')
+    await expect(plan.getByText('Targets up')).toBeHidden()
+    await plan.locator(':scope > summary').click()
+    await expect(plan.getByText('Targets up')).toBeVisible()
     const preview = page.getByTestId('ai-draft-preview')
     await expect(preview).toHaveAttribute('href', `/dashboards/preview/${CARD}`)
     await expect(preview).toHaveAttribute('target', '_blank')

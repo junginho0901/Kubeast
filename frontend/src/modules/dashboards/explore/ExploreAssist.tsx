@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
-import { UNREADABLE_ANSWER } from '../ai/useAssist'
+import { ANSWER_FAILURES, CUT_ANSWER, UNREADABLE_ANSWER } from '../ai/useAssist'
 import { NotPut, type Held } from '../ai/NotPut'
-import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, type StoreSignal } from '../ai/queryScope'
+import { offerValues } from '../ai/valueOffer'
+import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, traceNamespaceAttribute, traceNamespaceLeft, type StoreSignal } from '../ai/queryScope'
 import { AskChoices, type LoadNames } from '../ai/AskChoices'
 import { Notices, type ShownNotice } from '../ai/Notices'
 import { postAssist } from '../ai/postAssist'
@@ -251,7 +252,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
         prometheus && source.metricNames
           ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
           : null,
-        prometheus ? null : attributeNamesFor(source, asked.trim() || `${draft} ${error}`),
+        prometheus ? null : attributeNamesFor(source, asked.trim() || `${draft} ${error}`, traceNamespaceAttribute(obs, store)),
         scoping,
         source.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' })),
       ])
@@ -263,7 +264,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       let lists: FactList[] = []
       if (metric) lists.push({ of: 'metrics', ref: 'A', state: state(metric.missing, metric.failed, metric.names.length), cut: metric.cut, looked_for: metric.words })
       // as the panel editor does, a metrics store's whole list of label names needs no word: they are in the body
-      if (read && (!prometheus || read.failed || read.cut)) lists.push({ of: 'labels', ref: 'A', state: state(read.missing, read.failed, read.names.length), cut: read.cut })
+      if (read && (!prometheus || read.failed || read.cut)) lists.push({ of: 'labels', ref: 'A', state: state(read.missing, read.failed, (read as { held?: number }).held ?? read.names.length), cut: read.cut })
       if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref: 'A', state: 'ok', names: levels.metadata_names })
       let names = metric?.names ?? []
       let labels = read?.names ?? []
@@ -293,7 +294,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       if (left()) return
       setRound((n) => n + 1)
       setAnswer({ task, model: r.model, usage: r.usage, estimate })
-      if (r.unreadable) setFailure(UNREADABLE_ANSWER)
+      if (r.unreadable) setFailure(r.cut ? CUT_ANSWER : UNREADABLE_ANSWER)
       else {
         // the language of every query the answer carries, held back or not
         const fits = await Promise.all([...(r.namespaces ?? []).map((q) => q.expr), ...(r.expr ? [r.expr] : r.fill ? [r.fill.expr] : [])].map((q) => answerFit(store, q)))
@@ -324,6 +325,11 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             if (missing.length > 0) notes.push(t('dashboards.ai.namespaceNotListed', { name: missing.join(', ') }))
             if (missing.length > 0 && shared) notes.push(t('dashboards.ai.namespaceShared'))
           } else if (checked && (!scope.namespaces || r.without?.includes('namespaces')) && readsNamespace(checked, obs.logs.names.namespace)) notes.push(t('dashboards.ai.namespaceUnread'))
+          // a trace query without the namespace the words name is said
+          if (checked && store === 'tempo') {
+            const unfiltered = traceNamespaceLeft([asked, ...Object.values(given)].join(' '), scope.namespaces, checked, traceNamespaceAttribute(obs, store))
+            if (unfiltered.length > 0) notes.push(t('dashboards.ai.traceNamespaceLeft', { name: unfiltered.join(', ') }))
+          }
           const broken = query ? (await problemsOfRun(store, query)).length > 0 : false
           if (left()) return
           // the range the answer sets, unless the person chose another while it was awaited
@@ -368,10 +374,18 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           if (r.dropped > 0) notes.push(t('dashboards.ai.dropped', { count: r.dropped }))
           const kept = r.expr ? r.kept : undefined
           const fill = r.fill && [{ ref_id: 'A', ...r.fill }]
-          if (r.namespaces || kept || r.store || fill) setHeld({ namespaces: r.namespaces, fill, kept, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
+          const elsewhere = r.expr && query === r.expr ? r.elsewhere : undefined
+          if (r.namespaces || kept || r.store || fill || elsewhere) setHeld({ namespaces: r.namespaces, fill, kept, elsewhere, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
           // the sentence of an answer that was held back or not put in speaks of a query that is not there
           if (!r.namespaces && (query || (!r.queried && (r.range || (!r.store && !r.proposed))))) setSay(r.say)
           setAsks(r.asks)
+          // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has. Read
+          // after the answer is shown: a slow store does not hold it back
+          if (task === 'fix_query' && empty && (store === 'prometheus' || store === 'loki')) {
+            const values = await offerValues(source, 'A', query || pressDraft).catch(() => [])
+            if (left()) return
+            if (values.length > 0) setHeld((now) => ({ ...(now ?? { put: !!query, shared }), values }))
+          }
           // the model asks for more names of a cut list: they are read now, and asking again is the person's press
           const found = await lookFor(r.lookFor, lists, async (w) => (
             w.list === 'metrics' && source.metricNames ? source.metricNames(w.word) : w.list === 'labels' ? (source.attributeRead?.() ?? source.seriesLabels?.('') ?? { names: [] }) : { names: [] }
@@ -383,6 +397,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           const cutUnsaid = !query && metric?.cut && ![...r.notices, ...offered].some((n) => n.id === 'list_cut')
           setTold([
             ...r.notices, ...levelNotices, ...offered,
+            // an answer that proposed nothing and asks nothing, whatever its sentence says it did or will do
+            ...(!r.proposed && !r.range && !r.store && !r.namespaces && r.asks.length === 0 && offered.length === 0 ? [{ id: 'nothing_done' }] : []),
             ...(cutUnsaid ? [{ id: 'list_cut' }] : []),
             ...(metric?.missing || read?.missing ? [{ id: 'no_store' }] : []),
             ...(metric?.namespaces ? [{ id: 'own_namespaces', args: { names: metric.namespaces } }] : []),
@@ -550,7 +566,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             </div>
           )}
           {hint && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-hint">{hint}</p>}
-          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
+          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure in ANSWER_FAILURES ? t(ANSWER_FAILURES[failure]) : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
           {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
           {carded && (
             <>
@@ -583,7 +599,13 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {held && (
             <NotPut
               // the kept line and its swap speak of the query as put in: none once the box was edited
-              held={held.kept && draft !== held.expr ? { ...held, kept: undefined } : held}
+              held={{
+                ...held,
+                kept: draft === held.expr ? held.kept : undefined,
+                // the other label is offered only while the query returns nothing
+                elsewhere: empty && draft === held.expr ? held.elsewhere : undefined,
+                values: held.values?.filter((v) => v.was === draft),
+              }}
               disabled={busy}
               // a swap of a kept name is one more change of the answer: Undo still goes back to what was typed
               onQuery={(_, q) => {

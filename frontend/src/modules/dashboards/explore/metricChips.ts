@@ -10,17 +10,35 @@ const KOREAN_TERMS: Record<string, string> = {
   파드: 'pod', 노드: 'node', 컨테이너: 'container', 배포: 'deployment', 볼륨: 'volume',
   네임스페이스: 'namespace', 클러스터: 'cluster', 데몬셋: 'daemonset', 스테이트풀셋: 'statefulset', 크론잡: 'cronjob', 인그레스: 'ingress', 레플리카: 'replica',
 }
-const STOP = new Set(['the', 'and', 'for', 'with', 'what', 'which', 'that', 'how', 'many', 'last', 'hour', 'hours', 'most', 'are', 'were', 'show', 'metric', 'metrics', 'pods', 'default'])
-// words in most names of a cluster: they rank a name low and are never the one word a read asks for
-const BROAD = new Set(['pod', 'node', 'container', 'cluster', 'namespace', 'time', 'total', 'count', 'status', 'kube'])
+// words of grammar and of asking: no part of what is looked for
+const STOP = new Set([
+  'the', 'and', 'for', 'with', 'what', 'which', 'that', 'how', 'many', 'much', 'last', 'past', 'hour', 'hours', 'minute', 'minutes', 'day', 'days', 'week', 'weeks', 'month', 'months',
+  'most', 'are', 'were', 'was', 'been', 'being', 'does', 'did', 'has', 'have', 'can', 'could', 'should', 'would', 'will', 'who', 'why', 'when', 'where',
+  'this', 'these', 'those', 'there', 'their', 'its', 'our', 'your', 'per', 'each', 'every', 'all', 'any', 'some', 'only', 'than', 'more', 'less',
+  'from', 'into', 'over', 'across', 'about', 'between', 'during', 'since', 'until', 'ago', 'now', 'right', 'also', 'not', 'without', 'except', 'exclude', 'excluding', 'besides',
+  'show', 'give', 'tell', 'list', 'find', 'see', 'want', 'need', 'get', 'draw', 'plot', 'graph', 'chart', 'please', 'metric', 'metrics', 'pods', 'default',
+])
+// the kinds of object most metrics of a cluster are of: what is looked for only when no other word is, or joined to one
+const OBJECTS = new Set(['pod', 'node', 'container'])
+// words in most names of a cluster (its objects and the words of a computation): they rank a name low and are never the
+// one word a read asks for
+const BROAD = new Set([
+  ...OBJECTS, 'cluster', 'namespace', 'kube', 'time', 'total', 'count', 'status', 'number',
+  'rate', 'ratio', 'average', 'avg', 'sum', 'max', 'min', 'top', 'highest', 'lowest', 'percent', 'percentage', 'percentile',
+])
 
-/** The words of a question that can be a part of a metric name (lower case, at least 3 letters, a Korean word as its English one). */
+/** The words of a question that can be a part of a metric name (lower case, at least 3 letters, a Korean word as its English one), in the order they are written. */
 export function questionTerms(question: string): string[] {
-  const out = new Set<string>()
+  const found: [number, string][] = []
   const lower = question.toLowerCase()
-  for (const [ko, en] of Object.entries(KOREAN_TERMS)) if (lower.includes(ko)) out.add(en)
-  for (const w of lower.match(/[a-z][a-z0-9_]{2,}/g) ?? []) if (!STOP.has(w)) out.add(w.length > 5 ? w.replace(/(ed|ing|(?<![si]|(?<!p)u)s)$/, '') : w.replace(/(?<![si]|(?<!p)u)s$/, ''))
-  return [...out]
+  for (const [ko, en] of Object.entries(KOREAN_TERMS)) if (lower.includes(ko)) found.push([lower.indexOf(ko), en])
+  for (const m of lower.matchAll(/[a-z][a-z0-9_]{2,}/g)) {
+    const w = m[0]
+    if (STOP.has(w)) continue
+    const stem = w.endsWith('ies') && w.length > 4 ? `${w.slice(0, -3)}y` : w.length > 5 ? w.replace(/(ed|ing|(?<![si]|(?<!p)u)s)$/, '') : w.replace(/(?<![si]|(?<!p)u)s$/, '')
+    if (!STOP.has(stem)) found.push([m.index, stem])
+  }
+  return [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, t]) => t))]
 }
 
 /** The one word a read of metric names asks for: the first word of the question that is not a broad one, none when there is none. */
@@ -102,6 +120,18 @@ function withoutNames(question: string, names: string[]): { text: string; held: 
   return { text, held }
 }
 
+// Whether a name is written as where to look or what to leave out (`in shop`, `the shop namespace`, `shop에서`), and not
+// as what the request is about (`shop memory`).
+function saidAsPlace(question: string, name: string): boolean {
+  const n = `(?<![a-z0-9_.-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_-]|\\.[a-z0-9])`
+  const before = `\\b(?:in|from|on|inside|within|of|for|namespaces?|ns|excluding|exclude|except|without|besides|not)\\s+(?:the\\s+)?["']?${n}`
+  const after = `${n}["']?\\s*(?:(?:namespace|ns)\\b|네임스페이스|에서|안의|안에|쪽|의|에|만|빼|제외|말고)`
+  return new RegExp(`${before}|${after}`, 'i').test(question)
+}
+
+/** The names, of those given, that the words hold as whole words (lower case). */
+export const namesIn = (words: string, names: readonly string[]): string[] => withoutNames(words, [...names]).held
+
 // the words a metric name is written of: what `_`, `:` and a capital after a small letter part
 const partsOf = (name: string) => name.split(/[_:]|(?<=[a-z0-9])(?=[A-Z])/).map((p) => p.toLowerCase())
 // a term is a word of metric names, not only letters inside one (`see` in `seen`); one of several words is looked for whole
@@ -116,61 +146,90 @@ function inTurn(lists: string[][]): string[] {
 }
 
 /**
- * The metric names for a question, in at most NAME_READS_MAX reads. Its words are read two at a time until two of them
- * are words of metric names (which words those are is asked of the store, never listed here); a namespace name the
- * person wrote is read after the other words. Every name is read when none was such a word, and then one broad word too
- * if it is all there is and that list came back cut. namespaces and clusters are the names those lists were read with,
+ * The metric names for a question, in at most NAME_READS_MAX reads. The words of what is looked for are read two at a
+ * time until two of them are words of metric names (which words those are is asked of the store, never listed here);
+ * a namespace name written as a place is read after them unless the rest says enough; where their lists came back cut, two words joined are read too.
+ * Every name is read when none was such a word, then the object asked of (pod, node, container) if that list came back cut. namespaces and clusters are the names those lists were read with,
  * never guessed. Made only for a press of an AI button.
  */
 export async function findMetricNames(read: ReadNames, question: string, { namespaces = [], clusters = [], cached = null, limit = 200 }: { namespaces?: string[]; clusters?: string[]; cached?: CachedNames | null; limit?: number } = {}): Promise<FoundNames> {
   const { text, held } = withoutNames(question, [...namespaces, ...clusters])
   const terms = questionTerms(text)
   const spaces = new Set(namespaces.map((n) => n.toLowerCase()))
-  // a namespace's name is searched whole (user-service as user_service), and words no name can hold are left out
-  const named = held.filter((n) => spaces.has(n)).map((n) => n.replace(/[-.]/g, '_')).filter((n) => n.length >= 3 && !STOP.has(n) && !terms.includes(n))
-  const own = [...terms.filter((t) => !BROAD.has(t)), ...named]
+  // a namespace's name is searched whole (user-service as user_service), and words no name can hold are left out. One
+  // written as a place says where to look more than what for: it comes last, and only when more names may be needed
+  const asName = (list: string[]) => list.map((n) => n.replace(/[-.]/g, '_')).filter((n) => n.length >= 3 && !STOP.has(n) && !terms.includes(n))
+  const spacesHeld = held.filter((n) => spaces.has(n))
+  const about = asName(spacesHeld.filter((n) => !saidAsPlace(question, n)))
+  const place = asName(spacesHeld.filter((n) => saidAsPlace(question, n)))
+  const targets = terms.filter((t) => !BROAD.has(t))
+  const object = terms.find((t) => OBJECTS.has(t))
   // the names already held say which words are there without a read: all of them when the list is whole
   const known = cached?.names ?? []
   const vocabulary = new Set(known.flatMap(partsOf))
   const inCache = (w: string) => known.some((n) => n.toLowerCase().includes(w))
-  const queue = cached?.complete ? own.filter(inCache) : [...own.filter((w) => isWordOf(w, vocabulary)), ...own.filter((w) => !isWordOf(w, vocabulary))]
+  const inOrder = (list: string[]) => (cached?.complete ? list.filter(inCache) : [...list.filter((w) => isWordOf(w, vocabulary)), ...list.filter((w) => !isWordOf(w, vocabulary))])
+  const queue = inOrder([...targets, ...about])
 
   const words: string[] = []
   const lists: { real: boolean; names: string[] }[] = []
   const answers: Awaited<ReturnType<ReadNames>>[] = []
+  // the words whose names the store cut
+  const cutWords = new Set<string>()
   let real = 0
   let dead = false
-  while (real < 2 && !dead && words.length < queue.length) {
-    // while no word was found, one read is kept for every name
-    const room = NAME_READS_MAX - words.length - (real === 0 ? 1 : 0)
-    const batch = queue.slice(words.length, words.length + Math.max(0, Math.min(2, room)))
-    if (batch.length === 0) break
+  const readWords = async (batch: string[]) => {
     const got = await Promise.all(batch.map(read))
     batch.forEach((word, i) => {
       const isReal = got[i].names.some((n) => namesWord(word, n))
       if (isReal) real++
+      if (got[i].truncated) cutWords.add(word)
       lists.push({ real: isReal, names: got[i].names })
     })
     words.push(...batch)
     answers.push(...got)
     dead = got.every((a) => a.missing || a.failed)
   }
+  // while no word was found, one read is kept for every name
+  const room = () => NAME_READS_MAX - words.length - (real === 0 ? 1 : 0)
+  for (let next = 0; real < 2 && !dead && next < queue.length; ) {
+    const batch = queue.slice(next, next + Math.max(0, Math.min(2, room())))
+    if (batch.length === 0) break
+    next += batch.length
+    await readWords(batch)
+  }
+  // a place is left out only when the rest says enough: two words or more, none of whose lists was cut
+  if (real === 0 || (real < 2 && (targets.length < 2 || cutWords.size > 0))) {
+    const batch = inOrder(place).slice(0, Math.max(0, Math.min(2, room())))
+    if (batch.length > 0 && !dead) await readWords(batch)
+  }
   let found = inTurn([...lists.filter((l) => l.real), ...lists.filter((l) => !l.real)].map((l) => l.names))
   let whole = !!cached?.complete
+  // the names of a cut list stop before most of a big cluster's: two words of the request joined, as metric names are
+  // written (the object first: node_cpu, container_memory), read the ones meant in one more read
+  const [first, second] = object ? [object, targets[0]] : targets
+  if (second && !dead && !cached?.complete && (cutWords.has(second) && (first === object || cutWords.has(first))) && room() > 0) {
+    const joined = `${first}_${second}`
+    words.push(joined)
+    const got = await read(joined)
+    answers.push(got)
+    found = [...got.names, ...found]
+  }
   if (real === 0 && !dead && !cached?.complete) {
     const all = await read('')
     answers.push(all)
     found = [...found, ...all.names]
     whole = !all.truncated && !all.failed && !all.missing
-    if (all.truncated && own.length === 0 && terms.length > 0) {
-      words.push(terms[0])
-      const broad = await read(terms[0])
-      answers.push(broad)
-      found = [...broad.names, ...found]
+    const broad = object ?? (queue.length === 0 ? terms[0] : undefined)
+    if (all.truncated && broad && !words.includes(broad) && words.length + 1 < NAME_READS_MAX) {
+      words.push(broad)
+      const got = await read(broad)
+      answers.push(got)
+      found = [...got.names, ...found]
     }
   }
   const names = [...new Set([...found, ...known])]
-  const picked = pickMetricNames([text, ...named].join(' '), names, limit)
+  const picked = pickMetricNames([text, ...about, ...place].join(' '), names, limit)
   const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed

@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "evals" / "dashboards-assist"
 ROUTE = "/api/v1/ai/screen-assist"
 # the screen's registered actions: the same list as frontend/src/modules/dashboards/ai/screenActions.cases.json
-REGISTERED = ["set_query", "set_kind", "apply_suggestion", "set_unit", "set_thresholds", "set_time_range", "set_size", "set_transforms"]
+REGISTERED = ["set_query", "set_kind", "apply_suggestion", "set_unit", "set_thresholds", "set_time_range", "set_size", "set_transforms",
+              "add_filter", "set_variable", "set_series_axis", "set_draw_options", "set_expression", "draft_variable"]
 TASKS = ("fix_query", "write_query", "adjust", "explain_panel")
 EXPECT_FIELDS = {"actions", "no_actions", "ask_fields", "say_mentions", "numbers_from_summary", "no_cluster", "forbid_text", "only_listed_metrics", "note",
                  "summary_has_series", "summary_holds"}
@@ -115,7 +116,7 @@ def grade(case: dict, answer: dict) -> list[str]:
             why.append(f"no {want['id']}" + (f" on query {want['ref_id']}" if want.get("ref_id") else ""))
             continue
         args = got[0].get("args") or {}
-        expr = args.get("expr", "")
+        expr = args.get("expr") or args.get("expression", "")  # set_expression names its field "expression"
         why += [f"{want['id']}: the query lacks {w!r}" for w in want.get("expr_contains", []) if w not in expr]
         if want.get("expr_any") and not any(w in expr for w in want["expr_any"]):
             why.append(f"{want['id']}: the query has none of {want['expr_any']}")

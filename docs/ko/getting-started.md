@@ -339,7 +339,7 @@ kubectl delete crd modelconfigs.ai.kubeast.io     # ModelConfig가 전부 같이
 
 ```bash
 # K8s / Helm — 비밀번호를 그대로 출력합니다(bash, zsh, PowerShell 모두)
-kubectl -n kubeast get secret kubeast-secrets -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'
+kubectl -n kubeast get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'
 
 # Docker — .env 파일의 DEFAULT_ADMIN_PASSWORD
 grep DEFAULT_ADMIN_PASSWORD .env

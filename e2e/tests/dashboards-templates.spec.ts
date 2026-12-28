@@ -7,7 +7,7 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD, Made, bearer, dropPerson, login, makePerso
 // every dashboard and account it makes is deleted at the end. The tab's "has data / no data" words depend on the
 // cluster's metrics, so the spec holds them to the metric names the cluster answers, not to a fixed state.
 
-interface Tpl { id: string; title: string; requires: string[]; panels: number; dashboard: { metadata: { name: string; tags: string[] }; spec: { panels: Record<string, unknown> } } }
+interface Tpl { id: string; title: string; variant?: string; requires: string[]; panels: number; dashboard: { metadata: { name: string; tags: string[] }; spec: { panels: Record<string, unknown> } } }
 
 test.describe('dashboards: templates', () => {
   let admin = ''
@@ -89,9 +89,30 @@ test.describe('dashboards: templates', () => {
 
   test('the Templates tab shows each template once and "No data" ones cannot be used', async ({ page, request }) => {
     const items = await list(request, admin)
+    // the metric names the tab reads, to tell what a card left out may be left out for
+    const read = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/obs/prometheus/labels' && new URL(r.url()).searchParams.get('label') === '__name__')
+    const mine = page.waitForResponse((r) => /^\/api\/v1\/dashboards\/?$/.test(new URL(r.url()).pathname))
     await page.goto('/dashboards?tab=templates')
     await expect(page.getByTestId('templates-tab')).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByTestId('template-card')).toHaveCount(items.length)
+    const names = new Set<string>((await (await read).json()).values ?? [])
+    await mine
+    // every card is settled: none still waits for the names
+    await expect(page.locator('[data-testid="template-card"][data-state="unknown"]')).toHaveCount(0)
+    const shown = await page.getByTestId('template-card').evaluateAll((cards) => cards.map((c) => ({ id: c.getAttribute('data-template') ?? '', state: c.getAttribute('data-state') })))
+    const ids = shown.map((c) => c.id)
+    expect(new Set(ids).size, 'each template once').toBe(ids.length)
+    expect(ids.filter((id) => !items.some((t) => t.id === id))).toEqual([])
+    // of a variant group, the gallery leaves out the ones without data while one of the group has it: none of those is drawn
+    const variantOf = (id: string) => items.find((t) => t.id === id)?.variant
+    const withData = new Set(shown.filter((c) => c.state === 'have').map((c) => variantOf(c.id)).filter(Boolean))
+    expect(shown.filter((c) => c.state === 'none' && withData.has(variantOf(c.id))), 'no variant without data beside one that has it').toEqual([])
+    for (const t of items.filter((t) => !ids.includes(t.id))) {
+      expect(t.variant, `${t.id} is left out and is no variant`).toBeTruthy()
+      const group = shown.filter((c) => items.find((x) => x.id === c.id)?.variant === t.variant)
+      expect(group.map((c) => c.state), `${t.id} is left out for a variant with data`).toContain('have')
+      expect(group.filter((c) => c.state !== 'have'), `beside ${t.id} only variants with data are shown`).toEqual([])
+      expect(t.requires.some((n) => !names.has(n)), `${t.id} has its data and is left out`).toBe(true)
+    }
     for (const card of await page.getByTestId('template-card').all()) {
       const state = await card.getAttribute('data-state')
       expect(['have', 'none', 'inUse', 'unknown']).toContain(state)
