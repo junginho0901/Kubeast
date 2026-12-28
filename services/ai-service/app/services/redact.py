@@ -1815,12 +1815,53 @@ _NOT_PLAIN_TEXT = re.compile("[^\t\n\x20-\x7e\xa0-\u2027\u202a-\ud7ff\ue000-\ufe
 _FOLDED_BREAK = re.compile(r"[ \t]*\n[ \t\n]*")
 
 
+_ESCAPED = yaml.scanner.Scanner.ESCAPE_REPLACEMENTS
+
+
 def _unfold_single(lit: str) -> Optional[str]:
     """yaml.safe_load for a single-quoted scalar, without its walk over every character; None when it has to be asked."""
     body = lit[1:-1].replace("\r\n", "\n").replace("\r", "\n")
     if "'" in body.replace("''", "") or _NOT_PLAIN_TEXT.search(body):
         return None
     return _FOLDED_BREAK.sub(lambda m: "\n" * (m.group(0).count("\n") - 1) or " ", body.replace("''", "'"))
+
+
+_DOUBLE_HEX = re.compile(r"x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}")
+# In a double-quoted scalar: an escape, one that joins two lines, a folded break, or a quote that ends it early.
+_DOUBLE_PARTS = re.compile(r'\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|\n[ \t\n]*|.|)|[ \t]*\n[ \t\n]*|"', re.S)
+
+
+class _Ask(Exception):
+    pass
+
+
+def _double_part(m: re.Match) -> str:
+    part, escape = m.group(0), m.group(1)
+    if escape is None:
+        if part == '"':
+            raise _Ask
+        return "\n" * (part.count("\n") - 1) or " "
+    if escape.startswith("\n"):
+        return "\n" * (escape.count("\n") - 1)
+    if escape in _ESCAPED:
+        return _ESCAPED[escape]
+    if _DOUBLE_HEX.fullmatch(escape) and int(escape[1:], 16) <= 0x10FFFF:
+        return chr(int(escape[1:], 16))
+    raise _Ask
+
+
+def _unfold_double(lit: str) -> Optional[str]:
+    """yaml.safe_load for a double-quoted scalar, as _unfold_single is for a single-quoted one."""
+    if len(lit) < 2 or lit[-1] != '"':
+        return None
+    body = lit[1:-1].replace("\r\n", "\n").replace("\r", "\n")
+    if _NOT_PLAIN_TEXT.search(body):
+        return None
+    try:
+        value = _DOUBLE_PARTS.sub(_double_part, body)
+    except _Ask:
+        return None
+    return None if _SURROGATE.search(value) else value
 
 
 def _decode_quoted(lit: str, closed: bool) -> Optional[str]:
@@ -1832,7 +1873,7 @@ def _decode_quoted(lit: str, closed: bool) -> Optional[str]:
                 odd = (len(before) - len(before.rstrip("\\"))) % 2 == 1  # the backslash is the second of a pair
                 lit = before + (m.group(0)[1:] if odd else "")
         lit += lit[:1]
-    if lit[0] == "'" and (plain := _unfold_single(lit)) is not None:
+    if (plain := (_unfold_single if lit[0] == "'" else _unfold_double)(lit)) is not None:
         return plain
     try:
         value = yaml.safe_load(lit)

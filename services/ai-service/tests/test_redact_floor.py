@@ -8,8 +8,9 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import yaml
 
-from app.services.redact import Options, redact_command, redact_object, redact_text
+from app.services.redact import Options, _unfold_double, redact_command, redact_object, redact_text
 from app.services.redact_floor import keep_hidden
 
 _CASES = json.loads((Path(__file__).parent / "fixtures" / "redact_floor_cases.json").read_text(encoding="utf-8"))
@@ -82,3 +83,18 @@ def test_time_of_a_command_with_a_long_name(unit):
     start = time.process_time()
     redact_command(["app", unit * (65536 // len(unit)) + " x"])
     assert time.process_time() - start < 5
+
+
+_QUOTED_PARTS = ["a", "b", " ", " ", "\t", "\n", "\n  ", "\r\n", "\r", "\\", '\\"', "\\\n", "\\ ", "\\n", "\\/", "\\x41", "\\u00e9", "\\ud800", "\\U00110000", "\\q",
+                 '"', "'", ":", "#", "---", "...", "é", "한", "\x85", "\u2028", "\x00", "\ufeff", "😀"]
+
+
+def test_a_double_quoted_value_unfolds_as_yaml_loads_it():
+    r, unfolded = random.Random(1), 0
+    for _ in range(20_000):
+        lit = '"' + "".join(r.choice(_QUOTED_PARTS) for _ in range(r.randint(0, 8))) + r.choice(['"', '"', ""])
+        value = _unfold_double(lit)
+        if value is not None:
+            unfolded += 1
+            assert value == yaml.safe_load(lit), repr(lit)
+    assert unfolded > 3000
