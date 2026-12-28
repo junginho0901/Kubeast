@@ -10,12 +10,14 @@ import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from app.services.ai import dashboard_plan as plans
+from app.services.ai.screen_assist_scope import replaced, strings_of, sub_closed
 
-_MATCHER = re.compile(r'([A-Za-z_][\w.]*)\s*(=~|!~|!=|=)\s*(?:"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'|`([^`]*)`)', re.A)
-_STRING = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`[^`]*`')
+# a matcher, or a name that is none's: it has no operator
+_MATCHER = re.compile(r'([A-Za-z_][\w.]*)(?:\s*(=~|!~|!=|=)\s*(?:"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'|`([^`]*)`))?', re.A)
 _MATCHING_LIST = re.compile(r"\b(?:on|ignoring|group_left|group_right)\s*\([^)]*\)", re.I | re.A)
 _BY_CLAUSE = re.compile(r"\b(?:by|without)\s*\(([^)]*)\)", re.I | re.A)
-_RANGE = re.compile(r"\[[^\]]*\]|\b\d+(?:\.\d+)?[smhdwy]\b", re.A)
+_RANGE = re.compile(r"\[[^\]]*\]")
+_DURATION = re.compile(r"\b\d+(?:\.\d+)?[smhdwy]\b", re.A)
 _IDENT = re.compile(r"[A-Za-z_:][A-Za-z0-9_:]*")
 
 _ERROR_NAME = re.compile(r"(error|errors|failed|failure|failures|fail_|5xx|restarts?|oom|crashloop|exception|panic|reject|timeout|timed_out|unavailable)", re.I)
@@ -36,7 +38,8 @@ TRACE_STORES = ("tempo", "jaeger", "victoriatraces")
 
 
 def _matchers(expr: str) -> List[tuple]:
-    return [(m.group(1), m.group(2), next((g for g in m.groups()[2:] if g is not None), "")) for m in _MATCHER.finditer(expr)]
+    return [(m.group(1), m.group(2), next((g for g in m.groups()[2:] if g is not None), ""))
+            for m in _MATCHER.finditer(expr) if m.group(2)]
 
 
 _CALL_AHEAD = re.compile(r"\s*\(")
@@ -45,14 +48,16 @@ _CALL_AHEAD = re.compile(r"\s*\(")
 def metric_names_of(expr: str) -> List[str]:
     """The metric names an expression reads (classify.ts metricNamesOf)."""
     labels = {m[0] for m in _matchers(expr)}
-    bare = _RANGE.sub(" ", _MATCHING_LIST.sub(" ", _STRING.sub(" ", _MATCHER.sub(" ", expr))))
+    bare = _MATCHER.sub(lambda m: " " if m.group(2) else m.group(), expr)
+    bare = sub_closed(_MATCHING_LIST, " ", replaced(bare, strings_of(bare), " "), ")")
+    bare = _DURATION.sub(" ", sub_closed(_RANGE, " ", bare, "]"))
     names: Dict[str, None] = {}
     for m in _IDENT.finditer(bare):
         word = m.group(0)
         if word.lower() in _FUNCTIONS or word in labels or _CALL_AHEAD.match(bare, m.end()):
             continue
         names[word] = None
-    by_lists = {x.strip() for m in _BY_CLAUSE.finditer(bare) for x in m.group(1).split(",")}
+    by_lists = {x.strip() for m in _BY_CLAUSE.finditer(bare[:bare.rfind(")") + 1]) for x in m.group(1).split(",")}
     return [n for n in names if n not in by_lists]
 
 
@@ -105,7 +110,7 @@ _RESOURCE_NAME = {
     "disk": re.compile(r"disk|filesystem|(^|_)fs_", re.I),
     "network": re.compile(r"network|(^|_)net_", re.I),
     "restarts": re.compile(r"restart", re.I),
-    "not_ready": re.compile(r"kube_node_status_condition|node.*(not_?)?ready|unschedulable", re.I),
+    "not_ready": re.compile(r"kube_node_status_condition|unschedulable|^(?:(?!node).)*node.*ready", re.I),
 }
 # The reasons the code knows from the stores themselves; each outranks the model's words for the same signal.
 STORE_REASONS = ("no_store", "forbidden", "unread")
