@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -131,8 +132,8 @@ func escapeEnd(s string, i int) (int, rune) {
 	if err != nil {
 		return -1, 0
 	}
-	if digits == 8 {
-		code = 0
+	if digits == 8 || code > unicode.MaxRune {
+		return end, 0
 	}
 	return end, rune(code)
 }

@@ -47,26 +47,7 @@ func quotedEnd(s string, q, indent int) (end int, closed bool) {
 	return len(strings.TrimRight(s, " \t\r\n")), false
 }
 
-// plainSlashes spells an escaped slash, which JSON and YAML have, as the slash: Go's YAML refuses the escape.
-func plainSlashes(lit string) string {
-	if !strings.Contains(lit, `\/`) {
-		return lit
-	}
-	var out strings.Builder
-	at := 0
-	for i := 0; i+1 < len(lit); i++ {
-		if lit[i] != '\\' {
-			continue
-		}
-		if i++; lit[i] == '/' {
-			out.WriteString(lit[at : i-1])
-			at = i
-		}
-	}
-	return out.String() + lit[at:]
-}
-
-func decodeQuoted(lit string, closed bool, reading int) (string, bool) {
+func decodeQuoted(lit string, closed bool) (string, bool) {
 	if !closed {
 		if lit[0] == '"' {
 			lit = cutEscape.ReplaceAllStringFunc(lit, func(m string) string {
@@ -78,9 +59,6 @@ func decodeQuoted(lit string, closed bool, reading int) (string, bool) {
 			})
 		}
 		lit += lit[:1]
-	}
-	if lit[0] == '"' && reading != readFloor {
-		lit = plainSlashes(lit)
 	}
 	var v string
 	if yaml.Unmarshal([]byte(lit), &v) != nil {
@@ -159,7 +137,7 @@ func maskQuotedScalars(s string, o Options, n *Numbers, st *Stats) string {
 		if !long && !file && !strings.Contains(lit, `\`) {
 			continue
 		}
-		text, ok := decodeQuoted(lit, closed, o.reading)
+		text, ok := decodeQuoted(lit, closed)
 		if !ok {
 			continue
 		}
@@ -177,7 +155,7 @@ func maskQuotedScalars(s string, o Options, n *Numbers, st *Stats) string {
 			if long && lit[0] == '\'' {
 				if kept, found := maskAsWritten(lit, closed, o, n); kept != lit {
 					repl = kept
-					text, _ = decodeQuoted(kept, true, o.reading)
+					text, _ = decodeQuoted(kept, true)
 					st.merge(found)
 				}
 			}

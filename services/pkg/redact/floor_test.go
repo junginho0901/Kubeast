@@ -117,6 +117,23 @@ func TestAnEscapedApostropheInADoubleQuotedValue(t *testing.T) {
 	}
 }
 
+// Go's YAML library refuses an escaped slash, so such a value is read as written: these answers are Go's alone.
+func TestAnEscapedSlashInADoubleQuotedValue(t *testing.T) {
+	s := `log: "authtoken=ab12\"cd34\tef56gh\nzone=a\/b"`
+	want := `log: "authtoken=<REDACTED:authtoken>"`
+	if got, _ := Text(s, Options{Enabled: true}); got != want {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestTheLetterAnEscapeSpells(t *testing.T) {
+	for in, want := range map[string]rune{`\n`: 0, `\x41`: 'A', `\u00e9`: 'é', `\uffff`: 0xffff, `\U0001F600`: 0, `\Uffffffff`: 0} {
+		if end, got := escapeEnd(in, 0); end != len(in) || got != want {
+			t.Errorf("%s: got %d, %q", in, end, got)
+		}
+	}
+}
+
 func TestDecodedAndJSONValuesAreHeldToBothReadings(t *testing.T) {
 	s, want := `,PASSWORD:"aaaa1111\\\"`, `,PASSWORD:"<REDACTED:PASSWORD>"`
 	got, _ := Object(map[string]any{"note": s}, Options{Enabled: true})
