@@ -113,29 +113,29 @@ var renamedToolPermissions = []string{
 	"ai.tool.prometheus_targets", "ai.tool.loki_query", "ai.tool.loki_labels", "ai.tool.loki_patterns",
 }
 
-// RemoveRenamedToolPermissions takes the old keys out of every role and says how many each role held. It runs at every
+// RemoveRenamedToolPermissions takes the old keys out of every role and says which each role held. It runs at every
 // boot, so a key that a Pod of the version before stores during a roll-out goes at the next one. A role that held
 // nothing else is left with no permission.
-func (r *Repository) RemoveRenamedToolPermissions(ctx context.Context) (map[string]int, error) {
+func (r *Repository) RemoveRenamedToolPermissions(ctx context.Context) (map[string][]string, error) {
 	rows, err := r.pool.Query(ctx,
 		`WITH removed AS (
 		    DELETE FROM role_permissions p USING roles r
 		     WHERE r.id = p.role_id AND p.permission = ANY($1)
-		 RETURNING r.name)
-		 SELECT name, count(*) FROM removed GROUP BY name`, renamedToolPermissions)
+		 RETURNING r.name, p.permission)
+		 SELECT name, array_agg(permission ORDER BY permission) FROM removed GROUP BY name`, renamedToolPermissions)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := map[string]int{}
+	out := map[string][]string{}
 	for rows.Next() {
 		var name string
-		var n int
-		if err := rows.Scan(&name, &n); err != nil {
+		var keys []string
+		if err := rows.Scan(&name, &keys); err != nil {
 			return nil, err
 		}
-		out[name] = n
+		out[name] = keys
 	}
 	return out, rows.Err()
 }

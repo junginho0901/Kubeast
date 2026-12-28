@@ -15,7 +15,7 @@ func TestPostgresBootRemovesRenamedToolKeys(t *testing.T) {
 	repo := repository.New(pool)
 	only := roleID(t, pool, "OnlyOld", "ai.tool.prometheus_query", "ai.tool.loki_patterns")
 	mixed := roleID(t, pool, "Mixed", "ai.tool.loki_query", "ai.tool.*", "ai.tool.helm_execute", "ai.tool.metrics_query")
-	boot := func(want map[string]int) {
+	boot := func(want map[string][]string) {
 		t.Helper()
 		if err := repo.SeedSystemRoles(ctx); err != nil {
 			t.Fatalf("seed: %v", err)
@@ -33,13 +33,13 @@ func TestPostgresBootRemovesRenamedToolKeys(t *testing.T) {
 		}
 	}
 
-	boot(map[string]int{"OnlyOld": 2, "Mixed": 1})
+	boot(map[string][]string{"OnlyOld": {"ai.tool.loki_patterns", "ai.tool.prometheus_query"}, "Mixed": {"ai.tool.loki_query"}})
 	holds(only)
 	holds(mixed, "ai.tool.*", "ai.tool.helm_execute", "ai.tool.metrics_query")
-	boot(map[string]int{})
+	boot(map[string][]string{})
 
 	// a Pod of the version before writes one again while both run
 	exec(t, pool, `INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'ai.tool.loki_labels')`, only)
-	boot(map[string]int{"OnlyOld": 1})
+	boot(map[string][]string{"OnlyOld": {"ai.tool.loki_labels"}})
 	holds(only)
 }
