@@ -92,7 +92,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A part of the sidebar's starred list, or the Go to window, that cannot be loaded says so in its place without reloading the page, so typed text is not lost; the console no longer goes blank
 - The trace screen across all namespaces reads the store's attribute names: the gateway now has `GET /api/v1/traces/tags`, which it answered with 404
 - Leaving the page while a part of it is still loading no longer reloads the console or uses up its one reload for that file (seen in WebKit)
-- The Go to window says in its own words that a list of dashboards could not be loaded, instead of the browser's message and the file's address
+- The Go to window says in its own words that the file of its dashboard list could not be loaded, instead of the browser's message and the file's address
 - Templates tab: making a dashboard from one form of a template no longer removes its card while another form has data too; the card stays and says it is in use
 - Reloading a page with the dashboards module on no longer blanks the whole screen, sidebar included, while the sidebar's starred list is fetched
 - Alerts → Receivers & routes: a save or delete sends nothing where another person has signed in than the one the tab shows, in this tab or another one, however often it is pressed
