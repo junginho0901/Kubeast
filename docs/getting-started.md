@@ -311,7 +311,7 @@ If you missed the output, you can look it up again at any time.
 
 ```bash
 # K8s / Helm — prints the password itself (bash, zsh or PowerShell)
-kubectl -n kubeast get secret kubeast-secrets -o go-template='{{.data.DEFAULT_ADMIN_PASSWORD | base64decode | println}}'
+kubectl -n kubeast get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'
 
 # Docker — DEFAULT_ADMIN_PASSWORD in the .env file
 grep DEFAULT_ADMIN_PASSWORD .env
