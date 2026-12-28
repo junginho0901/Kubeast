@@ -26,6 +26,7 @@ type podShareKey struct {
 	All        bool     `json:"a"`
 	Namespaces []string `json:"n"` // as podListAccess gave them, in their order, never a hash of them
 	Query      any      `json:"q"`
+	Refused    []string `json:"x,omitempty"` // a passive page's, which its answer names
 }
 
 // text is the key as a flight key, its JSON. A key holding a string that is not UTF-8 is not shared: json.Marshal writes
@@ -82,10 +83,14 @@ func allUTF8(v reflect.Value, depth int) bool {
 func podPageShareKey(set *podRowSet, q PodPageQuery) podShareKey {
 	selector := q.LabelSelector != nil
 	q.Revision, q.LabelSelector, q.Namespaces = "", nil, sortedNames(q.Namespaces)
-	return podShareKey{Revision: set.revision, All: set.all, Namespaces: set.namespaces, Query: struct {
+	key := podShareKey{Revision: set.revision, All: set.all, Namespaces: set.namespaces, Query: struct {
 		PodPageQuery
 		Selector bool
 	}{q, selector}}
+	if q.Passive {
+		key.Refused = set.refused
+	}
+	return key
 }
 
 // podNodesShareKey is the key of set's node map for the search q in namespace.
@@ -95,6 +100,9 @@ func podNodesShareKey(set *podRowSet, namespace, q string) podShareKey {
 
 // GetPodPageJSON is GetPodPage's answer as response.JSON writes it, the informer path's built once per podShareKey at one moment.
 func (s *Service) GetPodPageJSON(ctx context.Context, q PodPageQuery) ([]byte, error) {
+	if q.Passive {
+		return s.passivePodPageJSON(ctx, q)
+	}
 	set, err := s.callerPodRowsIn(ctx, q.chosenNamespaces(), q.Revision, true)
 	if err != nil {
 		return nil, err
@@ -102,7 +110,7 @@ func (s *Service) GetPodPageJSON(ctx context.Context, q PodPageQuery) ([]byte, e
 	if set.ci == nil {
 		return ownPodAnswer(set, func() any { return podPageOf(set, q, s.podNow()) }), nil
 	}
-	return s.sharedPodAnswer(ctx, &set.ci.answers.page, podPageShareKey(set, q), set.ci, func(rows []*podRow, rev string, now time.Time) any {
+	return s.sharedPodAnswer(ctx, &set.ci.answers.page, podPageShareKey(set, q), set.ci.podRows, func(rows []*podRow, rev string, now time.Time) any {
 		return podPageFrom(rows, rev, "index", q, now)
 	})
 }
@@ -117,14 +125,14 @@ func (s *Service) GetPodNodeSummaryJSON(ctx context.Context, namespace, q, revis
 	if set.ci == nil {
 		return ownPodAnswer(set, func() any { return podNodeSummaryOf(set, q) }), nil
 	}
-	return s.sharedPodAnswer(ctx, &set.ci.answers.nodes, podNodesShareKey(set, namespace, q), set.ci, func(rows []*podRow, rev string, _ time.Time) any {
+	return s.sharedPodAnswer(ctx, &set.ci.answers.nodes, podNodesShareKey(set, namespace, q), set.ci.podRows, func(rows []*podRow, rev string, _ time.Time) any {
 		return podNodeSummaryFrom(rows, rev, "index", q)
 	})
 }
 
 // sharedPodAnswer builds the answer of the rows key's decision may see once for the callers with key at one moment,
 // holding one podRowSlots place while it has the rows; those who wait for it hold none.
-func (s *Service) sharedPodAnswer(ctx context.Context, answers *flight.Group[*podAnswer], key podShareKey, ci *clusterInformers,
+func (s *Service) sharedPodAnswer(ctx context.Context, answers *flight.Group[*podAnswer], key podShareKey, read func(all bool, namespaces []string) []*podRow,
 	build func(rows []*podRow, rev string, now time.Time) any) ([]byte, error) {
 	text, shared := key.text()
 	run := func(ctx context.Context) (*podAnswer, error) {
@@ -136,7 +144,7 @@ func (s *Service) sharedPodAnswer(ctx context.Context, answers *flight.Group[*po
 		}
 		v := func() any {
 			defer release() // before the encoding, as set.done() gave it back
-			rows := ci.podRows(key.All, key.Namespaces)
+			rows := read(key.All, key.Namespaces)
 			s.buildStep(text, "rows")
 			return build(rows, key.Revision, s.podNow())
 		}()

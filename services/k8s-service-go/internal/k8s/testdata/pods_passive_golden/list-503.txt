@@ -1,0 +1,5 @@
+503
+Content-Type: application/json
+Retry-After: 
+
+{"detail":"list pods: the apiserver is shutting down"}

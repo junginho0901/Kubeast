@@ -123,8 +123,33 @@ func (h *Handler) GetPodPage(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("offset must be 0 or more and limit 1 to %d", k8s.PodPageMaxLimit))
 		return
 	}
+	q.Passive = queryParam(r, "passive", "") == "1"
 	raw, err := h.svc.GetPodPageJSON(r.Context(), q)
+	if q.Passive && writePassivePodsFailure(w, err) {
+		return
+	}
 	h.writePodAnswer(w, r, raw, err)
+}
+
+// writePassivePodsFailure answers the three failures of a passive page, each with a code a screen tells them by.
+func writePassivePodsFailure(w http.ResponseWriter, err error) bool {
+	var tooMany *k8s.TooManyPodsError
+	switch {
+	case errors.As(err, &tooMany):
+		body := map[string]any{"detail": tooMany.Error(), "code": "too_many_pods", "max": tooMany.Max}
+		if tooMany.About > 0 {
+			body["about"] = tooMany.About
+		}
+		response.JSON(w, http.StatusUnprocessableEntity, body)
+	case errors.Is(err, k8s.ErrPodsBusy):
+		w.Header().Set("Retry-After", strconv.Itoa(int(k8s.PodsBusyRetryAfter.Seconds())))
+		response.JSON(w, http.StatusServiceUnavailable, map[string]string{"detail": k8s.ErrPodsBusy.Error(), "code": "busy"})
+	case errors.Is(err, k8s.ErrPodsSlow):
+		response.JSON(w, http.StatusGatewayTimeout, map[string]string{"detail": k8s.ErrPodsSlow.Error(), "code": "slow"})
+	default:
+		return false
+	}
+	return true
 }
 
 // podNamespaceList is ?namespaces=a,b as the page takes it: names of namespaces, no repeat, sorted so the same choice in

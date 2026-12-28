@@ -47,6 +47,8 @@ var allowedErrorText = map[string]string{
 	"handler/audit.go: response.Error(w, http.StatusServiceUnavailable, audit.ErrUnavailable.Error())":             "a fixed sentence of Kubeast's",
 
 	"handler/prom_source.go: response.Error(w, http.StatusServiceUnavailable, k8s.ErrStoresUnreadable.Error())": "a fixed sentence of Kubeast's",
+	"handler/pods.go: map[string]string{\"detail\": k8s.ErrPodsBusy.Error()":                                    "a fixed sentence of Kubeast's",
+	"handler/pods.go: map[string]string{\"detail\": k8s.ErrPodsSlow.Error()":                                    "a fixed sentence of Kubeast's",
 
 	// the API server's own refusal or the person's own input
 	"handler/alerting_rules.go: return &alertrules.ValidationError{Field: field":           "the template the person typed did not expand",

@@ -68,7 +68,7 @@ func (s *Service) GetPodMapJSON(ctx context.Context, namespace, revision string)
 		return ownPodAnswer(set, func() any { return podMapOf(set) }), nil
 	}
 	key := podMapShareKey(set, namespace)
-	return s.sharedPodAnswer(ctx, &set.ci.answers.mapped, key, set.ci, func(rows []*podRow, rev string, _ time.Time) any {
+	return s.sharedPodAnswer(ctx, &set.ci.answers.mapped, key, set.ci.podRows, func(rows []*podRow, rev string, _ time.Time) any {
 		return podMapFrom(rows, rev, "index", readNamespaces(key.All, key.Namespaces))
 	})
 }

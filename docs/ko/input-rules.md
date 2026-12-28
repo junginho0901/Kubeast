@@ -91,7 +91,7 @@ kubeconfig 거절 조건
 | --- | --- | --- |
 | 경로의 오브젝트 이름 · 네임스페이스 · 리소스 | client-go는 요청을 보내기 전에 안전하지 않은 경로 조각(`.`, `..`, `/`나 `%`를 담은 것)을 거절합니다. 통과한 이름은 API 서버가 쿠버네티스 이름 규칙에 따라 검사합니다 | client-go v0.37.2 `rest/request.go`(`Name`, `Namespace`, `Resource`, `IsValidPathSegmentName`) |
 | 파드 목록의 `label_selector` | 쿠버네티스 레이블 셀렉터로 읽힙니다 | `services/k8s-service-go/internal/handler/pods.go:87-91` |
-| 파드 목록의 `group_top` | 0부터 1000까지 | `services/k8s-service-go/internal/handler/pods.go:83-86`, `internal/k8s/pods_page.go:98` |
+| 파드 목록의 `group_top` | 0부터 1000까지 | `services/k8s-service-go/internal/handler/pods.go:83-86`, `internal/k8s/pods_page.go:100` |
 | 적용 · 만들기 YAML | YAML을 쿠버네티스 오브젝트로 읽습니다. 요청자는 대상 클러스터에서 각 오브젝트 종류에 맞는 편집 · 만들기 권한이 필요합니다. 오브젝트 자체는 API 서버가 검사합니다 | `services/k8s-service-go/internal/handler/resources.go:169-188`, `:228` |
 | 컨테이너 안 로그 파일 | 제어 문자나 `.`, `..` 조각이 없는 정규화된 절대 경로여야 하며 `features.logFiles.paths`의 패턴 중 하나와 일치해야 합니다. `*`는 `/`를 넘지 않습니다. 패턴도 절대 · 정규화된 경로여야 하며, `*` · `?`는 파일 이름에만, `[` · `]` · `\`는 없어야 합니다 | `services/k8s-service-go/internal/logfiles/paths.go:39-57`, `:80-90`, `internal/handler/logfiles.go:184` |
 | 공유 실시간 목록의 비활성화 목록(`PUT /api/v1/sharedwatch/off`) | 전역 관리자만 변경할 수 있습니다. 권한이 없으면 403을 반환합니다. `reason`은 필수이며 앞뒤 공백을 제거한 뒤 최대 500자까지 허용합니다(`sharedSwitchReasonMax`). `off.groups`에는 `nodes`, `clusterScoped`, `namespaced`만, `off.kinds`에는 공유 그룹에 속한 리소스 종류만 지정할 수 있습니다. 허용되지 않는 그룹이나 종류를 지정하면 400을 반환합니다. 요청 본문은 최대 64 KiB입니다. | `services/k8s-service-go/internal/handler/shared_watch.go:48-70`, `internal/sharedwatch/switch.go:125-137` |

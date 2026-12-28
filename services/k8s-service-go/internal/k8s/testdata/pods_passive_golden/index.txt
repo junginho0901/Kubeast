@@ -1,0 +1,5 @@
+200
+Content-Type: application/json
+Retry-After: 
+
+{"filters":{},"items":[{"name":"p1","namespace":"a","status":"Running","phase":"Running","ready":"0/1","restart_count":0,"node_name":"","pod_ip":"","created_at":""},{"name":"p2","namespace":"a","status":"Pending","phase":"Pending","ready":"0/1","restart_count":0,"node_name":"","pod_ip":"","created_at":""},{"name":"p3","namespace":"b","status":"Running","phase":"Running","ready":"0/1","restart_count":0,"node_name":"","pod_ip":"","created_at":""},{"name":"p4","namespace":"c","status":"Failed","phase":"Failed","ready":"0/1","restart_count":0,"node_name":"","pod_ip":"","created_at":""}],"total":4,"not_running":2,"stats":{"total":4,"ready":0,"not_ready":2,"pending":1,"terminating":0,"error":1,"restarted":0,"completed":0,"top_reasons":[{"reason":"Running","count":2},{"reason":"Pending","count":1},{"reason":"Failed","count":1}],"health":{"ok":0,"warn":3,"error":1}},"revision":"golden-0.all","source":"index"}
