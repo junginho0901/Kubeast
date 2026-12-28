@@ -90,6 +90,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A part of the console that cannot be loaded reloads the page once for a file and then says it could not be drawn, instead of reloading over and over, however long the file took to fail; where the browser keeps no tab storage it does not reload by itself. Set up and the sign-in consent screen say so on the page
 - Templates tab: a card says it is in use as soon as a dashboard is made from it, a second one takes a free name, and a card in use names the metrics the cluster lacks
 - A part of the sidebar's starred list, or the Go to window, that cannot be loaded says so in its place without reloading the page, so typed text is not lost; the console no longer goes blank
+- The trace screen across all namespaces reads the store's attribute names: the gateway now has `GET /api/v1/traces/tags`, which it answered with 404
 - Templates tab: making a dashboard from one form of a template no longer removes its card while another form has data too; the card stays and says it is in use
 - Reloading a page with the dashboards module on no longer blanks the whole screen, sidebar included, while the sidebar's starred list is fetched
 - Alerts → Receivers & routes: a save or delete sends nothing where another person has signed in than the one the tab shows, in this tab or another one, however often it is pressed
