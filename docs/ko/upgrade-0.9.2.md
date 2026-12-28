@@ -21,7 +21,7 @@
 | MCP 클라이언트를 씁니다 | [AI와 MCP](#ai와-mcp) |
 | 네임스페이스로 제한한 권한을 줍니다 | [AI와 MCP](#ai와-mcp) |
 | 수집기에서 감사 행 수를 셉니다 | Helm 쓰기 하나가 두 행입니다([감사 행](#helm-쓰기는-감사-행-둘을-남깁니다)) |
-| 감사 행을 링크로컬이나 클라우드 메타데이터 주소로, 또는 그런 주소의 프록시를 거쳐 내보냅니다 | 다른 주소로 바꿉니다([그 밖의 동작](#그-밖에-달라지는-응답과-동작)) |
+| 감사 행을 webhook이나 email로 링크로컬이나 클라우드 메타데이터 주소로, 또는 그런 주소의 프록시를 거쳐 내보냅니다 | 다른 주소로 바꿉니다([그 밖의 동작](#그-밖에-달라지는-응답과-동작)) |
 | `resource.configmap.edit`(`resource.*.edit`에 들어 있습니다)도 `resource.secret.reveal`도 없이 ConfigMap을 읽는 사람이 있습니다 | [ConfigMap 값](#configmap-값의-일부를-가립니다) |
 | `resource.objects.read`만 있고 `resource.*.read`가 없는 사용자 정의 역할이 있습니다 | [커스텀 리소스 API](#커스텀-리소스-api) |
 | 차트 스키마가 주소나 다른 파일을 가리키는 릴리스가 있습니다 | [차트 스키마](#자기-밖을-가리키는-차트-스키마) |
@@ -135,7 +135,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - 클러스터의 Prometheus URL 없이 지표 테넌트만 저장하면 `400`입니다(그 테넌트는 보내진 적이 없습니다). 전에 저장한 것은 다른 칸을 바꾸는 것을 막지 않습니다.
 - Namespace 설명의 `resource_counts`는 나열하지 못한 종류에 0이 아니라 `null`을 줍니다(Read 역할의 Secret).
 - 클러스터 창에서 Prometheus 주소를 바꾸면(`PATCH /api/v1/clusters/{id}`의 `prometheus_url`) 그 지표 저장소의 수집 간격이 지워집니다. 다시 정하세요.
-- 감사 내보내기(audit sink)는 링크로컬 주소와 클라우드 메타데이터 주소, `metadata`라는 짧은 이름으로 부르는 Service, 링크로컬 주소의 프록시를 거절합니다. 허용하는 설정은 없으므로 주소를 바꾸세요. auth-service 로그에는 `cloud metadata and link-local addresses are not allowed`가 남고, 행은 기다렸다가 주소를 바꾸면 나갑니다([주소 목록](audit-log-plan.md)).
+- `webhook`과 `email` 감사 내보내기(audit sink)는 링크로컬 주소와 클라우드 메타데이터 주소, `metadata`라는 짧은 이름으로 부르는 Service, 링크로컬 주소의 프록시를 거절합니다. 허용하는 설정은 없으므로 주소를 바꾸세요. auth-service 로그에는 `cloud metadata and link-local addresses are not allowed`가 남고, 행은 기다렸다가 주소를 바꾸면 나갑니다([주소 목록](audit-log-plan.md)).
 
 ## 클러스터의 자격 증명 거절은 502입니다
 

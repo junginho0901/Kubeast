@@ -322,6 +322,13 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 		switch {
 		case zero >= 0:
 			out = " The selector " + clipSelector(sels[zero].text) + " matched no series now"
+			// a limited grant's reads are of its namespaces alone, and what these sentences say is about those
+			there, theirs, in, unseen := "", "its labels", "", ""
+			if len(scopedNamespaces(ctx)) > 0 {
+				there, theirs, in = " in those namespaces", "their labels", " in them"
+				unseen = ", or what matches is outside those namespaces and is not seen"
+			}
+			out += there
 			if sels[zero].name != "" && w.left > 0 && len(sels[zero].labels) > 0 {
 				names, truncated, ok := w.labelNames(sels[zero].name)
 				if ok && len(names) > 0 {
@@ -337,9 +344,9 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 					}
 					shown := names[:min(len(names), whyLabelMax)]
 					if len(missing) > 0 && !truncated {
-						out += ": " + strings.Join(missing, ", ") + " is not a label of the series of " + sels[zero].name + " (its labels: " + strings.Join(shown, ", ") + ")."
+						out += ": " + strings.Join(missing, ", ") + " is not a label of the series of " + sels[zero].name + there + " (" + theirs + ": " + strings.Join(shown, ", ") + ")."
 					} else {
-						out += ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now; labels of " + sels[zero].name + ": " + strings.Join(shown, ", ") + ")."
+						out += ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now" + unseen + "; labels of " + sels[zero].name + in + ": " + strings.Join(shown, ", ") + ")."
 					}
 					break
 				}

@@ -102,7 +102,7 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 			later = "it may have had series earlier, in the window asked for too."
 		}
 		if len(own) > 0 {
-			return "No series named " + metric + " in the last 5 minutes (the default lookback) in the namespaces your access here is limited to (" + notedNames(own) + "). The query reads those namespaces only, so series outside them or with no namespace label (node metrics usually have none) are not seen, and this does not say whether the metric is scraped." + more
+			return "No series named " + metric + " in the last 5 minutes (the default lookback) in the namespaces your access here is limited to (" + notedNames(own) + "). The query reads those namespaces only, so series outside them or with no namespace label are not seen, and this does not say whether the metric is scraped." + more
 		}
 		return "The store holds no series named " + metric + " in its last 5 minutes (the default lookback): it is not scraped now, or its name differs (prometheus_metrics finds names); " + later + more
 	case n > 0:
@@ -112,6 +112,7 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 		}
 		holds := "The store holds"
 		if len(own) > 0 {
+			reasons += ", or what matches is outside them"
 			holds = "In the namespaces your access here is limited to (" + notedNames(own) + ") the query reads"
 		}
 		return fmt.Sprintf("%s %d series named %s now. None matched: %s. %s", holds, n, metric, reasons, filtersWhy(promql)) + more
@@ -137,9 +138,10 @@ func stripPromStrings(promql string) string {
 // promTimeModifier is offset or @ with its value, which stands between a selector and an operator after it.
 var promTimeModifier = regexp.MustCompile(`\s*(?:\boffset\s+-?(?:\d+(?:ms|[smhdwy]))+|@\s*(?:start\(\)|end\(\)|[-+]?\d+(?:\.\d+)?))`)
 
-// filtersSeries says a PromQL text holds what filtersOut finds, read without its offset and @ modifiers.
+// filtersSeries says a PromQL text holds what filtersOut finds, as written or without its offset and @ modifiers.
 func filtersSeries(promql string) bool {
-	return filtersOut.MatchString(promTimeModifier.ReplaceAllString(stripPromStrings(promql), ""))
+	text := stripPromStrings(promql)
+	return filtersOut.MatchString(text) || filtersOut.MatchString(promTimeModifier.ReplaceAllString(text, ""))
 }
 
 // filtersWhy says that a query with a filter can be empty because nothing passed it, which is then the answer.
