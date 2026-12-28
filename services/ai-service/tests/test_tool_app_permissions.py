@@ -736,7 +736,7 @@ async def test_a_refused_mcp_exec_gets_no_terminal_row(mcp):
 @pytest.mark.parametrize("name,args", [
     ("k8s_get_pod_logs", {"pod_name": "web", "namespace": "shop", "grep": "password=fake-pass-1"}),
     ("k8s_get_resources", {"resource_type": "pods", "namespace": "shop"}),
-    ("prometheus_query", {"promql": "up{password=\"fake-pass-1\"}"}),
+    ("metrics_query", {"promql": "up{password=\"fake-pass-1\"}"}),
 ])
 async def test_a_read_tools_row_stays_metadata_only(mcp, name, args):
     after = await _mcp_after(mcp, name, args)
@@ -835,7 +835,7 @@ def test_the_built_in_roles_are_offered_what_they_were():
 def test_a_role_with_tools_and_no_resource_permission_is_offered_only_what_its_screens_show():
     offered = _offered(_token(TOOLS_ONLY))
     # The screens read no list for this role: only what has no object in it is left.
-    assert offered & {"k8s_get_resources", "k8s_describe_resource", "issues", "prometheus_query", "timeline"} == set()
+    assert offered & {"k8s_get_resources", "k8s_describe_resource", "issues", "metrics_query", "timeline"} == set()
     assert offered & {"k8s_get_pod_logs", "logsearch", "helm_read", "cost", "network_flows"} == set()
     assert offered & WRITE_TOOL_NAMES == set()
     assert {"can_i", "k8s_get_available_api_resources", "k8s_get_cluster_configuration", "k8s_explain"} <= offered
@@ -843,7 +843,7 @@ def test_a_role_with_tools_and_no_resource_permission_is_offered_only_what_its_s
 
 def test_the_key_offers_the_lists_and_nothing_a_screen_asks_more_for():
     offered = _offered(_token(TOOLS_AND_LISTS))
-    assert {"k8s_get_resources", "k8s_describe_resource", "issues", "prometheus_query", "timeline"} <= offered
+    assert {"k8s_get_resources", "k8s_describe_resource", "issues", "metrics_query", "timeline"} <= offered
     assert offered & {"k8s_get_pod_logs", "logsearch", "helm_read", "cost", "network_flows", "policy_reports", "network_policy_check"} == set()
     # rollout stays for its status and history; everything else that writes needs a permission no kind here holds.
     assert offered & WRITE_TOOL_NAMES == {"k8s_rollout"}
@@ -905,7 +905,7 @@ def test_a_tool_not_in_the_table_is_closed(monkeypatch):
     ("k8s_get_resources", {"resource_type": "secrets", "namespace": "shop"}, [LISTS_AND_DETAILS]),
     ("k8s_describe_resource", {"resource_type": "configmap", "resource_name": "a", "namespace": "shop"}, [LISTS_AND_DETAILS]),
     ("k8s_get_events", {"namespace": "shop"}, [LISTS_AND_DETAILS]),
-    ("prometheus_query", {"promql": "up"}, [LISTS_AND_DETAILS]),
+    ("metrics_query", {"promql": "up"}, [LISTS_AND_DETAILS]),
     ("k8s_rollout", {"action": "status", "resource_type": "deploy", "resource_name": "x", "namespace": "shop"}, [LISTS_AND_DETAILS]),
 ])
 async def test_a_refused_read_in_the_chat_does_not_run_and_says_why(rows, name, args, perms):
@@ -923,7 +923,7 @@ async def test_a_refused_read_in_the_chat_does_not_run_and_says_why(rows, name, 
     ("k8s_get_resources", {"resource_type": "secrets", "namespace": "shop"}),
     ("k8s_describe_resource", {"resource_type": "configmap", "resource_name": "a", "namespace": "shop"}),
     ("k8s_get_events", {"namespace": "shop"}),
-    ("prometheus_query", {"promql": "up"}),
+    ("metrics_query", {"promql": "up"}),
 ])
 async def test_a_read_of_a_list_runs_for_a_role_holding_the_key(rows, name, args):
     got = await _chat_call(_token(TOOLS_AND_LISTS), name, args, offered=[{"type": "function", "function": {"name": name}}])
@@ -1047,7 +1047,7 @@ def test_mcp_offers_each_cluster_what_may_be_called_there(mcp):
 
 
 def test_a_feature_tool_is_not_listed_where_its_screen_permission_is_held_nowhere():
-    for name in ("k8s_get_pod_logs", "logsearch", "loki_query", "alerts_list", "network_policy_check", "helm_read", "cost", "prometheus_query", "traces_search"):
+    for name in ("k8s_get_pod_logs", "logsearch", "logs_query", "alerts_list", "network_policy_check", "helm_read", "cost", "metrics_query", "traces_search"):
         assert feature_gate.permitted_anywhere(name, _token(TOOLS_ONLY)) is False, name
         assert feature_gate.permitted_anywhere(name, _token(SCREEN["read_role"])) is True, name
         assert feature_gate.permitted_anywhere(name, _admin()) is True, name

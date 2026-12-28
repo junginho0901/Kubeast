@@ -12,7 +12,7 @@ CATALOGUE = [*tools.CLUSTER_METRICS_TOOLS, *tools.K8S_READONLY_TOOLS]
 QUESTION = "why didn't the alert reach anyone?"
 ALERTS = ["why didn't the alert reach anyone?", "알림이 안 와요 왜?"]
 OTHER = ["why does the api pod crash?", "왜 web 파드가 재시작해?"]
-PAIR = {"prometheus_rules", "alerts_list"}
+PAIR = {"metrics_rules", "alerts_list"}
 
 
 @pytest.fixture(autouse=True)

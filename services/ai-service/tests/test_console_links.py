@@ -34,7 +34,7 @@ CALLS = [
     ("issues", {"namespace": "shop"}, ISSUES),
     ("timeline", {"namespace": "shop"}, TIMELINE),
     ("k8s_get_pod_logs", {"namespace": "shop", "pod_name": "web-1", "container": "app"}, "line one\nline two"),
-    ("prometheus_query", {"promql": "up"}, '{"promql":"up","results":[],"series":0}'),
+    ("metrics_query", {"promql": "up"}, '{"promql":"up","results":[],"series":0}'),
     ("resource_graph", {"namespace": "shop"}, '{"summary":{"nodes":0},"nodes":[]}'),
     ("alerts_inbox", {"alert_id": "42"}, '{"alerts":[]}'),
 ]
@@ -126,9 +126,9 @@ async def test_on_the_call_names_its_own_objects(on):
 async def test_on_a_result_that_is_not_an_object_or_names_nothing_stays_as_it_came(on):
     for name, args, result in [
         ("k8s_get_pod_logs", {"namespace": "shop", "pod_name": "web-1", "container": "app"}, "line one\nline two"),
-        ("prometheus_query", {"promql": "up"}, '{"promql":"up","results":[],"series":0}'),
+        ("metrics_query", {"promql": "up"}, '{"promql":"up","results":[],"series":0}'),
         ("k8s_get_resources", {"resource_type": "pods", "namespace": "shop"}, "[1, 2]"),
-        ("prometheus_query", {"promql": "up"}, "{not json"),
+        ("metrics_query", {"promql": "up"}, "{not json"),
     ]:
         assert await execute_function_with_context(_service(result), name, args, _ctx()) == result
 
@@ -274,7 +274,7 @@ class Token:
 OPENER = Token(console_links.EXPLORE_PERMISSION, console_links.POD_READ_PERMISSION)
 
 
-def links(features=FEATURES, token=OPENER, name="prometheus_query", args=None, result=READ, cluster=CLUSTER, viewer=True):
+def links(features=FEATURES, token=OPENER, name="metrics_query", args=None, result=READ, cluster=CLUSTER, viewer=True):
     args = {"promql": "up"} if args is None else args
     return console_links.explore_links_of(features, token, cluster, name, args, result, NOW, viewer=viewer)
 
@@ -288,8 +288,8 @@ def test_the_address_is_the_one_the_frontend_writes(case):
 def test_each_read_tool_links_its_own_query_window_cluster_and_store():
     day = NOW - 86_400_000
     cases = [
-        ("prometheus_query", {"promql": "sum(up)", "since": "6h", "range": True},("prometheus", "sum(up)", "timeseries", NOW - 21_600_000, NOW)),
-        ("loki_query", {"logql": '{app="web"} |= "x"'}, ("loki", '{app="web"} |= "x"', "logs", NOW - 3_600_000, NOW)),
+        ("metrics_query", {"promql": "sum(up)", "since": "6h", "range": True},("prometheus", "sum(up)", "timeseries", NOW - 21_600_000, NOW)),
+        ("logs_query", {"logql": '{app="web"} |= "x"'}, ("loki", '{app="web"} |= "x"', "logs", NOW - 3_600_000, NOW)),
         ("traces_search", {"traceql": "{ status = error }", "since_time": "24h"}, ("tempo", "{ status = error }", "traces", day, NOW)),
         ("traces_metrics", {"traceql": "{ } | rate()", "since": "30m"}, ("tempo", "{ } | rate()", "timeseries", NOW - 1_800_000, NOW)),
         ("traces_compare", {"traceql": "{ kind = server }"}, ("tempo", "{ kind = server }", "traces", NOW - 3_600_000, NOW)),
@@ -303,12 +303,12 @@ def test_each_read_tool_links_its_own_query_window_cluster_and_store():
 def test_a_read_run_again_under_the_stores_own_label_links_what_was_run():
     ran = '{k8s_namespace_name="depot"}'
     said = json.dumps({"namespace_label_note": "run again", "logql": ran, "start": "2026-12-09T09:00:00Z", "end": "2026-12-09T11:00:00Z"})
-    assert [f["query"] for f in links(name="loki_query", args={"logql": '{namespace="depot"}'}, result=said)] == [ran]
+    assert [f["query"] for f in links(name="logs_query", args={"logql": '{namespace="depot"}'}, result=said)] == [ran]
 
 
 # What the model reads holds a placeholder in place of a masked value, and so does the query of a read run again (it is
 # taken from that text) and a query the model wrote from it. An address of those letters would open another query.
-@pytest.mark.parametrize("name, arg", [("loki_query", "logql"), ("prometheus_query", "promql"), ("traces_search", "traceql"), ("traces_metrics", "traceql")])
+@pytest.mark.parametrize("name, arg", [("logs_query", "logql"), ("metrics_query", "promql"), ("traces_search", "traceql"), ("traces_metrics", "traceql")])
 @pytest.mark.parametrize("held", ["<REDACTED:password>", "<EMAIL_1>", "<PHONE_2>"])
 def test_a_query_holding_a_placeholder_for_a_masked_value_has_no_link(name, arg, held):
     assert links(name=name, args={arg: f'x{{a="{held}"}}'}) == []
@@ -318,11 +318,11 @@ def test_a_read_run_again_whose_query_comes_back_masked_has_no_link():
     ran = '{k8s_namespace_name="depot"} |= "postgres://app:s3cretpass@db"'
     said = redact.redact_text(json.dumps({"namespace_label_note": "run again", "logql": ran}), redact.Options(enabled=True, pii=True))[0]
     assert "s3cretpass" not in said and "<REDACTED:" in said
-    assert links(name="loki_query", args={"logql": ran.replace("k8s_namespace_name", "namespace")}, result=said) == []
+    assert links(name="logs_query", args={"logql": ran.replace("k8s_namespace_name", "namespace")}, result=said) == []
 
 
 def test_a_fixed_window_keeps_its_two_times():
-    found = links(name="loki_query", args={"logql": "{a=\"b\"}", "since_time": "2026-12-09T10:00:00Z", "until_time": "2026-12-09T10:05:00+00:00"})
+    found = links(name="logs_query", args={"logql": "{a=\"b\"}", "since_time": "2026-12-09T10:00:00Z", "until_time": "2026-12-09T10:05:00+00:00"})
     assert "from=1796810400000&to=1796810700000" in found[0]["path"]
 
 
@@ -331,20 +331,20 @@ def test_a_range_read_is_linked_over_the_window_tool_server_says_it_read():
     said = json.dumps({"results": [], "range": True, "start": "2026-12-09T09:00:00Z", "end": "2026-12-09T11:00:00+00:00"})
     found = links(args={"promql": "up", "range": True, "since": "6h"}, result=said)
     assert "from=1796806800000&to=1796814000000" in found[0]["path"]
-    found = links(name="loki_query", args={"logql": "{a=\"b\"}"}, result=said)
+    found = links(name="logs_query", args={"logql": "{a=\"b\"}"}, result=said)
     assert "from=1796806800000&to=1796814000000" in found[0]["path"]
     # an instant query and a trace read by ID keep the window the call gives, not the answer's times
     assert f"to={NOW}" in links(args={"promql": "up"}, result=said)[0]["path"]
     assert f"to={NOW}" in links(name="traces_get", args={"trace_id": "AB12" * 8}, result=said)[0]["path"]
     # until_time alone ends the window there, as tool-server's promWindow reads it, and since goes back from it
     assert "from=1796716800000&to=1796724000000" in links(args={"promql": "up", "until_time": "2026-12-08T10:00:00Z", "since": "2h"})[0]["path"]
-    found = links(name="loki_query", args={"logql": "{a=\"b\"}", "until_time": "2026-12-09T10:00:00Z", "since": "30m"})
+    found = links(name="logs_query", args={"logql": "{a=\"b\"}", "until_time": "2026-12-09T10:00:00Z", "since": "30m"})
     assert "from=1796808600000&to=1796810400000" in found[0]["path"]
 
 
 def test_a_victorialogs_store_is_the_stores_name_in_the_address():
     features = {**FEATURES, "logSearch": {**FEATURES["logSearch"], "backend": "victorialogs"}}
-    found = links(features=features, name="loki_query", args={"logql": "{k8s.pod.name=\"p\"} error"})
+    found = links(features=features, name="logs_query", args={"logql": "{k8s.pod.name=\"p\"} error"})
     assert found[0]["store"] == "victorialogs" and found[0]["path"].startswith("/explore?store=victorialogs&")
 
 
@@ -380,8 +380,8 @@ def test_without_the_permission_to_open_explore_on_the_cluster_there_is_no_link(
 
 def test_only_a_store_registered_for_the_cluster_is_linked():
     assert links(features={**FEATURES, "prometheus": {"enabled": False}}) == []
-    assert links(features={**FEATURES, "logSearch": {**FEATURES["logSearch"], "clusters": ["other"]}}, name="loki_query", args={"logql": "{a=\"b\"}"}) == []
-    assert links(features={**FEATURES, "logSearch": {**FEATURES["logSearch"], "enabled": False}}, name="loki_query", args={"logql": "{a=\"b\"}"}) == []
+    assert links(features={**FEATURES, "logSearch": {**FEATURES["logSearch"], "clusters": ["other"]}}, name="logs_query", args={"logql": "{a=\"b\"}"}) == []
+    assert links(features={**FEATURES, "logSearch": {**FEATURES["logSearch"], "enabled": False}}, name="logs_query", args={"logql": "{a=\"b\"}"}) == []
     assert links(features={**FEATURES, "traceStore": {**FEATURES["traceStore"], "clusters": []}}, name="traces_search", args={"traceql": "{ }"}) == []
     assert links(features={k: v for k, v in FEATURES.items() if k != "traceStore"}, name="traces_get", args={"trace_id": "ab"}) == []
 
@@ -403,7 +403,7 @@ def test_a_query_or_window_that_cannot_be_read_exactly_has_no_link():
 
 
 def test_other_tools_have_no_explore_link():
-    for name in ("prometheus_labels", "loki_labels", "logsearch", "traces_tags", "k8s_get_pod_logs", "issues"):
+    for name in ("metrics_labels", "logs_labels", "logsearch", "traces_tags", "k8s_get_pod_logs", "issues"):
         assert links(name=name, args={"promql": "up", "logql": "{a=\"b\"}"}) == []
 
 
@@ -424,10 +424,10 @@ async def test_the_service_gives_its_cluster_token_and_features(monkeypatch):
 
     monkeypatch.setattr(features_mod, "fetch_features", fetch)
     service = SimpleNamespace(cluster_name=CLUSTER, token=OPENER, k8s_service=object())
-    found = await console_links.explore_links(service, "prometheus_query", {"promql": "up"}, READ)
+    found = await console_links.explore_links(service, "metrics_query", {"promql": "up"}, READ)
     assert [f["store"] for f in found] == ["prometheus"] and seen == [CLUSTER]
-    assert await console_links.explore_links(SimpleNamespace(cluster_name=CLUSTER, token=Token(), k8s_service=object()), "prometheus_query", {"promql": "up"}, READ) == []
-    assert await console_links.explore_links(SimpleNamespace(cluster_name="", token=OPENER, k8s_service=object()), "prometheus_query", {"promql": "up"}, READ) == []
+    assert await console_links.explore_links(SimpleNamespace(cluster_name=CLUSTER, token=Token(), k8s_service=object()), "metrics_query", {"promql": "up"}, READ) == []
+    assert await console_links.explore_links(SimpleNamespace(cluster_name="", token=OPENER, k8s_service=object()), "metrics_query", {"promql": "up"}, READ) == []
     assert await console_links.explore_links(service, "issues", {}, READ) == []
 
 
@@ -443,7 +443,7 @@ def test_a_window_past_what_the_tools_read_has_no_link():
     assert links(args={"promql": "up", "range": True, "since": "168h"})
     assert links(args={"promql": "up", "range": True, "since": "169h"}) == []
     assert links(args={"promql": "up", "range": True, "since": "999999w"}) == []
-    assert links(name="loki_query", args={"logql": "{a=\"b\"}", "since_time": "30d"}) == []
+    assert links(name="logs_query", args={"logql": "{a=\"b\"}", "since_time": "30d"}) == []
 
 
 def limited_to(*namespaces, cluster=CLUSTER, held=(console_links.EXPLORE_PERMISSION, console_links.POD_READ_PERMISSION)):
@@ -453,44 +453,44 @@ def limited_to(*namespaces, cluster=CLUSTER, held=(console_links.EXPLORE_PERMISS
 
 
 def test_a_log_or_trace_read_of_one_namespace_links_with_that_namespace():
-    for name, arg, store in (("loki_query", "logql", "loki"), ("traces_search", "traceql", "tempo"), ("traces_metrics", "traceql", "tempo"), ("traces_compare", "traceql", "tempo")):
+    for name, arg, store in (("logs_query", "logql", "loki"), ("traces_search", "traceql", "tempo"), ("traces_metrics", "traceql", "tempo"), ("traces_compare", "traceql", "tempo")):
         found = links(name=name, args={arg: "{a=\"b\"}", "namespace": "shop-2"})
         assert [(f["store"], f["namespace"]) for f in found] == [(store, "shop-2")], name
         assert found[0]["path"].endswith(f"&cluster={CLUSTER}&namespace=shop-2"), name
     found = links(name="traces_get", args={"trace_id": "AB12" * 8, "namespace": "shop"})
     assert found[0]["namespace"] == "shop" and found[0]["path"].endswith("&namespace=shop")
-    assert "namespace" not in links(name="loki_query", args={"logql": "{a=\"b\"}", "namespace": ""})[0]
+    assert "namespace" not in links(name="logs_query", args={"logql": "{a=\"b\"}", "namespace": ""})[0]
 
 
 def test_a_metrics_read_of_one_namespace_a_name_that_is_no_namespace_or_a_limited_grant_without_one_has_no_link():
     # a metrics query's address cannot carry a namespace, and the pool does not read a limited grant (namespaceScope is off)
     assert links(args={"promql": "up", "namespace": "shop"}) == []
     for bad in ("Shop", "a/b", "a b", "-a", "a" * 64, "a.b", "sh\nop"):
-        assert links(name="loki_query", args={"logql": "{a=\"b\"}", "namespace": bad}) == [], bad
+        assert links(name="logs_query", args={"logql": "{a=\"b\"}", "namespace": bad}) == [], bad
     assert links(token=limited_to("shop")) == []  # a metrics read
-    assert links(name="loki_query", args={"logql": "{a=\"b\"}"}, token=limited_to("shop")) == []  # no namespace named
+    assert links(name="logs_query", args={"logql": "{a=\"b\"}"}, token=limited_to("shop")) == []  # no namespace named
     assert links(token=limited_to("shop", cluster="other"))  # a grant on another cluster does not limit this one
 
 
 def test_a_grant_limited_to_namespaces_gets_only_the_links_of_its_own_namespaces():
     args = {"logql": "{a=\"b\"}", "namespace": "shop"}
-    assert [f["namespace"] for f in links(name="loki_query", args=args, token=limited_to("shop", "web"))] == ["shop"]
-    assert links(name="loki_query", args=args, token=limited_to("web")) == []
-    assert links(name="loki_query", args=args, token=limited_to("Shop")) == []
+    assert [f["namespace"] for f in links(name="logs_query", args=args, token=limited_to("shop", "web"))] == ["shop"]
+    assert links(name="logs_query", args=args, token=limited_to("web")) == []
+    assert links(name="logs_query", args=args, token=limited_to("Shop")) == []
     assert links(name="traces_search", args={"traceql": "{ }", "namespace": "shop"}, token=limited_to("shop"))
 
 
 def test_a_log_or_trace_link_needs_pod_read_and_a_metrics_link_does_not():
     dashboards_only = Token(console_links.EXPLORE_PERMISSION)
     assert links(token=dashboards_only)  # metrics
-    assert links(name="loki_query", args={"logql": "{a=\"b\"}"}, token=dashboards_only) == []
+    assert links(name="logs_query", args={"logql": "{a=\"b\"}"}, token=dashboards_only) == []
     assert links(name="traces_search", args={"traceql": "{ }"}, token=dashboards_only) == []
-    assert links(name="loki_query", args={"logql": "{a=\"b\"}"}, token=Token(console_links.POD_READ_PERMISSION)) == []
+    assert links(name="logs_query", args={"logql": "{a=\"b\"}"}, token=Token(console_links.POD_READ_PERMISSION)) == []
 
 
 def test_an_investigations_links_are_made_for_no_person_and_checked_when_one_reads_the_report():
     # the investigator's own grant (auth-service InvestigatorPermissions) holds no dashboard permission
-    investigator = SimpleNamespace(has_permission_for_cluster=lambda perm, cluster: perm in ("ai.tool.prometheus_query", "resource.objects.read"))
+    investigator = SimpleNamespace(has_permission_for_cluster=lambda perm, cluster: perm in ("ai.tool.metrics_query", "resource.objects.read"))
     made = links(token=investigator, viewer=False)
     assert [m["store"] for m in made] == ["prometheus"]
     assert links(token=investigator) == []  # a chat asks the person
@@ -507,8 +507,8 @@ def test_an_investigations_links_are_made_for_no_person_and_checked_when_one_rea
 
 def test_an_investigations_log_links_name_the_alerts_namespace_and_are_checked_for_each_reader():
     # the investigator's token is limited to the alert's namespace, yet its links are made (the reader is checked later)
-    investigator = limited_to("shop", held=("ai.tool.loki_query", "resource.objects.read", "resource.pod.read"))
-    made = links(token=investigator, viewer=False, name="loki_query", args={"logql": "{a=\"b\"}", "namespace": "shop"})
+    investigator = limited_to("shop", held=("ai.tool.logs_query", "resource.objects.read", "resource.pod.read"))
+    made = links(token=investigator, viewer=False, name="logs_query", args={"logql": "{a=\"b\"}", "namespace": "shop"})
     assert [m["namespace"] for m in made] == ["shop"]
     on = ["dashboards"]
     assert console_links.links_of_viewer(made, OPENER, CLUSTER, on) == made  # the whole cluster

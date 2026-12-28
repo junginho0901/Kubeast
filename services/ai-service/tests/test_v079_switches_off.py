@@ -14,6 +14,7 @@ import pytest
 
 from app.models.floating_ai import PageContextPayload, VisibleDataLayer
 from tests.test_chat_turn_edges import parsed, stream, text_chunk
+from tests.renamed_tools import earlier
 
 # Every v0.7.9 switch and every AI switch since, as the chart's ConfigMap names it; each is off when unset (LOG_SEARCH_QUERY_MAX_BYTES: 0, not asked).
 V079_SWITCHES = (
@@ -65,7 +66,7 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-20: the hashes of what holds gitops_status's name, description, parameters or prompt lines (tool choice argocd, flux, rollouts) are taken anew; the others are d58cf599's.
 # 12-23: taken anew for the chat and MCP tools (audit_search's result takes unknown) and for the floating messages and the
 # masked text (a new <EMAIL_n> is past the numbers the text already holds).
-# 12-26: the hashes of what holds the description of prometheus_rules are taken anew (a shared store lists only the rules
+# 12-26: the hashes of what holds the description of metrics_rules are taken anew (a shared store lists only the rules
 # labelled for this cluster, and the description no longer says they may cover every cluster); no other line changed.
 # 12-26: and of what holds the description of optimization (Prometheus reads only the Pods running now); no other line
 # changed, and in tests/fixtures/log_store_golden/ only all_sha256.
@@ -107,7 +108,7 @@ V078 = {
 
 def _sha(value, sort_keys=False) -> str:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str, sort_keys=sort_keys)
-    return hashlib.sha256(text.encode()).hexdigest()
+    return hashlib.sha256(earlier(text).encode()).hexdigest()
 
 
 # One round of tools the model asks for: the v0.7.9 arguments (timeline's view, resource_graph's calls, anomaly_rank)
@@ -116,7 +117,7 @@ ROUND = [
     ("timeline", {"namespace": "shop", "view": "changes", "since_time": "2026-11-15T00:00:00Z", "until_time": "2026-11-15T04:00:00Z"}),
     ("resource_graph", {"namespace": "shop", "include": ["calls"], "since": "1h", "since_time": "2026-11-15T03:00:00Z"}),
     ("anomaly_rank", {"namespace": "shop"}),
-    ("loki_query", {"logql": "sum by (pod) (count_over_time({namespace=\"shop\"} |= \"error\" [5m]))", "namespace": "shop", "since": "1h", "step": 300}),
+    ("logs_query", {"logql": "sum by (pod) (count_over_time({namespace=\"shop\"} |= \"error\" [5m]))", "namespace": "shop", "since": "1h", "step": 300}),
     ("k8s_get_pod_logs", {"pod_name": "web-1", "namespace": "shop", "container": "app", "tail_lines": 20}),
 ]
 TOOL_ANSWERS = {
@@ -126,7 +127,7 @@ TOOL_ANSWERS = {
         "rollouts": [{"kind": "Deployment", "name": "web", "revision": 4, "created": "2026-11-15T03:40:00Z"}]},
     "resource_graph": {"summary": {"nodes": 2, "edges": 1}, "nodes": [{"id": "Deployment/web", "kind": "Deployment", "name": "web"},
                        {"id": "Service/web", "kind": "Service", "name": "web"}], "edges": [{"from": "Service/web", "to": "Deployment/web", "type": "selector"}]},
-    "loki_query": {"resultType": "matrix", "result": [{"metric": {"pod": "web-1"}, "values": [[1763178000, "12"], [1763178300, "30"]]}],
+    "logs_query": {"resultType": "matrix", "result": [{"metric": {"pod": "web-1"}, "values": [[1763178000, "12"], [1763178300, "30"]]}],
                    "seriesTotal": 1, "effectiveQuery": "sum by (pod) (count_over_time({namespace=\"shop\"} |= \"error\" [5m]))"},
     "k8s_get_pod_logs": "2026-11-15T03:58:01Z ERROR java.lang.OutOfMemoryError: Java heap space\n2026-11-15T03:58:02Z INFO shutting down\n",
 }

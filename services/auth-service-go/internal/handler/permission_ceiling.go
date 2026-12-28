@@ -55,7 +55,11 @@ func catalog() map[string]struct{} {
 
 // retiredPermissions were in the catalog and give nothing now. A stored role may still hold one, and the role page
 // sends back what it holds, so saving that role must not fail on it.
-var retiredPermissions = map[string]bool{"ai.tool.helm_execute": true}
+var retiredPermissions = map[string]bool{"ai.tool.helm_execute": true,
+	// the metrics and log tools before they were renamed
+	"ai.tool.prometheus_query": true, "ai.tool.prometheus_metrics": true, "ai.tool.prometheus_labels": true,
+	"ai.tool.prometheus_rules": true, "ai.tool.prometheus_targets": true,
+	"ai.tool.loki_query": true, "ai.tool.loki_labels": true, "ai.tool.loki_patterns": true}
 
 // unknownPermissions lists the requested keys that are not in the catalog.
 func unknownPermissions(perms []string) []string {

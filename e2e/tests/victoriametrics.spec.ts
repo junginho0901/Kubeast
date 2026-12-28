@@ -110,10 +110,10 @@ test.describe('VictoriaMetrics as the metrics store', () => {
     await page.keyboard.press('Escape')
     expect(await memoryNow(request)).toBe(memory)
     test.skip(!mcp, 'the MCP server is off')
-    const targets = JSON.parse((await tool(request, admin, 'prometheus_targets', { cluster: CLUSTER })).text)
+    const targets = JSON.parse((await tool(request, admin, 'metrics_targets', { cluster: CLUSTER })).text)
     expect(targets.source).toBe('targets_api')
     expect(targets.targets.map((t: { job: string }) => t.job)).toContain('node-exporter')
-    const rules = await tool(request, admin, 'prometheus_rules', { cluster: CLUSTER })
+    const rules = await tool(request, admin, 'metrics_rules', { cluster: CLUSTER })
     expect(rules.text).toContain('vmalert') // not served here, said as such — not "no rules"
   })
 
@@ -125,7 +125,7 @@ test.describe('VictoriaMetrics as the metrics store', () => {
     expect(st).toMatchObject({ available: true, flavor: 'victoriametrics', endpoint: `${SELECT} (via K8s API proxy)` })
     expect(await memoryNow(request)).toBe(memory)
     test.skip(!mcp, 'the MCP server is off')
-    const targets = JSON.parse((await tool(request, admin, 'prometheus_targets', { cluster: CLUSTER })).text)
+    const targets = JSON.parse((await tool(request, admin, 'metrics_targets', { cluster: CLUSTER })).text)
     expect(targets.source).toBe('up_metric') // vmselect has no targets API (400 unsupported path)
     expect(targets.targets.some((t: { job: string; health: string }) => t.job === 'node-exporter' && t.health === 'up')).toBe(true)
   })

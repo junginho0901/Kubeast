@@ -37,14 +37,14 @@ const (
 )
 
 // sha256 of each answer, masked as it leaves tool-server, and of what tool-server asked k8s-service, as main d58cf599
-// gives them; loki_query and asked have what a query that picks error lines by their words says and reads since, with
+// gives them; logs_query and asked have what a query that picks error lines by their words says and reads since, with
 // no switch.
 var v078RoundAnswers = map[string]string{
 	"timeline":                "f926c99f44753357f21d03080289e1a471565aa3cb37f2dbe6de675af3a317ab",
 	"timeline without window": "f926c99f44753357f21d03080289e1a471565aa3cb37f2dbe6de675af3a317ab",
 	"resource_graph":          "23a16d58c646f67889f593db831813209aee99430c63c89ade55773039174e2a",
-	"loki_query":              "c2caac222bce32908c64dbeb6ecc8128b8a11d6b68cb44e7a58f8fe47a761776",
-	"prometheus_query":        "50e1e0f2e6300ff82c27600dd4f61cd6f180c9f3210601d4f242ae53794dd489",
+	"logs_query":              "c2caac222bce32908c64dbeb6ecc8128b8a11d6b68cb44e7a58f8fe47a761776",
+	"metrics_query":           "50e1e0f2e6300ff82c27600dd4f61cd6f180c9f3210601d4f242ae53794dd489",
 	"k8s_get_pod_logs":        "353698581b52736c100e9d05ff58e48c8625fb6b4e2b6a8fd88cb6d9072e9798",
 	"asked":                   "abef9bcafd926e3f982f0cc8a0c7e4b927932c1b56fe0078bf7c87401d3a2d6a",
 }
@@ -55,9 +55,9 @@ var v078RoundAnswers = map[string]string{
 // with the switch off shows here.
 //
 // The arguments are the round's with windows no clock moves, so two are not the ones the Python pin's dispatch sends:
-// timeline reads since_time "6h" (the Python round a fixed RFC3339 time, whose hours grow with the clock) and loki_query
+// timeline reads since_time "6h" (the Python round a fixed RFC3339 time, whose hours grow with the clock) and logs_query
 // a fixed since_time/until_time (the Python round since "1h"). Beside the round, a timeline call without a window and
-// an empty instant prometheus_query reach the answers AI_TOOL_RESULT_DETAILS gives a default_window and an empty_reason.
+// an empty instant metrics_query reach the answers AI_TOOL_RESULT_DETAILS gives a default_window and an empty_reason.
 func TestWithEveryV079SwitchOffTheRoundsAnswersAreV078s(t *testing.T) {
 	for _, name := range v079ToolServerSwitches {
 		t.Setenv(name, "")
@@ -108,9 +108,9 @@ func TestWithEveryV079SwitchOffTheRoundsAnswersAreV078s(t *testing.T) {
 		{"timeline", handleTimeline, args{"namespace": "shop", "since_time": "6h"}},
 		{"timeline without window", handleTimeline, args{"namespace": "shop"}},
 		{"resource_graph", handleResourceGraph, args{"namespace": "shop"}},
-		{"loki_query", handleLokiQuery, args{"logql": `sum by (pod) (count_over_time({namespace="shop"} |= "error" [5m]))`, "namespace": "shop",
+		{"logs_query", handleLokiQuery, args{"logql": `sum by (pod) (count_over_time({namespace="shop"} |= "error" [5m]))`, "namespace": "shop",
 			"since_time": "2026-11-15T03:00:00Z", "until_time": "2026-11-15T04:00:00Z", "step": 300}},
-		{"prometheus_query", handlePrometheusQuery, args{"promql": `kube_pod_container_status_restarts_total{namespace="shop"}`}},
+		{"metrics_query", handlePrometheusQuery, args{"promql": `kube_pod_container_status_restarts_total{namespace="shop"}`}},
 		{"k8s_get_pod_logs", handleGetPodLogs, args{"namespace": "shop", "pod_name": "web-1", "tail_lines": 20, "container": "app"}},
 	} {
 		out, err := c.handler(ctxFor("c1"), c.args, bearer())
@@ -118,6 +118,7 @@ func TestWithEveryV079SwitchOffTheRoundsAnswersAreV078s(t *testing.T) {
 			out = "error: " + err.Error()
 		}
 		out, _ = redactToolOutput(out)
+		out = beforeRename.Replace(out)
 		if got := roundSHA(out); got != v078RoundAnswers[c.tool] {
 			t.Errorf("%s answers %s, 0.7.8 %s:\n%s", c.tool, got, v078RoundAnswers[c.tool], out)
 		}

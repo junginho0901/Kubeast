@@ -146,7 +146,7 @@ def writes(gateway):
 def offered(token):
     """What the chat offers this person: the metric and log reads of console, and the dashboards module's tools."""
     console = [t for t in catalog.module_tools(modules=catalog.CONSOLE)
-               if t["function"]["name"] in ("prometheus_metrics", "prometheus_labels", "loki_labels")]
+               if t["function"]["name"] in ("metrics_names", "metrics_labels", "logs_labels")]
     person = SimpleNamespace(token=token, cluster_name="c1", user_role="read")
     return permissions.filter_tools_by_role(person, console + catalog.module_tools(modules=("dashboards",)))
 

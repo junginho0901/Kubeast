@@ -136,7 +136,7 @@ func TestTraces_RefusedQueryAndMissingStore(t *testing.T) {
 		return 404, `{"detail":"trace store is not configured for this cluster"}`
 	})
 	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": `{}`}, bearer())
-	if m := decode(t, out); err != nil || m["status"] != "unavailable" || !strings.Contains(m["alternative"].(string), "loki_query") {
+	if m := decode(t, out); err != nil || m["status"] != "unavailable" || !strings.Contains(m["alternative"].(string), "logs_query") {
 		t.Fatalf("missing store: %s %v", out, err)
 	}
 	for args, ok := range map[string]bool{"4bf92f3577b34da6": true, "c536060df7a6cb71dd28c7fb0886d34": true, "xyz": false, "4bf92f3577b34da6a3ce929d0e0e47360": false} {

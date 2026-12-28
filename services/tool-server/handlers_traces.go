@@ -20,8 +20,8 @@ const (
 	tracesCap                    = 20
 	traceSpansCap                = 100
 	matchedSpansCap              = 5
-	tracesAlternative            = "No trace store is configured for this cluster. Use logsearch / loki_query for the logs and k8s_get_events; say traces are not available here."
-	tracesUnsupportedAlternative = "A trace store is configured but does not serve this read. To find the traces of one service, call traces_search with traceql like { resource.service.name = \"<service>\" } (use the service name you already know); otherwise use logsearch / loki_query and k8s_get_events, and say this read is not available from this trace store."
+	tracesAlternative            = "No trace store is configured for this cluster. Use logsearch / logs_query for the logs and k8s_get_events; say traces are not available here."
+	tracesUnsupportedAlternative = "A trace store is configured but does not serve this read. To find the traces of one service, call traces_search with traceql like { resource.service.name = \"<service>\" } (use the service name you already know); otherwise use logsearch / logs_query and k8s_get_events, and say this read is not available from this trace store."
 	traceScopeNote               = "Spans of this trace outside your scope (another cluster or namespace) are not shown"
 	traceQLRefusedHint           = "TraceQL may not read the parent span (parent.), the root span (rootName, rootServiceName, trace:rootService) or the whole trace's duration (traceDuration, trace:duration): they can sit outside your scope. Filter on the spans themselves."
 )
@@ -261,7 +261,7 @@ func handleTracesTags(ctx context.Context, args map[string]interface{}, headers 
 }
 
 // handleTracesMetrics runs a TraceQL metrics query (rate(), count_over_time(),
-// quantile_over_time(duration, .95) … by (…)) as series, in prometheus_query's
+// quantile_over_time(duration, .95) … by (…)) as series, in metrics_query's
 // range shape.
 func handleTracesMetrics(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	ctx = withTraceSource(ctx, args)

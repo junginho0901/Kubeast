@@ -364,7 +364,7 @@ def names(tools):
 
 
 def kinds(*prefixes):
-    return [t for t in ALL_TOOLS if not names([t])[0].startswith(("prometheus_", "traces_", "loki_"))
+    return [t for t in ALL_TOOLS if not names([t])[0].startswith(("metrics_", "traces_", "logs_"))
             or names([t])[0].startswith(prefixes)]
 
 
@@ -378,8 +378,8 @@ def test_with_every_tool_the_pairs_come_with_their_query_tools_past_the_limit(mo
     off = picked(monkeypatch, ALL_TOOLS, False)
     on = picked(monkeypatch, ALL_TOOLS, True)
     assert len(off) == cause_mode.TOOL_LIMIT and len(on) == len(off) + 3 <= cause_mode.TOOL_LIMIT + 3 == 27
-    assert set(off) < set(on) and set(on) - set(off) == {"prometheus_metrics", "prometheus_labels", "traces_tags"}
-    assert "prometheus_query" in off and "traces_search" in off
+    assert set(off) < set(on) and set(on) - set(off) == {"metrics_names", "metrics_labels", "traces_tags"}
+    assert "metrics_query" in off and "traces_search" in off
 
 
 def test_the_offered_order_is_the_order_the_tools_had(monkeypatch):
@@ -393,27 +393,27 @@ def test_without_the_query_tools_nothing_is_added(monkeypatch):
 
 
 def test_with_prometheus_or_traces_alone_only_their_pairs_come(monkeypatch):
-    prom = kinds("prometheus_")
-    assert set(picked(monkeypatch, prom, True)) - set(picked(monkeypatch, prom, False)) <= {"prometheus_metrics", "prometheus_labels"}
+    prom = kinds("metrics_")
+    assert set(picked(monkeypatch, prom, True)) - set(picked(monkeypatch, prom, False)) <= {"metrics_names", "metrics_labels"}
     traces = kinds("traces_")
     assert set(picked(monkeypatch, traces, True)) - set(picked(monkeypatch, traces, False)) <= {"traces_tags"}
     assert "traces_tags" in picked(monkeypatch, traces, True)
-    assert "prometheus_metrics" in picked(monkeypatch, prom, True)
+    assert "metrics_names" in picked(monkeypatch, prom, True)
 
 
 def test_a_pair_the_gates_left_out_is_not_added_and_a_query_tool_not_chosen_adds_none(monkeypatch):
-    rest = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_labels", "traces_tags")]
-    assert set(picked(monkeypatch, rest, True)) - set(picked(monkeypatch, rest, False)) == {"prometheus_metrics"}
-    no_query = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_query", "traces_search")]
-    assert not set(picked(monkeypatch, no_query, True)) & {"prometheus_query", "traces_search"}
+    rest = [t for t in ALL_TOOLS if names([t])[0] not in ("metrics_labels", "traces_tags")]
+    assert set(picked(monkeypatch, rest, True)) - set(picked(monkeypatch, rest, False)) == {"metrics_names"}
+    no_query = [t for t in ALL_TOOLS if names([t])[0] not in ("metrics_query", "traces_search")]
+    assert not set(picked(monkeypatch, no_query, True)) & {"metrics_query", "traces_search"}
     added = set(picked(monkeypatch, no_query, True)) - set(picked(monkeypatch, no_query, False))
-    assert added <= {"loki_labels"}  # the slots the two left free went to loki_query, which brings its pair
+    assert added <= {"logs_labels"}  # the slots the two left free went to logs_query, which brings its pair
 
 
 def test_a_loki_query_chosen_brings_loki_labels_and_none_chosen_brings_none(monkeypatch):
-    base = [t for t in ALL_TOOLS if names([t])[0] in ("loki_query", "loki_labels", "issues")]
+    base = [t for t in ALL_TOOLS if names([t])[0] in ("logs_query", "logs_labels", "issues")]
     assert picked(monkeypatch, base, False) == picked(monkeypatch, base, True)  # both already offered
-    only = [t for t in ALL_TOOLS if names([t])[0] in ("loki_query", "issues")]
+    only = [t for t in ALL_TOOLS if names([t])[0] in ("logs_query", "issues")]
     assert picked(monkeypatch, only, True) == picked(monkeypatch, only, False)  # the pair is not offered: not added
 
 
@@ -435,7 +435,7 @@ def test_the_chats_turn_offers_the_pairs(monkeypatch):
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     monkeypatch.setenv(DISCOVERY, "true")
     turn = cause_mode.chat_turn("Why is the api slow?", ALL_TOOLS)
-    assert turn is not None and {"prometheus_metrics", "prometheus_labels", "traces_tags"} <= set(names(turn.tools))
+    assert turn is not None and {"metrics_names", "metrics_labels", "traces_tags"} <= set(names(turn.tools))
     assert len(turn.tools) == 27
 
 
@@ -540,17 +540,17 @@ async def test_with_an_api_key_off_a_call_after_a_note_that_fails_ends_the_turn_
 
 
 def test_a_pair_that_is_not_offered_takes_none_of_the_three_places(monkeypatch):
-    # prometheus_query's two pairs and traces_search's one are not offered: they are three that would take the three places,
-    # and loki_labels, which is offered, must still come (it fails if a pair that is not offered is counted)
-    tools = [t for t in ALL_TOOLS if names([t])[0] not in ("prometheus_metrics", "prometheus_labels", "traces_tags")]
+    # metrics_query's two pairs and traces_search's one are not offered: they are three that would take the three places,
+    # and logs_labels, which is offered, must still come (it fails if a pair that is not offered is counted)
+    tools = [t for t in ALL_TOOLS if names([t])[0] not in ("metrics_names", "metrics_labels", "traces_tags")]
     monkeypatch.setenv("AI_CAUSE_MODE", "true")
     monkeypatch.delenv(DISCOVERY, raising=False)
-    first = ("prometheus_query", "traces_search", "loki_query")  # the extras come in this order: the three unoffered, then loki_labels
+    first = ("metrics_query", "traces_search", "logs_query")  # the extras come in this order: the three unoffered, then logs_labels
     off = names(cause_mode.pick_tools(tools, first=first))
     monkeypatch.setenv(DISCOVERY, "true")
     on = names(cause_mode.pick_tools(tools, first=first))
-    assert {"prometheus_query", "traces_search", "loki_query"} <= set(off) and "loki_labels" not in off
-    assert set(on) - set(off) == {"loki_labels"}
+    assert {"metrics_query", "traces_search", "logs_query"} <= set(off) and "logs_labels" not in off
+    assert set(on) - set(off) == {"logs_labels"}
 
 
 VALUE_WITH_WIDER_WORDS = (

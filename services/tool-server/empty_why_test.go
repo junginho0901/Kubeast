@@ -14,7 +14,7 @@ func promReply(r *http.Request, countAnswer string) (int, string) {
 	return 200, `{"available":true,"results":[]}`
 }
 
-// An empty prometheus_query says why in empty_why only with AI_EMPTY_RESULT_WHY on, and then reads the metric's series once more.
+// An empty metrics_query says why in empty_why only with AI_EMPTY_RESULT_WHY on, and then reads the metric's series once more.
 func TestEmptyWhy_PrometheusSaysWhetherTheMetricExists(t *testing.T) {
 	for _, c := range []struct {
 		env, count, want string

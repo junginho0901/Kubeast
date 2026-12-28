@@ -286,7 +286,7 @@ async def test_the_report_from_the_inbox_shows_explore_links_only_to_who_may_ope
     row = (await rows_of(sqlite_db))[0][0]
     link = [{"store": "prometheus", "query": "up", "path": "/explore?store=prometheus&expr=up&kind=timeseries&from=1&to=2&cluster=self"}]
     inv = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", received_at=NOW)
-    await store.finish(sqlite_db, inv, status="done", report="r", tool_calls=[{"tool": "prometheus_query", "args": {}, "explore_links": link}])
+    await store.finish(sqlite_db, inv, status="done", report="r", tool_calls=[{"tool": "metrics_query", "args": {}, "explore_links": link}])
     url = f"/api/v1/alerts/inbox/{row.id}/investigation"
     c, _ = client(monkeypatch, sqlite_db, matrix={"self": ("resource.pod.read", "resource.dashboard.read")})
     assert c.get(url).json()["tool_calls"][0]["explore_links"] == link

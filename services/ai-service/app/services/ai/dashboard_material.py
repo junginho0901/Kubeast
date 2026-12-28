@@ -30,7 +30,7 @@ MAX_LOOKED_UP = 200  # the names one read of the store answers (k8s-service prom
 MAX_FILTER_CHARS = 500  # a level filter is given whole or not at all: the longest the log door writes is about 300
 TAGS_TOOL = "traces_tags"
 # the tool whose reading each part is, when the turn offers it
-METRICS_TOOL, LABELS_TOOL, LOGS_TOOL = "prometheus_metrics", "prometheus_labels", "loki_labels"
+METRICS_TOOL, LABELS_TOOL, LOGS_TOOL = "metrics_names", "metrics_labels", "logs_labels"
 _METRIC_NAME = re.compile(r"[A-Za-z_:][A-Za-z0-9_:]*")
 _LEVEL_KINDS = ("label", "metadata", "field")
 _WHY = {"no_store": "Kubeast reads no such store for this cluster", "forbidden": "this user may not read them",

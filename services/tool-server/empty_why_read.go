@@ -442,7 +442,7 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	window := fmt.Sprintf("the last %s of the window", max(span, time.Duration(secs)*time.Second).Round(time.Second))
 	switch {
 	case streams == 0:
-		return " The selector alone matched no stream with a line in " + window + ": a label name or value differs, or nothing was logged then (loki_labels lists the labels)."
+		return " The selector alone matched no stream with a line in " + window + ": a label name or value differs, or nothing was logged then (logs_labels lists the labels)."
 	case hasFilter:
 		return fmt.Sprintf(" The selector alone matched %d streams with lines in %s, so the filter or pipeline after it removed every line: the empty answer is the answer for that filter.", int(streams), window)
 	}

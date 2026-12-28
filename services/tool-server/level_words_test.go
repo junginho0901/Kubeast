@@ -209,7 +209,7 @@ func TestLinesFoundByTheirTextAreNotCalledErrors(t *testing.T) {
 		`{"lines":100,"with_level":3,"name":"lvl","filters":{"error":"e"},` + textF + `,"failed":""}`,
 	} {
 		if m, _ := labelsAnswer(t, `,"levels":`+levels, map[string]interface{}{}); !strings.Contains(note(m), want) {
-			t.Errorf("loki_labels %s: %s", levels, note(m))
+			t.Errorf("logs_labels %s: %s", levels, note(m))
 		}
 	}
 	const filters = `"filters":{"error":"FE","warning":"FW"},` + textF

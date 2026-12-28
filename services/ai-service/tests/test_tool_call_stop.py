@@ -24,7 +24,7 @@ async def test_cancelling_the_turn_ends_the_request_to_tool_server():
     c = ToolServerClient(authorization="Bearer t")
     c.client = httpx.AsyncClient(base_url="http://tool-server", transport=httpx.MockTransport(handler))
 
-    task = asyncio.create_task(c.call_tool("prometheus_query", {"promql": "up"}))
+    task = asyncio.create_task(c.call_tool("metrics_query", {"promql": "up"}))
     await asyncio.wait_for(started.wait(), 5)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):

@@ -21,7 +21,7 @@ loki:
           period: 24h
   storage:
     type: filesystem
-  # the AI's loki_patterns
+  # the AI's logs_patterns
   pattern_ingester:
     enabled: true
   limits_config:

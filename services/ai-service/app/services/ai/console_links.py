@@ -219,12 +219,12 @@ _NAMESPACE = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")  # a Kubernetes
 EXPLORE_PAGE = "/explore"
 EXPLORE_EXPR_MAX = 4000
 INSTANT_WINDOW_MS = 300_000
-MAX_WINDOW_MS = 168 * 3_600_000  # the most any of the read tools looks back (prometheus_query's 168h)
+MAX_WINDOW_MS = 168 * 3_600_000  # the most any of the read tools looks back (metrics_query's 168h)
 
 # tool → (argument holding the query, store, the tool answers a metrics query (series), not a search)
 EXPLORE_TOOLS = {
-    "prometheus_query": ("promql", "prometheus", False),
-    "loki_query": ("logql", "log", False),
+    "metrics_query": ("promql", "prometheus", False),
+    "logs_query": ("logql", "log", False),
     "traces_search": ("traceql", "tempo", False),
     "traces_metrics": ("traceql", "tempo", True),
     "traces_compare": ("traceql", "tempo", False),
@@ -279,7 +279,7 @@ def _moment(value: Any, now_ms: int) -> Optional[int]:
 
 
 def _asks_for_range(args: dict) -> bool:
-    """prometheus_query answers a series, not one value, with range, chart or a fixed window (tools.py)."""
+    """metrics_query answers a series, not one value, with range, chart or a fixed window (tools.py)."""
     return (any(str(args.get(k)).strip().lower() in ("true", "1") for k in ("range", "chart"))
             or any(_text(args.get(k)) for k in ("since_time", "until_time")))
 
@@ -393,7 +393,7 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     # a query holding a placeholder for a masked value is not the query that was run: no address is made of it
     if not expr or len(expr) > EXPLORE_EXPR_MAX or holds_placeholder(expr):
         return []
-    instant = function_name == "prometheus_query" and not _asks_for_range(args)
+    instant = function_name == "metrics_query" and not _asks_for_range(args)
     # a range read: the window its answer names, else the one its arguments give
     window = (None if instant or function_name == "traces_get" else _answered_window(data)) or _window(args, now_ms, instant=instant)
     if window is not None and window[1] - window[0] > MAX_WINDOW_MS:

@@ -21,7 +21,7 @@ def test_off_by_default_and_the_prompt_is_unchanged():
 def test_on_asks_for_the_calls_and_the_path():
     on = _prompt(call_paths=True)
     rule = on.index("include [\"calls\"]")
-    assert on.index("When alerts_list is offered") < rule < on.index("When prometheus_rules is offered")
+    assert on.index("When alerts_list is offered") < rule < on.index("When metrics_rules is offered")
     assert "calls.suspects" in on and "calls.paths" in on and "more often its victim than its cause" in on
     assert "cause → … → symptom" in on and "the [call N] number shown before the result that showed it" in on and "marked as a guess" in on
     # a failing call outside the graph may hold the cause

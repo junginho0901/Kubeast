@@ -67,7 +67,7 @@ async def conversation():
 
 async def read_material(service, authorization: str, cluster: str, message: str, fix: bool = False):
     """The turn's material, None when it could not be gathered at all (the turn starts without it). Only what a tool
-    this turn offers would read: a role without ai.tool.loki_labels gives the model no log label name here either. The
+    this turn offers would read: a role without ai.tool.logs_labels gives the model no log label name here either. The
     whole of it, the cluster's features read among it, is held to the time."""
     async def read():
         tools = await gate_tools(draft.tool_filter(service._get_tools_definition()), service)

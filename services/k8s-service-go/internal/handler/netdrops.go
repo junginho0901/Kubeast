@@ -46,7 +46,7 @@ func (h *Handler) netdropsSource() netdropsSource {
 
 // NetworkDrops handles GET /api/v1/namespaces/{namespace}/networkdrops?kind=&name=&range=: the Hubble drops
 // of the namespace, or of one pod or workload in it, from the cluster's Prometheus — how many, why, and from
-// or to whom. A metrics read like the drawer graphs and prometheus_query, so it is not audited.
+// or to whom. A metrics read like the drawer graphs and metrics_query, so it is not audited.
 func (h *Handler) NetworkDrops(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := h.requirePermissionForCluster(r, "resource.networkflow.read"); err != nil {

@@ -761,7 +761,7 @@ ai:
   #       terms: [pq canceling statement]
   #       checks:
   #         - check: The database's slow queries over the window
-  #           tools: [prometheus_query]
+  #           tools: [metrics_query]
   #   remove: [network_policy]
   # symptoms (with chat or investigations on): a card is also picked by what is
   # said to be wrong, in English or Korean, in a question or in an alert's name,
@@ -1020,7 +1020,7 @@ ai:
   # or counter when there is one (traces_metrics and traces_compare quantiles are
   # estimates from stored spans), and a latency histogram is found by a name part
   # without its unit. Three prompt lines in AI Chat; the descriptions of
-  # traces_metrics and prometheus_metrics in AI Chat and in an alert
+  # traces_metrics and metrics_names in AI Chat and in an alert
   # investigation. Off: the prompt and the descriptions are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   windowValues: true
@@ -1053,9 +1053,9 @@ ai:
   # Off: the note asks for the whole answer as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeNoteKeepDraft: true
-  # With causeMode: when prometheus_query is among the tools the mode offers,
-  # prometheus_metrics and prometheus_labels come with it, traces_tags with
-  # traces_search and loki_labels with loki_query, where they are offered at all,
+  # With causeMode: when metrics_query is among the tools the mode offers,
+  # metrics_names and metrics_labels come with it, traces_tags with
+  # traces_search and logs_labels with logs_query, where they are offered at all,
   # past the 24-tool limit (at most 3 more). No other tool is left out.
   # Nothing without causeMode. Off: the tools are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
@@ -1102,7 +1102,7 @@ ai:
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeDefectNamed: true
   # The chat's prompt says why an alert did not come is told apart in an order: the
-  # rule fires (prometheus_rules), then the silences (alerts_list silences=true,
+  # rule fires (metrics_rules), then the silences (alerts_list silences=true,
   # also those of another scope, against the alert's labels), then the inhibition
   # and the route (inhibit_rules, route and receivers of the Alertmanager
   # configuration, read from the ConfigMap or Secret that holds it). With an empty
@@ -1169,18 +1169,18 @@ ai:
   # rows are read, their queries side by side, two seconds each and three in all; what cannot
   # be read says why in limit_effect_not_read (also: no series for the pods, a Prometheus that is
   # not there, and a grant limited to namespaces unless features.prometheus.namespaceScopedReads is
-  # on, as prometheus_query). Only the containers whose resources changed are measured. symptom_after
+  # on, as metrics_query). Only the containers whose resources changed are measured. symptom_after
   # is not changed; its note says what limit_effect is. Off: the answers are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   changeLimitEffect: true
   # Where a read of usage finds no metrics-server and the cluster has a Prometheus that answers
   # (the status read of its screens), the tool's answer says Prometheus is connected and to read
-  # container CPU, memory and throttling from its container series with prometheus_query, finding
-  # names with prometheus_metrics, and requests and limits with k8s_describe_resource; no metric
+  # container CPU, memory and throttling from its container series with metrics_query, finding
+  # names with metrics_names, and requests and limits with k8s_describe_resource; no metric
   # name or number is in the words. Without a Prometheus the words are as before. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   metricsAbsentPrometheus: true
-  # prometheus_metrics with a pattern that holds an underscore or a space also gives the names
+  # metrics_names with a pattern that holds an underscore or a space also gives the names
   # that hold all its parts in order (the names the whole pattern matches come first), found
   # among every name the store has, up to the same limit. A list cut at its limit counts the names
   # it leaves out by the word they start with. A search that finds none says the search matches
@@ -1278,12 +1278,12 @@ ai:
   # without the node) already, so no read is added. Needs ai.causeMode. Off: the brief is the bytes it was.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeCurrentStateFirst: true
-  # An empty answer of prometheus_query and loki_query carries one line (empty_why) on why it may be empty: for prometheus_query whether
+  # An empty answer of metrics_query and logs_query carries one line (empty_why) on why it may be empty: for metrics_query whether
   # the store holds series of the metric the query names (one more read of the store), else what the query and its window can tell.
   # Off: the answers and the reads are the bytes they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   emptyResultWhy: true
-  # prometheus_query carries what a metrics store says of data it left out (a partial response: some of its stores did not answer) as
+  # metrics_query carries what a metrics store says of data it left out (a partial response: some of its stores did not answer) as
   # store_warnings, two lines of 200 characters at most, with one sentence saying the series may be a part of the data. An answer
   # whose store sent no warning is the bytes it was. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
@@ -1352,7 +1352,7 @@ ai:
   # gives each row changed_near, the spec changes around its start of its
   # object, workload, ConfigMaps and Secrets, and the Services and
   # NetworkPolicies that select it (the timeline's changes view over 24 hours
-  # and one NetworkPolicy list). logsearch and loki_query group their lines by
+  # and one NetworkPolicy list). logsearch and logs_query group their lines by
   # shape, with the container starts from one pod read. k8s_check_service_connectivity
   # adds the Service's path (apps, ports, hops, broken_at) from one pod read.
   # The chat's instructions say to read these for a why question and drop the
@@ -1957,7 +1957,7 @@ features:
     scrapeInterval: ""
     # (alpha) true: a person whose grant on a cluster is limited to namespaces
     # reads that cluster's Prometheus — queries, metric names, label values,
-    # and the AI's prometheus_query, prometheus_metrics, prometheus_labels —
+    # and the AI's metrics_query, metrics_names, metrics_labels —
     # narrowed to those namespaces (k8s-service adds namespace=~"<grant>" to
     # every selector). It sees the series whose namespace label is its own, and
     # that label is set by the scrape config: a grant on the namespace an
@@ -2280,7 +2280,7 @@ features:
     enabled: false
     # loki (default) or victorialogs (Stage: alpha, VictoriaLogs v1.55.0 or later). With victorialogs, labels are the
     # store's field names (dots allowed, e.g. k8s.namespace.name), tenant is AccountID or AccountID:ProjectID,
-    # queryMaxBytes stays 0, and the screen's query field and the AI's loki_query take LogsQL.
+    # queryMaxBytes stays 0, and the screen's query field and the AI's logs_query take LogsQL.
     backend: loki
     url: ""
     auth:
@@ -2314,10 +2314,10 @@ features:
     # k8s.pod.logs.logql. Off unless asked. (The AI's loki_* tools do not
     # depend on this switch.)
     logql: false
-    # The AI's loki_query asks the store's index first (Loki's index stats,
+    # The AI's logs_query asks the store's index first (Loki's index stats,
     # mcp-grafana's lokiguard way) and is refused, with how to narrow it, past
     # this many bytes. 0 = not asked: the query runs as it always did.
-    # Stage: alpha, not run yet: a loki_query on the kind dev install with it set (docs/configuration.md "Stages of new values").
+    # Stage: alpha, not run yet: a logs_query on the kind dev install with it set (docs/configuration.md "Stages of new values").
     queryMaxBytes: 0
     # A Loki Service in each cluster, "namespace/[https:]service:port[/path]"
     # (e.g. loki/loki:3100, loki/https:loki-gateway:443), for every cluster

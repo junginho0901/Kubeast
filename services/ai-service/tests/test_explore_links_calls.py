@@ -51,7 +51,7 @@ def features(monkeypatch):
     return held
 
 
-async def call(service, name="prometheus_query", args=None):
+async def call(service, name="metrics_query", args=None):
     return await streaming._call_tool(
         service, None, None, "s1", [], None, name, args or {"promql": "up", "since": "2h"},
         iteration=1, audit_actor=None, audit_http=None, call_id=1,
@@ -91,7 +91,7 @@ async def test_a_failure_to_read_the_features_leaves_the_call_as_it_was(monkeypa
 
     monkeypatch.setattr(features_mod, "fetch_features", broken)
     events, entry, _ = await call(Service(Token("resource.dashboard.read")))
-    assert "explore_links" not in entry and json.loads(events[0].removeprefix("data: "))["function_result"] == "prometheus_query"
+    assert "explore_links" not in entry and json.loads(events[0].removeprefix("data: "))["function_result"] == "metrics_query"
 
 
 # ---- stored panels that read the same metric as the answer's (the module's `GET /dashboards/panels`) ----
@@ -150,7 +150,7 @@ async def test_no_panel_link_with_the_module_off_or_without_the_permission_and_n
 @pytest.mark.asyncio
 async def test_a_log_link_or_a_read_that_failed_gets_no_panel_read(features, panels):
     service = PanelService(Token("resource.dashboard.read", "resource.pod.read"))
-    _, entry, _ = await call(service, "loki_query", {"logql": '{app="a"}', "since": "1h"})
+    _, entry, _ = await call(service, "logs_query", {"logql": '{app="a"}', "since": "1h"})
     assert only_panels(entry) == [] and panels["reads"] == []
 
 
@@ -224,7 +224,7 @@ class InvestigatorService(FakeService):
         self.k8s_service = SimpleNamespace()
 
     def _get_tools_definition(self):
-        return [{"type": "function", "function": {"name": "prometheus_query"}}]
+        return [{"type": "function", "function": {"name": "metrics_query"}}]
 
     async def _execute_function_with_context(self, name, args, ctx):
         return RESULT
@@ -236,7 +236,7 @@ async def investigate(monkeypatch, features):
 
     monkeypatch.setattr(features_mod, "fetch_features", fetch)
     service = InvestigatorService([
-        completion(calls=[tool_call("c1", "prometheus_query", {"promql": "up", "range": True, "since": "2h"})]),
+        completion(calls=[tool_call("c1", "metrics_query", {"promql": "up", "range": True, "since": "2h"})]),
         completion(content="## Summary\nok"),
     ])
 
@@ -282,7 +282,7 @@ def stored_row(links):
         skip_reason="", received_at=None, started_at=None, finished_at=None, repeat_count=1, last_seen_at=None, requested_by="",
         model="m", total_tokens=1, iterations=1, labels={}, annotations={}, starts_at=None, generator_url="", alertmanager_url="",
         provider="p", prompt_tokens=1, completion_tokens=0, report="## Summary", error="",
-        tool_calls=[{"tool": "prometheus_query", "args": {}, "step": 1, "explore_links": links}, {"tool": "issues", "args": {}, "step": 2}],
+        tool_calls=[{"tool": "metrics_query", "args": {}, "step": 1, "explore_links": links}, {"tool": "issues", "args": {}, "step": 2}],
     )
 
 

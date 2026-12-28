@@ -205,7 +205,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
         return zero
     if _PARSER.search(_STRINGS.sub('""', expr)):
         return "empty", (f"no log line in {where}; its level is parsed from the line, which this check cannot see: "
-                         "filter as loki_labels says")
+                         "filter as logs_labels says")
     values = [v for _, _, found, _ in asked for v in found]
     ops = {op for _, op, _, _ in asked}
     if not levels.get("with_level"):

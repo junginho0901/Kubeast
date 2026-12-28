@@ -193,7 +193,7 @@ def test_the_other_tools_keep_their_refusals():
     assert "namespace is required" in permissions.namespace_scope_error(token, CLUSTER, "pod_rbac", {})
     assert "namespace is required" in permissions.namespace_scope_error(token, CLUSTER, "logfiles", {"pod_name": "web"})
     assert "spans the cluster" in permissions.namespace_scope_error(token, CLUSTER, "alerts_inbox", {"namespace": "shop"})
-    assert "spans the cluster" in permissions.namespace_scope_error(token, CLUSTER, "prometheus_query", {})
+    assert "spans the cluster" in permissions.namespace_scope_error(token, CLUSTER, "metrics_query", {})
 
 
 @pytest.mark.asyncio

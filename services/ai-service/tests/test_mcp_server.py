@@ -67,10 +67,10 @@ async def test_list_clusters_says_the_trace_and_log_store_as_the_chat_does(fakes
     vl = await listed()
     chat = {t["function"]["name"]: " ".join(t["function"]["description"].split())
             for t in charts.without_graphs(feature_gate.offer_victorialogs_store(
-                [mcp_server.READ_ENTRIES[n] for n in ("logsearch", "loki_query", "loki_labels", "loki_patterns")],
+                [mcp_server.READ_ENTRIES[n] for n in ("logsearch", "logs_query", "logs_labels", "logs_patterns")],
                 state["features"]))}
     assert vl["log_store"] == "victorialogs" and "traces_metrics" in vl["tools"]
-    assert vl["tool_descriptions"] == chat and "LogsQL" in chat["loki_query"]
+    assert vl["tool_descriptions"] == chat and "LogsQL" in chat["logs_query"]
     assert K8S_READONLY_TOOLS  # the chat's own list is not touched by this
     from app.services.ai.log_store_words import VL_PARAMS
     assert vl["tool_parameters"] == {t: {k: " ".join(v.split()) for k, v in p.items()} for t, p in VL_PARAMS.items()}
@@ -83,12 +83,12 @@ def test_the_store_view_leaves_the_chats_tool_definitions_as_they_were():
 
     from app.services.ai import features as feature_gate
 
-    entries = [mcp_server.READ_ENTRIES[n] for n in ("logsearch", "loki_query", "loki_labels", "loki_patterns", "traces_search")]
+    entries = [mcp_server.READ_ENTRIES[n] for n in ("logsearch", "logs_query", "logs_labels", "logs_patterns", "traces_search")]
     features = {"logSearch": {"backend": "victorialogs"}, "traceStore": {"backend": "jaeger"}}
     chat_before = _json.dumps(feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(copy.deepcopy(entries), features), features), sort_keys=True)
     entries_before = _json.dumps(entries, sort_keys=True)
-    view = mcp_server._store_view(["loki_query", "traces_search"], features)
-    assert view["parameters"]["loki_query"]["logql"].startswith("The LogsQL query")
+    view = mcp_server._store_view(["logs_query", "traces_search"], features)
+    assert view["parameters"]["logs_query"]["logql"].startswith("The LogsQL query")
     assert _json.dumps(entries, sort_keys=True) == entries_before
     assert _json.dumps(feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(copy.deepcopy(entries), features), features), sort_keys=True) == chat_before
 
@@ -445,9 +445,9 @@ async def test_list_clusters_names_the_tools_allowed_in_each(fakes, monkeypatch)
         res = await call(client, "tok-write", "tools/call", {"name": "list_clusters", "arguments": {}})
         data = json.loads(res.json()["result"]["content"][0]["text"])
     tools = {c["id"]: c["tools"] for c in data["clusters"]}["self"]
-    assert "issues" in tools and "prometheus_query" not in tools and "logsearch" not in tools
-    prometheus = {"prometheus_query", "prometheus_metrics", "prometheus_labels", "prometheus_rules", "prometheus_targets", "network_drops"}
-    assert set(tools) == set(mcp_server.READ_TOOLS) - prometheus - {"logsearch", "loki_query", "loki_labels", "loki_patterns", "cost", "policy_reports",
+    assert "issues" in tools and "metrics_query" not in tools and "logsearch" not in tools
+    prometheus = {"metrics_query", "metrics_names", "metrics_labels", "metrics_rules", "metrics_targets", "network_drops"}
+    assert set(tools) == set(mcp_server.READ_TOOLS) - prometheus - {"logsearch", "logs_query", "logs_labels", "logs_patterns", "cost", "policy_reports",
                                                          "traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare",
                                                          "alerts_list", "network_flows", "network_top_flows", "logfiles", "alerts_inbox", "anomaly_rank"} - admin_only
 
@@ -963,5 +963,5 @@ def test_the_words_chat_adds_to_a_reads_description_are_on_mcp_too(monkeypatch):
     listed = mcp_server._read_tools()
     said = {name: tool.description for name, tool in listed.items()}
     for words, name in [(catalog.ISSUES_ENDED_WORDS, "issues"), (catalog.ALERTS_SILENCE_SCOPE_WORDS, "alerts_list"),
-                        (window_values.PROMETHEUS_METRICS_WORDS, "prometheus_metrics"), (window_values.TRACES_METRICS_WORDS, "traces_metrics")]:
+                        (window_values.PROMETHEUS_METRICS_WORDS, "metrics_names"), (window_values.TRACES_METRICS_WORDS, "traces_metrics")]:
         assert " ".join(words.split()) in said[name], name

@@ -19,6 +19,7 @@
 | have a custom role copied from Write | add `resource.alertrule.write` to it ([Roles](#roles-copied-from-write)) |
 | have scripts that change a store or model address, replace a kubeconfig, save Helm values or shared dashboards, or read the status code | [addresses](#a-new-store-or-model-address-asks-for-the-credentials-again), [kubeconfig](#replacing-a-kubeconfig-can-ask-first), [Helm values](#saving-helm-values-can-ask-first), [502](#a-clusters-refusal-of-the-credential-is-a-502), [shared dashboards and other answers](#other-answers-and-behaviour-that-change) |
 | use MCP clients | [AI and MCP](#ai-and-mcp) |
+| have custom roles with AI tool permissions, MCP clients that name tools, or your own rule cards | [AI tool names](#ai-tool-names) |
 | give people access limited to namespaces | [AI and MCP](#ai-and-mcp) |
 | count audit rows in a collector | a Helm write is now two rows ([Audit rows](#helm-writes-leave-two-audit-rows)) |
 | have people who read ConfigMaps without `resource.configmap.edit` (included in `resource.*.edit`) or `resource.secret.reveal` | [ConfigMap values](#configmap-values-are-partly-hidden) |
@@ -119,6 +120,25 @@ The built-in Write role has the new permission `resource.alertrule.write`. A cus
 - **With access limited to namespaces, the AI and MCP tools answer of those namespaces** and their Namespace objects. Other objects that have no namespace are answered as `cannot be seen in this scope`.
 - With tool-server's `TOOL_SERVER_KUBECTL_PROXY=false`, the kubectl tools refuse a caller whose access is limited to namespaces.
 - MCP with an API key: when auth-service cannot check the key, the answer is `503` with `Retry-After`, not `401`.
+
+## AI tool names
+
+The metrics and log tools are named for what they read. Their permissions are `ai.tool.<name>`.
+
+| Old name | New name |
+|---|---|
+| `prometheus_query` | `metrics_query` |
+| `prometheus_metrics` | `metrics_names` |
+| `prometheus_labels` | `metrics_labels` |
+| `prometheus_rules` | `metrics_rules` |
+| `prometheus_targets` | `metrics_targets` |
+| `loki_query` | `logs_query` |
+| `loki_labels` | `logs_labels` |
+| `loki_patterns` | `logs_patterns` |
+
+- The built-in roles get the new permissions when the server starts. In a custom role that had old ones, pick the new ones again in Admin → Roles; the old ones are kept in the role and give nothing.
+- MCP clients and your own rule cards (`ai.ruleCards.cards`) use the new names; an old name is not a tool.
+- Saved conversations are read as before.
 
 ## Helm writes leave two audit rows
 

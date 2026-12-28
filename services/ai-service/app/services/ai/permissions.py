@@ -282,7 +282,7 @@ def scope_tool_args(function_args: Dict, cluster: str) -> Tuple[Dict, Optional[s
 CLUSTER_WIDE_TOOLS = frozenset({
     "k8s_get_available_api_resources", "k8s_get_cluster_configuration",
     "k8s_apply_manifest", "k8s_create_resource", "get_node_metrics",
-    "prometheus_query", "prometheus_metrics", "prometheus_labels", "prometheus_rules", "prometheus_targets", "alerts_list",
+    "metrics_query", "metrics_names", "metrics_labels", "metrics_rules", "metrics_targets", "alerts_list",
     "hygiene", "k8s_diff", "audit_search", "nodes_stats_summary", "nodes_log", "alert_investigate", "alerts_inbox",
     "access_review", "ai_usage", "access_requests", "audit_integrity", "hygiene_history",
     "investigations", "ai_models", "session_recordings", "k8s_cordon_node",
@@ -299,7 +299,7 @@ NAMESPACE_AWARE_TOOLS = frozenset({"k8s_find_resource", "issues", "cost", "gitop
 # selector of a limited caller's Prometheus read, so these three pass without a namespace, as NAMESPACE_AWARE_TOOLS do.
 # Rules, targets and the alert store name no namespace and stay in CLUSTER_WIDE_TOOLS (tool-server keeps the same list).
 PROMETHEUS_NAMESPACE_SCOPED_READS_ENV = "PROMETHEUS_NAMESPACE_SCOPED_READS"
-PROMETHEUS_NAMESPACE_NARROWED_TOOLS = frozenset({"prometheus_query", "prometheus_metrics", "prometheus_labels"})
+PROMETHEUS_NAMESPACE_NARROWED_TOOLS = frozenset({"metrics_query", "metrics_names", "metrics_labels"})
 
 # API schema or Kubeast's own list of clusters, not object data: a screen answers a grant limited to namespaces too.
 NAMESPACE_FREE_TOOLS = frozenset({"k8s_explain", "clusters_list"})

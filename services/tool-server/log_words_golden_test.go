@@ -63,7 +63,7 @@ func logWordsSnapshot(t *testing.T) map[string]string {
 
 	out["past_reads_shop"], out["past_reads_all"], out["past_reads_bad"] = pastReads("shop"), pastReads(""), pastReads("Bad_NS")
 	out["check_logql_error"] = checkLogQL("logql", strings.Repeat("x", 5000)).Error()
-	for _, name := range []string{"logsearch", "loki_query", "loki_labels", "loki_patterns"} {
+	for _, name := range []string{"logsearch", "logs_query", "logs_labels", "logs_patterns"} {
 		out["mcp_"+name] = buildToolRegistry()[name].Description
 	}
 	return out

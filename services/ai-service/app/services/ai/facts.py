@@ -399,7 +399,7 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
 
 
 # the store of a signal → the tool that reads it, the section of /features that speaks of it
-_SIGNALS = (("metrics store", "prometheus_query", "prometheus"), ("log store", "loki_query", "logSearch"),
+_SIGNALS = (("metrics store", "metrics_query", "prometheus"), ("log store", "logs_query", "logSearch"),
             ("trace store", "traces_search", "traceStore"), ("profile store", "dashboards_profiles", "profileStore"))
 
 

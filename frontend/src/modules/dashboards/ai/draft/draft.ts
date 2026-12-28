@@ -69,7 +69,7 @@ export function pickCard(toolCalls: readonly DraftCall[] | undefined): { id: str
 
 // The tools' names as the progress line says them (a key of dashboards.ai.draft.step.*).
 const STEPS: Record<string, string> = {
-  prometheus_metrics: 'metrics', prometheus_labels: 'metrics', loki_labels: 'metrics', traces_tags: 'metrics',
+  metrics_names: 'metrics', metrics_labels: 'metrics', logs_labels: 'metrics', traces_tags: 'metrics',
   dashboards_search: 'search', dashboards_create: 'check',
 }
 

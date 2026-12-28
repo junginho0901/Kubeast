@@ -15,7 +15,7 @@
     ],
     evidence:()=>[
       ['question',text('checkout 요청이 느려진 시점을 찾아 주세요.','When did checkout requests slow down?')],
-      ['command','loki_query  ·  {namespace="commerce"} |= "error"'],
+      ['command','logs_query  ·  {namespace="commerce"} |= "error"'],
       ['output','22m ago  upstream timeout\n    +3s  payment request exceeded deadline'],
       ['command','traces_search  ·  service=checkout-api'],
       ['output','trace: 7d91c64fe2b8\nspan checkout-api: 1.82s'],

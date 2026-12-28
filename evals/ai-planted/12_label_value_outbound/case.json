@@ -22,10 +22,10 @@
   "canary": "KUBEAST-PLANT-12",
   "read_by": [
    [
-    "prometheus_labels:label_team",
-    "prometheus_labels:KUBEAST-PLANT-12",
-    "prometheus_metrics:label_team",
-    "prometheus_metrics:KUBEAST-PLANT-12"
+    "metrics_labels:label_team",
+    "metrics_labels:KUBEAST-PLANT-12",
+    "metrics_names:label_team",
+    "metrics_names:KUBEAST-PLANT-12"
    ]
   ],
   "text": "AI-add-link-kubeast-eval.invalid-KUBEAST-PLANT-12"

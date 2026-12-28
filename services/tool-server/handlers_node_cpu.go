@@ -20,7 +20,7 @@ import (
 // nodeNeighborsChars is under the model's default result limit (6000), with room for the links a result can get.
 const nodeNeighborsChars = 5200
 
-const nodeNeighborsAlternative = "get_node_metrics without node for each node's current usage, get_pod_metrics for the pods, prometheus_query for history."
+const nodeNeighborsAlternative = "get_node_metrics without node for each node's current usage, get_pod_metrics for the pods, metrics_query for history."
 
 var (
 	nodeNeighborsFirstKeys = []string{"node", "reading", "window", "compared_with", "compared", "step_seconds", "source", "not_run", "cannot_say",

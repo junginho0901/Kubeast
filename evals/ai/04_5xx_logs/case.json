@@ -11,9 +11,9 @@
  ],
  "tools": [
   [
-   "loki_query",
+   "logs_query",
    "logsearch",
-   "loki_patterns"
+   "logs_patterns"
   ]
  ],
  "wait": "kubectl -n $NS wait --for=condition=Available deploy/web-a deploy/web-b --timeout=10s",

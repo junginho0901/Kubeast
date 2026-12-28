@@ -9,7 +9,7 @@ from app.services.ai import cause_brief, cause_ledger, cause_mode, cause_prompt_
 SWITCHES = ("AI_CAUSE_METRICS_FALLBACK", "AI_CAUSE_REVERTED", "AI_CAUSE_SHORT_TAIL", "AI_CAUSE_VALUE_LIGHT")
 
 TOOLS = [{"type": "function", "function": {"name": n, "description": "d", "parameters": {"type": "object"}}}
-         for n in ("issues", "timeline", "k8s_get_pod_logs", "prometheus_query", "traces_metrics")]
+         for n in ("issues", "timeline", "k8s_get_pod_logs", "metrics_query", "traces_metrics")]
 
 
 @pytest.fixture

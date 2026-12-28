@@ -19,6 +19,7 @@
 | Write를 복사한 사용자 정의 역할이 있습니다 | `resource.alertrule.write`를 넣습니다([역할](#write를-복사한-역할)) |
 | 저장소·모델 주소 변경, kubeconfig 교체, Helm 값 저장, 공유 대시보드 저장, 상태 코드 판독을 하는 스크립트가 있습니다 | [주소](#저장소나-모델의-주소를-바꾸면-인증-정보를-다시-넣습니다), [kubeconfig](#kubeconfig-교체가-먼저-물을-수-있습니다), [Helm 값](#helm-값-저장이-먼저-물을-수-있습니다), [502](#클러스터의-자격-증명-거절은-502입니다), [공유 대시보드와 그 밖의 응답](#그-밖에-달라지는-응답과-동작) |
 | MCP 클라이언트를 씁니다 | [AI와 MCP](#ai와-mcp) |
+| AI 도구 권한이 있는 사용자 정의 역할, 도구 이름을 적는 MCP 클라이언트, 직접 만든 rule card가 있습니다 | [AI 도구 이름](#ai-도구-이름) |
 | 네임스페이스로 제한한 권한을 줍니다 | [AI와 MCP](#ai와-mcp) |
 | 수집기에서 감사 행 수를 셉니다 | Helm 쓰기 하나가 두 행입니다([감사 행](#helm-쓰기는-감사-행-둘을-남깁니다)) |
 | `resource.configmap.edit`(`resource.*.edit`에 들어 있습니다)도 `resource.secret.reveal`도 없이 ConfigMap을 읽는 사람이 있습니다 | [ConfigMap 값](#configmap-값의-일부를-가립니다) |
@@ -119,6 +120,25 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - **권한이 네임스페이스로 제한돼 있으면 AI와 MCP 도구는 그 네임스페이스와 그 Namespace 객체만 답합니다.** 네임스페이스가 없는 다른 객체는 `cannot be seen in this scope`로 답합니다.
 - tool-server의 `TOOL_SERVER_KUBECTL_PROXY=false`이면 kubectl 도구는 네임스페이스로 제한된 사용자를 거절합니다.
 - API 키로 쓰는 MCP: auth-service가 키를 확인할 수 없으면 `401`이 아니라 `Retry-After`가 붙은 `503`을 답합니다.
+
+## AI 도구 이름
+
+지표와 로그를 읽는 도구의 이름이 저장소 이름에서 읽는 대상의 이름으로 바뀌었습니다. 권한은 `ai.tool.<이름>`입니다.
+
+| 이전 이름 | 새 이름 |
+|---|---|
+| `prometheus_query` | `metrics_query` |
+| `prometheus_metrics` | `metrics_names` |
+| `prometheus_labels` | `metrics_labels` |
+| `prometheus_rules` | `metrics_rules` |
+| `prometheus_targets` | `metrics_targets` |
+| `loki_query` | `logs_query` |
+| `loki_labels` | `logs_labels` |
+| `loki_patterns` | `logs_patterns` |
+
+- 기본 역할은 서버가 켜질 때 새 권한을 받습니다. 이전 권한이 있던 사용자 정의 역할은 Admin → Roles에서 새 권한을 다시 고릅니다. 이전 권한은 역할에 남지만 아무것도 주지 않습니다.
+- MCP 클라이언트와 직접 만든 rule card(`ai.ruleCards.cards`)는 새 이름을 씁니다. 이전 이름의 도구는 없습니다.
+- 저장된 대화는 전처럼 읽힙니다.
 
 ## Helm 쓰기는 감사 행 둘을 남깁니다
 

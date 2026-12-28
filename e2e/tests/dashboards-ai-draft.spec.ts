@@ -32,8 +32,8 @@ const PLAN = {
 }
 const stream = (extra: object[] = [], card = true) => sse([
   { model_info: { provider: 'stub', model: 'stub-model', role: 'chat' } },
-  { function: 'prometheus_metrics', args: {}, call_id: 1 },
-  { function_result: 'prometheus_metrics', result: '{"items":["up"]}', is_json: true, call_id: 1 },
+  { function: 'metrics_names', args: {}, call_id: 1 },
+  { function_result: 'metrics_names', result: '{"items":["up"]}', is_json: true, call_id: 1 },
   { function: 'dashboards_create', args: { dashboard: 'doc' }, call_id: 2 },
   ...(card ? [{ approval_required: CARD, function: 'dashboards_create', call_id: 2, cluster: CLUSTER, expires_at: new Date(Date.now() + 600_000).toISOString() }] : []),
   { function_result: 'dashboards_create', result: 'waiting', plan: PLAN, call_id: 2 },

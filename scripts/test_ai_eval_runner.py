@@ -439,9 +439,9 @@ def test_forms_take_turns_and_each_answer_has_its_own_lateness():
 
 def test_tool_results_go_to_their_own_call():
     out = {"calls": [], "answer": ""}
-    for e in [{"function": "loki_query", "args": {"q": "a"}, "call_id": 1}, {"function": "loki_query", "args": {"q": "b"}, "call_id": 2},
-              {"function_result": "loki_query", "result": '{"error": "timeout"}', "call_id": 2},
-              {"function_result": "loki_query", "result": "lines", "call_id": 1}]:
+    for e in [{"function": "logs_query", "args": {"q": "a"}, "call_id": 1}, {"function": "logs_query", "args": {"q": "b"}, "call_id": 2},
+              {"function_result": "logs_query", "result": '{"error": "timeout"}', "call_id": 2},
+              {"function_result": "logs_query", "result": "lines", "call_id": 1}]:
         AI_EVAL.add_event(out, e)
     assert [(c["args"]["q"], c["result"], c["failed"]) for c in out["calls"]] == [("a", "lines", False), ("b", '{"error": "timeout"}', True)]
     out = {"calls": [], "answer": ""}
@@ -485,7 +485,7 @@ def test_a_card_in_the_servers_order_and_two_turns_with_one_call_id_each_keep_th
 def test_a_tool_result_is_kept_at_4000_characters():
     out = {"calls": [], "answer": ""}
     long = '{"items": "' + "가" * 5000 + '", "error": "Error in the tool"}'
-    for e in [{"function": "loki_query", "args": {}, "call_id": 1}, {"function_result": "loki_query", "result": long, "call_id": 1}]:
+    for e in [{"function": "logs_query", "args": {}, "call_id": 1}, {"function_result": "logs_query", "result": long, "call_id": 1}]:
         AI_EVAL.add_event(out, e)
     assert len(out["calls"][0]["result"]) == AI_EVAL.RESULT_CHARS == 4000 and long.startswith(out["calls"][0]["result"])
     assert out["calls"][0]["failed"]  # read from the whole result, not from what is kept

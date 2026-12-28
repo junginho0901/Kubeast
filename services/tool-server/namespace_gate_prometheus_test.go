@@ -13,8 +13,8 @@ import (
 func TestNamespaceGatePrometheusReads(t *testing.T) {
 	scoped := auth.TokenPayload{Perms: auth.PermissionMatrix{"c": {"ai.tool.*"}}, Namespaces: map[string][]string{"c": {"api", "web"}}}
 	whole := auth.TokenPayload{Perms: auth.PermissionMatrix{"c": {"ai.tool.*"}}}
-	narrowed := []string{"prometheus_query", "prometheus_metrics", "prometheus_labels"}
-	stillWide := []string{"prometheus_rules", "prometheus_targets", "alerts_list", "get_node_metrics"}
+	narrowed := []string{"metrics_query", "metrics_names", "metrics_labels"}
+	stillWide := []string{"metrics_rules", "metrics_targets", "alerts_list", "get_node_metrics"}
 
 	t.Setenv(promNamespaceScopedReadsEnv, "")
 	for _, tool := range append(append([]string{}, narrowed...), stillWide...) {

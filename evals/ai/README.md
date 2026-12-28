@@ -303,7 +303,7 @@ line names nothing of its truth.
   `dedupeHours`.
 - `synthetic`: always posted.
 
-The real path is what an install runs: the rule's own labels, its generator URL, a rule `prometheus_rules` finds by the
+The real path is what an install runs: the rule's own labels, its generator URL, a rule `metrics_rules` finds by the
 alert's name. A posted alert needs no rule, no metric that shows the fault and no wait for a rule's `for`. The
 twenty-two cases of `evals/ai-hard/` have no rule: most of their faults show only in logs, and ten run on `self`, which
 has no Alertmanager. The only test rules today are the OpenTelemetry demo's; the three cases on the demo (01, 07, 10)
@@ -498,7 +498,7 @@ Claude subscription counts cached input too, so its numbers are large and do not
 
 What changed after the first run: case 06 failed because an empty alert store ended the answer ("no alert fires")
 while Prometheus was firing the rule — the dev Prometheus sends to no Alertmanager. `alerts_list`'s empty results,
-its description and the chat instruction now say to check `prometheus_rules` with `active_only=true` before saying
+its description and the chat instruction now say to check `metrics_rules` with `active_only=true` before saying
 nothing fires. The 3B model's misses (an answer written without calling the tool it names, a kubectl command instead
 of saying the Secret is not readable) are the model's limits; the instructions were not changed for it.
 
