@@ -25,6 +25,8 @@ import ClusterPicker from './ClusterPicker'
 import { ClusterBand } from './ClusterMark'
 import { markOf, markSummary } from './clusterMarkStyle'
 import { goToShortcutNames, useGoToShortcut } from './goto/useGoToShortcut'
+import GoToPlace from './goto/GoToPlace'
+import { quietImport } from '@/utils/quietImport'
 import { clearRecent, rememberRecent } from './goto/recent'
 import { fromParam } from './detailParam'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -62,7 +64,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Divider } from '@/components/ui/Divider'
 
 // the Go to window's code is fetched the first time it is opened
-const GoToWindow = lazy(() => import('./goto/GoToWindow'))
+const GoToWindow = lazy(() => quietImport(() => import('./goto/GoToWindow')))
 
 type NavItem = {
   name: string
@@ -515,9 +517,9 @@ export default function Layout() {
     <div className="min-h-screen bg-bg-layer-basement">
       {!kiosk && <ClusterBand mark={clusterMark} />}
       {goToOpen && (
-        <Suspense fallback={null}>
+        <GoToPlace onClose={() => setGoToOpen(false)}>
           <GoToWindow screens={goToScreens} moduleSources={goToModules} onClose={() => setGoToOpen(false)} />
-        </Suspense>
+        </GoToPlace>
       )}
       {/* the layers beside the page take no focus or press while the narrow window's menu is open over them (SidebarShell) */}
       <div className="contents" inert={menuOpen ? true : undefined}>

@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import { usePermission } from '@/hooks/usePermission'
 import { useModulesOn } from '@/modules/useModulesOn'
-import { PANEL_STORE, exploreLinksOf, exploreLinksShown } from '@/utils/exploreLinks'
+import { PANEL_STORE, exploreLinksOf, exploreLinksShown, holdsMaskPlaceholder } from '@/utils/exploreLinks'
+
+// a link of a query that holds a placeholder for a masked value is not drawn: it would open another query
+const linksToDraw = (call: unknown) => exploreLinksOf(call).filter((l) => !holdsMaskPlaceholder(l.query))
 
 // "Open in Explore" under an AI answer or beside an investigation's call: one link for each metric, log or trace read
 // the call made, in a new window. Drawn only while the dashboards module is on and the person may open Explore (the
@@ -11,7 +14,7 @@ import { PANEL_STORE, exploreLinksOf, exploreLinksShown } from '@/utils/exploreL
 function useShownLinks(calls: unknown[]) {
   const modules = useModulesOn()
   const { has, namespacesOn } = usePermission()
-  return calls.map((call) => exploreLinksShown(exploreLinksOf(call), modules, has, namespacesOn))
+  return calls.map((call) => exploreLinksShown(linksToDraw(call), modules, has, namespacesOn))
 }
 
 function LinkList({ links, compact }: { links: ReturnType<typeof exploreLinksShown>; compact?: boolean }) {
@@ -39,7 +42,7 @@ function LinkList({ links, compact }: { links: ReturnType<typeof exploreLinksSho
 }
 
 // A call that holds no link asks nothing: the module list, the grant and the strings are read only for one that does.
-const hasLinks = (call: unknown): boolean => exploreLinksOf(call).length > 0
+const hasLinks = (call: unknown): boolean => linksToDraw(call).length > 0
 
 function CallLinks({ call, compact }: { call: unknown; compact?: boolean }) {
   const [links] = useShownLinks([call])

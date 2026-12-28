@@ -18,11 +18,11 @@ import { useAnswerId } from './useAnswerId'
 import { AiMark } from './changedMarks'
 import { NotPut } from './NotPut'
 import type { AiChangedByPanel } from './useAiChanged'
-import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
+import { ANSWER_FAILURES, type AssistState } from './useAssist'
 import { AnswerCard, type CardRead } from './answer/AnswerCard'
 import { isExpressionTarget } from '../expressions'
 
-const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namesBudget: 'dashboards.ai.namesBudget', namespaceNotListed: 'dashboards.ai.namespaceNotListed', namespaceShared: 'dashboards.ai.namespaceShared', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage', clusterMoved: 'dashboards.ai.clusterMoved', storeMoved: 'dashboards.ai.storeMoved', nameTooLong: 'dashboards.ai.nameTooLong' } as const
+const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namesBudget: 'dashboards.ai.namesBudget', namespaceNotListed: 'dashboards.ai.namespaceNotListed', namespaceShared: 'dashboards.ai.namespaceShared', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage', clusterMoved: 'dashboards.ai.clusterMoved', storeMoved: 'dashboards.ai.storeMoved', nameTooLong: 'dashboards.ai.nameTooLong', traceNamespaceLeft: 'dashboards.ai.traceNamespaceLeft', thresholdsScaled: 'dashboards.ai.thresholdsScaled' } as const
 
 // The panel editor's AI parts. Buttons: the header's (fix with AI where the preview shows an error or nothing,
 // explain, undo). Panel: the sentence, the model's question as choices, the explanation and the difference list. A
@@ -173,7 +173,7 @@ export function AssistPanel({ a, seeBefore = false, onSeeBefore, read = null, qu
         </form>
       )}
       {a.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
-      {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: a.failure })}</p>}
+      {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure in ANSWER_FAILURES ? t(ANSWER_FAILURES[a.failure]) : t('dashboards.ai.failed', { reason: a.failure })}</p>}
       {a.card && !seeBefore && !a.busy && (
         <>
           <p className="text-xs text-fg-neutral-muted wrap-anywhere" data-testid="ai-said">{a.card.said ? t('dashboards.explore.ai.youAsked', { words: a.card.said, interpolation: { escapeValue: false } }) : t('dashboards.aiCard.fixed')}</p>

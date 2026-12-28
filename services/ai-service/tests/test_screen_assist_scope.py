@@ -420,3 +420,25 @@ def test_each_query_of_a_panel_that_reads_two_stores_is_checked_by_its_own_store
     out, _, _ = _press(monkeypatch, answer, panel=panel)
     assert [(h["ref_id"], h["names"]) for h in out["namespace_held"]] == [("A", ["shop"]), ("B", ["shop"])]
     assert out["actions"] == []
+
+
+def test_a_trace_store_is_checked_by_the_attribute_the_screen_names_too():
+    named = "resource.service.namespace"
+    query = '{resource.service.namespace="shpo"}'
+    assert [v for *_, v in scope.namespace_values("tempo", query, named)] == ["shpo"]
+    assert scope.namespace_values("tempo", query) == []
+    assert [v for *_, v in scope.namespace_values("tempo", '{resource.k8s.namespace.name="shpo"}', named)] == ["shpo"]
+    # only a label's shape is read
+    assert scope.namespace_values("tempo", '{a b="shpo"}', "a b") == []
+
+
+def test_the_model_is_told_the_trace_attribute_the_screen_names():
+    panel = {"queries": [{"ref_id": "A", "store": "tempo", "expr": ""}]}
+
+    def told(label):
+        return scope.named_line("write_query", panel, "errors in shop", ["shop"], label, [])
+
+    assert "by resource.service.namespace;" in told("resource.service.namespace")
+    # a log store's label is no trace attribute, and only a label's shape is written into the prompt
+    for other in ("", "namespace", "kubernetes_namespace_name", "resource.a b"):
+        assert "by resource.k8s.namespace.name;" in told(other)

@@ -1,0 +1,17 @@
+{"cases": [
+  {"text": "a=\"<REDACTED:password>\"", "held": true},
+  {"text": "<REDACTED:secret:new value>", "held": true},
+  {"text": "<EMAIL_1>", "held": true},
+  {"text": "<PHONE_2>", "held": true},
+  {"text": "<RRN_3>", "held": true},
+  {"text": "<CARD_4>", "held": true},
+  {"text": "\\u003cEMAIL_1\\u003e", "held": true},
+  {"text": "\\u003CREDACTED:token\\u003E", "held": true},
+  {"text": "up", "held": false},
+  {"text": "rate(x[5m]) < 1", "held": false},
+  {"text": "pattern \"<ip> <_>\"", "held": false},
+  {"text": "<none>", "held": false},
+  {"text": "<EMAIL>", "held": false},
+  {"text": "CARD_1", "held": false},
+  {"text": "<EMAIL_a>", "held": false}
+]}

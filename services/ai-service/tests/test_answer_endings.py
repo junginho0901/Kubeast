@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from app.services.ai.chat_steps import unread_note
 from app.services import claude_code
 from tests import claude_code_fake as cc
 from tests import test_reasoning_text as rt
@@ -64,7 +65,7 @@ async def test_an_answer_still_cut_after_the_continuations_says_so(world):
 async def test_a_finished_answer_gets_no_line(world):
     events = await ask(Pod(world), Script([chunk("All of it.", finish="stop")]), "list everything")
     saved = await last(world)
-    assert words(events) == "All of it." == saved.content and "cut" not in saved.usage
+    assert words(events) == f"All of it.\n\n{unread_note('list everything')}" == saved.content and "cut" not in saved.usage
 
 
 async def test_an_answer_a_subscription_cut_at_its_length_says_so(monkeypatch):

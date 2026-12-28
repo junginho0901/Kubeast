@@ -201,7 +201,7 @@ export function OptimizationModal({
       ...(table.store_mixes_clusters ? { store_mixes_clusters: true } : {}),
       ...(table.pricing_unread ? { pricing_unread: true } : {}),
       ...(table.store_failed ? { store_failed: true, store_failed_reason: table.store_failed_reason } : {}),
-      ...(table.source === 'prometheus' ? { usage_covers: 'memory peak: the running Pods and the same workload\'s earlier Pods in the window; CPU p95: the Pods running now only' } : {}),
+      ...(table.source === 'prometheus' ? { usage_covers: table.store_mixes_clusters ? 'memory peak and CPU p95: the Pods running now only; earlier Pods are not counted' : 'memory peak: the running Pods and the same workload\'s earlier Pods in the window; CPU p95: the Pods running now only' } : {}),
       totals: table.totals,
       ...(table.pricing ? { currency: table.pricing.currency ?? 'USD' } : {}),
       ...(table.pricing?.currency && table.pricing.currency !== 'USD' ? { amounts: 'the *_usd fields are in this currency, not US dollars' } : {}),
@@ -228,7 +228,9 @@ export function OptimizationModal({
     `${req ? fmt(req) : '-'} / ${lim ? fmt(lim) : '-'}`
   const flagLabel = (flag: string) => tr(`dashboard.optimization.flags.${flag}`, flag)
   const sourceLabel = (tbl: OptimizationResponse) =>
-    tbl.source === 'prometheus'
+    tbl.source === 'prometheus' && tbl.store_mixes_clusters
+      ? tr('dashboard.optimization.source.prometheusRunningOnly', 'Prometheus · last {{hours}}h · memory peak and CPU p95 of the Pods running now only; earlier Pods are not counted', { hours: tbl.window_hours })
+      : tbl.source === 'prometheus'
       ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h · memory peak with each workload\'s earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)', { hours: tbl.window_hours })
       : tbl.source === 'metrics-server'
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')

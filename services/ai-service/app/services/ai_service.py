@@ -9,6 +9,7 @@ import json
 import os
 import time
 import weakref
+from app.services.ai.chat_steps import without_unread_note
 from app.config import settings
 from app.services.k8s_client import K8sServiceClient
 from app.services.tool_server_client import ToolServerClient
@@ -263,7 +264,7 @@ class AIService:
 
         # Remove tool blocks (KAgent-style <details> with a 🔧 summary) whole, nested sections and all: the
         # text the answer wrote between them stays.
-        sanitized = strip_tool_blocks(content).strip()
+        sanitized = without_unread_note(strip_tool_blocks(content).strip())
 
         # Hard cap to avoid context blow-up even after stripping
         max_chars = 8000

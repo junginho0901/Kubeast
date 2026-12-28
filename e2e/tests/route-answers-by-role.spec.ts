@@ -40,7 +40,19 @@ const OWN: { route: RegExp; cell: RegExp; why: string; when?: (admin: unknown) =
   { route: /\/timeline\/changes\?/, cell: /^\$\.summary\.not_read\./, why: 'the sources the reader was refused' },
   { route: /\/timeline\/changes\?/, cell: /^\$\.(changes|config_in_use)\[\]\./, when: cutChanges, why: "optional fields of a change: where the admin's list is cut to the newest 50, that of a reader refused some sources reaches further back" },
   { route: /^\/api\/v1\/cluster\/overview\?/, cell: /^\$\.(refused\[\]|scoped)$/, why: "the counts the reader was refused and the reader's grant limited to namespaces" },
+  { route: /^\/api\/v1\/cluster\/cluster-counts\?/, cell: /^\$\.refused\[\]$/, why: 'the counts the reader was refused' },
+  { route: /\/gateway-policies(\/all)?\?/, cell: /^\$\.labelled_error$/, why: 'the reader may not list CRDs, so kinds registered by label were not looked for' },
 ]
+// The last two cells may say that the reader was refused and nothing else: no object, no value, no error text.
+const COUNTED = new Set(['pods', 'nodes'])
+function notARefusal(route: string, json: unknown): string | undefined {
+  const body = (json ?? {}) as { refused?: unknown; labelled_error?: unknown }
+  if (/^\/api\/v1\/cluster\/cluster-counts\?/.test(route) && body.refused !== undefined && !(Array.isArray(body.refused) && body.refused.every((k) => typeof k === 'string' && COUNTED.has(k)))) {
+    return '$.refused holds more than the names of the counts'
+  }
+  if (/\/gateway-policies(\/all)?\?/.test(route) && body.labelled_error !== undefined && body.labelled_error !== 'forbidden') return '$.labelled_error is not the word forbidden'
+  return undefined
+}
 // Cells under a secret's name that hold the name of an object, not a value.
 const NAMES: { cell: RegExp; why: string }[] = [
   { cell: /\.env_from\[\]\.secret$/, why: 'the Secret a container reads its environment from, as kubectl get pod shows' },
@@ -141,6 +153,8 @@ test('a reader\'s answers hold no more fields than the admin\'s and no secret va
       if (a.text.includes(SECRET_VALUE) || a.text.includes(Buffer.from(SECRET_VALUE).toString('base64'))) problems.push(`${route} ${who}: the Secret's value`)
       for (const c of secretCells(a.json)) problems.push(`${route} ${who}: ${c} holds a value`)
       if (!ok(a)) continue
+      const more = notARefusal(route, a.json)
+      if (more) problems.push(`${route} ${who}: ${more}`)
       if (!ok(before) && !ok(after)) {
         problems.push(`${route} ${who}: ${a.status} where the admin had ${before.status} and ${after.status}`)
         continue

@@ -178,7 +178,10 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
         const offered = lookNotices(found).map((n): ShownNotice => (
           n.id.startsWith('names_found') ? { ...n, action: { id: 'askNames', run: () => void again.current(text, choicesOf(latest.current.screen) === choices ? found : undefined) } } : n
         ))
-        setNotices([...said, ...offered.filter((n) => !said.some((s) => s.id === n.id))])
+        // an answer that proposed nothing and asks for no names, whatever its sentence says it did or will do
+        const idle = offered.length === 0 && (data.actions?.length ?? 0) + (data.dropped?.length ?? 0) === 0
+        const after: ShownNotice[] = idle ? [{ id: 'nothing_done' }] : offered
+        setNotices([...said, ...after.filter((n) => !said.some((s) => s.id === n.id))])
       }
       if (r.changes.length === 0) {
         await offer()

@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import { ChartLine, Database, Flame, LayoutGrid, Network, Radar } from '@/components/ui/icons'
 import type { ModuleContract } from '@/modules/contract'
+import { quietImport } from '@/utils/quietImport'
 import { traceIdOf } from './traces/traceParam'
 import { compareIdsOf } from './traces/diff/compareParam'
 import { filesOpen } from './traces/upload/filesParam'
@@ -29,7 +30,8 @@ const CoverageScreen = lazy(() => import('./coverage/CoveragePage'))
 const ServiceMapScreen = lazy(() => import('./serviceMap/ServiceMapPage'))
 const AppMapScreen = lazy(() => import('./appMap/AppMapPage'))
 const AppMapTab = lazy(() => import('./appMap/AppMapTab'))
-const StarredNav = lazy(() => import('./nav/StarredNav'))
+// asked for when the pointer passes the icon rail: said in its place, so no typed text goes with a reload
+const StarredNav = lazy(() => quietImport(() => import('./nav/StarredNav')))
 const SaveChartAsPanel = lazy(() => import('./chat/SaveChartAsPanel'))
 const ReadAgain = lazy(() => import('./chat/ReadAgain'))
 const TraceDrawer = lazy(() => import('./traces/TraceDrawer'))
@@ -114,7 +116,7 @@ export const dashboardsModule: ModuleContract = {
     { id: 'dashboards-guided-checks', order: 20, panel: GuidedChecks },
   ],
   // the dashboards in the Go to window (Ctrl+K): read once when the first letter is typed there, for a person who holds the read key
-  goTo: { group: 'Dashboards', permission: 'resource.dashboard.read', load: () => import('./goTo').then((m) => m.dashboardGoToItems()) },
+  goTo: { group: 'Dashboards', permission: 'resource.dashboard.read', load: () => quietImport(() => import('./goTo')).then((m) => m.dashboardGoToItems()) },
   // the marks people gave the dashboard AI's answers, under Admin > AI usage's table, read once when the screen opens
   aiUsagePanels: [{ id: 'dashboards-ai-marks', order: 10, panel: AIMarksPanel }],
   // the "Rules" tab of the Alerts screen: the cluster's alerting rules, read once when the tab is pressed

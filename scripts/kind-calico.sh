@@ -77,6 +77,15 @@ case "${1:-}" in
       sleep 5
     done
     ck -n calico-system rollout status deploy/whisker deploy/goldmane --timeout=600s
+    # the policy goes in the tier calico-system, which the operator makes some time after the API server answers: a
+    # create before the tier is there is refused ("StorageError: key not found")
+    for _ in $(seq 1 60); do ck get tiers.projectcalico.org calico-system >/dev/null 2>&1 && break; sleep 5; done
+    if ! ck get tiers.projectcalico.org calico-system >/dev/null; then
+      echo "the Calico tier calico-system is not there after 5 minutes" >&2
+      ck get tigerastatus >&2 || true
+      ck -n tigera-operator logs deploy/tigera-operator --tail=100 >&2 || true
+      exit 1
+    fi
     ck apply -f "$ROOT/deploy/kind/calico-whisker-apiserver.yaml" >/dev/null
     ck apply -f "$ROOT/deploy/kind/cilium-demo.yaml" >/dev/null
     ck -n flows-demo rollout status deploy/web deploy/client deploy/stranger --timeout=300s

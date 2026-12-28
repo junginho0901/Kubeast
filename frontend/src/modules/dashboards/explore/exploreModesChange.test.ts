@@ -196,6 +196,54 @@ describe('an example question', () => {
     ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
     expect(p.onDraft).toHaveBeenLastCalledWith('up')
   })
+  const offered = async (over: { empty: boolean; draft: string }) => {
+    const elsewhere = { ref_id: 'A', name: 'reef', label: 'app', was: 'up{app="reef"}', expr: 'up{namespace="reef"}' }
+    post.mockReset()
+    post.mockResolvedValue({ data: { say: 'Done.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: elsewhere.was } }], ask: [], dropped: [], tries: 1, namespace_elsewhere: [elsewhere] } })
+    const ref: { current: ExploreAssistHandle | null } = { current: null }
+    const at = { draft: '', empty: false }
+    const draw = () => fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'prometheus', kind: 'timeseries', draft: at.draft, onDraft: (q: string) => { at.draft = q }, error: '',
+      empty: at.empty, range: { from: 'now-1h', to: 'now' }, source, obs, ref,
+    }))
+    draw()
+    ref.current?.write('errors of reef')
+    await vi.waitFor(() => expect(at.draft).toBe(elsewhere.was))
+    Object.assign(at, over)
+    const box = elementsOf(draw(), (_, type) => type === NotPut)[0]
+    return { elsewhere, shown: (box?.props.held as { elsewhere?: unknown[] } | undefined)?.elsewhere }
+  }
+
+  it('offers the namespace label while the query it wrote returns nothing', async () => {
+    const { elsewhere, shown } = await offered({ empty: true, draft: 'up{app="reef"}' })
+    expect(shown).toEqual([elsewhere])
+  })
+
+  it('offers no namespace label over a query with results, or one edited since', async () => {
+    expect((await offered({ empty: false, draft: 'up{app="reef"}' })).shown).toBeUndefined()
+    fakeUnmount()
+    expect((await offered({ empty: true, draft: 'up{app="reef"} > 0' })).shown).toBeUndefined()
+  })
+
+  it('names a value the store does not have on a fix of an empty result, and drops it once the box is edited', async () => {
+    post.mockReset()
+    post.mockResolvedValue({ data: { say: 'No such pod.', actions: [], ask: [], dropped: [], tries: 1 } })
+    const values = { suggest: async (c: { prefix: string }) => ({ items: ['kelp-0'].filter((v) => v.includes(c.prefix)).map((v) => ({ label: v })) }) } as unknown as CompletionSource
+    const at = { draft: 'up{pod="kelp"}' }
+    const ref: { current: ExploreAssistHandle | null } = { current: null }
+    const draw = () => fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'prometheus', kind: 'timeseries', draft: at.draft, onDraft: () => {}, error: '', empty: true,
+      range: { from: 'now-1h', to: 'now' }, source: values, obs, ref,
+    }))
+    draw()
+    ;(elementsOf(draw(), (p) => p['data-testid'] === 'explore-ai-fix')[0].props.onClick as () => void)()
+    const shown = () => (elementsOf(draw(), (_, type) => type === NotPut)[0]?.props.held as { values?: { value: string }[] } | undefined)?.values ?? []
+    await vi.waitFor(() => expect(shown().map((v) => v.value)).toEqual(['kelp']))
+    expect(elementsOf(draw(), (p) => p['data-testid'] === 'explore-ai-say')).toHaveLength(1)
+    at.draft = 'up'
+    expect(shown()).toEqual([])
+  })
+
   it('takes the kept line and its swap away once the query it put in was edited, and Undo still works', async () => {
     const p = press()
     const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }

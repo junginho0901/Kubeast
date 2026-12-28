@@ -81,7 +81,9 @@ test.describe('keyboard: terminal, YAML editor and pickers', () => {
 
     const key = await tabSwitch(page)
     const hint = page.getByTestId('terminal-key-hint')
-    await expect(hint).toHaveText(tr('keyboardHelp.terminalTab', { key: key.label }))
+    // after it, on a screen wider than a phone's, the line names the Dock's key too
+    const dockHint = tr('dock.hintCycle', { key: 'Ctrl+`' })
+    await expect(hint).toHaveText(`${tr('keyboardHelp.terminalTab', { key: key.label })} ${dockHint}`)
     await page.keyboard.press('Tab')
     await page.keyboard.press('Escape')
     expect((await focused(page)).inTerminal).toBe(true)
@@ -89,7 +91,7 @@ test.describe('keyboard: terminal, YAML editor and pickers', () => {
 
     await page.keyboard.press(key.press)
     await expect(hint).toHaveAttribute('data-tab-moves-focus', 'true')
-    await expect(hint).toHaveText(tr('keyboardHelp.terminalTabMovesFocus', { key: key.label }))
+    await expect(hint).toHaveText(`${tr('keyboardHelp.terminalTabMovesFocus', { key: key.label })} ${dockHint}`)
     await page.keyboard.press('Tab')
     const out = await focused(page)
     expect(out.inTerminal).toBe(false)

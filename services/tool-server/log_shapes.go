@@ -290,8 +290,9 @@ func addLogShapes(ctx context.Context, headers http.Header, reply map[string]int
 
 // logAnswer is a log answer as written: with shapes, those first.
 func logAnswer(reply map[string]interface{}) (string, error) {
-	if _, ok := reply["shapes"]; ok {
-		return marshalOrdered(reply, []string{"shapes_note", "shapes"}, nil)
+	_, shapes := reply["shapes"]
+	if _, renamed := reply["namespace_label_note"]; shapes || renamed {
+		return marshalOrdered(reply, []string{"namespace_label_note", "shapes_note", "shapes"}, nil)
 	}
 	return marshalJSON(reply)
 }

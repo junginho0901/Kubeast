@@ -9,6 +9,7 @@ const shell = [
   'src/main.tsx',
   'src/main.test.ts',
   'src/App.tsx',
+  'src/App.lazy.test.ts',
   'src/components/Layout.tsx',
   'src/components/Layout.*.test.ts',
   'src/components/LazyResourceDetailDrawer.tsx',

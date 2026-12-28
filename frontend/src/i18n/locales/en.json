@@ -90,10 +90,13 @@
     "empty": "Nothing to show.",
     "exempt": "Exempt",
     "exemptReason": "Exempt: {{reason}}",
+    "pods_one": "{{count}} Pod",
     "pods": "{{count}} Pods",
     "search": "Search Namespace, name, message, kind, container, exemption reason…",
     "truncated": "Only the {{shown}} most severe of the {{total}} findings are listed; the cards and the Checks tab count all of them.",
     "collectors": "Could not read these lists, so their checks were skipped:",
+    "collectorsAll": "Show all {{count}} lists",
+    "collectorsFewer": "Show fewer",
     "lastReview": "Last sign-off {{when}} by {{who}}",
     "noReview": "Not signed off yet",
     "nextDue": "Next due {{when}}",
@@ -647,7 +650,7 @@
     "noAccessibleCluster": "No accessible cluster",
     "screenFailed": "This screen could not be drawn. Reload the page.",
     "detailsFailed": "These details could not be drawn. Reload the page.",
-    "dockFailed": "This window could not be drawn."
+    "dockFailed": "This window could not be drawn. Reload the page."
   },
   "pods": {
     "noSeveralNamespaces": "This server does not filter by several namespaces.",
@@ -1710,6 +1713,7 @@
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "searchPlaceholder": "Search VolumeAttachments by name, PV, node, attacher, status or error…",
+    "matchCount_one": "{{count}} volume attachment{{suffix}} matches.",
     "matchCount": "{{count}} volume attachment{{suffix}} match.",
     "podsNotListed": "The pods of this claim were not listed.",
     "table": {
@@ -1993,6 +1997,7 @@
       "codes": {
         "min_step": "minimum step set to 1m, so the query draws where data comes once a minute",
         "slow_series": "minimum step set to 5m: this metric comes in every 5 minutes",
+        "window_widened": "window {{before}} is shorter than two collections of its store: written as $__rate_interval",
         "placed": "panels without a place were placed",
         "laid_out_again": "panels that overlapped or left the grid were placed again",
         "layout_item_removed": "the place of a removed panel was removed",
@@ -2052,6 +2057,7 @@
       "cluster": "cluster",
       "time": "{{from}} to {{to}}",
       "passed": "Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.",
+      "checkedOnly_one": "Checked: {{count}} panel, queries ran as you: {{queries}}.",
       "checkedOnly": "Checked: {{count}} panels, {{queries}} queries ran as you.",
       "hiddenGone": "Values the AI was given only hidden drop out of these panels: {{panels}}",
       "hiddenGoneMore": "{{names}} and {{count}} more",
@@ -2818,6 +2824,7 @@
       "run": "Explain with AI",
       "source": {
         "prometheus": "Prometheus · last {{hours}}h · memory peak with each workload's earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)",
+        "prometheusRunningOnly": "Prometheus · last {{hours}}h · memory peak and CPU p95 of the Pods running now only; earlier Pods are not counted",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)",
         "noneStoreRefused": "No usage data (the metrics store is not read here, and metrics-server gave none)",
@@ -3455,6 +3462,7 @@
     "subtitle": "Review all namespaces in the cluster and manage resources",
     "refresh": "Refresh",
     "searchPlaceholder": "Search namespaces…",
+    "matchCount_one": "{{count}} namespace found",
     "matchCount": "{{count}} namespaces found",
     "created": "Created",
     "table": {
@@ -4892,6 +4900,7 @@
     "refresh": "Refresh",
     "allNamespaces": "All namespaces",
     "searchPlaceholder": "Search release or chart name…",
+    "matchCount_one": "{{count}} release matches.",
     "matchCount": "{{count}} releases match.",
     "forbidden": "Helm keeps release records in Secrets, and your role in this cluster cannot read Secrets (Read cannot). Viewing releases needs Write or a role that reads Secrets.",
     "protected": "Helm keeps release records in Secrets, and this namespace holds Kubeast's own credentials, so only a global admin can read them.",
@@ -6006,6 +6015,7 @@
     "discardMessage": "What you typed in this window will be lost.",
     "discardUnknown": "What you typed in this window will be lost. Check the list to see whether it was saved.",
     "discard": "Discard",
+    "personChanged": "Another person has signed in since this was started, so nothing was sent. Reload the page.",
     "saveUnchecked": "The object could not be read first, so nothing was saved: {{reason}}",
     "cutAway": "The list is cut and does not hold this object, so it could not be read again.",
     "readKeep": "Read again and keep my changes",
@@ -6702,6 +6712,8 @@
     "chooseOne": "Choose one namespace to see what you may read there."
   },
   "goto": {
+    "failed": "Go to could not be loaded. Reload the page.",
+    "listFailed": "The {{group}} list could not be loaded. Reload the page.",
     "placeholder": "Screen, cluster, pod or kind",
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",
@@ -6929,7 +6941,8 @@
     "sideNav": {
       "collapse": "Collapse menu",
       "expand": "Expand menu",
-      "pending": "Access requests waiting: {{count}}"
+      "pending": "Access requests waiting: {{count}}",
+      "belowFailed": "These lines could not be loaded. Reload the page."
     }
   },
   "dataSources": {

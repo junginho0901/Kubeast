@@ -11,6 +11,7 @@ import ConfirmProvider from './components/ConfirmProvider'
 import SnackbarProvider from './components/ui/Snackbar'
 import { PageContextProvider } from './components/PageContextProvider'
 import { usePermission } from './hooks/usePermission'
+import ScreenBoundary from './components/ScreenBoundary'
 import type { ModuleContract, ModuleRedirect, ModuleRoute } from './modules/contract'
 import ModuleOn from './modules/ModuleOn'
 import { MODULES, redirectAddress } from './modules/registry'
@@ -63,9 +64,9 @@ function App() {
       <ConfirmProvider>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-          <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><Setup /></RequireAdmin></RequireAuth>} />
+          <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><ScreenBoundary place="screen" at="/setup"><Setup /></ScreenBoundary></RequireAdmin></RequireAuth>} />
           <Route path="/login" element={<Login />} />
-          <Route path="/oauth/consent" element={<RequireAuth><OAuthConsent /></RequireAuth>} />
+          <Route path="/oauth/consent" element={<RequireAuth><ScreenBoundary place="screen" at="/oauth/consent"><OAuthConsent /></ScreenBoundary></RequireAuth>} />
           <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
             {/* the screens and the old addresses of the modules (modules/registry), each drawn while its module is on */}
             {MODULES.flatMap((m) => m.routes.map((route) => (route.path

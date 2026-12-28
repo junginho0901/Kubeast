@@ -59,7 +59,12 @@ def mask_arguments(items: list, programs: set, stats: Stats) -> list:
     for i, item in enumerate(items):
         before = items[i - 1] if i else ""
         new = item
-        if _LIST_FLAG.fullmatch(before):
+        flag, equals, value = item.partition("=")
+        if equals and " " in value and _LIST_FLAG.fullmatch(flag):
+            # an earlier rule may have marked the first word only
+            if _list_value(flag.lstrip("-"), value) or (value.startswith("<REDACTED:") and "> " in value):
+                new = flag + "=<REDACTED:" + flag.lstrip("-") + ">"
+        elif _LIST_FLAG.fullmatch(before):
             if _list_value(before.lstrip("-"), item):
                 new = "<REDACTED:" + before.lstrip("-") + ">"
         elif before in ("-H", "--header"):

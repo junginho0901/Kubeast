@@ -113,3 +113,20 @@ describe('Cluster Hygiene with lists that could not be read', () => {
     get.mockRestore()
   })
 })
+
+describe('a long list of unread lists', () => {
+  const collectors = ['pods', 'namespaces', 'roles', 'nodes', 'services'].map((what) => ({ what, error: 'forbidden' }))
+  const named = (n: number) => open((qc) => qc.setQueryData(REPORT_KEY, { ...answer, report: { ...report, collectors: collectors.slice(0, n) } })).html
+
+  it('names a few and offers the rest, so the table keeps its place', () => {
+    const html = named(5)
+    expect(html).toContain('roles')
+    expect(html).not.toContain('services')
+    expect(html).toContain('Show all 5 lists')
+    expect(html).toContain('aria-expanded="false"')
+  })
+
+  it('offers nothing for a short list', () => {
+    expect(named(3)).not.toContain('hygiene-collectors-more')
+  })
+})

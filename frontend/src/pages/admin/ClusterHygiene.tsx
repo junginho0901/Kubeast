@@ -52,6 +52,9 @@ import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 // sign-off are all-cluster keys.
 
 type Tab = 'findings' | 'checks' | 'history'
+
+// the unread lists named before the person asks for all of them
+const UNREAD_SHOWN = 3
 type SeverityFilter = 'all' | HygieneSeverity | 'exempt'
 
 const SEVERITY_TONE: Record<HygieneSeverity, Tone> = {
@@ -91,6 +94,7 @@ export default function ClusterHygiene() {
   const [search, setSearch] = useState('')
   const [note, setNote] = useState('')
   const [signing, setSigning] = useState(false)
+  const [allUnread, setAllUnread] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
@@ -290,7 +294,7 @@ export default function ClusterHygiene() {
                 size="small"
                 options={clusterOptions}
                 value={cluster}
-                onChange={(v) => { setCluster(v); setViewId(null); setMessage(null); setHistoryFirst(0) }}
+                onChange={(v) => { setCluster(v); setViewId(null); setMessage(null); setHistoryFirst(0); setAllUnread(false) }}
                 testId="hygiene-cluster"
               />
             )}
@@ -392,9 +396,17 @@ export default function ClusterHygiene() {
 
       {report && report.collectors.length > 0 && (
         <Callout tone="warning" className="shrink-0" data-testid="hygiene-collectors" title={tr('clusterHygiene.collectors', 'Could not read these lists, so their checks were skipped:')}>
+          {/* a long list keeps the table's place: a few lines, and the rest scrolls in the box once asked for */}
+          <div tabIndex={0} role="region" aria-label={tr('clusterHygiene.collectors', 'Could not read these lists, so their checks were skipped:')} className="max-h-32 overflow-y-auto">
           <ul className="list-disc pl-5 space-y-0.5">
-            {report.collectors.map((c) => <li key={c.what}><span className="font-mono">{c.what}</span> — {c.error}</li>)}
+            {(allUnread ? report.collectors : report.collectors.slice(0, UNREAD_SHOWN)).map((c) => <li key={c.what}><span className="font-mono">{c.what}</span> — {c.error}</li>)}
           </ul>
+          </div>
+          {report.collectors.length > UNREAD_SHOWN && (
+            <LinkButton aria-expanded={allUnread} onClick={() => setAllUnread((v) => !v)} data-testid="hygiene-collectors-more">
+              {allUnread ? tr('clusterHygiene.collectorsFewer', 'Show fewer') : tr('clusterHygiene.collectorsAll', 'Show all {{count}} lists', { count: report.collectors.length })}
+            </LinkButton>
+          )}
         </Callout>
       )}
 

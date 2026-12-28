@@ -54,7 +54,7 @@ describe('what is wrong with an answer that came back', () => {
   it('every code is said in both languages, and each has a case that raises it', async () => {
     const [en, ko] = await Promise.all([import('../../locales/en.json'), import('../../locales/ko.json')])
     const raised = new Set((cases as unknown as Case[]).flatMap((c) => c.codes))
-    const said = Object.keys(en.default.dashboards.aiChecks).filter((k) => k !== 'fix' && k !== 'unchecked')
+    const said = Object.keys(en.default.dashboards.aiChecks).filter((k) => k !== 'fix' && k !== 'unchecked' && !k.endsWith('_one'))
     expect([...raised].sort()).toEqual(said.sort())
     expect(Object.keys(ko.default.dashboards.aiChecks)).toEqual(Object.keys(en.default.dashboards.aiChecks))
   })

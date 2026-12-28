@@ -9,8 +9,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.services import redact
 from app.security import TokenPayload
-from app.services.ai import console_links
+from app.services.ai import console_links, masked_writes
+from app.services.ai.masked_writes import holds_placeholder
 from app.services.ai.tool_dispatch import execute_function_with_context
 from tests.test_switch_cases import CASES
 
@@ -297,6 +299,46 @@ def test_each_read_tool_links_its_own_query_window_cluster_and_store():
     for name, args, (store, expr, kind, start, end) in cases:
         found = links(name=name, args=args)
         assert found == [{"store": store, "query": expr, "path": console_links.explore_path(store, expr, kind, start, end, CLUSTER)}], name
+
+
+def test_a_read_run_again_under_the_stores_own_label_links_what_was_run():
+    ran = '{k8s_namespace_name="depot"}'
+    said = json.dumps({"namespace_label_note": "run again", "logql": ran, "start": "2026-12-09T09:00:00Z", "end": "2026-12-09T11:00:00Z"})
+    assert [f["query"] for f in links(name="loki_query", args={"logql": '{namespace="depot"}'}, result=said)] == [ran]
+
+
+# What the model reads holds a placeholder in place of a masked value, and so does the query of a read run again (it is
+# taken from that text) and a query the model wrote from it. An address of those letters would open another query, so the
+# address holds no query; the entry stays, for the screen to draw the saved values by.
+@pytest.mark.parametrize("name, arg", [("loki_query", "logql"), ("prometheus_query", "promql"), ("traces_search", "traceql"), ("traces_metrics", "traceql")])
+@pytest.mark.parametrize("held", ["<REDACTED:password>", "<EMAIL_1>", "<PHONE_2>"])
+def test_the_address_of_a_query_holding_a_placeholder_holds_no_query(name, arg, held):
+    [found] = links(name=name, args={arg: f'x{{a="{held}"}}'})
+    assert found["query"] == f'x{{a="{held}"}}'
+    assert "&expr=&" in found["path"]
+
+
+def test_a_read_run_again_whose_query_comes_back_masked_is_in_no_address():
+    ran = '{k8s_namespace_name="depot"} |= "postgres://app:s3cretpass@db"'
+    said = redact.redact_text(json.dumps({"namespace_label_note": "run again", "logql": ran}), redact.Options(enabled=True, pii=True))[0]
+    assert "s3cretpass" not in said and "<REDACTED:" in said
+    [found] = links(name="loki_query", args={"logql": ran.replace("k8s_namespace_name", "namespace")}, result=said)
+    assert "&expr=&" in found["path"] and "s3cretpass" not in json.dumps(found)
+
+
+MASK_CASES = json.loads((FRONTEND / "utils" / "maskPlaceholder.cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", MASK_CASES, ids=lambda c: c["text"])
+def test_the_screen_and_the_server_read_the_same_placeholders(case):
+    assert holds_placeholder(case["text"]) is case["held"]
+
+
+def test_the_screens_placeholder_rule_is_the_servers():
+    written = (FRONTEND / "utils" / "exploreLinks.ts").read_text(encoding="utf-8")
+    assert f"const MASKED_PLACEHOLDER = /{masked_writes._NUMBERED_PLACEHOLDER.pattern}/\n" in written
+    held = " ".join(c["text"] for c in MASK_CASES if c["held"])
+    assert all(f"<{kind}_" in held for kind in redact.NUMBERED_KINDS.values())
 
 
 def test_a_fixed_window_keeps_its_two_times():

@@ -162,6 +162,8 @@ test.describe('audit gaps', () => {
 
   // 2026-10-21 (docs/audit-log-plan.md §5-2): the rows below did not exist before.
   test('AI model settings changes and the connection test are rows without header values', async ({ request }) => {
+    // the server gives an address that does not answer 50 s before it says so
+    test.setTimeout(120_000)
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
     const since = new Date(Date.now() - 2000).toISOString()
     const name = `e2e-audit-model-${Date.now().toString(36)}`

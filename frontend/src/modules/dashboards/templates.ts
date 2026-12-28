@@ -66,10 +66,13 @@ export function stateOf(t: Template, names: ReadonlySet<string> | null, usedIds:
   return truncated ? 'unknown' : 'none'
 }
 
-/** The templates the gallery shows: of a variant group, those the cluster has the data of (all of them when none has, or while not read). */
-export function shownTemplates<T extends Pick<Template, 'id' | 'variant'>>(items: readonly T[], stateOf: (t: T) => TemplateState): T[] {
-  const have = new Set(items.filter((t) => t.variant && stateOf(t) === 'have').map((t) => t.variant))
-  return items.filter((t) => !t.variant || !have.has(t.variant) || stateOf(t) === 'have')
+/**
+ * The templates the gallery shows: of a variant group, those the cluster has the data of (all of them when none has, or
+ * while not read) and those in use. `dataOf` is the state of a template by its data alone, whether or not it is in use.
+ */
+export function shownTemplates<T extends Pick<Template, 'id' | 'variant'>>(items: readonly T[], stateOf: (t: T) => TemplateState, dataOf: (t: T) => TemplateState = stateOf): T[] {
+  const have = new Set(items.filter((t) => t.variant && dataOf(t) === 'have').map((t) => t.variant))
+  return items.filter((t) => !t.variant || !have.has(t.variant) || dataOf(t) === 'have' || stateOf(t) === 'inUse')
 }
 
 /** Whether the person may make a dashboard from the template: its data is there, or not read (the checks then answer). */

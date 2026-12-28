@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   prometheus: 'on' as 'on' | 'off',
   names: [] as string[],
   labels: vi.fn(),
+  made: [] as string[],
 }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -18,11 +19,12 @@ vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => ({ metrics: { sta
 vi.mock('./api', () => ({
   queryApi: { labels: state.labels },
   dashboardsApi: {},
-  readList: async () => ({ items: [], total: 0, more: false }),
+  readList: async () => ({ items: state.made.map((id) => ({ id, name: id, title: id, tags: [`template:${id}`] })), total: 0, more: false }),
 }))
+vi.mock('./writes', () => ({ saveDashboard: async () => { state.made.push('tempo'); return { kind: 'saved', envelope: { dashboard: { metadata: { id: 'new' } } } } } }))
 vi.mock('./templates', async (importActual) => {
   const actual = await importActual<typeof import('./templates')>()
-  const tpl = (id: string, variant: string | undefined, requires: string[], optional?: string[]) => ({ id, title: id, description: '', tags: [], variant, requires, optional, panels: 1, dashboard: {} })
+  const tpl = (id: string, variant: string | undefined, requires: string[], optional?: string[]) => ({ id, title: id, description: '', tags: [], variant, requires, optional, panels: 1, dashboard: { metadata: { name: id } } })
   return {
     ...actual,
     templatesApi: { list: async () => ({ items: [tpl('tempo', 'svc', ['t1']), tpl('otel', 'svc', ['o1']), tpl('nodes', undefined, ['n1'], ['n2'])], tag_prefix: 'template:' }) },
@@ -39,6 +41,7 @@ import TemplatesTab from './TemplatesTab'
 let mounted: Mounted | null = null
 beforeEach(() => {
   state.prometheus = 'on'
+  state.made = []
   state.labels.mockReset()
   state.labels.mockImplementation(async () => ({ available: true, values: state.names }))
 })
@@ -89,6 +92,16 @@ describe('the Templates tab and the install sources', () => {
     state.labels.mockImplementation(async () => ({ available: true, values: ['n1'], truncated: true }))
     await draw()
     expect(notSeen()).toHaveLength(0)
+  })
+
+  it('says a template is in use as soon as a dashboard is made from it', async () => {
+    state.names = ['t1', 'o1']
+    const m = await draw()
+    const states = () => m.findAll((n) => n.attributes['data-testid'] === 'template-card').map((n) => n.attributes['data-state'])
+    expect(states().slice(0, 2)).toEqual(['have', 'have'])
+    await m.click(m.findAll((n) => n.attributes['data-testid'] === 'template-use')[0])
+    await m.settle()
+    expect(states().slice(0, 2)).toEqual(['inUse', 'have'])
   })
 
   it('shows the variant whose metrics the cluster has, both when neither has them, and marks the card an address names', async () => {

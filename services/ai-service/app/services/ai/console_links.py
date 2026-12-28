@@ -18,6 +18,7 @@ from typing import Any, Iterable, Optional
 from urllib.parse import urlencode
 
 from app.services import switch
+from app.services.ai.masked_writes import holds_placeholder
 
 ENV = "AI_TOOL_RESULT_DETAILS"
 MAX_LINKS = 8
@@ -387,7 +388,8 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     data = _parsed(result) if isinstance(result, str) else None
     if data is None or isinstance(data.get("status"), str) or data.get("error"):
         return []
-    expr = _text(args.get(arg))
+    # a log query run again under the store's own namespace label: the one whose result this is
+    expr = _text((data if data.get("namespace_label_note") and data.get(arg) else args).get(arg))
     if not expr or len(expr) > EXPLORE_EXPR_MAX:
         return []
     instant = function_name == "prometheus_query" and not _asks_for_range(args)
@@ -414,7 +416,9 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     # the trace store the answer was read from (tool-server names it on a cluster with two or more): Explore opens that one
     source = _text(data.get("trace_store")) if store == "tempo" else ""
     try:
-        path = explore_path(store, expr, kind, window[0], window[1], cluster, namespace, source)
+        # a query holding a placeholder for a masked value is not the query that was run, so the address holds none; the
+        # entry stays, for the screen to draw the saved values by, and the screen draws no link of it
+        path = explore_path(store, "" if holds_placeholder(expr) else expr, kind, window[0], window[1], cluster, namespace, source)
     except UnicodeEncodeError:
         return []
     return [{"store": store, "query": expr, "path": path, **({"namespace": namespace} if namespace else {})}]
@@ -504,6 +508,6 @@ async def explore_links(service: Any, function_name: str, args: Any, result: Any
     links = explore_links_of(found, getattr(service, "token", None), cluster, function_name, args, result, int(time.time() * 1000), viewer=viewer)
     # a metrics link that stands (module on, the person may open it, the read answered) also names the stored panels
     # that read the same metric; an investigation's links are made for no person, so they get none
-    if viewer and links and links[0]["store"] == "prometheus":
+    if viewer and links and links[0]["store"] == "prometheus" and not holds_placeholder(links[0]["query"]):
         links = links + await panel_links(service, links[0]["query"], cluster)
     return links

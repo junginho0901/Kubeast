@@ -95,9 +95,9 @@ describe('the file window', () => {
   it('says a file holds more traces than it shows, and a file trace cut at 2000 spans by the file reader, not the store', () => {
     const out = html(createElement(CutNotices, { results: [{ file: 'many.json', traces: [trace('aa01', [])], errors: [], cutTraces: 10 }, { file: 'few.json', traces: [], errors: [], cutTraces: 0 }] }))
     expect(out.match(/data-testid="trace-files-cut"/g)).toHaveLength(1)
-    expect(out).toContain('many.json: the file holds 11 traces; the first 1 are shown.')
+    expect(out).toContain('many.json: the file holds 11 traces; the first 1 is shown.')
     const cut = html(createElement(TraceWaterfall, { trace: { ...trace('aa01', [sp('1', 'web', undefined, 5)]), total: 2500, truncated: true, source: 'file' }, cluster: '' }))
-    expect(cut).toContain('The file&#x27;s trace has 2500 spans; the first 1 are shown: errors first, then by start.')
+    expect(cut).toContain('The file&#x27;s trace has 2500 spans; the first 1 is shown: errors first, then by start.')
     expect(cut).not.toContain('trace store&#x27;s answer')
     const store = html(createElement(TraceWaterfall, { trace: { ...trace('aa01', [sp('1', 'web', undefined, 5)]), total: 2500, truncated: true }, cluster: '' }))
     expect(store).toContain('trace store&#x27;s answer kept the first 1 of 2500 spans')

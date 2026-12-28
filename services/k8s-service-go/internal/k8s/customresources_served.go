@@ -76,7 +76,8 @@ func IsPolicyReportResource(group, plural string) bool {
 }
 
 func unreadCustomResources(err error) error {
-	if errors.Is(err, errNotLoaded) {
+	// refused credentials answer as every other read of the cluster does
+	if errors.Is(err, errNotLoaded) || apierrors.IsUnauthorized(err) {
 		return err
 	}
 	return fmt.Errorf("%w: %w", customResourceError(http.StatusServiceUnavailable, metav1.StatusReasonServiceUnavailable,

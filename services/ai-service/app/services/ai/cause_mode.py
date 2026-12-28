@@ -868,6 +868,7 @@ class Turn:
     read: set = field(default_factory=set)
     path_objects: bool = field(default_factory=_path_objects_on)  # ai.causePathObjects (ai/path_objects.py)
     limited: bool = False  # a grant limited to namespaces: no object of the cluster is named
+    undecided: bool = False  # the chat's answer language is the model's to choose (language.Undecided)
     brief_path: Optional[dict] = None  # the Services of the incident brief's path section (path_objects.brief_path)
     objects_noted: list = field(default_factory=list)  # the rules of the objects a note named
     tried: set = field(default_factory=set)
@@ -1121,6 +1122,8 @@ class Turn:
         in their system prompt alone, and a run reading English results and an English note can drift into another."""
         if self.report:  # the settings' language, else the report as it stands
             what = self.language or "the language of the report above"
+        elif self.undecided:
+            what = "the language the LANGUAGE OVERRIDE above calls for"
         else:
             what = f"{self.language}, the language of the question" if self.language else "the language of the report above"
         return f"Write the {'report' if self.report else 'answer'} in {what}. Keep command names, code and resource names as they are.\n\n"
@@ -1430,6 +1433,10 @@ class Turn:
         loop ends with; `sent` is how much of the shown text the screen has sent already, which stays as it is."""
         if not self.ledger or not text:
             return text or ""
+        if self.undecided:  # the sections the server writes are in the answer's language
+            from app.services.ai.language import Undecided, for_lines
+
+            self.korean = for_lines(Undecided("한"), text) != ""
         try:
             out = cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final, json_ending=self._json_ending())
         except Exception as e:  # noqa: BLE001 - the text without its block, no ruled-out part
@@ -1637,11 +1644,13 @@ class Screen:
         return self._first(rest)
 
 
-def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = ()) -> Optional[Turn]:
+def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[str] = (),
+              said: Optional[str] = None) -> Optional[Turn]:
     """The mode for one AI Chat answer (the API-key loop and a Claude subscription's), or None: off, no tool offered or not
     a cause question. Its tools and prompt take the place of the turn's; its answer keeps its hypotheses (cause_ledger).
     `grant`: the namespaces the person's grant is limited to (grant_of), whose axes outside it are neither noted nor
-    counted, the prompt saying so after its rules."""
+    counted, the prompt saying so after its rules. `said`: the message whose language the answer is in
+    (language.spoken), `message` when not given."""
     if not on() or not tools or not is_cause_question(message):
         return None
     from app.services.ai import value_question
@@ -1649,7 +1658,7 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     if value_question.light(message):  # ai.causeValueLight: a value, a ranking or a count goes without the mode
         return None
     from app.services.ai import prompts
-    from app.services.ai.language import detect_response_language
+    from app.services.ai.language import Undecided, detect_response_language
 
     from app.services import cause_naming
     from app.services.ai import cause_counter
@@ -1694,11 +1703,12 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
         prompt = prompt.replace(cause_ledger.CHAT_RULES, cause_ledger.CHAT_RULES + rule, 1)
     prompt = tuned_rules(prompt)  # ai.causeTimeMatch, ai.causeDefectNamed
     turn = Turn(offered=offered, tools=picked, prompt=prompt, naming_after=cause_naming.on(),
-                ledger=True, korean=detect_response_language(message) == "Korean", outside=outside,
-                language=detect_response_language(message),
+                ledger=True, korean=detect_response_language(said or message) == "Korean", outside=outside,
+                language=detect_response_language(said or message),
                 asked=question_names(message or ""), counter=cause_counter.on(), path_rule=path,
                 trace_axis=trace_first.axis(offered, message or ""))
     turn.limited = bool(grant)
+    turn.undecided = isinstance(said, Undecided)
     from app.services.ai import cause_closing_json
 
     turn.json_asked = cause_closing_json.on() and cause_closing_json.mentions(message)  # ai.causeClosingJson
