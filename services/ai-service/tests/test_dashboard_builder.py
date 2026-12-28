@@ -562,6 +562,22 @@ async def test_the_stores_known_of_a_cluster_are_that_clusters(two_clusters, clu
     assert await _known_of(two_clusters, "c1") == ("victorialogs", 3600, "jaeger", "", {"metrics": "ok", "logs": "ok", "traces": "ok"})
 
 
+@pytest.mark.parametrize("unread, logs, traces", [("logSearch", "unread", "no_store"), ("traceStore", "no_store", "unread"), (None, "no_store", "no_store")])
+async def test_a_store_whose_list_of_clusters_was_not_read_is_its_own(two_clusters, monkeypatch, unread, logs, traces):
+    """Each store says of itself that its clusters could not be read; neither speaks for the other."""
+    served = {name: {"enabled": True, "clusters": ["elsewhere"], **({"clustersUnread": True} if name == unread else {})}
+              for name in ("logSearch", "traceStore")}
+
+    async def found(_service, _cluster, _deadline):
+        return served
+
+    monkeypatch.setattr(dashboard_builder, "_features_found", found)
+    deadline = time.monotonic() + 5
+    assert [await dashboard_builder._store_offered(two_clusters, tool, "c2", deadline)
+            for tool in ("logs_labels", "logs_query", "traces_tags", "traces_search")] == [logs, logs, traces, traces]
+    assert await dashboard_builder._stores(two_clusters, two_clusters.token, "c2", "ok", deadline) == {"metrics": "ok", "logs": logs, "traces": traces}
+
+
 async def test_what_may_be_read_of_another_clusters_stores_is_asked_of_its_grant(two_clusters):
     token = SimpleNamespace(has_permission=lambda _p: False, has_permission_for_cluster=lambda _p, cluster: cluster == "c1")
     *_, stores = await _known_of(two_clusters, "c2", token)

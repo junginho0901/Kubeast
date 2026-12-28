@@ -1584,7 +1584,7 @@ def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
 
 def _not_listed(found: dict, tool: str) -> str:
     """Why /features does not name a store for the cluster: "unread" when the list of registered clusters was not read."""
-    said = found.get("logSearch" if tool.startswith("loki") else "traceStore") or {}
+    said = found.get("logSearch" if tool.startswith("logs") else "traceStore") or {}
     return "unread" if said.get("clustersUnread") else "no_store"
 
 
