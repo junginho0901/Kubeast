@@ -137,6 +137,9 @@ func escapeEnd(s string, i int) (int, rune) {
 	return end, rune(code)
 }
 
+// isSign: a byte of signs, two or more of which are a word of their own, as a value may hold no word.
+func isSign(c byte) bool { return strings.IndexByte("!#$%&()*+-./:;=?@^`{|}~", c) >= 0 }
+
 func tokens(s string) []token {
 	out := make([]token, 0, len(s)/6)
 	for i := 0; i < len(s); {
@@ -165,6 +168,15 @@ func tokens(s string) []token {
 				out = append(out, token{i, end, `\` + strconv.FormatInt(int64(letter), 16)})
 			}
 			i = end
+		case isSign(c):
+			start := i
+			for i < len(s) && isSign(s[i]) {
+				i++
+			}
+			if i-start < 2 {
+				continue
+			}
+			out = append(out, token{start, i, s[start:i]})
 		case c < utf8.RuneSelf:
 			i++
 		default:

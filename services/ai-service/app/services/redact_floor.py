@@ -90,11 +90,12 @@ def mask_names(text: str, stats: Stats) -> str:
 
 # --- the check ------------------------------------------------------------------
 
-# A mark; an escape, so a text reads the same with its line breaks spelled or not; a word; a letter outside ASCII, one each.
+# A mark; an escape, so a text reads the same with its line breaks spelled or not; a word; a letter outside ASCII, one
+# each; a run of two or more signs, as a value may hold no word. Quotes, commas and brackets make no run.
 _TOKEN = re.compile(
     r"<(?:REDACTED:[^<>\r\n]*|[A-Z]+_[0-9]+)>"
     r"|\\(?:u([0-9A-Fa-f]{4})|x([0-9A-Fa-f]{2})|U[0-9A-Fa-f]{8}|[abefnrtv0NLP_])"
-    "|([A-Za-z0-9_]+|[\u00c0-\u1fff\u2c00-\ud7ff\uf900-\uffef])"
+    "|([A-Za-z0-9_]+|[\u00c0-\u1fff\u2c00-\ud7ff\uf900-\uffef]|[!#$%&()*+./:;=?@^`{|}~-]{2,})"
 )
 _LETTER = re.compile("[\u00c0-\u1fff\u2c00-\ud7ff\uf900-\uffef]")
 _MARK = "<"  # a mark among the words
