@@ -171,7 +171,8 @@ def test_a_long_line_with_no_space_is_read_at_once():
 # answers with no sentence: a table, names alone or code alone, after a Korean or an English request
 _BARE = ["| 배포 | 상태 |\n|---|---|\n| checkout | 대기 |", "| deploy | state |\n|---|---|\n| checkout | waiting |",
          "checkout-api\ncart-api\norder-worker", "```\ncheckout-api 0/1 Pending\n```", "```\n주문 처리 실패\n```",
-         "## checkout\n\n```yaml\nreplicas: 0\n```", "**checkout**\n\n1. cart-api\n2. order-worker"]
+         "## checkout\n\n```yaml\nreplicas: 0\n```", "**checkout**\n\n1. cart-api\n2. order-worker",
+         "**checkout pods**\n\n| deploy | state |\n|---|---|\n| checkout | waiting |", "**checkout pods**:\n- cart-api"]
 
 
 @pytest.mark.parametrize("answered", _BARE)
@@ -181,6 +182,12 @@ def test_after_an_answer_with_no_sentence_the_users_last_sentence_is_named(answe
     said = spoken("cart-api", earlier, answered)
     assert isinstance(said, Undecided) and said.unsaid
     assert LAST_SAID in build_language_directive(said) and LAST_SAID in undecided_line(said)
+
+
+def test_a_typed_command_is_not_the_users_last_sentence():
+    said = spoken("cart-api", ["checkout 배포 상태 알려줘", "get pods checkout", "cart-api"], _BARE[1])
+    for told in (undecided_line(said), build_language_directive(said)):
+        assert "in their own words" in told and "a typed command, a query, a name or pasted output is not one" in told
 
 
 @pytest.mark.parametrize("answered", _BARE)
