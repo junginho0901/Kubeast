@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { onPreloadError, quietImport } from './quietImport'
+import { onPreloadError, quietImport, watchLeaving } from './quietImport'
 
 // A file that cannot be read reloads the page to get the new index.html: once for a file, not for as long as it cannot be read.
 
@@ -82,6 +82,26 @@ describe('the reload for a file that cannot be read', () => {
     expect(reload).not.toHaveBeenCalled()
     failed(unread('A-1.js'))
     expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('is not made, nor counted, while the page is being left', () => {
+    const heard = new Map<string, () => void>()
+    vi.stubGlobal('window', { sessionStorage: storage, addEventListener: (name: string, f: () => void) => { heard.set(name, f) } })
+    watchLeaving()
+    heard.get('beforeunload')!()
+    failed(unread('A-1.js'))
+    expect(reload).not.toHaveBeenCalled()
+    // the person stayed
+    vi.advanceTimersByTime(10_000)
+    failed(unread('A-1.js'))
+    expect(reload).toHaveBeenCalledTimes(1)
+    heard.get('pagehide')!()
+    vi.advanceTimersByTime(3_600_000)
+    failed(unread('B-1.js'))
+    expect(reload).toHaveBeenCalledTimes(1)
+    heard.get('pageshow')!()
+    failed(unread('B-1.js'))
+    expect(reload).toHaveBeenCalledTimes(2)
   })
 
   it('is made for another file while a quiet import is still on its way', async () => {

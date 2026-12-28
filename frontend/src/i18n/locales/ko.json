@@ -7451,6 +7451,7 @@
   },
   "goto": {
     "failed": "Go to를 불러오지 못했습니다. 페이지를 새로 고치세요.",
+    "listFailed": "{{group}} 목록을 불러오지 못했습니다. 페이지를 새로 고치세요.",
     "placeholder": "화면, 클러스터, Pod, 종류",
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",

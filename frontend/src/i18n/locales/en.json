@@ -6713,6 +6713,7 @@
   },
   "goto": {
     "failed": "Go to could not be loaded. Reload the page.",
+    "listFailed": "The {{group}} list could not be loaded. Reload the page.",
     "placeholder": "Screen, cluster, pod or kind",
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",

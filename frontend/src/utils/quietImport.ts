@@ -35,13 +35,26 @@ function noteReload(error: unknown): boolean {
   }
 }
 
+// when a navigation away began: WebKit fails the imports it cuts short, which are not files that are missing
+let leftAt = -Infinity
+// beforeunload can be answered with "stay", after which nothing says so
+const LEAVING_FOR_MS = 10_000
+
+export function watchLeaving(): void {
+  window.addEventListener('beforeunload', () => { leftAt = Date.now() })
+  window.addEventListener('pagehide', () => { leftAt = Infinity })
+  // a page taken back from the back/forward cache
+  window.addEventListener('pageshow', () => { leftAt = -Infinity })
+}
+
 /**
  * What the page does on vite:preloadError: it reloads, once for a file. A reload not made leaves the rejection to the
- * place that asked (its error boundary). The event is sent right before the import is rejected with the same error, so
- * whether a quiet import asked is known a task later.
+ * place that asked (its error boundary), as does a page being left, which counts nothing. The event is sent right
+ * before the import is rejected with the same error, so whether a quiet import asked is known a task later.
  */
 export function onPreloadError(error?: unknown, reload: () => void = () => window.location.reload()): void {
   setTimeout(() => {
+    if (Date.now() - leftAt < LEAVING_FOR_MS) return
     if (!(typeof error === 'object' && error !== null && shown.has(error)) && noteReload(error)) reload()
   })
 }
