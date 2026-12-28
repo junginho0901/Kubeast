@@ -14683,7 +14683,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: auth-service
         spec:
@@ -14830,7 +14830,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: ai-service
         spec:
@@ -14996,7 +14996,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: k8s-service
         spec:
@@ -15196,7 +15196,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: k8s-service-query
         spec:
@@ -15411,7 +15411,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: session-service
         spec:
@@ -15608,7 +15608,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: tool-server
         spec:
@@ -15757,7 +15757,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: model-config-controller-go
         spec:
@@ -18668,7 +18668,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: c08514a06215050670c21b735841e82b2d7e1c43c3a1e3e6f3a169b6a30dd8ff
+            checksum/config: ff5426242635d1fc0c7ffe2a75f0f443f19a6ef7a23251ca526da3a15e566b6d
           labels:
             app: dashboards-service
         spec:
