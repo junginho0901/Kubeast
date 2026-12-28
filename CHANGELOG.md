@@ -67,7 +67,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - Dashboards, AI draft of a variable: when nothing could be put in the form, the form says so and offers to ask again.
 - AI chat: in a conversation with earlier questions the model is told to say which namespace it narrowed to, and to say that a name was not found rather than put another in its place.
-- AI chat: Korean outside quotes and code is answered in Korean. In a conversation with Korean, a message without it is left to the model, told to answer an English sentence in English and names or pasted output in the conversation's language.
+- AI chat: Korean outside quotes and code is answered in Korean. After an English answer a message without it is answered in English; otherwise, in a conversation with Korean, it is left to the model, told to answer an English sentence in English and names or pasted output in Korean.
 - AI `loki_query` that picks error lines by their words says these are not log levels, and for a count that found something gives the level filter the lines support, or says why it gives none; the anomaly ranking says its error-line count is a count of words.
 - "Open in Explore": a query holding a placeholder for a masked value has no link, where the address was made of the placeholder.
 - AI chat: a name that is not found is to be said so first, in the first question too; the cause mode answers in the conversation's language; an answer of a turn that had read tools and called none ends with a line saying it was written without a new read of the cluster.

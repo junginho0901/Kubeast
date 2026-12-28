@@ -97,7 +97,10 @@ def without_unread_note(answer: str) -> str:
 def no_answer(question: str, setting: str, finish_reason: Optional[str] = None, *, used_all: bool = True) -> str:
     """What the chat shows when an answer has no text, in the language of the question: that the calls are used up,
     unless the answer ended at its length or the provider's filter stopped it (the last finish reason), or the run that
-    would have written it did not start (NOT_STARTED)."""
+    would have written it did not start (NOT_STARTED). In both languages where the model was to choose (Undecided):
+    there is no answer to go by."""
+    if isinstance(question, Undecided):
+        return "\n\n".join(no_answer(one, setting, finish_reason, used_all=used_all) for one in (str(question), ""))
     korean = detect_response_language(question) == "Korean"
     if finish_reason == NOT_STARTED:
         if korean:

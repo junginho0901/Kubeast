@@ -1130,7 +1130,9 @@ async def _session_chat_turn(
         ]
         older_history, recent_history = history_mod.split_history(history_for_model)
         # the message whose language the answer is in: a bare name or number keeps the conversation's
-        spoken = language.spoken(message, [m.content for m in history_for_model if m.role == "user"])
+        answered = next((m.content for m in reversed(history_for_model) if m.role == "assistant"), "")
+        spoken = language.spoken(message, [m.content for m in history_for_model if m.role == "user"],
+                                 service._sanitize_history_content("assistant", answered))
 
         messages = [{
             "role": "system",
@@ -1302,6 +1304,8 @@ async def _session_chat_turn(
             facts.attach(messages, base_block)
         # our own fixed sentence, outside the data blocks and after the system text, which the model's cache keeps
         facts.attach(messages, change_line)
+        if isinstance(spoken, language.Undecided):  # beside the message it is about: a subscription's system text stands before the history
+            facts.attach(messages, language.UNDECIDED_LINE)
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"

@@ -58,7 +58,7 @@ def parsed(events):
 
 
 async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
-                   said=("well?",), directed=None, reply=None, finish=None):
+                   said=("well?",), directed=None, reply=None, finish=None, answered=None):
     """A turn whose model calls the tool once, gets `answer` and writes one sentence."""
     from app.services.ai import streaming
 
@@ -72,7 +72,10 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
             saved.append({"role": role, "content": content, **kw})
 
         async def get_messages(self, sid):
-            return [SimpleNamespace(role="user", content=text) for text in said]
+            history = [SimpleNamespace(role="user", content=text) for text in said]
+            if answered is not None:  # the answer before the question
+                history.insert(len(history) - 1, SimpleNamespace(role="assistant", content=answered))
+            return history
 
         async def get_context(self, sid):
             return None
@@ -277,6 +280,46 @@ async def test_the_line_is_in_the_language_the_model_chose(monkeypatch, reply, l
     events, _, _ = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("파드 봐줘", "why is it so"), reply=reply)
 
     assert "".join(e.get("content", "") for e in events if isinstance(e, dict)).strip() == f"{reply}\n\n{line}"
+
+
+def asked(calls):
+    return [m for m in calls[0] if m["role"] == "user"][-1]["content"]
+
+
+# the line beside the question is sent only where the model chooses the language; every other turn sends the question alone
+@pytest.mark.asyncio
+@pytest.mark.parametrize("earlier,answered,message,left", [
+    ("파드 봐줘", None, "ledger-worker", True),
+    ("파드 봐줘", "파드가 둘입니다.", "why is it so", True),
+    ("파드 봐줘", "", "ledger-worker", True),
+    ("파드 봐줘", "Two pods.", "ledger-worker", False),
+    ("show the pods", "Two pods.", "ledger-worker", False),
+    ("파드 봐줘", "Two pods.", "왜 그래", False),
+])
+async def test_the_line_beside_the_question_is_sent_only_where_the_model_chooses(monkeypatch, earlier, answered, message, left):
+    from app.services.ai.language import UNDECIDED_LINE
+
+    events, saved, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=(earlier, message),
+                                          answered=answered, reply="Two pods.")
+
+    assert asked(calls).startswith(message) and asked(calls).endswith(f"\n\n{UNDECIDED_LINE}") is left
+    assert json.dumps(calls[0], ensure_ascii=False).count("[Answer language, not written by the user]") == int(left)
+    for words in (json.dumps(events, ensure_ascii=False), json.dumps(saved, ensure_ascii=False, default=str)):
+        assert "Answer language, not written by the user" not in words
+
+
+@pytest.mark.asyncio
+async def test_the_floating_chat_is_told_the_language_the_same_way(monkeypatch):
+    from app.services.ai import streaming
+    from app.services.ai.language import UNDECIDED_LINE
+
+    whole = streaming.session_chat_stream
+    monkeypatch.setattr(streaming, "session_chat_stream",
+                        lambda *a, **k: whole(*a, **k, system_prompt_override="You answer from what the screen shows."))
+    for answered, left in ((None, True), ("Two pods.", False)):
+        _, _, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("파드 봐줘", "ledger-worker"),
+                                     answered=answered, reply="Two pods.")
+        assert asked(calls).startswith("ledger-worker") and asked(calls).endswith(f"\n\n{UNDECIDED_LINE}") is left
 
 
 def test_the_model_reads_no_line_of_an_earlier_answer():

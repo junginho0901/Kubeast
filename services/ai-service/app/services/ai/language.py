@@ -46,12 +46,29 @@ def _own(text: str) -> str:
     return _QUOTED.sub(" ", _CODE_SPAN.sub(" ", text or ""))
 
 
-def spoken(message: str, earlier: Sequence[str]) -> str:
+def answer_language(answer: str) -> str:
+    """The language an answer is written in, by the share of Hangul in its own words, "" when it has none: an English answer
+    may show a Korean log line, and a Korean one is full of English names."""
+    own = _own(answer)
+    hangul, latin = sum("가" <= ch <= "힣" for ch in own), sum(ch.isascii() and ch.isalpha() for ch in own)
+    return "" if not hangul + latin else "Korean" if hangul >= 0.2 * (hangul + latin) else "English"
+
+
+UNDECIDED_LINE = (
+    "[Answer language, not written by the user] The language of the user's message above decides, not that of the conversation. "
+    "If the user wrote a sentence, a question or a request in English there, write everything from your first word in English. "
+    "If it is only names, numbers, pasted output or a reply of a word or two, go on in Korean."
+)
+
+
+def spoken(message: str, earlier: Sequence[str], answered: str = "") -> str:
     """The message whose language the answer is in, or Undecided. Code decides two cases only: Korean outside quotes and
     code is answered in Korean, and with no Korean earlier a message without it is answered in English."""
     own = _own(message)
     if detect_response_language(own) == "Korean":
         return message
+    if answer_language(answered) == "English":  # the conversation is in English by now
+        return own if own.strip() else message
     korean = next((said for said in reversed(earlier) if detect_response_language(_own(said)) == "Korean"), None)
     if korean is not None:
         return Undecided(korean)
@@ -60,10 +77,7 @@ def spoken(message: str, earlier: Sequence[str]) -> str:
 
 def for_lines(said: str, answer: str) -> str:
     """What a line of the server's under `answer` takes its language from: the answer's own words where the model chose."""
-    own = _own(answer)
-    if isinstance(said, Undecided) and own.strip() and detect_response_language(own) == "English":
-        return ""
-    return said
+    return "" if isinstance(said, Undecided) and answer_language(answer) == "English" else said
 
 
 # part of the line after the history, in every turn of AI Chat

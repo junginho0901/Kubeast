@@ -63,3 +63,37 @@ async def test_the_words_for_no_answer_to_a_bare_name_are_in_the_conversations_l
     _, saved, _ = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("depot 파드 봐줘", "quartz"), reply="",
                                  finish="content_filter")
     assert "콘텐츠 필터" in [row["content"] for row in saved if row["role"] == "assistant"][-1]
+
+
+# the answer before says what the conversation is in by now
+@pytest.mark.parametrize("answered", ["Two pods are restarting.",
+                                      'The log says "결제 서버 연결에 실패했습니다" and "잠시 후 다시 시도해 주세요" every minute.',
+                                      "The payment call is failing: the log line reads 결제 실패, twice an hour, from the ledger pods.",
+                                      "```\n결제 서버 연결에 실패했습니다\n```\nThe payment call fails."])
+@pytest.mark.parametrize("message", ["ledger-worker", "why does it restart"])
+def test_after_an_english_answer_a_message_without_korean_is_answered_in_english(answered, message):
+    said = spoken(message, [*EARLIER, message], answered)
+    assert not isinstance(said, Undecided) and detect_response_language(said) == "English"
+
+
+@pytest.mark.parametrize("answered", ["", "파드가 둘 재시작합니다.", "ledger-worker 파드가 계속 다시 시작합니다. 마지막 종료 까닭은 메모리 부족입니다.", "```\nx\n```"])
+def test_after_a_korean_answer_or_none_the_model_chooses(answered):
+    assert isinstance(spoken("ledger-worker", EARLIER, answered), Undecided)
+
+
+def test_an_english_line_of_the_server_stays_english_under_an_answer_that_quotes_korean():
+    said = spoken("ledger-worker", EARLIER)
+    answer = "The log says **결제 실패** twice, so the payment call is failing."
+    assert detect_response_language(for_lines(said, answer)) == "English"
+
+
+@pytest.mark.parametrize("finish,used_all", [("content_filter", True), ("length", True), (None, True), (None, False)])
+def test_the_words_for_no_answer_are_in_both_languages_where_the_model_chose(finish, used_all):
+    from app.services.ai.chat_steps import no_answer
+
+    said = spoken("ledger-worker", EARLIER)
+    both = no_answer(said, "chat.maxSteps", finish, used_all=used_all)
+    korean = no_answer(EARLIER[0], "chat.maxSteps", finish, used_all=used_all)
+    english = no_answer("show me", "chat.maxSteps", finish, used_all=used_all)
+    assert both == f"{korean}\n\n{english}"
+    assert isinstance(spoken("ledger-worker", EARLIER, both), Undecided)  # it says nothing of the conversation's language
