@@ -83,7 +83,7 @@ export default function GoToWindow({ screens, moduleSources, onClose }: {
 
   const moduleGroups: GoToGroup[] = usable.map((m, i) => {
     const q = modules[i]
-    if (q.isError) return { id: `module:${m.module}`, title: m.group, items: [], note: { kind: isForbiddenError(q.error) ? 'refused' : 'failed', text: failureText(q.error) } }
+    if (q.isError) return { id: `module:${m.module}`, title: m.group, items: [], note: { kind: isForbiddenError(q.error) ? 'refused' : 'failed', text: 'response' in q.error ? failureText(q.error) : t('goto.failed', { defaultValue: 'Go to could not be loaded. Reload the page.' }) } }
     if (typed && q.isPending) return { id: `module:${m.module}`, title: m.group, items: [], note: { kind: 'reading', text: t('goto.reading', { defaultValue: 'Reading…' }) } }
     const answer = q.data
     const lines = Array.isArray(answer) ? answer : answer?.items

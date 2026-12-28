@@ -35,3 +35,16 @@ describe('Go to window without a matching pod', () => {
     expect(en.goto.noPod).toBe(said)
   })
 })
+
+describe('Go to window with a module whose list cannot be read', () => {
+  it.each([
+    ['its file', new TypeError('Failed to fetch dynamically imported module: https://x/assets/goTo-1.js'), en.goto.failed],
+    ['an answer of the server', Object.assign(new Error('500'), { response: { status: 500, data: { detail: 'the store is down' } } }), 'the store is down'],
+  ])('says it for %s', async (_, error, words) => {
+    const source = { module: 'm', group: 'Dashboards', permission: 'p', load: () => Promise.reject(error) }
+    mounted = await mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(GoToWindow, { screens: [], moduleSources: [source], onClose: () => {} })))
+    await mounted.change(mounted.find('goto-input'), 'z')
+    for (let i = 0; i < 5; i++) await mounted.settle()
+    expect(mounted.find('goto-note-module:m')?.textContent).toBe(words)
+  })
+})
