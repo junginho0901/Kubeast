@@ -315,6 +315,12 @@ _ENV_LIST_YAML = re.compile(
 _ENV_LIST_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\]|\\.)*+)(")')
 # The same entry whose value has no closing quote on its line, as a cut answer ends.
 _ENV_CUT_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)++)()$', re.M)
+# _ENV_LIST_JSON with the value written before the name.
+_ENV_VALUE_FIRST_JSON = re.compile(r'("value"[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)*+)("[ \t]*,[ \t\r\n]*"name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)")')
+# The entry inside a JSON string, its quotes escaped once and its line breaks spelled. A value with no closing quote on
+# its line ends there, as a cut answer does.
+_ENV_LIST_ESCAPED = re.compile(r'(\\"name\\"(?:[ \t]|\\[nrt])*+:(?:[ \t]|\\[nrt])*+\\"([A-Za-z0-9_.\-]+)\\"(?:[ \t]|\\[nrt])*+,(?:[ \t]|\\[nrt])*+\\"value\\"(?:[ \t]|\\[nrt])*+:(?:[ \t]|\\[nrt])*+\\")((?:[^"\\\r\n]|\\\\\\"|\\\\\\\\|\\[^"\\])*+)(\\"|$)', re.M)
+_ENV_VALUE_FIRST_ESCAPED = re.compile(r'(\\"value\\"(?:[ \t]|\\[nrt])*+:(?:[ \t]|\\[nrt])*+\\")((?:[^"\\\r\n]|\\\\\\"|\\\\\\\\|\\[^"\\])*+)(\\"(?:[ \t]|\\[nrt])*+,(?:[ \t]|\\[nrt])*+\\"name\\"(?:[ \t]|\\[nrt])*+:(?:[ \t]|\\[nrt])*+\\"([A-Za-z0-9_.\-]+)\\")')
 # The `name:` line of an env entry, whose `value:` on the next line may go over several lines.
 _ENV_NAME_LINE = re.compile(r'^[ \t]*(?:-[ \t]+)?name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?$')
 
@@ -1922,6 +1928,11 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
                 return m.group(0)
             return m.group(1) + m.group(3) + "<REDACTED:" + m.group(2) + ">" + m.group(5) + m.group(6)
 
+        def _env_value_first(m: re.Match) -> str:
+            if not _key_is_sensitive(m.group(4)) or _value_stays(m.group(4), m.group(2)):
+                return m.group(0)
+            return m.group(1) + "<REDACTED:" + m.group(4) + ">" + m.group(3)
+
         text = _mask_block_values(text, stats)
         text = _mask_folded_values(text, stats)
         text = _mask_list_values(text, stats)
@@ -1929,9 +1940,12 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         if '\\"' in text:
             text = _sub_count(_JSON_PAIR_PLAIN, text, _pair, stats, "key_name")
         text = _sub_count(_JSON_PAIR, text, _pair, stats, "key_name")
-        if '"name"' in text:
+        if '"name' in text:
+            text = _sub_count(_ENV_VALUE_FIRST_JSON, text, _env_value_first, stats, "key_name")
+            text = _sub_count(_ENV_VALUE_FIRST_ESCAPED, text, _env_value_first, stats, "key_name")
             text = _sub_count(_ENV_LIST_JSON, text, _env_json, stats, "key_name")
             text = _sub_count(_ENV_CUT_JSON, text, _env_json, stats, "key_name")
+            text = _sub_count(_ENV_LIST_ESCAPED, text, _env_json, stats, "key_name")
         text = _mask_quoted_lines(text, stats)
         text = _sub_on_credential_lines(_KEY_VALUE_LINE, text, _line, stats, "key_name")
         if "name:" in text and "value:" in text:

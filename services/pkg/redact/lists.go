@@ -72,7 +72,14 @@ func maskArguments(items []string, programs map[string]bool, st *Stats) []string
 			before = items[i-1]
 		}
 		masked := item
+		flag, value, _ := strings.Cut(item, "=")
 		switch {
+		case strings.Contains(value, " ") && listFlag.MatchString(flag) && !turnsOff(strings.TrimLeft(flag, "-")):
+			// an earlier rule may have marked the first word only
+			if key := strings.TrimLeft(flag, "-"); isListValue(key, value) ||
+				(strings.HasPrefix(value, "<REDACTED:") && strings.Contains(value, "> ")) {
+				masked = flag + "=<REDACTED:" + key + ">"
+			}
 		case listFlag.MatchString(before) && !turnsOff(strings.TrimLeft(before, "-")):
 			if key := strings.TrimLeft(before, "-"); isListValue(key, item) {
 				masked = "<REDACTED:" + key + ">"

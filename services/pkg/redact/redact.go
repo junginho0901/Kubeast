@@ -155,6 +155,14 @@ var envListJSON = regexp.MustCompile(`("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ 
 // envCutJSON: the same entry whose value has no closing quote on its line, as a cut answer ends.
 var envCutJSON = regexp.MustCompile(`(?m)("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)+)()$`)
 
+// envValueFirstJSON is envListJSON with the value written before the name.
+var envValueFirstJSON = regexp.MustCompile(`("value"[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)*)("[ \t]*,[ \t\r\n]*"name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)")`)
+
+// envListEscaped / envValueFirstEscaped: the entry inside a JSON string, its quotes escaped once and its line breaks
+// spelled. A value with no closing quote on its line ends there, as a cut answer does.
+var envListEscaped = regexp.MustCompile(`(?m)(\\"name\\"(?:[ \t]|\\[nrt])*:(?:[ \t]|\\[nrt])*\\"([A-Za-z0-9_.\-]+)\\"(?:[ \t]|\\[nrt])*,(?:[ \t]|\\[nrt])*\\"value\\"(?:[ \t]|\\[nrt])*:(?:[ \t]|\\[nrt])*\\")((?:[^"\\\r\n]|\\\\\\"|\\\\\\\\|\\[^"\\])*)(\\"|$)`)
+var envValueFirstEscaped = regexp.MustCompile(`(\\"value\\"(?:[ \t]|\\[nrt])*:(?:[ \t]|\\[nrt])*\\")((?:[^"\\\r\n]|\\\\\\"|\\\\\\\\|\\[^"\\])*)(\\"(?:[ \t]|\\[nrt])*,(?:[ \t]|\\[nrt])*\\"name\\"(?:[ \t]|\\[nrt])*:(?:[ \t]|\\[nrt])*\\"([A-Za-z0-9_.\-]+)\\")`)
+
 // envNameLine: the `name:` line of an env entry, whose `value:` on the next line may go over several lines.
 var envNameLine = regexp.MustCompile(`^[ \t]*(?:-[ \t]+)?name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?$`)
 
@@ -948,8 +956,17 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 				return sub[1] + key + sub[3] + "<REDACTED:" + key + ">" + sub[5]
 			}, &st, "key_name")
 		}
-		if strings.Contains(s, `"name"`) {
-			for _, re := range []*regexp.Regexp{envListJSON, envCutJSON} {
+		if strings.Contains(s, `"name`) {
+			for _, re := range []*regexp.Regexp{envValueFirstJSON, envValueFirstEscaped} {
+				s = replaceCount(re, s, func(m string) string {
+					sub := re.FindStringSubmatch(m)
+					if !keyIsSensitive(sub[4]) || valueStays(sub[4], sub[2]) {
+						return m
+					}
+					return sub[1] + "<REDACTED:" + sub[4] + ">" + sub[3]
+				}, &st, "key_name")
+			}
+			for _, re := range []*regexp.Regexp{envListJSON, envCutJSON, envListEscaped} {
 				s = replaceCount(re, s, func(m string) string {
 					sub := re.FindStringSubmatch(m)
 					if !keyIsSensitive(sub[2]) || valueStays(sub[2], sub[3]) {

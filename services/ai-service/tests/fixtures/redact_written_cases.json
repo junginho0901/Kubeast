@@ -454,6 +454,36 @@
    "name": "a written tab inside a quoted printf",
    "input": "mysql -uroot -p\"$(printf 'Qz7demo-pw12345\\t')\"",
    "want": "mysql -uroot -p\"<REDACTED:password>\""
+  },
+  {
+   "name": "env entry inside a string",
+   "input": "level=info msg=\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"value\\\":\\\"Qz7demo-pw\\\"}\" code=1",
+   "want": "level=info msg=\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"value\\\":\\\"<REDACTED:DB_PASSWORD>\\\"}\" code=1"
+  },
+  {
+   "name": "env entry inside a string, value with spaces",
+   "input": "level=info msg=\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"value\\\":\\\"Qz7demo pw Lm8 Hd2\\\"}\" code=1",
+   "want": "level=info msg=\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"value\\\":\\\"<REDACTED:DB_PASSWORD>\\\"}\" code=1"
+  },
+  {
+   "name": "env entry inside a string, value first",
+   "input": "level=info msg=\"{\\\"value\\\":\\\"Qz7demo pw Lm8 Hd2\\\",\\\"name\\\":\\\"DB_PASSWORD\\\"}\" code=1",
+   "want": "level=info msg=\"{\\\"value\\\":\\\"<REDACTED:DB_PASSWORD>\\\",\\\"name\\\":\\\"DB_PASSWORD\\\"}\" code=1"
+  },
+  {
+   "name": "env entry inside a string over spelled lines",
+   "input": "{\\\"name\\\": \\\"API_TOKEN\\\",\\n  \\\"value\\\": \\\"Qz7demo-pw\\\"}",
+   "want": "{\\\"name\\\": \\\"API_TOKEN\\\",\\n  \\\"value\\\": \\\"<REDACTED:API_TOKEN>\\\"}"
+  },
+  {
+   "name": "env entry inside a cut string",
+   "input": "{\"msg\":\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"value\\\":\\\"Qz7demo-pw",
+   "want": "{\"msg\":\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"value\\\":\\\"<REDACTED:DB_PASSWORD>"
+  },
+  {
+   "name": "env entry, value first",
+   "input": "env: {\"value\":\"Qz7demo-pw\",\"name\":\"DB_PASSWORD\"}",
+   "want": "env: {\"value\":\"<REDACTED:DB_PASSWORD>\",\"name\":\"DB_PASSWORD\"}"
   }
  ],
  "kept": [
@@ -609,7 +639,11 @@
   "mysql -uroot -p\"$(printf-secret a)\"",
   "app --password \"$(echo `cat /run/pw1`)\"",
   "mysql -uroot -p\"$(printf '%s' $PW)\"",
-  "mysql -uroot -p\"$(echo한글)\""
+  "mysql -uroot -p\"$(echo한글)\"",
+  "level=info msg=\"{\\\"name\\\":\\\"LOG_LEVEL\\\",\\\"value\\\":\\\"debug\\\"}\" code=1",
+  "level=info msg=\"{\\\"value\\\":\\\"debug\\\",\\\"name\\\":\\\"LOG_LEVEL\\\"}\" code=1",
+  "level=info msg=\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"valueFrom\\\":{\\\"secretKeyRef\\\":{\\\"name\\\":\\\"db-conn\\\",\\\"key\\\":\\\"url\\\"}}}\" code=1",
+  "level=info msg=\"[{\\\"name\\\":\\\"LOG_LEVEL\\\",\\\"value\\\":\\\"debug\\\"},{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"valueFrom\\\":{\\\"fieldRef\\\":{\\\"fieldPath\\\":\\\"x\\\"}}}]\" code=1"
  ],
  "objects": [
   {
