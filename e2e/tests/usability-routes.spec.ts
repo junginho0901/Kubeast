@@ -7,6 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { pagerRange, readEveryPage } from './list-pages'
 
 import { turnToRow } from './list-pages'
+import { ADMIN_EMAIL, ADMIN_PASSWORD, bearer, login, stamp } from './dashboards-crud-support'
 import { runKind } from './kind-names'
 
 // Usability and routes from the 2026-10 re-QA (PR-9c): old routes open the current screens, the sidebar groups by
@@ -177,18 +178,28 @@ test.describe('Usability and routes', () => {
     await drawer.getByRole('button', { name: /^(Cancel|취소)$/ }).first().click()
   })
 
-  test('the Audit target column names the kind with a bare ID', async ({ page }) => {
-    await page.goto('/admin/audit')
-    await page.getByPlaceholder('k8s.pod.delete').fill('admin.roles.create')
-    await page.getByRole('button', { name: /^(Search|조회)$/ }).first().click()
-    const firstRow = page.locator('main tbody tr').first()
-    await expect(firstRow).toBeVisible({ timeout: 15_000 })
-    // the rows of the search, not the unfiltered list still on screen: every Action cell is the one searched for
-    const cells = (i: number) => page.locator('main tbody tr').evaluateAll((rows, n) => rows.map((r) => (r as HTMLTableRowElement).cells[n]?.innerText.trim() ?? ''), i)
-    await expect.poll(async () => (await cells(3)).every((a) => a === 'admin.roles.create') || /No results|검색 결과/.test(await firstRow.innerText()), { timeout: 15_000 }).toBe(true)
-    test.skip((await page.locator('main tbody tr').count()) < 1 || /No results|검색 결과/.test(await firstRow.innerText()), 'no admin.roles.create rows yet')
-    const targets = await cells(4)
-    expect(targets.filter((t) => /^\d+$/.test(t ?? ''))).toEqual([])
-    expect(targets.some((t) => /^role\/\d+$/.test(t ?? ''))).toBe(true)
+  test('the Audit target column names the kind with a bare ID', async ({ page, request }) => {
+    const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
+    // a role made here, so the search below always has a row to find
+    const made = await request.post('/api/v1/auth/admin/roles', { headers: bearer(admin), data: { name: `e2e-audit-target-${stamp()}`, description: 'e2e', permissions: ['menu.dashboard'] } })
+    expect(made.status(), await made.text()).toBeLessThan(300)
+    const { id } = (await made.json()) as { id: number }
+    try {
+      await page.goto('/admin/audit')
+      await page.getByPlaceholder('k8s.pod.delete').fill('admin.roles.create')
+      await page.getByRole('button', { name: /^(Search|조회)$/ }).first().click()
+      // data rows only: the rows that fill the rest of the page sit in a body of their own, hidden from readers
+      const cells = (i: number) => page.locator('main tbody:not([aria-hidden]) tr').evaluateAll((rows, n) => rows.map((r) => (r as HTMLTableRowElement).cells[n]?.innerText.trim() ?? ''), i)
+      // the rows of the search, not the unfiltered list still on screen: there is a row, and every Action cell is the one searched for
+      await expect.poll(async () => {
+        const actions = await cells(3)
+        return actions.length > 0 && actions.every((a) => a === 'admin.roles.create')
+      }, { timeout: 15_000 }).toBe(true)
+      const targets = await cells(4)
+      expect(targets.filter((t) => /^\d+$/.test(t))).toEqual([])
+      expect(targets).toContain(`role/${id}`)
+    } finally {
+      await request.delete(`/api/v1/auth/admin/roles/${id}`, { headers: bearer(admin) })
+    }
   })
 })
