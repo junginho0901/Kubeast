@@ -83,8 +83,8 @@ UNDECIDED_LINE = (
 )
 
 
-# where the answer before does not say what the conversation is in, the user's last sentence does
-LAST_SAID = "the language of the last sentence or request the user wrote before it"
+# where the answer before does not say what the conversation is in, the user's last sentence does; a typed command does not
+LAST_SAID = "the language of the last sentence or request the user wrote in their own words before it (a typed command, a query, a name or pasted output is not one)"
 
 
 def undecided_line(said: Undecided) -> str:
