@@ -292,13 +292,17 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 	switch {
 	case n == 0:
 		names, cut, ok := w.nameCandidates(metric)
+		where := "the store"
+		if len(scopedNamespaces(ctx)) > 0 {
+			where = "those namespaces" // the names are listed from their series alone
+		}
 		switch {
 		case ok && len(names) > 0:
-			out = " Names in the store that hold parts of " + metric + " (candidates, not confirmed to be the metric meant): " + strings.Join(names, ", ") + "."
+			out = " Names in " + where + " that hold parts of " + metric + " (candidates, not confirmed to be the metric meant): " + strings.Join(names, ", ") + "."
 		case ok && cut:
-			out = " The list of names holding the longest part of " + metric + " was cut at its limit and none of the names read is a candidate, so the store may hold others."
+			out = " The list of names holding the longest part of " + metric + " was cut at its limit and none of the names read is a candidate, so " + where + " may hold others."
 		case ok:
-			out = " No other metric name in the store holds the parts of " + metric + "."
+			out = " No other metric name in " + where + " holds the parts of " + metric + "."
 		}
 	default:
 		sels := promSelectors(promql)
@@ -341,7 +345,7 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 				}
 			}
 			out += "."
-		case allRead && !isRange && filtersOut.MatchString(stripPromStrings(promql)) && onlyCountedSelectors(promql, sels):
+		case allRead && !isRange && filtersSeries(promql) && onlyCountedSelectors(promql, sels):
 			var each []string
 			for i, s := range sels {
 				each = append(each, fmt.Sprintf("%s: %d", clipSelector(s.text), counts[i]))
