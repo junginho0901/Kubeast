@@ -26,12 +26,12 @@ client.defaults.adapter = async (config) => {
   const params = { ...(config.params as Record<string, unknown>) }
   sent.push({ url: String(config.url), params })
   const answer = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config })
-  if (config.url === '/alerts/inbox') return answer({ items: [], total: 0, counts_by_cluster: { a: 0, b: 3 } })
+  if (config.url === '/alerts/inbox') return answer({ items: [], total: 0, counts_by_cluster: { a: 0, b: 3114 } })
   // c never answers
   if (params.cluster === 'c') return new Promise(() => {})
   if (config.url === '/cluster/cluster-counts') {
     if (params.cluster === 'b') throw refused(503)
-    return answer({ cluster_version: 'v1.34.2', node_count: null, pod_count: 42, refused: ['nodes'], estimated: ['pods'], partial: ['pods'] })
+    return answer({ cluster_version: 'v1.34.2', node_count: null, pod_count: 1042, refused: ['nodes'], estimated: ['pods'], partial: ['pods'] })
   }
   if (config.url === '/cluster/prometheus/query') {
     if (params.cluster === 'b') throw refused(403)
@@ -71,7 +71,8 @@ describe('Fleet', () => {
     await mounted.settle()
     const row = (id: string) => mounted!.find(`fleet-row-${id}`)?.textContent ?? ''
     expect(row('a')).toContain('fleet.forbidden')
-    expect(row('a')).toContain('≥≈42')
+    expect(row('a')).toContain('≥≈1,042')
+    expect(row('b')).toContain('3,114')
     expect(row('a')).toContain('12.3%')
     expect(row('b')).toContain('fleet.unreachable')
     expect(row('b')).toContain('fleet.forbidden')

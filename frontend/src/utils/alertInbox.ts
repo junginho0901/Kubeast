@@ -208,7 +208,7 @@ export function previewAnswers(asked: readonly object[], conditions: readonly ob
 // The clusters asked in one inbox read: the server takes INBOX_CLUSTERS_MAX. Over it the selected one is kept.
 export const INBOX_CLUSTERS_MAX = 50
 
-export function inboxClusterIds(ids: string[], selected: string): string[] {
+export function inboxClusterIds(ids: string[], selected: string, max = INBOX_CLUSTERS_MAX): string[] {
   const first = ids.includes(selected) ? [selected] : []
-  return [...first, ...ids.filter((id) => id !== selected).sort()].slice(0, INBOX_CLUSTERS_MAX).sort()
+  return [...first, ...ids.filter((id) => id !== selected).sort()].slice(0, max).sort()
 }

@@ -18,8 +18,8 @@ export const podsApi = {
   },
 
   /** One page of the Pods list: the server filters, sorts and counts (k8s-service pods_page.go). */
-  getPodPage: async (params: PodPageParams, ofWindow = false): Promise<PodPage> => {
-    const { data } = await client.get('/cluster/pods/page', { params, ...(ofWindow ? { ownsRefusal: true as const, listStatus: false as const } : {}) })
+  getPodPage: async (params: PodPageParams, ofWindow = false, limits?: { signal?: AbortSignal; timeout?: number }): Promise<PodPage> => {
+    const { data } = await client.get('/cluster/pods/page', { params, ...limits, ...(ofWindow ? { ownsRefusal: true as const, listStatus: false as const } : {}) })
     return data
   },
 

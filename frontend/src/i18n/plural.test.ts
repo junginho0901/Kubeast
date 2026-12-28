@@ -20,6 +20,13 @@ describe('plural forms', () => {
     expect(i18n.getFixedT('ko')('adminRoles.selectedCount', { count: 1 })).toBe(ko.adminRoles.selectedCount.replace('{{count}}', '1'))
   })
 
+  it('says one cluster refused the credentials in the singular, and several in the plural', () => {
+    const tEn = i18n.getFixedT('en')
+    expect(tEn('fleet.resources.credentialsRefusedNote', { clusters: 'a', count: 1 })).toBe("Cluster a refused Kubeast's credentials. An administrator has to replace its kubeconfig or token (Admin → Clusters).")
+    expect(tEn('fleet.resources.credentialsRefusedNote', { clusters: 'a, b', count: 2 })).toBe("Clusters a, b refused Kubeast's credentials. An administrator has to replace their kubeconfigs or tokens (Admin → Clusters).")
+    expect(i18n.getFixedT('ko')('fleet.resources.credentialsRefusedNote', { clusters: 'a', count: 1 })).toBe(ko.fleet.resources.credentialsRefusedNote.replace('{{clusters}}', 'a'))
+  })
+
   it('says one item for a Cluster View search that matched one pod, and items otherwise', () => {
     const tEn = i18n.getFixedT('en')
     expect(tEn('clusterView.countSuffix', { count: 1 })).toBe('item')

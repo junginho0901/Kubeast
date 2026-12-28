@@ -498,7 +498,37 @@
     "notReadNote": "알림 수는 한 번에 클러스터 {{shown}}개까지 읽습니다.",
     "alertsLast": "답이 끊기기 전에 받은 알림의 수입니다",
     "loading": "불러오는 중…",
-    "unreadable": "클러스터 목록을 읽지 못했습니다: {{reason}}"
+    "unreadable": "클러스터 목록을 읽지 못했습니다: {{reason}}",
+    "tab": {
+      "overview": "Overview",
+      "resources": "Resources"
+    },
+    "resources": {
+      "subtitle": "고른 클러스터의 Pod를 표 하나에 보여 줍니다. 탭을 열거나 조건을 바꾸거나 새로고침을 누를 때 읽습니다.",
+      "chosen": "클러스터 {{count}}개 중 {{chosen}}개 선택",
+      "namespace": "Namespace (Enter)",
+      "search": "Pod 검색 (Enter)",
+      "anyState": "모든 상태",
+      "busy": "사용 중",
+      "busyGaveUp": "읽는 사람이 많아 읽지 못했습니다. 새로고침을 누르면 다시 읽습니다.",
+      "notFound": "클러스터 없음",
+      "credentialsRefusedNote": "{{clusters}} 클러스터가 Kubeast의 자격 증명을 거절했습니다. 관리자가 Admin → Clusters에서 kubeconfig나 토큰을 바꿔야 합니다.",
+      "namesMore": "{{names}} 외 {{count}}개",
+      "update": "업데이트 필요",
+      "tooMany": "Pod가 너무 많습니다({{max}}개 초과). Namespace를 고르면 읽습니다.",
+      "tooManyAbout": "Pod가 너무 많습니다(약 {{about}}개). Namespace를 고르면 읽습니다.",
+      "some": "{{total}}개 중 {{shown}}개",
+      "inNamespaces": "{{rows}}, Namespace {{count}}개",
+      "notRead": "Namespace {{count}}개는 읽지 못했습니다.",
+      "open": "Pods에서 열기",
+      "clipped": "주소에 클러스터가 {{total}}개 있습니다. 앞 {{count}}개만 읽습니다.",
+      "stale": "마지막 확인 때 연결되지 않아 행이 지금과 다를 수 있습니다.",
+      "missing": "클러스터 {{total}}개 중 {{count}}개는 이 표에 없습니다.",
+      "line": "이 줄 아래에는 {{clusters}}의 행이 빠져 있습니다.",
+      "emptyPartly": "행이 없습니다. 마지막 확인 때 연결되지 않았거나 다 읽지 못한 클러스터가 있어 Pod가 있을 수 있습니다.",
+      "unchecked": "Namespace 이름은 확인하지 않습니다.",
+      "emptyChosen": "고른 클러스터에는 행이 없습니다. 나머지 클러스터는 읽지 않았습니다."
+    }
   },
   "nav": {
     "fleet": "Fleet",
