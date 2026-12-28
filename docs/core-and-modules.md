@@ -63,6 +63,7 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `oauth_grants` | core | auth-service | — |
 | `oauth_refresh_tokens` | core | auth-service | — |
 | `organizations` | core | auth-service. dashboards-service reads (the teams, `type = 'team'` or `'oidc_team'`). (teams, `type = 'team'` or `'oidc_team'`) | — |
+| `password_confirm_failures` | core | auth-service | auth-service, a sign-in's past the session lifetime, an account's after 24 hours |
 | `role_permissions` | core | auth-service | — |
 | `roles` | core | auth-service | — |
 | `user_cluster_roles` | core | auth-service | — |

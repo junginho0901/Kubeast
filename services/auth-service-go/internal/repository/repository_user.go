@@ -135,14 +135,24 @@ func (r *Repository) BumpTokenVersion(ctx context.Context, id string) error {
 	return err
 }
 
-// SaveLoginFailure stores the lockout state after a password failure
-// (handler.lockoutState decides it). lockedUntil nil = not locked.
-func (r *Repository) SaveLoginFailure(ctx context.Context, id string, failures int, lastFailure time.Time, lockedUntil *time.Time) error {
-	_, err := r.pool.Exec(ctx,
-		`UPDATE auth_users SET failed_logins = $1, last_failed_login = $2, locked_until = $3 WHERE id = $4`,
-		failures, lastFailure.UTC(), lockedUntil, id,
-	)
-	return err
+// CountLoginFailure adds one wrong password to the sign-in's lock count in one statement, so those sent at the same
+// moment each count: a failure before windowStart starts the count again, and reaching threshold (0: never) locks until
+// lockUntil. It answers the count and the lock as stored; an account that is gone counts nothing.
+func (r *Repository) CountLoginFailure(ctx context.Context, id string, now, windowStart, lockUntil time.Time, threshold int) (failures int, lockedUntil *time.Time, err error) {
+	err = r.pool.QueryRow(ctx,
+		`UPDATE auth_users SET failed_logins = CASE WHEN last_failed_login >= $2::timestamp THEN failed_logins + 1 ELSE 1 END,
+		     last_failed_login = $3::timestamp,
+		     locked_until = CASE
+		         WHEN $4::int > 0 AND (CASE WHEN last_failed_login >= $2::timestamp THEN failed_logins + 1 ELSE 1 END) >= $4::int
+		         THEN $5::timestamp ELSE locked_until END
+		 WHERE id = $1
+		 RETURNING failed_logins, locked_until`,
+		id, windowStart.UTC(), now.UTC(), threshold, lockUntil.UTC(),
+	).Scan(&failures, &lockedUntil)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil, nil
+	}
+	return failures, lockedUntil, err
 }
 
 // ResetLoginFailures clears the lockout state after a successful login.
@@ -229,9 +239,11 @@ func (r *Repository) UpdateUserProfile(ctx context.Context, id string, name *str
 	return err
 }
 
+// UpdateUserPassword sets the password. A new password also forgets the account's wrong confirmations.
 func (r *Repository) UpdateUserPassword(ctx context.Context, id, passwordHash string) error {
 	_, err := r.pool.Exec(ctx,
-		`UPDATE auth_users SET password_hash = $1, updated_at = $2 WHERE id = $3`,
+		`WITH cleared AS (DELETE FROM password_confirm_failures WHERE user_id = $3 AND auth_time = 0)
+		 UPDATE auth_users SET password_hash = $1, updated_at = $2 WHERE id = $3`,
 		passwordHash, time.Now().UTC(), id,
 	)
 	return err
@@ -273,10 +285,11 @@ func (r *Repository) MoveToSingleSignOn(ctx context.Context, id string) (SingleS
 }
 
 // UpdateUserPasswordEndingTokens sets the password and ends the tokens issued so far in one statement: a password
-// changed to shut someone out never stands while their token still works.
+// changed to shut someone out never stands while their token still works. The account's wrong confirmations go too.
 func (r *Repository) UpdateUserPasswordEndingTokens(ctx context.Context, id, passwordHash string) error {
 	_, err := r.pool.Exec(ctx,
-		`UPDATE auth_users SET password_hash = $1, token_version = token_version + 1, updated_at = $2 WHERE id = $3`,
+		`WITH cleared AS (DELETE FROM password_confirm_failures WHERE user_id = $3 AND auth_time = 0)
+		 UPDATE auth_users SET password_hash = $1, token_version = token_version + 1, updated_at = $2 WHERE id = $3`,
 		passwordHash, time.Now().UTC(), id,
 	)
 	return err

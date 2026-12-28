@@ -65,6 +65,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `oauth_grants` | 코어 | auth-service | — |
 | `oauth_refresh_tokens` | 코어 | auth-service | — |
 | `organizations` | 코어 | auth-service. dashboards-service가 읽음(팀, `type = 'team'` 또는 `'oidc_team'`). | — |
+| `password_confirm_failures` | 코어 | auth-service | auth-service(로그인 줄은 세션 수명이 지나면, 계정 줄은 24시간 뒤) |
 | `role_permissions` | 코어 | auth-service | — |
 | `roles` | 코어 | auth-service | — |
 | `user_cluster_roles` | 코어 | auth-service | — |

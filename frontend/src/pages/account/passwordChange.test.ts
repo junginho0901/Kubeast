@@ -1,6 +1,6 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { wrongCurrentPassword } from './passwordChange'
+import { confirmClosed, triesLeft, wrongCurrentPassword } from './passwordChange'
 
 // A typo in the current password stays in the Change password window: the server's 403 with its reason is said under
 // the field, and the API client signs out on a 401 only.
@@ -27,6 +27,21 @@ describe('the current password the server refused', () => {
     ]) {
       expect(wrongCurrentPassword(other), JSON.stringify(other)).toBe(false)
     }
+  })
+})
+
+describe('the counts the server answers', () => {
+  it('says the tries left of a wrong current password only', () => {
+    expect(triesLeft(answered(403, { reason: 'password_mismatch', attempts_left: 2 }))).toBe(2)
+    expect(triesLeft(answered(403, { reason: 'password_mismatch' }))).toBeNull()
+    expect(triesLeft(answered(503, { attempts_left: 2 }))).toBeNull()
+  })
+
+  it('reads when checking the password opens again', () => {
+    const data = { reason: 'password_confirm_closed', retry_at: '2026-12-29T00:00:00Z', reopens_by_sign_in: true }
+    expect(confirmClosed(answered(403, data))).toEqual({ retryAt: '2026-12-29T00:00:00Z', reopensBySignIn: true })
+    expect(confirmClosed(answered(403, { ...data, reopens_by_sign_in: false }))?.reopensBySignIn).toBe(false)
+    expect(confirmClosed(answered(403, { reason: 'password_mismatch' }))).toBeNull()
   })
 })
 
@@ -83,6 +98,11 @@ describe('a refused change through the API client', () => {
     const error = await changeAnswered(403, { detail: 'Invalid current password', reason: 'password_mismatch' })
     expect(wrongCurrentPassword(error)).toBe(true)
     expect({ assigned, calls }).toEqual({ assigned: [], calls: [] })
+  })
+
+  it('signs the person out when the server ended the sign-in after too many wrong passwords', async () => {
+    await changeAnswered(403, { detail: 'Too many wrong passwords; sign in again', reason: 'sign_in_ended' })
+    expect({ assigned, calls }).toEqual({ assigned: ['/login'], calls: ['/api/v1/auth/logout?end_sign_in=false'] })
   })
 
   it('where the 401 auth-service gave before signed the person out', async () => {

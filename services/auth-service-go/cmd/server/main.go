@@ -248,7 +248,8 @@ func main() {
 		slog.Info("access review enabled", "dormant_days", cfg.AccessReview.DormantDays, "interval_days", cfg.AccessReview.IntervalDays)
 	}
 	// Signed-out sign-ins stop mattering once every token of them has expired.
-	go signins.Run(ctx, signins.Cleaner{Store: repo, Keep: signins.KeepFor(time.Duration(cfg.JWTExpiresMinutes) * time.Minute)}, 10*time.Minute)
+	go signins.Run(ctx, signins.Cleaner{Store: repo, Keep: signins.KeepFor(time.Duration(cfg.JWTExpiresMinutes) * time.Minute),
+		CountKeep: signins.KeepCountsFor(time.Duration(cfg.SessionAbsoluteHours)*time.Hour, time.Duration(cfg.JWTExpiresMinutes)*time.Minute)}, 10*time.Minute)
 	// Dormant accounts: lock accounts with no activity for Days, every
 	// SweepHours. The handler's "sweep now" uses the same sweeper.
 	dormantSweeper := dormant.Sweeper{Store: repo, Audit: auditStore, Days: cfg.DormantAccounts.Days, ExemptAdmins: cfg.DormantAccounts.ExemptAdmins}

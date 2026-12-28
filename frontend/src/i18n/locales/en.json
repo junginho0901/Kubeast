@@ -3757,7 +3757,10 @@
       "confirm": "Confirm new password",
       "confirmPlaceholder": "Type again",
       "submit": "Update password",
-      "wrongCurrent": "The current password is wrong."
+      "wrongCurrent": "The current password is wrong.",
+      "confirmClosed": "Too many wrong passwords. The current password is not checked until {{time}}.",
+      "confirmReopen": "To open it now, log out and sign in with your password.",
+      "triesLeft": "Tries left before you are signed out: {{left}}."
     },
     "passwordRule": {
       "password_too_short": "password must be at least {{min_length}} characters",

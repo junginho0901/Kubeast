@@ -35,6 +35,8 @@ type AuthHandler struct {
 	listClusterIDs func(context.Context) ([]string, error)
 	// teams is where a sign-in's team sync writes; the repository, a fake in tests.
 	teams teamSyncStore
+	// confirms is where a password confirmation counts; the repository when nil, a fake in tests.
+	confirms passwordConfirmStore
 	// verify replaces security.VerifyPassword in tests, which count the hash checks an answer spends.
 	verify func(password, stored string) bool
 }

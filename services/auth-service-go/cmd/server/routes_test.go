@@ -109,6 +109,9 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 	list, boolean := uint32(pgtype.TextArrayOID), uint32(pgtype.BoolOID)
 	db, pool := startFakePG(t, append(extra,
 		sessionState(0),
+		// password_confirm.go's counts: the account's statement, then the sign-in's
+		pgRule{match: "f.first_at <= NOW()", oids: []uint32{integer, stamp}, rows: [][]any{{1, now}}},
+		pgRule{match: "INSERT INTO password_confirm_failures", oids: []uint32{integer}, rows: [][]any{{1}}},
 		pgRule{match: "SELECT token_version FROM auth_users", oids: []uint32{integer}, rows: [][]any{{0}}},
 		pgRule{match: "SELECT expires_at FROM api_keys", oids: []uint32{stamp}, rows: [][]any{{later}}},
 		pgRule{match: "FROM auth_users u JOIN roles r ON r.id = u.role_id",

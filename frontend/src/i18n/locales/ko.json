@@ -3862,7 +3862,10 @@
       "confirm": "새 비밀번호 확인",
       "confirmPlaceholder": "다시 입력",
       "submit": "비밀번호 변경",
-      "wrongCurrent": "현재 비밀번호가 틀립니다."
+      "wrongCurrent": "현재 비밀번호가 틀립니다.",
+      "confirmClosed": "비밀번호를 너무 많이 틀렸습니다. {{time}}까지 현재 비밀번호를 확인하지 않습니다.",
+      "confirmReopen": "지금 열려면 로그아웃하고 비밀번호로 다시 로그인하세요.",
+      "triesLeft": "로그아웃되기까지 남은 횟수: {{left}}"
     },
     "passwordRule": {
       "password_too_short": "비밀번호는 {{min_length}}자 이상이어야 합니다",

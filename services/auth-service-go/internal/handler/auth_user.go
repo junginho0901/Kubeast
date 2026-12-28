@@ -176,9 +176,6 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// is not observable from outside; the audit row carries the reason.
 	now := time.Now().UTC()
 	state := lockoutState{Failures: user.FailedLogins}
-	if user.LastFailedLogin != nil {
-		state.LastFailure = *user.LastFailedLogin
-	}
 	if user.LockedUntil != nil {
 		state.LockedUntil = *user.LockedUntil
 	}
@@ -191,19 +188,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if !security.VerifyPassword(req.Password, user.PasswordHash) {
 		// failed login — password mismatch. user 존재는 확인됨 → actor 자리에 기록.
 		window := time.Duration(h.cfg.LoginLockoutMinutes) * time.Minute
-		next, locked := state.afterFailure(now, h.cfg.LoginMaxFailures, window)
-		var lockedUntil *time.Time
-		if !next.LockedUntil.IsZero() {
-			t := next.LockedUntil
-			lockedUntil = &t
+		failures, lockedUntil, err := h.repo.CountLoginFailure(r.Context(), user.ID, now, now.Add(-window), now.Add(window), h.cfg.LoginMaxFailures)
+		if err != nil {
+			slog.Error("login lockout: count failure", "err", err)
 		}
-		if err := h.repo.SaveLoginFailure(r.Context(), user.ID, next.Failures, next.LastFailure, lockedUntil); err != nil {
-			slog.Error("login lockout: save failure state", "err", err)
-		}
-		reason := jsonRaw(map[string]interface{}{"reason": "password_mismatch", "failures": next.Failures})
+		reason := jsonRaw(map[string]interface{}{"reason": "password_mismatch", "failures": failures})
 		h.writeAuditFailure(r, "user.login.failed", &user.ID, &user.Email, &user.ID, &user.Email, "password_mismatch", reason)
-		if locked {
-			after := jsonRaw(map[string]interface{}{"failures": next.Failures, "locked_until": next.LockedUntil.Format(time.RFC3339)})
+		if h.cfg.LoginMaxFailures > 0 && failures >= h.cfg.LoginMaxFailures && lockedUntil != nil {
+			after := jsonRaw(map[string]interface{}{"failures": failures, "locked_until": lockedUntil.UTC().Format(time.RFC3339)})
 			h.writeAuditFailure(r, "user.login.locked", &user.ID, &user.Email, &user.ID, &user.Email, "too_many_failures", after)
 		}
 		response.Error(w, http.StatusUnauthorized, "Invalid credentials")
@@ -213,6 +205,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		if err := h.repo.ResetLoginFailures(r.Context(), user.ID); err != nil {
 			slog.Error("login lockout: reset", "err", err)
 		}
+	}
+	// Whoever signs in with the password may confirm with it again.
+	if err := h.repo.ClearPasswordConfirmAccount(r.Context(), user.ID); err != nil {
+		slog.Error("password confirm: clear at sign-in", "user", user.ID, "err", err)
 	}
 	// A hash made with an older iteration count is upgraded now, while the
 	// plaintext is at hand (the stored format carries its own count).
@@ -539,9 +535,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	// The person first: a session that does not know the current password learns nothing of the rules.
 	// A wrong current password is a 403 with its reason, not a 401: the console
 	// reads a 401 as the sign-in being over. It counts toward no login lockout.
-	if !security.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
-		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, "password_mismatch", nil)
-		response.JSON(w, http.StatusForbidden, map[string]string{"detail": "Invalid current password", "reason": "password_mismatch"})
+	if !h.confirmPassword(w, r, payload, user, req.CurrentPassword, "user.password.change") {
 		return
 	}
 	if err := security.ValidatePassword(req.NewPassword, user.Email, h.cfg.PasswordMinLength); err != nil {
