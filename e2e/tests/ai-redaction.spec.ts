@@ -3,13 +3,14 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 import * as dashboards from './dashboards-ui-support'
 
 // What the assistant's tools return is masked before it reaches the model:
 // a ConfigMap with a password and a connection string is planted, the chat is
 // asked for its YAML, and the stream the model consumed must carry the
 // placeholders, not the values. The audit row records what was masked.
-// Depends on the dev LLM calling the tool (as the other ai-* specs do).
+// Depends on the dev LLM calling the tool (as the other ai-* specs do), so it needs E2E_AI_MODEL=1.
 
 const EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const PASSWORD = process.env.E2E_USER_PASSWORD || ''
@@ -112,6 +113,7 @@ test.describe('AI tool results are redacted', () => {
   })
 
   test('the chat stream carries placeholders instead of the ConfigMap credentials', async ({ page, request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto(`/ai-chat?cluster=${CLUSTER}`)
     await page.waitForLoadState('networkidle')
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
@@ -166,6 +168,7 @@ test.describe('AI tool results are redacted', () => {
   })
 
   test('a credential in the first message does not become the conversation title', async ({ request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(150_000)
     const headers = { Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' }
     const titlePw = `title-pw-${STAMP}`
@@ -189,6 +192,7 @@ test.describe('AI tool results are redacted', () => {
   })
 
   test('a credential written into a dashboard does not reach the model through dashboards_get, and the audit row counts it', async ({ page, request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(240_000)
     const off = await dashboards.moduleOff(request, token)
     test.skip(!!off, off)
@@ -241,6 +245,7 @@ test.describe('AI tool results are redacted', () => {
   })
 
   test('a Secret is readable for the assistant but its values are stripped', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto(`/ai-chat?cluster=${CLUSTER}`)
     await page.waitForLoadState('networkidle')
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
