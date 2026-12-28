@@ -160,6 +160,39 @@ function readLiteral(src: string, i: number): { alts: string[]; end: number } | 
   return { alts, end: j + 1 }
 }
 
+// A call whose path is not written in the call: a constant, a function of the same or another file, or readPath of the
+// dashboards' reads (a namespace's console route, else the query pool under /obs). What it cannot read stays dynamic.
+const declared = (name: string, src: string): { rhs: string; src: string } | undefined => {
+  const re = new RegExp(`(?:const|let)\\s+${name}\\s*(?::[^=]+)?=\\s*(?:\\([^)]*\\)\\s*(?::\\s*\\w+)?\\s*=>\\s*)?`, 'g')
+  // the nearest one before the call in its own file, else another file's
+  for (const s of [src, ...SOURCES]) {
+    const m = [...s.matchAll(re)].pop()
+    if (m) return { rhs: s.slice(m.index + m[0].length, m.index + m[0].length + 400), src: s }
+  }
+  return undefined
+}
+function pathsOf(expr: string, src: string, depth = 0): string[] | undefined {
+  if (depth > 4) return undefined
+  // a template that starts with another path of the file: `${base(id)}/x`
+  const head = /^`\$\{(\w+)\([^()]*\)\}([^`]*)`/.exec(expr)
+  if (head) return pathsOf(`${head[1]}()`, src, depth + 1)?.flatMap((a) => pathsOf(`\`${head[2]}\``, src, depth + 1)!.map((b) => a + b))
+  if (/^['"`]/.test(expr)) return readLiteral(expr, 0)?.alts
+  const two = /^[\w.]+\s*\?\s*('[^']*'|`[^`]*`)\s*:\s*('[^']*'|`[^`]*`)/.exec(expr)
+  if (two) return [two[1], two[2]].flatMap((l) => readLiteral(l, 0)!.alts)
+  const name = /^([A-Za-z_]\w*)/.exec(expr)?.[1]
+  if (!name) return undefined
+  if (name === 'readPath') {
+    const arg = expr.slice('readPath('.length)
+    const of = pathsOf(arg, src, depth + 1)
+    // a path already chosen by the namespace goes with that side alone
+    const byNamespace = /^\w/.test(arg) && /^namespace\s*\?/.test(declared(/^\w+/.exec(arg)![0], src)?.rhs ?? '')
+    if (byNamespace && of?.length === 2) return [`/cluster/namespaces/x${of[0]}`, `/obs${of[1]}`]
+    return of?.flatMap((p) => [`/cluster/namespaces/x${p}`, `/obs${p}`])
+  }
+  const d = declared(name, src)
+  return d && pathsOf(d.rhs, d.src, depth + 1)
+}
+
 function callsOf(file: string): Call[] {
   const src = readFileSync(file, 'utf8')
   const out: Call[] = []
@@ -168,11 +201,12 @@ function callsOf(file: string): Call[] {
   let m: RegExpExecArray | null
   while ((m = verbs.exec(src))) {
     const lit = readLiteral(src, verbs.lastIndex)
-    if (!lit) {
+    const alts = lit?.alts.every((a) => a.startsWith('/')) ? lit.alts : pathsOf(src.slice(verbs.lastIndex, verbs.lastIndex + 400), src.slice(0, verbs.lastIndex))
+    if (!alts) {
       out.push({ file: rel, method: m[1].toUpperCase(), path: '', dynamic: true })
       continue
     }
-    for (const a of lit.alts) out.push({ file: rel, method: m[1].toUpperCase(), path: '/api/v1' + a.replace(/\?.*$/, ''), dynamic: false })
+    for (const a of alts) out.push({ file: rel, method: m[1].toUpperCase(), path: '/api/v1' + a.replace(/\?.*$/, ''), dynamic: false })
   }
   // fetch(...) and a socket path that already begins /api/v1
   for (const lm of src.matchAll(/[`'"](?=\/api\/v1\/)/g)) {
@@ -194,6 +228,8 @@ function normalised(p: string): string {
   return p.replace(/\/+/g, '/').replace(/\/$/, '')
 }
 
+const SOURCES = walk(SRC).map((f) => readFileSync(f, 'utf8'))
+
 describe('every path a screen calls reaches a service through the gateway', () => {
   const calls = walk(SRC).flatMap(callsOf).filter((c) => !c.dynamic)
   const unique = new Map<string, Call>()
@@ -208,6 +244,12 @@ describe('every path a screen calls reaches a service through the gateway', () =
     const keys = [...unique.keys()]
     expect(keys.some((k) => /\/pods\/x\/attach\/ws$/.test(k))).toBe(true)
     expect(keys.some((k) => /\/gitops\//.test(k))).toBe(true)
+  })
+
+  // a call this file cannot read is a call nothing here checks
+  it('reads the path of every call, also one built apart from the call', () => {
+    expect(walk(SRC).flatMap(callsOf).filter((c) => c.dynamic)).toEqual([])
+    for (const k of ['GET /api/v1/traces/tags', 'GET /api/v1/obs/traces/search', 'GET /api/v1/cluster/pods/map']) expect(unique.has(k)).toBe(true)
   })
 
   it('no call is answered by the gateway 404 or the SPA, and k8s-service has the route it is sent to', () => {

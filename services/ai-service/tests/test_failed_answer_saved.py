@@ -3,6 +3,7 @@ and the tool blocks are there, marked as an answer that ended by an error. A fai
 import json
 from types import SimpleNamespace
 
+from app.services.ai.chat_steps import unread_note
 import pytest
 
 
@@ -170,7 +171,7 @@ async def test_a_failed_continuation_keeps_what_came_before_it(monkeypatch):
 async def test_an_answer_finished_and_saved_is_not_saved_again_when_a_later_step_fails(monkeypatch):
     events, saved = await one_turn(monkeypatch, [[text_chunk("All good.", finish="stop")]], fail_context=True)
     assert len(answers(saved)) == 1
-    assert answers(saved)[0]["content"] == "All good."
+    assert answers(saved)[0]["content"] == f"All good.\n\n{unread_note('well')}"
     assert "failed" not in (answers(saved)[0]["usage"] or {})
     assert len(error_events(events)) == 1
 

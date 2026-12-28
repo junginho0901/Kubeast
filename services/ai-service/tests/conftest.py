@@ -53,8 +53,8 @@ def _pinned_before_the_name_rule(request, monkeypatch):
     monkeypatch.setattr(language, "NAME_RULE", "")
 
 
-# The same for the line under an answer that only says what it will read (chat_steps.unread_note), which the tests of
-# ai.askOnceMore hold their answers without; test_chat_turn_edges.py holds the line.
+# The same for the line under an answer of a turn that called no tool (chat_steps.unread_note): these modules hold an
+# answer's words without it; test_chat_turn_edges.py holds the line.
 _PINNED_BEFORE_THE_UNREAD_NOTE = frozenset((
     "test_ask_once_more", "test_ask_once_more_subscription", "test_ask_once_more_with_cause_naming"))
 

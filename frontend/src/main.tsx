@@ -6,7 +6,7 @@ import { TitleTooltip } from './components/ui/Tooltip'
 import { readTimedOnReturn } from './services/queryDefaults'
 import { appQueryClient } from './services/refusedDown'
 import { restoreColorMode } from './utils/colorMode'
-import { onPreloadError } from './utils/quietImport'
+import { onPreloadError, watchLeaving } from './utils/quietImport'
 import './i18n'
 import './index.css'
 
@@ -18,6 +18,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
 // Route chunks are hashed; a tab opened before a deploy may reference chunks
 // that no longer exist. Reload once to pick up the new index.html (not for an import its caller handles: quietImport).
+watchLeaving()
 window.addEventListener('vite:preloadError', (e) => onPreloadError(e.payload))
 
 const queryClient = appQueryClient()

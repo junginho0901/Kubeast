@@ -134,6 +134,16 @@
    "name": "list echo with a written line break",
    "input": "[\"app\",\"--password\",\"$(echo\\\\nQz7demo-pw)\"]",
    "want": "[\"app\",\"--password\",\"<REDACTED:password>\"]"
+  },
+  {
+   "name": "flag=value with spaces, inside a string",
+   "input": "level=info msg=\"{\\\"args\\\":[\\\"--password=Qz7demo pw Lm8 Hd2\\\"]}\" code=1",
+   "want": "level=info msg=\"{\\\"args\\\":[\\\"--password=<REDACTED:password>\\\"]}\" code=1"
+  },
+  {
+   "name": "flag=value with spaces",
+   "input": "args: [\"--db-password=Qz7demo pw Lm8 Hd2\"]",
+   "want": "args: [\"--db-password=<REDACTED:db-password>\"]"
   }
  ],
  "kept": [
@@ -169,7 +179,9 @@
   "msg=\"[\\\"--password-file\\\",\\\"/etc/pw\\\"]\"",
   "msg=\"[\\\"--password\\\", \\\"unterminated]\"",
   "msg=\"[\\\"a\\\", \\\"b\\\"]\"",
-  "[\"app\",\"--password\",\"$(echo-secret)\"]"
+  "[\"app\",\"--password\",\"$(echo-secret)\"]",
+  "args: [\"--description=Qz7demo pw\"]",
+  "args: [\"--password-file=/etc/my dir/pw\"]"
  ],
  "objects": [
   {

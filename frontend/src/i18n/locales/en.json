@@ -2824,6 +2824,7 @@
       "run": "Explain with AI",
       "source": {
         "prometheus": "Prometheus · last {{hours}}h · memory peak with each workload's earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)",
+        "prometheusRunningOnly": "Prometheus · last {{hours}}h · memory peak and CPU p95 of the Pods running now only; earlier Pods are not counted",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)",
         "noneStoreRefused": "No usage data (the metrics store is not read here, and metrics-server gave none)",
@@ -6712,6 +6713,7 @@
   },
   "goto": {
     "failed": "Go to could not be loaded. Reload the page.",
+    "listFailed": "The {{group}} list could not be loaded. Reload the page.",
     "placeholder": "Screen, cluster, pod or kind",
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",

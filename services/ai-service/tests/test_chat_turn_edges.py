@@ -58,7 +58,7 @@ def parsed(events):
 
 
 async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
-                   said=("well?",), directed=None, reply=None, finish=None):
+                   said=("well?",), directed=None, reply=None, finish=None, answered=None):
     """A turn whose model calls the tool once, gets `answer` and writes one sentence."""
     from app.services.ai import streaming
 
@@ -72,7 +72,10 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
             saved.append({"role": role, "content": content, **kw})
 
         async def get_messages(self, sid):
-            return [SimpleNamespace(role="user", content=text) for text in said]
+            history = [SimpleNamespace(role="user", content=text) for text in said]
+            if answered is not None:  # the answer before the question
+                history.insert(len(history) - 1, SimpleNamespace(role="assistant", content=answered))
+            return history
 
         async def get_context(self, sid):
             return None
@@ -221,28 +224,114 @@ async def test_the_rule_about_earlier_turns_is_told_when_there_are_some(monkeypa
     assert (EARLIER_TURNS_RULE in asked) is told
 
 
+# A turn that had a read tool and called none: the line says so whatever the answer says
 @pytest.mark.asyncio
-@pytest.mark.parametrize("said,reply,noted", [
-    ("depot 파드 봐줘", "depot 파드를 확인하겠습니다.", "아무것도 읽지 않았습니다"),
-    ("look at depot", "Let me check the pods in depot.", "nothing was read"),
-    ("look at depot", "The depot namespace has two pods.", None),
-    # it waits for the person: nothing is said of what it has not read
-    ("파드 봐줘", "어느 네임스페이스인지 알려 주시면 확인하겠습니다.", None),
-    ("파드 봐줘", "이름이 비슷한 파드가 둘입니다. 하나를 고르시면 로그를 조회하겠습니다.", None),
-    ("look at the pod", "Which namespace is it in? Tell me and I'll check.", None),
-    ("look at the pod", "If you give me the pod name, I'll look at its logs.", None),
-    ("look at depot", "Let me check if the pods are running.", "nothing was read"),
+@pytest.mark.parametrize("said,reply,line", [
+    ("depot 파드 봐줘", "depot 파드를 확인하겠습니다.", "※ 이번 답은 클러스터를 새로 읽지 않고 쓴 것입니다."),
+    ("파드 봐줘", "어느 네임스페이스인지 알려 주세요.", "※ 이번 답은 클러스터를 새로 읽지 않고 쓴 것입니다."),
+    ("look at depot", "The depot namespace has two pods.", "Note: this answer was written without a new read of the cluster."),
+    ("look at the pod", "Which namespace is it in?", "Note: this answer was written without a new read of the cluster."),
 ])
-async def test_an_answer_that_only_says_it_will_read_has_a_line_saying_nothing_was(monkeypatch, said, reply, noted):
+async def test_an_answer_of_a_turn_that_read_nothing_says_so_under_it(monkeypatch, said, reply, line):
     events, saved, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=(said,), reply=reply)
 
     shown = "".join(e.get("content", "") for e in events if isinstance(e, dict))
     stored = [row["content"] for row in saved if row["role"] == "assistant"][-1]
     assert len(calls) == 1  # no second model call
-    if noted:
-        assert noted in shown and noted in stored
-    else:
-        assert shown.strip() == reply
+    assert shown.strip() == stored.strip() == f"{reply}\n\n{line}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [{"items": []}, {"error": "forbidden"}, {"status": "failed"}])
+async def test_a_turn_that_called_a_tool_has_no_line_however_the_call_went(monkeypatch, answer):
+    events, saved, _ = await one_turn(monkeypatch, "k8s_get_resources", {}, answer)
+
+    assert "new read of the cluster" not in "".join(e.get("content", "") for e in events if isinstance(e, dict))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool,kwargs", [
+    ("k8s_get_resources", {"system_prompt_override": "You answer from what the screen shows."}),  # the floating chat
+    ("k8s_get_resources", {"tool_filter": lambda tools: []}),  # no tool is given
+    ("k8s_delete_resource", {}),  # no read tool is given
+])
+async def test_a_turn_that_could_not_read_has_no_line(monkeypatch, tool, kwargs):
+    from app.services.ai import streaming
+
+    whole = streaming.session_chat_stream
+    monkeypatch.setattr(streaming, "session_chat_stream", lambda *a, **k: whole(*a, **k, **kwargs))
+    events, _, _ = await one_turn(monkeypatch, tool, {}, {}, reply="Two pods.")
+
+    assert "".join(e.get("content", "") for e in events if isinstance(e, dict)).strip() == "Two pods."
+
+
+def test_the_last_call_names_no_language_the_model_is_to_choose():
+    from app.services.ai.chat_steps import final_message
+    from app.services.ai.language import spoken
+
+    assert "LANGUAGE OVERRIDE above" in final_message(spoken("ledger-worker", ["파드 봐줘"]))
+    assert "Write the answer in Korean" in final_message("파드 봐줘")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply,line", [("Two pods.", "Note: this answer was written without a new read of the cluster."),
+                                        ("파드가 둘입니다.", "※ 이번 답은 클러스터를 새로 읽지 않고 쓴 것입니다.")])
+async def test_the_line_is_in_the_language_the_model_chose(monkeypatch, reply, line):
+    events, _, _ = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("파드 봐줘", "why is it so"), reply=reply)
+
+    assert "".join(e.get("content", "") for e in events if isinstance(e, dict)).strip() == f"{reply}\n\n{line}"
+
+
+def asked(calls):
+    return [m for m in calls[0] if m["role"] == "user"][-1]["content"]
+
+
+# the line beside the question is sent only where the model chooses the language; every other turn sends the question alone
+@pytest.mark.asyncio
+@pytest.mark.parametrize("earlier,answered,message,left", [
+    ("파드 봐줘", None, "ledger-worker", True),
+    ("파드 봐줘", "파드가 둘입니다.", "why is it so", True),
+    ("파드 봐줘", "", "ledger-worker", True),
+    ("파드 봐줘", "Two pods.", "ledger-worker", False),
+    ("show the pods", "Two pods.", "ledger-worker", False),
+    ("파드 봐줘", "Two pods.", "왜 그래", False),
+])
+async def test_the_line_beside_the_question_is_sent_only_where_the_model_chooses(monkeypatch, earlier, answered, message, left):
+    from app.services.ai.language import UNDECIDED_LINE
+
+    events, saved, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=(earlier, message),
+                                          answered=answered, reply="Two pods.")
+
+    assert asked(calls).startswith(message) and asked(calls).endswith(f"\n\n{UNDECIDED_LINE}") is left
+    assert json.dumps(calls[0], ensure_ascii=False).count("[Answer language, not written by the user]") == int(left)
+    for words in (json.dumps(events, ensure_ascii=False), json.dumps(saved, ensure_ascii=False, default=str)):
+        assert "Answer language, not written by the user" not in words
+
+
+@pytest.mark.asyncio
+async def test_the_floating_chat_is_told_the_language_the_same_way(monkeypatch):
+    from app.services.ai import streaming
+    from app.services.ai.language import UNDECIDED_LINE
+
+    whole = streaming.session_chat_stream
+    monkeypatch.setattr(streaming, "session_chat_stream",
+                        lambda *a, **k: whole(*a, **k, system_prompt_override="You answer from what the screen shows."))
+    for answered, left in ((None, True), ("Two pods.", False)):
+        _, _, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("파드 봐줘", "ledger-worker"),
+                                     answered=answered, reply="Two pods.")
+        assert asked(calls).startswith("ledger-worker") and asked(calls).endswith(f"\n\n{UNDECIDED_LINE}") is left
+
+
+def test_the_model_reads_no_line_of_an_earlier_answer():
+    from app.services.ai.chat_steps import unread_note
+    from app.services.ai_service import AIService
+
+    for question in ("파드 봐줘", "look"):
+        saved = f"Two pods.\n\n{unread_note(question)}"
+        assert AIService._sanitize_history_content(None, "assistant", saved) == "Two pods."
+        assert AIService._sanitize_history_content(None, "user", saved) == saved
+    cut = "Note: cut."
+    assert AIService._sanitize_history_content(None, "assistant", f"Two.\n\n{cut}\n\n{unread_note('x')}") == f"Two.\n\n{cut}"
 
 
 @pytest.mark.asyncio
@@ -251,5 +340,5 @@ async def test_the_line_is_under_a_subscriptions_answer_too(monkeypatch):
 
     turn = await chat(monkeypatch, mode="false", cc=ClaudeCode([(ANNOUNCE, [])]), env={}, limit=20)
 
-    assert "nothing was read" in shown(turn) and "nothing was read" in kept(turn)["content"]
+    assert "new read of the cluster" in shown(turn) and "new read of the cluster" in kept(turn)["content"]
     assert len(turn.cc.requests) == 1

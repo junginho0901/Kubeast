@@ -72,6 +72,12 @@ class Grading(unittest.TestCase):
         self.assertTrue(ev.grade(case, set_query('node_network_receive_bytes_total{device="eth0"}')))
         self.assertEqual(ev.grade(case, set_query("irate(node_network_receive_bytes_total[1m])")), [])
 
+    def test_an_expression_is_read_from_the_field_set_expression_uses(self):
+        case = {"expect": {"actions": [{"id": "set_expression", "expr_contains": ["$A"], "expr_forbid": ["$B"]}]}}
+        answer = lambda e: {"actions": [{"id": "set_expression", "args": {"ref_id": "C", "expression": e}}]}
+        self.assertEqual(ev.grade(case, answer("$A * 100")), [])
+        self.assertEqual(len(ev.grade(case, answer("$B * 100"))), 2)
+
     def test_the_typo_stays_a_failure(self):
         case = CASES["03_fix_empty_label_typo"]
         self.assertTrue(ev.grade(case, set_query('sum by (pod) (container_memory_working_set_bytes{namepsace="kube-system"})')))

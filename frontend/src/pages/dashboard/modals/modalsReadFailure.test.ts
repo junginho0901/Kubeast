@@ -159,6 +159,23 @@ describe('OpenCost prices that could not be read', () => {
   })
 })
 
+describe('a metrics store that holds several clusters', () => {
+  const table = { namespace: 'shop', window_hours: 24, source: 'prometheus', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_mixes_clusters: true }
+
+  it('does not say earlier Pods are counted, on screen or to the floating chat', async () => {
+    for (const [lng, said, unsaid] of [['en', 'of the Pods running now only; earlier Pods are not counted', 'earlier Pods counted'], ['ko', '모두 지금 도는 Pod만, 이전 Pod는 세지 않음', '이전 Pod까지']]) {
+      const instance = i18next.createInstance()
+      await instance.use(initReactI18next).init({ lng, resources: { en: { translation: en }, ko: { translation: ko } }, interpolation: { escapeValue: false } })
+      layers.length = 0
+      const modal = createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never)
+      const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n: instance }, createElement(QueryClientProvider, { client: new QueryClient() }, modal)))
+      expect(html).toContain(said)
+      expect(html).not.toContain(unsaid)
+      expect(layers.at(-1)?.data?.usage_covers).toBe('memory peak and CPU p95: the Pods running now only; earlier Pods are not counted')
+    }
+  })
+})
+
 describe('a metrics store refused to this person', () => {
   // the line holds for both reasons: a grant limited to namespaces, and a shared store with no value for the cluster
   const line = 'This metrics store is not read here until an admin fixes this cluster'
