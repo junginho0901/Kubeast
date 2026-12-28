@@ -109,6 +109,7 @@ test.describe('AI chat history summary', () => {
   })
 
   test('a short conversation is sent whole: no summary row', async ({ request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     const token = await login(request)
     const created = await request.post('/api/v1/sessions', { headers: bearer(token), data: { title: `e2e-nosummary-${stamp()}` } })
     expect(created.ok()).toBeTruthy()

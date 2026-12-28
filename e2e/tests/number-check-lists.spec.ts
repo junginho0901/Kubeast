@@ -738,11 +738,17 @@ const GATEWAY_LIVE: { path: string; name: string; column: string; want: string; 
 // RecommendationProvided condition, as the CRD's printer column reads it (num-vpa-b lists another condition first);
 // the wide columns MinReplicas and OOMSeconds (VPA 1.7) are on the screen too
 const vpaProvided = (o: Obj) => (o.status?.conditions ?? []).find((c: Obj) => c.type === 'RecommendationProvided')?.status === 'True'
+const vpaTargets = (cluster: string, o: Obj, resource: string) => {
+  const recommended: Obj[] = o.status?.recommendation?.containerRecommendations ?? []
+  return recommended.length > 1 ? recommended.map((r) => `${r.containerName} ${r.target[resource]}`).join(', ') : cluster
+}
 const VPA_SCREEN: Screen = {
   path: '/workloads/vpas', api: `/apis/autoscaling.k8s.io/v1/namespaces/${NS}/verticalpodautoscalers`, plural: 'verticalpodautoscalers', cluster: 'test2',
   allColumns: true,
   alias: { Memory: 'Mem' },
   extra: { Reference: (o) => (o.spec.targetRef ? `${o.spec.targetRef.kind}/${o.spec.targetRef.name}` : '-') },
+  // the CRD's CPU and Mem columns print the first container's target; with several containers the screen names each
+  shape: { CPU: (cluster, o) => vpaTargets(cluster, o, 'cpu'), Memory: (cluster, o) => vpaTargets(cluster, o, 'memory') },
   skip: { Age: AGE },
   cards: (list) => ({ Total: list.length, Provided: list.filter(vpaProvided).length, 'Not provided': list.filter((o) => !vpaProvided(o)).length }),
 }
