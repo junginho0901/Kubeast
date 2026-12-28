@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.services.redact import Options, _unfold_double, redact_command, redact_object, redact_text
+from app.services.redact import Options, _decode_quoted, _unfold_double, redact_command, redact_object, redact_text
 from app.services.redact_floor import keep_hidden
 
 _CASES = json.loads((Path(__file__).parent / "fixtures" / "redact_floor_cases.json").read_text(encoding="utf-8"))
@@ -98,3 +98,15 @@ def test_a_double_quoted_value_unfolds_as_yaml_loads_it():
             unfolded += 1
             assert value == yaml.safe_load(lit), repr(lit)
     assert unfolded > 3000
+
+
+def test_a_surrogate_is_no_decoded_text():
+    assert _decode_quoted('"a\\ud800"', True) is None
+
+
+@pytest.mark.parametrize("quote", ['"', "'"])
+@pytest.mark.parametrize("run", [" " * 100_000, "\t" * 100_000, "\n" * 100_000, " \n" * 50_000, " " * 100_000 + "\n"], ids=["spaces", "tabs", "blank lines", "lines of a space", "spaces at a line end"])
+def test_time_of_a_long_run_inside_a_quoted_value(quote, run):
+    start = time.process_time()
+    redact_text(f"log: {quote}a\n  b{run}c{quote}")
+    assert time.process_time() - start < 5
