@@ -17,6 +17,19 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("PASSWORD_LOGIN must be on, admin-only or off (got %q)", c.PasswordLogin)
 	}
+	switch c.DefaultAdminEnabled {
+	case "", "true", "false":
+	default:
+		return fmt.Errorf("DEFAULT_ADMIN_ENABLED must be true or false (got %q)", c.DefaultAdminEnabled)
+	}
+	if c.AdminTurnedOff() {
+		if c.PasswordLogin == "admin-only" {
+			return fmt.Errorf("DEFAULT_ADMIN_ENABLED=false with PASSWORD_LOGIN=admin-only leaves no one who can sign in with a password; turn the account on or choose on or off")
+		}
+		if c.PasswordLogin == "off" && !c.OIDC.Enabled {
+			return fmt.Errorf("DEFAULT_ADMIN_ENABLED=false with PASSWORD_LOGIN=off and OIDC_ENABLED=false leaves no way to sign in")
+		}
+	}
 	switch c.LogSearchBackend {
 	case "", "loki", "victorialogs":
 	default:

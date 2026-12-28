@@ -118,6 +118,8 @@ export default function AdminRoles() {
   }
   const serverRefusal = (err: any, fallback: string) => {
     const data = err?.response?.data
+    if (data?.code === 'last_admin') return t('adminRoles.lastAdmin', 'The built-in admin account is off and this would leave no admin with every permission who can sign in. Give another account the Admin role first.')
+    if (data?.code === 'sso_role_name') return t('adminRoles.ssoRoleName', { defaultValue: 'Single sign-on gives this role by name ({{setting}}) and the built-in admin account is off. Change the chart value first, then rename or delete the role.', setting: data.setting })
     if (data?.code === 'role_name_taken') return takenText({ role: data.role ?? '', builtin: !!data.builtin, sameName: !!data.same_name }, formName)
     return data?.detail || fallback
   }
@@ -162,7 +164,7 @@ export default function AdminRoles() {
               defaultValue: 'Role "{{name}}" is still in use (accounts {{accounts}}, cluster grants {{grants}}, access requests {{requests}}). Give them another role first.',
               name: vars.name, accounts: data.accounts, grants: data.cluster_grants, requests: data.access_requests,
             })
-          : data?.detail || tr('adminRoles.deleteError', 'Failed to delete role'),
+          : serverRefusal(err, tr('adminRoles.deleteError', 'Failed to delete role')),
       )
     },
   })

@@ -14,6 +14,7 @@ global:
 admin:
   email: admin
   password: ""          # 비우면 자동 생성(secret에서 확인)
+  enabled: true         # false면 이 계정을 끕니다(아래 "기본 admin 끄기")
 
 # JWT 서명 키 — 비우면 설치할 때 생성해 Secret(kubeast-auth-keys)에 보관하고 upgrade 때 다시 씁니다.
 # 직접 관리하는 Secret(키 이름 jwt_private.pem)이 있으면 지정하세요.
@@ -887,6 +888,32 @@ postgresql:
 
 - 모드를 바꾸면 ConfigMap이 바뀌므로, 그 체크섬을 쓰는 Deployment의 파드가 모두 다시 뜹니다.
 
+## 기본 admin 끄기
+
+`admin.enabled: false`(auth-service `DEFAULT_ADMIN_ENABLED`, Docker Compose도 같은 이름)는 주소가 `admin.email`과 글자까지 같은 계정 하나를 끕니다. 기본값은 `true`이고, `true`나 `false`가 아닌 값이면 렌더와 auth-service가 멈춥니다. 계정은 지우지 않습니다.
+
+꺼져 있는 동안 비밀번호 로그인은 틀린 비밀번호와 같은 답을 받고, 토큰 갱신과 API 키 교환은 거절되고, MCP 앱은 토큰을 받지 못하고, 같은 주소의 SSO 로그인은 거절되고(`oidc_account_off`), 관리자의 비밀번호 재설정도 거절되고, `--email` 없는 `reset-admin`은 거절되고, 이 계정이 주인인 알림 규칙은 주인이 잠겼다고 알립니다. auth-service는 시작할 때와 그 뒤 10분마다 이 계정이 이미 받은 토큰을 끝냅니다. 전에 연결한 MCP 앱은 다시 켠 뒤에 다시 연결해야 할 수 있습니다.
+
+쓸 수 있는 관리자는 계정 등급이 모든 권한(`*`, Admin 역할처럼)을 주는 다른 계정 가운데 휴면 잠금이 아니고 들어올 수 있는 계정입니다. `auth.passwordLogin`이 `on`이면 비밀번호로 들어올 수 있고, SSO는 지금 공급자로 들어온 적이 있어야 합니다(공급자가 만들었고 로그인 기록이 없는 계정도 셉니다). 공급자가 그 사람을 지웠거나 막았는지, 다음 그룹 맞추기로 관리 역할이 빠지는지는 Kubeast가 알 수 없습니다. 그룹에서 관리 역할을 받는 사람은 그룹부터 확인하세요. 기본 admin이 꺼져 있는 동안 다음과 같이 동작합니다.
+
+- `auth.passwordLogin: admin-only`이거나, `auth.oidc.enabled` 없이 `auth.passwordLogin: off`이면 렌더와 auth-service가 멈춥니다.
+- 쓸 수 있는 관리자가 없어지거나, `admin.users.update`를 가지고 들어올 수 있는 계정이 하나도 없어지는 변경은 거절합니다(409 `last_admin`). 계정 지우기, 계정 등급 바꾸기(한 명 · 여러 명), 역할의 권한 고치기입니다.
+- `auth.oidc.roleMapping`이나 `auth.oidc.defaultRole`이 가리키는 역할은 이름을 바꾸거나 지울 수 없습니다(409 `sso_role_name`). 값을 먼저 고치세요.
+- 쓸 수 있는 관리자가 없으면 auth-service가 경고를 남깁니다. 시작은 합니다. 휴면 잠금과 SSO 역할 동기화는 막지 않습니다.
+
+끄는 순서는 이렇습니다. 다른 관리자를 만들고, 그 계정으로 들어가 사용자 관리가 열리는지 확인하고, 기본 admin의 API 키와 알림 규칙을 옮긴 뒤 값을 바꿉니다. SSO로만 로그인하는 설치는 계정을 켜 두고 `auth.passwordLogin: admin-only`로 두는 것을 먼저 권합니다. 끄기 전에 아래 명령을 돌릴 수 있는 사람이 있는지 확인하세요.
+
+| 상황 | 되돌아오는 길 |
+| --- | --- |
+| SSO가 고장 났고 비밀번호 관리자가 따로 있음 | 그 계정으로 로그인(`auth.passwordLogin: on`) |
+| SSO가 고장 났고 비밀번호 관리자가 없음 | `helm upgrade <release> <chart> -f <지금 값 파일> --set admin.enabled=true --set auth.passwordLogin=admin-only`. 값 파일이 없으면 `-f` 대신 `--reuse-values`. 비밀번호를 모르면 `reset-admin` |
+| GitOps가 값을 관리함 | 저장소의 값을 고칩니다. 급하면 자동 동기화를 먼저 멈추고 위 명령을 씁니다. 멈추지 않으면 바로 되돌려집니다 |
+| 값을 올릴 수 없음 | `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED=true PASSWORD_LOGIN=admin-only`. 값을 올린 뒤 `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED- PASSWORD_LOGIN-`으로 지웁니다. 배포로는 지워지지 않고, 남아 있으면 `admin.enabled: false`여도 계정이 열려 있습니다 |
+| 관리자 역할을 가진 사람이 없고 SSO는 됨 | `reset-admin --email <SSO 계정>`(역할만 줍니다). `auth.oidc.syncRoles`(기본값)이고 공급자가 그룹을 보내면 다음 로그인 때 그룹의 역할로 돌아갑니다. 그룹이나 `auth.oidc.roleMapping`을 고치거나 기본 admin을 다시 켜세요 |
+| 관리자 역할을 가진 사람이 없고 `auth.passwordLogin`이 `on` | `reset-admin --email <비밀번호 계정>` |
+
+`admin.email`을 바꾸면 옛 계정은 보통 계정으로 남고 새 주소의 계정이 새로 만들어집니다. 0.9.3보다 옛 판은 이 값을 모르므로, 옛 판으로 되돌리면 기본 admin이 다시 열립니다.
+
 ## 새 값의 단계
 
 0.7.8부터는 릴리스에서 값을 추가하거나 기존 값의 뜻을 바꿀 때 그 값의 단계를 아래 표와 `values.yaml` 주석에 표시합니다.
@@ -913,6 +940,7 @@ postgresql:
 | `streams.*` | 끔 | alpha | kind 개발 환경에서 미검증 |
 | `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | 프로바이더를 켠 시험 환경에서의 동작 |
 | `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 파드 IP로 보내는 AWS ALB 뒤에서는 25, Ingress에 등록 해제 지연 20초 | beta | 돌려 봄: EKS 1.35(2026-11-25)에서 `alb.ingress.kubernetes.io/target-type: ip`만 지정하고 차트가 설정한 25초와 20초를 사용했습니다. 게이트웨이 파드를 18번 교체하고(파드 하나와 둘), 서비스마다 파드가 둘인 노드를 한 번 비웠습니다. HPA로 게이트웨이를 셋으로 늘렸다가 줄이는 과정까지 로드 밸런서를 거친 요청은 모두 성공했습니다. |
+| `admin.enabled` | true | alpha | 끈 채로 시험 설치 |
 | `gateway.accessLog.upstreamTimes` | false | alpha | 돌려 봄: kind 개발 환경에서 기능을 켜고 100명이 동시에 화면을 열었습니다(2026-11-17). 접근 로그의 각 줄에 여섯 필드가 추가됐습니다. |
 | `multicluster.breakerConsecutiveFails`(0.7.8부터 `0`이면 차단기 끔), `multicluster.breakerOpenSec`(0.7.8부터 읽음) | 5, 30 | beta | kind 개발 환경에서 클러스터 연결을 끊었을 때의 동작 |
 | `multicluster.clusterHeaderWaitSec` | 20 | beta | kind 개발 환경에서 클러스터 연결을 끊었을 때의 동작, 큰 클러스터에서 가장 큰 목록의 조회가 늦게 시작할 때 대기 시간을 줄인 결과 |

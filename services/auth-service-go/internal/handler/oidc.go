@@ -480,6 +480,14 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "oidc_domain", claims.Email, errors.New("email domain not allowed"))
 		return
 	}
+	// Before any account is read or changed for it.
+	if BuiltinAdminOff(h.cfg, claims.Email) {
+		slog.Warn("oidc: login failed", "code", "oidc_account_off")
+		h.writeAuditFailure(r, "user.login.failed", nil, nil, nil, &claims.Email, builtinAdminOffReason,
+			jsonRaw(map[string]any{"method": "oidc", "reason": builtinAdminOffReason}))
+		http.Redirect(w, r, "/login?error=oidc_account_off", http.StatusFound)
+		return
+	}
 	if taken, err := h.nameTakenByPasswordAccount(r.Context(), claims.Email); err != nil {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
@@ -548,6 +556,9 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	h.writeAuditLog(r, "user.login.success", &user.ID, &user.Email, &user.ID, &user.Email, nil, jsonRaw(loginAfter))
 	h.touchLastLogin(r, user)
+	if err := h.repo.TouchSSOLogin(r.Context(), user.ID, h.cfg.OIDC.IssuerURL, time.Now()); err != nil {
+		slog.Warn("last_sso_login_at not updated", "user", user.Email, "error", err)
+	}
 	http.Redirect(w, r, st.Next, http.StatusFound)
 }
 

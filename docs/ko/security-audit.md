@@ -15,6 +15,8 @@ Kubeast는 비밀번호 로그인에 두 번째 요소(일회용 코드, 패스�
 비밀번호로 로그인하는 스크립트라면 로그인 응답의 `Set-Cookie` 헤더에서 토큰을 읽어도 됩니다.
 기본 쿠키 이름은 `kubeast.token`입니다. auth-service에 `AUTH_COOKIE_NAME`을 설정했다면 지정한 이름을 사용합니다.
 
+차트의 `admin` 계정은 `admin.enabled: false`로 끌 수 있습니다([설정](configuration.md#기본-admin-끄기)). 이때 Kubeast는 로그인할 수 있고 모든 권한(`*`)을 가진 다른 관리자가 적어도 한 명 남게 하지만, ID 공급자가 그 사람을 지웠거나 막았는지는 알 수 없습니다.
+
 ## API 키 (자동화)
 
 스크립트나 CI가 사용자 로그인 없이 인증하려면 수명이 긴 API 키를 사용하세요.

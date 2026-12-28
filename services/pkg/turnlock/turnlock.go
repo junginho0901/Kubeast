@@ -30,6 +30,9 @@ const (
 	DashboardsExpire int64 = 0x6b62646173686578
 	// k8s-service's alert engine, the one replica that evaluates, held with services/pkg/pglock ("kbalrtng")
 	AlertEngine int64 = 0x6b62616c72746e67
+	// auth-service's changes that could take the last usable admin while the built-in admin is off (internal/repository,
+	// "kbadmins"), taken in the change's own transaction
+	AuthAdminWays int64 = 0x6b6261646d696e73
 )
 
 // releaseWait bounds the unlock and the close of the lock's connection at the end of a turn, which have a context of

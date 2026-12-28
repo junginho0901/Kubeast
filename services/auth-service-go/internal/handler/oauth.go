@@ -333,6 +333,12 @@ func (h *AuthHandler) OAuthRevoke(w http.ResponseWriter, r *http.Request) {
 
 var errOAuthOwnerGone = errors.New("oauth: the grant's person cannot sign in")
 
+// oauthOwnerOff is errOAuthOwnerGone for the built-in admin turned off: the same answer, its own reason in the row.
+type oauthOwnerOff struct{}
+
+func (oauthOwnerOff) Error() string { return builtinAdminOffReason }
+func (oauthOwnerOff) Unwrap() error { return errOAuthOwnerGone }
+
 // oauthMintCeiling is the role ceiling a token is made at: a Write grant made while the write tools were on is Read
 // while they are off.
 func oauthMintCeiling(grantCeiling string, writeTools bool) string {
@@ -359,6 +365,9 @@ func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant, ceilin
 	}
 	if user == nil || user.RoleName == "Pending" || user.DormantLockedAt != nil {
 		return "", 0, errOAuthOwnerGone
+	}
+	if BuiltinAdminOff(h.cfg, user.Email) {
+		return "", 0, oauthOwnerOff{}
 	}
 	narrowed, narrowedRoles, namespaces, err := h.keyTokenGrants(ctx, user, g.ClusterIDs, ceilingName, "oauth grant")
 	if err != nil {

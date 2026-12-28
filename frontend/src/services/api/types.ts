@@ -2417,6 +2417,8 @@ export interface Member {
   last_login_at?: string | null
   locked_until?: string
   dormant_locked_at?: string
+  // the chart's admin account while admin.enabled is false
+  builtin_admin_off?: boolean
 }
 
 // GET /auth/dormant-accounts/config — whether the dormant-account sweeper is
@@ -2489,7 +2491,7 @@ export interface OIDCLoginConfig {
 export interface BulkRoleFailure {
   user_id: string
   email?: string
-  reason: 'failed' | 'not_found' | 'self'
+  reason: 'failed' | 'not_found' | 'self' | 'last_admin'
 }
 
 export interface BulkRoleAnswer {

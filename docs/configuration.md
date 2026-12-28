@@ -14,6 +14,7 @@ global:
 admin:
   email: admin
   password: ""          # generated automatically when empty (look it up in the secret)
+  enabled: true         # false turns this account off ("Turning off the built-in admin" below)
 
 # JWT signing key. When empty, it is generated at install, kept in a Secret (kubeast-auth-keys) and reused on upgrade.
 # Set this if you manage your own Secret (key name jwt_private.pem).
@@ -924,6 +925,32 @@ Examples, all off until saved: `{"reasons":["BackOff"]}` with a threshold of 5, 
 
 - Changing the mode changes the ConfigMap, so every Deployment that carries its checksum restarts its pods.
 
+## Turning off the built-in admin
+
+`admin.enabled: false` (auth-service `DEFAULT_ADMIN_ENABLED`, the same name in Docker Compose) turns off one account, the one whose address equals `admin.email` character for character. The default is `true`, and a value other than `true` or `false` stops the render and auth-service. The account row stays.
+
+While it is off, a password sign-in is answered as a wrong password, token refresh and API key exchange are refused, MCP apps get no token, single sign-on with that address is refused (`oidc_account_off`), an admin's password reset of it is refused, `reset-admin` without `--email` refuses, and an alert rule it owns reports a locked owner. auth-service ends the tokens the account already holds when it starts and every 10 minutes after that. An MCP app that was connected before may have to be connected again after the account is turned back on.
+
+A usable admin is another account whose account level gives every permission (`*`, as the Admin role does), that is not locked as dormant, and that can get in: with a password while `auth.passwordLogin` is `on`, or through single sign-on if it has signed in through the current provider (or the provider made it and no sign-in of it is recorded). Kubeast cannot tell that a provider has removed or blocked a person, or that the next group sync will take the admin role away: people who get the admin role from a group should check the group first. While the built-in admin is off:
+
+- The render and auth-service stop with `auth.passwordLogin: admin-only`, and with `auth.passwordLogin: off` without `auth.oidc.enabled`.
+- A change that would leave no usable admin, or no account that can get in with `admin.users.update` at all, is refused (409 `last_admin`): deleting the account, changing its account level (one or in bulk) and editing a role's permissions.
+- A role that `auth.oidc.roleMapping` or `auth.oidc.defaultRole` names cannot be renamed or deleted (409 `sso_role_name`). Change the value first.
+- auth-service logs a warning when no admin is usable. It still starts. Dormant locking and single sign-on role sync are not held back.
+
+Turn it off in this order: make another admin, sign in as that account and check that User Management opens, move the API keys and alert rules of the built-in admin to someone else, then set the value. Where people sign in through single sign-on only, keeping the account on with `auth.passwordLogin: admin-only` is the first choice. Before turning it off, check that someone can run the commands below.
+
+| Situation | Way back |
+| --- | --- |
+| Single sign-on is broken and another admin has a password | Sign in with that account (`auth.passwordLogin: on`) |
+| Single sign-on is broken and no other admin has a password | `helm upgrade <release> <chart> -f <values file> --set admin.enabled=true --set auth.passwordLogin=admin-only`. Without a values file use `--reuse-values` instead of `-f`. If the password is lost, run `reset-admin` |
+| GitOps manages the values | Change the value in the repository. In an emergency stop automated sync first, then run the command above, or it is reverted at once |
+| The values cannot be applied | `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED=true PASSWORD_LOGIN=admin-only`. After the values are applied, remove them with `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED- PASSWORD_LOGIN-`. A deployment does not remove them, and while they stay the account is open even with `admin.enabled: false` |
+| No one holds the admin role and single sign-on works | `reset-admin --email <single sign-on account>` gives the role only. With `auth.oidc.syncRoles` (the default), if the provider sends groups, that person's next sign-in sets the role the groups give again: fix the group or `auth.oidc.roleMapping`, or turn the built-in admin on |
+| No one holds the admin role and `auth.passwordLogin` is `on` | `reset-admin --email <password account>` |
+
+Changing `admin.email` leaves the old account as an ordinary account and makes a new one at the new address. A release older than 0.9.3 does not know this value: rolling back to it opens the built-in admin again.
+
 ## Stages of new values
 
 Starting with 0.7.8, each release assigns a stage to every new value and every value whose meaning changes. The stages appear here and in the `values.yaml` comments.
@@ -945,6 +972,7 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `streams.*` | off | alpha | Any run on the kind dev install |
 | `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | A test install with the provider on |
 | `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 25 behind an AWS ALB that sends to pod IPs, with a 20 s deregistration delay on the Ingress | beta | Tested on EKS 1.35 (2026-11-25) with the chart's 25 s and 20 s defaults and only `alb.ingress.kubernetes.io/target-type: ip` set. No request through the load balancer failed during 18 gateway pod replacements with one or two gateway pods, a node drain with two pods of each service, or HPA scaling to three gateway pods and back. |
+| `admin.enabled` | true | alpha | A test install with it off |
 | `gateway.accessLog.upstreamTimes` | false | alpha | Tested on kind with the setting enabled (2026-11-17). When 100 people opened the screens simultaneously, every access log line contained all six fields. |
 | `multicluster.breakerConsecutiveFails` (`0` turns the breaker off from 0.7.8), `multicluster.breakerOpenSec` (read from 0.7.8) | 5, 30 | beta | A cluster cut off on the kind dev install |
 | `multicluster.clusterHeaderWaitSec` | 20 | beta | A cluster cut off on the kind dev install, and a shorter wait on a large cluster, whose biggest lists may take longer to start |

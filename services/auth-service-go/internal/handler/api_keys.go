@@ -313,6 +313,10 @@ func (h *AuthHandler) ExchangeAPIKey(w http.ResponseWriter, r *http.Request) {
 		h.auditAPIKey(r, auditAPIKeyExchange, user.ID, user.Email, key.ID, user.Email, apiKeyAuditFields(key), errors.New(reason))
 		response.Error(w, http.StatusUnauthorized, "Invalid API key")
 	}
+	if BuiltinAdminOff(h.cfg, user.Email) {
+		refuse(builtinAdminOffReason)
+		return
+	}
 	if now.After(key.ExpiresAt) {
 		refuse("key expired")
 		return

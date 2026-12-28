@@ -3579,6 +3579,9 @@
     }
   },
   "adminUsers": {
+    "offBadgeTitle": "The built-in admin account is turned off (admin.enabled: false)",
+    "offBadge": "Off",
+    "lastAdmin": "The built-in admin account is off and this would leave no admin with every permission who can sign in. Give another account the Admin role first.",
     "dormantBadge": "Dormant lock",
     "lockedBadge": "Locked",
     "lastLogin": "Last login {{when}}",
@@ -3660,6 +3663,7 @@
       "empty": "No pending users."
     },
     "bulk": {
+      "reasonLastAdmin": "no admin with every permission could sign in while the built-in admin is off",
       "selected": "{{count}} selected",
       "approveMember": "Approve as Member",
       "approveAdmin": "Approve as Admin",
@@ -3857,6 +3861,7 @@
   "login": {
     "sessionEnded": "Your session ended: your account or access may have changed, or the session timed out. Sign in again.",
     "errors": {
+      "ssoAccountOff": "This account is the built-in admin, which is turned off. Sign in as another person.",
       "passwordMismatch": "The passwords differ. Type the same one twice.",
       "badCredentials": "Could not sign in. Check your email and password.",
       "loginFailed": "Could not sign in. Try again in a moment.",
@@ -4671,6 +4676,8 @@
     }
   },
   "adminRoles": {
+    "ssoRoleName": "Single sign-on gives this role by name ({{setting}}) and the built-in admin account is off. Change the chart value first, then rename or delete the role.",
+    "lastAdmin": "The built-in admin account is off and this would leave no admin with every permission who can sign in. Give another account the Admin role first.",
     "deleteInUse": "Role \"{{name}}\" is still in use (accounts {{accounts}}, cluster grants {{grants}}, access requests {{requests}}). Give them another role first.",
     "nameTakenBuiltinSame": "Role \"{{role}}\" already exists: it is a built-in role.",
     "nameTakenSame": "Role \"{{role}}\" already exists. Choose another name.",

@@ -1,0 +1,112 @@
+suite: admin.enabled — the built-in admin account's switch, its notes, the two settings it refuses and the upgrade check
+templates:
+  - configmap.yaml
+  - NOTES.txt
+  - checks/admin-switch.yaml
+  - checks/upgrade-values.yaml
+tests:
+  - it: leaves the built-in admin on by default
+    template: configmap.yaml
+    asserts:
+      - equal:
+          path: data.DEFAULT_ADMIN_ENABLED
+          value: "true"
+
+  - it: tells auth-service the account is off with admin.enabled false
+    template: configmap.yaml
+    set:
+      admin.enabled: false
+    asserts:
+      - equal:
+          path: data.DEFAULT_ADMIN_ENABLED
+          value: "false"
+
+  - it: says to sign in as admin and how to turn the account off later
+    template: NOTES.txt
+    asserts:
+      - matchRegexRaw:
+          pattern: '\[3\] Sign in as admin\n\n\s+ID\s+admin\n'
+      - matchRegexRaw:
+          pattern: '\[4\] Change the admin password right after signing in\n'
+      - matchRegexRaw:
+          pattern: 'To turn the built-in admin off \(admin\.enabled: false\) later: make another'
+      - notMatchRegexRaw:
+          pattern: 'is off \(admin\.enabled: false\)'
+
+  - it: with the account off says so, gives the command that turns it on and prints no password
+    template: NOTES.txt
+    set:
+      admin.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: '\[3\] Sign in\n\n\s+The built-in admin account admin is off \(admin\.enabled: false\)\.'
+      - matchRegexRaw:
+          pattern: '-f <your values> --set admin\.enabled=true'
+      - notMatchRegexRaw:
+          pattern: 'DEFAULT_ADMIN_PASSWORD'
+      - notMatchRegexRaw:
+          pattern: 'auth\.passwordLogin=admin-only'
+      - notMatchRegexRaw:
+          pattern: 'Sign in as admin'
+
+  - it: with the account off and no password form, the command that turns it on opens the form to it
+    template: NOTES.txt
+    set:
+      admin.enabled: false
+      auth.passwordLogin: "off"
+      auth.oidc.enabled: true
+      auth.oidc.issuerUrl: https://sso.example.com
+      auth.oidc.clientId: kubeast
+      auth.oidc.clientSecret: secret
+      auth.oidc.redirectUrl: https://kubeast.example.com/api/v1/auth/oidc/callback
+    asserts:
+      - matchRegexRaw:
+          pattern: '--set admin\.enabled=true --set auth\.passwordLogin=admin-only'
+
+  - it: refuses the account off with password sign-in for that account alone
+    template: checks/admin-switch.yaml
+    set:
+      admin.enabled: false
+      auth.passwordLogin: admin-only
+    asserts:
+      - failedTemplate:
+          errorPattern: leaves no one who can sign in with a password
+
+  - it: refuses the account off with no password form and no single sign-on
+    template: checks/admin-switch.yaml
+    set:
+      admin.enabled: false
+      auth.passwordLogin: "off"
+    asserts:
+      - failedTemplate:
+          errorPattern: leaves no way to sign in
+
+  - it: takes the account off with single sign-on alone
+    template: checks/admin-switch.yaml
+    set:
+      admin.enabled: false
+      auth.passwordLogin: "off"
+      auth.oidc.enabled: true
+      auth.oidc.issuerUrl: https://sso.example.com
+      auth.oidc.clientId: kubeast
+      auth.oidc.clientSecret: secret
+      auth.oidc.redirectUrl: https://kubeast.example.com/api/v1/auth/oidc/callback
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses neither setting while the account is on
+    template: checks/admin-switch.yaml
+    set:
+      auth.passwordLogin: admin-only
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: stops values without admin.enabled, as the earlier releases' are
+    template: checks/upgrade-values.yaml
+    set:
+      admin.enabled: null
+    asserts:
+      - failedTemplate:
+          errorPattern: the values have no admin\.enabled

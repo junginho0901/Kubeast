@@ -52,6 +52,9 @@ type Config struct {
 	// Default users
 	DefaultAdminEmail    string
 	DefaultAdminPassword string
+	// DefaultAdminEnabled is DEFAULT_ADMIN_ENABLED, "true" (default) or "false": false turns the account
+	// DefaultAdminEmail names off for every way in (AdminTurnedOff).
+	DefaultAdminEnabled  string
 	DefaultReadEmail     string
 	DefaultReadPassword  string
 	DefaultWriteEmail    string
@@ -473,6 +476,7 @@ func Load() Config {
 		// 프로덕션에서는 반드시 DEFAULT_ADMIN_PASSWORD 환경변수로 강한 값을 주입하세요.
 		// helm chart 는 자동으로 랜덤 생성합니다 (templates/secret.yaml 참고).
 		DefaultAdminPassword: pkgconfig.GetEnv("DEFAULT_ADMIN_PASSWORD", "change-me-do-not-use-in-prod"),
+		DefaultAdminEnabled:  pkgconfig.GetEnv("DEFAULT_ADMIN_ENABLED", "true"),
 		DefaultReadEmail:     pkgconfig.GetEnv("DEFAULT_READ_EMAIL", "read"),
 		DefaultReadPassword:  pkgconfig.GetEnv("DEFAULT_READ_PASSWORD", "read"),
 		DefaultWriteEmail:    pkgconfig.GetEnv("DEFAULT_WRITE_EMAIL", "write"),
@@ -512,6 +516,9 @@ func Load() Config {
 		KubeconfigDir: pkgconfig.GetEnv("KUBECONFIG_DIR", "/var/kubeast/kubeconfigs"),
 	}
 }
+
+// AdminTurnedOff says whether DEFAULT_ADMIN_ENABLED is "false". Unset is on.
+func (c Config) AdminTurnedOff() bool { return c.DefaultAdminEnabled == "false" }
 
 // DatabaseURLForPgx converts SQLAlchemy-style URL to pgx-compatible URL.
 func (c Config) DatabaseURLForPgx() string {

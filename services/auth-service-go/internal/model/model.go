@@ -73,6 +73,8 @@ type UserResponse struct {
 	LastLoginAt     *time.Time `json:"last_login_at"`
 	LockedUntil     *time.Time `json:"locked_until,omitempty"`
 	DormantLockedAt *time.Time `json:"dormant_locked_at,omitempty"`
+	// BuiltinAdminOff marks the chart's admin account while admin.enabled is false.
+	BuiltinAdminOff bool `json:"builtin_admin_off,omitempty"`
 }
 
 func (u *User) ToResponse() UserResponse {
@@ -108,6 +110,9 @@ func (u *User) ToResponseWithPermissions(permissions []string) UserResponse {
 type AdminResetPasswordResponse struct {
 	UserResponse
 	TemporaryPassword string `json:"temporary_password"`
+	// Filled while the built-in admin is off: the admins who can still get in and the newest sign-in through single
+	// sign-on among them, for a person to judge (a provider can have removed them).
+	*AdminsLeft
 }
 
 // AuditLog represents an auth_audit_logs row.
@@ -193,6 +198,7 @@ const (
 	BulkRoleFailedChange   = "failed"
 	BulkRoleFailedNotFound = "not_found"
 	BulkRoleFailedSelf     = "self"
+	BulkRoleFailedLast     = "last_admin"
 )
 
 type BulkRoleFailure struct {
@@ -455,4 +461,10 @@ type ClusterConnectionResult struct {
 type ClusterSwitchRequest struct {
 	PreviousCluster string `json:"previous_cluster"`
 	NewCluster      string `json:"new_cluster"`
+}
+
+// AdminsLeft is what an answer says of the usable admins while the built-in admin is off.
+type AdminsLeft struct {
+	RemainingAdmins     int        `json:"remaining_admins"`
+	LatestAdminSSOLogin *time.Time `json:"latest_admin_sso_login_at,omitempty"`
 }

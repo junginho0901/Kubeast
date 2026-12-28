@@ -101,6 +101,7 @@ data:
   {{- end }}
   {{- end }}
   DEFAULT_ADMIN_EMAIL: {{ .Values.admin.email | quote }}
+  DEFAULT_ADMIN_ENABLED: {{ .Values.admin.enabled | quote }}
   KEY_DIR: "/app/.keys"
   POSTGRES_USER: {{ .Values.postgresql.user | quote }}
   POSTGRES_DB: {{ .Values.postgresql.database | quote }}

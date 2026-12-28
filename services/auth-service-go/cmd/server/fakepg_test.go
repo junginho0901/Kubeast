@@ -20,6 +20,8 @@ type pgRule struct {
 	match string
 	oids  []uint32
 	rows  [][]any
+	// next, when set, gives the rows of each answer in turn, instead of rows.
+	next func() [][]any
 }
 
 // fakePG speaks enough of the PostgreSQL protocol for the real repository, so a
@@ -134,6 +136,9 @@ func (f *fakePG) answer(be *pgproto3.Backend, sql string) {
 	for _, rule := range f.rules {
 		if !strings.Contains(sql, rule.match) {
 			continue
+		}
+		if rule.next != nil {
+			rule.rows = rule.next()
 		}
 		fields := make([]pgproto3.FieldDescription, len(rule.oids))
 		for i, oid := range rule.oids {
@@ -256,4 +261,17 @@ func (f *fakePG) count(text string) int {
 		}
 	}
 	return n
+}
+
+// between reports that the statements holding first, middle and last ran in that order.
+func (f *fakePG) between(first, middle, last string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := []string{first, middle, last}
+	for _, sql := range f.seen {
+		if len(want) > 0 && strings.Contains(sql, want[0]) {
+			want = want[1:]
+		}
+	}
+	return len(want) == 0
 }

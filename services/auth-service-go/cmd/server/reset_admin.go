@@ -58,6 +58,12 @@ func runResetAdmin(args []string, out io.Writer) int {
 		fmt.Fprintln(out, "reset-admin: DEFAULT_ADMIN_PASSWORD is empty or the built-in placeholder; set the Secret's value first (the chart generates one)")
 		return 1
 	}
+	// A recovered account that cannot sign in recovers nothing.
+	if handler.BuiltinAdminOff(cfg, *email) {
+		fmt.Fprintf(out, "reset-admin: %s is the built-in admin account, which is turned off (DEFAULT_ADMIN_ENABLED=false, chart admin.enabled). "+
+			"Turn it on first (%s), or recover another account with --email <account>.\n", *email, adminOffRestore(cfg.PasswordLogin == "off"))
+		return 1
+	}
 	warnWeakAdminPassword(slog.New(slog.NewTextHandler(out, nil)), cfg, nil)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -89,6 +95,9 @@ func runResetAdmin(args []string, out io.Writer) int {
 	}
 	fmt.Fprintf(out, "reset-admin: %s %s — role Admin, locks cleared, sessions ended.\n", what, *email)
 	fmt.Fprintln(out, signInLine(cfg, user))
+	if line := roleSyncLine(cfg, *email); line != "" {
+		fmt.Fprintln(out, line)
+	}
 	return 0
 }
 
@@ -106,9 +115,22 @@ func signInLine(cfg config.Config, user *model.User) string {
 		return passwordLine + ". Single sign-on made this account, so the Account page shows no Change password: " +
 			"change it with POST /api/v1/auth/change-password."
 	}
-	return "This account signs in through single sign-on, so reset-admin gave it no password and the password form refuses it: " +
-		"sign in through the provider. To sign in with a password while the provider is down, run reset-admin without --email, " +
-		"which recovers the chart's admin account (admin.email)."
+	line := "This account signs in through single sign-on, so reset-admin gave it no password and the password form refuses it: " +
+		"sign in through the provider. To sign in with a password while the provider is down, "
+	if cfg.AdminTurnedOff() {
+		line += "turn the built-in admin account on (" + adminOffRestore(cfg.PasswordLogin == "off") + "), then "
+	}
+	return line + "run reset-admin without --email, which recovers the chart's admin account (admin.email)."
+}
+
+// roleSyncLine says that single sign-on can take the Admin role back from an account recovered here: with
+// auth.oidc.syncRoles, the next sign-in of someone whose provider sends groups gets the groups' role.
+func roleSyncLine(cfg config.Config, email string) string {
+	if !cfg.OIDC.Enabled || !cfg.OIDC.SyncRoles || email == cfg.DefaultAdminEmail {
+		return ""
+	}
+	return "If this person signs in through single sign-on and the provider sends groups, that sign-in sets the role the groups " +
+		"give again (auth.oidc.syncRoles): fix the group or auth.oidc.roleMapping, or use the built-in admin account."
 }
 
 // warnWeakAdminPassword logs one warning when DEFAULT_ADMIN_PASSWORD is a password a person could not choose and opens

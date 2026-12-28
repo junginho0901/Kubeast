@@ -33,7 +33,8 @@
       "type": ["object", "null"],
       "properties": {
         "email": {"$ref": "#/definitions/text"},
-        "password": {"$ref": "#/definitions/text"}
+        "password": {"$ref": "#/definitions/text"},
+        "enabled": {"$ref": "#/definitions/switch"}
       }
     },
     "secrets": {

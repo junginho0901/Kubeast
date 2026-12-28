@@ -19,6 +19,12 @@ chartVersion: ""
 admin:
   email: admin
   password: ""
+  # false turns the admin.email account off for every way in (password, token
+  # refresh, API keys, MCP sign-in, single sign-on with that address) and ends
+  # the tokens it holds. The account stays, so true lets it in again. First make
+  # another admin and sign in as them. Not with auth.passwordLogin admin-only,
+  # nor with "off" while auth.oidc.enabled is false.
+  enabled: true
 
 # --- Application secrets ---
 # Empty existingSecret = the chart renders kubeast-secrets from the values in

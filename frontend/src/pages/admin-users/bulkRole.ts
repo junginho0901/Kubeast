@@ -19,6 +19,8 @@ function reasonText(t: TFunction, reason: BulkRoleFailure['reason']): string {
       return t('adminUsers.bulk.reasonNotFound', 'no such account')
     case 'self':
       return t('adminUsers.bulk.reasonSelf', 'your own account')
+    case 'last_admin':
+      return t('adminUsers.bulk.reasonLastAdmin', 'no admin with every permission could sign in while the built-in admin is off')
     default:
       return t('adminUsers.bulk.reasonFailed', 'the change failed, the audit log says why')
   }

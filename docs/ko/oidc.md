@@ -193,6 +193,7 @@ Kubeast는 impersonation으로 로그인한 사용자의 요청을 대상 클러
 | `oidc_exchange` | code를 토큰으로 교환하지 못했습니다 | client secret과 redirect URI가 등록값과 일치하는지 확인 |
 | `oidc_token` | ID 토큰 없음 또는 검증 실패(서명·audience·만료·nonce) | `clientId`, 시계, 2048비트 미만 공급자 키를 알리는 auth-service 로그(§1) |
 | `oidc_account_conflict` | 공급자가 보낸 사용자 이름이 이메일 주소 형식이 아니며 기존 비밀번호 계정의 이름과 일치합니다 | 공급자에서 사용자 이름을 바꾸거나 `claims.email`에 이메일 주소가 들어 있는 클레임을 지정하세요. 기존 계정은 계속 비밀번호로 로그인할 수 있습니다 |
+| `oidc_account_off` | 꺼 둔(`admin.enabled: false`) 기본 admin(`admin.email`)의 주소입니다. 계정을 만들거나 고치지 않습니다 | 다른 사람으로 로그인하거나 계정을 다시 켜세요([설정](configuration.md#기본-admin-끄기)) |
 | `oidc_no_email` | 이메일 클레임 없음 | scope `email`, `claims.email` |
 | `oidc_email_unverified` | `email_verified=false` | 공급자의 메일 확인 |
 | `oidc_domain` | 이메일 도메인이 `allowedDomains` 목록에 없습니다 | 허용 도메인 설정 |

@@ -179,6 +179,12 @@ func (t RoleTokens) statement() string {
 // UpdateRole changes the role and ends the tokens in one transaction, so no edit
 // that takes something away stands while the old tokens still work.
 func (r *Repository) UpdateRole(ctx context.Context, id int, name, description string, permissions []string, tokens RoleTokens) (*model.RoleWithPermissions, error) {
+	return r.UpdateRoleKeepingAdmin(ctx, nil, id, name, description, permissions, tokens)
+}
+
+// UpdateRoleKeepingAdmin is UpdateRole that answers ErrLastAdmin instead of taking the admin permission from the last
+// usable admin (rule nil = no check).
+func (r *Repository) UpdateRoleKeepingAdmin(ctx context.Context, rule *AdminRule, id int, name, description string, permissions []string, tokens RoleTokens) (*model.RoleWithPermissions, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -186,30 +192,36 @@ func (r *Repository) UpdateRole(ctx context.Context, id int, name, description s
 	defer tx.Rollback(ctx)
 
 	var role model.Role
-	err = tx.QueryRow(ctx,
-		`UPDATE roles SET name = $1, description = $2, updated_at = NOW()
-		 WHERE id = $3
-		 RETURNING id, name, description, is_system, created_at, updated_at`,
-		name, description, id,
-	).Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.CreatedAt, &role.UpdatedAt)
-	if err != nil {
-		return nil, err
-	}
+	change := func() error {
+		err := tx.QueryRow(ctx,
+			`UPDATE roles SET name = $1, description = $2, updated_at = NOW()
+			 WHERE id = $3
+			 RETURNING id, name, description, is_system, created_at, updated_at`,
+			name, description, id,
+		).Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.CreatedAt, &role.UpdatedAt)
+		if err != nil {
+			return err
+		}
 
-	if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id = $1`, id); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id = $1`, id); err != nil {
+			return err
+		}
+		for _, p := range permissions {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2)`, id, p,
+			); err != nil {
+				return err
+			}
+		}
+		if statement := tokens.statement(); statement != "" {
+			if _, err := tx.Exec(ctx, statement, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := keepingAdmin(ctx, tx, rule, change); err != nil {
 		return nil, err
-	}
-	for _, p := range permissions {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2)`, id, p,
-		); err != nil {
-			return nil, err
-		}
-	}
-	if statement := tokens.statement(); statement != "" {
-		if _, err := tx.Exec(ctx, statement, id); err != nil {
-			return nil, err
-		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {

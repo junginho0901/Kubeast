@@ -312,6 +312,16 @@ func main() {
 		}
 	}
 
+	// The built-in admin turned off: end what it holds and watch that another admin can get in (admin_switch.go).
+	if rule := handler.AdminRule(cfg); rule != nil {
+		watch := &adminOffWatch{store: repo, rule: *rule, log: slog.Default(), passwordOff: cfg.PasswordLogin == "off"}
+		if err := watch.start(ctx); err != nil {
+			slog.Error("admin.enabled is false and the built-in admin's tokens could not be ended", "error", err)
+			os.Exit(1)
+		}
+		go watch.run(ctx, adminOffEvery)
+	}
+
 	// Auth middleware (validates tokens using local public key, no JWKS fetch needed)
 	// A sign-in token that holds none of its grants (auth.GrantsByLookupClaim) is granted what the handler reads for it;
 	// the handler is made below.
@@ -362,6 +372,7 @@ func main() {
 		slog.Info("google group lookup on", "domain", gg.Domain)
 	}
 	roleHandler := handler.NewRoleHandler(repo, auditStore, cfg.ImpersonationCustomRoles)
+	roleHandler.SetSignInSettings(cfg)
 	setupHandler := handler.NewSetupHandler(cfg, registry, secretStore, auditStore)
 	clustersHandler := handler.NewClustersHandler(registry, secretStore, auditStore, cfg)
 	setupHandler.SetRegisterCodesReady(clustersHandler.RegisterCodesReady)

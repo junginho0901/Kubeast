@@ -151,6 +151,7 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 	store := &recordedAudit{}
 	authHandler := handler.NewAuthHandler(repo, mgr, cfg, store)
 	roleHandler := handler.NewRoleHandler(repo, store, cfg.ImpersonationCustomRoles)
+	roleHandler.SetSignInSettings(cfg)
 	setupHandler := handler.NewSetupHandler(cfg, nil, nil, store)
 	authMiddleware := security.AuthMiddleware(mgr, repo.SessionStateFor, "kubeast.token")
 	clusterListAuth := security.InvestigatorReadMiddleware(mgr, repo.SessionStateFor, "kubeast.token", cfg.AlertInvestigationEnabled)

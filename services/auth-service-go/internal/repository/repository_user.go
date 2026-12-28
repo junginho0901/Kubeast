@@ -188,18 +188,27 @@ func (r *Repository) UpdateUserRole(ctx context.Context, id string, roleID int) 
 	return err
 }
 
+const updateRoleEndingTokens = `UPDATE auth_users SET role_id = $1, token_version = token_version + 1, updated_at = $2 WHERE id = $3`
+
 // UpdateUserRoleEndingTokens changes the role and ends the tokens issued so far, which carry the old role, in one
 // statement: the change never stands while those tokens still work.
 func (r *Repository) UpdateUserRoleEndingTokens(ctx context.Context, id string, roleID int) error {
-	_, err := r.pool.Exec(ctx,
-		`UPDATE auth_users SET role_id = $1, token_version = token_version + 1, updated_at = $2 WHERE id = $3`,
-		roleID, time.Now().UTC(), id,
-	)
+	_, err := r.pool.Exec(ctx, updateRoleEndingTokens, roleID, time.Now().UTC(), id)
 	return err
 }
 
 // UpdateUserProfile updates name/team fields. Nil arguments are skipped.
 func (r *Repository) UpdateUserProfile(ctx context.Context, id string, name *string, team *string) error {
+	query, args := profileUpdate(id, name, team)
+	if query == "" {
+		return nil
+	}
+	_, err := r.pool.Exec(ctx, query, args...)
+	return err
+}
+
+// profileUpdate is UpdateUserProfile's statement, "" when there is nothing to change.
+func profileUpdate(id string, name, team *string) (string, []interface{}) {
 	sets := []string{}
 	args := []interface{}{}
 	idx := 1
@@ -218,15 +227,13 @@ func (r *Repository) UpdateUserProfile(ctx context.Context, id string, name *str
 		idx++
 	}
 	if len(sets) == 0 {
-		return nil
+		return "", nil
 	}
 	sets = append(sets, fmt.Sprintf("updated_at = $%d", idx))
 	args = append(args, time.Now().UTC())
 	idx++
 	args = append(args, id)
-	query := fmt.Sprintf("UPDATE auth_users SET %s WHERE id = $%d", strings.Join(sets, ", "), idx)
-	_, err := r.pool.Exec(ctx, query, args...)
-	return err
+	return fmt.Sprintf("UPDATE auth_users SET %s WHERE id = $%d", strings.Join(sets, ", "), idx), args
 }
 
 func (r *Repository) UpdateUserPassword(ctx context.Context, id, passwordHash string) error {

@@ -8,6 +8,8 @@ Password sign-in checks only the password. Kubeast doesn't offer one-time codes 
 
 Sign-in and refresh responses carry the session token only in the `HttpOnly` cookie. Neither response includes it in the body. Scripts and CI use an API key. A script that signs in with a password can instead read the token from the `Set-Cookie` header of the sign-in response. The cookie is `kubeast.token` unless the install sets `AUTH_COOKIE_NAME` on auth-service.
 
+The chart's `admin` account can be turned off with `admin.enabled: false` ([Configuration](configuration.md#turning-off-the-built-in-admin)). Kubeast then keeps at least one other admin with every permission able to sign in, but it cannot know that the identity provider has removed or blocked that person.
+
 ## API keys (automation)
 
 An API key is a long-lived credential that scripts and CI use instead of a human sign-in. To issue one, open Settings → API keys and set:

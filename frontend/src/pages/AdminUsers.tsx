@@ -34,6 +34,7 @@ import { useConfirm } from '@/services/confirm'
 import { logoutSession } from '@/services/auth'
 import { useNavigate } from 'react-router-dom'
 import { UserDetailModal } from './admin-users/UserDetailModal'
+import { userActionRefusal } from './admin-users/lastAdmin'
 import { bulkRoleFailures, bulkRoleFailureText, readBulkRoleAnswer } from './admin-users/bulkRole'
 import { BULK_CSV_HEADER, bulkCreateFailureRows, bulkCreateFailures, bulkCreateSummary, bulkCsvTemplate, exampleBulkPassword, parseBulkCsv, readBulkCreateAnswer, type ParsedBulkCsv } from './admin-users/bulkCreate'
 import { failureText } from '@/utils/failureText'
@@ -96,7 +97,7 @@ export default function AdminUsers() {
   // A row action the server refuses says why: e.g. an account that holds more than this admin.
   const [actionError, setActionError] = useState<string | null>(null)
   const showActionError = (err: any) =>
-    setActionError(err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed. Try again in a moment.'))
+    setActionError(userActionRefusal(err, tr, tr('adminUsers.actionFailed', 'The action failed. Try again in a moment.')))
 
   const userLabel = (id: string, newName?: string) => {
     const u = users?.find((x) => x.id === id)
@@ -270,7 +271,7 @@ export default function AdminUsers() {
     },
     onError: (err: any) => {
       // The server answers {detail}: e.g. a permission-ceiling refusal.
-      setDetailError(err?.response?.data?.detail || err?.response?.data?.error || err?.message || tr('adminUsers.updateFailed', 'Could not update the user. Try again in a moment.'))
+      setDetailError(userActionRefusal(err, tr, tr('adminUsers.updateFailed', 'Could not update the user. Try again in a moment.')))
     },
   })
 
@@ -547,6 +548,11 @@ export default function AdminUsers() {
                         {tr('adminUsers.lockedBadge', 'Locked')}
                       </Badge>
                     ) : null}
+                    {u.builtin_admin_off && (
+                      <Badge tone="warning" className="ml-2" data-testid="user-admin-off-badge" title={tr('adminUsers.offBadgeTitle', 'The built-in admin account is turned off (admin.enabled: false)')}>
+                        {tr('adminUsers.offBadge', 'Off')}
+                      </Badge>
+                    )}
                   </td>
                   <td className="px-4 py-3">{u.email ?? '-'}</td>
                   <td className="px-4 py-3 text-fg-neutral-muted">{u.team || '-'}</td>

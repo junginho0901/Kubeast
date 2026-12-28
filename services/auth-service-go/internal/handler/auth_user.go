@@ -151,6 +151,15 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The built-in admin turned off answers as a wrong password does, after the same hashing work, and counts nothing
+	// toward the lockout.
+	if h.refusesTurnedOffAdmin(req.Password, user) {
+		reason := jsonRaw(map[string]interface{}{"reason": builtinAdminOffReason})
+		h.writeAuditFailure(r, "user.login.failed", &user.ID, &user.Email, &user.ID, &user.Email, builtinAdminOffReason, reason)
+		response.Error(w, http.StatusUnauthorized, "Invalid credentials")
+		return
+	}
+
 	// An account the provider made or took over from a self sign-up signs in there, and a password it holds (an earlier
 	// version's reset gave it one) does not open it. The answer is a wrong password's after the same hashing work, so
 	// it tells no one which accounts sign in through the provider, and no failure is counted toward the lockout, which
@@ -315,6 +324,9 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusUnauthorized, "User not found")
 		return
 	}
+	if h.refuseBuiltinAdminOff(w, r, user, "user.token.refresh") {
+		return
+	}
 	// Absolute lifetime (OWASP Session Management): a session may be refreshed
 	// only for SESSION_ABSOLUTE_HOURS after the user last signed in, however
 	// active it is. auth_time travels unchanged through every refresh.
@@ -352,6 +364,19 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	h.writeAuditLog(r, "user.token.refresh", &user.ID, &user.Email, &user.ID, &user.Email, nil, nil)
 
 	response.JSON(w, http.StatusOK, model.LoginResponse{User: user.ToResponseWithPermissions(permissions)})
+}
+
+// refuseBuiltinAdminOff ends a session of the built-in admin while it is turned off, where a token would be issued
+// again: 401, the cookie cleared and a failure row of the action.
+func (h *AuthHandler) refuseBuiltinAdminOff(w http.ResponseWriter, r *http.Request, user *model.User, action string) bool {
+	if !BuiltinAdminOff(h.cfg, user.Email) {
+		return false
+	}
+	h.writeAuditFailure(r, action, &user.ID, &user.Email, &user.ID, &user.Email, builtinAdminOffReason,
+		jsonRaw(map[string]interface{}{"reason": builtinAdminOffReason}))
+	h.clearAuthCookie(w, r)
+	response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
+	return true
 }
 
 // Logout handles POST /auth/logout
@@ -525,6 +550,9 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if user == nil {
 		response.Error(w, http.StatusUnauthorized, "User not found")
+		return
+	}
+	if h.refuseBuiltinAdminOff(w, r, user, "user.password.change") {
 		return
 	}
 	// An account the password form refuses signs in at the provider: a password it holds is not one it changes, as an

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/pkg/jsonbody"
 	"github.com/junginho0901/kubeast/services/pkg/response"
@@ -105,13 +106,22 @@ func (h *AuthHandler) AdminBulkUpdateRole(w http.ResponseWriter, r *http.Request
 	updated := make([]model.UserResponse, 0, len(targets))
 	for _, target := range targets {
 		uid := target.ID
-		err := h.repo.UpdateUserRoleEndingTokens(r.Context(), uid, req.RoleID)
+		var err error
+		if rule := AdminRule(h.cfg); rule != nil {
+			err = h.repo.UpdateUserKeepingAdmin(r.Context(), rule, uid, req.RoleID, nil, nil)
+		} else {
+			err = h.repo.UpdateUserRoleEndingTokens(r.Context(), uid, req.RoleID)
+		}
 		// One audit row per account, like the single-user path.
 		writeAudit(h.auditStore, r, payload, auditEvent{
 			action: "user.role.update", targetType: "user", targetID: uid, targetEmail: target.Email,
 			before: map[string]any{"role": target.RoleName},
 			after:  map[string]any{"role": targetRole.Name, "bulk": true}, err: err,
 		})
+		if errors.Is(err, repository.ErrLastAdmin) {
+			failed = append(failed, model.BulkRoleFailure{UserID: uid, Email: target.Email, Reason: model.BulkRoleFailedLast})
+			continue
+		}
 		if err != nil {
 			slog.Error("bulk role: change failed", "user_id", uid, "err", err)
 			failed = append(failed, model.BulkRoleFailure{UserID: uid, Email: target.Email, Reason: model.BulkRoleFailedChange})
@@ -119,7 +129,7 @@ func (h *AuthHandler) AdminBulkUpdateRole(w http.ResponseWriter, r *http.Request
 		}
 		u, _ := h.repo.GetUserByID(r.Context(), uid)
 		if u != nil {
-			updated = append(updated, u.ToResponse())
+			updated = append(updated, h.userAnswer(u))
 		}
 	}
 
@@ -430,7 +440,7 @@ func (h *AuthHandler) AdminListUsers(w http.ResponseWriter, r *http.Request) {
 
 	result := make([]model.UserResponse, len(users))
 	for i, u := range users {
-		result[i] = u.ToResponse()
+		result[i] = h.userAnswer(&u)
 	}
 	response.JSON(w, http.StatusOK, result)
 }
@@ -513,8 +523,27 @@ func (h *AuthHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		newRoleName = targetRole.Name
 	}
 
+	// While the built-in admin is off a role change is judged and written first, with the name and team in the same
+	// transaction: a refusal changes nothing.
+	rule := AdminRule(h.cfg)
+	together := rule != nil && req.RoleID != nil
+	if together {
+		err := h.repo.UpdateUserKeepingAdmin(r.Context(), rule, userID, *req.RoleID, req.Name, req.Team)
+		if errors.Is(err, repository.ErrLastAdmin) {
+			writeAudit(h.auditStore, r, payload, auditEvent{action: "user.role.update", targetType: "user", targetID: userID, targetEmail: target.Email,
+				before: map[string]any{"role": oldRoleName}, after: map[string]any{"role": newRoleName}, err: err})
+			refuseLastAdmin(w)
+			return
+		}
+		if err != nil {
+			h.writeAuditFailure(r, "user.role.update", &payload.UserID, &payload.Email, &userID, nil, err.Error(), nil)
+			response.InternalError(w, r, err)
+			return
+		}
+	}
+
 	// Apply profile updates (name/team)
-	if req.Name != nil || req.Team != nil {
+	if !together && (req.Name != nil || req.Team != nil) {
 		if err := h.repo.UpdateUserProfile(r.Context(), userID, req.Name, req.Team); err != nil {
 			h.writeAuditFailure(r, "user.update", &payload.UserID, &payload.Email, &userID, nil, err.Error(), nil)
 			response.InternalError(w, r, err)
@@ -523,7 +552,7 @@ func (h *AuthHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Apply role update
-	if req.RoleID != nil {
+	if !together && req.RoleID != nil {
 		if err := h.repo.UpdateUserRoleEndingTokens(r.Context(), userID, *req.RoleID); err != nil {
 			h.writeAuditFailure(r, "user.role.update", &payload.UserID, &payload.Email, &userID, nil, err.Error(), nil)
 			response.InternalError(w, r, err)
@@ -568,7 +597,7 @@ func (h *AuthHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 	if updated == nil {
 		updated = target
 	}
-	response.JSON(w, http.StatusOK, updated.ToResponse())
+	response.JSON(w, http.StatusOK, h.userAnswer(updated))
 }
 
 // resetRefusedSingleSignOn is the error of a reset refused for an account that signs in through single sign-on.
@@ -592,6 +621,15 @@ func (h *AuthHandler) AdminResetPassword(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if h.refuseCeiling(w, r, payload, target, h.accountCeiling(r.Context(), payload, target), auditEvent{action: "user.password.reset"}) {
+		return
+	}
+	if BuiltinAdminOff(h.cfg, target.Email) {
+		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.password.reset", targetType: "user", targetID: target.ID, targetEmail: target.Email,
+			err: errors.New(builtinAdminOffReason)})
+		response.JSON(w, http.StatusBadRequest, map[string]string{
+			"detail": "The built-in admin account is turned off (admin.enabled: false); its password cannot be reset",
+			"code":   builtinAdminOffReason,
+		})
 		return
 	}
 	// An account the password form refuses signs in at the provider: a password would be a second way in beside it.
@@ -644,8 +682,9 @@ func (h *AuthHandler) AdminResetPassword(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	response.JSON(w, http.StatusOK, model.AdminResetPasswordResponse{
-		UserResponse:      updated.ToResponse(),
+		UserResponse:      h.userAnswer(updated),
 		TemporaryPassword: tempPassword,
+		AdminsLeft:        adminsLeft(r.Context(), h.repo, AdminRule(h.cfg)),
 	})
 }
 
@@ -672,7 +711,19 @@ func (h *AuthHandler) AdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.repo.DeleteUser(r.Context(), userID); err != nil {
+	var deleteErr error
+	if rule := AdminRule(h.cfg); rule != nil {
+		deleteErr = h.repo.DeleteUserKeepingAdmin(r.Context(), rule, userID)
+	} else {
+		deleteErr = h.repo.DeleteUser(r.Context(), userID)
+	}
+	if errors.Is(deleteErr, repository.ErrLastAdmin) {
+		writeAudit(h.auditStore, r, payload, auditEvent{action: "user.delete", targetType: "user", targetID: userID, targetEmail: target.Email,
+			before: map[string]any{"role": target.RoleName}, err: deleteErr})
+		refuseLastAdmin(w)
+		return
+	}
+	if err := deleteErr; err != nil {
 		h.writeAuditFailure(r, "user.delete", &payload.UserID, &payload.Email, &userID, &target.Email, err.Error(), nil)
 		response.InternalError(w, r, err)
 		return

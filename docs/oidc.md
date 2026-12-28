@@ -181,6 +181,7 @@ For the cluster-side bindings, see [cluster-requirements §1](cluster-requiremen
 | `oidc_exchange` | The code → token exchange failed | Client secret, redirect URI match |
 | `oidc_token` | No ID token, or verification failed (signature, audience, expiry, nonce) | `clientId`, clock, the auth-service log for a provider key under 2048 bits (§1) |
 | `oidc_account_conflict` | The provider's name is not an address and matches an account made with a password | Rename the person at the provider, or set `claims.email` to a claim that holds an address. That account keeps its password sign-in |
+| `oidc_account_off` | The address is the built-in admin (`admin.email`) and it is turned off (`admin.enabled: false`). No account is made or changed | Sign in as another person, or turn the account on ([Configuration](configuration.md#turning-off-the-built-in-admin)) |
 | `oidc_no_email` | No email claim | Scope `email`, `claims.email` |
 | `oidc_email_unverified` | `email_verified=false` | Email verification at the provider |
 | `oidc_domain` | Outside `allowedDomains` | The value |
