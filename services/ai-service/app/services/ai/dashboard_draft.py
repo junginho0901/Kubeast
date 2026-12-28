@@ -36,7 +36,7 @@ SYSTEM = """You help a person start one new dashboard of this cluster on the new
 
 # Reads that answer a question themselves (the firing alerts, the rules, a GPU or issue summary): on this screen the
 # answer is a dashboard, so a model offered them lists the alerts in words instead of drawing them.
-ANSWER_TOOLS = frozenset({"alerts_list", "alerts_inbox", "prometheus_rules", "gpu", "issues", "optimization", "anomaly_rank", "cost"})
+ANSWER_TOOLS = frozenset({"alerts_list", "alerts_inbox", "metrics_rules", "gpu", "issues", "optimization", "anomaly_rank", "cost"})
 
 
 _ABOUT = {"type": "object", "description": "What the dashboard is about. whole: the person asked to see the whole of it, not one question.",

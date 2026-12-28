@@ -1,6 +1,6 @@
 // Finding what the cluster's Prometheus holds before querying it: metric
 // names, labels, rules and scrape targets, through k8s-service like
-// prometheus_query (same source, same cluster scoping, the caller's token).
+// metrics_query (same source, same cluster scoping, the caller's token).
 
 package main
 
@@ -25,7 +25,7 @@ const (
 	promRuleAlertsCap  = 10
 	promTargetsCap     = 200
 	promAnnotationCap  = 300
-	rulesAlternative   = "This metrics store does not serve rules (for VictoriaMetrics the query side needs -vmalert.proxyURL). If the store records alert state, prometheus_query on ALERTS{alertstate=\"firing\"} shows what fires; otherwise say the rules are not available here."
+	rulesAlternative   = "This metrics store does not serve rules (for VictoriaMetrics the query side needs -vmalert.proxyURL). If the store records alert state, metrics_query on ALERTS{alertstate=\"firing\"} shows what fires; otherwise say the rules are not available here."
 	targetsUpHintShort = "Health comes from the up series (1 = the last scrape worked); this store has no targets API or is shared by several clusters."
 	promPartialHint    = "The store answered only in part (see warnings), so a name that is not listed may still exist. Do not say it is missing."
 )
@@ -78,7 +78,7 @@ func metricNameParts() bool { return config.EnvSwitch("AI_METRIC_NAME_PARTS") }
 
 // metricPartsNoneHint is the hint of a search that found no name, with AI_METRIC_NAME_PARTS on: a name search says nothing
 // of the series or its exporter.
-const metricPartsNoneHint = "No metric name holds these parts in the last hour. The search matches name text: 0 does not say the series or its exporter is missing. Try one word, or prometheus_labels on a metric you know."
+const metricPartsNoneHint = "No metric name holds these parts in the last hour. The search matches name text: 0 does not say the series or its exporter is missing. Try one word, or metrics_labels on a metric you know."
 
 // patternParts are the pieces of a pattern between underscores and spaces, in order.
 func patternParts(pattern string) []string {
@@ -172,7 +172,7 @@ func (u *unlistedNames) plain() map[string]interface{} {
 // metricNamesCutHint is the hint of a cut name list: the names are in the store's order, so a name that is not listed is not a
 // name that is not there.
 func metricNamesCutHint(listed, total int) string {
-	return fmt.Sprintf("%d of %d names are listed, in the order the store gives them; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with prometheus_labels (label __name__, the selector of that workload).", listed, total, total-listed)
+	return fmt.Sprintf("%d of %d names are listed, in the order the store gives them; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with metrics_labels (label __name__, the selector of that workload).", listed, total, total-listed)
 }
 
 // handlePrometheusLabels lists label names on the series a selector matches,
@@ -212,7 +212,7 @@ func handlePrometheusLabels(ctx context.Context, args map[string]interface{}, he
 	}
 	switch {
 	case found == 0:
-		result["hint"] = "Nothing matched. Check the selector's metric name with prometheus_metrics, or widen since."
+		result["hint"] = "Nothing matched. Check the selector's metric name with metrics_names, or widen since."
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = "The list is cut. Add a matcher to the selector to narrow it before relying on it."

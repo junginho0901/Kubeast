@@ -97,7 +97,7 @@ async def test_a_role_that_may_not_read_a_store_gets_no_panel_of_it(modules_on, 
     from app.services.ai import permissions
 
     real = permissions.tool_refusal
-    permissions.tool_refusal = lambda service, tool, args=None: "no" if tool in ("loki_labels", "traces_tags") else real(service, tool, args)
+    permissions.tool_refusal = lambda service, tool, args=None: "no" if tool in ("logs_labels", "traces_tags") else real(service, tool, args)
     try:
         made = await card(board({"e": piece("logs/errors"), "s": piece("traces/slow"), "u": {"kind": "timeseries", "title": "Up",
                                  "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}}))
@@ -498,7 +498,7 @@ async def test_the_latency_panel_needs_the_read_permission(modules_on, gateway, 
 
     real = permissions.tool_refusal
     monkeypatch.setattr(permissions, "tool_refusal",
-                        lambda service, tool, args=None: "no" if tool == "prometheus_labels" else real(service, tool, args))
+                        lambda service, tool, args=None: "no" if tool == "metrics_labels" else real(service, tool, args))
     up = {"kind": "timeseries", "title": "Up", "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}
     made = await card(board({"l": piece("traces/latency", where={"service": "api"}), "u": up}))
     assert [r["why"] for r in dashboard_builder.pending_fields(made.plan)["not_put"]] == ["forbidden"]

@@ -13,9 +13,10 @@ import pytest
 
 from app.services.ai import features
 from app.services.ai.tools import K8S_READONLY_TOOLS
+from tests.renamed_tools import earlier
 
 GOLDEN = Path(__file__).parent / "fixtures" / "log_store_golden"
-LOG_TOOLS = ("logsearch", "loki_query", "loki_labels", "loki_patterns")
+LOG_TOOLS = ("logsearch", "logs_query", "logs_labels", "logs_patterns")
 
 FEATURES = {
     "off": {"logSearch": {"enabled": False}},
@@ -40,7 +41,7 @@ async def _gated(feats):
 def _record(tools):
     whole = json.dumps(tools, sort_keys=True)
     return {
-        "all_sha256": hashlib.sha256(whole.encode()).hexdigest(),
+        "all_sha256": hashlib.sha256(earlier(whole).encode()).hexdigest(),
         "names": [t["function"]["name"] for t in tools],
         "log_tools": {t["function"]["name"]: t for t in tools if t["function"]["name"] in LOG_TOOLS},
     }

@@ -37,7 +37,7 @@ def kinds(cards):
 
 def raw_card(kind="payments-db", **kw):
     base = {"kind": kind, "title": "Payments database slow", "alerts": ["PaymentsDBLatencyHigh"], "terms": ["pq canceling statement"],
-            "checks": [{"check": "The database's slow queries over the window", "tools": ["prometheus_query"]}]}
+            "checks": [{"check": "The database's slow queries over the window", "tools": ["metrics_query"]}]}
     base.update(kw)
     return base
 
@@ -303,7 +303,7 @@ async def test_the_run_row_names_the_kinds_of_the_cards_it_was_given_and_nothing
 # --- a chat turn --------------------------------------------------------------------------------------------------
 
 
-async def chat_turn(monkeypatch, message, tool_names=("k8s_describe_resource", "prometheus_query"), audits=None):
+async def chat_turn(monkeypatch, message, tool_names=("k8s_describe_resource", "metrics_query"), audits=None):
     """One chat turn whose model answers at once: the messages it was sent (its audit rows into `audits` when given)."""
     from app.services.ai import streaming
 
@@ -384,7 +384,7 @@ async def test_with_the_switch_on_a_question_naming_a_failure_gets_its_card_for_
     assert [m["role"] for m in sent] == ["system", "user", "system", "system"]
     note = sent[-1]["content"]
     assert note.startswith("Rule cards, picked by the server from the failure the question names") and 'Card "oom"' in note
-    assert "— k8s_describe_resource" in note and "— prometheus_query" in note and "timeline" not in note
+    assert "— k8s_describe_resource" in note and "— metrics_query" in note and "timeline" not in note
     # a question naming no failure is sent as with the switch off
     sent = await chat_turn(monkeypatch, "how many pods are there?")
     assert [m["role"] for m in sent] == ["system", "user", "system"]

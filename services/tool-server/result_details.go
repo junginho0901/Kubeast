@@ -25,13 +25,13 @@ const (
 	instantEmptyReason = "An instant query reads each series' newest sample within the store's lookback, 5 minutes by default: " +
 		"a series that stopped reporting before that is not in it. range=true with since reads further back."
 	targetsNoneReason = "The store lists no scrape target for this cluster: it has no targets API and no up series carries this " +
-		"cluster's label, or nothing is scraped here. Without targets prometheus_query has no data from this cluster either."
+		"cluster's label, or nothing is scraped here. Without targets metrics_query has no data from this cluster either."
 	targetsFilteredReason = "No target matches the health or job filter; health counts all %d targets."
 
 	// kube-apiserver's own default (--event-ttl).
 	eventsEmptyReason = "No event matched. The API server keeps an event for about an hour by default, so this does not say that " +
 		"nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and " +
-		"restart metrics over a longer window (prometheus_query with range=true and since, where offered)."
+		"restart metrics over a longer window (metrics_query with range=true and since, where offered)."
 	eventsNarrowedReason = " The call was narrowed by kind, name or field_selector: what happened to a workload's pods or ReplicaSets " +
 		"is recorded under their own names."
 	describeNoEventsReason = "# Events are kept about an hour by default, so none here does not say that nothing happened before: logs and metrics reach further back."
@@ -43,7 +43,7 @@ const (
 	listNoNamespaceReason  = " No namespace was given: of a kind that lives in namespaces only the default one was read (all_namespaces=true reads every one)."
 
 	podMetricsEmptyReason = "metrics-server lists no pod here. It holds only each running pod's newest sample, so a pod that is gone or " +
-		"has just started has none; prometheus_query (where offered) has the use over time."
+		"has just started has none; metrics_query (where offered) has the use over time."
 
 	endpointsNoneReason = "No endpoint address is behind this Service: its selector may match no pod (compare it with the pods' labels), " +
 		"the pods may be scaled to zero or gone, or it has no selector."

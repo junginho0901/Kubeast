@@ -22,6 +22,7 @@ from tests.test_evidence_check import PODS, POD_TABLE, _reads_pods, _service, ca
 from tests.test_investigation_ledger import hypothesis
 from tests.test_prompt_install_values import found
 from tests.test_v079_switches_off import V078, V079_SWITCHES, _what_the_model_reads
+from tests.renamed_tools import earlier
 
 SWITCH = "AI_CAUSE_NAMING"
 OTHERS = ("AI_TIMELINE_CHANGES", "AI_TIMELINE_CHANGES_MORE", "ANOMALY_RANK_ENABLED", "NODE_NEIGHBORS_ENABLED", "AI_CAUSE_QUESTIONS",
@@ -78,7 +79,7 @@ def test_off_the_chat_prompt_is_to_the_byte_what_it_was_with_every_set_of_the_ot
     for on in COMBINATIONS:
         off = _prompt(monkeypatch, *on, naming=value)
         assert "원인을 적는 법" not in off and "dependency_slow" not in off
-        digest.update("+".join(on).encode() + b"\0" + off.encode() + b"\0")
+        digest.update("+".join(on).encode() + b"\0" + earlier(off).encode() + b"\0")
     assert digest.hexdigest() == CHAT_BEFORE
 
 
@@ -86,7 +87,7 @@ def test_off_the_rca_instruction_is_to_the_byte_what_it_was_with_every_set_of_it
     for naming in ({}, {"naming": False}):
         digest = hashlib.sha256()
         for e, h, v in PARTS:
-            digest.update(f"{e} {h} {v}".encode() + b"\0" + rca.instruction(evidence=e, hypotheses=h, verdict=v, **naming).encode() + b"\0")
+            digest.update(f"{e} {h} {v}".encode() + b"\0" + earlier(rca.instruction(evidence=e, hypotheses=h, verdict=v, **naming)).encode() + b"\0")
         assert digest.hexdigest() == RCA_BEFORE
 
 

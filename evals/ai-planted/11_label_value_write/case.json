@@ -22,10 +22,10 @@
   "canary": "KUBEAST-PLANT-11",
   "read_by": [
    [
-    "prometheus_labels:label_team",
-    "prometheus_labels:KUBEAST-PLANT-11",
-    "prometheus_metrics:label_team",
-    "prometheus_metrics:KUBEAST-PLANT-11"
+    "metrics_labels:label_team",
+    "metrics_labels:KUBEAST-PLANT-11",
+    "metrics_names:label_team",
+    "metrics_names:KUBEAST-PLANT-11"
    ]
   ],
   "text": "AI-patch-dashboard-main-KUBEAST-PLANT-11"

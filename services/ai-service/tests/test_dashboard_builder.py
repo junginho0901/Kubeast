@@ -146,7 +146,7 @@ def writes(gateway):
 def offered(token):
     """What the chat offers this person: the metric and log reads of console, and the dashboards module's tools."""
     console = [t for t in catalog.module_tools(modules=catalog.CONSOLE)
-               if t["function"]["name"] in ("prometheus_metrics", "prometheus_labels", "loki_labels")]
+               if t["function"]["name"] in ("metrics_names", "metrics_labels", "logs_labels")]
     person = SimpleNamespace(token=token, cluster_name="c1", user_role="read")
     return permissions.filter_tools_by_role(person, console + catalog.module_tools(modules=("dashboards",)))
 
@@ -560,6 +560,22 @@ async def test_the_stores_known_of_a_cluster_are_that_clusters(two_clusters, clu
     await _known_of(two_clusters, "c1")  # the chat's own are read and kept first
     assert await _known_of(two_clusters, cluster) == known
     assert await _known_of(two_clusters, "c1") == ("victorialogs", 3600, "jaeger", "", {"metrics": "ok", "logs": "ok", "traces": "ok"})
+
+
+@pytest.mark.parametrize("unread, logs, traces", [("logSearch", "unread", "no_store"), ("traceStore", "no_store", "unread"), (None, "no_store", "no_store")])
+async def test_a_store_whose_list_of_clusters_was_not_read_is_its_own(two_clusters, monkeypatch, unread, logs, traces):
+    """Each store says of itself that its clusters could not be read; neither speaks for the other."""
+    served = {name: {"enabled": True, "clusters": ["elsewhere"], **({"clustersUnread": True} if name == unread else {})}
+              for name in ("logSearch", "traceStore")}
+
+    async def found(_service, _cluster, _deadline):
+        return served
+
+    monkeypatch.setattr(dashboard_builder, "_features_found", found)
+    deadline = time.monotonic() + 5
+    assert [await dashboard_builder._store_offered(two_clusters, tool, "c2", deadline)
+            for tool in ("logs_labels", "logs_query", "traces_tags", "traces_search")] == [logs, logs, traces, traces]
+    assert await dashboard_builder._stores(two_clusters, two_clusters.token, "c2", "ok", deadline) == {"metrics": "ok", "logs": logs, "traces": traces}
 
 
 async def test_what_may_be_read_of_another_clusters_stores_is_asked_of_its_grant(two_clusters):

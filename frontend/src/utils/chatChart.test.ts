@@ -6,7 +6,7 @@ const chart = (label = 'pod=web'): ChatChartData => ({ title: `t ${label}`, unit
 
 describe('chartsOf', () => {
   it('keeps tool calls that carry a chart with points, in order', () => {
-    const calls = [{ function: 'issues' }, { function: 'prometheus_query', chart: chart('a') }, null, { chart: { series: [] } }, { chart: chart('b') }]
+    const calls = [{ function: 'issues' }, { function: 'metrics_query', chart: chart('a') }, null, { chart: { series: [] } }, { chart: chart('b') }]
     expect(chartsOf(calls).map((c) => c.series[0].label)).toEqual(['a', 'b'])
     expect(chartsOf(undefined)).toEqual([])
   })

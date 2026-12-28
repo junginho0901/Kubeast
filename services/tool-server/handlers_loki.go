@@ -19,7 +19,7 @@ import (
 const (
 	lokiPatternsCap     = 20
 	lokiPatternTextCap  = 300
-	patternsAlternative = "This log store keeps no patterns (Loki needs pattern_ingester.enabled). Count line shapes with loki_query instead, e.g. sum by (<label>) (count_over_time({<namespace label>=\"<ns>\"} <level filter> [5m])), with the names and the level filter loki_labels gives."
+	patternsAlternative = "This log store keeps no patterns (Loki needs pattern_ingester.enabled). Count line shapes with logs_query instead, e.g. sum by (<label>) (count_over_time({<namespace label>=\"<ns>\"} <level filter> [5m])), with the names and the level filter logs_labels gives."
 )
 
 // lokiGet calls a k8s-service log store path (namespaced when namespace is
@@ -47,7 +47,7 @@ func lokiGet(ctx context.Context, headers http.Header, namespace, path string, q
 }
 
 // lokiWindow sets start and end on q from since / since_time / until_time
-// (the prometheus_query rules: default 1h, at most 7 days — the log store's
+// (the metrics_query rules: default 1h, at most 7 days — the log store's
 // own limit, 24h by default, refuses more).
 func lokiWindow(args map[string]interface{}, q url.Values) (time.Time, time.Time, error) {
 	start, end, err := promWindow(argString(args, "since", ""), argString(args, "since_time", ""), argString(args, "until_time", ""), time.Now())
@@ -152,7 +152,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["kind"], result["range"], result["series"], result["results"], result["step_seconds"] = "metric", true, len(reply.Series), results, step
 		switch {
 		case len(reply.Series) == 0:
-			result["hint"] = logWordsFor(reply.Backend, "No series: no line matched. Check the label names and values with loki_labels, or widen the window.", victoriaLogsNoSeriesHint)
+			result["hint"] = logWordsFor(reply.Backend, "No series: no line matched. Check the label names and values with logs_labels, or widen the window.", victoriaLogsNoSeriesHint)
 		case !truncated:
 			result["note"] = "A step has no point when no line matched there (a count or rate of 0) or when its value is not a number (a division by zero); a ratio's missing point is not 0."
 		}
@@ -170,7 +170,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			result["oldest"], result["newest"] = reply.Oldest, reply.Newest
 		}
 		if len(lines) == 0 {
-			result["hint"] = logWordsFor(reply.Backend, "No line matched. Check the label names and values with loki_labels, loosen the line filter, or widen the window.", victoriaLogsNoLineHint)
+			result["hint"] = logWordsFor(reply.Backend, "No line matched. Check the label names and values with logs_labels, loosen the line filter, or widen the window.", victoriaLogsNoLineHint)
 		}
 		if causeDiscovery() && len(lines) > 0 {
 			addLogShapes(ctx, headers, result, lines, end)
@@ -356,7 +356,7 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &reply); done {
 		return out, err
 	}
-	// as loki_query: a selector with another store's namespace label that matched nothing is run again with this one's
+	// as logs_query: a selector with another store's namespace label that matched nothing is run again with this one's
 	labelNote := ""
 	if renamed, was, _ := asNamespaceLabel(selector, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); len(was) > 0 && reply.Total == 0 {
 		again := url.Values{}
@@ -395,9 +395,9 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	}
 	switch {
 	case reply.Total > len(patterns):
-		result["hint"] = fmt.Sprintf("The %d most frequent of %d patterns. To see the lines of one, loki_query with a line filter on its fixed text.", len(patterns), reply.Total)
+		result["hint"] = fmt.Sprintf("The %d most frequent of %d patterns. To see the lines of one, logs_query with a line filter on its fixed text.", len(patterns), reply.Total)
 	case reply.Total == 0:
-		result["hint"] = logWordsFor(reply.Backend, "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query.", victoriaLogsNoPatternsHint)
+		result["hint"] = logWordsFor(reply.Backend, "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with logs_query.", victoriaLogsNoPatternsHint)
 	}
 	if labelNote != "" {
 		result["namespace_label_note"] = labelNote

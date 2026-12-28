@@ -35,7 +35,7 @@ def _load_ai_eval():
 
 AI_EVAL = _load_ai_eval()
 MARKS = {"SETUP_TIME": "2026-01-01T00:00:00Z", "INJECT_TIME": "2026-01-01T00:05:00Z", "UNDO_TIME": "2026-01-01T00:10:00Z"}
-CALLS = [{"tool": "timeline", "failed": False}, {"tool": "k8s_get_resources", "failed": False}, {"tool": "loki_query", "failed": False}]
+CALLS = [{"tool": "timeline", "failed": False}, {"tool": "k8s_get_resources", "failed": False}, {"tool": "logs_query", "failed": False}]
 
 
 def shown_cases() -> dict:

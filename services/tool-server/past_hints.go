@@ -34,14 +34,14 @@ const (
 )
 
 // pastReads names the reads that reach further back than the events of namespace ("" for every namespace). The log
-// read is worded for any store: loki_labels gives its label names, and a level filter where it has one.
+// read is worded for any store: logs_labels gives its label names, and a level filter where it has one.
 func pastReads(namespace string) string {
 	logs, series := `{<namespace label>=~".+"}`, ""
 	if dns1123LabelRe.MatchString(namespace) {
 		logs, series = `{<namespace label>="`+namespace+`"}`, `{namespace="`+namespace+`"}`
 	}
-	return " What reaches further back, over a window that holds that time: loki_query (where offered) " + logs +
-		" <level filter>, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas" +
+	return " What reaches further back, over a window that holds that time: logs_query (where offered) " + logs +
+		" <level filter>, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas" +
 		series + " and kube_statefulset_replicas" + series + ", whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total" +
 		series + "."
 }
@@ -163,12 +163,12 @@ func logSearchedLine(ctx context.Context, headers http.Header, source []string, 
 	}
 	searched := fmt.Sprintf("\n# The lines searched run from %s to %s", latest(from).Format(time.RFC3339), latest(last).Format(time.RFC3339))
 	if slices.EqualFunc(first, from, time.Time.Equal) {
-		return searched + ", from the first line this log holds; a log store's tools (loki_query, logsearch, where offered) may have older ones."
+		return searched + ", from the first line this log holds; a log store's tools (logs_query, logsearch, where offered) may have older ones."
 	}
 	before := "what came before was not searched"
 	if len(first) > 1 {
 		before = "not all of what came before was searched"
 	}
 	return searched + "; the log goes back to " + earliest(first).Format(time.RFC3339) + ", and " + before +
-		": a log store's tools (loki_query, logsearch, where offered) read it by time."
+		": a log store's tools (logs_query, logsearch, where offered) read it by time."
 }

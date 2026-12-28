@@ -19,15 +19,15 @@ def test_the_mcp_read_tools_offer_no_graph():
         schema = listed[name].input_schema["properties"]
         assert silent(listed[name].description, schema), name
         assert not {"title", "unit"} & set(schema), name
-    assert "prometheus_query" in listed and "range" in listed["prometheus_query"].input_schema["properties"]
+    assert "metrics_query" in listed and "range" in listed["metrics_query"].input_schema["properties"]
     for name, tool in listed.items():
         assert "graph under your answer" not in tool.description, name
 
 
 def test_the_chats_tools_keep_their_graph():
     entries = {t["function"]["name"]: t["function"] for t in catalog.module_tools()}
-    assert "chart=true" in entries["prometheus_query"]["description"]
-    assert "chart" in entries["prometheus_query"]["parameters"]["properties"]
+    assert "chart=true" in entries["metrics_query"]["description"]
+    assert "chart" in entries["metrics_query"]["parameters"]["properties"]
 
 
 @pytest.mark.parametrize("name", sorted(charts.CHART_TOOLS))

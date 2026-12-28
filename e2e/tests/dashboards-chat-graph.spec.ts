@@ -49,7 +49,7 @@ test.describe('chat graph to panel', () => {
     expect(created.ok(), `create session: ${created.status()}`).toBeTruthy()
     const id = (await created.json()).id as string
     sessions.push(id)
-    const toolCalls = [{ function: 'prometheus_query', args: { promql: PROMQL, chart: true }, result: '{}', call_id: 0, chart, access: { cluster: CLUSTER } }]
+    const toolCalls = [{ function: 'metrics_query', args: { promql: PROMQL, chart: true }, result: '{}', call_id: 0, chart, access: { cluster: CLUSTER } }]
     const saved = await request.post(`/api/v1/sessions/${id}/messages?cluster=${CLUSTER}`, {
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
       data: { messages: [{ role: 'user', content: 'which pods use the most memory?' }, { role: 'assistant', content: 'etcd uses about 300 MB; the graph shows the last hour.', tool_calls: toolCalls }] },

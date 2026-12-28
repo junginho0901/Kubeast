@@ -37,8 +37,8 @@ describe('a dashboards builder write on the stream', () => {
   it('keeps the plan of a call the check kept from a card, and adds none to another call', async () => {
     const held = { ...PLAN, problems: 2 }
     const state = await live([
-      { function: 'prometheus_metrics', args: {}, call_id: 0 },
-      { function_result: 'prometheus_metrics', result: '[]', is_json: true, call_id: 0 },
+      { function: 'metrics_names', args: {}, call_id: 0 },
+      { function_result: 'metrics_names', result: '[]', is_json: true, call_id: 0 },
       { function: 'dashboards_create', args: { dashboard: {} }, call_id: 1 },
       { function_result: 'dashboards_create', result: '{"status":"invalid"}', is_json: true, call_id: 1, plan: held },
     ])

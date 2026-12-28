@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,5 +174,24 @@ func TestMissingPermissions_Ceiling(t *testing.T) {
 	}
 	if got := missingPermissions(clusterAdmin, []string{"*"}, "prod"); got != nil {
 		t.Fatalf("Admin on prod granting Admin on prod: %v", got)
+	}
+}
+
+// The tools that were renamed are neither offered nor taken under the old key: a save that names one is refused like
+// any unknown key (boot takes the stored ones out, repository.RemoveRenamedToolPermissions).
+func TestRenamedToolKeysAreUnknown(t *testing.T) {
+	old := []string{"ai.tool.prometheus_query", "ai.tool.prometheus_metrics", "ai.tool.prometheus_labels", "ai.tool.prometheus_rules",
+		"ai.tool.prometheus_targets", "ai.tool.loki_query", "ai.tool.loki_labels", "ai.tool.loki_patterns"}
+	now := []string{"ai.tool.metrics_query", "ai.tool.metrics_names", "ai.tool.metrics_labels", "ai.tool.metrics_rules",
+		"ai.tool.metrics_targets", "ai.tool.logs_query", "ai.tool.logs_labels", "ai.tool.logs_patterns"}
+	for _, key := range now {
+		if _, offered := catalog()[key]; !offered {
+			t.Errorf("%s is not offered", key)
+		}
+	}
+	got := unknownPermissions(append(append([]string{}, old...), now...))
+	slices.Sort(old)
+	if !reflect.DeepEqual(got, old) {
+		t.Fatalf("unknown = %v, want the old keys", got)
 	}
 }

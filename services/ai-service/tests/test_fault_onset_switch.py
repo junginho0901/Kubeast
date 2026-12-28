@@ -14,6 +14,7 @@ from app.services.investigation import settings as inv_settings
 from tests.test_cause_questions_switch import BEFORE
 from tests.test_prompt_install_values import found
 from tests.test_v079_switches_off import V078, V079_SWITCHES, _what_the_model_reads
+from tests.renamed_tools import earlier
 
 SWITCH = "AI_FAULT_ONSET"
 CAUSE = "AI_CAUSE_QUESTIONS"
@@ -66,6 +67,7 @@ def test_the_switch_is_off_otherwise(monkeypatch, value):
 @pytest.mark.parametrize("value", [None, "", "false"])
 def test_off_the_chats_prompt_is_to_the_byte_what_it_was(monkeypatch, on, value):
     off = _prompt(monkeypatch, *on, value=value)
+    off = earlier(off)
     assert (len(off), len(off.encode()), hashlib.sha256(off.encode()).hexdigest()) == BEFORE[on]
     assert "전부터 있던" not in off and "기동 직후" not in off and "기동 중에 지나간" not in off
 
@@ -204,7 +206,7 @@ def test_the_mcp_server_lists_them_by_the_switch(monkeypatch):
 @pytest.mark.parametrize("rules", [False, True])
 def test_off_an_investigations_prompt_is_to_the_byte_what_it_was(rules):
     for off in (inv_prompt.system_prompt(**KW, rules=rules), inv_prompt.system_prompt(**KW, rules=rules, fault_onset=False)):
-        assert hashlib.sha256(off.encode()).hexdigest() == INVESTIGATION_BEFORE[rules]
+        assert hashlib.sha256(earlier(off).encode()).hexdigest() == INVESTIGATION_BEFORE[rules]
 
 
 @pytest.mark.parametrize("rules,verdict,call_paths,node_neighbors", list(itertools.product([False, True], repeat=4)))

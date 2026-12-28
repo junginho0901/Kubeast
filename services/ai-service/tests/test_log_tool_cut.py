@@ -81,7 +81,7 @@ def test_a_list_of_log_files_is_not_a_log():
     assert cut == answer[:1500] + "\n" + MARKER_END
 
 
-@pytest.mark.parametrize("tool", ["logsearch", "loki_query", "k8s_get_resources", None])
+@pytest.mark.parametrize("tool", ["logsearch", "logs_query", "k8s_get_resources", None])
 def test_other_tools_keep_the_start(tool):
     text = "x" * 9000
     assert formatters._truncate_tool_result_for_llm(text, 1500, tool=tool) == "x" * 1500 + "\n" + MARKER_END

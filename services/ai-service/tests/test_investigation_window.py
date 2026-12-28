@@ -25,6 +25,7 @@ from tests.test_alert_investigation import (
     row,
     tool_call,
 )
+from tests.renamed_tools import earlier
 
 STARTED = NOW - timedelta(minutes=10)  # 2026-10-13T11:50:00Z; NOW is 12:00:00
 CHANGE_ROW = {"time": "2026-10-13T11:41:00Z", "kind": "Deployment", "name": "web", "what": "image web:1.4 -> web:1.5"}
@@ -498,7 +499,7 @@ V078_FINAL = "Tool calls are over for this investigation. Write the report now f
 
 
 def _sha(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()
+    return hashlib.sha256(earlier(text).encode()).hexdigest()
 
 
 @pytest.mark.asyncio

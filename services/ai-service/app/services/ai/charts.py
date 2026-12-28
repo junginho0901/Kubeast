@@ -1,4 +1,4 @@
-"""A graph under the answer: when the model runs prometheus_query (or a loki_query metric query, or traces_metrics) with chart=true, the
+"""A graph under the answer: when the model runs metrics_query (or a logs_query metric query, or traces_metrics) with chart=true, the
 range result becomes chart data the chat draws (and the saved message keeps), so the user sees the trend the answer talks
 about. The query text goes in `promql` either way."""
 
@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-CHART_TOOLS = frozenset({"prometheus_query", "loki_query", "traces_metrics"})
+CHART_TOOLS = frozenset({"metrics_query", "logs_query", "traces_metrics"})
 CHART_UNITS = frozenset({"bytes", "percent", "cores", "seconds", "count", "rate"})
 MAX_SERIES = 10
 MAX_TITLE = 80
@@ -94,7 +94,7 @@ def _label(metric: dict[str, str], keys: list[str]) -> str:
 
 
 def chart_from_result(args: dict[str, Any], result: str) -> Optional[dict[str, Any]]:
-    """Chart data for a prometheus_query or loki_query result the model asked to show, or None (not asked, not a range, no
+    """Chart data for a metrics_query or logs_query result the model asked to show, or None (not asked, not a range, no
     series). Series are named by the labels that differ between them; the ones all series share go to
     common_labels. More than MAX_SERIES keeps the highest and counts the rest in hidden_series."""
     if not args.get("chart") or str(args.get("chart")).lower() in ("false", "0", ""):

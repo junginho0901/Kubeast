@@ -126,15 +126,15 @@ def _node_neighbors_on(features: Dict[str, Any], cluster: str) -> bool:
 
 # tool name → does this cluster serve it. Tools not listed are always offered.
 GATES: Dict[str, Callable[[Dict[str, Any], str], bool]] = {
-    "prometheus_query": _prometheus_on,
-    "prometheus_metrics": _prometheus_on,
-    "prometheus_labels": _prometheus_on,
-    "prometheus_rules": _prometheus_on,
-    "prometheus_targets": _prometheus_on,
+    "metrics_query": _prometheus_on,
+    "metrics_names": _prometheus_on,
+    "metrics_labels": _prometheus_on,
+    "metrics_rules": _prometheus_on,
+    "metrics_targets": _prometheus_on,
     "logsearch": _logsearch_on,
-    "loki_query": _logsearch_on,
-    "loki_labels": _logsearch_on,
-    "loki_patterns": _logsearch_on,
+    "logs_query": _logsearch_on,
+    "logs_labels": _logsearch_on,
+    "logs_patterns": _logsearch_on,
     "traces_search": _trace_store_on,
     "traces_get": _trace_store_on,
     "traces_tags": _trace_store_on,

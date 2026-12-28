@@ -134,7 +134,7 @@ data:
           - source_labels: [__name__]
             regex: .*gpu.*
             action: drop
-  # Rules for the AI's prometheus_rules tool (ai-prometheus-discovery.spec.ts): one alert that always
+  # Rules for the AI's metrics_rules tool (ai-prometheus-discovery.spec.ts): one alert that always
   # fires with this cluster's label, one that never fires, one recording rule. They carry no
   # kubeast_eval label, so none of them is sent to Alertmanager.
   rules.yml: |

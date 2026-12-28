@@ -877,7 +877,7 @@
   "tool": "k8s_get_pod_logs",
   "details": false,
   "past": true,
-  "answer": "# grep \"web-1\": 0 of 1 lines matched\n# The lines searched run from 2026-11-25T04:28:58Z to 2026-11-25T04:28:58Z, from the first line this log holds; a log store's tools (loki_query, logsearch, where offered) may have older ones.",
+  "answer": "# grep \"web-1\": 0 of 1 lines matched\n# The lines searched run from 2026-11-25T04:28:58Z to 2026-11-25T04:28:58Z, from the first line this log holds; a log store's tools (logs_query, logsearch, where offered) may have older ones.",
   "holds": "nothing"
  },
  {
@@ -892,7 +892,7 @@
   "tool": "k8s_get_pod_logs",
   "details": true,
   "past": true,
-  "answer": "# grep \"web-1\": 0 of 1 lines matched\n# grep is a plain substring of the newest 2000 lines: the same thing in other words, or an older line, is not matched; previous=true reads the run before a restart, all_containers=true the pod's other containers, a log store's tools (where offered) older lines and pods that are gone.\n# The lines searched run from 2026-11-25T04:28:58Z to 2026-11-25T04:28:58Z, from the first line this log holds; a log store's tools (loki_query, logsearch, where offered) may have older ones.",
+  "answer": "# grep \"web-1\": 0 of 1 lines matched\n# grep is a plain substring of the newest 2000 lines: the same thing in other words, or an older line, is not matched; previous=true reads the run before a restart, all_containers=true the pod's other containers, a log store's tools (where offered) older lines and pods that are gone.\n# The lines searched run from 2026-11-25T04:28:58Z to 2026-11-25T04:28:58Z, from the first line this log holds; a log store's tools (logs_query, logsearch, where offered) may have older ones.",
   "holds": "nothing"
  },
  {
@@ -907,14 +907,14 @@
   "tool": "k8s_get_events",
   "details": false,
   "past": true,
-  "answer": "{\"empty_reason\":\"No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (prometheus_query with range=true and since, where offered). A namespace that does not exist answers the same. What reaches further back, over a window that holds that time: loki_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[]}",
+  "answer": "{\"empty_reason\":\"No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (metrics_query with range=true and since, where offered). A namespace that does not exist answers the same. What reaches further back, over a window that holds that time: logs_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[]}",
   "holds": "nothing"
  },
  {
   "name": "no event",
   "tool": "k8s_get_events",
   "details": true,
-  "answer": "{\"empty_reason\":\"No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (prometheus_query with range=true and since, where offered). A namespace that does not exist answers the same.\",\"events\":[]}",
+  "answer": "{\"empty_reason\":\"No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (metrics_query with range=true and since, where offered). A namespace that does not exist answers the same.\",\"events\":[]}",
   "holds": "nothing"
  },
  {
@@ -922,7 +922,7 @@
   "tool": "k8s_get_events",
   "details": true,
   "past": true,
-  "answer": "{\"empty_reason\":\"No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (prometheus_query with range=true and since, where offered). A namespace that does not exist answers the same. What reaches further back, over a window that holds that time: loki_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[]}",
+  "answer": "{\"empty_reason\":\"No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (metrics_query with range=true and since, where offered). A namespace that does not exist answers the same. What reaches further back, over a window that holds that time: logs_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[]}",
   "holds": "nothing"
  },
  {
@@ -937,7 +937,7 @@
   "tool": "k8s_get_events",
   "details": false,
   "past": true,
-  "answer": "{\"past_hint\":\"Only PolicyViolation events matched, an admission policy's warnings about objects as they are: they do not say that anything failed, or that nothing did. The API server keeps an event for about an hour by default, so what happened before that is not here. What reaches further back, over a window that holds that time: loki_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[{\"count\":1,\"first_timestamp\":\"2026-11-25T04:28:58Z\",\"last_timestamp\":\"2026-11-25T04:28:58Z\",\"message\":\"policy require-labels/ fail\",\"namespace\":\"shop\",\"object\":{\"kind\":\"Deployment\",\"name\":\"payments\"},\"reason\":\"PolicyViolation\",\"type\":\"Warning\"}]}",
+  "answer": "{\"past_hint\":\"Only PolicyViolation events matched, an admission policy's warnings about objects as they are: they do not say that anything failed, or that nothing did. The API server keeps an event for about an hour by default, so what happened before that is not here. What reaches further back, over a window that holds that time: logs_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[{\"count\":1,\"first_timestamp\":\"2026-11-25T04:28:58Z\",\"last_timestamp\":\"2026-11-25T04:28:58Z\",\"message\":\"policy require-labels/ fail\",\"namespace\":\"shop\",\"object\":{\"kind\":\"Deployment\",\"name\":\"payments\"},\"reason\":\"PolicyViolation\",\"type\":\"Warning\"}]}",
   "holds": "something"
  },
  {
@@ -952,7 +952,7 @@
   "tool": "k8s_get_events",
   "details": true,
   "past": true,
-  "answer": "{\"past_hint\":\"Only PolicyViolation events matched, an admission policy's warnings about objects as they are: they do not say that anything failed, or that nothing did. The API server keeps an event for about an hour by default, so what happened before that is not here. What reaches further back, over a window that holds that time: loki_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[{\"count\":1,\"first_timestamp\":\"2026-11-25T04:28:58Z\",\"last_timestamp\":\"2026-11-25T04:28:58Z\",\"message\":\"policy require-labels/ fail\",\"namespace\":\"shop\",\"object\":{\"kind\":\"Deployment\",\"name\":\"payments\"},\"reason\":\"PolicyViolation\",\"type\":\"Warning\"}]}",
+  "answer": "{\"past_hint\":\"Only PolicyViolation events matched, an admission policy's warnings about objects as they are: they do not say that anything failed, or that nothing did. The API server keeps an event for about an hour by default, so what happened before that is not here. What reaches further back, over a window that holds that time: logs_query (where offered) {\\u003cnamespace label\\u003e=\\\"shop\\\"} \\u003clevel filter\\u003e, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas{namespace=\\\"shop\\\"} and kube_statefulset_replicas{namespace=\\\"shop\\\"}, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total{namespace=\\\"shop\\\"}.\",\"events\":[{\"count\":1,\"first_timestamp\":\"2026-11-25T04:28:58Z\",\"last_timestamp\":\"2026-11-25T04:28:58Z\",\"message\":\"policy require-labels/ fail\",\"namespace\":\"shop\",\"object\":{\"kind\":\"Deployment\",\"name\":\"payments\"},\"reason\":\"PolicyViolation\",\"type\":\"Warning\"}]}",
   "holds": "something"
  },
  {
@@ -997,14 +997,14 @@
   "tool": "k8s_get_resources",
   "details": false,
   "past": true,
-  "answer": "No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (prometheus_query with range=true and since, where offered). What reaches further back, over a window that holds that time: loki_query (where offered) {<namespace label>=~\".+\"} <level filter>, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas and kube_statefulset_replicas, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total.\n",
+  "answer": "No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (metrics_query with range=true and since, where offered). What reaches further back, over a window that holds that time: logs_query (where offered) {<namespace label>=~\".+\"} <level filter>, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas and kube_statefulset_replicas, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total.\n",
   "holds": "nothing"
  },
  {
   "name": "a list of no event's name",
   "tool": "k8s_get_resources",
   "details": true,
-  "answer": "No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (prometheus_query with range=true and since, where offered).\n",
+  "answer": "No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (metrics_query with range=true and since, where offered).\n",
   "holds": "nothing"
  },
  {
@@ -1012,7 +1012,7 @@
   "tool": "k8s_get_resources",
   "details": true,
   "past": true,
-  "answer": "No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (prometheus_query with range=true and since, where offered). What reaches further back, over a window that holds that time: loki_query (where offered) {<namespace label>=~\".+\"} <level filter>, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas and kube_statefulset_replicas, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total.\n",
+  "answer": "No event matched. The API server keeps an event for about an hour by default, so this does not say that nothing happened before: read the logs (k8s_get_pod_logs, or a log store's tools where offered) and the replica and restart metrics over a longer window (metrics_query with range=true and since, where offered). What reaches further back, over a window that holds that time: logs_query (where offered) {<namespace label>=~\".+\"} <level filter>, with the names logs_labels gives and its level filter where it gives one; metrics_query (where offered) with range=true, kube_deployment_spec_replicas and kube_statefulset_replicas, whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total.\n",
   "holds": "nothing"
  },
  {
@@ -1203,58 +1203,58 @@
  },
  {
   "name": "a range of no series the store warned about",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": false,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series the store warned about",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": true,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with a remark",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": false,
-  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with a remark",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": true,
-  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with both",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": false,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with both",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": true,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": false,
-  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series",
-  "tool": "prometheus_query",
+  "tool": "metrics_query",
   "details": true,
-  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
   "holds": "nothing"
  }
 ]

@@ -17,8 +17,8 @@ const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 const READ_TOOLS = new Set([
   'get_cluster_overview', 'get_pod_metrics', 'get_node_metrics', 'k8s_get_resources', 'k8s_get_resource_yaml', 'k8s_get_pod_logs',
   'k8s_get_events', 'k8s_get_available_api_resources', 'k8s_get_cluster_configuration', 'k8s_check_service_connectivity', 'k8s_describe_resource',
-  'k8s_find_resource', 'k8s_explain', 'issues', 'prometheus_query', 'prometheus_metrics', 'prometheus_labels',
-  'prometheus_rules', 'prometheus_targets', 'logsearch', 'loki_query', 'loki_labels', 'loki_patterns',
+  'k8s_find_resource', 'k8s_explain', 'issues', 'metrics_query', 'metrics_names', 'metrics_labels',
+  'metrics_rules', 'metrics_targets', 'logsearch', 'logs_query', 'logs_labels', 'logs_patterns',
   'traces_search', 'traces_get', 'traces_tags', 'traces_metrics', 'traces_compare', 'alerts_list',
   'policy_reports', 'helm_read', 'cost', 'optimization', 'can_i', 'network_policy_check', 'network_flows', 'network_drops', 'network_top_flows', 'resource_graph', 'timeline', 'gpu', 'anomaly_rank',
   'k8s_jq_query', 'k8s_tabular_query', 'k8s_count', 'gitops_status',

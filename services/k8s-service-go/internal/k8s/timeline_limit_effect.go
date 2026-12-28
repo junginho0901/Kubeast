@@ -136,7 +136,7 @@ func (s *Service) markLimitEffects(ctx context.Context, res *TimelineChangesResu
 	}
 	rows = rows[:min(len(rows), limitEffectRows)]
 	if scope := scopeFromCtx(ctx); len(scope) > 0 && !PrometheusNamespaceScopedOn() {
-		// as the Prometheus routes and prometheus_query refuse such a grant: the cluster's Prometheus covers the whole cluster
+		// as the Prometheus routes and metrics_query refuse such a grant: the cluster's Prometheus covers the whole cluster
 		for _, i := range rows {
 			res.Changes[i].LimitEffectNotRead = "the cluster's Prometheus covers the whole cluster; your grant on this cluster is limited to namespaces"
 		}

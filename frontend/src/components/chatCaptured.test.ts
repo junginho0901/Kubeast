@@ -17,11 +17,11 @@ import type { ChatChartAction } from '@/modules/contract'
 
 const FROM = Date.parse('2026-12-04T00:00:00Z')
 const logs = {
-  function: 'loki_query', args: { logql: '{a="b"}' }, result: JSON.stringify({ kind: 'log', lines: [{ ts: 't1', line: 'boom' }] }),
+  function: 'logs_query', args: { logql: '{a="b"}' }, result: JSON.stringify({ kind: 'log', lines: [{ ts: 't1', line: 'boom' }] }),
   explore_links: [{ store: 'loki', query: '{a="b"}', namespace: '', cluster: 'kind-a', path: `/explore?store=loki&expr=x&kind=logs&from=${FROM}&to=${FROM + 3_600_000}&cluster=kind-a` }],
 }
 const chart = { title: 'CPU', unit: '', promql: 'up', start: '2026-12-04T00:00:00Z', end: '2026-12-04T01:00:00Z', series: [{ label: 'a', points: [[1, 2]] }] }
-const prom = { function: 'prometheus_query', args: { promql: 'up', chart: true }, result: '', chart }
+const prom = { function: 'metrics_query', args: { promql: 'up', chart: true }, result: '', chart }
 const action: ChatChartAction = { id: 'x', order: 1, action: (() => createElement('i', { 'data-testid': 'act' })) as unknown as ChatChartAction['action'] }
 const draw = (node: ReturnType<typeof createElement>, actions: ChatChartAction[] | null) =>
   renderToStaticMarkup(actions ? createElement(ChatChartActionsContext.Provider, { value: actions }, node) : node)

@@ -67,11 +67,11 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
         + (mode.tuned_rules(mode.INVESTIGATION_RULES) + mode.summary_rules() + cause_rules + _noise_guard_rules() + _cause_prompt_lines() if cause_mode else
            "- Use a few targeted tool calls: the object the alert names, its events, its logs, its owner.\n")
         + "- For a crashed or restarting container read the previous log (k8s_get_pod_logs previous=true); narrow events with kind and name.\n"
-        "- When the alert does not name one object, start with the issues tool for its namespace. Use prometheus_query for a metric's recent trend "
+        "- When the alert does not name one object, start with the issues tool for its namespace. Use metrics_query for a metric's recent trend "
         "and logsearch for the logs of pods that are gone — when those tools are offered; when they are not, " + absent +
-        "- When loki_query is offered, count errors over time with a metric query (sum by (<label>) (count_over_time({…} <level filter> [5m]))) "
-        "instead of reading many lines, check label names with loki_labels first and take the level filter from its `level` (filters, "
-        "or text_filters where lines have no level field), not a search for the word (when that finds 0 and you cannot say you know every way this store writes levels, search the failure's words too); group error kinds with loki_patterns; read the logs "
+        "- When logs_query is offered, count errors over time with a metric query (sum by (<label>) (count_over_time({…} <level filter> [5m]))) "
+        "instead of reading many lines, check label names with logs_labels first and take the level filter from its `level` (filters, "
+        "or text_filters where lines have no level field), not a search for the word (when that finds 0 and you cannot say you know every way this store writes levels, search the failure's words too); group error kinds with logs_patterns; read the logs "
         "around the time a metric jumped.\n"
         "- When traces_search is offered, find slow or failing requests of the affected service with traces_compare or traces_search "
         "(attribute names from traces_tags), open one with traces_get to see which span took the time or failed, and use a trace ID "
@@ -81,8 +81,8 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
         + (call_path_rules(rules) if call_paths else "")
         + (_NODE_READ if node_neighbors else "")
         + (_NETWORK_POLICY_READ if network_policies else "")
-        + "- When prometheus_rules is offered, call it first with the alert name to read the rule's expression and threshold, and check that "
-        "expression with prometheus_query; find metric and label names with prometheus_metrics and prometheus_labels instead of guessing.\n"
+        + "- When metrics_rules is offered, call it first with the alert name to read the rule's expression and threshold, and check that "
+        "expression with metrics_query; find metric and label names with metrics_names and metrics_labels instead of guessing.\n"
         "- A tool result with status not_found lists similar names: use one of them or call k8s_find_resource once, then "
         + ("go on without that name" if go_on or cause_mode else "stop looking") + " and report what was searched. "
         "Status unavailable means the cluster lacks that feature (for example metrics-server): say so and use the alternative named in the result.\n"

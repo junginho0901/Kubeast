@@ -12,6 +12,7 @@ from app.services.ai import prompts, tools
 from app.services.ai.tools import get_tools_definition
 from tests.test_cause_questions_switch import BEFORE, COMBINATIONS
 from tests.test_cause_questions_switch import OTHERS as Q_OTHERS
+from tests.renamed_tools import earlier
 
 SWITCH = "AI_CAUSE_DISCOVERY"
 
@@ -61,7 +62,7 @@ def test_on_only_the_listed_tools_get_their_words_after_their_own(monkeypatch):
     # when and how often: the issue check's timing, and the log tools' shapes
     assert "at_start_only" in changed["issues"] and "keeps its severity" in changed["issues"]
     assert "timing" in changed["anomaly_rank"]
-    assert changed["logsearch"] == changed["loki_query"] == tools.LOG_SHAPES and "after_start_seconds" in tools.LOG_SHAPES
+    assert changed["logsearch"] == changed["logs_query"] == tools.LOG_SHAPES and "after_start_seconds" in tools.LOG_SHAPES
     # what changed around then
     assert changed["issues"].endswith(tools.ISSUES_CHANGES) and "changed_near" in tools.ISSUES_CHANGES
     # a Service's path to its pods
@@ -91,6 +92,7 @@ def _prompt(monkeypatch, *on, value=None):
 @pytest.mark.parametrize("value", [None, "", "false"])
 def test_off_the_chats_prompt_is_to_the_byte_what_it_was(monkeypatch, on, value):
     off = _prompt(monkeypatch, *on, value=value)
+    off = earlier(off)
     assert (len(off), len(off.encode()), hashlib.sha256(off.encode()).hexdigest()) == BEFORE[on]
     assert "Before naming a cause" not in off and "When you find a problem" not in off
 

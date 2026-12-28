@@ -65,7 +65,7 @@ def mode(monkeypatch, tmp_path):
     return set_mode
 
 
-async def call(service, tool="loki_query", args=None):
+async def call(service, tool="logs_query", args=None):
     return await service._execute_function_with_context(tool, dict(ARGS if args is None else args), ToolContext("s1"))
 
 
@@ -74,7 +74,7 @@ async def test_record_then_replay_gives_the_same_answer(mode):
     recording = make_service()
     recorded = await call(recording)
     assert recorded == ANSWER and len(recording.tool_server.calls) == 1
-    assert len(list(directory.glob("loki_query-*.json"))) == 1
+    assert len(list(directory.glob("logs_query-*.json"))) == 1
 
     mode("replay", directory)
     replaying = make_service(content="what the cluster says now")
@@ -203,7 +203,7 @@ def _audit(monkeypatch):
 
 
 async def _chat(service, args=None):
-    return await streaming._call_tool(service, None, SimpleNamespace(user_id="u1"), "s1", [], ToolContext("s1"), "loki_query",
+    return await streaming._call_tool(service, None, SimpleNamespace(user_id="u1"), "s1", [], ToolContext("s1"), "logs_query",
                                       dict(ARGS if args is None else args), iteration=1, audit_actor=ACTOR, audit_http=None)
 
 
@@ -243,14 +243,14 @@ async def test_a_replayed_investigation_call_is_audited_as_a_replay(mode, monkey
     async def create(**kw):
         asked.append(json.loads(json.dumps(kw["messages"], default=str)))
         if len(asked) == 1:
-            fn = SimpleNamespace(name="loki_query", arguments=json.dumps(ARGS))
+            fn = SimpleNamespace(name="logs_query", arguments=json.dumps(ARGS))
             msg = SimpleNamespace(content=None, tool_calls=[SimpleNamespace(id="c1", type="function", function=fn)])
         else:
             msg = SimpleNamespace(content="## Summary\nok", tool_calls=None)
         return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=None)
 
     service.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-    service._get_tools_definition = lambda: [{"type": "function", "function": {"name": "loki_query"}}]
+    service._get_tools_definition = lambda: [{"type": "function", "function": {"name": "logs_query"}}]
     rows = []
 
     async def token(_cfg, _cluster, _namespace):
@@ -284,10 +284,10 @@ async def test_a_replayed_investigation_call_is_audited_as_a_replay(mode, monkey
 
 
 def test_the_key_is_the_cluster_the_tool_and_the_normalized_arguments():
-    base = tool_replay.key("self", "loki_query", ARGS)
-    assert base == tool_replay.key("self", "loki_query", {**ARGS, "cluster": "x", "limit": None, "namespace": "shop\n"})
-    assert base == tool_replay.key("self", "loki_query", dict(reversed(list(ARGS.items()))))
-    assert base != tool_replay.key("default", "loki_query", ARGS)
+    base = tool_replay.key("self", "logs_query", ARGS)
+    assert base == tool_replay.key("self", "logs_query", {**ARGS, "cluster": "x", "limit": None, "namespace": "shop\n"})
+    assert base == tool_replay.key("self", "logs_query", dict(reversed(list(ARGS.items()))))
+    assert base != tool_replay.key("default", "logs_query", ARGS)
     assert base != tool_replay.key("self", "logsearch", ARGS)
-    assert base != tool_replay.key("self", "loki_query", {**ARGS, "logql": '{app="web"} |= "502"'})
+    assert base != tool_replay.key("self", "logs_query", {**ARGS, "logql": '{app="web"} |= "502"'})
     assert re.fullmatch(r"[0-9a-f]{64}", base)

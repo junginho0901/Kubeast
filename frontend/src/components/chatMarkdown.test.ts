@@ -433,7 +433,7 @@ describe.each(SURFACES)('%s: what an answer keeps', (_name, render) => {
 
   it('the graphs the AI asked to show go under the answer', () => {
     const chart = { title: 'CPU', unit: 'cores', promql: 'up', series: [{ label: 'a', points: [[1, 1], [2, 2]] }] }
-    const html = render('Answer.', [{ function: 'prometheus_query', chart }])
+    const html = render('Answer.', [{ function: 'metrics_query', chart }])
     expect(html).toContain('data-testid="chat-charts"')
     expect(html).toContain('CPU')
   })

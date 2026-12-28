@@ -190,9 +190,9 @@ var readsAcrossNamespaces = []struct {
 }{
 	{"structured search", "/api/v1/logsearch", "", func(h *Handler) http.HandlerFunc { return h.LogSearchAll }},
 	{"the screen's LogQL", "/api/v1/logsearch/query", `{job=~".+"}`, func(h *Handler) http.HandlerFunc { return h.LogQLAll }},
-	{"loki_query lines", "/api/v1/logsearch/logql", `{job=~".+"} | logfmt`, func(h *Handler) http.HandlerFunc { return h.LogQLSearchAll }},
-	{"loki_query a metric", "/api/v1/logsearch/logql", `sum by (job) (count_over_time({job=~".+"}[5m]))`, func(h *Handler) http.HandlerFunc { return h.LogQLSearchAll }},
-	{"loki_patterns", "/api/v1/logsearch/patterns", `{job=~".+"}`, func(h *Handler) http.HandlerFunc { return h.LogPatternsAll }},
+	{"logs_query lines", "/api/v1/logsearch/logql", `{job=~".+"} | logfmt`, func(h *Handler) http.HandlerFunc { return h.LogQLSearchAll }},
+	{"logs_query a metric", "/api/v1/logsearch/logql", `sum by (job) (count_over_time({job=~".+"}[5m]))`, func(h *Handler) http.HandlerFunc { return h.LogQLSearchAll }},
+	{"logs_patterns", "/api/v1/logsearch/patterns", `{job=~".+"}`, func(h *Handler) http.HandlerFunc { return h.LogPatternsAll }},
 }
 
 // streamsRead names the streams an answer holds: its lines, series or patterns.
