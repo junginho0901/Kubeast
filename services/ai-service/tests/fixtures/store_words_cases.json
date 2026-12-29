@@ -135,5 +135,69 @@
    ],
    false
   ]
- ]
+ ],
+ "closest_label": {
+  "names": [
+   "app_version",
+   "container",
+   "container_id",
+   "exported_namespace",
+   "image",
+   "namespace",
+   "node",
+   "node_ip",
+   "pod",
+   "pod_id_hash",
+   "pod_ip",
+   "service",
+   "service_port",
+   "uid"
+  ],
+  "cases": [
+   [
+    "pod_name",
+    "pod"
+   ],
+   [
+    "container_name",
+    "container"
+   ],
+   [
+    "node_name",
+    "node"
+   ],
+   [
+    "service_name",
+    "service"
+   ],
+   [
+    "k8s_namespace_name",
+    "namespace"
+   ],
+   [
+    "kubernetes_namespace",
+    "namespace"
+   ],
+   [
+    "pod_ipp",
+    "pod_ip"
+   ],
+   [
+    "pdo_ip",
+    "pod_ip"
+   ],
+   [
+    "namespce",
+    "namespace"
+   ],
+   [
+    "conatiner",
+    "container"
+   ],
+   [
+    "tier",
+    ""
+   ]
+  ]
+ }
 }

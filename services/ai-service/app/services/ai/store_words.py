@@ -37,11 +37,40 @@ def _parts(text: str) -> List[str]:
 def _closeness(written: str, have: str) -> int:
     theirs = _parts(have)
     score = sum(1000 for p in _parts(written) if p in theirs)
-    a, b = written.lower(), have.lower()
+    a, b = written.lower().encode(), have.lower().encode()
     n = 0
     while n < len(a) and n < len(b) and a[n] == b[n]:
         n += 1
     return score + n
+
+
+def _one_slip(written: str, have: str) -> bool:
+    """One letter added, left out or changed, or two neighbours swapped, in a name of four letters or more."""
+    a, b = written.lower(), have.lower()
+    if len(a) < 4 or a == b:
+        return False
+    while a and b and a[0] == b[0]:
+        a, b = a[1:], b[1:]
+    while a and b and a[-1] == b[-1]:
+        a, b = a[:-1], b[:-1]
+    if len(a) <= 1 and len(b) <= 1:
+        return True
+    return len(a) == 2 and len(b) == 2 and a == b[::-1]
+
+
+def closest_label(written: str, names: Sequence[str]) -> Optional[str]:
+    """The label name a written one means (closestLabels and labelRelated), None when none shares a word with it or is one
+    slip from it. A word the writer did not write counts against a name; equal names keep the store's order."""
+    mine = _parts(written)
+
+    def score(have: str) -> int:
+        return (_closeness(written, have) - 100 * sum(p not in mine for p in _parts(have))
+                + (100000 if _one_slip(written, have) else 0))
+
+    near = max(names, key=score, default=None)
+    if near is None or not (_one_slip(written, near) or any(p in mine for p in _parts(near))):
+        return None
+    return near
 
 
 def _plain(value: str) -> bool:

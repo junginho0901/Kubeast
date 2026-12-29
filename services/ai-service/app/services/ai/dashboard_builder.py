@@ -1097,9 +1097,12 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
             if not names:
                 query.message += f"; {metric} has no series in the last {since}"
             elif missing and not held[key].get("truncated"):
-                have, _ = plain_names.plain(plain_names.NAME, sorted(str(n) for n in names if n != "__name__"))
+                have, _ = plain_names.plain(plain_names.NAME, [str(n) for n in names if n != "__name__"])
                 query.message += (f"; {metric} has series but none with the label {', '.join(missing)}"
-                                  f" (its labels: {', '.join(have[:MAX_LABELS_SAID]) or 'none shown'})")
+                                  f" (its labels: {', '.join(sorted(have)[:MAX_LABELS_SAID]) or 'none shown'})")
+                for label in missing:
+                    if near := store_words.closest_label(label, have):
+                        query.message += f". The closest label to {label} is {near}."
             elif not missing:
                 query.message += await _wrong_values(client, query, metric, {"selector": metric, "since": since, "cluster": cluster,
                                                      **plans.source_params(query.source)}, values, deadline)

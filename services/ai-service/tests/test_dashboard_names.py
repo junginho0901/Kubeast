@@ -134,7 +134,7 @@ async def _empty_panel(gateway, monkeypatch, written, names, have):
 async def test_a_label_that_is_not_there_is_answered_with_the_labels_there_are(modules_on, gateway, monkeypatch, asked, there, beside):
     message = await _empty_panel(gateway, monkeypatch, f'sum(rate(a_total{{{asked}="x-1"}}[5m]))', [beside, there], {})
     assert f"none with the label {asked} (its labels: {', '.join(sorted([beside, there]))})" in message
-    assert "closest" not in message
+    assert f"The closest label to {asked} is {there}." in message
 
 
 @pytest.mark.parametrize("moved", ["offset 3d", "@ 1700000000"])
