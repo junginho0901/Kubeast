@@ -1846,7 +1846,7 @@ class _Completion:
 
     def __call__(self) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before, scrape=self.scrape,
-                                        wide=self.wide)
+                                        wide=self.wide, words=self.said)
         # a template panel's own thresholds are grounded by the template
         had = {**(self.before or {}), **self.templates}
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
@@ -2140,7 +2140,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                                   visibility=visibility or "", owner=owner or "")
     # The code completes the document before it is checked: the steps, units, places, shared reads and thresholds.
     words: Sequence[str] = ()
-    if said is not None and (_has_thresholds(checked) or _has_windows(checked)):
+    if said is not None and (_has_thresholds(checked) or _has_windows(checked) or dashboard_fill.line_gaps(checked)):
         try:
             words = await asyncio.wait_for(said(), max(0.0, deadline - time.monotonic()))
         except Exception:  # the conversation could not be read: no number of it grounds anything

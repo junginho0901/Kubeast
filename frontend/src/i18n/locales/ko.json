@@ -1966,6 +1966,7 @@
         "window_empty": "창 {{before}}에는 값이 없고 더 긴 창에는 있어 $__rate_interval로 적음",
         "placed": "자리가 없던 패널을 놓음",
         "laid_out_again": "겹치거나 격자를 벗어난 패널을 다시 놓음",
+        "line_widened": "너비가 남는 줄은 그 줄의 패널로 넓혀 채움",
         "layout_item_removed": "뺀 패널의 자리를 뺌",
         "shared": "앞 패널과 같은 질의라 한 번만 읽음",
         "threshold_removed": "근거가 없는 기준선을 뺌 ({{before}})",

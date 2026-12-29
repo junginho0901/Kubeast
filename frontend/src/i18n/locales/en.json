@@ -2001,6 +2001,7 @@
         "window_empty": "window {{before}} answers nothing and a longer one does: written as $__rate_interval",
         "placed": "panels without a place were placed",
         "laid_out_again": "panels that overlapped or left the grid were placed again",
+        "line_widened": "a line that stopped short of the width was spread over it",
         "layout_item_removed": "the place of a removed panel was removed",
         "shared": "the same query as an earlier panel is read once",
         "threshold_removed": "removed a threshold nothing grounds ({{before}})",
