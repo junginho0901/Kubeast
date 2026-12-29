@@ -2,7 +2,7 @@
 // to Alerts are there exactly when there is one. Worked out from what the page already holds: no read of its own.
 
 import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
-import { engineTabs } from '@/pages/alerts/engine/tabs'
+import { engineTabs } from '@/components/alertEngine/tabs'
 import type { ClusterFeatures } from '@/services/api'
 import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor } from '@/utils/features'
 
