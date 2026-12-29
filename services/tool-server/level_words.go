@@ -46,7 +46,7 @@ func levelGuess(victoriaLogs bool) map[string]string {
 }
 
 // shapesSaid goes beside the field names of the lines.
-const shapesSaid = "How the lines read are written: names and kinds of fields, no values. To filter by or calculate with a json or logfmt field, add that parser first; a duration or bytes field needs its conversion. Other text has no known field: read some with logs_query before writing a pattern for it."
+const shapesSaid = "Field names and kinds of the lines read, no values. A json or logfmt field needs that parser first, a duration or bytes one its conversion. Read other text with logs_query before writing a pattern."
 
 // addLevels puts what the newest lines say about their level into a list of label names. An answer without it (an older
 // k8s-service) adds nothing.
