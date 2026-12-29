@@ -18,8 +18,17 @@ describe('the names read with namespaces put first', () => {
     expect(metrics).toHaveBeenCalledTimes(3)
   })
 
+  it.each([['shop', 'redis'], ['결제', 'error']])('are read again when the answer lacks the names of %s', async (space, word) => {
+    const metrics = vi.fn(async () => ({ available: true, metrics: ['up'] } as { available: boolean; metrics: string[]; namespace_names?: number }))
+    const source = make(metrics)
+    expect((await source.metrics(word, [space])).inside).toBe(0)
+    metrics.mockResolvedValue({ available: true, metrics: ['up'], namespace_names: 1 })
+    for (let press = 1; press <= 3; press++) expect((await source.metrics(word, [space])).inside).toBe(1)
+    expect(metrics).toHaveBeenCalledTimes(2)
+  })
+
   it('are read again for another namespace, and after a read that failed', async () => {
-    const metrics = vi.fn(async () => ({ available: true, metrics: ['up'] }))
+    const metrics = vi.fn(async () => ({ available: true, metrics: ['up'], namespace_names: 0 }))
     metrics.mockRejectedValueOnce(new Error('refused'))
     const source = make(metrics)
     expect((await source.metrics('up', ['shop'])).failed).toBe('refused')

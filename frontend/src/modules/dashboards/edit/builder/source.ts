@@ -125,9 +125,12 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
         items: answer.available === false ? [] : (answer.metrics ?? []).map(nameOf), truncated: !!answer.truncated, warnings: answer.warnings,
         missing: answer.available === false ? true : undefined, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0,
       }
-      // the oldest goes first once it holds this many
-      if (firsts.size >= FIRSTS_KEPT) firsts.delete(firsts.keys().next().value!)
-      firsts.set(key, got)
+      // an answer without the namespaces' names (their read ran out of time) is read again at the next press
+      if (first.length === 0 || got.missing || answer.namespace_names !== undefined) {
+        // the oldest goes first once it holds this many
+        if (firsts.size >= FIRSTS_KEPT) firsts.delete(firsts.keys().next().value!)
+        firsts.set(key, got)
+      }
       return got
     } catch (err) {
       return { items: [], truncated: false, failed: reason(err) }
