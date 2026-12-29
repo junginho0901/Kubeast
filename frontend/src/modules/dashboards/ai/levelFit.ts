@@ -105,10 +105,17 @@ const LEVEL_NAME = /(^|[._])(level|severity|lvl|loglevel)([._](name|text))?$/i
 // a stage that gives lines fields the store does not keep (the tool server's parsesLines)
 const PARSER = /\|\s*(?:json|logfmt|pattern|regexp|unpack\w*|extract\w*|label_format)\b/
 
-/** Whether the query filters on a level's name, outside its quoted strings and its stream selector. */
-function filtersALevel(code: string): boolean {
-  const bare = code.replace(QUOTED_OR_SELECTOR, (s, at: number) => (code[at + s.length] === ':' && s[0] === '"' ? s.slice(1, -1) : ' '))
-  return [...bare.matchAll(/([A-Za-z_][A-Za-z0-9_.]*)\s*(=|!=|!~|:)/g)].some((m) => LEVEL_NAME.test(m[1]))
+/** Where the query's filters on a level's name stand, outside its quoted strings and its stream selector. */
+function levelFilters(code: string): number[] {
+  // every part keeps its length, so the places stay those of the query
+  const bare = code.replace(QUOTED_OR_SELECTOR, (s, at: number) => (code[at + s.length] === ':' && s[0] === '"' ? ` ${s.slice(1, -1)} ` : ' '.repeat(s.length)))
+  return [...bare.matchAll(/([A-Za-z_][A-Za-z0-9_.]*)\s*(=|!=|!~|:)/g)].filter((m) => LEVEL_NAME.test(m[1])).map((m) => m.index)
+}
+
+/** Whether a filter on a level stands behind a parser stage. */
+function parsedFirst(code: string): boolean {
+  const at = code.replace(QUOTED_OR_SELECTOR, (s) => ' '.repeat(s.length)).search(PARSER)
+  return at >= 0 && levelFilters(code).some((level) => level > at)
 }
 
 /** A filter on a level's name that keeps level words and nothing else, not one side of an `or`: what a text search can
@@ -139,7 +146,7 @@ export async function levelFit({ levels, query, store, read }: LevelFitInput): P
   // what a comment says is no filter and no word searched for; the places stay those of the query
   const code = blankComments(query)
   const held = filterIn(code, levels.filters)
-  if (!held && !(levels.name && namesLevel(code, levels.name)) && !filtersALevel(code)) {
+  if (!held && !(levels.name && namesLevel(code, levels.name)) && levelFilters(code).length === 0) {
     const found = levels.name ? wordSearch(code, store) : undefined
     const filter = found && levels.filters[found.group]
     if (!found || !filter) return same
@@ -147,7 +154,7 @@ export async function levelFit({ levels, query, store, read }: LevelFitInput): P
     return { query, notices: [{ id: 'words_search', action: { id: 'byLevel', query: byLevel } }] }
   }
   // behind a parser the level may be the line's own: the sample, read without it, says nothing of that
-  if (!held && PARSER.test(code.replace(QUOTED_OR_SELECTOR, '""'))) return same
+  if (!held && parsedFirst(code)) return same
   const unchecked = (reason: string): LevelFit => ({ query, notices: [{ id: 'level_unchecked', args: { reason: reason.slice(0, 600) } }] })
   let picked: Levels | undefined
   try {
