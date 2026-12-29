@@ -1130,6 +1130,9 @@ async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[st
         for m in _EQUAL_MATCHER.findall(found.group(2)) if m[1] in ("=", "=~") and m[2] and m[0] != "__name__"))
     out, every, reads = "", True, 0
     for label, op, value in matchers:
+        if "\\" in value:  # written with escapes, which the store's values are not: not compared
+            every = False
+            continue
         if reads == MAX_VALUES_OF_QUERY:
             every = False
             break

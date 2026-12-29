@@ -259,7 +259,22 @@ async def test_values_are_not_said_to_be_there_on_their_own_beside_a_second_metr
 
 @pytest.mark.parametrize("one, two, label", [("a_total", "b_total", "namespace"), ("jumun_total", "gyeolje_total", "service")])
 async def test_two_metrics_with_wrong_values_say_what_to_keep_once(modules_on, gateway, monkeypatch, one, two, label):
-    written = f'sum({one}{{{label}="typo-a"}}) / sum({two}{{{label}="typo-b"}})'
+    written = f'sum(rate({one}{{{label}="typo-a"}}[5m])) / sum(rate({two}{{{label}="typo-b"}}[5m]))'
     message = await _empty_panel(gateway, monkeypatch, written, [label], {label: ["shop"]})
     assert message.count("`or vector(0)`") == 1 and message.count("In the series of the last") == 1
     assert f'{label}="typo-a" matches' in message and f'{label}="typo-b" matches no value of {label}: 1 values: shop.' in message
+
+
+@pytest.mark.parametrize("label, stored", [("path", "C:\\x"), ("dir", "D:\\자료")])
+async def test_a_value_written_with_escapes_is_not_said_to_be_missing(modules_on, gateway, monkeypatch, label, stored):
+    escaped = stored.replace("\\", "\\\\")
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate(a_total{{{label}="{escaped}", code="1"}}[5m]))', [label, "code"],
+                                 {label: [stored], "code": ["1"]})
+    assert "matches no value" not in message and "on its own" not in message
+
+
+@pytest.mark.parametrize("s", SETS)
+async def test_the_count_of_names_read_is_of_all_that_were_read(monkeypatch, s):
+    _reads(monkeypatch, s)
+    made = await _gathered(s["message"])
+    assert made.read["metric_names"] > 200 and f"Metric names ({made.read['metric_names']} read, the list was cut" in made.text
