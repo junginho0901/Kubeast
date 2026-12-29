@@ -38,10 +38,10 @@ import time
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Set
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals, dashboard_units
+from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units
 from app.services.ai import plain_names
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
@@ -100,6 +100,8 @@ MAX_TRIES = 3
 # problem says so (LIMIT). A query that answered earlier in the answer, read the same way, is not read again: its answer
 # is used, and it is no check of its panel.
 MAX_CHECKS = 3
+# How often a panel that reads every namespace in a dashboard of one keeps the card back in one answer.
+MAX_NAMESPACE_BLOCKS = 2
 LIMIT = ("was checked {n} times in this answer, the most for one panel: it is not read again. Leave it out (in a change, "
          "keep it as the dashboard has it) and say why in your answer.")
 # A Prometheus query that answers nothing now is read again over the dashboard's time, at most this long (30 days) and
@@ -490,7 +492,7 @@ async def _read_log_metric(client, query: plans.Query, cluster: str, span: int, 
             total = data.get("seriesTotal") if isinstance(data.get("seriesTotal"), int) else len(series)
             query.check, query.series = "ok", max(total, len(series))
             if "step" in params:
-                query.message = f"no value {_when(query)}: its series are in {_window(span, range_s)}"
+                query.message = f"{NO_VALUE}{_when(query)}: its series are in {_window(span, range_s)}"
             return None
     query.check, query.message = "empty", f"no series {_when(query)} or in {_window(span, range_s)}"
     return await _log_zero(client, query, cluster, span, now, range_s)
@@ -892,6 +894,9 @@ async def _read(client, query: plans.Query, cluster: str, range_s: int, now: flo
     return wait
 
 
+NO_VALUE = "no value "
+
+
 async def _read_one(client, query: plans.Query, cluster: str, range_s: int, now: float,
                     shortened: Optional[set] = None, log_range: int = MAX_LOG_RANGE_SECONDS) -> Optional[float]:
     """One query read as the screens read it, as the person: what it answered goes on query, and its store into
@@ -958,7 +963,7 @@ async def _read_one(client, query: plans.Query, cluster: str, range_s: int, now:
         results = data.get("results") if isinstance(data.get("results"), list) else []
         if results:
             query.check, query.series = "ok", len(results) + (data.get("more") if isinstance(data.get("more"), int) else 0)
-            query.message = f"no value {_when(query)}: its series are in {_window(span, range_s)}"
+            query.message = f"{NO_VALUE}{_when(query)}: its series are in {_window(span, range_s)}"
             return
         query.check, query.message = "empty", f"no series {_when(query)} or in {_window(span, range_s)}"
         bare = _without_comparison(query.sent)
@@ -1147,6 +1152,49 @@ def _shortened(stores: set, range_s: int, log_range: int = MAX_LOG_RANGE_SECONDS
     longest = {"loki": max(60, log_range), "victorialogs": max(60, log_range), "tempo": MAX_TRACE_RANGE_SECONDS}
     found = [{"store": s, "read_seconds": longest.get(s, MAX_RANGE_SECONDS), "time_seconds": range_s} for s in sorted(stores)]
     return {"shortened": found} if found else {}
+
+
+async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[str, Any], was: Any, rows: Sequence[plans.Panel],
+                          args: Any, from_held: bool, values, range_s: int, cluster: str, deadline: float,
+                          shown: Set[str]) -> List[Dict[str, Any]]:
+    """In a dashboard of one namespace (dashboard_namespace), a panel this write adds or changes that reads every
+    namespace is a problem of the panel, MAX_NAMESPACE_BLOCKS times in an answer and never on its last check: after that
+    the card is made and notes the panel. Returns those notes."""
+    about = args.get("about") if isinstance(args, dict) else None
+    about = str(about.get("kind") or "") if isinstance(about, dict) else ""
+    if about:
+        service.dashboard_about = about
+    elif from_held:  # operations on the document the last call sent: it is what that call said it was
+        about = getattr(service, "dashboard_about", None) or ""
+    named = dashboard_namespace.of_board(checked, about, was, values)
+    if named is None:
+        return []
+    looked = {row.id for row in rows if not row.problem and any(q.check != "kept" for q in row.queries)}
+    since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
+    until = min(deadline, time.monotonic() + dashboard_namespace.SECONDS)
+    answers = _kept(service, "_dashboard_builder_labels")
+
+    async def read(params: Dict[str, str]) -> Dict[str, Any]:
+        key = tuple(sorted(params.items()))
+        if key in answers:
+            return answers[key]
+        found = await _ask(client, METRIC_NAMES_PATH, params, until)
+        if found:  # one answer's checks read a metric's labels once; a read that did not answer is made again
+            answers[key] = found
+        return found
+
+    found = await dashboard_namespace.problems(read, checked, looked, named, values=values, cluster=cluster, since=since, shown=shown)
+    blocks, checks = _kept(service, "_dashboard_builder_blocks"), _kept(service, "_dashboard_builder_checks")
+    notes = []
+    for row in rows:
+        if row.id not in found:
+            continue
+        if blocks.get(row.id, 0) < MAX_NAMESPACE_BLOCKS and checks.get(row.id, 0) < MAX_CHECKS - 1:
+            row.problem = found[row.id]
+            blocks[row.id] = blocks.get(row.id, 0) + 1
+        else:
+            notes.append({"code": "reads_every_namespace", "panel": row.id})
+    return notes
 
 
 async def _schema(client, doc: Dict[str, Any]) -> tuple[Optional[List[Dict[str, Any]]], Optional[Any]]:
@@ -1879,41 +1927,66 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
     return slow
 
 
+TOO_SHORT = ("; its window [{had}] holds too few samples of a store collected every {every}: write [$__rate_interval] or a "
+             "longer window")
+TOO_SHORT_SEEN = ("; nothing with the window [{had}] and series with a longer one: it holds too few samples. Write "
+                  "[$__rate_interval] or a longer window")
+
+
+def _gone_quiet(query: plans.Query) -> bool:
+    """Whether a query has series in the dashboard's time and no value now (_read_one's words for that)."""
+    return query.check == "ok" and query.message.startswith(NO_VALUE)
+
+
 async def _read_wide(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], before: Any, values, range_s: int, cluster: str,
                      at: float, deadline: float, made: int, scrape: Dict[str, str]) -> tuple[set, int]:
-    """Each query that answered nothing as written and has a rate window shorter than two collections of its store, read
-    once more with $__rate_interval: (those that answer then as (panel, refId), the reads made). One that still answers
-    nothing keeps what was written."""
+    """Each query that answered nothing as written and may have a window too short for its store (shorter than the samples
+    it needs where the collection interval is set; any short one where it is not), read once more with $__rate_interval:
+    (the rates that answer then as (panel, refId), to be written so, the reads made). A rate with no value now and series
+    before is read the same way, and widened only when the longer window has a value now. Another function is kept and the
+    query says why it answers nothing. One that still answers nothing keeps what was written."""
     title = plans._words(plans._obj(doc.get("metadata")).get("title"))
     panels = plans.panels_of(doc)
     again: List[tuple] = []
     for row in rows:
-        for query in (q for q in row.queries if q.check == "empty"):
+        for query in (q for q in row.queries if q.check == "empty" or _gone_quiet(q)):
             panel = panels.get(query.panel, {})
             saved = next((q for q in map(plans._obj, plans._list(panel.get("queries"))) if str(q.get("refId") or "") == query.ref), {})
-            found = dashboard_fill.window_of(saved, dashboard_fill._saved(before, query.panel), scrape)
-            if not found or made + len(again) >= MAX_CHECKED_QUERIES:
-                continue
+            had_saved = dashboard_fill._saved(before, query.panel)
             every = scrape.get(str(saved.get("source") or ""), "")
+            found = dashboard_fill.window_of(saved, had_saved, scrape, unseen=True)
+            rate = found is not None
+            found = found or dashboard_fill.other_window_of(saved, had_saved, scrape)
+            if not found or (query.check == "ok" and not rate):
+                continue
+            if every and not rate:  # the set interval says it, with no read
+                query.message += TOO_SHORT.format(had=found[1], every=every)
+                continue
+            if made + len(again) >= MAX_CHECKED_QUERIES:
+                continue
+            step = str(saved.get("minStep") or ("" if every else dashboard_fill.MIN_STEP))
             longest = plans._longest_scrape(panel, scrape)
             try:
-                sent = plans.written(found[0], values, query.span or range_s, title, str(saved.get("minStep") or ""), every,
+                sent = plans.written(found[0], values, query.span or range_s, title, step, every,
                                      plans._interval(panel, {**saved, "expr": found[0]}, values, longest, every),
                                      str(plans._obj(panel.get("ext")).get("interval") or ""), longest)
             except (plans.Unchecked, plans.Undeclared):
                 continue
-            again.append((query, found[0], query.sent, query.message))
-            query.sent, query.check = sent, "pending"
+            again.append((query, found, rate, (query.sent, query.check, query.series, query.message, query.now)))
+            query.sent, query.check, query.message = sent, "pending", ""
     if again:
         await _read_all(client, [plans.Panel("", "", "", "", [q for q, *_ in again])], cluster, range_s, at, deadline)
     wide: set = set()
-    for query, expr, sent, message in again:
-        if query.check == "ok":
+    for query, (expr, had), rate, (sent, check, series, message, value) in again:
+        # one that had series keeps its own answer unless the longer window has a value now
+        if query.check == "ok" and rate and not (check == "ok" and query.message):
             wide.add((query.panel, query.ref))
             query.message = ""
             query.expr = plans._words(expr, plans.MAX_EXPR_CHARS)
             continue
-        query.sent, query.check, query.series, query.message = sent, "empty", 0, message
+        if query.check == "ok" and check == "empty":
+            message += TOO_SHORT_SEEN.format(had=had)
+        query.sent, query.check, query.series, query.message, query.now = sent, check, series, message, value
     return wide, len(again)
 
 
@@ -2128,6 +2201,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
     _set_selections(rows, sources.selections, values, range_s)
+    everywhere = await _hold_namespace(service, client, doc, checked, was, rows, args, args is not written_args, values, range_s, reads_on,
+                                       deadline, set(taken))
     ahead = _ahead(doc, rows, range_s, at)
     await _gauges_by_type(client, rows, reads_on, deadline)
     try:
@@ -2200,6 +2275,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     from_templates += [{"code": "from_ignored", "panel": pid, "before": ", ".join(members)} for pid, members in ignored.items()]
     if open_at_first:
         from_templates.append({"code": "first_value_unset", "before": ", ".join("$" + n for n in open_at_first)})
+    from_templates = everywhere + from_templates
     if from_templates or notes:
         plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
     if hidden_gone:

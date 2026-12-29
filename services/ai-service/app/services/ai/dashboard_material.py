@@ -78,7 +78,25 @@ async def _get(client, path: str, params: Dict[str, str], deadline: float) -> tu
     return ("no_store", None) if data.get("available") is False else ("ok", data)
 
 
-def _by_signal(names: Sequence[str], words: set, used: set) -> List[str]:
+async def _apps_of(client, cluster: str, listed: Sequence[str], deadline: float) -> Dict[str, int]:
+    """Under how many job, service or service_name values each of the listed request counters has series, in one read,
+    where there are two or more to choose from. A count of one is left out: the apps of such a metric may stand under
+    another label (a proxy's or a mesh's), so it says nothing. Empty when the read did not answer."""
+    asked = [n for n in listed if _METRIC_NAME.fullmatch(n) and not n.endswith(("_bucket", "_sum"))]
+    if len(asked) < 2:
+        return {}
+    state, data = await _get(client, builder.INSTANT_PATH, {"cluster": cluster, "query":
+        'count by (__name__) (count by (__name__, job, service, service_name) ({__name__=~"' + "|".join(asked) + '"}))'}, deadline)
+    rows = data.get("results") if state == "ok" else None
+    out: Dict[str, int] = {}
+    for row in rows if isinstance(rows, list) else []:
+        metric, value = (row.get("metric"), row.get("value")) if isinstance(row, dict) else (None, None)
+        if isinstance(metric, dict) and metric.get("__name__") in asked and isinstance(value, (int, float)) and value >= 2:
+            out[metric["__name__"]] = int(value)
+    return out
+
+
+def _by_signal(names: Sequence[str], words: set, used: set) -> Dict[str, List[str]]:
     """PER_SIGNAL names of each signal: those a template reads first, then those the person's words are in."""
     ordered = sorted(names, key=lambda n: (n not in used, not any(w in n.lower() for w in words), n))
     found: Dict[str, List[str]] = {}
@@ -86,8 +104,16 @@ def _by_signal(names: Sequence[str], words: set, used: set) -> List[str]:
         for signal in dashboard_signals._of_query("prometheus", name, ""):
             row = found.setdefault(signal, [])
             if len(row) < PER_SIGNAL:
-                row.append(_line(name))
-    return [f"- {signal}: {', '.join(row)}" for signal, row in sorted(found.items())]
+                row.append(name)
+    return found
+
+
+def _signal_lines(found: Dict[str, List[str]], apps: Dict[str, int]) -> List[str]:
+    def said(signal: str, name: str) -> str:
+        counted = signal == "requests" and name in apps
+        return _line(name) + (f" ({apps[name]} job or service names)" if counted else "")
+
+    return [f"- {signal}: {', '.join(said(signal, n) for n in row)}" for signal, row in sorted(found.items())]
 
 
 def _template_panels(templates: Any, names: set, words: set) -> tuple:
@@ -240,7 +266,9 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         out.read["metric_names"] = len(names)
         total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
         left = _left(plain_names.plain(plain_names.METRIC, names)[1])
-        parts += [f"Metric names ({total}){left}, some of each signal:", *_by_signal(names, words, used)]
+        listed = _by_signal(names, words, used)
+        apps = await _apps_of(client, cluster, listed.get("requests") or [], deadline)
+        parts += [f"Metric names ({total}){left}, some of each signal:", *_signal_lines(listed, apps)]
     elif names_state != "not_offered":
         out.unread.append(f"metric names: {_WHY.get(names_state, _WHY['unread'])}")
     if items is None:

@@ -264,6 +264,47 @@ def _layout_ops(doc: Dict[str, Any], targets: List[str], new: bool, keep_layout:
     return ops, [{"code": "placed", "panels": unplaced}]
 
 
+def _widened(doc: Dict[str, Any]) -> List[Tuple[tuple, Dict[str, int]]]:
+    """(path of a cell, its x and w) for the cells of each line that stops short of the width, spread over it in their
+    order and in proportion. A line is left where another cell stands in its height, where the screen lays the panels out itself, and where the cells cannot be read or already overlap."""
+    layout = _obj(plans.spec_of(doc).get("layout"))
+    holders = [(("spec", "layout"), layout)]
+    holders += [(("spec", "layout", "rows", r), _obj(row)) for r, row in enumerate(_list(layout.get("rows")))]
+    out = []
+    for path, holder in holders:
+        items = _list(holder.get("items"))
+        if not items or holder.get("auto") or layout.get("auto") or _broken(items):
+            continue
+        cells = [_cell(i) for i in items]
+        for y in sorted({c[1] for c in cells}):
+            line = sorted((n for n, c in enumerate(cells) if c[1] == y), key=lambda n: cells[n][0])
+            total, end = sum(cells[n][2] for n in line), y + max(cells[n][3] for n in line)
+            if total >= GRID or any(n not in line and c[1] < end and y < c[1] + c[3] for n, c in enumerate(cells)):
+                continue
+            widths = {n: cells[n][2] * GRID // total for n in line}
+            most = sorted(line, key=lambda n: -(cells[n][2] * GRID % total))
+            for n in most[:GRID - sum(widths.values())]:
+                widths[n] += 1
+            x = 0
+            for n in line:
+                out.append(((*path, "items", n), {"x": x, "w": widths[n]}))
+                x += widths[n]
+    return out
+
+
+def _width_ops(doc: Dict[str, Any]) -> Tuple[list, list]:
+    found = _widened(doc)
+    ops = [{"op": "add", "path": _pointer(*path, member), "value": value} for path, cell in found for member, value in cell.items()]
+    if not ops:
+        return [], []
+    layout = plans.spec_of(doc)["layout"]
+    ids = []
+    for path, _cells in found:
+        holder = layout if len(path) == 4 else layout["rows"][path[3]]
+        ids.append(str(_obj(holder["items"][path[-1]]).get("panel") or ""))
+    return ops, [{"code": "line_widened", "panels": ids}]
+
+
 # --- the fill -----------------------------------------------------------------------------------------------------------
 
 _STEP_BUILTINS = ("__rate_interval", "__interval", "__rate_interval_ms", "__interval_ms")
@@ -303,6 +344,12 @@ def _step_ops(panels, targets, slow, before=None) -> Tuple[list, list]:
 # a rate over one fixed window, `rate(x{...}[1m])`; a variable's or a subquery's window is left as written
 _RATE = re.compile(r"\b(?:rate|irate)\s*\(")
 _FIXED_WINDOW = re.compile(r"\[((?:\d+(?:ms|[smhd]))+)\]")
+# the other functions that read a window: of these a difference needs two samples in it, the rest one
+_OTHER_RANGE = re.compile(r"\b(?:increase|delta|idelta|deriv|predict_linear|changes|resets|[a-z]+_over_time)\s*\(")
+_NEEDS_TWO = ("increase", "delta", "idelta", "deriv", "predict_linear")
+# where how often the store is collected is not set, a window under this (the screen's $__rate_interval at MIN_STEP) is
+# one a longer read can be tried for; it is not thereby too short
+UNSEEN_WINDOW = 4 * 60 * 1_000_000_000
 
 
 def _window_starts(expr: str) -> List[int]:
@@ -323,19 +370,43 @@ def _window_starts(expr: str) -> List[int]:
     return out
 
 
-def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Optional[Tuple[str, str]]:
+def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]], unseen: bool = False) -> Optional[Tuple[str, str]]:
     """(the query with $__rate_interval, the window it had) where a rate window of it is too short to hold two samples of
     its store (`scrape`, by source); the screen works that variable out from how often the store is scraped. None for
-    a query the panel had (`saved`), another store's and one with no such window."""
+    a query the panel had (`saved`), another store's and one with no such window. unseen: also where the collection
+    interval is not set, for a window under UNSEEN_WINDOW."""
     q = _obj(query)
     expr, ref = str(q.get("expr") or ""), str(q.get("refId") or "")
-    every = parse_interval(str((scrape or {}).get(str(q.get("source") or ""), "")))
-    if (q.get("store") or "prometheus") != "prometheus" or not every or (ref, expr) in saved:
+    every = scraped_ns(q, scrape)
+    if (q.get("store") or "prometheus") != "prometheus" or (not every and not unseen) or (ref, expr) in saved:
         return None
+    return _rewritten(expr, _RATE, lambda _function: 2 * every if every else UNSEEN_WINDOW)
+
+
+def scraped_ns(query: Any, scrape: Optional[Dict[str, str]]) -> int:
+    """How often the query's store is collected, in nanoseconds; 0 where that is not set."""
+    return parse_interval(str((scrape or {}).get(str(_obj(query).get("source") or ""), ""))) or 0
+
+
+def other_window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Optional[Tuple[str, str]]:
+    """window_of for a function that is no rate (increase, delta, the _over_time ones): written with $__rate_interval its
+    number would be another one, so the answer is only for a read that tries it and for the words about it."""
+    q = _obj(query)
+    expr, ref = str(q.get("expr") or ""), str(q.get("refId") or "")
+    every = scraped_ns(q, scrape)
+    if (q.get("store") or "prometheus") != "prometheus" or (ref, expr) in saved:
+        return None
+    return _rewritten(expr, _OTHER_RANGE, lambda function: UNSEEN_WINDOW if not every else 2 * every
+                      if function in _NEEDS_TWO else every)
+
+
+def _rewritten(expr: str, functions: "re.Pattern[str]", least: Callable[[str], int]) -> Optional[Tuple[str, str]]:
+    """(the query with $__rate_interval for each window of `functions` shorter than `least` of the function, the first
+    such window); None when there is none."""
     starts = _window_starts(expr)
     written: List[str] = []
     at, had, read = 0, "", set()
-    for rate in _RATE.finditer(expr):
+    for rate in functions.finditer(expr):
         start = starts[rate.end()]
         if rate.start() < at or start < 0 or start in read:
             continue
@@ -344,7 +415,7 @@ def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Opti
         if not found:
             continue
         window = parse_interval(found.group(1))
-        short = window is not None and window < 2 * every
+        short = window is not None and window < least(rate.group().split("(")[0].strip())
         written += [expr[at:start], "[$__rate_interval]" if short else found.group()]
         at, had = found.end(), had or (found.group(1) if short else "")
     return ("".join([*written, expr[at:]]), had) if had else None
@@ -357,10 +428,11 @@ def _window_ops(panels, targets, scrape, wide: set, before=None) -> Tuple[list, 
         saved = _saved(before, pid)
         for n, q in enumerate(_list(panels[pid].get("queries"))):
             ref = str(_obj(q).get("refId") or "")
-            found = window_of(q, saved, scrape) if (pid, ref) in wide else None
+            found = window_of(q, saved, scrape, unseen=True) if (pid, ref) in wide else None
             if found:
                 ops.append({"op": "replace", "path": _pointer("spec", "panels", pid, "queries", n, "expr"), "value": found[0]})
-                notes.append({"code": "window_widened", "panel": pid, "ref": ref, "before": found[1]})
+                code = "window_widened" if scraped_ns(q, scrape) else "window_empty"
+                notes.append({"code": code, "panel": pid, "ref": ref, "before": found[1]})
     return ops, notes
 
 
@@ -410,6 +482,9 @@ def fill(doc: Any, *, changed: Optional[Iterable[str]] = None, slow: Iterable[Tu
     ops, notes = ops + more, notes + said
     more, said = _layout_ops(doc, targets, wanted is None, keep_layout)
     ops, notes = ops + more, notes + said
+    if wanted is None:  # a board's own layout is not touched
+        more, said = _width_ops(plans.apply_patch(doc, ops))
+        ops, notes = ops + more, notes + said
     # the shared reads are found on the document as filled: the step is part of what makes two reads one
     more, said = _share_ops(plans.apply_patch(doc, ops), set(targets), before)
     return ops + more, notes + said
