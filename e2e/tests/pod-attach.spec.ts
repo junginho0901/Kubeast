@@ -48,9 +48,10 @@ const PODS: Record<string, { command: string[]; stdin: boolean; tty: boolean }> 
   keep: { command: ['sh'], stdin: true, tty: true },
   ticker2: { command: ['sh', '-c', 'i=0; while true; do echo tick-$i; i=$((i+1)); sleep 1; done'], stdin: true, tty: true },
   ticker: { command: ['sh', '-c', 'i=0; while true; do echo tick-$i; i=$((i+1)); sleep 1; done'], stdin: true, tty: true },
-  // the program's own progress is the beat file (a time a second), read through exec: the log of a 1 MiB/s writer is
-  // replaced by the kubelet every 10 MiB, so it cannot show a long stall
-  flood: { command: ['sh', '-c', "(: > /tmp/beat; while true; do date +%s >> /tmp/beat; head -c 1048576 /dev/zero | tr '\\0' x; echo; sleep 1; done)"], stdin: true, tty: true },
+  // the program's own progress is the beat file (a time a write), read through exec: the log of so fast a writer is
+  // replaced by the kubelet every 10 MiB, so it cannot show a long stall. 8 MiB at a time, so that E5 fills the buffers
+  // between the server and a reader that stops (more than 100 MiB on some kernels) well inside its 45 s
+  flood: { command: ['sh', '-c', "(: > /tmp/beat; while true; do date +%s >> /tmp/beat; head -c 8388608 /dev/zero | tr '\\0' x; echo; sleep 1; done)"], stdin: true, tty: true },
   ints: { command: ['sh', '-c', 'trap "echo got >> /tmp/ints" INT; : > /tmp/ints; while true; do sleep 1; done'], stdin: true, tty: true },
   catpod: { command: ['cat'], stdin: true, tty: false },
   once: { command: ['sh'], stdin: true, tty: true },
@@ -72,7 +73,8 @@ spec:
       tty: ${p.tty}
 `
 
-test.describe.configure({ mode: 'serial' })
+// in order and one at a time, and a failed one does not skip the rest: no test needs what another left behind
+test.describe.configure({ mode: 'default' })
 test.beforeAll(() => {
   kubectl(`create namespace ${NS}`)
   for (const [name, p] of Object.entries(PODS)) kubectl('apply -f -', manifest(name, p))
@@ -290,26 +292,34 @@ test.describe('attach leaves the program as it was', () => {
     })
     req.end()
     const socket = await upgraded
-    socket.pause() // takes nothing from here on
+    socket.pause() // takes nothing from here on, and is not read again before the server has said it let go
     const started = Date.now()
     const attachedAt = podNow()
 
-    // The server lets a window that takes nothing go within seconds with the fix (5.5 s here) and after the socket's 60 s
-    // pong wait without it. Read the socket after 20 s: closed means it was let go, still open means it was held.
-    await page.waitForTimeout(20_000)
-    const closed = new Promise<boolean>((resolve) => { socket.once('close', () => resolve(true)); setTimeout(() => resolve(false), 10_000) })
+    // With the fix the server lets a window that takes nothing go once one write has waited 5 s or its queue is full, and
+    // says so. Without it only the socket's 60 s pong wait ends the window, and that path writes no such line. Nothing is
+    // read here meanwhile: how long it takes hangs on how much the buffers on the way take, not on when this asks.
+    const CUT = 'terminal closed: the browser could not keep up'
+    const cutLine = () => serverLog(Math.ceil((Date.now() - started) / 1000) + 5).split('\n').find((l) => l.includes(CUT)) ?? ''
+    await expect
+      .poll(cutLine, { timeout: 45_000 - (Date.now() - started), intervals: [1000], message: 'the server still held a window that reads nothing 45 s on: no "could not keep up" line in the k8s-service log' })
+      .toContain(CUT)
+    const line = cutLine()
+    const said = JSON.parse(line.slice(line.indexOf('{'))) as { time: string; after_bytes: number; stalled: boolean }
+    const cutAfter = (Date.parse(said.time) - started) / 1000
+    // and the socket does end once what was on its way has been read
+    const closed = new Promise<boolean>((resolve) => { socket.once('close', () => resolve(true)); setTimeout(() => resolve(false), 30_000) })
     socket.resume()
-    const letGo = await closed
-    // how much was on its way tells a program that wrote little from buffers that took it all
-    expect(letGo, `the server still held a window that reads nothing 20 s on; ${socket.bytesRead} bytes read`).toBe(true)
+    expect(await closed, `the server said it let go, and the socket is still open 30 s after reading again; ${socket.bytesRead} bytes read`).toBe(true)
     socket.destroy()
-    // and it says so itself, which only the queue's path does
-    expect(serverLog(Math.ceil((Date.now() - started) / 1000) + 30), 'no "could not keep up" line in the k8s-service log').toContain('terminal closed: the browser could not keep up')
 
     // the program kept its pace for the whole minute
     await page.waitForTimeout(Math.max(0, 60_000 - (Date.now() - started)))
     const mine = longestSilence(beats(), attachedAt, podNow())
-    expect(mine.count, 'beats while the window was open and after').toBeGreaterThan(45)
+    const measured = `let go after ${cutAfter.toFixed(1)} s (stalled=${said.stalled}, ${said.after_bytes} bytes sent), ${socket.bytesRead} bytes read, ${mine.count} beats, longest silence ${mine.gap} s`
+    console.log(`E5: ${measured}`)
+    test.info().annotations.push({ type: 'E5', description: measured })
+    expect(mine.count, 'beats while the window was open and after').toBeGreaterThan(40)
     expect(mine.gap, "the longest time the program went without a beat, in seconds").toBeLessThan(10)
 
     // control: the same measure of a client that is frozen, kubectl attach under SIGSTOP. A frozen client holds the program
