@@ -65,14 +65,35 @@ async def test_another_functions_short_window_is_kept_and_said(modules_on, gatew
     assert doc is None or doc["spec"]["panels"]["p"]["queries"][0]["expr"] == written
 
 
+@pytest.mark.parametrize("every", ["1m", None])
 @pytest.mark.parametrize("counter,gauge,words,named", SETS)
-async def test_a_window_the_person_named_is_not_changed(modules_on, gateway, monkeypatch, counter, gauge, words, named):
-    _interval(monkeypatch, None)
+async def test_a_time_in_the_persons_words_keeps_no_window(modules_on, gateway, monkeypatch, counter, gauge, words, named, every):
+    _interval(monkeypatch, every)
     written = f"sum(rate({counter}[1m]))"
     gateway.prom[written] = EMPTY
     made = await _card(written, [f"{words[0]} " + named.format(w="1m" if "over" in named else "1분")])
-    text = made.answer or json.dumps(made.plan, ensure_ascii=False)
-    assert "[$__rate_interval]" not in json.dumps(made.args or {}) and "the person named the window [1m]" in text
+    assert made.answer is None, made.answer
+    assert made.args["dashboard"]["spec"]["panels"]["p"]["queries"][0]["expr"] == f"sum(rate({counter}[$__rate_interval]))"
+
+
+@pytest.mark.parametrize("answers", [True, False])
+@pytest.mark.parametrize("every", ["1m", None])
+@pytest.mark.parametrize("counter,gauge,words,_named", SETS)
+async def test_a_rate_with_only_a_few_points_is_widened_only_when_the_longer_window_has_a_value_now(
+        modules_on, gateway, monkeypatch, counter, gauge, words, _named, every, answers):
+    _interval(monkeypatch, every)
+    written = f"sum(rate({counter}[1m]))"
+    gateway.prom[written] = EMPTY
+    gateway.ranges[written] = (200, {"available": True, "results": [{"metric": {}, "values": [[1, "2"]]}]})
+    if not answers:
+        gateway.prom[f"sum(rate({counter}[4m0s]))"] = EMPTY
+    made = await _card(written, words)
+    assert made.answer is None, made.answer
+    (query,) = made.plan["panels"][0]["queries"]
+    assert query["check"] == "ok"
+    saved = made.args["dashboard"]["spec"]["panels"]["p"]["queries"][0]["expr"] if made.args else written
+    assert saved == (f"sum(rate({counter}[$__rate_interval]))" if answers else written)
+    assert ("no value now" in query.get("message", "")) is not answers
 
 
 @pytest.mark.parametrize("counter,gauge,words,_named", SETS)
