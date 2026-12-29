@@ -204,6 +204,10 @@ func holdsValue(m labelMatcher, values []string) (found, known bool) {
 	return slices.ContainsFunc(values, re.MatchString), true
 }
 
+// eachThereAlone is said when every asked value is one of its label's and nothing else was found wrong. It holds only
+// where the matchers are all that can leave nothing.
+const eachThereAlone = " Each value the query asks for is there on its own: they do not occur together, or not in the window."
+
 // labelRead reads the label names (label "") or one label's values: ok false when the read failed.
 type labelRead func(label string) (values []string, cut, ok bool)
 
@@ -253,7 +257,7 @@ func wrongLabels(matchers []labelMatcher, names []string, namesCut bool, read la
 		}
 	}
 	if out == "" && every && len(matchers) > 1 {
-		return " Each value the query asks for is there on its own: they do not occur together, or not in the window."
+		return eachThereAlone
 	}
 	return out
 }
@@ -373,7 +377,8 @@ func logWrongLabels(ctx context.Context, headers http.Header, namespace, query s
 	if len(missing) > 0 && !namesCut && !victoriaLogs { // a LogsQL field need not be a listed one
 		out = " " + strings.Join(missing, ", ") + " is not a label of the streams in the window (their labels: " + shownNames(matchers, names) + ")."
 	}
-	return out + wrongLabels(matchers, names, namesCut, read)
+	// a line filter, a word or the time a store is asked over can leave nothing too: values alone say nothing of those
+	return out + strings.TrimSuffix(wrongLabels(matchers, names, namesCut, read), eachThereAlone)
 }
 
 // emptyLabelsWhy is the line of a metrics_labels answer with nothing in it: the label asked for that the selected series
