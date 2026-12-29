@@ -189,10 +189,12 @@ func (u *unlistedNames) plain() map[string]interface{} {
 }
 
 // eitherNumber is a word, or a pattern's last word, without the ending that tells one from many, so that it is part of the
-// name written either way (restarts and restart, policy and policies). The endings of ss, us and is stay, and an ending
-// is not taken off where fewer than four letters would be left.
+// name written either way (restarts and restart, policy and policies). The endings of ss, us and is stay. A last s alone
+// comes off down to three letters (pods, keys); any other ending stays where fewer than four would be left.
 func eitherNumber(word string) string {
-	if stem := singularStem(word); len([]rune(stem)) >= 4 {
+	stem := singularStem(word)
+	lastS := len(word) == len(stem)+1 && (strings.HasSuffix(word, "s") || strings.HasSuffix(word, "S"))
+	if n := len([]rune(stem)); n >= 4 || n == 3 && lastS {
 		return stem
 	}
 	return word

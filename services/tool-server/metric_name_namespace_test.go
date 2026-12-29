@@ -9,7 +9,7 @@ import (
 // A word is searched so that names holding its singular and its plural are both found.
 func TestEitherNumberIsPartOfBothForms(t *testing.T) {
 	for _, pair := range [][2]string{{"restart", "restarts"}, {"policy", "policies"}, {"query", "queries"}, {"status", "statuses"},
-		{"process", "processes"}, {"byte", "bytes"}, {"batch", "batches"}} {
+		{"process", "processes"}, {"byte", "bytes"}, {"batch", "batches"}, {"pod", "pods"}, {"key", "keys"}, {"job", "jobs"}} {
 		for _, asked := range pair {
 			found := eitherNumber(asked)
 			for _, name := range pair {
@@ -19,8 +19,8 @@ func TestEitherNumberIsPartOfBothForms(t *testing.T) {
 			}
 		}
 	}
-	// what would be left shorter than four letters stays as written
-	for _, word := range []string{"tls", "dns", "cpu", "class", "redis", "결제", "series", "uses", "keys", "pods"} {
+	// a last s alone comes off down to three letters; any other ending stays where fewer than four would be left
+	for _, word := range []string{"tls", "dns", "cpu", "class", "redis", "결제", "series", "uses", "access", "process", "gas"} {
 		if got := eitherNumber(word); got != word {
 			t.Errorf("%s: %s", word, got)
 		}
