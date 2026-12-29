@@ -1,6 +1,6 @@
 // The facts a screen knows and sends with a screen-assist request (`facts`): one function makes them for every screen, so a
-// screen passes what it has and nothing else is built twice. Names and counts only, never a value read from a store, and
-// no clock: the server says what time it is.
+// screen passes what it has and nothing else is built twice. Names and counts, and of the values drawn only the lowest
+// and highest; no clock: the server says what time it is.
 
 import type { ObsSources } from '@/utils/obsSources'
 import type { Levels } from './levelFit'
@@ -33,7 +33,8 @@ export interface Facts {
   lists?: FactList[]
   levels?: Levels
   result?: { ref: string; rows: number }
-  drawn?: { series?: number; log_lines?: number; traces?: number; spans?: number }
+  // min and max: the lowest and highest value of the series drawn, as the queries returned them
+  drawn?: { series?: number; log_lines?: number; traces?: number; spans?: number; min?: number; max?: number }
   filters?: FilterFact[]
   variables?: { name: string; multi: boolean }[]
 }
@@ -54,10 +55,13 @@ export type ClusterName = string | { id: string; display_name?: string }
 /** Every name of the clusters, for what only asks whether a word is one of them. */
 export const clusterWords = (clusters: readonly ClusterName[] = []): string[] => clusters.flatMap((c) => (typeof c === 'string' ? [c] : [c.id, c.display_name ?? ''])).filter((n) => n !== '')
 
-/** The counts of what a panel drew: a count of nothing is left out, and with none of them nothing is said. */
+/** The counts of what a panel drew: a count of nothing is left out, and with none of them nothing is said. The lowest and
+ *  highest value go beside them where both are numbers. */
 export function drawnOf(shown: Facts['drawn'] | null | undefined): Facts['drawn'] {
   const counts = (['series', 'log_lines', 'traces', 'spans'] as const).flatMap((k) => (shown?.[k] ? [[k, shown[k]] as const] : []))
-  return counts.length > 0 ? Object.fromEntries(counts) : undefined
+  if (counts.length === 0) return undefined
+  const { min, max } = shown!
+  return { ...Object.fromEntries(counts), ...(Number.isFinite(min) && Number.isFinite(max) ? { min, max } : {}) }
 }
 
 export interface FactsInput {

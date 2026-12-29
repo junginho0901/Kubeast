@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type lokiLevels struct {
@@ -24,7 +25,105 @@ type lokiLevels struct {
 	Filters       map[string]string        `json:"filters"`
 	TextFilters   map[string]string        `json:"text_filters"`
 	Unclassified  []string                 `json:"unclassified"`
+	Shapes        *lineShapes              `json:"shapes"`
 	Failed        string                   `json:"failed"`
+}
+
+// tryLevelFirst goes where the level's name was not read.
+const tryLevelFirst = "For errors or warnings run logs_query once with one level filter (try_filters: the usual names, not read from this store); a 0 from it is checked there (level_check). Count the words of the failure only if the filter cannot run or the check finds no level on the lines, and say it is a word count, not a count by level."
+
+// levelGuess is a filter on the usual names of a level, for a store whose names were not read: detected_level is the one
+// Loki adds itself.
+func levelGuess(victoriaLogs bool) map[string]string {
+	guess := map[string]string{}
+	for class, words := range map[string]string{"error": "error|err|fatal|panic|critical|crit|emerg|alert", "warning": "warn|warning"} {
+		if victoriaLogs {
+			guess[class] = `level:~"(?i)^(` + words + `)$"`
+		} else {
+			guess[class] = `| detected_level=~"(?i)(` + words + `)" or level=~"(?i)(` + words + `)"`
+		}
+	}
+	return guess
+}
+
+// lineShapes is how the lines read are written, as k8s-service reads it from them.
+type lineShapes struct {
+	JSON   int         `json:"json"`
+	Logfmt int         `json:"logfmt"`
+	Other  int         `json:"other"`
+	Fields []lineField `json:"fields"`
+	More   int         `json:"more"`
+	Hidden int         `json:"hidden"`
+}
+
+// lineField is one field name of the lines: In is "json" or "logfmt" (that parser gives it) or "field" (the store keeps
+// it beside the line).
+type lineField struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	In   string `json:"in"`
+}
+
+// maxSaidFieldName is the longest field name listed in line_fields; a longer one is only counted.
+const maxSaidFieldName = 64
+
+// said is the shapes in one sentence of counts, with the field names beside it, by the kind of their values: they are
+// the log's words, not the sentence's. Those the store keeps beside the line are under "stored <kind>". Never a value.
+func (s *lineShapes) said() (string, map[string][]string) {
+	var counts, parsers []string
+	for _, c := range []struct {
+		n             int
+		word, parsing string
+	}{{s.JSON, "JSON", "json"}, {s.Logfmt, "logfmt", "logfmt"}, {s.Other, "other text", ""}} {
+		if c.n > 0 {
+			counts = append(counts, fmt.Sprintf("%d %s", c.n, c.word))
+			if c.parsing != "" {
+				parsers = append(parsers, c.parsing)
+			}
+		}
+	}
+	out := strings.Join(counts, ", ")
+	if len(parsers) > 0 {
+		out += " (parse " + strings.Join(parsers, " or ") + " first)"
+	}
+	out += "."
+	fields := map[string][]string{}
+	named, converted, stored := 0, false, false
+	hidden := s.Hidden
+	for _, f := range s.Fields {
+		if utf8.RuneCountInString(f.Name) > maxSaidFieldName {
+			hidden++
+			continue
+		}
+		kind := f.Kind
+		if f.In == "field" {
+			kind = "stored " + kind
+		}
+		fields[kind] = append(fields[kind], f.Name)
+		named++
+		converted = converted || f.Kind == "duration" || f.Kind == "bytes"
+		stored = stored || f.In == "field"
+	}
+	if named > 0 {
+		out += fmt.Sprintf(" %d field names are in line_fields by the kind of their values", named)
+		if s.More > 0 {
+			out += fmt.Sprintf(", and %d more", s.More)
+		}
+		out += "."
+	}
+	if stored {
+		out += ` Those under "stored" are beside the line and need no parser.`
+	}
+	if hidden > 0 {
+		out += fmt.Sprintf(" %d field names not shown.", hidden)
+	}
+	if converted {
+		out += " Convert durations and bytes."
+	}
+	if s.Other > 0 {
+		out += " The other text's layout is not known: read some with logs_query before writing a pattern, guess none."
+	}
+	return out, fields
 }
 
 // addLevels puts what the newest lines say about their level into a list of label names. An answer without it (an older
@@ -40,7 +139,8 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 	var note string
 	switch {
 	case lv.Failed != "":
-		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level."
+		level["try_filters"] = levelGuess(victoriaLogs)
+		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level. " + tryLevelFirst
 	case lv.Lines == 0:
 		note = "No line was read for this scope in the window, so nothing is known about levels."
 	case lv.Name == "":
@@ -63,6 +163,13 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 	}
 	level["note"] = note
 	result["level"] = level
+	if lv.Shapes != nil {
+		said, fields := lv.Shapes.said()
+		result["line_shapes"] = said
+		if len(fields) > 0 {
+			result["line_fields"] = fields
+		}
+	}
 	if len(lv.MetadataNames) > 0 {
 		result["metadata_names"] = lv.MetadataNames
 		result["metadata_note"] = "metadata_names are not stream labels: never write them inside {}, filter them after the selector (| name=\"value\")."
@@ -118,6 +225,24 @@ const levelValuesSaid = 10
 
 const emptyLevelTimeout = 7 * time.Second
 
+// foundNoLine is whether a log query's answer returned no line and counted none: a count that is 0 at every point found
+// as little as no series.
+func foundNoLine(lines []interface{}, series []map[string]interface{}) bool {
+	if len(lines) > 0 {
+		return false
+	}
+	for _, s := range series {
+		points, _ := s["points"].([]interface{})
+		for _, p := range points {
+			point, _ := p.(map[string]interface{})
+			if v, ok := point["v"].(float64); !ok || v != 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // emptyLevelCheck says whether an empty answer to a query on levels is the level's: one read of the lines its selector
 // picks. "" = the query is not about levels, or k8s-service answers no levels (an older one).
 func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time) string {
@@ -138,7 +263,7 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	lv := reply.Levels
 	switch {
 	case done || err != nil || (lv != nil && lv.Failed != ""):
-		return "Whether the selected lines have a level could not be checked: do not say there are none of that level."
+		return "Whether the selected lines have a level could not be checked: do not say there are none of that level. If a number is still needed, search the failure's words and say it is a word count, not a count by level."
 	case lv == nil:
 		return ""
 	case lv.Lines == 0 && levelInSelector.MatchString(logql):
@@ -157,13 +282,25 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 		return fmt.Sprintf("None of %d of %s has a level field, so a filter on a level field matches nothing and this 0 does not mean none of that level. Filter by the level written in the text instead: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
 	}
 	seen := make([]string, 0, len(lv.Values))
+	unwritten := 0
 	for _, v := range lv.Values {
 		if s, ok := v["value"].(string); ok {
-			seen = append(seen, strconv.Quote(s)) // a value is the log's, not this sentence's
+			// a value is the log's, not this sentence's: one with "//" in it is only counted
+			if strings.Contains(s, "//") {
+				unwritten++
+				continue
+			}
+			seen = append(seen, strconv.Quote(s))
 		}
 	}
 	if more := len(seen) - levelValuesSaid; more > 0 {
-		seen = append(seen[:levelValuesSaid], fmt.Sprintf("and %d more", more))
+		seen, unwritten = seen[:levelValuesSaid], unwritten+more
+	}
+	switch {
+	case unwritten > 0 && len(seen) == 0:
+		seen = append(seen, fmt.Sprintf("%d not written here", unwritten))
+	case unwritten > 0:
+		seen = append(seen, fmt.Sprintf("and %d more", unwritten))
 	}
 	out := fmt.Sprintf("%d of %d of %s keep their level in %s (values seen: %s).", lv.WithLevel, lv.Lines, selected, lv.Name, strings.Join(seen, ", "))
 	if lv.WithLevel < lv.Lines {

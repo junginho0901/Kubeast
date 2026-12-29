@@ -6,7 +6,7 @@ import PoliciesTab from './PoliciesTab'
 import HistoryTab from './HistoryTab'
 import RulesTab from './RulesTab'
 import SilencesTab from './SilencesTab'
-import type { EngineTabId } from './tabs'
+import type { EngineTabId } from '@/components/alertEngine/tabs'
 
 // One of the engine's tabs on the Alerts screen. Keyed by the cluster: a window or a page number of one cluster is
 // gone once another is selected.

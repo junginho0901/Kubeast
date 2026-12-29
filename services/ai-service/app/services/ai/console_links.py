@@ -279,9 +279,9 @@ def _moment(value: Any, now_ms: int) -> Optional[int]:
 
 
 def _asks_for_range(args: dict) -> bool:
-    """metrics_query answers a series, not one value, with range, chart or a fixed window (tools.py)."""
+    """metrics_query answers a series, not one value, with range, chart or a window (tools.py)."""
     return (any(str(args.get(k)).strip().lower() in ("true", "1") for k in ("range", "chart"))
-            or any(_text(args.get(k)) for k in ("since_time", "until_time")))
+            or any(_text(args.get(k)) for k in ("since", "since_time", "until_time")))
 
 
 def _rfc3339_ms(value: Any) -> Optional[int]:
@@ -392,7 +392,9 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     expr = _text((data if data.get("namespace_label_note") and data.get(arg) else args).get(arg))
     if not expr or len(expr) > EXPLORE_EXPR_MAX:
         return []
-    instant = function_name == "metrics_query" and not _asks_for_range(args)
+    # a metrics answer says whether it is a range or one value; the arguments are asked only where it does not
+    ran_range = data.get("range") if isinstance(data.get("range"), bool) else _asks_for_range(args)
+    instant = function_name == "metrics_query" and not ran_range
     # a range read: the window its answer names, else the one its arguments give
     window = (None if instant or function_name == "traces_get" else _answered_window(data)) or _window(args, now_ms, instant=instant)
     if window is not None and window[1] - window[0] > MAX_WINDOW_MS:

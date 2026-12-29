@@ -1182,7 +1182,8 @@ ai:
   metricsAbsentPrometheus: true
   # metrics_names with a pattern that holds an underscore or a space also gives the names
   # that hold all its parts in order (the names the whole pattern matches come first), found
-  # among every name the store has, up to the same limit. A list cut at its limit counts the names
+  # among every name the store has, up to the same limit. The pattern is searched without its plural
+  # ending. A list cut at its limit takes a few names of each first word and counts the names
   # it leaves out by the word they start with. A search that finds none says the search matches
   # name text, which does not say the series or its exporter is missing. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
@@ -1293,6 +1294,8 @@ ai:
   # (and the labels the metric has), every selector matches and the comparison or join after them removed everything, the log selector
   # matches no stream or the line filter removed every line, a trace attribute of the query is not in the window's list. A confirming
   # sentence comes only when a count says it; logsearch, traces_search and traces_metrics get the line too. Nothing without ai.emptyResultWhy.
+  # A selector that matched nothing also gets the label or value that is not there, with what there is (the label names once and at most two
+  # labels' values).
   # Off: the line is the first step's.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   emptyResultWhyRead: true
@@ -2643,14 +2646,14 @@ gitops:
     url: ""
 
 # --- Alerting mode ---
-# a: alerting stays as it is. b and c are being built (Kubeast editing each cluster's alert rules, and Kubeast's own
-# alert engine): for now they make /cluster/features name the mode, and c runs the engine and renders its RBAC, and
-# needs auth.impersonation.enabled. The engine evaluates metric and event rules, keeps their state and sends notifications.
+# a: alerting stays as it is. b: Kubeast edits each cluster's alert rules and receivers. c: Kubeast runs its own alert
+# engine, renders its RBAC and needs auth.impersonation.enabled. /cluster/features names the mode.
+# The engine evaluates metric and event rules, keeps their state and sends notifications.
 # Any other value stops the render. Changing it restarts the pods that read the ConfigMap.
 # engine is read with c only: its pods (one of them evaluates, the others wait to take over), at most so many queries a
 # second and so many at once on one metrics store, how far behind now a query is evaluated (empty: 30 s for a store at
 # an address or VictoriaMetrics, else 0) and the alerts it holds at once.
-# Stage: alpha, not run yet (docs/configuration.md "Stages of new values"). Its screens are on the Alerts screen.
+# Stage: alpha (docs/configuration.md "Stages of new values"). Its screens are on the Alerts screen.
 alerting:
   mode: a
   engine:

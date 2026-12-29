@@ -37,11 +37,12 @@ SUBSCRIPTION = {
 # 12-26: the hashes of what holds the description of metrics_rules are taken anew (a shared store lists only the rules
 # labelled for this cluster, and the description no longer says they may cover every cluster); no other line changed.
 # 12-27: taken anew, the investigator's tools no longer offer a graph (charts.without_graphs); no other byte changed.
+# 12-29: taken anew for the descriptions of metrics_query and metrics_names; no other line changed.
 INVESTIGATION = {
-    ("mode", "s"): "f3eec60c6d5e84f2a502e287416288c11e6c4eb180ada24ae70dcdff99bd8082",
-    ("a14", "s"): "34322458728887f404e75f6965fbbb146dcff90781561a93105d7466ffd1b36d",
-    ("mode", "requests to app-1 return 503 and time out"): "dcc7cddb48b6a9d42e5123c20fe395bd12e0638df92a0598509ad4942acf2a28",
-    ("a14", "requests to app-1 return 503 and time out"): "19a4a6a1081cf6167d2a1446539c0aa92bf5a1fea42a2ff89ca45308f8c7a225",
+    ("mode", "s"): "67a412fbf6d74696099ec9a18e66dfa2d28de1afd1828f2618eeb86d8565ce84",
+    ("a14", "s"): "3c35f1a6747b19d01b33340149a3a6dfa670807fadd3beb919da62fa37472d22",
+    ("mode", "requests to app-1 return 503 and time out"): "c3c899e4ca470f2cc9c37fe7ae76dd53f43da224e931e145b51f2a769ef231c5",
+    ("a14", "requests to app-1 return 503 and time out"): "7fdf315ff2ac43935671b3227cff554a688bd207ee590d8924b60d19fba9d6b8",
 }
 
 

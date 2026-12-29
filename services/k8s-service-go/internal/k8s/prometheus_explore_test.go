@@ -19,6 +19,8 @@ type fakeStore struct {
 	reqs  []*url.URL
 	paths map[string]string // path → JSON data member ("" = 404)
 	code  int               // non-zero: every request answers with this status
+	// the data member of a request with this match[], before paths
+	byMatch map[string]string
 }
 
 func (f *fakeStore) server(t *testing.T) *httptest.Server {
@@ -32,6 +34,9 @@ func (f *fakeStore) server(t *testing.T) *httptest.Server {
 			return
 		}
 		data, ok := f.paths[r.URL.Path]
+		if d, found := f.byMatch[r.URL.Query().Get("match[]")]; found {
+			data, ok = d, true
+		}
 		if !ok || data == "" {
 			w.WriteHeader(http.StatusNotFound)
 			return

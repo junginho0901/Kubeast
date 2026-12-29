@@ -420,6 +420,10 @@ async def test_a_write_waits_for_approval_and_reaches_no_route_until_then(module
     tools = permissions.filter_tools_by_role(service, catalog.get_tools_definition(Unfiltered()))
     # a document that names another cluster gets no card (test_write_args.py), so this one names the chat's
     here = {**DOC, "metadata": {**DOC["metadata"], "scope": {"cluster": "c1"}}}
+    # over the whole width: the code spreads a shorter line of a new dashboard, and the card here holds what was sent
+    spec = copy.deepcopy(DOC["spec"])
+    spec["layout"]["items"][0]["w"] = 24
+    here["spec"] = spec
     for name, args in (("dashboards_create", {"dashboard": here}), ("dashboards_patch", {"id": D1, "version": 1, "operations": OPS}),
                        ("dashboards_import_grafana", {"grafana": GRAFANA})):
         made.clear()
