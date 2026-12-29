@@ -348,6 +348,27 @@ func TestAttachCutsAWindowThatCannotKeepUp(t *testing.T) {
 	}
 }
 
+// With less output than the queue holds, a browser that stops reading is cut by the write's own limit: a write it has
+// not taken within 5 s ends the window.
+func TestAttachCutsAStalledWindowBeforeTheQueueIsFull(t *testing.T) {
+	logs := captureLog(t)
+	fake := &floodExecutor{chunk: 32 * 1024, max: 384, finished: make(chan struct{})} // 12 MiB: more than the sockets hold, less than the queue
+	_, done, _ := bridgeWith(t, fake, attachOpts, background)
+	// the client never reads
+	select {
+	case <-fake.finished:
+	case <-time.After(20 * time.Second):
+		t.Fatalf("the window was still held after 20 s (wrote %d bytes)", fake.wrote.Load())
+	}
+	waitDone(t, done)
+	if wrote := fake.wrote.Load(); wrote != 12<<20 {
+		t.Fatalf("the program wrote %d bytes, want all 12 MiB taken by the queue", wrote)
+	}
+	if got := logs.String(); !strings.Contains(got, "could not keep up") || !strings.Contains(got, "stalled=true") {
+		t.Fatalf("the window was not cut as stalled, logged: %q", got)
+	}
+}
+
 // A browser that is slow but alive loses nothing and sees the output in order.
 func TestAttachKeepsEveryFrameForASlowButLiveReader(t *testing.T) {
 	fake := &numberedExecutor{n: 300}

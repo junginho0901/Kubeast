@@ -99,7 +99,7 @@ test.describe('AI feature tools: issues, metrics_query, logsearch', () => {
     const range = json((await call(request, token, 'metrics_query', { cluster: withProm, promql: 'up', range: true, since: '30m' })).text)
     expect(range.range).toBe(true)
     expect(range.since).toBe('30m0s')
-    expect(range.step_seconds).toBe(15)
+    expect(range.step_seconds).toBe(16) // 30m in at most 120 points, both ends of the window among them
     expect(range.results[0].points.length).toBeGreaterThan(1)
     expect(range.results[0].points.length).toBeLessThanOrEqual(120)
 
