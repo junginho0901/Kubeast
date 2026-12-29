@@ -83,8 +83,16 @@ async def test_the_condition_told_is_the_one_the_boards_other_queries_write(modu
 async def test_every_missing_condition_of_a_panel_is_said_at_once(modules_on, gateway, monkeypatch, s, exprs):
     _store(gateway, monkeypatch, s)
     doc = _doc({"held": _panel("timeseries", "h", _rate(s, 0, f'{{{s["label"]}="{s["ns"]}"}}'), unit="short"), "many": _many(exprs(s))})
-    found = _problems(await _call(_person(), {"dashboard": doc, "about": ABOUT}))
+    person = _person()
+    found = _problems(await _call(person, {"dashboard": doc, "about": ABOUT}))
     assert all(f'{s["app"]}{n}_total add {s["label"]}="{s["ns"]}"' in found["many"] for n in range(1, 5)), found
+    fixes = []
+    for i, expr in enumerate(exprs(s)):
+        for n in range(1, 5):
+            expr = expr.replace(f"{s['app']}{n}_total[", f'{s["app"]}{n}_total{{{s["label"]}="{s["ns"]}"}}[')
+        fixes.append({"op": "replace", "path": f"/spec/panels/many/queries/{i}/expr", "value": expr})
+    made = await _call(person, {"operations": fixes})
+    assert made.answer is None, made.answer
 
 
 @pytest.mark.parametrize("s", SETS)
