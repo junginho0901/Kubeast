@@ -16,6 +16,14 @@ _LITERALS = re.compile(r"[\w.:/@+=-]+(?:\|[\w.:/@+=-]+)*")
 
 
 def either_number(word: str) -> str:
+    """A last s alone comes off down to three letters (pods, keys); any other ending stays where fewer than four would be
+    left."""
+    stem = _singular_stem(word)
+    last_s = len(word) == len(stem) + 1 and word.endswith(("s", "S"))
+    return stem if len(stem) >= 4 or (len(stem) == 3 and last_s) else word
+
+
+def _singular_stem(word: str) -> str:
     lower = word.lower()
     if len(word) <= 3 or len(lower) != len(word):
         return word
@@ -45,7 +53,8 @@ def _closeness(written: str, have: str) -> int:
 
 
 def _one_slip(written: str, have: str) -> bool:
-    """One letter added, left out or changed, or two neighbours swapped, in a name of four letters or more."""
+    """One letter added or left out, or two neighbours swapped, in a name of four letters or more; one letter changed
+    counts from six letters on."""
     a, b = written.lower(), have.lower()
     if len(a) < 4 or a == b:
         return False
@@ -53,7 +62,9 @@ def _one_slip(written: str, have: str) -> bool:
         a, b = a[1:], b[1:]
     while a and b and a[-1] == b[-1]:
         a, b = a[:-1], b[:-1]
-    if len(a) <= 1 and len(b) <= 1:
+    if len(a) == 1 and len(b) == 1:
+        return len(written) >= 6
+    if len(a) + len(b) == 1:
         return True
     return len(a) == 2 and len(b) == 2 and a == b[::-1]
 

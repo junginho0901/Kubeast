@@ -13,6 +13,7 @@ def test_the_same_answers_as_the_tool_server():
 
 
 def test_the_label_a_written_name_means():
-    table = json.loads((Path(__file__).parent / "fixtures" / "store_words_cases.json").read_text())["closest_label"]
-    said = [[written, store_words.closest_label(written, table["names"]) or ""] for written, _ in table["cases"]]
-    assert said == table["cases"]
+    tables = json.loads((Path(__file__).parent / "fixtures" / "store_words_cases.json").read_text())["closest_label"]
+    for table in tables:
+        said = [[written, store_words.closest_label(written, table["names"]) or ""] for written, _ in table["cases"]]
+        assert said == table["cases"]

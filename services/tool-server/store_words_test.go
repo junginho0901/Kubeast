@@ -16,13 +16,32 @@ func TestStoreWordsCases(t *testing.T) {
 	var cases struct {
 		EitherNumber []string          `json:"either_number"`
 		ValuesSaid   []json.RawMessage `json:"values_said"`
-		Answers      struct {
+		ClosestLabel []struct {
+			Names []string    `json:"names"`
+			Cases [][2]string `json:"cases"`
+		} `json:"closest_label"`
+		Answers struct {
 			EitherNumber []string `json:"either_number"`
 			ValuesSaid   []string `json:"values_said"`
 		} `json:"answers"`
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
+	}
+	if len(cases.ClosestLabel) == 0 {
+		t.Fatal("no closest_label table")
+	}
+	for _, table := range cases.ClosestLabel {
+		for _, c := range table.Cases {
+			near := closestLabels(c[0], table.Names)
+			got := ""
+			if len(near) > 0 && labelRelated(c[0], near[0]) {
+				got = near[0]
+			}
+			if got != c[1] {
+				t.Errorf("closest label to %q: %q, the file says %q", c[0], got, c[1])
+			}
+		}
 	}
 	var stems, said []string
 	for _, w := range cases.EitherNumber {

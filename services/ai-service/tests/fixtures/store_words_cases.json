@@ -8,7 +8,7 @@
    "status",
    "analysis",
    "class",
-   "box",
+   "boxes",
    "dash",
    "bus",
    "pod",
@@ -16,7 +16,14 @@
    "ab",
    "request",
    "quer",
-   "memor"
+   "memor",
+   "series",
+   "uses",
+   "read",
+   "key",
+   "job",
+   "access",
+   "Pod"
   ],
   "values_said": [
    "2 values: checkout, cart",
@@ -28,6 +35,122 @@
    "3 values, 1 shown (2 left out, not written like a name): 결제"
   ]
  },
+ "closest_label": [
+  {
+   "cases": [
+    [
+     "pod_name",
+     "pod"
+    ],
+    [
+     "container_name",
+     "container"
+    ],
+    [
+     "node_name",
+     "node"
+    ],
+    [
+     "service_name",
+     "service"
+    ],
+    [
+     "k8s_namespace_name",
+     "namespace"
+    ],
+    [
+     "kubernetes_namespace",
+     "namespace"
+    ],
+    [
+     "pod_ipp",
+     "pod_ip"
+    ],
+    [
+     "pdo_ip",
+     "pod_ip"
+    ],
+    [
+     "namespce",
+     "namespace"
+    ],
+    [
+     "conatiner",
+     "container"
+    ],
+    [
+     "tier",
+     ""
+    ]
+   ],
+   "names": [
+    "app_version",
+    "container",
+    "container_id",
+    "exported_namespace",
+    "image",
+    "namespace",
+    "node",
+    "node_ip",
+    "pod",
+    "pod_id_hash",
+    "pod_ip",
+    "service",
+    "service_port",
+    "uid"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "node",
+     ""
+    ],
+    [
+     "code",
+     ""
+    ]
+   ],
+   "names": [
+    "cpu",
+    "endpoint",
+    "instance",
+    "job",
+    "mode"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "mode",
+     ""
+    ],
+    [
+     "stats",
+     ""
+    ],
+    [
+     "sate",
+     "state"
+    ],
+    [
+     "codes",
+     "code"
+    ]
+   ],
+   "names": [
+    "code",
+    "handler",
+    "instance",
+    "job",
+    "le",
+    "method",
+    "stage",
+    "state",
+    "type"
+   ]
+  }
+ ],
  "either_number": [
   "restarts",
   "restart",
@@ -44,7 +167,14 @@
   "ab",
   "requests",
   "queries",
-  "memory"
+  "memory",
+  "series",
+  "uses",
+  "ready",
+  "keys",
+  "jobs",
+  "access",
+  "Pods"
  ],
  "values_said": [
   [
@@ -135,69 +265,5 @@
    ],
    false
   ]
- ],
- "closest_label": {
-  "names": [
-   "app_version",
-   "container",
-   "container_id",
-   "exported_namespace",
-   "image",
-   "namespace",
-   "node",
-   "node_ip",
-   "pod",
-   "pod_id_hash",
-   "pod_ip",
-   "service",
-   "service_port",
-   "uid"
-  ],
-  "cases": [
-   [
-    "pod_name",
-    "pod"
-   ],
-   [
-    "container_name",
-    "container"
-   ],
-   [
-    "node_name",
-    "node"
-   ],
-   [
-    "service_name",
-    "service"
-   ],
-   [
-    "k8s_namespace_name",
-    "namespace"
-   ],
-   [
-    "kubernetes_namespace",
-    "namespace"
-   ],
-   [
-    "pod_ipp",
-    "pod_ip"
-   ],
-   [
-    "pdo_ip",
-    "pod_ip"
-   ],
-   [
-    "namespce",
-    "namespace"
-   ],
-   [
-    "conatiner",
-    "container"
-   ],
-   [
-    "tier",
-    ""
-   ]
-  ]
- }
+ ]
 }
