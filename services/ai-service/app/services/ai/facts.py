@@ -234,6 +234,10 @@ def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
             out[key] = kept
     if shapes := _shapes(raw.get("shapes")):
         out["shapes"] = shapes
+    numbered = raw.get("numbered")
+    if (isinstance(numbered, dict) and _plain(numbered.get("name")) and numbered.get("in") in ("json", "logfmt")
+            and _count(numbered.get("lines"))):
+        out["numbered"] = {k: numbered[k] for k in ("name", "in", "lines")}
     if _str(raw.get("failed"), 600):
         out["failed"] = True
     if ref := _ref(raw.get("ref"), refs):
@@ -390,13 +394,20 @@ def _level_lines(levels: Dict[str, Any], metadata_said: bool = False) -> List[st
                      + (f" ({_fenced(counts)})" if counts else "") + ". For errors or warnings copy one of these exactly after the "
                      "stream selector and never search the line for the word: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
-    elif carried == 0 and (text := levels.get("text_filters")):
-        lines.append(f"- None of the newest {seen} lines{of} carries a level. For errors or warnings copy one of these exactly: "
+    numbered = levels.get("numbered")
+    if carried == 0 and (text := levels.get("text_filters")) and not (numbered and numbered["lines"] >= (seen or 0)):
+        head = "For the other lines, for" if numbered else f"None of the newest {seen} lines{of} carries a level. For"
+        lines.append(f"- {head} errors or warnings copy one of these exactly: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
     # lines beside the ones that carry a level are found by their words only
     if carried and filters and isinstance(seen, int) and carried < seen and (text := levels.get("text_filters")):
         lines.append(f"- The other {seen - carried} lines carry none. When those matter too, a text search finds them: "
                      + "; ".join(f"{k}: {_fenced(text[k])}" for k in ("error", "warning") if k in text) + ".")
+    if numbered:
+        parser = "| unpack_" if any(v.startswith("_msg:") for v in (levels.get("text_filters") or {}).values()) else "| "
+        lines.append(f"- {numbered['lines']} of the newest {seen} lines{of} write their level as a number in "
+                     f"{_fenced(numbered['name'])}: filter on that number after {parser}{numbered['in']}. A level word or a "
+                     "text filter does not find a numbered level.")
     if levels.get("unclassified"):
         lines.append(f"- Level values of unknown meaning: {_named(levels['unclassified'])}.")
     if levels.get("metadata_names") and not metadata_said:

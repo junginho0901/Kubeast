@@ -149,6 +149,94 @@
     "state",
     "type"
    ]
+  },
+  {
+   "cases": [
+    [
+     "namespace",
+     "k8s_namespace_name"
+    ]
+   ],
+   "names": [
+    "k8s_namespace_name",
+    "service_namespace"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "namespace",
+     "k8s_namespace_name"
+    ]
+   ],
+   "names": [
+    "service_namespace",
+    "k8s_namespace_name"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "container",
+     "k8s_container_name"
+    ],
+    [
+     "container_name",
+     "k8s_container_name"
+    ]
+   ],
+   "names": [
+    "container_id",
+    "container_image_name",
+    "k8s_container_name"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "k8s_pod_name",
+     "k8s_pod"
+    ]
+   ],
+   "names": [
+    "k8s_pod",
+    "name"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "pod_name",
+     ""
+    ]
+   ],
+   "names": [
+    "service_name"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "kubernetes_node",
+     ""
+    ]
+   ],
+   "names": [
+    "kubernetes_io_os",
+    "k8s_zone"
+   ]
+  },
+  {
+   "cases": [
+    [
+     "k8s_name",
+     "k8s_app_name"
+    ]
+   ],
+   "names": [
+    "instance",
+    "k8s_app_name"
+   ]
   }
  ],
  "either_number": [

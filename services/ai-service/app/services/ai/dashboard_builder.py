@@ -44,6 +44,7 @@ from urllib.parse import parse_qs, urlsplit
 from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units, store_words
 from app.services.ai import plain_names
 from app.services.ai import dashboard_plan as plans
+from app.services.ai.dashboard_signals import metric_names_of
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
 from app.services.ai import module_ai_tools
@@ -881,7 +882,7 @@ async def _hidden_by_vector(client, query: plans.Query, cluster: str, range_s: i
         query.message = (f"the side before `or vector(…)` matches no series {_when(query)} or in {_window(span, range_s)}: "
                          f"{'; '.join(dead)}; `or vector(0)` only hides that")
         return
-    query.message = (f"the side before `or vector(…)` has no series {_when(query)} or in {_window(span, range_s)}: the value is the "
+    query.message = (f"{NO_LEFT_SERIES}{_when(query)} or in {_window(span, range_s)}: the value is the "
                      "`or vector(…)` one until its series appear" + (f" ({'; '.join(dead)})" if dead else ""))
 
 
@@ -898,6 +899,9 @@ async def _read(client, query: plans.Query, cluster: str, range_s: int, now: flo
 
 
 NO_VALUE = "no value "
+NO_LEFT_SERIES = "the side before `or vector(…)` has no series "
+# said once a query, ahead of the values: `or vector(0)` draws a latency, a ratio or a `by` series that is not there as 0
+KEEP_A_VALUE = ". Keep a right but unseen value; `or vector(0)` is only for a count or request rate without `by`."
 
 
 async def _read_one(client, query: plans.Query, cluster: str, range_s: int, now: float,
@@ -1080,8 +1084,11 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
     since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
     held: Dict[tuple, Dict[str, Any]] = {}
     values: Dict[tuple, Dict[str, Any]] = {}
-    for query in (q for row in rows for q in row.queries):
-        if query.check != "empty" or query.store != "prometheus":
+    # empty queries first: the few label reads go to them before those `or vector(…)` answers
+    for query in sorted((q for row in rows for q in row.queries), key=lambda q: q.check != "empty"):
+        # a query `or vector(…)` answers stays ok, and is still told which of its values the store does not have
+        hidden = query.check == "ok" and query.message.startswith(NO_LEFT_SERIES)
+        if not (query.check == "empty" or hidden) or query.store != "prometheus":
             continue
         for metric, needed in sorted(_required_labels(query.sent).items()):
             key = (metric, query.source)
@@ -1092,6 +1099,11 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
                                                                    **plans.source_params(query.source)}, deadline)
             names = held[key].get("names")
             if not isinstance(names, list):
+                continue
+            params = {"selector": metric, "since": since, "cluster": cluster, **plans.source_params(query.source)}
+            if hidden:  # what the labels lack is already said of its left side
+                if names and needed <= set(names):
+                    query.message += await _wrong_values(client, query, metric, params, values, deadline, hidden=True)
                 continue
             missing = sorted(needed - set(names))
             if not names:
@@ -1104,12 +1116,11 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
                 query.message += (f"; {metric} has series but none with the label {', '.join(missing)}{closest}"
                                   f" (its labels: {', '.join(sorted(have)[:MAX_LABELS_SAID]) or 'none shown'})")
             elif not missing:
-                query.message += await _wrong_values(client, query, metric, {"selector": metric, "since": since, "cluster": cluster,
-                                                     **plans.source_params(query.source)}, values, deadline)
+                query.message += await _wrong_values(client, query, metric, params, values, deadline)
 
 
 async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[str, str], values: Dict[tuple, Dict[str, Any]],
-                        deadline: float) -> str:
+                        deadline: float, hidden: bool = False) -> str:
     """Which value the query asks of this metric is not one of its label's, as tool-server says it of an empty query, with
     the time the values are of. Nothing is said of a query that reads another time (offset, @, a range ending before now)."""
     tokens = plans._TOKEN.findall(query.sent)
@@ -1120,6 +1131,9 @@ async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[st
         for m in _EQUAL_MATCHER.findall(found.group(2)) if m[1] in ("=", "=~") and m[2] and m[0] != "__name__"))
     out, every, reads = "", True, 0
     for label, op, value in matchers:
+        if "\\" in value:  # written with escapes, which the store's values are not: not compared
+            every = False
+            continue
         if reads == MAX_VALUES_OF_QUERY:
             every = False
             break
@@ -1137,13 +1151,17 @@ async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[st
         if store_words.holds(op, value, found) is not True:
             every = False
             out += store_words.wrong_value(label, op, value, found, bool(values[key].get("truncated")))
-    # only of one selector that leaves nothing out: of more, or with != and !~, the reason can be another
-    if not out and every and len(matchers) > 1 and tokens.count("{") == 1 and not {"!=", "!~"} & set(tokens):
+    # only of one selector of one metric that leaves nothing out: of more, or with != and !~, the reason can be another
+    if (not hidden and not out and every and len(matchers) > 1 and tokens.count("{") == 1
+            and len(metric_names_of(query.sent)) == 1 and not {"!=", "!~"} & set(tokens)):
         return " Each value the query asks for is there on its own: they do not occur together, or not in the window."
     if not out:
         return ""
-    return (". If a value is right and has only not occurred yet, keep it and end the query with `or vector(0)`."
-            f" In the series of the last {span_words(int(params['since'][:-1]))}:{out}")
+    lead = " In the series of the last "
+    if lead in query.message:  # said once a query: a second metric's values follow the first's
+        return out
+    # a query that already ends in `or vector(…)` needs no telling to
+    return f"{'.' if hidden else KEEP_A_VALUE}{lead}{span_words(int(params['since'][:-1]))}:{out}"
 
 
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:

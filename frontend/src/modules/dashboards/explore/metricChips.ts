@@ -90,8 +90,9 @@ function spreadByWord<T>(items: T[], name: (item: T) => string): T[] {
  * ones) before the one holding fewer. Of equal ones, a list that has to be cut takes each first word in turn, so one large
  * family does not fill it; else they keep the order given. `first` are the names of the namespace the question is of: they
  * stand before the others, whatever the question's words, a quarter of the list left for others that hold a word.
+ * With `wordless`, the names it says hold no word fill the list up to `upTo` only, decided before the cut at `limit`.
  */
-export function pickMetricNames(question: string, names: string[], limit = 200, first?: ReadonlySet<string>): string[] {
+export function pickMetricNames(question: string, names: string[], limit = 200, first?: ReadonlySet<string>, wordless?: { holds: (name: string) => boolean; upTo: number }): string[] {
   const terms = questionTerms(question)
   const score = (n: string) => {
     const lower = n.toLowerCase()
@@ -102,9 +103,18 @@ export function pickMetricNames(question: string, names: string[], limit = 200, 
     const equal = scored.filter((x) => x.s === s)
     return names.length > limit ? spreadByWord(equal, (x) => x.n) : equal
   })
-  if (!first?.size) return ranked.slice(0, limit).map((x) => x.n)
-  const inside = ranked.filter((x) => first.has(x.n))
-  const outside = ranked.filter((x) => !first.has(x.n))
+  let kept = ranked
+  if (wordless) {
+    const order = first?.size ? [...ranked.filter((x) => first.has(x.n)), ...ranked.filter((x) => !first.has(x.n))] : ranked
+    const room = wordless.upTo - order.filter((x) => wordless.holds(x.n)).length
+    // the namespace's own names keep thirty places however many others hold a word
+    let used = 0
+    const dropped = new Set(order.filter((x) => !wordless.holds(x.n) && used++ >= (first?.has(x.n) ? Math.max(room, 30) : room)).map((x) => x.n))
+    kept = ranked.filter((x) => !dropped.has(x.n))
+  }
+  if (!first?.size) return kept.slice(0, limit).map((x) => x.n)
+  const inside = kept.filter((x) => first.has(x.n))
+  const outside = kept.filter((x) => !first.has(x.n))
   const held = Math.min(outside.filter((x) => x.s >= 10).length, Math.floor(limit / 4))
   return [...inside.slice(0, limit - held), ...outside].slice(0, limit).map((x) => x.n)
 }
@@ -287,16 +297,15 @@ export async function findMetricNames(read: ReadNames, question: string, { names
     names = [...new Set([...names, ...got.names])]
   }
   const asked = [text, ...about, ...place].join(' ')
-  const ranked = pickMetricNames(asked, names, limit, inside)
   const sought = questionTerms(asked).filter((t) => !BROAD.has(t))
   const holds = (n: string) => sought.some((t) => n.toLowerCase().includes(eitherNumber(t)))
-  let fill = Math.max(0, WORDLESS_FILL - ranked.filter(holds).length)
-  const picked = real > 0 ? ranked.filter((n) => holds(n) || fill-- > 0) : ranked
+  // a whole list that fits is given as it is
+  const picked = pickMetricNames(asked, names, limit, inside, real > 0 && !(whole && names.length <= limit) ? { holds, upTo: WORDLESS_FILL } : undefined)
   const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed
   const readWithin = answers.find((a) => a.namespaces?.length)?.namespaces ?? cached?.namespaces
-  return { ...(readWithin ? { namespaces: readWithin } : {}), names: picked, cut: !whole || names.length > limit || picked.length < ranked.length, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
+  return { ...(readWithin ? { namespaces: readWithin } : {}), names: picked, cut: !whole || picked.length < names.length, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
 }
 
 // The metric names an Explore example question needs, as the cluster must hold them (logs and traces ones need none)

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -14,7 +15,7 @@ import (
 const (
 	// maxShapeFields is how many field names of the lines an answer names.
 	maxShapeFields = 12
-	// maxShapedLine is the longest line read for its field names; a longer one counts as plain text.
+	// maxShapedLine is the longest line read for its field names; a longer one is only counted, as JSON or other text.
 	maxShapedLine = 8 << 10
 )
 
@@ -29,6 +30,16 @@ type LineShapes struct {
 	Hidden int `json:"hidden,omitempty"`
 	// More counts the names past the most that are told.
 	More int `json:"more,omitempty"`
+	// numbered is the level the lines write as a number, for Levels.Numbered.
+	numbered *NumberedLevel
+}
+
+// NumberedLevel is a level field the lines write as a number: its name as the parser In gives it, and how many of the
+// lines read write it so.
+type NumberedLevel struct {
+	Name  string `json:"name"`
+	In    string `json:"in"`
+	Lines int    `json:"lines"`
 }
 
 // ShapeField is one name: Kind is "number", "duration", "bytes" or "text" (values of more than one kind are text); In is
@@ -50,19 +61,27 @@ var (
 	longRun  = regexp.MustCompile(`[a-z]{16}|[A-Z]{16}`)
 	digitRun = regexp.MustCompile(`[0-9]+`)
 	// nameWords are the words of a camelCase part.
-	nameWords   = regexp.MustCompile(`[A-Z]+[a-z]*|[a-z]+`)
-	numberText  = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
-	durationTx  = regexp.MustCompile(`^-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$`)
-	bytesText   = regexp.MustCompile(`^\d+(\.\d+)?\s?([KMGTP]i?B|[kmgtp]i?b|B)$`)
+	nameWords  = regexp.MustCompile(`[A-Z]+[a-z]*|[a-z]+`)
+	numberText = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
+	durationTx = regexp.MustCompile(`^-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$`)
+	bytesText  = regexp.MustCompile(`^\d+(\.\d+)?\s?([KMGTP]i?B|[kmgtp]i?b|B)$`)
+	// ownLevel is the name of a line's own level, not that of something else (compression_level).
+	ownLevel    = regexp.MustCompile(`(?i)^(log[._]?)?(level|severity|lvl)$`)
 	logfmtPair  = regexp.MustCompile(`(?:^|\s)(@?[A-Za-z_][\w.\-]*)=("(?:\\.|[^"\\])*"|[^\s"]*)`)
 	notLokiName = regexp.MustCompile(`[^A-Za-z0-9_]`)
 )
+
+// zeroKind is a 0 written without a unit: a number, and also a duration or a size where other lines write the unit.
+const zeroKind = "zero"
 
 func valueKind(v string) string {
 	switch {
 	case v == "":
 		return ""
 	case numberText.MatchString(v):
+		if n, err := strconv.ParseFloat(v, 64); err == nil && n == 0 {
+			return zeroKind
+		}
 		return "number"
 	case durationTx.MatchString(v):
 		return "duration"
@@ -118,7 +137,7 @@ func jsonFields(into map[string]string, refused map[string]bool, prefix, sep str
 				jsonFields(into, refused, name+sep, sep, x, depth+1)
 			}
 		case json.Number:
-			into[name] = "number"
+			into[name] = valueKind(x.String())
 		case string:
 			into[name] = valueKind(x)
 		case bool:
@@ -133,6 +152,9 @@ func jsonFields(into map[string]string, refused map[string]bool, prefix, sep str
 // names go into refused.
 func lineFields(text, sep string, refused map[string]bool) (map[string]string, string) {
 	if len(text) > maxShapedLine {
+		if strings.HasPrefix(text, "{") && json.Valid([]byte(text)) {
+			return nil, "json"
+		}
 		return nil, "other"
 	}
 	if strings.HasPrefix(text, "{") {
@@ -150,7 +172,7 @@ func lineFields(text, sep string, refused map[string]bool) (map[string]string, s
 	for _, p := range logfmtPair.FindAllStringSubmatch(text, -1) {
 		// count a pair only when its value holds a letter or a digit and does not start with a separator: "abc=", "abc=."
 		// and "abc=:def" end a value, they are no pair
-		if strings.IndexFunc(p[2], letterOrDigit) < 0 || strings.IndexByte(":;,)]}>=", p[2][0]) >= 0 {
+		if strings.IndexFunc(p[2], letterOrDigit) < 0 || strings.IndexByte(":;,)]}>=&|<'", p[2][0]) >= 0 {
 			continue
 		}
 		pairs = append(pairs, p)
@@ -180,9 +202,13 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 	}
 	type key struct{ name, in string }
 	seen, kinds := map[key]int{}, map[key]string{}
+	numbered := map[key]int{}
 	refused := map[string]bool{}
 	add := func(name, kind, in string) {
 		if levelName.MatchString(name) {
+			if (kind == "number" || kind == zeroKind) && in != "field" && ownLevel.MatchString(name) {
+				numbered[key{clean(name), in}]++
+			}
 			return
 		}
 		k := key{name, in}
@@ -191,8 +217,9 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		seen[k]++
 		switch had := kinds[k]; {
-		case had == "":
+		case had == "" || had == zeroKind && (kind == "number" || kind == "duration" || kind == "bytes"):
 			kinds[k] = kind
+		case kind == zeroKind && (had == "number" || had == "duration" || had == "bytes"):
 		case kind != "" && kind != had:
 			kinds[k] = "text"
 		}
@@ -249,11 +276,20 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		return a.name+" "+a.in < b.name+" "+b.in
 	})
+	for k, n := range numbered {
+		had := out.numbered
+		if had == nil || n > had.Lines || n == had.Lines && k.name+" "+k.in < had.Name+" "+had.In {
+			out.numbered = &NumberedLevel{Name: k.name, In: k.in, Lines: n}
+		}
+	}
 	out.More = max(0, len(names)-maxShapeFields)
 	for _, k := range names[:min(len(names), maxShapeFields)] {
 		kind := kinds[k]
-		if kind == "" {
+		switch kind {
+		case "":
 			kind = "text"
+		case zeroKind:
+			kind = "number"
 		}
 		out.Fields = append(out.Fields, ShapeField{Name: k.name, Kind: kind, In: k.in})
 	}
