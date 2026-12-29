@@ -30,6 +30,7 @@
         "useNames": "Write it again with these names",
         "undoText": "Undo",
         "byLevel": "Search by level",
+        "byText": "Search the text",
         "chooseNamespace": "Choose that namespace",
         "openCluster": "Open in that cluster"
       },

@@ -136,6 +136,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		"start":           start.UTC().Format(time.RFC3339),
 		"end":             end.UTC().Format(time.RFC3339),
 	}
+	nothing := foundNoLine(reply.Lines, reply.Series) // before the series are thinned
 	truncated := reply.Truncated
 	cut := ""
 	if reply.ResultType == "matrix" {
@@ -196,7 +197,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)
 	}
-	if (reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0) {
+	if nothing {
 		if check := emptyLevelCheck(ctx, headers, namespace, logql, start, end); check != "" {
 			result["level_check"] = check
 		}
@@ -342,7 +343,8 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	}
 	namespace := argString(args, "namespace", "")
 	q := url.Values{"q": {selector}}
-	if _, _, err := lokiWindow(args, q); err != nil {
+	start, end, err := lokiWindow(args, q)
+	if err != nil {
 		return "", wrapBadRequest(err.Error())
 	}
 	type patternsReply struct {
@@ -392,6 +394,11 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	result := map[string]interface{}{
 		"selector": selector, "effective_query": reply.EffectiveQuery, "namespace": namespaceOrAll(namespace),
 		"total": reply.Total, "patterns": patterns,
+	}
+	if reply.Total == 0 {
+		if check := emptyLevelCheck(ctx, headers, namespace, selector, start, end); check != "" {
+			result["level_check"] = check
+		}
 	}
 	switch {
 	case reply.Total > len(patterns):

@@ -28,7 +28,7 @@ export interface LevelNotice {
   id: LevelNoticeId
   args?: Record<string, string | number>
   // a button: pressing it puts `query` in the box
-  action?: { id: 'undoText' | 'byLevel'; query: string }
+  action?: { id: 'undoText' | 'byLevel' | 'byText'; query: string }
 }
 
 export interface LevelFit {
@@ -97,14 +97,45 @@ function wordSearch(query: string, store: LevelFitInput['store']): { from: numbe
   return undefined
 }
 
+// a level's name, as k8s-service reads one (logsearch levelName)
+const LEVEL_NAME = /(^|[._])(level|severity|lvl|loglevel)([._](name|text))?$/i
+
+/** Whether the query filters on a level's name, outside its quoted strings and its stream selector. */
+function filtersALevel(code: string): boolean {
+  const bare = code.replace(QUOTED_OR_SELECTOR, (s, at: number) => (code[at + s.length] === ':' && s[0] === '"' ? s.slice(1, -1) : ' '))
+  return [...bare.matchAll(/([A-Za-z_][A-Za-z0-9_.]*)\s*(=|!=|!~|:)/g)].some((m) => LEVEL_NAME.test(m[1]))
+}
+
+/** A filter on a level's name that keeps level words and nothing else, not one side of an `or`: what a text search can
+ *  stand in for. */
+function levelStage(code: string, store: LevelFitInput['store']): { from: number; to: number; group: LevelGroup } | undefined {
+  const stage = store === 'loki'
+    ? /\|\s*([A-Za-z_]\w*)\s*(=~|=)\s*("(?:\\.|[^"\\])*"|`[^`]*`)(?!\s*(?:or\b|and\b|,))/g
+    : /(?<=^|\s)([A-Za-z_][\w.]*):(=|~)?("(?:\\.|[^"\\])*"|[A-Za-z]+)(?=\s|$)/g
+  // LogsQL: only a filter before the first pipe, with no `or` and no negation
+  let end = code.length
+  if (store !== 'loki') {
+    const head = code.replace(QUOTED_OR_SELECTOR, (s) => ' '.repeat(s.length)).split('|')[0]
+    if (/(^|\s)(or|not)(\s|$)/i.test(head)) return undefined
+    end = head.length
+  }
+  for (const m of code.matchAll(stage)) {
+    if (m.index >= end || !LEVEL_NAME.test(m[1])) continue
+    const value = m[3].replace(/^["`]|["`]$/g, '').toLowerCase()
+    const group = groupOf(value.replace(/\(\?i\)|[()^$]/g, '').split('|'))
+    if (group) return { from: m.index, to: m.index + m[0].length, group }
+  }
+  return undefined
+}
+
 export async function levelFit({ levels, query, store, read }: LevelFitInput): Promise<LevelFit> {
   const same: LevelFit = { query, notices: [] }
-  if (!levels || !levels.name) return same
+  if (!levels) return same
   // what a comment says is no filter and no word searched for; the places stay those of the query
   const code = blankComments(query)
   const held = filterIn(code, levels.filters)
-  if (!held && !namesLevel(code, levels.name)) {
-    const found = wordSearch(code, store)
+  if (!held && !(levels.name && namesLevel(code, levels.name)) && !filtersALevel(code)) {
+    const found = levels.name ? wordSearch(code, store) : undefined
     const filter = found && levels.filters[found.group]
     if (!found || !filter) return same
     const byLevel = query.slice(0, found.from) + filter + query.slice(found.to)
@@ -122,7 +153,13 @@ export async function levelFit({ levels, query, store, read }: LevelFitInput): P
   if (picked.lines === 0) return { query, notices: [{ id: 'no_lines' }] }
   if (picked.with_level > 0) return same
   const text = held && (picked.text_filters[held[0]] ?? levels.text_filters[held[0]])
-  if (!held || !text) return { query, notices: [{ id: 'level_not_swapped', args: { lines: picked.lines } }] }
+  if (!held || !text) {
+    // a filter the model wrote itself stays; the text search is the person's to pick
+    const stage = levelStage(code, store)
+    const own = stage && picked.text_filters[stage.group]
+    const action = stage && own ? { action: { id: 'byText' as const, query: query.slice(0, stage.from) + own + query.slice(stage.to) } } : {}
+    return { query, notices: [{ id: 'level_not_swapped', args: { lines: picked.lines }, ...action }] }
+  }
   return {
     query: query.split(held[1]).join(text),
     notices: [{ id: 'text_search', args: { lines: picked.lines }, action: { id: 'undoText', query } }],

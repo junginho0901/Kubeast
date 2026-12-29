@@ -118,6 +118,24 @@ const levelValuesSaid = 10
 
 const emptyLevelTimeout = 7 * time.Second
 
+// foundNoLine is whether a log query's answer returned no line and counted none: a count that is 0 at every point found
+// as little as no series.
+func foundNoLine(lines []interface{}, series []map[string]interface{}) bool {
+	if len(lines) > 0 {
+		return false
+	}
+	for _, s := range series {
+		points, _ := s["points"].([]interface{})
+		for _, p := range points {
+			point, _ := p.(map[string]interface{})
+			if v, ok := point["v"].(float64); !ok || v != 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // emptyLevelCheck says whether an empty answer to a query on levels is the level's: one read of the lines its selector
 // picks. "" = the query is not about levels, or k8s-service answers no levels (an older one).
 func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time) string {

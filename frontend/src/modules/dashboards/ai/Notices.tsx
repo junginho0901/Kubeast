@@ -12,7 +12,7 @@ const KNOWN = new Set([
   'no_lines', 'text_search', 'level_unchecked', 'level_not_swapped', 'words_search', 'nothing_changed', 'thresholds_far', 'nothing_done',
 ])
 
-export type NoticeAction = 'useNames' | 'askNames' | 'undoText' | 'byLevel' | 'chooseNamespace' | 'openCluster' | 'asFractions'
+export type NoticeAction = 'useNames' | 'askNames' | 'undoText' | 'byLevel' | 'byText' | 'chooseNamespace' | 'openCluster' | 'asFractions'
 
 export interface ShownNotice extends Notice {
   action?: { id: NoticeAction; run: () => void; disabled?: boolean }
