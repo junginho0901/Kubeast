@@ -67,9 +67,9 @@ type lineField struct {
 // maxSaidFieldName is the longest field name listed in line_fields; a longer one is only counted.
 const maxSaidFieldName = 64
 
-// said is the shapes in one sentence of counts, with the field names beside it: they are the log's words, not the
-// sentence's. Never a value.
-func (s *lineShapes) said() (string, []lineField) {
+// said is the shapes in one sentence of counts, with the field names beside it, by the kind of their values: they are
+// the log's words, not the sentence's. Those the store keeps beside the line are under "stored <kind>". Never a value.
+func (s *lineShapes) said() (string, map[string][]string) {
 	var counts, parsers []string
 	for _, c := range []struct {
 		n             int
@@ -87,27 +87,32 @@ func (s *lineShapes) said() (string, []lineField) {
 		out += " (parse " + strings.Join(parsers, " or ") + " first)"
 	}
 	out += "."
-	var fields []lineField
-	converted, stored := false, false
+	fields := map[string][]string{}
+	named, converted, stored := 0, false, false
 	hidden := s.Hidden
 	for _, f := range s.Fields {
 		if utf8.RuneCountInString(f.Name) > maxSaidFieldName {
 			hidden++
 			continue
 		}
-		fields = append(fields, f)
+		kind := f.Kind
+		if f.In == "field" {
+			kind = "stored " + kind
+		}
+		fields[kind] = append(fields[kind], f.Name)
+		named++
 		converted = converted || f.Kind == "duration" || f.Kind == "bytes"
 		stored = stored || f.In == "field"
 	}
-	if len(fields) > 0 {
-		out += fmt.Sprintf(" %d field names are in line_fields", len(fields))
+	if named > 0 {
+		out += fmt.Sprintf(" %d field names are in line_fields by the kind of their values", named)
 		if s.More > 0 {
 			out += fmt.Sprintf(", and %d more", s.More)
 		}
 		out += "."
 	}
 	if stored {
-		out += ` One whose in is "field" is stored beside the line: no parser for it.`
+		out += ` Those under "stored" are beside the line and need no parser.`
 	}
 	if hidden > 0 {
 		out += fmt.Sprintf(" %d field names not shown.", hidden)
