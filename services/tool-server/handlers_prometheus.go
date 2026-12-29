@@ -218,6 +218,11 @@ func handlePrometheusLabels(ctx context.Context, args map[string]interface{}, he
 		result["hint"] = "The list is cut. Add a matcher to the selector to narrow it before relying on it."
 	}
 	sayPartial(result, reply.Warnings, found)
+	if found == 0 && len(reply.Warnings) == 0 && emptyResultWhyRead() {
+		if said := emptyLabelsWhy(ctx, headers, label, selector, argString(args, "since", "")); said != "" {
+			result["empty_why"] = said
+		}
+	}
 	cut, window := "", ""
 	if reply.Truncated {
 		unit := "names"

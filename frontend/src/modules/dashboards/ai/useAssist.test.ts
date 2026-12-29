@@ -1177,6 +1177,14 @@ describe('the answer card and the two ways of writing', () => {
     expect(sent().facts.tried).toBeUndefined()
   })
 
+  it('tells a fix of an empty query which filter value the store does not have, without a press of "Why is it empty?"', async () => {
+    other.mockImplementation(async (_url: string, o?: { params?: { label?: string } }) => ({ data: { available: true, values: o?.params?.label === 'namespace' ? ['shop-prod', 'billing'] : [], names: ['namespace'], metrics: [] } }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{namespace="shop"}' }] } }
+    post.mockResolvedValue(answer())
+    await hook({ empty: true, error: '' }).run('fix_query')
+    expect(sent().facts).toMatchObject({ result: { rows: 0, why: 'namespace="shop" matches nothing. Values of namespace there are, the nearest first: shop-prod, billing' } })
+  })
+
   it('says the metrics store is shared when a name is missing from a metric query, whichever query stands first, and of no other', async () => {
     const obs = { write: 'on', metrics: { state: 'on', shared: true }, logs: { state: 'on', stores: ['loki'], names: { namespace: 'k8s_ns' } }, traces: { state: 'off' } } as never
     other.mockImplementation(async (path: string) => (String(path).includes('/cluster/namespaces') ? { data: [{ name: 'a' }] } : { data: { values: [] } }))

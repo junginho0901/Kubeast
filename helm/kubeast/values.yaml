@@ -1293,6 +1293,8 @@ ai:
   # (and the labels the metric has), every selector matches and the comparison or join after them removed everything, the log selector
   # matches no stream or the line filter removed every line, a trace attribute of the query is not in the window's list. A confirming
   # sentence comes only when a count says it; logsearch, traces_search and traces_metrics get the line too. Nothing without ai.emptyResultWhy.
+  # A selector that matched nothing also gets the label or value that is not there, with what there is (the label names once and at most two
+  # labels' values).
   # Off: the line is the first step's.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   emptyResultWhyRead: true

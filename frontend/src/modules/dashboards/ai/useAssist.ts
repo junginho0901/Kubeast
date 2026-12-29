@@ -1,5 +1,5 @@
 import { asFractions, offeredFractions, type DrawnRange } from './thresholdScale'
-import { offerValues, type ValueOffer } from './valueOffer'
+import { emptyValuesWhy, offerValues, type ValueOffer } from './valueOffer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -512,12 +512,15 @@ export function useAssist(i: AssistInput): AssistState {
       // a list is of one query of the panel, so another of the same store is told none of it, whatever text both hold
       const triedOf = (store: string, source = '', ref = '') => JSON.stringify([cur.cluster, store, source, text, ref])
       const triedKey = triedOf(storeOf(subject), subject?.source, subject?.refId)
+      let why = !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : ''
+      // without a press of "Why is it empty?", a fix reads which filter value the store does not have
+      if (!why && task === 'fix_query' && !extra?.fresh && cur.empty && subject && ['prometheus', 'loki'].includes(storeOf(subject))) why = await emptyValuesWhy(storeFor(subject, cur.draft.time), first)
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
         madeFrom: task === 'fix_query' || extra?.refine ? (madeBy.current?.query === first ? madeBy.current.words : '') : undefined,
         tried: tried.current.get(triedKey)?.filter((q) => extra?.fresh || q !== first),
-        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
+        why: why || undefined,
       }) : screenFacts
       // label_names are the first query's unless that one is hidden: then the server is told whose they are
       const said = facts && writes && head && head !== asked[0] ? { ...facts, labels_of: head.refId } : facts
