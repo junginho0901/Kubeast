@@ -29,7 +29,8 @@ describe.each([
     const s = store([...family(large, 3000), ...held], held)
     const got = await findMetricNames(s.read, question, { namespaces: [namespace, 'other'] })
     expect(got.names.slice(0, held.length).sort()).toEqual([...held].sort())
-    expect(s.asked.filter(Boolean)).toEqual([[namespace]])
+    // every read that may be cut asks for it
+    expect(s.asked.every((first) => first?.join() === namespace)).toBe(true)
   })
   it('asks the same of a picked namespace that the words do not name', async () => {
     const s = store([...family(large, 3000), ...held], held)

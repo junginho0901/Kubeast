@@ -37,6 +37,8 @@ export interface MetricsAnswer {
   missing?: boolean
   // the namespaces the names were read in, for a person who reads only those
   namespaces?: string[]
+  // of a read that put namespaces first: how many of the first items are theirs
+  inside?: number
 }
 
 /** The line under a list of names: the store's warnings first, else that the list was cut or the budget is spent. */
@@ -68,7 +70,8 @@ export interface BuilderSourceOptions {
 export interface BuilderSource {
   // the cluster and store the names are read from, for a read kept on screen to be asked again when either changes
   at?: string
-  metrics(search: string): Promise<MetricsAnswer>
+  // `first` (also empty) has a cut list take a few of each first word, the names of these namespaces first
+  metrics(search: string, first?: string[]): Promise<MetricsAnswer>
   // of one metric or of several; of every series when none is given
   labelNames(metric: string | readonly string[]): Promise<NamesAnswer>
   labelValues(label: string, metric: string, others?: LabelFilter[]): Promise<NamesAnswer>
@@ -104,9 +107,25 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
       return dashboardQueries.run(run)
     })
 
-  async function metrics(search: string): Promise<MetricsAnswer> {
+  async function metricsFirst(pattern: string, first: string[]): Promise<MetricsAnswer> {
+    // a whole list already read is in no need of another order
+    const whole = first.length === 0 ? known.get(pattern) : undefined
+    if (whole && !whole.truncated && !whole.warnings) return whole
+    try {
+      const answer = await counted(['dashboards', 'explore', 'metrics', cluster, 'first', first.join(','), pattern, ...named], () => api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store, first))
+      return {
+        items: answer.available === false ? [] : (answer.metrics ?? []).map(nameOf), truncated: !!answer.truncated, warnings: answer.warnings,
+        missing: answer.available === false ? true : undefined, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0,
+      }
+    } catch (err) {
+      return { items: [], truncated: false, failed: reason(err) }
+    }
+  }
+
+  async function metrics(search: string, first?: string[]): Promise<MetricsAnswer> {
     const pattern = search.trim().toLowerCase()
     if (pattern && !/^[a-z0-9_:]+$/.test(pattern)) return { items: [], truncated: false }
+    if (first) return metricsFirst(pattern, first)
     for (let k = pattern.length; k >= 0; k--) {
       const prior = known.get(pattern.slice(0, k))
       if (prior && ((!prior.truncated && !prior.warnings) || k === pattern.length)) {

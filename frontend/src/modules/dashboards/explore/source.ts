@@ -181,7 +181,10 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
 
   // the names with those of the namespaces' series first; `inside` is how many of the first ones those are
   async function metricsOfFirst(word: string, first: string[]) {
-    const answer = await keep(['dashboards', 'explore', 'metricsFirst', cluster, source, word, first.join(',')], () => dashboardQueries.run(() => queryApi.metrics(cluster, word, undefined, METRIC_NAMES_MAX, source || undefined, first)))
+    const known = first.length === 0 && word === '' ? metricNames.get('') : undefined
+    if (known && !known.truncated) return { ...known, inside: 0 }
+    // kept beside the other name reads, so these names are among the cache's
+    const answer = await keep(['dashboards', 'explore', 'metrics', cluster, source, 'first', first.join(','), word], () => dashboardQueries.run(() => queryApi.metrics(cluster, word, undefined, METRIC_NAMES_MAX, source || undefined, first)))
     const names = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
     return { names, truncated: !!answer.truncated || !!answer.warnings?.length, missing: answer.available === false, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0 }
   }
@@ -275,7 +278,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     },
     metricNames: store !== 'prometheus' ? undefined : async (word, first) => {
       try {
-        const answer = first?.length ? await metricsOfFirst(word, first) : await metrics(word)
+        const answer = first ? await metricsOfFirst(word, first) : await metrics(word)
         const info = answer.names.filter((n) => n.type || n.help || n.unit)
         return { names: answer.names.map((n) => n.name), truncated: answer.truncated, ...('inside' in answer && answer.inside ? { inside: answer.inside } : {}), ...(answer.missing ? { missing: true } : {}), ...(info.length ? { info } : {}), ...(answer.namespaces?.length ? { namespaces: answer.namespaces } : {}) }
       } catch (err) {

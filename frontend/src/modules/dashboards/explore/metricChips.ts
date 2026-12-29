@@ -154,6 +154,14 @@ function saidAsPlace(question: string, name: string): boolean {
   return new RegExp(`${before}|${after}`, 'i').test(question)
 }
 
+// Whether a name is written as what to leave out (`except shop`, `shop 말고`)
+function leftOut(question: string, name: string): boolean {
+  const n = `(?<![a-z0-9_.-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_-]|\\.[a-z0-9])`
+  const before = `\\b(?:excluding|exclude|except|without|besides|not)\\s+(?:(?:in|from|on|of|for)\\s+)?(?:the\\s+)?["']?${n}`
+  const after = `${n}["']?\\s*(?:(?:namespace|ns|네임스페이스)\\s*)?(?:빼|제외|말고)`
+  return new RegExp(`${before}|${after}`, 'i').test(question)
+}
+
 /** The names, of those given, that the words hold as whole words (lower case). */
 export const namesIn = (words: string, names: readonly string[]): string[] => withoutNames(words, [...names]).held
 
@@ -185,7 +193,8 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   // a namespace's name is searched whole (user-service as user_service), and words no name can hold are left out. One
   // written as a place says where to look more than what for: it comes last, and only when more names may be needed
   const asName = (list: string[]) => list.map((n) => n.replace(/[-.]/g, '_')).filter((n) => n.length >= 3 && !STOP.has(n) && !terms.includes(n))
-  const spacesHeld = held.filter((n) => spaces.has(n))
+  // a namespace the words leave out is neither searched for nor put first
+  const spacesHeld = held.filter((n) => spaces.has(n) && !leftOut(question, n))
   const about = asName(spacesHeld.filter((n) => !saidAsPlace(question, n)))
   const place = asName(spacesHeld.filter((n) => saidAsPlace(question, n)))
   const targets = terms.filter((t) => !BROAD.has(t))
@@ -196,6 +205,15 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   const inCache = (w: string) => known.some((n) => n.toLowerCase().includes(w))
   const inOrder = (list: string[]) => (cached?.complete ? list.filter(inCache) : [...list.filter((w) => isWordOf(w, vocabulary)), ...list.filter((w) => !isWordOf(w, vocabulary))])
   const queue = inOrder([...targets, ...about])
+  // the namespace's own names stand first: every read of a list that may be cut asks for them
+  const spaceNames = [...new Set([...(chosen ? [chosen] : []), ...spacesHeld])].filter((n) => !leftOut(question, n)).slice(0, 5)
+  const wordFirst = spaceNames.length > 0 && !cached?.complete ? spaceNames : undefined
+  const inside = new Set<string>()
+  const readIn = async (word: string, first = wordFirst) => {
+    const got = await read(word, first)
+    for (const n of got.names.slice(0, got.inside ?? 0)) inside.add(n)
+    return got
+  }
 
   const words: string[] = []
   const lists: { real: boolean; names: string[] }[] = []
@@ -205,7 +223,7 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   let real = 0
   let dead = false
   const readWords = async (batch: string[]) => {
-    const got = await Promise.all(batch.map((w) => read(eitherNumber(w))))
+    const got = await Promise.all(batch.map((w) => readIn(eitherNumber(w))))
     batch.forEach((word, i) => {
       const isReal = got[i].names.some((n) => namesWord(word, n))
       if (isReal) real++
@@ -237,42 +255,40 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   if (second && !dead && !cached?.complete && (cutWords.has(second) && (first === object || cutWords.has(first))) && room() > 0) {
     const joined = `${first}_${second}`
     words.push(joined)
-    const got = await read(eitherNumber(joined))
+    const got = await readIn(eitherNumber(joined))
     answers.push(got)
     found = [...got.names, ...found]
   }
-  // the namespace's own names: only a list that is not the whole one can leave one out
-  const spaceNames = [...new Set([...(chosen ? [chosen] : []), ...spacesHeld])].slice(0, 5)
-  let inside: Set<string> | undefined
-  const own = (got: Awaited<ReturnType<ReadNames>>) => new Set(got.names.slice(0, got.inside ?? 0))
+  // whether one of the reads below already asked for the namespace with no word
+  let spaceRead = false
   if (real === 0 && !dead && !cached?.complete) {
-    // the read of every name puts the namespace's own first, when there is one
-    const all = await read('', spaceNames.length > 0 ? spaceNames : undefined)
-    if (spaceNames.length > 0) inside = own(all)
+    // the read of every name takes a few of each first word, the namespace's own first when there is one
+    const all = await readIn('', spaceNames)
+    spaceRead = spaceNames.length > 0
     answers.push(all)
     found = [...found, ...all.names]
     whole = !all.truncated && !all.failed && !all.missing
     const broad = object ?? (queue.length === 0 ? terms[0] : undefined)
     if (all.truncated && broad && !words.includes(broad) && words.length + 1 < NAME_READS_MAX) {
       words.push(broad)
-      const got = await read(eitherNumber(broad))
+      const got = await readIn(eitherNumber(broad))
       answers.push(got)
       found = [...got.names, ...found]
     }
   }
   let names = [...new Set([...found, ...known])]
-  if (!inside && spaceNames.length > 0 && !dead && (!whole || names.length > limit)) {
-    const got = await read('', spaceNames)
+  // only a list that is not the whole one can leave a name of the namespace out
+  if (!spaceRead && spaceNames.length > 0 && !dead && (!whole || names.length > limit)) {
+    const got = await readIn('', spaceNames)
     answers.push(got)
-    inside = own(got)
-    names = [...new Set([...names, ...inside])]
+    names = [...new Set([...names, ...got.names])]
   }
   const picked = pickMetricNames([text, ...about, ...place].join(' '), names, limit, inside)
   const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed
-  const readIn = answers.find((a) => a.namespaces?.length)?.namespaces ?? cached?.namespaces
-  return { ...(readIn ? { namespaces: readIn } : {}), names: picked, cut: !whole || names.length > limit, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
+  const readWithin = answers.find((a) => a.namespaces?.length)?.namespaces ?? cached?.namespaces
+  return { ...(readWithin ? { namespaces: readWithin } : {}), names: picked, cut: !whole || names.length > limit, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
 }
 
 // The metric names an Explore example question needs, as the cluster must hold them (logs and traces ones need none)

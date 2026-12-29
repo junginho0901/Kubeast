@@ -367,7 +367,8 @@ export const queryApi = {
     const params: Record<string, string | number> = {}
     if (pattern) params.pattern = pattern
     if (limit) params.limit = limit
-    if (first?.length) Object.assign(params, { namespace: first.join(','), spread: 1 })
+    if (first) params.spread = 1
+    if (first?.length) params.namespace = first.join(',')
     const { data } = await client.get(`${QUERY_BASE}/prometheus/metrics`, { ...queryConfig(cluster, params, undefined, source), signal })
     return data
   },
