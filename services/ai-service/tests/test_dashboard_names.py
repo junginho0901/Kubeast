@@ -212,7 +212,7 @@ async def test_a_namespace_that_ends_a_sentence_is_known(monkeypatch, s):
                                                         ("jumun_total", "state", "실패", ["완료", "대기"])])
 async def test_or_vector_is_offered_only_for_a_count_or_a_rate_with_no_by(modules_on, gateway, monkeypatch, metric, label, value, have):
     message = await _empty_panel(gateway, monkeypatch, f'sum(rate({metric}{{{label}="{value}"}}[5m]))', [label], {label: have})
-    assert "only a count or request rate without `by` may end in `or vector(0)`" in message
+    assert "`or vector(0)` is only for a count or request rate without `by`" in message
 
 
 @pytest.mark.parametrize("metric, label, typed, there", [("a_total", "namespace", "shopp", "shop"),
@@ -244,7 +244,7 @@ async def test_a_wrong_value_behind_or_vector_is_still_said(modules_on, gateway,
                                         authorization=AUTH, cluster="c1")
     (query,) = made.plan["panels"][0]["queries"]
     assert query["check"] == "ok" and f'{label}="{typed}" matches no value of {label}: 1 values: {there}.' in query["message"]
-    assert "Keep a right value" not in query["message"] and "on its own" not in query["message"]
+    assert "Keep an unseen right value" not in query["message"] and "on its own" not in query["message"]
 
 
 @pytest.mark.parametrize("written, first, second", [
