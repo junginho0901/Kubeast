@@ -83,6 +83,7 @@ A Fleet view over several clusters, a Dock for terminals and logs, an Infra Map 
 - A level filter that meets lines with no level is checked also when the count is 0 at every point or no pattern is found, and the screen offers a text search.
 - The log level read also says how the lines are written: JSON, logfmt or text, and up to twelve field names with their kinds. A name is told only when two lines have it and it reads as a name.
 - Where the level could not be read, AI tries one level filter before counting words.
+- Cluster Hygiene: the check of deprecated API clients is now named "Clients still calling deprecated APIs (as one API server counted them)".
 
 ### Fixed
 
