@@ -84,6 +84,7 @@ A Fleet view over several clusters, a Dock for terminals and logs, an Infra Map 
 - The log level read also says how the lines are written: JSON, logfmt or text, and up to twelve field names with their kinds. A name is told only when two lines have it and it reads as a name. Where JSON or logfmt lines write their level as a number, the AI is told the field and to filter on that number.
 - Where the level could not be read, AI tries one level filter before counting words.
 - Cluster Hygiene: the check of deprecated API clients is now named "Clients still calling deprecated APIs (as one API server counted them)".
+- Known limit, not new in this release: the events of an object are read four at a time for each cluster. On a cluster with a very large number of events, details of many different objects opened together wait for each other, and they and the Timeline can take over 60 seconds and fail. Measured with 135 000 events, 300 people on the usual screens, 100 on dashboards and 400 detail windows of 100 Deployments opened within a minute.
 
 ### Fixed
 
