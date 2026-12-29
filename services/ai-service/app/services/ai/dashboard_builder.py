@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals, dashboard_units
+from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units
 from app.services.ai import plain_names
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
@@ -1149,6 +1149,31 @@ def _shortened(stores: set, range_s: int, log_range: int = MAX_LOG_RANGE_SECONDS
     return {"shortened": found} if found else {}
 
 
+async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[str, Any], was: Any, rows: Sequence[plans.Panel],
+                          args: Any, from_held: bool, values, material, range_s: int, cluster: str, deadline: float) -> None:
+    """In a dashboard of one namespace (dashboard_namespace), a panel this write adds or changes that reads every
+    namespace is a problem of the panel."""
+    about = args.get("about") if isinstance(args, dict) else None
+    about = str(about.get("kind") or "") if isinstance(about, dict) else ""
+    if about:
+        service.dashboard_about = about
+    elif from_held:  # operations on the document the last call sent: it is what that call said it was
+        about = getattr(service, "dashboard_about", None) or ""
+    named = dashboard_namespace.of_board(checked, about, was, values)
+    if named is None:
+        return
+    looked = {row.id for row in rows if not row.problem and any(q.check != "kept" for q in row.queries)}
+    stores: Dict[str, Sequence[str]] = {}
+    if material is not None:
+        stores = {**{store: material.log_names for store in plans.LOG_STORES}, "tempo": material.trace_names}
+    since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
+    found = await dashboard_namespace.problems(lambda params: _ask(client, METRIC_NAMES_PATH, params, deadline), checked, looked,
+                                               named, cluster=cluster, since=since, other_stores=stores)
+    for row in rows:
+        if row.id in found:
+            row.problem = found[row.id]
+
+
 async def _schema(client, doc: Dict[str, Any]) -> tuple[Optional[List[Dict[str, Any]]], Optional[Any]]:
     """(the schema's problems, None) of doc as dashboards-service checks a save, or (None, the response) when it did not
     check it. The source a saved dashboard was imported from is left out: a change does not write it."""
@@ -2128,6 +2153,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
     _set_selections(rows, sources.selections, values, range_s)
+    await _hold_namespace(service, client, doc, checked, was, rows, args, args is not written_args, values, material, range_s, reads_on, deadline)
     ahead = _ahead(doc, rows, range_s, at)
     await _gauges_by_type(client, rows, reads_on, deadline)
     try:
