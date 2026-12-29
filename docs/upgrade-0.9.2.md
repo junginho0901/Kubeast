@@ -163,6 +163,7 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 - With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "Unknown" instead of its last stored state.
 - A rules or TSDB answer of a Prometheus in the cluster past 32 MiB, or an exemplar answer past 16 MiB, is now an error.
 - Saving new store credentials answers 409 `store_address_changed` when the address changed meanwhile. Read the cluster again and save.
+- With the dashboards module on, the menu shows **Alerts** also without the alert store and AI alert investigation, to anyone whose access is not limited to namespaces (with `alerting.mode: b` it also takes `resource.pod.read`).
 
 ## A cluster's refusal of the credential is a 502
 

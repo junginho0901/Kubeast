@@ -68,7 +68,7 @@ Each release lists the versions it was tested on, here and in its notes:
 
 | Release | Kubernetes tested | Helm tested |
 | --- | --- | --- |
-| 0.9.2 | 1.37.0 | 4.2.4, 4.3.0 |
+| 0.9.2 | 1.37.0 | 4.2.4 |
 | 0.9.1 | 1.37.0 | 4.2.4, 4.3.0 |
 | 0.9.0 | 1.37.0 | 4.2.4, 4.3.0 |
 | 0.8.5 | 1.37.0 | 4.2.4, 4.3.0 |

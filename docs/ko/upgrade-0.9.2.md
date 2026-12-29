@@ -163,6 +163,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - 클러스터 상태 확인을 끄면(`multicluster.healthcheckIntervalSec: 0`) 마지막으로 저장된 상태 대신 "Unknown"으로 보입니다.
 - 클러스터 안 Prometheus의 규칙 · TSDB 답이 32 MiB를 넘거나 exemplar 답이 16 MiB를 넘으면 이제 오류입니다.
 - 그 사이 주소가 바뀌었으면 저장소 자격 증명 저장은 409 `store_address_changed`로 답합니다. 클러스터를 다시 읽고 저장하세요.
+- 대시보드 모듈을 켜면 알림 저장소와 AI 알림 조사가 없어도 메뉴에 **Alerts**가 보입니다. 접근이 네임스페이스로 제한되지 않은 사람에게 보입니다(`alerting.mode: b`에서는 `resource.pod.read`도 필요합니다).
 
 ## 클러스터의 자격 증명 거절은 502입니다
 
