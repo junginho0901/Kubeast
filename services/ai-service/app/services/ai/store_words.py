@@ -7,6 +7,8 @@ import re
 import unicodedata
 from typing import List, Optional, Sequence
 
+from app.services.ai import plain_names
+
 VALUES_ALL = 8  # a label with no more values than this is listed whole
 VALUES_NEAR = 5  # of a longer one, the values closest to what was written
 VALUE_LENGTH = 80
@@ -43,7 +45,9 @@ def _closeness(written: str, have: str) -> int:
 
 
 def _plain(value: str) -> bool:
-    return bool(value) and all(c in "_.:/@+=-" or unicodedata.category(c)[0] in "LMN" for c in value)
+    # written like a name, with no "//" (an address is none) and nothing that shows as nothing: plain_names' rule
+    return bool(value) and "//" not in value and all(
+        c in "_.:/@+=-" or (unicodedata.category(c)[0] in "LMN" and c not in plain_names.INVISIBLE) for c in value)
 
 
 def values_said(written: str, values: Sequence[str], cut: bool) -> str:

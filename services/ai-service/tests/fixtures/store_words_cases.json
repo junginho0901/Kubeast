@@ -23,7 +23,9 @@
    "17 values, 5 shown: payment-worker, payments-api, checkout-0, checkout-1, checkout-2",
    "more than 17 values, 5 shown: payment-worker, payments-api, checkout-0, checkout-1, checkout-2",
    "2 values: 주문-처리, 결제",
-   "2 values, 1 shown (1 left out, not written like a name): ok"
+   "2 values, 1 shown (1 left out, not written like a name): ok",
+   "3 values, 1 shown (2 left out, not written like a name): shop",
+   "3 values, 1 shown (2 left out, not written like a name): 결제"
   ]
  },
  "either_number": [
@@ -112,6 +114,24 @@
    [
     "bad value!",
     "ok"
+   ],
+   false
+  ],
+  [
+   "shop",
+   [
+    "shop",
+    "https://shop.example/path",
+    "a//b"
+   ],
+   false
+  ],
+  [
+   "결제",
+   [
+    "결제",
+    "주문//조회",
+    "deㅤmo"
    ],
    false
   ]

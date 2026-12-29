@@ -28,6 +28,21 @@ const (
 
 var plainStoreValueRe = regexp.MustCompile(`^[\p{L}\p{M}\p{N}_.:/@+=-]+$`)
 
+// plainStoreValue is whether a value of a store is shown: written like a name, with no "//" (an address is none) and no
+// character that shows as nothing. The same as ai-service's plain_names.
+func plainStoreValue(v string) bool {
+	return plainStoreValueRe.MatchString(v) && !strings.Contains(v, "//") && strings.IndexFunc(v, showsAsNothing) < 0
+}
+
+// showsAsNothing is the characters Unicode counts as letters or marks that show as nothing.
+func showsAsNothing(r rune) bool {
+	switch r {
+	case 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0:
+		return true
+	}
+	return r >= 0x180B && r <= 0x180F || r >= 0xFE00 && r <= 0xFE0F || r >= 0xE0100 && r <= 0xE01EF
+}
+
 // labelMatcher is one matcher of a selector: its label, its operator and the value as the store compares it.
 type labelMatcher struct{ label, op, value string }
 
@@ -109,7 +124,7 @@ func valuesSaid(written string, values []string, cut bool) string {
 		if len(values) > whyValuesAll && len(shown) == whyValuesNear {
 			break
 		}
-		if len(v) > whyValueLength || !plainStoreValueRe.MatchString(v) {
+		if len(v) > whyValueLength || !plainStoreValue(v) {
 			hidden++
 			continue
 		}
