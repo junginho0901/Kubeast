@@ -81,13 +81,13 @@ A Fleet view over several clusters, a Dock for terminals and logs, an Infra Map 
 - AI: a metric query given a window (`since`) is read as a range over it, unless its expression already has a period that long or longer, which is read at one moment.
 - AI help now learns the lowest and highest number the queries returned for what a panel or Explore drew (only those two numbers, and none with a transformation, an expression or a hidden query).
 - A level filter that meets lines with no level is checked also when the count is 0 at every point or no pattern is found, and the screen offers a text search.
-- The log level read also says how the lines are written: JSON, logfmt or text, and up to twelve field names with their kinds. A name is told only when two lines have it and it reads as a name.
+- The log level read also says how the lines are written: JSON, logfmt or text, and up to twelve field names with their kinds. A name is told only when two lines have it and it reads as a name. Where JSON or logfmt lines write their level as a number, the AI is told the field and to filter on that number.
 - Where the level could not be read, AI tries one level filter before counting words.
 - Cluster Hygiene: the check of deprecated API clients is now named "Clients still calling deprecated APIs (as one API server counted them)".
 
 ### Fixed
 
-- With the dashboards module on, the menu has the Alerts line without the alert store and AI alert investigation too, for anyone whose grant is not limited to namespaces (with `alerting.mode: b` it also takes `resource.pod.read`). The screen had the Rules tab and nothing led to it; it now opens on that tab.
+- With the dashboards module on, the menu has the Alerts line without the alert store and AI alert investigation too, for anyone whose grant is not limited to namespaces (with `alerting.mode: b` it also takes `resource.pod.read`). The screen had the Rules tab and nothing led to it; with `alerting.mode: a` it now opens on that tab.
 - What a resource change did (`limit_effect`) counts an init container's memory and OOM kills; it could say `oom_killed` 0 while an init container was being killed
 - A Warning event about a Node or PersistentVolume that names a namespace is read as that object's, so a node that is there is not said to be gone
 - The `symptom_start` argument tells the model that an alert can fire after the symptom began
