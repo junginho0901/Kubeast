@@ -80,7 +80,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	step := argInt(args, "step", 0)
 	if step <= 0 {
-		step = int(end.Sub(start).Seconds()) / promPointsCap
+		step = wholeStep(end.Sub(start))
 	}
 	step = max(step, promMinStepSecond)
 	q.Set("step", strconv.Itoa(step))

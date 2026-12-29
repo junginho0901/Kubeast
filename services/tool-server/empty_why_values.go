@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -120,7 +121,8 @@ func labelRelated(written, have string) bool {
 	return oneSlip(written, have) || slices.ContainsFunc(nameParts(have), func(p string) bool { return slices.Contains(mine, p) })
 }
 
-// oneSlip is one letter added, left out or changed, or two neighbours swapped, in a name of four letters or more.
+// oneSlip is one letter added or left out, or two neighbours swapped, in a name of four letters or more; one letter
+// changed counts from six letters on, since short names a letter apart are often other names (node, mode, code).
 func oneSlip(written, have string) bool {
 	a, b := []rune(strings.ToLower(written)), []rune(strings.ToLower(have))
 	if len(a) < 4 || slices.Equal(a, b) {
@@ -133,7 +135,9 @@ func oneSlip(written, have string) bool {
 		a, b = a[:len(a)-1], b[:len(b)-1]
 	}
 	switch {
-	case len(a) <= 1 && len(b) <= 1:
+	case len(a) == 1 && len(b) == 1:
+		return utf8.RuneCountInString(written) >= 6
+	case len(a)+len(b) == 1:
 		return true
 	case len(a) == 2 && len(b) == 2:
 		return a[0] == b[1] && a[1] == b[0]

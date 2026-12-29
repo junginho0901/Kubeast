@@ -284,8 +284,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		since = end.Sub(start)
 		step = argInt(args, "step", 0)
 		if step <= 0 {
-			// both ends of the window are points, so the window is cut in one part fewer than the points kept
-			step = (int(since.Seconds()) + promPointsCap - 2) / (promPointsCap - 1)
+			step = wholeStep(since)
 		}
 		if step < promMinStepSecond {
 			step = promMinStepSecond
@@ -406,6 +405,12 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	}
 	// the warnings first: a model reads a long result from its start and only so far
 	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note", "store_infos", "store_infos_note"}, nil)
+}
+
+// wholeStep is the step of a range read that names none: both ends of the window are points, so the window is cut in one
+// part fewer than the points kept.
+func wholeStep(window time.Duration) int {
+	return (int(window.Seconds()) + promPointsCap - 2) / (promPointsCap - 1)
 }
 
 // promWindow is a range query's span: since_time (24h, 7d or an RFC3339 time)

@@ -90,3 +90,33 @@ func TestTheReadsOfAnEmptyAnswerEndTogether(t *testing.T) {
 		t.Errorf("took %s", took)
 	}
 }
+
+// A name one letter from a short label is often another name (node and mode, code and node): a changed letter is taken
+// for a slip from six letters on. A short slip may then go unnamed; the labels there are still listed.
+func TestAChangedLetterInAShortLabelIsNoSlip(t *testing.T) {
+	sets := map[string]string{
+		"cadvisor": "container cpu device endpoint id image instance interface job metrics_path name namespace node pod service",
+		"exporter": "cpu endpoint instance job mode",
+		"ksm":      "condition container deployment instance job namespace node phase pod reason status uid created_by_kind created_by_name host_ip host_network",
+		"app":      "consumer_group customer_id exchange http_method http_route http_status_code order_type partition queue region tenant_id topic zone",
+		"http":     "code handler instance job le method stage state type",
+	}
+	for _, c := range [][3]string{
+		{"cadvisor", "namesapce", "namespace"}, {"cadvisor", "namspace", "namespace"}, {"cadvisor", "contianer", "container"},
+		{"cadvisor", "nmae", "name"}, {"cadvisor", "namesbace", "namespace"}, {"cadvisor", "servica", "service"},
+		{"exporter", "node", ""}, {"exporter", "code", ""}, {"exporter", "mdoe", "mode"}, {"exporter", "mod", ""},
+		{"ksm", "code", ""}, {"ksm", "mode", ""}, {"ksm", "resaon", "reason"}, {"ksm", "reson", "reason"}, {"ksm", "podd", "pod"},
+		{"ksm", "phases", "phase"}, {"ksm", "satus", "status"},
+		{"app", "none", ""}, {"app", "quene", ""}, {"app", "regoin", "region"}, {"app", "tenantid", "tenant_id"}, {"app", "topics", "topic"},
+		{"http", "node", ""}, {"http", "stats", ""}, {"http", "mode", ""}, {"http", "tope", ""}, {"http", "sate", "state"}, {"http", "codes", "code"},
+	} {
+		said := wrongLabels([]labelMatcher{{c[1], "=", "x"}}, strings.Fields(sets[c[0]]), false, func(string) ([]string, bool, bool) { return []string{"y"}, false, true })
+		want := ""
+		if c[2] != "" {
+			want = " The closest label to " + c[1] + " is " + c[2] + ","
+		}
+		if (want == "" && said != "") || !strings.HasPrefix(said, want) {
+			t.Errorf("%s %s: %q, want %q", c[0], c[1], said, c[2])
+		}
+	}
+}
