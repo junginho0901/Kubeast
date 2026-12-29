@@ -30,6 +30,16 @@ type LineShapes struct {
 	Hidden int `json:"hidden,omitempty"`
 	// More counts the names past the most that are told.
 	More int `json:"more,omitempty"`
+	// numbered is the level the lines write as a number, for Levels.Numbered.
+	numbered *NumberedLevel
+}
+
+// NumberedLevel is a level field the lines write as a number: its name as the parser In gives it, and how many of the
+// lines read write it so.
+type NumberedLevel struct {
+	Name  string `json:"name"`
+	In    string `json:"in"`
+	Lines int    `json:"lines"`
 }
 
 // ShapeField is one name: Kind is "number", "duration", "bytes" or "text" (values of more than one kind are text); In is
@@ -55,6 +65,8 @@ var (
 	numberText  = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
 	durationTx  = regexp.MustCompile(`^-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$`)
 	bytesText   = regexp.MustCompile(`^\d+(\.\d+)?\s?([KMGTP]i?B|[kmgtp]i?b|B)$`)
+	// ownLevel is the name of a line's own level, not that of something else (compression_level).
+	ownLevel    = regexp.MustCompile(`(?i)^(log[._]?)?(level|severity|lvl)$`)
 	logfmtPair  = regexp.MustCompile(`(?:^|\s)(@?[A-Za-z_][\w.\-]*)=("(?:\\.|[^"\\])*"|[^\s"]*)`)
 	notLokiName = regexp.MustCompile(`[^A-Za-z0-9_]`)
 )
@@ -190,9 +202,13 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 	}
 	type key struct{ name, in string }
 	seen, kinds := map[key]int{}, map[key]string{}
+	numbered := map[key]int{}
 	refused := map[string]bool{}
 	add := func(name, kind, in string) {
 		if levelName.MatchString(name) {
+			if (kind == "number" || kind == zeroKind) && in != "field" && ownLevel.MatchString(name) {
+				numbered[key{clean(name), in}]++
+			}
 			return
 		}
 		k := key{name, in}
@@ -260,6 +276,12 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		return a.name+" "+a.in < b.name+" "+b.in
 	})
+	for k, n := range numbered {
+		had := out.numbered
+		if had == nil || n > had.Lines || n == had.Lines && k.name+" "+k.in < had.Name+" "+had.In {
+			out.numbered = &NumberedLevel{Name: k.name, In: k.in, Lines: n}
+		}
+	}
 	out.More = max(0, len(names)-maxShapeFields)
 	for _, k := range names[:min(len(names), maxShapeFields)] {
 		kind := kinds[k]

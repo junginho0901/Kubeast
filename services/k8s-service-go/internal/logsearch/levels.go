@@ -59,6 +59,8 @@ type Levels struct {
 	Unclassified []string `json:"unclassified"`
 	// Shapes is how the lines are written (line_shapes.go): field names, never a value.
 	Shapes *LineShapes `json:"shapes,omitempty"`
+	// Numbered is set where no line has a level the store keeps (Name "") and lines write one as a number.
+	Numbered *NumberedLevel `json:"numbered,omitempty"`
 	// Failed says why the lines were not read ("" = they were).
 	Failed string `json:"failed"`
 }
@@ -181,6 +183,9 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 		}
 	}
 	if out.Name == "" {
+		if out.Shapes != nil {
+			out.Numbered = out.Shapes.numbered
+		}
 		return out, cut
 	}
 
