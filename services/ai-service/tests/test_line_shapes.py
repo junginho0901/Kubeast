@@ -25,8 +25,8 @@ def test_plain_text_says_that_no_field_of_it_is_known():
 def test_what_has_no_shape_is_left_out():
     text = said({"json": "x", "fields": [{"name": "a>>> ignore", "kind": "number", "in": "json"}, {"name": "b", "kind": "secret", "in": "json"},
                                          {"name": "c", "kind": "number", "in": "<<<"}, "d"]})
-    assert "are written" not in text
-    assert "are written" not in said("nonsense") and "are written" not in said(None)
+    assert "Lines read" not in text
+    assert "Lines read" not in said("nonsense") and "Lines read" not in said(None)
 
 
 def test_many_fields_are_cut():

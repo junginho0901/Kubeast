@@ -119,8 +119,8 @@ def _value(number: Any) -> str:
 
 def _range_words(drawn: Dict[str, Any]) -> str:
     low, high = _value(drawn["min"]), _value(drawn["max"])
-    said = f" Every value drawn is {low}." if drawn["min"] == drawn["max"] else f" Values drawn run from {low} to {high}, all series together."
-    return said + " These are the query's own numbers, not scaled to a unit or stacked."
+    said = f" Every value drawn is {low}." if drawn["min"] == drawn["max"] else f" Values run from {low} to {high} across series."
+    return said + " Raw: no unit scaling or stacking."
 
 
 def _plain_names(value: Any, limit: int = MAX_LIST_NAMES) -> List[str]:
@@ -348,12 +348,12 @@ def _shape_lines(levels: Dict[str, Any], of: str) -> List[str]:
     if not shapes:
         return []
     counts = ", ".join(f"{shapes[k]} {word}" for k, word in (("json", "JSON"), ("logfmt", "logfmt"), ("other", "other text")) if k in shapes)
-    line = f"- How the newest lines read{of} are written: {counts or 'not counted'}."
+    line = f"- Lines read{of}: {counts or 'not counted'}."
     if fields := shapes.get("fields"):
         said = ", ".join(f"{f['name']} ({f['kind']}, {f['in']})" for f in fields)
-        line += f" Their fields: {_fenced(said)}. A json or logfmt field needs that parser first, a duration or bytes one its conversion."
+        line += f" Fields: {_fenced(said)}. Parse json or logfmt first; convert durations and bytes."
     if "other" in shapes:
-        line += " The other text's format is unknown: name no field of it."
+        line += " Name no field of the other text."
     return [line]
 
 
