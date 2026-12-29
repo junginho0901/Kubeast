@@ -619,5 +619,9 @@ func promWrongValues(ctx context.Context, headers http.Header, sel promSelector,
 			return ""
 		}
 	}
-	return wrongLabels(matchers, names, namesCut, read)
+	said := wrongLabels(matchers, names, namesCut, read)
+	if bare := stripPromStrings(sel.inside); strings.Contains(bare, "!=") || strings.Contains(bare, "!~") {
+		said = strings.TrimSuffix(said, eachThereAlone) // what the negation left out can be all there was
+	}
+	return said
 }

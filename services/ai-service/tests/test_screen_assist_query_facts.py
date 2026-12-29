@@ -360,3 +360,30 @@ def test_a_name_that_looks_like_a_secret_is_masked_and_still_that_query(monkeypa
     assert "hunter2" not in told and "the store of the first query holds" not in told
     assert "the store of query <<<password=" in told
     assert any(line.startswith("- ") and "password=" in line and "app" in line for line in told.split("FACTS (")[1].splitlines())
+
+
+@pytest.mark.parametrize("name, parser, filters, said", [
+    ("level", "json", {"error": '|~ "E"'}, "filter on that number after | json."),
+    ("severity", "logfmt", {"error": '_msg:~"E"'}, "filter on that number after | unpack_logfmt."),
+])
+def test_a_numbered_level_is_told_with_how_to_filter_it(name, parser, filters, said):
+    levels = {"lines": 9, "with_level": 0, "name": "", "text_filters": filters, "numbered": {"name": name, "in": parser, "lines": 7}}
+    lines = facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"])
+    (told,) = [line for line in lines if line.startswith("- 7 of the newest 9 lines write their level as a number in ")]
+    assert name in told and said in told
+    # the other two lines are still found by their words
+    assert any(filters["error"] in line and line.startswith("- For the other lines") for line in lines)
+    assert not any("carries a level" in line for line in lines)
+    every = {**levels, "numbered": {**levels["numbered"], "lines": 9}}
+    (only,) = facts_mod._level_lines(facts_mod.clean({"levels": every})["levels"])
+    assert only.startswith("- 9 of the newest 9 lines write their level as a number in ")
+
+
+@pytest.mark.parametrize("name, parser", [("level", "json"), ("severity", "logfmt")])
+def test_a_numbered_level_is_told_beside_a_stored_one(name, parser):
+    levels = {"lines": 9, "with_level": 4, "name": "detected_level", "values": [{"value": "info", "lines": 4}],
+              "filters": {"error": "| F"}, "text_filters": {"error": "|~ \"E\""},
+              "numbered": {"name": name, "in": parser, "lines": 3}}
+    lines = "\n".join(facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"]))
+    assert "| F" in lines and "The other 5 lines carry none" in lines
+    assert "3 of the newest 9 lines write their level as a number in " in lines

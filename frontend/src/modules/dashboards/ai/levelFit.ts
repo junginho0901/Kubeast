@@ -19,6 +19,8 @@ export interface Levels {
   filters: Partial<Record<LevelGroup, string>>
   text_filters: Partial<Record<LevelGroup, string>>
   unclassified: string[]
+  // a level written as a number by lines without a stored one, passed on to the AI
+  numbered?: { name: string; in: string; lines: number }
   // how the lines are written: field names and kinds, never a value (none from an older k8s-service)
   shapes?: { json: number; logfmt: number; other: number; fields: { name: string; kind: string; in: string }[]; more?: number; hidden?: number }
   failed: string

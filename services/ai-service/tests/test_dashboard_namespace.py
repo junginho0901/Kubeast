@@ -168,3 +168,33 @@ async def test_a_stored_label_shaped_as_a_name_is_said(name, label, written):
     doc = _doc({"a": _panel("timeseries", "a", "up")})
     found = await _asked(doc, name, {"up": {label: [name]}})
     assert f'up add {written}="{name}"' in found["a"]
+
+
+@pytest.mark.parametrize("expr", ["-namespace:kube-system error", "!namespace:kube-system error", "NOT namespace:kube-system error",
+                                  "- k8s.namespace.name:=monitoring 지연", 'not namespace:in("shop", "billing")'])
+def test_a_negated_logsql_filter_holds_no_namespace(expr):
+    assert ns.conditions(expr, True) == []
+
+
+@pytest.mark.parametrize("expr, held", [
+    ('namespace:in("shop") error', [("namespace", ":=", "shop")]),
+    ("k8s.namespace.name:in(pay-kr, logistics)", [("k8s.namespace.name", ":~", "pay-kr|logistics")]),
+    ("namespace:(shop OR billing)", [("namespace", ":~", "shop|billing")]),
+    ('{namespace in ("shop","billing")} error', [("namespace", "=~", "shop|billing")]),
+    ('{namespace="shop"} error', [("namespace", "=", "shop")]),
+])
+def test_a_list_of_namespaces_is_a_condition(expr, held):
+    assert ns._held(expr, True) == held
+
+
+@pytest.mark.parametrize("expr", ["namespace:in(_time:5m | fields namespace)", "namespace:(shop billing)",
+                                  "namespace:(shop OR -billing)", "namespace:in(*)"])
+def test_a_list_that_is_not_plain_is_not_read(expr):
+    assert ns.conditions(expr, True) == []
+
+
+@pytest.mark.parametrize("s", [{"ns": "kube-system", "metric": "http_requests_total"}, {"ns": "logistics", "metric": "jumun_total"}])
+def test_a_board_that_leaves_a_namespace_out_is_not_of_it(s):
+    board = _doc({"l": {"title": "l", "kind": "logs",
+                        "queries": [{"refId": "A", "store": "victorialogs", "expr": f"-namespace:{s['ns']} error"}]}})
+    assert ns.one_namespace(board, {}) == set()

@@ -135,6 +135,11 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	if namespace != "" && reply.NamespaceNames != nil {
 		result["namespace"], result["namespace_names"] = namespace, *reply.NamespaceNames
 	}
+	// without namespace_names the list was not ordered by the namespace asked for, and the answer must not read so
+	own, unordered := reply.NamespaceNames != nil && namespace != "", ""
+	if namespace != "" && !own && reply.Total > 0 {
+		unordered = " The namespace's own names were not read: the order here says nothing about it."
+	}
 	switch {
 	case reply.Total == 0 && metricNameParts():
 		result["hint"] = metricPartsNoneHint
@@ -142,7 +147,7 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		result["hint"] = "No metric name contains that text in the last hour. Try a shorter part (cpu, memory, http, restarts) or no pattern; the exporter that produces it may not run here."
 	case reply.Truncated && metricNameParts():
 		result["truncated"] = true
-		result["hint"] = metricNamesCutHint(len(reply.Metrics), reply.Total)
+		result["hint"] = metricNamesCutHint(len(reply.Metrics), reply.Total, own) + unordered
 		if u := reply.Unlisted.plain(); u != nil {
 			result["unlisted"] = u
 		}
@@ -152,6 +157,10 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = fmt.Sprintf("Only %d of %d names are listed. Narrow the pattern before choosing one.", len(reply.Metrics), reply.Total)
+	}
+	if unordered != "" {
+		said, _ := result["hint"].(string)
+		result["hint"] = strings.TrimSpace(said + unordered)
 	}
 	sayPartial(result, reply.Warnings, reply.Total)
 	return marshalJSON(result)
@@ -224,8 +233,12 @@ func singularStem(word string) string {
 }
 
 // metricNamesCutHint is the hint of a cut name list: a name that is not listed is not a name that is not there.
-func metricNamesCutHint(listed, total int) string {
-	return fmt.Sprintf("%d of %d names are listed, a few of each first word (a namespace's own first); the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with metrics_labels (label __name__, the selector of that workload).", listed, total, total-listed)
+func metricNamesCutHint(listed, total int, own bool) string {
+	first := ""
+	if own {
+		first = " (a namespace's own first)"
+	}
+	return fmt.Sprintf("%d of %d names are listed, a few of each first word%s; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with metrics_labels (label __name__, the selector of that workload).", listed, total, first, total-listed)
 }
 
 // handlePrometheusLabels lists label names on the series a selector matches,

@@ -31,14 +31,37 @@ def _is_namespace(label: str) -> bool:
 
 
 def _held(expr: str, logsql: bool = False) -> List[Tuple[str, str, str]]:
-    """(label, operator, value) of each condition of a query that holds a namespace label to a value."""
+    """(label, operator, value) of each condition of a query that holds a namespace label to a value. A negated LogsQL
+    filter (-field:x, !field:x, NOT field:x) holds it to none."""
     tokens = (plans._LOGSQL_TOKEN if logsql else plans._TOKEN).findall(expr)
     out = []
     for n in range(2, len(tokens)):
         label, value = tokens[n - 2].strip("\"'`"), tokens[n]
+        if logsql and (label.startswith("-") or n > 2 and tokens[n - 3].lower() in ("!", "-", "not")):
+            continue
         if tokens[n - 1] in _POSITIVE and _is_namespace(label) and len(value) > 2 and (logsql or value[0] in "\"'`"):
             out.append((label, tokens[n - 1], value.strip("\"'`")))
+        elif logsql and _is_namespace(label) and (several := _listed(tokens, n - 1)):
+            inside = tokens[:n - 2].count("{") > tokens[:n - 2].count("}")  # a stream selector writes = and =~
+            op = ("=", "=~") if inside else (":=", ":~")
+            out.append((label, op[len(several) > 1], "|".join(several)))
     return out
+
+
+def _listed(tokens: List[str], at: int) -> List[str]:
+    """The values of a LogsQL `in("a", "b")` or `:("a" OR "b")` whose word `in` or `:` stands at `at`; none for any other
+    form."""
+    if tokens[at] == ":" and tokens[at + 1:at + 2] == ["in"]:
+        at += 1
+    between = "," if tokens[at] == "in" else "or" if tokens[at] == ":" else ""
+    end = tokens.index(")", at) if ")" in tokens[at:] else 0
+    if not between or tokens[at + 1:at + 2] != ["("] or not end:
+        return []
+    values, joins = tokens[at + 2:end:2], tokens[at + 3:end:2]
+    values = [v.strip("\"'`") for v in values]
+    if any(j.lower() != between for j in joins) or not all(re.fullmatch(r"[$A-Za-z0-9_.\-]+", v) and v[0] not in "-" for v in values):
+        return []
+    return values
 
 
 def conditions(expr: str, logsql: bool = False) -> List[Tuple[str, str]]:

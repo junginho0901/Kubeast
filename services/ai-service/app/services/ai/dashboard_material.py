@@ -293,8 +293,6 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
             names = sorted({*names, *(more_names or [])})
         out.names = (names_state, names, cut)
         out.read["metric_names"] = len(names)
-        total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
-        left = _left(plain_names.plain(plain_names.METRIC, names)[1])
         first, inside = [], 0
         # only what the route takes as a namespace: it refuses the whole read for another shape
         namespaces = [v for v in _plain_values(spaces) if v in words and _NAMESPACE_NAME.fullmatch(v)]
@@ -303,6 +301,8 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
             names = sorted({*names, *first})
             out.names = (names_state, names, cut)
             out.read["metric_names"] = len(names)
+        total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
+        left = _left(plain_names.plain(plain_names.METRIC, names)[1])
         listed = _by_signal(names, words, used, first, inside)
         apps = await _apps_of(client, cluster, listed.get("requests") or [], deadline)
         parts += [f"Metric names ({total}){left}, some of each signal:", *_signal_lines(listed, apps)]

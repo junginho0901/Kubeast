@@ -72,7 +72,12 @@ func boundCluster(t *testing.T) (call func(who auth.TokenPayload, tool, args str
 	}
 	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		reached = append(reached, r.URL.Path)
+		// A write keeps its method in front of the path.
+		if r.Method == http.MethodGet {
+			reached = append(reached, r.URL.Path)
+		} else {
+			reached = append(reached, r.Method+" "+r.URL.Path)
+		}
 		mu.Unlock()
 		if r.URL.Path == "/api/v1/namespaces/shop/pods/api-1/log" {
 			_, _ = w.Write([]byte("2026-01-01T00:00:00Z own log line\n"))

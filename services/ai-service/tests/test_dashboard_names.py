@@ -206,3 +206,109 @@ async def test_a_namespace_that_ends_a_sentence_is_known(monkeypatch, s):
     await _gathered(f"It is for {s['ns']}.")
     (route,) = [p for path, p in asked if path == dashboard_builder.METRIC_INFO_PATH]
     assert route["namespace"] == s["ns"]
+
+
+@pytest.mark.parametrize("metric, label, value, have", [("a_total", "code", "500", ["200", "404"]),
+                                                        ("jumun_total", "state", "실패", ["완료", "대기"])])
+async def test_or_vector_is_offered_only_for_a_count_or_a_rate_with_no_by(modules_on, gateway, monkeypatch, metric, label, value, have):
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate({metric}{{{label}="{value}"}}[5m]))', [label], {label: have})
+    assert "`or vector(0)` is only for a count or request rate without `by`" in message
+
+
+@pytest.mark.parametrize("metric, label, typed, there", [("a_total", "namespace", "shopp", "shop"),
+                                                         ("jumun_total", "service", "결제-ap", "결제-api")])
+async def test_a_wrong_value_behind_or_vector_is_still_said(modules_on, gateway, monkeypatch, metric, label, typed, there):
+    written = f'sum(rate({metric}{{{label}="{typed}"}}[5m])) or vector(0)'
+    from app.services import http_shared
+    import httpx
+
+    zero = (200, {"available": True, "results": [{"metric": {}, "value": [1, "0"]}]})
+    gateway.prom[written] = zero
+    gateway.ranges[written] = (200, {"available": True, "results": [{"metric": {}, "values": [[1, "0"]]}]})
+    pool = http_shared._pools[(module_ai_tools.GATEWAY_URL, module_ai_tools.TIMEOUT_SECONDS)]
+    before = pool._transport.handler
+
+    def handle(request):
+        path, params = request.url.path, request.url.params
+        if path == dashboard_builder.METRIC_NAMES_PATH and params.get("selector"):
+            asked = params.get("label")
+            return httpx.Response(200, json={"values": [there]} if asked else {"names": ["__name__", label]})
+        if path == dashboard_builder.RANGE_PATH and params.get("query") != written:
+            some = params.get("query") in (f"count({metric})", f'count({metric}{{{label}!=""}})')
+            return httpx.Response(200, json={"available": True, "results": [{"metric": {}, "values": [[1, "1"]]}] if some else []})
+        return before(request)
+
+    monkeypatch.setattr(pool._transport, "handler", handle)
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"),
+                                        {"dashboard": _doc({"p": _panel("stat", "P", written, unit="ops")})},
+                                        authorization=AUTH, cluster="c1")
+    (query,) = made.plan["panels"][0]["queries"]
+    assert query["check"] == "ok" and f'{label}="{typed}" matches no value of {label}: 1 values: {there}.' in query["message"]
+    assert "Keep a right but unseen value" not in query["message"] and "on its own" not in query["message"]
+
+
+@pytest.mark.parametrize("written, first, second", [
+    ('a_bytes{namespace="shop",container="web"} / a_limit_bytes', "namespace", "container"),
+    ('jumun_open{tenant="kr",queue="relay"} - on() jumun_done', "tenant", "queue"),
+])
+async def test_values_are_not_said_to_be_there_on_their_own_beside_a_second_metric(modules_on, gateway, monkeypatch, written, first, second):
+    have = {"namespace": ["shop"], "container": ["web"], "tenant": ["kr"], "queue": ["relay"]}
+    message = await _empty_panel(gateway, monkeypatch, written, [first, second], have)
+    assert "on its own" not in message
+
+
+@pytest.mark.parametrize("one, two, label", [("a_total", "b_total", "namespace"), ("jumun_total", "gyeolje_total", "service")])
+async def test_two_metrics_with_wrong_values_say_what_to_keep_once(modules_on, gateway, monkeypatch, one, two, label):
+    written = f'sum(rate({one}{{{label}="typo-a"}}[5m])) / sum(rate({two}{{{label}="typo-b"}}[5m]))'
+    message = await _empty_panel(gateway, monkeypatch, written, [label], {label: ["shop"]})
+    assert message.count("`or vector(0)`") == 1 and message.count("In the series of the last") == 1
+    assert f'{label}="typo-a" matches' in message and f'{label}="typo-b" matches no value of {label}: 1 values: shop.' in message
+
+
+@pytest.mark.parametrize("label, stored", [("path", "C:\\x"), ("dir", "D:\\자료")])
+async def test_a_value_written_with_escapes_is_not_said_to_be_missing(modules_on, gateway, monkeypatch, label, stored):
+    escaped = stored.replace("\\", "\\\\")
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate(a_total{{{label}="{escaped}", code="1"}}[5m]))', [label, "code"],
+                                 {label: [stored], "code": ["1"]})
+    assert "matches no value" not in message and "on its own" not in message
+
+
+@pytest.mark.parametrize("s", SETS)
+async def test_the_count_of_names_read_is_of_all_that_were_read(monkeypatch, s):
+    _reads(monkeypatch, s)
+    made = await _gathered(s["message"])
+    assert made.read["metric_names"] > 200 and f"Metric names ({made.read['metric_names']} read, the list was cut" in made.text
+
+
+@pytest.mark.parametrize("zero, metric, label", [("a_total", "b_total", "app"), ("jumun_total", "gyeolje_total", "service")])
+async def test_an_empty_panel_is_read_before_panels_that_or_vector_answers(modules_on, gateway, monkeypatch, zero, metric, label):
+    from app.services import http_shared
+    import httpx
+
+    zeros = [f'sum(rate({zero}_{i}{{{label}="shopp"}}[5m])) or vector(0)' for i in range(dashboard_builder.MAX_LABEL_READS)]
+    written = f'sum(rate({metric}{{{label}="shopp"}}[5m]))'
+    empty = (200, {"available": True, "results": []})
+    gateway.prom[written] = gateway.ranges[written] = empty
+    for query in zeros:
+        gateway.prom[query] = (200, {"available": True, "results": [{"metric": {}, "value": [1, "0"]}]})
+        gateway.ranges[query] = (200, {"available": True, "results": [{"metric": {}, "values": [[1, "0"]]}]})
+    pool = http_shared._pools[(module_ai_tools.GATEWAY_URL, module_ai_tools.TIMEOUT_SECONDS)]
+    before = pool._transport.handler
+
+    def handle(request):
+        path, params = request.url.path, request.url.params
+        if path == dashboard_builder.METRIC_NAMES_PATH and params.get("selector"):
+            return httpx.Response(200, json={"values": ["shop"]} if params.get("label") else {"names": ["__name__", label]})
+        if path == dashboard_builder.RANGE_PATH and params.get("query") not in (*zeros, written):
+            some = params.get("query", "").startswith(f"count({zero}_") and "shopp" not in params["query"]
+            return httpx.Response(200, json={"available": True, "results": [{"metric": {}, "values": [[1, "1"]]}] if some else []})
+        return before(request)
+
+    monkeypatch.setattr(pool._transport, "handler", handle)
+    panels = {f"z{i}": _panel("stat", f"Z{i}", q, unit="ops") for i, q in enumerate(zeros)}
+    panels["p"] = _panel("stat", "P", written, unit="ops")
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": _doc(panels)},
+                                        authorization=AUTH, cluster="c1")
+    queries = [q for panel in made.plan["panels"] for q in panel["queries"]]
+    (left,) = [q for q in queries if q["check"] == "empty"]
+    assert f'{label}="shopp" matches no value' in left["message"]

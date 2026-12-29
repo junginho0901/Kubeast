@@ -86,7 +86,7 @@ func TestLineShapesCountNoPairWithoutAValue(t *testing.T) {
 // An "=" followed at once by a separator ends a value and starts no pair; a value that only begins unusually is one.
 func TestLineShapesCountNoPairThatStartsWithASeparator(t *testing.T) {
 	short, word := "YWRt"+"aW4", "cGFzc3"+"dvcmQ"
-	for _, sep := range []string{":", ";", ",", ")", "]", "}", ">", "="} {
+	for _, sep := range []string{":", ";", ",", ")", "]", "}", ">", "=", "&", "|", "<", "'"} {
 		for _, line := range []string{
 			"user " + short + "=" + sep + word + "= status=200 took=3ms",
 			"level=info status=200 method=GET path=/api/users took=12ms bytes=1234 user " + short + "=" + sep + word + "=",

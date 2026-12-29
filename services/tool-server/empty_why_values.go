@@ -87,19 +87,37 @@ func nameParts(s string) []string {
 
 // closeness orders what the store has by how much of what was written it holds: shared words first, then a shared start.
 func closeness(written, have string) int {
+	return sharedWords(nameParts(written), nameParts(have)) + sharedStart(written, have)
+}
+
+func sharedWords(mine, theirs []string) int {
 	score := 0
-	theirs := nameParts(have)
-	for _, p := range nameParts(written) {
+	for _, p := range mine {
 		if slices.Contains(theirs, p) {
 			score += 1000
 		}
 	}
+	return score
+}
+
+func sharedStart(written, have string) int {
 	a, b := strings.ToLower(written), strings.ToLower(have)
 	n := 0
 	for n < len(a) && n < len(b) && a[n] == b[n] {
 		n++
 	}
-	return score + n
+	return n
+}
+
+// labelParts are the words of two label names that tell one label from another: k8s, kubernetes and name only dress a
+// label up, unless the written name has no other word.
+func labelParts(written, have string) (mine, theirs []string) {
+	dress := func(p string) bool { return p == "k8s" || p == "kubernetes" || p == "name" }
+	mine, theirs = nameParts(written), nameParts(have)
+	if slices.ContainsFunc(mine, func(p string) bool { return !dress(p) }) {
+		mine, theirs = slices.DeleteFunc(mine, dress), slices.DeleteFunc(theirs, dress)
+	}
+	return mine, theirs
 }
 
 func closest(written string, have []string) []string {
@@ -117,9 +135,9 @@ func closestLabels(written string, names []string) []string {
 }
 
 func labelScore(written, have string) int {
-	score := closeness(written, have)
-	mine := nameParts(written)
-	for _, p := range nameParts(have) {
+	mine, theirs := labelParts(written, have)
+	score := sharedWords(mine, theirs) + sharedStart(written, have)
+	for _, p := range theirs {
 		if !slices.Contains(mine, p) {
 			score -= 100
 		}
@@ -132,8 +150,8 @@ func labelScore(written, have string) int {
 
 // labelRelated says a name shares a word with what was written, or is one slip from it.
 func labelRelated(written, have string) bool {
-	mine := nameParts(written)
-	return oneSlip(written, have) || slices.ContainsFunc(nameParts(have), func(p string) bool { return slices.Contains(mine, p) })
+	mine, theirs := labelParts(written, have)
+	return oneSlip(written, have) || sharedWords(mine, theirs) > 0
 }
 
 // oneSlip is one letter added or left out, or two neighbours swapped, in a name of four letters or more; one letter
@@ -204,6 +222,10 @@ func holdsValue(m labelMatcher, values []string) (found, known bool) {
 	return slices.ContainsFunc(values, re.MatchString), true
 }
 
+// eachThereAlone is said when every asked value is one of its label's and nothing else was found wrong. It holds only
+// where the matchers are all that can leave nothing.
+const eachThereAlone = " Each value the query asks for is there on its own: they do not occur together, or not in the window."
+
 // labelRead reads the label names (label "") or one label's values: ok false when the read failed.
 type labelRead func(label string) (values []string, cut, ok bool)
 
@@ -253,7 +275,7 @@ func wrongLabels(matchers []labelMatcher, names []string, namesCut bool, read la
 		}
 	}
 	if out == "" && every && len(matchers) > 1 {
-		return " Each value the query asks for is there on its own: they do not occur together, or not in the window."
+		return eachThereAlone
 	}
 	return out
 }
@@ -373,7 +395,8 @@ func logWrongLabels(ctx context.Context, headers http.Header, namespace, query s
 	if len(missing) > 0 && !namesCut && !victoriaLogs { // a LogsQL field need not be a listed one
 		out = " " + strings.Join(missing, ", ") + " is not a label of the streams in the window (their labels: " + shownNames(matchers, names) + ")."
 	}
-	return out + wrongLabels(matchers, names, namesCut, read)
+	// a line filter, a word or the time a store is asked over can leave nothing too: values alone say nothing of those
+	return out + strings.TrimSuffix(wrongLabels(matchers, names, namesCut, read), eachThereAlone)
 }
 
 // emptyLabelsWhy is the line of a metrics_labels answer with nothing in it: the label asked for that the selected series
