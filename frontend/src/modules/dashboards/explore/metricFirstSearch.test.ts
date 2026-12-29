@@ -82,7 +82,7 @@ describe('the first read of metric names holds the name a request needs', () => 
     // of the metric's name
     expect(rows.filter((r) => !r.ok).map((r) => r.question)).toEqual(['디스크 남은 공간이 적은 node (tmpfs 제외)', '요청 총 개수를 apiserver 에서 code 별로'])
     expect(Math.max(...rows.map((r) => r.reads))).toBeLessThanOrEqual(5)
-    expect(rows.reduce((s, r) => s + r.reads, 0)).toBeLessThanOrEqual(72)
+    expect(rows.reduce((s, r) => s + r.reads, 0)).toBeLessThanOrEqual(82) // ten name a namespace: one read of its names each
   })
 })
 

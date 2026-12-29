@@ -1205,56 +1205,56 @@
   "name": "a range of no series the store warned about",
   "tool": "metrics_query",
   "details": false,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series the store warned about",
   "tool": "metrics_query",
   "details": true,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with a remark",
   "tool": "metrics_query",
   "details": false,
-  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with a remark",
   "tool": "metrics_query",
   "details": true,
-  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with both",
   "tool": "metrics_query",
   "details": false,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series with both",
   "tool": "metrics_query",
   "details": true,
-  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"store_warnings\":[\"No StoreAPIs matched\"],\"store_warnings_note\":\"The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial.\",\"store_infos\":[\"PromQL info: metric might not be a counter\"],\"store_infos_note\":\"The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result.\",\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series",
   "tool": "metrics_query",
   "details": false,
-  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  },
  {
   "name": "a range of no series",
   "tool": "metrics_query",
   "details": true,
-  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":30}",
+  "answer": "{\"end\":\"2026-11-25T05:00:00Z\",\"hint\":\"The query matched no series. Find the metric with metrics_names and its labels with metrics_labels instead of guessing (the cluster may not run the exporter that produces it).\",\"promql\":\"rate(up{pod=\\\"web-1\\\"}[5m])\",\"range\":true,\"results\":[],\"series\":0,\"since\":\"1h0m0s\",\"start\":\"2026-11-25T04:00:00Z\",\"step_seconds\":31}",
   "holds": "nothing"
  }
 ]

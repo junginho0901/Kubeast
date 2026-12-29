@@ -20,9 +20,14 @@ const (
 	promNamesDefault  = 50
 	promNamesMax      = 200
 	promNameStartsMax = 8
-	promValuesMax     = 200
-	promMaxWindow     = 7 * 24 * time.Hour
+	// namespaces one read of metric names may put first
+	promNameNamespacesMax = 5
+	promValuesMax         = 200
+	promMaxWindow         = 7 * 24 * time.Hour
 )
+
+// a Kubernetes namespace name
+var namespaceName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
 // A label name as Prometheus writes it, plus the dots of untranslated OTel names.
 var promLabelName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$`)
@@ -61,7 +66,8 @@ func (h *Handler) promUnavailableWith(w http.ResponseWriter, r *http.Request, al
 
 // PrometheusMetrics — metric names seen in the last hour containing ?pattern=,
 // up to ?limit= (default 50, max 200), with type, help and unit when the store
-// keeps metadata.
+// keeps metadata. ?prefer= puts the names that hold it first. ?namespace=a,b lists the names of those namespaces' series first ("namespace_names" says how many of
+// the listed ones they are) and ?spread=1 has a cut list take each first word in turn.
 func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	if h.promNamespaceUnavailable(w, r) {
 		return
@@ -87,13 +93,24 @@ func (h *Handler) prometheusMetricsOf(w http.ResponseWriter, r *http.Request, na
 		startsMax = promNameStartsMax
 	}
 	ctx, partial := k8s.WithPartialNote(r.Context())
-	metrics, total, starts, err := h.svc.PrometheusMetricNamesFor(ctx, q.Get("pattern"), parts, limit, startsMax)
+	order := k8s.PromNameOrder{Spread: q.Get("spread") == "1", Prefer: q.Get("prefer")}
+	// these only order the list, so what is not a namespace name is left out rather than refused
+	for _, ns := range strings.Split(q.Get("namespace"), ",") {
+		if ns = strings.TrimSpace(ns); namespaceName.MatchString(ns) && len(order.Namespaces) < promNameNamespacesMax {
+			order.Namespaces = append(order.Namespaces, ns)
+		}
+	}
+	metrics, total, starts, inside, err := h.svc.PrometheusMetricNamesOrdered(ctx, q.Get("pattern"), parts, limit, startsMax, order)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
 	answer := map[string]interface{}{
 		"available": true, "metrics": metrics, "total": total, "truncated": total > len(metrics),
+	}
+	// how many of the listed names, the first ones, the asked namespaces' series have
+	if len(order.Namespaces) > 0 && inside >= 0 {
+		answer["namespace_names"] = inside
 	}
 	if starts != nil {
 		answer["unlisted"] = starts

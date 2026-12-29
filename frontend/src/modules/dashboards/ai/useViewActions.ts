@@ -160,10 +160,12 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       setMoved(byParent)
       setRefused(r.refused.length - byParent + (data.dropped?.length ?? 0))
       // the sentence of an answer none of whose changes went in may say one did: it is not shown, here or by the server
-      if (r.changes.length === 0 && r.refused.length + (data.dropped?.length ?? 0) > 0) {
+      // the same of an answer only part of which went in
+      if (r.refused.length - byParent + (data.dropped?.length ?? 0) > 0 || (r.changes.length === 0 && byParent > 0)) {
         setSay('')
-        if (!said.some((n) => n.id === 'nothing_changed')) {
-          said = [...said, { id: 'nothing_changed' }]
+        const id = r.changes.length === 0 ? 'nothing_changed' : 'part_dropped'
+        if (!said.some((n) => n.id === id)) {
+          said = [...said, { id }]
           setNotices(said)
         }
       }

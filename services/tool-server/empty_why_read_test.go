@@ -240,8 +240,9 @@ func TestEmptyWhyRead_OneOfTwoSelectorsMatchesNothingConfirmsNothing(t *testing.
 	if !strings.Contains(why, "The selector "+b+" matched no series now") || strings.Contains(why, "the empty answer is the answer") || strings.Contains(why, "Every selector") {
 		t.Fatal(why)
 	}
-	if readsOf(seen, "/prometheus/labels") != 0 {
-		t.Errorf("a third read went out: %d label reads", readsOf(seen, "/prometheus/labels"))
+	// past the two counts, the selector that matched nothing has its label names read once (and no value: it has none)
+	if readsOf(seen, "/prometheus/labels") != 1 {
+		t.Errorf("%d label reads", readsOf(seen, "/prometheus/labels"))
 	}
 }
 

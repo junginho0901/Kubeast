@@ -1,5 +1,5 @@
 import { asFractions, offeredFractions, type DrawnRange } from './thresholdScale'
-import { offerValues, type ValueOffer } from './valueOffer'
+import { emptyValuesWhy, offerValues, type ValueOffer } from './valueOffer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -19,7 +19,7 @@ import { metricOf } from './metricOf'
 import { metricLabelsFor } from './metricLabels'
 import { pickQuery } from './pickQuery'
 import { ATTRIBUTE_NAMES_MAX, attributeNamesFor, isMasked, unfilledOf } from '../explore/exploreAi'
-import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
+import { clusterWords, drawnOf, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
 import { levelFit, type Levels } from './levelFit'
 import { listsWith, lookFor, lookNotices, namesWith, type Looked } from './lookFor'
 import { answerFit } from '../explore/answerLanguage'
@@ -93,7 +93,7 @@ export interface AssistInput {
   // what the preview showed: its error words, or that it drew nothing
   error: string
   empty: boolean
-  // the lowest and highest value drawn: kept on the screen, never sent
+  // the lowest and highest value drawn
   drawnValues?: DrawnRange
   shape?: Record<string, unknown>
   source: BuilderSource
@@ -228,6 +228,10 @@ const queryAs = (draft: EditorDraft, ref: string) => {
   const q = draft.form.queries.find((x) => x.refId === ref)
   return q ? JSON.stringify([q.store || 'prometheus', q.source ?? '', (q.expr ?? '').trim()]) : ''
 }
+
+/** Whether the numbers the queries returned are the panel's own: no transformation is on, no expression reads them and no
+ *  query is hidden. */
+const returnedIsDrawn = (form: EditorDraft['form']) => !form.transforms.some((t) => !t.disabled) && !form.queries.some((q) => q.hide || isExpressionTarget(q))
 
 export function useAssist(i: AssistInput): AssistState {
   const ai = useAIState()
@@ -381,10 +385,10 @@ export function useAssist(i: AssistInput): AssistState {
       }
       // the query the metric names go with
       const measured = pickQuery(asked, ['prometheus'])
-      const namesOf = (q?: Query) => async (word: string) => {
-        const r = await reader(q).metrics(word)
+      const namesOf = (q?: Query) => async (word: string, first?: string[]) => {
+        const r = await (first ? reader(q).metrics(word, first) : reader(q).metrics(word))
         return {
-          names: r.items.map((m) => m.name), truncated: r.truncated || !!r.warnings?.length, failed: r.failed, missing: r.missing, namespaces: r.namespaces,
+          names: r.items.map((m) => m.name), truncated: r.truncated || !!r.warnings?.length, failed: r.failed, missing: r.missing, namespaces: r.namespaces, ...(r.inside ? { inside: r.inside } : {}),
           info: r.items.filter((m) => m.type || m.unit || m.help),
         }
       }
@@ -503,7 +507,7 @@ export function useAssist(i: AssistInput): AssistState {
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists,
         // with several queries the model is told which one the levels are of
         levels: levels && asked.length > 1 ? { ...levels, ref: logQ!.refId } : levels,
-        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
+        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : drawnOf(cur.drawn && { ...cur.drawn, ...(returnedIsDrawn(cur.draft.form) ? cur.drawnValues : {}) }),
       })
       // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
       const first = subject?.expr ?? ''
@@ -512,12 +516,15 @@ export function useAssist(i: AssistInput): AssistState {
       // a list is of one query of the panel, so another of the same store is told none of it, whatever text both hold
       const triedOf = (store: string, source = '', ref = '') => JSON.stringify([cur.cluster, store, source, text, ref])
       const triedKey = triedOf(storeOf(subject), subject?.source, subject?.refId)
+      let why = !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : ''
+      // without a press of "Why is it empty?", a fix reads which filter value the store does not have
+      if (!why && task === 'fix_query' && !extra?.fresh && cur.empty && subject && ['prometheus', 'loki'].includes(storeOf(subject))) why = await emptyValuesWhy(storeFor(subject, cur.draft.time), first)
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
         madeFrom: task === 'fix_query' || extra?.refine ? (madeBy.current?.query === first ? madeBy.current.words : '') : undefined,
         tried: tried.current.get(triedKey)?.filter((q) => extra?.fresh || q !== first),
-        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
+        why: why || undefined,
       }) : screenFacts
       // label_names are the first query's unless that one is hidden: then the server is told whose they are
       const said = facts && writes && head && head !== asked[0] ? { ...facts, labels_of: head.refId } : facts
@@ -688,6 +695,12 @@ export function useAssist(i: AssistInput): AssistState {
       // the sentence of an answer whose query was not put in speaks of a query that is not there
       const queried = data.actions.some((x) => x.id === 'set_query') || data.dropped.some((d) => d.id === 'set_query')
       if ((!wrote && queried) || (!done?.changes.length && data.actions.length + data.dropped.length > 0)) setSay('')
+      // and of one the screen refused a part of: the server's own dropped changes are its to say
+      if (done?.refused.length) {
+        setSay('')
+        const id = done.changes.length ? 'part_dropped' : 'nothing_changed'
+        setTold((now) => (now.some((n) => n.id === id) ? now : [...now, { id }]))
+      }
       // a button stands while the query is as the answer left it, and none over a query edited while it was awaited
       if (levelNotices.length > 0) setTold((now) => [...now, ...levelNotices.map((n): LevelNotice => ({ ...n, on: movedWaiting.has(`query:${n.ref}`) ? '' : queryAs(answeredAs, n.ref!) }))])
       // the model asks for more names of a cut list: they are read now, and asking again is the person's press

@@ -203,7 +203,7 @@ def test_a_repeated_panel_takes_its_own_line():
 
 def test_cells_already_written_are_kept_unless_a_new_document_cannot_be_drawn():
     panels = {"a": panel("up"), "b": panel("down")}
-    ok = [{"panel": "a", "x": 0, "y": 0, "w": 24, "h": 8}, {"panel": "b", "x": 0, "y": 8, "w": 6, "h": 4}]
+    ok = [{"panel": "a", "x": 0, "y": 0, "w": 24, "h": 8}, {"panel": "b", "x": 0, "y": 8, "w": 24, "h": 4}]
     out, notes = filled(doc(panels, ok))
     assert cells_of(out) == ok and not notes
     overlapping = [{"panel": "a", "x": 0, "y": 0, "w": 24, "h": 8}, {"panel": "b", "x": 0, "y": 4, "w": 6, "h": 4}]
