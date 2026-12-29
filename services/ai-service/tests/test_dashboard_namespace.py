@@ -2,7 +2,7 @@
 import httpx
 import pytest
 
-from app.services.ai import dashboard_builder, module_ai_tools
+from app.services.ai import dashboard_builder, dashboard_material, module_ai_tools
 from app.services.ai import dashboard_namespace as ns
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway, reads  # noqa: F401
@@ -96,3 +96,19 @@ def test_what_a_query_holds():
     assert ns.conditions('{k8s_namespace_name="x"} |= "namespace="') == [("k8s_namespace_name", "x")]
     assert ns.conditions('namespace:="x" error', True) == [("namespace", "x")]
     assert ns.one_namespace(_doc({"a": _panel("timeseries", "a", 'up{namespace="x"}'), "b": _panel("stat", "b", "up")}), {}) == set()
+
+
+@pytest.mark.parametrize("narrow,wide", [("http_requests_total", "traces_spanmetrics_calls_total"),
+                                          ("zz_rpc_requests_total", "aa_gateway_requests_total")])
+async def test_the_request_counter_of_more_apps_is_listed_first(monkeypatch, narrow, wide):
+    asked = []
+
+    async def get(client, path, params, deadline):
+        asked.append(params["query"])
+        return "ok", {"results": [{"metric": {"__name__": narrow}, "value": 2}, {"metric": {"__name__": wide}, "value": 9}]}
+
+    monkeypatch.setattr(dashboard_material, "_get", get)
+    apps = await dashboard_material._apps_of(None, "c1", [narrow, wide, "node_load1"], 0)
+    row = next(r for r in dashboard_material._by_signal([narrow, wide, "node_load1"], set(), {narrow}, apps) if r.startswith("- requests"))
+    assert len(asked) == 1 and row == f"- requests: {wide} (9 apps), {narrow} (2 apps)"
+    assert await dashboard_material._apps_of(None, "c1", [narrow, "node_load1"], 0) == {} and len(asked) == 1
