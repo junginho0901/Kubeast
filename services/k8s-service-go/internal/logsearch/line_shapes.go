@@ -102,6 +102,8 @@ func readsAsName(key string) bool {
 	return true
 }
 
+func letterOrDigit(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+
 // jsonFields are the names an object's parser gives: a nested object's joined with sep, two levels down; a list none.
 func jsonFields(into map[string]string, refused map[string]bool, prefix, sep string, obj map[string]any, depth int) {
 	for k, v := range obj {
@@ -146,8 +148,8 @@ func lineFields(text, sep string, refused map[string]bool) (map[string]string, s
 	var pairs [][]string
 	taken := 0
 	for _, p := range logfmtPair.FindAllStringSubmatch(text, -1) {
-		// count a pair only when its value holds a character: "abc=", "abc==" and "abc=," end a value, they are no pair
-		if strings.HasPrefix(p[2], "=") || strings.Trim(p[2], "=,;:'()[]{}<>") == "" {
+		// count a pair only when its value holds a letter or a digit: "abc=", "abc==" and "abc=." end a value, they are no pair
+		if strings.HasPrefix(p[2], "=") || strings.IndexFunc(p[2], letterOrDigit) < 0 {
 			continue
 		}
 		pairs = append(pairs, p)

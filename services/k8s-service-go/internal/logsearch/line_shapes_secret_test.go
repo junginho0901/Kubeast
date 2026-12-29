@@ -59,8 +59,9 @@ func TestLineShapesKeepOrdinaryNames(t *testing.T) {
 func TestLineShapesCountNoPairWithoutAValue(t *testing.T) {
 	long, short, word := "YWRtaW46"+"QktvcXI4Rzk", "YWRt"+"aW4", "cGFzc3"+"dvcmQ"
 	lines := []string{}
-	for _, end := range []string{"=,", "=;", "=]", "='", "=)", "=}", "=:", "=>", "=()", "=[]{}", "='',", "=<>", "="} {
+	for _, end := range []string{"=,", "=;", "=]", "='", "=)", "=}", "=:", "=>", "=()", "=[]{}", "='',", "=<>", "=", "=.", "=-", "=_", "=/", "=+"} {
 		lines = append(lines, "level=info auth=Basic "+long+end+" status=200")
+		lines = append(lines, "level=info auth=Basic "+short+end+" status=200")
 	}
 	lines = append(lines,
 		"username: "+short+"=, password: "+word+"=,",
@@ -79,6 +80,19 @@ func TestLineShapesCountNoPairWithoutAValue(t *testing.T) {
 		if strings.Contains(line, "status=") && !strings.Contains(string(b), `"status"`) {
 			t.Errorf("%q: the pairs with a value are not told: %s", line, b)
 		}
+	}
+}
+
+// A letter or a digit of any script makes a value.
+func TestLineShapesCountAPairWithALetterOfAnyScript(t *testing.T) {
+	line := "사용=가나다 status=200 note=é count=٣"
+	s := shapesOfLines(textLines(line, line), false)
+	b, _ := json.Marshal(s)
+	line2 := "state=정상 status=200"
+	s2 := shapesOfLines(textLines(line2, line2), false)
+	b2, _ := json.Marshal(s2)
+	if s.Logfmt != 2 || !strings.Contains(string(b), `"note"`) || !strings.Contains(string(b), `"count"`) || s2.Logfmt != 2 || !strings.Contains(string(b2), `"state"`) {
+		t.Errorf("%s %s", b, b2)
 	}
 }
 
