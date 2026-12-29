@@ -688,6 +688,12 @@ export function useAssist(i: AssistInput): AssistState {
       // the sentence of an answer whose query was not put in speaks of a query that is not there
       const queried = data.actions.some((x) => x.id === 'set_query') || data.dropped.some((d) => d.id === 'set_query')
       if ((!wrote && queried) || (!done?.changes.length && data.actions.length + data.dropped.length > 0)) setSay('')
+      // and of one the screen refused a part of: the server's own dropped changes are its to say
+      if (done?.refused.length) {
+        setSay('')
+        const id = done.changes.length ? 'part_dropped' : 'nothing_changed'
+        setTold((now) => (now.some((n) => n.id === id) ? now : [...now, { id }]))
+      }
       // a button stands while the query is as the answer left it, and none over a query edited while it was awaited
       if (levelNotices.length > 0) setTold((now) => [...now, ...levelNotices.map((n): LevelNotice => ({ ...n, on: movedWaiting.has(`query:${n.ref}`) ? '' : queryAs(answeredAs, n.ref!) }))])
       // the model asks for more names of a cut list: they are read now, and asking again is the person's press

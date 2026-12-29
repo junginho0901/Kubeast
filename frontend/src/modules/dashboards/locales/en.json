@@ -4,6 +4,7 @@
       "notice": {
         "thresholds_far": "The thresholds {{from}} are far above the values drawn (up to {{max}}). As fractions they are {{to}}.",
         "nothing_changed": "Nothing was changed: what the answer proposed was not accepted.",
+        "part_dropped": "Part of what was proposed was not applied, so the answer's sentence is not shown.",
         "nothing_done": "Nothing was changed: the answer proposed no change.",
         "no_store": "No store was found for this cluster to read the names from.",
         "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
