@@ -108,6 +108,21 @@ def _count(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10**12
 
 
+def _finite(value: Any) -> bool:
+    # NaN compares false with everything, so it fails here with the infinities
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and -1e308 <= value <= 1e308
+
+
+def _value(number: Any) -> str:
+    return str(int(number)) if number == int(number) and abs(number) < 1e15 else f"{number:.6g}"
+
+
+def _range_words(drawn: Dict[str, Any]) -> str:
+    low, high = _value(drawn["min"]), _value(drawn["max"])
+    said = f" Every value drawn is {low}." if drawn["min"] == drawn["max"] else f" Values drawn run from {low} to {high}, all series together."
+    return said + " These are the query's own numbers, not scaled to a unit or stacked."
+
+
 def _plain_names(value: Any, limit: int = MAX_LIST_NAMES) -> List[str]:
     return [n for n in value if _plain(n)][:limit] if isinstance(value, list) else []
 
@@ -249,6 +264,9 @@ def clean(raw: Any, sent: Optional[set] = None, refs: Optional[set] = None) -> D
     drawn = raw.get("drawn")
     if isinstance(drawn, dict):
         if counts := {k: drawn[k] for k in ("series", "log_lines", "traces", "spans") if _count(drawn.get(k))}:
+            low, high = drawn.get("min"), drawn.get("max")
+            if _finite(low) and _finite(high) and low <= high:
+                counts.update(min=low, max=high)
             out["drawn"] = counts
     if filters := [{"n": f["n"], "key": f["key"], "op": f["op"], "fixed": f.get("fixed") is True,
                     **({"value": v} if (v := _level_text(f.get("value"))) and len(v) <= 256 else {})}
@@ -386,7 +404,9 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
                      + ". Give a different one and say what differs.")
     if drawn := facts.get("drawn"):
         counts = ", ".join(f"{drawn[k]} {word}" for k, word in _DRAWN_WORDS.items() if k in drawn)
-        lines.append(f"- The panel drew: {counts}. These are the only counts of it you may say.")
+        # an explanation has each series' numbers in its summary, which the server read
+        values = _range_words(drawn) if "min" in drawn and task != "explain_panel" else ""
+        lines.append(f"- The panel drew: {counts}. Say no other count of it.{values}")
     for one in facts.get("filters") or []:
         value = f" {_fenced(one['value'])}" if "value" in one else ""
         fixed = " (fixed: it cannot be taken off)" if one["fixed"] else ""
