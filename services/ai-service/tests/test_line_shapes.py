@@ -25,7 +25,7 @@ def test_the_fields_of_the_lines_are_said_by_name_and_kind(name, kind, inside, g
 
 def test_fields_stand_together_by_kind_and_what_is_left_out_is_counted():
     text = said({"json": 9, "fields": [field("aa"), field("bb"), field("cc", "text"), field("dd", "duration")], "more": 8, "hidden": 2})
-    assert "<<<number: aa, bb; duration: dd; text: cc>>> and 8 more. 2 field names not shown. Convert durations and bytes." in text
+    assert "<<<number: aa, bb; text: cc; duration: dd>>> and 8 more. 2 field names not shown. Convert durations and bytes." in text
 
 
 def test_plain_text_says_that_its_layout_is_not_known():
