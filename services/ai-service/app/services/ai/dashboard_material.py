@@ -22,7 +22,6 @@ SECONDS = 4.0
 MAX_CHARS = 6000
 PER_SIGNAL = 6
 MAX_NAMESPACES = 200
-MAX_COUNTED = 12  # request counters whose apps are counted
 MAX_LABELS = 40
 MAX_TRACE_NAMES = 40
 MAX_TEMPLATE_PANELS = 30
@@ -79,12 +78,11 @@ async def _get(client, path: str, params: Dict[str, str], deadline: float) -> tu
     return ("no_store", None) if data.get("available") is False else ("ok", data)
 
 
-async def _apps_of(client, cluster: str, names: Sequence[str], deadline: float) -> Dict[str, int]:
-    """How many apps each of the request counters has series of, in one read, where there are two or more to choose from;
-    empty when it did not answer."""
-    asked = [n for n in plain_names.plain(plain_names.METRIC, names)[0]
-             if _METRIC_NAME.fullmatch(n) and not n.endswith(("_bucket", "_sum"))
-             and "requests" in dashboard_signals._of_query("prometheus", n, "")][:MAX_COUNTED]
+async def _apps_of(client, cluster: str, listed: Sequence[str], deadline: float) -> Dict[str, int]:
+    """Under how many job, service or service_name values each of the listed request counters has series, in one read,
+    where there are two or more to choose from. A count of one is left out: the apps of such a metric may stand under
+    another label (a proxy's or a mesh's), so it says nothing. Empty when the read did not answer."""
+    asked = [n for n in listed if _METRIC_NAME.fullmatch(n) and not n.endswith(("_bucket", "_sum"))]
     if len(asked) < 2:
         return {}
     state, data = await _get(client, builder.INSTANT_PATH, {"cluster": cluster, "query":
@@ -93,22 +91,29 @@ async def _apps_of(client, cluster: str, names: Sequence[str], deadline: float) 
     out: Dict[str, int] = {}
     for row in rows if isinstance(rows, list) else []:
         metric, value = (row.get("metric"), row.get("value")) if isinstance(row, dict) else (None, None)
-        if isinstance(metric, dict) and metric.get("__name__") in asked and isinstance(value, (int, float)):
+        if isinstance(metric, dict) and metric.get("__name__") in asked and isinstance(value, (int, float)) and value >= 2:
             out[metric["__name__"]] = int(value)
     return out
 
 
-def _by_signal(names: Sequence[str], words: set, used: set, apps: Dict[str, int]) -> List[str]:
-    """PER_SIGNAL names of each signal: the request counters of the most apps first, then those a template reads, then
-    those the person's words are in."""
-    ordered = sorted(names, key=lambda n: (-apps.get(n, 0), n not in used, not any(w in n.lower() for w in words), n))
+def _by_signal(names: Sequence[str], words: set, used: set) -> Dict[str, List[str]]:
+    """PER_SIGNAL names of each signal: those a template reads first, then those the person's words are in."""
+    ordered = sorted(names, key=lambda n: (n not in used, not any(w in n.lower() for w in words), n))
     found: Dict[str, List[str]] = {}
     for name in plain_names.plain(plain_names.METRIC, ordered)[0]:
         for signal in dashboard_signals._of_query("prometheus", name, ""):
             row = found.setdefault(signal, [])
             if len(row) < PER_SIGNAL:
-                row.append(_line(name) + (f" ({apps[name]} apps)" if signal == "requests" and name in apps else ""))
-    return [f"- {signal}: {', '.join(row)}" for signal, row in sorted(found.items())]
+                row.append(name)
+    return found
+
+
+def _signal_lines(found: Dict[str, List[str]], apps: Dict[str, int]) -> List[str]:
+    def said(signal: str, name: str) -> str:
+        counted = signal == "requests" and name in apps
+        return _line(name) + (f" ({apps[name]} job or service names)" if counted else "")
+
+    return [f"- {signal}: {', '.join(said(signal, n) for n in row)}" for signal, row in sorted(found.items())]
 
 
 def _template_panels(templates: Any, names: set, words: set) -> tuple:
@@ -261,8 +266,9 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         out.read["metric_names"] = len(names)
         total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
         left = _left(plain_names.plain(plain_names.METRIC, names)[1])
-        apps = await _apps_of(client, cluster, names, deadline)
-        parts += [f"Metric names ({total}){left}, some of each signal:", *_by_signal(names, words, used, apps)]
+        listed = _by_signal(names, words, used)
+        apps = await _apps_of(client, cluster, listed.get("requests") or [], deadline)
+        parts += [f"Metric names ({total}){left}, some of each signal:", *_signal_lines(listed, apps)]
     elif names_state != "not_offered":
         out.unread.append(f"metric names: {_WHY.get(names_state, _WHY['unread'])}")
     if items is None:

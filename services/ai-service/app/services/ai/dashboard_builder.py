@@ -38,7 +38,7 @@ import time
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Set
 from urllib.parse import parse_qs, urlsplit
 
 from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units
@@ -100,6 +100,8 @@ MAX_TRIES = 3
 # problem says so (LIMIT). A query that answered earlier in the answer, read the same way, is not read again: its answer
 # is used, and it is no check of its panel.
 MAX_CHECKS = 3
+# How often a panel that reads every namespace in a dashboard of one keeps the card back in one answer.
+MAX_NAMESPACE_BLOCKS = 2
 LIMIT = ("was checked {n} times in this answer, the most for one panel: it is not read again. Leave it out (in a change, "
          "keep it as the dashboard has it) and say why in your answer.")
 # A Prometheus query that answers nothing now is read again over the dashboard's time, at most this long (30 days) and
@@ -1150,9 +1152,11 @@ def _shortened(stores: set, range_s: int, log_range: int = MAX_LOG_RANGE_SECONDS
 
 
 async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[str, Any], was: Any, rows: Sequence[plans.Panel],
-                          args: Any, from_held: bool, values, material, range_s: int, cluster: str, deadline: float) -> None:
+                          args: Any, from_held: bool, values, range_s: int, cluster: str, deadline: float,
+                          shown: Set[str]) -> List[Dict[str, Any]]:
     """In a dashboard of one namespace (dashboard_namespace), a panel this write adds or changes that reads every
-    namespace is a problem of the panel."""
+    namespace is a problem of the panel, MAX_NAMESPACE_BLOCKS times in an answer and never on its last check: after that
+    the card is made and notes the panel. Returns those notes."""
     about = args.get("about") if isinstance(args, dict) else None
     about = str(about.get("kind") or "") if isinstance(about, dict) else ""
     if about:
@@ -1161,17 +1165,33 @@ async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[st
         about = getattr(service, "dashboard_about", None) or ""
     named = dashboard_namespace.of_board(checked, about, was, values)
     if named is None:
-        return
+        return []
     looked = {row.id for row in rows if not row.problem and any(q.check != "kept" for q in row.queries)}
-    stores: Dict[str, Sequence[str]] = {}
-    if material is not None:
-        stores = {**{store: material.log_names for store in plans.LOG_STORES}, "tempo": material.trace_names}
     since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
-    found = await dashboard_namespace.problems(lambda params: _ask(client, METRIC_NAMES_PATH, params, deadline), checked, looked,
-                                               named, cluster=cluster, since=since, other_stores=stores)
+    until = min(deadline, time.monotonic() + dashboard_namespace.SECONDS)
+    answers = _kept(service, "_dashboard_builder_labels")
+
+    async def read(params: Dict[str, str]) -> Dict[str, Any]:
+        key = tuple(sorted(params.items()))
+        if key in answers:
+            return answers[key]
+        found = await _ask(client, METRIC_NAMES_PATH, params, until)
+        if found:  # one answer's checks read a metric's labels once; a read that did not answer is made again
+            answers[key] = found
+        return found
+
+    found = await dashboard_namespace.problems(read, checked, looked, named, values=values, cluster=cluster, since=since, shown=shown)
+    blocks, checks = _kept(service, "_dashboard_builder_blocks"), _kept(service, "_dashboard_builder_checks")
+    notes = []
     for row in rows:
-        if row.id in found:
+        if row.id not in found:
+            continue
+        if blocks.get(row.id, 0) < MAX_NAMESPACE_BLOCKS and checks.get(row.id, 0) < MAX_CHECKS - 1:
             row.problem = found[row.id]
+            blocks[row.id] = blocks.get(row.id, 0) + 1
+        else:
+            notes.append({"code": "reads_every_namespace", "panel": row.id})
+    return notes
 
 
 async def _schema(client, doc: Dict[str, Any]) -> tuple[Optional[List[Dict[str, Any]]], Optional[Any]]:
@@ -2184,7 +2204,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
     _set_selections(rows, sources.selections, values, range_s)
-    await _hold_namespace(service, client, doc, checked, was, rows, args, args is not written_args, values, material, range_s, reads_on, deadline)
+    everywhere = await _hold_namespace(service, client, doc, checked, was, rows, args, args is not written_args, values, range_s, reads_on,
+                                       deadline, set(taken))
     ahead = _ahead(doc, rows, range_s, at)
     await _gauges_by_type(client, rows, reads_on, deadline)
     try:
@@ -2257,6 +2278,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     from_templates += [{"code": "from_ignored", "panel": pid, "before": ", ".join(members)} for pid, members in ignored.items()]
     if open_at_first:
         from_templates.append({"code": "first_value_unset", "before": ", ".join("$" + n for n in open_at_first)})
+    from_templates = everywhere + from_templates
     if from_templates or notes:
         plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
     if hidden_gone:

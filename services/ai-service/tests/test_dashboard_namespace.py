@@ -100,15 +100,20 @@ def test_what_a_query_holds():
 
 @pytest.mark.parametrize("narrow,wide", [("http_requests_total", "traces_spanmetrics_calls_total"),
                                           ("zz_rpc_requests_total", "aa_gateway_requests_total")])
-async def test_the_request_counter_of_more_apps_is_listed_first(monkeypatch, narrow, wide):
+async def test_the_listed_request_counters_say_their_count_and_keep_their_order(monkeypatch, narrow, wide):
     asked = []
 
     async def get(client, path, params, deadline):
         asked.append(params["query"])
-        return "ok", {"results": [{"metric": {"__name__": narrow}, "value": 2}, {"metric": {"__name__": wide}, "value": 9}]}
+        return "ok", {"results": [{"metric": {"__name__": narrow}, "value": 9}, {"metric": {"__name__": wide}, "value": 1}]}
 
     monkeypatch.setattr(dashboard_material, "_get", get)
-    apps = await dashboard_material._apps_of(None, "c1", [narrow, wide, "node_load1"], 0)
-    row = next(r for r in dashboard_material._by_signal([narrow, wide, "node_load1"], set(), {narrow}, apps) if r.startswith("- requests"))
-    assert len(asked) == 1 and row == f"- requests: {wide} (9 apps), {narrow} (2 apps)"
-    assert await dashboard_material._apps_of(None, "c1", [narrow, "node_load1"], 0) == {} and len(asked) == 1
+    names = [narrow, wide, "node_load1", *(f"m{n:02d}_requests_total" for n in range(20))]
+    listed = dashboard_material._by_signal(names, set(), {wide})
+    apps = await dashboard_material._apps_of(None, "c1", listed["requests"], 0)
+    (row,) = [r for r in dashboard_material._signal_lines(listed, apps) if r.startswith("- requests")]
+    # the one a template reads stays first though the count prefers the other; only what is listed is counted
+    assert row.startswith(f"- requests: {wide}, ") and len(asked) == 1
+    assert all(n in asked[0] for n in listed["requests"]) and "m19_requests_total" not in asked[0]
+    assert (f"{narrow} (9 job or service names)" in row) is (narrow in listed["requests"])
+    assert await dashboard_material._apps_of(None, "c1", [narrow, "node_load1_bucket"], 0) == {} and len(asked) == 1
