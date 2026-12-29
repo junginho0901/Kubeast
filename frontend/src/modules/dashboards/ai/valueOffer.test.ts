@@ -5,7 +5,7 @@ vi.mock('../api', () => ({ queryApi: api, traceApi: {}, QUERY_BASE: '/obs', dash
 
 import '../strings'
 import { completionSource } from '../explore/source'
-import { offerValues } from './valueOffer'
+import { emptyValuesWhy, offerValues } from './valueOffer'
 
 const values: Record<string, string[]> = { app: ['harbor-api', 'kelp', 'quillfish-web'], namespace: ['reef'] }
 const store = (over: { truncated?: boolean; failed?: string } = {}) => ({
@@ -54,5 +54,34 @@ describe('the values offered for a filter the store does not have', () => {
     api.labels.mockResolvedValue({ available: true, values: ['aa-1'] })
     const whole = completionSource({ store: 'prometheus', cluster: 'c', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_key, read) => read() })
     expect(await offerValues(whole, 'A', 'up{pod="zz-real"}')).toHaveLength(1)
+  })
+})
+
+describe('what a fix of an empty query is told of its filter values', () => {
+  const of = (held: Record<string, string[]>) => ({
+    suggest: async (c: { label?: string; prefix: string }) => ({ items: (held[c.label!] ?? []).filter((v) => v.includes(c.prefix)).map((v) => ({ kind: 'value' as const, label: v, insert: v })) }),
+  })
+  it.each([
+    ['code', '500', ['200', '404'], 'up{code="500"}'],
+    ['application', '결제', ['주문-api', '결제-api'], '{application="결제"} |= "x"'],
+  ])('says only that %s=%s was not seen, with no value of the store', async (label, value, held, expr) => {
+    const said = await emptyValuesWhy(of({ [label]: held }), expr)
+    expect(said).toBe(`${label}="${value}" is not among the values of ${label} in the time range shown. It may be right and have had no data yet.`)
+    for (const v of held) expect(said).not.toContain(v)
+  })
+  it('says nothing for a value that is there, or one too long to say whole', async () => {
+    expect(await emptyValuesWhy(of({ app: ['kelp'] }), 'up{app="kelp"}')).toBe('')
+    expect(await emptyValuesWhy(of({ app: ['kelp'] }), `up{app="${'x'.repeat(300)}"}`)).toBe('')
+  })
+  it('waits no more than a few seconds for a store that does not answer', async () => {
+    vi.useFakeTimers()
+    try {
+      let said: string | undefined
+      void emptyValuesWhy({ suggest: () => new Promise<never>(() => {}) }, 'up{app="kelp"}').then((s) => { said = s })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(said).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

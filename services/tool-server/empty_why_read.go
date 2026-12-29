@@ -4,8 +4,9 @@
 // the query matches nothing now (and which labels the metric has), every selector matches and the filter after them
 // removed everything (so the empty answer is the answer), the log selector matches no stream or the line filter removed
 // every line, a trace attribute the query uses is not in the window's list. A confirming sentence is written only when
-// the counts say it; where a read fails or runs out its two seconds, the line says so and adds nothing. At most two reads
-// of the store for one empty answer, each as the person and within two seconds. Off, the answers and the reads are as
+// the counts say it; where a read fails or runs out its two seconds, the line says so and adds nothing. At most two such
+// reads of the store for one empty answer, then, for a selector that matched nothing, its label names once and the values
+// of two of its labels at most (empty_why_values.go), each as the person and within two seconds. Off, the answers and the reads are as
 // they were.
 
 package main
@@ -49,6 +50,9 @@ const (
 // whyReadTimeout is how long one further read may take (a variable so a test can shorten it).
 var whyReadTimeout = 2 * time.Second
 
+// whyEmptyTimeout is how long all the further reads of one empty metrics answer may take together.
+var whyEmptyTimeout = 6 * time.Second
+
 // whyReads is the budget of further reads for one empty answer.
 type whyReads struct {
 	ctx     context.Context
@@ -83,6 +87,7 @@ func (w *whyReads) get(path string, q url.Values) ([]byte, bool) {
 type promSelector struct {
 	name   string
 	text   string
+	inside string
 	labels []string
 }
 
@@ -162,7 +167,7 @@ func promSelectors(q string) []promSelector {
 		text := q[from : end+1]
 		if !seen[text] {
 			seen[text] = true
-			out = append(out, promSelector{name: q[from:i], text: text, labels: matcherLabels(q[i+1 : end])})
+			out = append(out, promSelector{name: q[from:i], text: text, inside: q[i+1 : end], labels: matcherLabels(q[i+1 : end])})
 		}
 		i = end + 1
 	}
@@ -283,7 +288,7 @@ func clipSelector(s string) string {
 // promMoreWhy is the second step of promEmptyWhy: what to add to its line, with a leading space, or "" when there is
 // nothing to add. n is the series count of the first metric by name (metricSeries): -1 gives nothing, since the store
 // could not be read once already.
-func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRange bool, metric string, n int) string {
+func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRange bool, metric string, n int, window url.Values) string {
 	if n < 0 || metric == "" {
 		return ""
 	}
@@ -342,16 +347,17 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 							missing = append(missing, l)
 						}
 					}
-					shown := names[:min(len(names), whyLabelMax)]
+					shown := shownNames(askedMatchers(sels[zero].inside), names)
 					if len(missing) > 0 && !truncated {
-						out += ": " + strings.Join(missing, ", ") + " is not a label of the series of " + sels[zero].name + there + " (" + theirs + ": " + strings.Join(shown, ", ") + ")."
+						out += ": " + strings.Join(missing, ", ") + " is not a label of the series of " + sels[zero].name + there + " (" + theirs + ": " + shown + ")."
 					} else {
-						out += ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now" + unseen + "; labels of " + sels[zero].name + in + ": " + strings.Join(shown, ", ") + ")."
+						out += ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now" + unseen + "; labels of " + sels[zero].name + in + ": " + shown + ")."
 					}
+					out += promWrongValues(ctx, headers, sels[zero], names, truncated, window)
 					break
 				}
 			}
-			out += "."
+			out += "." + promWrongValues(ctx, headers, sels[zero], nil, false, window)
 		case allRead && !isRange && filtersSeries(promql) && onlyCountedSelectors(promql, sels):
 			var each []string
 			for i, s := range sels {
@@ -453,7 +459,8 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	window := fmt.Sprintf("the last %s of the window", max(span, time.Duration(secs)*time.Second).Round(time.Second))
 	switch {
 	case streams == 0:
-		return " The selector alone matched no stream with a line in " + window + ": a label name or value differs, or nothing was logged then (logs_labels lists the labels)."
+		return " The selector alone matched no stream with a line in " + window + ": a label name or value differs, or nothing was logged then (logs_labels lists the labels)." +
+			logWrongLabels(ctx, headers, namespace, logql, false, start.UTC().Format(time.RFC3339), end.UTC().Format(time.RFC3339))
 	case hasFilter:
 		return fmt.Sprintf(" The selector alone matched %d streams with lines in %s, so the filter or pipeline after it removed every line: the empty answer is the answer for that filter.", int(streams), window)
 	}
@@ -589,3 +596,28 @@ var plainStoreNameRe = regexp.MustCompile(`^[A-Za-z_:][A-Za-z0-9_:.]{0,199}$`)
 // of letters, digits, underscore, colon and dot, 200 characters at most (a name with spaces, quotes or a sentence in it
 // is left out).
 func plainStoreName(s string) bool { return plainStoreNameRe.MatchString(s) }
+
+// promWrongValues is wrongLabels of one selector of a PromQL query, its names and values read on the metric's series.
+// names and namesCut are the label names when already read (nil: read them here). window is the query's, as the label
+// route takes it (start and end, or since; empty: the route's last hour), so names already read are read again in it.
+func promWrongValues(ctx context.Context, headers http.Header, sel promSelector, names []string, namesCut bool, window url.Values) string {
+	matchers := askedMatchers(sel.inside)
+	if len(matchers) == 0 {
+		return ""
+	}
+	q := url.Values{"limit": {strconv.Itoa(promValuesCap)}}
+	if sel.name != "" {
+		q.Set("selector", sel.name)
+	}
+	for k, v := range window {
+		q[k] = v
+	}
+	read := storeLabels(ctx, headers, "/prometheus/labels", q)
+	if names == nil || len(window) > 0 {
+		var ok bool
+		if names, namesCut, ok = read(""); !ok {
+			return ""
+		}
+	}
+	return wrongLabels(matchers, names, namesCut, read)
+}

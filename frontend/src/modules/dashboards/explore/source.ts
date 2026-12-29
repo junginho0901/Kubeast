@@ -55,7 +55,7 @@ export interface CompletionSource {
   // the levels of the newest log lines of the range: of every line, or of one query's selector; only on a log source
   levels?: (query?: string) => Promise<Levels | undefined>
   // every metric name the read of one word gave (suggest shows only the best fifty), only on a metric source
-  metricNames?: (word: string) => Promise<NameAnswer>
+  metricNames?: (word: string, first?: string[]) => Promise<NameAnswer>
 }
 
 /** The names the cache holds, and whether they are the cluster's whole list: the read of every name (no word) came back uncut. */
@@ -179,6 +179,16 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     return { names, truncated, missing, namespaces }
   }
 
+  // the names with those of the namespaces' series first; `inside` is how many of the first ones those are
+  async function metricsOfFirst(word: string, first: string[]) {
+    const known = first.length === 0 && word === '' ? metricNames.get('') : undefined
+    if (known && !known.truncated) return { ...known, inside: 0 }
+    // kept beside the other name reads, so these names are among the cache's
+    const answer = await keep(['dashboards', 'explore', 'metrics', cluster, source, 'first', first.join(','), word], () => dashboardQueries.run(() => queryApi.metrics(cluster, word, undefined, METRIC_NAMES_MAX, source || undefined, first)))
+    const names = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
+    return { names, truncated: !!answer.truncated || !!answer.warnings?.length, missing: answer.available === false, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0 }
+  }
+
   async function labelNames(metric?: string): Promise<string[]> {
     if (store === 'loki' || store === 'victorialogs') {
       const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, '', start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { start, end, namespace, source: source || undefined })))
@@ -266,11 +276,11 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
       if (failed && names.length === 0) throw new Error(failed)
       return names
     },
-    metricNames: store !== 'prometheus' ? undefined : async (word) => {
+    metricNames: store !== 'prometheus' ? undefined : async (word, first) => {
       try {
-        const answer = await metrics(word)
+        const answer = first ? await metricsOfFirst(word, first) : await metrics(word)
         const info = answer.names.filter((n) => n.type || n.help || n.unit)
-        return { names: answer.names.map((n) => n.name), truncated: answer.truncated, ...(answer.missing ? { missing: true } : {}), ...(info.length ? { info } : {}), ...(answer.namespaces?.length ? { namespaces: answer.namespaces } : {}) }
+        return { names: answer.names.map((n) => n.name), truncated: answer.truncated, ...('inside' in answer && answer.inside ? { inside: answer.inside } : {}), ...(answer.missing ? { missing: true } : {}), ...(info.length ? { info } : {}), ...(answer.namespaces?.length ? { namespaces: answer.namespaces } : {}) }
       } catch (err) {
         return { names: [], truncated: false, failed: reason(err) }
       }

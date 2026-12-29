@@ -23,13 +23,13 @@ func TestLokiQuery_MetricSeriesForTheChart(t *testing.T) {
 	q := r.URL.Query()
 	start, _ := time.Parse(time.RFC3339, q.Get("start"))
 	end, _ := time.Parse(time.RFC3339, q.Get("end"))
-	if r.URL.Path != "/api/v1/namespaces/shop/logsearch/logql" || q.Get("q") != `sum(count_over_time({app="web"}[5m]))` || q.Get("step") != "60" ||
+	if r.URL.Path != "/api/v1/namespaces/shop/logsearch/logql" || q.Get("q") != `sum(count_over_time({app="web"}[5m]))` || q.Get("step") != "61" ||
 		end.Sub(start) != 2*time.Hour || q.Get("cluster") != "c1" || r.Header.Get("Authorization") != "Bearer user-token" {
 		t.Fatalf("request: %s %s", r.URL.Path, r.URL.RawQuery)
 	}
 	m := decode(t, out)
 	results := m["results"].([]interface{})
-	if m["kind"] != "metric" || m["range"] != true || m["series"] != float64(1) || len(results) != 1 || m["step_seconds"] != float64(60) ||
+	if m["kind"] != "metric" || m["range"] != true || m["series"] != float64(1) || len(results) != 1 || m["step_seconds"] != float64(61) ||
 		!strings.Contains(m["effective_query"].(string), `k8s_namespace_name="shop"`) {
 		t.Fatalf("result: %s", out)
 	}

@@ -1,6 +1,6 @@
 // A person says a threshold in percent while the panel is written in fractions of one. Only a panel whose unit says so
 // has the numbers rewritten, and only those the words say as percentages; anything else that looks far from what is drawn is
-// offered, never changed. The model is given none of the values.
+// offered, never changed. The rewriting is done here: the model is not asked to convert the numbers.
 import type { ScreenAction } from './assist'
 
 export interface DrawnRange { min: number; max: number }

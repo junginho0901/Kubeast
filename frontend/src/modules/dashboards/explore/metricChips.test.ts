@@ -59,7 +59,10 @@ describe('the names the AI is told of', () => {
     const picked = pickMetricNames('pods that restarted', [...pods, RESTARTS])
     expect(picked[0]).toBe(RESTARTS)
     expect(picked).toHaveLength(200)
-    expect(pickMetricNames('hello', ALL)).toEqual(ALL.slice(0, 200))
+    // with no word to go by, a cut list takes each first word in turn: the one large family does not fill it
+    expect(pickMetricNames('hello', ALL)).toHaveLength(200)
+    expect(pickMetricNames('hello', ALL)).toContain(RESTARTS)
+    expect(pickMetricNames('hello', ALL.slice(0, 150))).toEqual(ALL.slice(0, 150))
     expect(pickMetricNames('restart', ALL)).toHaveLength(200)
   })
 

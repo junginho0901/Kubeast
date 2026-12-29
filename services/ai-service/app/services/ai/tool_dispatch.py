@@ -67,7 +67,7 @@ FEATURE_TOOL_ARGS = {
     # symptom_start is offered with AI_FAULT_ONSET only (tools.offer_fault_onset); tool-server reads it only with the switch
     "issues": ({"namespace", "severity", "symptom_start"}, set(), {"window_minutes"}),
     "metrics_query": ({"promql", "since", "since_time", "until_time"}, {"range"}, {"step"}),
-    "metrics_names": ({"pattern"}, set(), {"limit"}),
+    "metrics_names": ({"pattern", "namespace"}, set(), {"limit"}),
     "metrics_labels": ({"selector", "label", "since"}, set(), {"limit"}),
     "metrics_rules": ({"rule", "rule_type"}, {"active_only"}, set()),
     "metrics_targets": ({"health", "job"}, set(), set()),

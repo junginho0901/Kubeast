@@ -354,7 +354,10 @@ def test_a_range_read_is_linked_over_the_window_tool_server_says_it_read():
     found = links(name="logs_query", args={"logql": "{a=\"b\"}"}, result=said)
     assert "from=1796806800000&to=1796814000000" in found[0]["path"]
     # an instant query and a trace read by ID keep the window the call gives, not the answer's times
-    assert f"to={NOW}" in links(args={"promql": "up"}, result=said)[0]["path"]
+    one_value = json.dumps({**json.loads(said), "range": False})
+    assert f"to={NOW}" in links(args={"promql": "up"}, result=one_value)[0]["path"]
+    # and the answer says which of the two it was, whatever the arguments asked: since alone can be read as one value
+    assert f"to={NOW}" in links(args={"promql": "up", "since": "24h"}, result=one_value)[0]["path"]
     assert f"to={NOW}" in links(name="traces_get", args={"trace_id": "AB12" * 8}, result=said)[0]["path"]
     # until_time alone ends the window there, as tool-server's promWindow reads it, and since goes back from it
     assert "from=1796716800000&to=1796724000000" in links(args={"promql": "up", "until_time": "2026-12-08T10:00:00Z", "since": "2h"})[0]["path"]
@@ -452,10 +455,11 @@ async def test_the_service_gives_its_cluster_token_and_features(monkeypatch):
 
 
 def test_an_instant_query_is_linked_at_the_call_not_over_a_window_it_ignored():
-    for args in ({"promql": "up"}, {"promql": "up", "since": "6h"}, {"promql": "up", "range": False, "since": "999999w"}):
+    for args in ({"promql": "up"}, {"promql": "up", "range": False}):
         path = links(args=args)[0]["path"]
         assert f"from={NOW - console_links.INSTANT_WINDOW_MS}&to={NOW}" in path, args
-    for args in ({"promql": "up", "range": True}, {"promql": "up", "chart": True}, {"promql": "up", "since_time": "2h"}):
+    for args in ({"promql": "up", "range": True}, {"promql": "up", "chart": True}, {"promql": "up", "since": "6h"},
+                 {"promql": "up", "since_time": "2h"}):
         assert f"from={NOW - console_links.INSTANT_WINDOW_MS}&" not in links(args=args)[0]["path"], args
 
 

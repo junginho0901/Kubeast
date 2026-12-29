@@ -218,7 +218,7 @@ async def test_a_turns_material_is_five_reads_where_the_names_fit_one_answer():
     assert len(stores.seen) + len(calls) == 5 and len({(p, q.get("label")) for p, q in stores.seen}) == 4
 
 
-async def test_a_turns_material_is_six_reads_at_most():
+async def test_a_turns_material_is_seven_reads_at_most():
     calls = []
 
     async def traces():
@@ -229,7 +229,7 @@ async def test_a_turns_material_is_six_reads_at_most():
     answers[(dashboard_builder.METRIC_NAMES_PATH, "__name__")] = _ok(values=NAMES, truncated=True)
     stores = _Stores(answers)
     await _gather(stores, traces=traces)
-    assert len(stores.seen) + len(calls) == 6
+    assert len(stores.seen) + len(calls) == 7  # a cut name list of a named namespace is read once more
 
 
 async def test_the_card_reads_the_names_and_templates_only_once(modules_on, gateway):

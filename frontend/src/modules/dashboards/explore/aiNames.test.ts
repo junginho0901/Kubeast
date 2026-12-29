@@ -84,9 +84,12 @@ describe('the names found for a question', () => {
   it('does not search by a word of a namespace or cluster name the person wrote', async () => {
     const s = store([...MANY, 'kube_deployment_status_replicas'])
     const got = await findMetricNames(s.read, 'deployment of user-service의 in prod-east', { namespaces: ['user-service', 'user'], clusters: ['prod-east'] })
-    expect(s.asked).toEqual(['deployment', 'user_service'])
+    // and the namespace the question names has its own names read once more, the list being cut
+    expect(s.asked).toEqual(['deployment', 'user_service', ''])
     expect(got.words).toEqual(['deployment', 'user_service'])
-    expect(got.names).toEqual(['kube_deployment_status_replicas'])
+    // the other names of that read fill the room left, after the ones the words and the namespace give
+    expect(got.names[0]).toBe('kube_deployment_status_replicas')
+    expect(got.names).toHaveLength(80)
   })
 
   it('keeps a word that only sits inside a longer name of the list, and a name the list does not have', async () => {
@@ -99,7 +102,8 @@ describe('the names found for a question', () => {
   it('stops once two words of a question are words of metric names', async () => {
     const s = store(['restart_total', 'memory_bytes', 'disk_bytes'])
     const got = await findMetricNames(s.read, 'restart memory disk')
-    expect(s.asked).toEqual(['restart', 'memory'])
+    // searched without the y, so that `memories` would be found too
+    expect(s.asked).toEqual(['restart', 'memor'])
     expect(got.names).toEqual(['restart_total', 'memory_bytes'])
     expect(got.cut).toBe(true)
   })
@@ -156,11 +160,11 @@ describe('the reads of a question', () => {
   it('read a word that is also a namespace name after the others', async () => {
     const s = store(NAMES)
     const got = await findMetricNames(s.read, 'redis 연결 상태', { namespaces: ['redis', 'argocd'] })
-    expect(s.asked).toEqual(['redis'])
-    expect(got.names).toEqual(['redis_connected_clients'])
+    expect(s.asked).toEqual(['redis', ''])
+    expect(got.names[0]).toBe('redis_connected_clients')
     const both = store(NAMES)
     await findMetricNames(both.read, 'argocd memory', { namespaces: ['argocd'] })
-    expect(both.asked).toEqual(['memory', 'argocd'])
+    expect(both.asked).toEqual(['memor', 'argocd', ''])
   })
 
   it('leave no word\'s names out of a cut for another word\'s', async () => {

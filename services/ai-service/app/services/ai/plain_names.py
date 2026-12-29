@@ -14,14 +14,14 @@ NAMESPACE = (63, "_.:/-", "_")
 LEVEL = (32, "_.-", "_.-")
 UNIT = (20, "_./%:-°", "_./%:-°")
 # characters that show as nothing though Unicode counts them as letters or marks
-_INVISIBLE = frozenset(map(chr, (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(0x180B, 0x1810), 0x3164,
+INVISIBLE = frozenset(map(chr, (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(0x180B, 0x1810), 0x3164,
                                  *range(0xFE00, 0xFE10), 0xFFA0, *range(0xE0100, 0xE01F0))))
 
 
 def shaped(shape: tuple, value: str) -> bool:
     limit, marks, first = shape
     return 0 < len(value) <= limit and "//" not in value and (value[0] in first or unicodedata.category(value[0])[0] in "LN") and all(
-        c in marks or (unicodedata.category(c)[0] in "LMN" and c not in _INVISIBLE) for c in value)
+        c in marks or (unicodedata.category(c)[0] in "LMN" and c not in INVISIBLE) for c in value)
 
 
 def plain(shape: tuple, values: Any) -> tuple:
