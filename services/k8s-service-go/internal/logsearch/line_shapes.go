@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -14,7 +15,7 @@ import (
 const (
 	// maxShapeFields is how many field names of the lines an answer names.
 	maxShapeFields = 12
-	// maxShapedLine is the longest line read for its field names; a longer one counts as plain text.
+	// maxShapedLine is the longest line read for its field names; a longer one is only counted, as JSON or other text.
 	maxShapedLine = 8 << 10
 )
 
@@ -58,11 +59,17 @@ var (
 	notLokiName = regexp.MustCompile(`[^A-Za-z0-9_]`)
 )
 
+// zeroKind is a 0 written without a unit: a number, and also a duration or a size where other lines write the unit.
+const zeroKind = "zero"
+
 func valueKind(v string) string {
 	switch {
 	case v == "":
 		return ""
 	case numberText.MatchString(v):
+		if n, err := strconv.ParseFloat(v, 64); err == nil && n == 0 {
+			return zeroKind
+		}
 		return "number"
 	case durationTx.MatchString(v):
 		return "duration"
@@ -118,7 +125,7 @@ func jsonFields(into map[string]string, refused map[string]bool, prefix, sep str
 				jsonFields(into, refused, name+sep, sep, x, depth+1)
 			}
 		case json.Number:
-			into[name] = "number"
+			into[name] = valueKind(x.String())
 		case string:
 			into[name] = valueKind(x)
 		case bool:
@@ -133,6 +140,9 @@ func jsonFields(into map[string]string, refused map[string]bool, prefix, sep str
 // names go into refused.
 func lineFields(text, sep string, refused map[string]bool) (map[string]string, string) {
 	if len(text) > maxShapedLine {
+		if strings.HasPrefix(text, "{") && json.Valid([]byte(text)) {
+			return nil, "json"
+		}
 		return nil, "other"
 	}
 	if strings.HasPrefix(text, "{") {
@@ -191,8 +201,9 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		seen[k]++
 		switch had := kinds[k]; {
-		case had == "":
+		case had == "" || had == zeroKind && (kind == "number" || kind == "duration" || kind == "bytes"):
 			kinds[k] = kind
+		case kind == zeroKind && (had == "number" || had == "duration" || had == "bytes"):
 		case kind != "" && kind != had:
 			kinds[k] = "text"
 		}
@@ -252,8 +263,11 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 	out.More = max(0, len(names)-maxShapeFields)
 	for _, k := range names[:min(len(names), maxShapeFields)] {
 		kind := kinds[k]
-		if kind == "" {
+		switch kind {
+		case "":
 			kind = "text"
+		case zeroKind:
+			kind = "number"
 		}
 		out.Fields = append(out.Fields, ShapeField{Name: k.name, Kind: kind, In: k.in})
 	}
