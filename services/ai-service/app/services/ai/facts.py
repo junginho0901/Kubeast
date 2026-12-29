@@ -196,6 +196,21 @@ def _level_text(value: Any) -> str:
     return value if _str(value, MAX_FILTER_TEXT) and "\n" not in value and "\r" not in value else ""
 
 
+_SHAPE_KINDS = ("number", "duration", "bytes", "text")
+_SHAPE_IN = ("json", "logfmt", "field")
+
+
+def _shapes(raw: Any) -> Dict[str, Any]:
+    """How the lines read are written, as the server's log read tells it: counts, field names and their kinds."""
+    if not isinstance(raw, dict):
+        return {}
+    out: Dict[str, Any] = {k: raw[k] for k in ("json", "logfmt", "other") if _count(raw.get(k)) and raw[k]}
+    if fields := [{"name": f["name"], "kind": f["kind"], "in": f["in"]} for f in _rows(raw.get("fields"), 20)
+                  if _plain(f.get("name")) and f.get("kind") in _SHAPE_KINDS and f.get("in") in _SHAPE_IN]:
+        out["fields"] = fields
+    return out
+
+
 def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
@@ -216,6 +231,8 @@ def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
         found = raw.get(key) if isinstance(raw.get(key), dict) else {}
         if kept := {k: _level_text(found.get(k)) for k in ("error", "warning", "warning_or_worse") if _level_text(found.get(k))}:
             out[key] = kept
+    if shapes := _shapes(raw.get("shapes")):
+        out["shapes"] = shapes
     if _str(raw.get("failed"), 600):
         out["failed"] = True
     if ref := _ref(raw.get("ref"), refs):
@@ -326,6 +343,20 @@ def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
     return lines
 
 
+def _shape_lines(levels: Dict[str, Any], of: str) -> List[str]:
+    shapes = levels.get("shapes")
+    if not shapes:
+        return []
+    counts = ", ".join(f"{shapes[k]} {word}" for k, word in (("json", "JSON"), ("logfmt", "logfmt"), ("other", "other text")) if k in shapes)
+    line = f"- How the newest lines read{of} are written: {counts or 'not counted'}."
+    if fields := shapes.get("fields"):
+        said = ", ".join(f"{f['name']} ({f['kind']}, {f['in']})" for f in fields)
+        line += f" Their fields: {_fenced(said)}. A json or logfmt field needs that parser first, a duration or bytes one its conversion."
+    if "other" in shapes:
+        line += " The other text's format is unknown: name no field of it."
+    return [line]
+
+
 def _level_lines(levels: Dict[str, Any]) -> List[str]:
     of = f" of query {ref_words(levels['ref'])}" if levels.get("ref") else ""
     if levels.get("failed"):
@@ -338,8 +369,8 @@ def _level_lines(levels: Dict[str, Any]) -> List[str]:
     if carried and filters and levels.get("name"):
         counts = ", ".join(f"{v['value']} {v['lines']}" for v in levels.get("values") or [])
         lines.append(f"- Log levels{of}: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
-                     + (f" ({_fenced(counts)})" if counts else "") + ". When the person asks for errors or warnings, copy one of "
-                     "these filters exactly after the stream selector and never search the line for the word: "
+                     + (f" ({_fenced(counts)})" if counts else "") + ". For errors or warnings copy one of these exactly after the "
+                     "stream selector and never search the line for the word: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
     elif carried == 0 and (text := levels.get("text_filters")):
         lines.append(f"- None of the newest {seen} lines{of} carries a level. For errors or warnings copy one of these exactly: "
@@ -389,6 +420,7 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
     lines += _list_lines(facts.get("lists") or [])
     if levels := facts.get("levels"):
         lines += _level_lines(levels)
+        lines += _shape_lines(levels, f" of query {ref_words(levels['ref'])}" if levels.get("ref") else "")
     if (result := facts.get("result")) and result["rows"] == 0:
         lines.append(f"- Query {ref_words(result['ref'])} ran and returned 0 rows. That is not an error.")
         if why := result.get("why"):
