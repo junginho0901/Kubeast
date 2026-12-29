@@ -491,8 +491,8 @@ def _read(name: str, args: dict, body: str, recut: bool = False) -> Optional[Ite
         words, known = _window(args, doc, _FIXED_WINDOWS)
         return Item(name, target, words, cut, 0, known)
     if name == "metrics_query":
-        # as tool-server: a range with range=true or either end of one (handlers_feature.go isRange)
-        if not (_bool(args, "range") or _str(args, "since_time") or _str(args, "until_time")):
+        # as tool-server: a range with range=true or a window (handlers_feature.go isRange)
+        if not (_bool(args, "range") or _str(args, "since") or _str(args, "since_time") or _str(args, "until_time")):
             return Item(name, _NONE, _w("순간값(조회 시각)", "instant value (when asked)"), cut, 0)
         t1, t2 = (_time(doc.get("start")), _time(doc.get("end"))) if doc is not None else (None, None)
         if t1 is not None and t2 is not None:  # the range the tool queried, whatever the arguments said

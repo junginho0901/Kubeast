@@ -229,7 +229,7 @@ const (
 )
 
 // handlePrometheusQuery runs PromQL through k8s-service: an instant query, or
-// a range over `since` when range=true. The cluster's own Prometheus (or the
+// a range when range=true or a window (since, since_time, until_time) is given. The cluster's own Prometheus (or the
 // external store with the cluster's label) answers; results are capped.
 func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	promql := strings.TrimSpace(argString(args, "promql", ""))
@@ -239,7 +239,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	q := url.Values{"query": {promql}}
 	path := "/prometheus/query"
 	sinceTime, untilTime := argString(args, "since_time", ""), argString(args, "until_time", "")
-	isRange := argBool(args, "range") || sinceTime != "" || untilTime != ""
+	isRange := argBool(args, "range") || argString(args, "since", "") != "" || sinceTime != "" || untilTime != ""
 	var since time.Duration
 	var start, end time.Time
 	step := 0

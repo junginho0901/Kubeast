@@ -428,8 +428,9 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "name": "metrics_query",
             "description": (
                 "Run a PromQL expression against the Prometheus Kubeast reads for this cluster (its own Prometheus Service, or the external store "
-                "registered for it — Kubeast adds the cluster matcher). Instant by default; range=true returns points over since (default 1h, at most "
-                "168h), or over since_time–until_time for a fixed window; step is automatic (at least 15s). Do not guess metric or label names: find "
+                "registered for it — Kubeast adds the cluster matcher). Instant by default (one moment: put a period to total or average over "
+                "in the expression, e.g. increase(m[24h])); range=true, since or since_time–until_time return points over a window "
+                "(default 1h, at most 168h); step is automatic (at least 15s). Do not guess metric or label names: find "
                 "them first with metrics_names and metrics_labels. Aggregate when many series may match (sum by (namespace), topk(10, …)): "
                 "results are capped at 100 series and 120 points each, and a result marked truncated must not be answered from — narrow it and query "
                 "again. {\"status\":\"unavailable\"} means no Prometheus reaches this cluster: use get_pod_metrics / get_node_metrics for current "

@@ -279,9 +279,9 @@ def _moment(value: Any, now_ms: int) -> Optional[int]:
 
 
 def _asks_for_range(args: dict) -> bool:
-    """metrics_query answers a series, not one value, with range, chart or a fixed window (tools.py)."""
+    """metrics_query answers a series, not one value, with range, chart or a window (tools.py)."""
     return (any(str(args.get(k)).strip().lower() in ("true", "1") for k in ("range", "chart"))
-            or any(_text(args.get(k)) for k in ("since_time", "until_time")))
+            or any(_text(args.get(k)) for k in ("since", "since_time", "until_time")))
 
 
 def _rfc3339_ms(value: Any) -> Optional[int]:
