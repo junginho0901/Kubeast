@@ -246,32 +246,31 @@ func lastRunes(s string, n int) string {
 }
 
 // labelName is the key of the credential name a text ends with, when it is written as these rules read it.
-func labelName(before string, decoratedAfter bool) (key string, korean bool) {
+func labelName(before string, decoratedAfter, english bool) string {
 	stripped := strings.TrimRight(before, " \t")
 	bare := strings.TrimRight(strings.TrimRight(stripped, marks), "_")
 	if endsWithAny(bare, koreanEnds) {
-		key = koreanKey(bare)
-		return key, key != ""
+		return koreanKey(bare)
 	}
-	if !endsWithAny(strings.ToLower(lastBytes(bare, 16)), englishEnds) {
-		return "", false
+	if !english || !endsWithAny(strings.ToLower(lastBytes(bare, 16)), englishEnds) {
+		return ""
 	}
 	m := englishName.FindStringSubmatchIndex(bare)
 	if m == nil {
-		return "", false
+		return ""
 	}
 	name, start := bare[m[2]:m[3]], m[2]
 	decorated := decoratedAfter || bare != stripped || (start > 0 && strings.IndexByte(marks, bare[start-1]) >= 0) ||
 		strings.HasSuffix(bare[:start], "__")
 	if !decorated && !spacedName.MatchString(name) {
-		return "", false
+		return ""
 	}
-	key = strings.ReplaceAll(name, " ", "_")
+	key := strings.ReplaceAll(name, " ", "_")
 	l := strings.ToLower(key)
 	if !keyIsSensitive(key) && !endsWithAny(l, []string{"password", "passwd", "secret", "token"}) {
-		return "", false
+		return ""
 	}
-	return key, false
+	return key
 }
 
 func maskLabels(s string, st *Stats) string {
@@ -291,8 +290,8 @@ func maskLabels(s string, st *Stats) string {
 		prefix := labelPrefix.FindString(s[i+sep:])
 		at := i + sep + len(prefix)
 		decorated := strings.TrimRight(prefix, " \t") != "" || (at < len(s) && strings.IndexByte("`*_", s[at]) >= 0)
-		key, korean := labelName(lastRunes(s[:i], nameWindow), decorated)
-		if key == "" || (s[i] == '=' && !korean) { // = after an English name is the inline rule's
+		key := labelName(lastRunes(s[:i], nameWindow), decorated, s[i] != '=') // = after an English name is the inline rule's
+		if key == "" {
 			continue
 		}
 		m := labelValue.FindStringSubmatchIndex(s[at:])

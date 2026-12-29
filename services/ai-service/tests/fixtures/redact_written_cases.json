@@ -544,6 +544,41 @@
    "name": "pair inside a string folded as YAML writes a long one",
    "input": "  app.json: \"{\\\"h0\\\":\\\"that then\\\",\\\"DB_PASSWORD\\\":\\\"Server=db.example;User Id=app;Password=Qz7demo-pw\n    Lm8demo;Encrypt=true\\\",\\t\\\"z\\\":\\\"TAILok\\\"}\"",
    "want": "  app.json: \"{\\\"h0\\\":\\\"that then\\\",\\\"DB_PASSWORD\\\":\\\"<REDACTED:DB_PASSWORD>\\\",\\t\\\"z\\\":\\\"TAILok\\\"}\""
+  },
+  {
+   "name": "pair in a JSON string YAML folded, value with a backslash",
+   "input": "  app.json: '{\"host\": \"db.example\", \"password\": \"Qz7demo-pw bbbb cccc\n    dddd\\\\ Lm8demo\", \"zone\": \"TAILok\"}'",
+   "want": "  app.json: '{\"host\": \"db.example\", \"password\": \"<REDACTED:password>\", \"zone\": \"TAILok\"}'"
+  },
+  {
+   "name": "pair in a JSON string YAML folded in a nested list, value with a backslash",
+   "input": "      - cfg: '{\"host\": \"db.example\", \"password\": \"Qz7demo-pw bbbb\\\\\n          cccc dddd\n          Lm8demo\"}'",
+   "want": "      - cfg: '{\"host\": \"db.example\", \"password\": \"<REDACTED:password>\"}'"
+  },
+  {
+   "name": "pair in a JSON string YAML folded again after the closing quote",
+   "input": "  app.json: '{ \"db\": { \"password\": \"Qz7demo-pw bbbb\\\\cccc dddd\n    eeee Lm8demo\"\n    }, \"zone\": \"TAILok\" }'",
+   "want": "  app.json: '{ \"db\": { \"password\": \"<REDACTED:password>\"\n    }, \"zone\": \"TAILok\" }'"
+  },
+  {
+   "name": "escaped env entry cut off, a quoted credential on the next line",
+   "input": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"Qz7demo-pw\nDB_PASSWORD=\\\"Lm8demo Wv9demo\\\"",
+   "want": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"<REDACTED:API_TOKEN>\nDB_PASSWORD=<REDACTED:DB_PASSWORD>"
+  },
+  {
+   "name": "escaped env entry cut off, an indented quoted credential on a later line",
+   "input": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"Qz7demo-pw\n    retrying\n    password: \\\"Lm8demo Wv9demo\\\"",
+   "want": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"<REDACTED:API_TOKEN>\n    retrying\n    password: <REDACTED:password>"
+  },
+  {
+   "name": "escaped env entry cut off, a later credential that begins with a comma",
+   "input": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"Qz7demo-pw\n  DB_PASSWORD=\\\",Lm8demo Wv9demo\\\"",
+   "want": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"<REDACTED:API_TOKEN>\n  DB_PASSWORD=<REDACTED:DB_PASSWORD>"
+  },
+  {
+   "name": "escaped env entry cut off, a later credential that begins with a closing brace",
+   "input": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"Qz7demo-pw\n  DB_PASSWORD=\\\"}Lm8demo Wv9demo\\\"",
+   "want": "{\\\"name\\\":\\\"API_TOKEN\\\",\\\"value\\\":\\\"<REDACTED:API_TOKEN>\n  DB_PASSWORD=<REDACTED:DB_PASSWORD>"
   }
  ],
  "kept": [
@@ -703,7 +738,9 @@
   "level=info msg=\"{\\\"name\\\":\\\"LOG_LEVEL\\\",\\\"value\\\":\\\"debug\\\"}\" code=1",
   "level=info msg=\"{\\\"value\\\":\\\"debug\\\",\\\"name\\\":\\\"LOG_LEVEL\\\"}\" code=1",
   "level=info msg=\"{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"valueFrom\\\":{\\\"secretKeyRef\\\":{\\\"name\\\":\\\"db-conn\\\",\\\"key\\\":\\\"url\\\"}}}\" code=1",
-  "level=info msg=\"[{\\\"name\\\":\\\"LOG_LEVEL\\\",\\\"value\\\":\\\"debug\\\"},{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"valueFrom\\\":{\\\"fieldRef\\\":{\\\"fieldPath\\\":\\\"x\\\"}}}]\" code=1"
+  "level=info msg=\"[{\\\"name\\\":\\\"LOG_LEVEL\\\",\\\"value\\\":\\\"debug\\\"},{\\\"name\\\":\\\"DB_PASSWORD\\\",\\\"valueFrom\\\":{\\\"fieldRef\\\":{\\\"fieldPath\\\":\\\"x\\\"}}}]\" code=1",
+  "{\"level\":\"info\",\"msg\":\"retry\",\"password\":\n2026-12-28T01:02:03Z ERROR \"refused\"}",
+  "  a: '{\"name\": \"LOG_LEVEL\", \"value\":\n    \"debug\"}'"
  ],
  "objects": [
   {

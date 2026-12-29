@@ -21,6 +21,19 @@ func JSONNumbered(s string, o Options, n *Numbers) (out string, st Stats, ok boo
 	if start < 0 || !json.Valid([]byte(s[start:])) {
 		return s, st, false
 	}
+	if o.reading == readBoth && o.Enabled {
+		o.reading = readNow
+		now, st, _ := JSONNumbered(s, o, n)
+		o.reading, o.Numbered = readFloor, false
+		floor, _, _ := JSONNumbered(s, o, nil)
+		out, more := keepHidden(s, now, floor)
+		st.add("key_name", more)
+		if more > 0 && !json.Valid([]byte(out[jsonStart(out):])) { // a number behind a mark: today's rules read what 0.9.1's left
+			o.reading = readNow
+			out, st, _ = JSONNumbered(floor, o, n)
+		}
+		return out, st, true
+	}
 	if n == nil {
 		n = &Numbers{}
 	}
@@ -113,7 +126,7 @@ func (w *jsonRewriter) value(start, end int, secret bool) {
 		w.object(start, end, secret)
 	case '[':
 		es := w.elements(start, end)
-		if w.opts.on("key_name") && !w.read[start] {
+		if w.opts.reading != readFloor && w.opts.on("key_name") && !w.read[start] {
 			w.readList(start, es)
 		}
 		for _, e := range es {
@@ -199,12 +212,14 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 			envSecret = value // a container env entry: the key is "value", so the name decides
 		}
 	}
-	if w.opts.on("key_name") {
+	if w.opts.reading != readFloor && w.opts.on("key_name") {
 		w.readCommand(ms)
 	}
 	for _, m := range ms {
 		w.text(m.keyStart, m.keyEnd)
-		w.memberList(m)
+		if w.opts.reading != readFloor {
+			w.memberList(m)
+		}
 		value, isString := w.stringOf(m.valueStart, m.valEnd)
 		isNumber := startsNumber(w.src[m.valueStart])
 		if isNumber {
@@ -225,7 +240,7 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 		case secret && m.key == lastAppliedName && !isPlaceholderValue(value):
 			w.replace(m.valueStart, m.valEnd, `"`+secretPlaceholder+`"`)
 			w.st.add("secret", 1)
-		case isString && (w.member(m.key, m, value) || m.key == "value" && name != "" && w.member(name, m, value)):
+		case w.opts.reading != readFloor && isString && (w.member(m.key, m, value) || m.key == "value" && name != "" && w.member(name, m, value)):
 		case w.amHeaders && m.key == "secrets":
 			w.maskHeaderSecrets(m.valueStart, m.valEnd)
 		case w.amConfig && m.key == "proxy_connect_header" && w.src[m.valueStart] == '{':
