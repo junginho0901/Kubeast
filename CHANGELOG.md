@@ -77,6 +77,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- With the dashboards module on, the menu has the Alerts line without the alert store and AI alert investigation too, for anyone whose grant is not limited to namespaces (with `alerting.mode: b` it also takes `resource.pod.read`). The screen had the Rules tab and nothing led to it; it now opens on that tab.
 - What a resource change did (`limit_effect`) counts an init container's memory and OOM kills; it could say `oom_killed` 0 while an init container was being killed
 - A Warning event about a Node or PersistentVolume that names a namespace is read as that object's, so a node that is there is not said to be gone
 - The `symptom_start` argument tells the model that an alert can fire after the symptom began

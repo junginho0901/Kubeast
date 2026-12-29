@@ -27,7 +27,8 @@ import { useAIState, useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useModulesOn } from '@/modules/useModulesOn'
 import { parsePermissions } from '@/utils/permissions'
 import { usePermission } from '@/hooks/usePermission'
-import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor } from '@/utils/features'
+import { alertsTabs } from '@/utils/alertsTabs'
+import { aiEnabled } from '@/utils/features'
 import { openFloatingChatWith } from '@/utils/floatingChatDraft'
 import './strings'
 import { dashboardsApi } from './api'
@@ -320,9 +321,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   // the panel menu's "ask the AI" only where the floating chat is drawn
   const clusterFeatures = useClusterFeatures().data
   const aiOn = aiEnabled(clusterFeatures)
-  // the nav's own condition for the Alerts entry (components/Layout.tsx), so "g a" goes only where the menu would
+  // the Alerts entry's own condition, so "g a" goes only where the menu would; this module's Rules tab is one of its tabs
   const { has: hasPermission, clusterNamespaces, namespacesOn } = usePermission()
-  const alertsOn = ((aiOn && alertInvestigationEnabled(clusterFeatures)) || alertStoreEnabledFor(clusterFeatures, currentCluster)) && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
+  const alertsOn = alertsTabs({ features: clusterFeatures, clusterId: currentCluster, has: hasPermission, clusterNamespaces, moduleTabs: 1 }).any
   // an empty dashboard offers the editor's "make it with the AI" box where the person may use it
   const aiState = useAIState()
   const modulesOn = useModulesOn()
