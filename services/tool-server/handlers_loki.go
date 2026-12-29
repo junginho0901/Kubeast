@@ -237,6 +237,9 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 		Levels *lokiLevels `json:"levels"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/labels", q, logAlternative, &reply); done {
+		if err != nil && label == "" {
+			err = fmt.Errorf("%w. The names and the level were not read. For errors or warnings still try logs_query once with one level filter on the usual level name after the selector, taking the other names from the person's words; count words only if that fails, and say it is a word count, not a count by level", err)
+		}
 		return out, err
 	}
 	result := map[string]interface{}{"namespace": namespaceOrAll(namespace), "values": reply.Values}

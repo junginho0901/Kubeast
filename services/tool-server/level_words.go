@@ -28,6 +28,23 @@ type lokiLevels struct {
 	Failed        string                   `json:"failed"`
 }
 
+// tryLevelFirst goes where the level's name was not read.
+const tryLevelFirst = "For errors or warnings run logs_query once with one level filter (try_filters: the usual names, not read from this store); a 0 from it is checked there (level_check). Count the words of the failure only if the filter cannot run or the check finds no level on the lines, and say it is a word count, not a count by level."
+
+// levelGuess is a filter on the usual names of a level, for a store whose names were not read: detected_level is the one
+// Loki adds itself.
+func levelGuess(victoriaLogs bool) map[string]string {
+	guess := map[string]string{}
+	for class, words := range map[string]string{"error": "error|err|fatal|panic|critical|crit|emerg|alert", "warning": "warn|warning"} {
+		if victoriaLogs {
+			guess[class] = `level:~"(?i)^(` + words + `)$"`
+		} else {
+			guess[class] = `| detected_level=~"(?i)(` + words + `)" or level=~"(?i)(` + words + `)"`
+		}
+	}
+	return guess
+}
+
 // shapesSaid goes beside the field names of the lines.
 const shapesSaid = "How the lines read are written: names and kinds of fields, no values. To filter by or calculate with a json or logfmt field, add that parser first; a duration or bytes field needs its conversion. Other text has no known field: read some with logs_query before writing a pattern for it."
 
@@ -44,7 +61,8 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 	var note string
 	switch {
 	case lv.Failed != "":
-		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level."
+		level["try_filters"] = levelGuess(victoriaLogs)
+		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level. " + tryLevelFirst
 	case lv.Lines == 0:
 		note = "No line was read for this scope in the window, so nothing is known about levels."
 	case lv.Name == "":
@@ -164,7 +182,7 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	lv := reply.Levels
 	switch {
 	case done || err != nil || (lv != nil && lv.Failed != ""):
-		return "Whether the selected lines have a level could not be checked: do not say there are none of that level."
+		return "Whether the selected lines have a level could not be checked: do not say there are none of that level. If a number is still needed, search the failure's words and say it is a word count, not a count by level."
 	case lv == nil:
 		return ""
 	case lv.Lines == 0 && levelInSelector.MatchString(logql):
