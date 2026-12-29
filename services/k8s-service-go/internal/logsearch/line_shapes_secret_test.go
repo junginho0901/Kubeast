@@ -2,6 +2,7 @@ package logsearch
 
 import (
 	"encoding/json"
+	"math/rand"
 	"strings"
 	"testing"
 )
@@ -50,5 +51,69 @@ func TestLineShapesKeepOrdinaryNames(t *testing.T) {
 	if len(s.Fields) != 8 || s.Hidden != 0 {
 		b, _ := json.Marshal(s)
 		t.Fatal(string(b))
+	}
+}
+
+// A pair counts only when its value holds a character other than punctuation, so what stands before such an "=" is not
+// told as a field's name. The encoded texts are made up and put together here from pieces.
+func TestLineShapesCountNoPairWithoutAValue(t *testing.T) {
+	long, short, word := "YWRtaW46"+"QktvcXI4Rzk", "YWRt"+"aW4", "cGFzc3"+"dvcmQ"
+	lines := []string{}
+	for _, end := range []string{"=,", "=;", "=]", "='", "=)", "=}", "=:", "=>", "=()", "=[]{}", "='',", "=<>", "="} {
+		lines = append(lines, "level=info auth=Basic "+long+end+" status=200")
+	}
+	lines = append(lines,
+		"username: "+short+"=, password: "+word+"=,",
+		"level=info status=200 method=GET path=/api/users took=12ms bytes=1234 username: "+short+"=, password: "+word+"=,",
+		"level=info auth=Basic "+long+"== , status=200",
+		"level=info status=200 auth=Basic "+long+"=",
+		"level=info status=200 note=, extra=;")
+	for _, line := range lines {
+		s := shapesOfLines(textLines(line, line), false)
+		b, _ := json.Marshal(s)
+		for _, n := range []string{long, short, word, "note\"", "extra\""} {
+			if strings.Contains(string(b), n) {
+				t.Errorf("%q: %q is told: %s", line, n, b)
+			}
+		}
+		if strings.Contains(line, "status=") && !strings.Contains(string(b), `"status"`) {
+			t.Errorf("%q: the pairs with a value are not told: %s", line, b)
+		}
+	}
+}
+
+// Keys made of random characters are mostly counted, not told. The seed is fixed.
+func TestLineShapesCountMostRandomKeys(t *testing.T) {
+	const n = 4000
+	lower, upper, digits := "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"
+	for _, c := range []struct {
+		name, from string
+		most       int // the keys of n that may be told as names
+	}{
+		{"both cases and digits", lower + upper + digits, n * 5 / 100},
+		{"small letters and digits", lower + digits, n * 7 / 100},
+		{"small letters", lower, 0},
+		{"capitals", upper, 0},
+	} {
+		r := rand.New(rand.NewSource(1))
+		told := 0
+		for range n {
+			b := []byte{lower[r.Intn(len(lower))]}
+			for len(b) < 16 {
+				b = append(b, c.from[r.Intn(len(c.from))])
+			}
+			if c.name == "capitals" {
+				b[0] = upper[r.Intn(len(upper))]
+			}
+			if readsAsName(string(b)) {
+				told++
+			}
+		}
+		if told > c.most {
+			t.Errorf("%s: %d of %d random keys are told, at most %d", c.name, told, n, c.most)
+		}
+	}
+	if readsAsName("sessions_" + "pvcklvvv" + "xydmatmu") {
+		t.Error("a part of 16 small letters is told")
 	}
 }

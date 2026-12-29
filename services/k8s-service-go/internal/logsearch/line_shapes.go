@@ -46,6 +46,9 @@ var (
 	dataLike = regexp.MustCompile(`[0-9a-fA-F]{16}|(?:[0-9][^0-9]*){6}`)
 	// credentialStart is how the keys of common services begin, at the start of a name or of a part of one.
 	credentialStart = regexp.MustCompile(`(?:^|[_.\-@])(?:(?:sk|pk|rk)[\-_](?:live|test|proj|ant|svcacct)|xox[a-z]-|glpat-|gh[pousr]_|github_pat_|npm_|hf_|shpat_|dop_v1_|AKIA|ASIA|AIza|eyJ)`)
+	// longRun is sixteen letters of one case with nothing between them, and digitRun a run of digits.
+	longRun  = regexp.MustCompile(`[a-z]{16}|[A-Z]{16}`)
+	digitRun = regexp.MustCompile(`[0-9]+`)
 	// nameWords are the words of a camelCase part.
 	nameWords   = regexp.MustCompile(`[A-Z]+[a-z]*|[a-z]+`)
 	numberText  = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
@@ -82,13 +85,17 @@ func readsAsName(key string) bool {
 		if len(part) < 8 {
 			continue
 		}
+		// no word is that long, and a name has one number in a part, not two
+		if longRun.MatchString(part) || len(digitRun.FindAllString(part, -1)) >= 2 {
+			return false
+		}
 		// capitals and small letters in runs of one or two, as base64 has them: camelCase words are longer
 		words := nameWords.FindAllString(part, -1)
 		letters := 0
 		for _, w := range words {
 			letters += len(w)
 		}
-		if len(words) >= 3 && letters < len(words)*3 {
+		if len(words) >= 3 && (letters < len(words)*3 || len(part) >= 12 && letters < len(words)*4) {
 			return false
 		}
 	}
@@ -139,8 +146,8 @@ func lineFields(text, sep string, refused map[string]bool) (map[string]string, s
 	var pairs [][]string
 	taken := 0
 	for _, p := range logfmtPair.FindAllStringSubmatch(text, -1) {
-		// "abc=" and "abc==" are the end of an encoded value, not a key with a value
-		if p[2] == "" || strings.HasPrefix(p[2], "=") {
+		// count a pair only when its value holds a character: "abc=", "abc==" and "abc=," end a value, they are no pair
+		if strings.HasPrefix(p[2], "=") || strings.Trim(p[2], "=,;:'()[]{}<>") == "" {
 			continue
 		}
 		pairs = append(pairs, p)
