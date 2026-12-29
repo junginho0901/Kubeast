@@ -283,7 +283,7 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         if tags[0] == "ok":
             out.trace_names, out.trace_cut = [str(v) for v in tags[1]], tags[2]
 
-    words = {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]{2,}", message.lower())}
+    words = {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]+[a-z0-9]", message.lower())}
     parts: List[str] = []
     if items is not None:
         out.templates = templates[1]

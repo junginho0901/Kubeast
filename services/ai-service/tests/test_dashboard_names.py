@@ -101,7 +101,7 @@ async def test_an_empty_panel_is_told_which_value_is_not_there(modules_on, gatew
     assert f'{s["label"]}="{s["wrong"]}" matches no value of {s["label"]}: 2 values: {", ".join(s["have"])}.' in query["message"]
 
 
-async def _empty_panel(gateway, monkeypatch, written, names, have):
+async def _empty_panel(gateway, monkeypatch, written, names, have, time=None):
     """The query of a draft's one panel, whose query answers nothing; the labels route answers names and, of each, have."""
     from app.services import http_shared
     import httpx
@@ -120,8 +120,10 @@ async def _empty_panel(gateway, monkeypatch, written, names, have):
         return before(request)
 
     monkeypatch.setattr(pool._transport, "handler", handle)
-    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"),
-                                        {"dashboard": _doc({"p": _panel("stat", "P", written, unit="ops")})},
+    doc = _doc({"p": _panel("stat", "P", written, unit="ops")})
+    if time:
+        doc["spec"]["time"] = time
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": doc},
                                         authorization=AUTH, cluster="c1")
     (query,) = made.plan["panels"][0]["queries"]
     return query["message"]
@@ -133,8 +135,8 @@ async def _empty_panel(gateway, monkeypatch, written, names, have):
 ])
 async def test_a_label_that_is_not_there_is_answered_with_the_labels_there_are(modules_on, gateway, monkeypatch, asked, there, beside):
     message = await _empty_panel(gateway, monkeypatch, f'sum(rate(a_total{{{asked}="x-1"}}[5m]))', [beside, there], {})
-    assert f"none with the label {asked} (its labels: {', '.join(sorted([beside, there]))})" in message
-    assert f"The closest label to {asked} is {there}." in message
+    assert (f"none with the label {asked}. The closest label to {asked} is {there} "
+            f"(its labels: {', '.join(sorted([beside, there]))})") in message
 
 
 @pytest.mark.parametrize("moved", ["offset 3d", "@ 1700000000"])
@@ -158,3 +160,49 @@ async def test_only_a_name_a_namespace_can_have_is_sent_as_one(monkeypatch, word
     await _gathered(f"{word} errors")
     (route,) = [p for path, p in asked if path == dashboard_builder.METRIC_INFO_PATH]
     assert "namespace" not in route
+
+
+LONG = [f"kubernetes_pod_label_{i}" for i in range(12)]
+
+
+@pytest.mark.parametrize("asked, there", [("pod_name", "pod"), ("servce", "service")])
+async def test_the_closest_label_is_said_before_a_long_list_cuts_the_message(modules_on, gateway, monkeypatch, asked, there):
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate(a_total{{{asked}="x-1"}}[5m]))', [there, *LONG], {})
+    assert f"The closest label to {asked} is {there}" in message
+
+
+@pytest.mark.parametrize("metric, label, value, have", [("a_total", "code", "500", ["200", "404"]),
+                                                        ("jumun_total", "state", "실패", ["완료", "대기"])])
+async def test_a_value_not_seen_yet_is_not_to_be_replaced(modules_on, gateway, monkeypatch, metric, label, value, have):
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate({metric}{{{label}="{value}"}}[5m]))', [label], {label: have})
+    assert message.count("`or vector(0)`") == 1 and message.index("`or vector(0)`") < message.index(have[0])
+
+
+@pytest.mark.parametrize("metric, label", [("a_total", "pod"), ("jumun_total", "service")])
+async def test_a_board_of_a_past_time_is_told_nothing_of_todays_values(modules_on, gateway, monkeypatch, metric, label):
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate({metric}{{{label}="old-1"}}[5m]))', [label], {label: ["new-1"]},
+                                 time={"from": "now-7d", "to": "now-6d"})
+    assert "no value" not in message and "new-1" not in message
+
+
+@pytest.mark.parametrize("metric, label", [("a_total", "pod"), ("jumun_total", "service")])
+async def test_a_condition_written_twice_is_said_once(modules_on, gateway, monkeypatch, metric, label):
+    one = f'rate({metric}{{{label}="typo"}}[5m])'
+    message = await _empty_panel(gateway, monkeypatch, f"sum({one}) / sum({one})", [label], {label: ["other"]})
+    assert message.count(f'{label}="typo" matches') == 1
+
+
+@pytest.mark.parametrize("written", ['sum(rate(a_total{code="200"}[5m])) and sum(rate(a_total{code="201"}[5m]))',
+                                     'sum(rate(a_total{code="200", pod="p", path!="/x"}[5m]))'])
+async def test_values_are_said_to_be_there_on_their_own_only_of_one_plain_selector(modules_on, gateway, monkeypatch, written):
+    message = await _empty_panel(gateway, monkeypatch, written, ["code", "pod", "path"],
+                                 {"code": ["200", "201"], "pod": ["p"], "path": ["/x"]})
+    assert "on its own" not in message
+
+
+@pytest.mark.parametrize("s", SETS)
+async def test_a_namespace_that_ends_a_sentence_is_known(monkeypatch, s):
+    asked = _reads(monkeypatch, s)
+    await _gathered(f"It is for {s['ns']}.")
+    (route,) = [p for path, p in asked if path == dashboard_builder.METRIC_INFO_PATH]
+    assert route["namespace"] == s["ns"]

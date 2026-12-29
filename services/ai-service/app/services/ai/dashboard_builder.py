@@ -1098,11 +1098,11 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
                 query.message += f"; {metric} has no series in the last {since}"
             elif missing and not held[key].get("truncated"):
                 have, _ = plain_names.plain(plain_names.NAME, [str(n) for n in names if n != "__name__"])
-                query.message += (f"; {metric} has series but none with the label {', '.join(missing)}"
+                # ahead of the list: a message is cut at its length
+                closest = "".join(f". The closest label to {label} is {near}" for label in missing
+                                  if (near := store_words.closest_label(label, have)))
+                query.message += (f"; {metric} has series but none with the label {', '.join(missing)}{closest}"
                                   f" (its labels: {', '.join(sorted(have)[:MAX_LABELS_SAID]) or 'none shown'})")
-                for label in missing:
-                    if near := store_words.closest_label(label, have):
-                        query.message += f". The closest label to {label} is {near}."
             elif not missing:
                 query.message += await _wrong_values(client, query, metric, {"selector": metric, "since": since, "cluster": cluster,
                                                      **plans.source_params(query.source)}, values, deadline)
@@ -1111,11 +1111,13 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
 async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[str, str], values: Dict[tuple, Dict[str, Any]],
                         deadline: float) -> str:
     """Which value the query asks of this metric is not one of its label's, as tool-server says it of an empty query, with
-    the time the values are of. Nothing is said of a query that reads another time (offset, @)."""
-    if any(t == "@" or t.lower() == "offset" for t in plans._TOKEN.findall(query.sent)):
+    the time the values are of. Nothing is said of a query that reads another time (offset, @, a range ending before now)."""
+    tokens = plans._TOKEN.findall(query.sent)
+    if query.end is not None or any(t == "@" or t.lower() == "offset" for t in tokens):
         return ""
-    matchers = [m for found in _SELECTOR.finditer(query.sent) if found.group(1) == metric and found.group(2)
-                for m in _EQUAL_MATCHER.findall(found.group(2)) if m[1] in ("=", "=~") and m[2] and m[0] != "__name__"]
+    matchers = list(dict.fromkeys(
+        m for found in _SELECTOR.finditer(query.sent) if found.group(1) == metric and found.group(2)
+        for m in _EQUAL_MATCHER.findall(found.group(2)) if m[1] in ("=", "=~") and m[2] and m[0] != "__name__"))
     out, every, reads = "", True, 0
     for label, op, value in matchers:
         if reads == MAX_VALUES_OF_QUERY:
@@ -1135,9 +1137,13 @@ async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[st
         if store_words.holds(op, value, found) is not True:
             every = False
             out += store_words.wrong_value(label, op, value, found, bool(values[key].get("truncated")))
-    if not out and every and len(matchers) > 1:
+    # only of one selector that leaves nothing out: of more, or with != and !~, the reason can be another
+    if not out and every and len(matchers) > 1 and tokens.count("{") == 1 and not {"!=", "!~"} & set(tokens):
         return " Each value the query asks for is there on its own: they do not occur together, or not in the window."
-    return f" In the series of the last {span_words(int(params['since'][:-1]))}:{out}" if out else ""
+    if not out:
+        return ""
+    return (". If a value is right and has only not occurred yet, keep it and end the query with `or vector(0)`."
+            f" In the series of the last {span_words(int(params['since'][:-1]))}:{out}")
 
 
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:
