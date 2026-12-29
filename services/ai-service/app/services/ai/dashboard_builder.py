@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Set
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units
+from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units, store_words
 from app.services.ai import plain_names
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
@@ -81,6 +81,9 @@ METRIC_INFO_PATH = "/api/v1/obs/prometheus/metrics"
 # At most this many of each extra read of one check: a metric's type, a metric's label names.
 MAX_TYPE_READS = 3
 MAX_LABEL_READS = 3
+# Value lists read to say which value of an empty query is not there: of one query, and of one check.
+MAX_VALUES_OF_QUERY = 2
+MAX_VALUE_READS = 4
 MAX_LABELS_SAID = 15
 # Re-reads of a written panel's "where" alone in one check, each within the check's own time.
 MAX_WHERE_READS = 6
@@ -1076,6 +1079,7 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
     (the store's own label names for it), or that the metric has no series: one read a metric."""
     since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
     held: Dict[tuple, Dict[str, Any]] = {}
+    values: Dict[tuple, Dict[str, Any]] = {}
     for query in (q for row in rows for q in row.queries):
         if query.check != "empty" or query.store != "prometheus":
             continue
@@ -1096,6 +1100,38 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
                 have, _ = plain_names.plain(plain_names.NAME, sorted(str(n) for n in names if n != "__name__"))
                 query.message += (f"; {metric} has series but none with the label {', '.join(missing)}"
                                   f" (its labels: {', '.join(have[:MAX_LABELS_SAID]) or 'none shown'})")
+            elif not missing:
+                query.message += await _wrong_values(client, query, metric, {"selector": metric, "since": since, "cluster": cluster,
+                                                     **plans.source_params(query.source)}, values, deadline)
+
+
+async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[str, str], values: Dict[tuple, Dict[str, Any]],
+                        deadline: float) -> str:
+    """Which value the query asks of this metric is not one of its label's, as tool-server says it of an empty query."""
+    matchers = [m for found in _SELECTOR.finditer(query.sent) if found.group(1) == metric and found.group(2)
+                for m in _EQUAL_MATCHER.findall(found.group(2)) if m[1] in ("=", "=~") and m[2] and m[0] != "__name__"]
+    out, every, reads = "", True, 0
+    for label, op, value in matchers:
+        if reads == MAX_VALUES_OF_QUERY:
+            every = False
+            break
+        key = (metric, query.source, label)
+        if key not in values:
+            if len(values) >= MAX_VALUE_READS:
+                every = False
+                continue
+            values[key] = await _ask(client, METRIC_NAMES_PATH, {**params, "label": label}, deadline)
+        reads += 1
+        found = [v for v in values[key].get("values") or [] if isinstance(v, str)]
+        if not found:
+            every = False
+            continue
+        if store_words.holds(op, value, found) is not True:
+            every = False
+            out += store_words.wrong_value(label, op, value, found, bool(values[key].get("truncated")))
+    if not out and every and len(matchers) > 1:
+        return " Each value the query asks for is there on its own: they do not occur together, or not in the window."
+    return out
 
 
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:
