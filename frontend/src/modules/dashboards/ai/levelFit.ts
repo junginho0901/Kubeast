@@ -102,6 +102,9 @@ function wordSearch(query: string, store: LevelFitInput['store']): { from: numbe
 // a level's name, as k8s-service reads one (logsearch levelName)
 const LEVEL_NAME = /(^|[._])(level|severity|lvl|loglevel)([._](name|text))?$/i
 
+// a stage that gives lines fields the store does not keep (the tool server's parsesLines)
+const PARSER = /\|\s*(?:json|logfmt|pattern|regexp|unpack\w*|extract\w*|label_format)\b/
+
 /** Whether the query filters on a level's name, outside its quoted strings and its stream selector. */
 function filtersALevel(code: string): boolean {
   const bare = code.replace(QUOTED_OR_SELECTOR, (s, at: number) => (code[at + s.length] === ':' && s[0] === '"' ? s.slice(1, -1) : ' '))
@@ -143,6 +146,8 @@ export async function levelFit({ levels, query, store, read }: LevelFitInput): P
     const byLevel = query.slice(0, found.from) + filter + query.slice(found.to)
     return { query, notices: [{ id: 'words_search', action: { id: 'byLevel', query: byLevel } }] }
   }
+  // behind a parser the level may be the line's own: the sample, read without it, says nothing of that
+  if (!held && PARSER.test(code.replace(QUOTED_OR_SELECTOR, '""'))) return same
   const unchecked = (reason: string): LevelFit => ({ query, notices: [{ id: 'level_unchecked', args: { reason: reason.slice(0, 600) } }] })
   let picked: Levels | undefined
   try {
