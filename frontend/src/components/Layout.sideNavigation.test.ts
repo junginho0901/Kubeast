@@ -325,3 +325,40 @@ describe('the Data sources line of an administrator', () => {
     expect(await drawn(undefined)).toEqual([])
   })
 })
+
+// The same conditions as what /alerts has to show. The Go to window lists the menu's lines, so it follows them.
+describe('the Alerts line', () => {
+  const lines = (over: { mode?: 'a' | 'b' | 'c'; store?: boolean; investigation?: boolean; ai?: boolean; permissions?: string[]; namespaces?: string[] }) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const permissions = over.permissions ?? ['menu.dashboard', 'resource.pod.read']
+    qc.setQueryData(['me'], { id: 'u1', name: 'u1', role: { id: 2, name: 'Member', permissions: [] }, created_at: '', updated_at: '', permissions_matrix: { self: permissions }, ...(over.namespaces ? { cluster_namespaces: { self: over.namespaces } } : {}) })
+    qc.setQueryData(['clusters-accessible'], [{ id: 'self', display_name: 'self' }])
+    qc.setQueryData(['cluster-features', 'self'], {
+      prometheus: { enabled: false }, modules: { enabled: ['console'] },
+      ai: { enabled: over.ai ?? true }, alertInvestigation: { enabled: over.investigation ?? false },
+      alertStore: { enabled: over.store ?? false, clusters: ['self'] },
+      ...(over.mode ? { alerting: { mode: over.mode } } : {}),
+    })
+    return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/?cluster=self'] },
+      createElement(QueryClientProvider, { client: qc },
+        createElement(PageContextProvider, null, createElement(ConfirmProvider, null,
+          createElement(ClusterProvider, null, createElement(Layout))))))).includes('href="/alerts"')
+  }
+
+  it('is there with alerting.mode b or c, the alert store or AI alert investigation, and with none of them is not', () => {
+    for (const mode of [undefined, 'a', 'b', 'c'] as const)
+      for (const store of [false, true])
+        for (const investigation of [false, true])
+          for (const ai of [false, true])
+            expect([mode, store, investigation, ai, lines({ mode, store, investigation, ai })]).toEqual([mode, store, investigation, ai, mode === 'b' || mode === 'c' || store || (investigation && ai)])
+  })
+
+  it('is not there for a person the screen has nothing for', () => {
+    for (const mode of ['b', 'c'] as const) {
+      const all = { mode, store: true, investigation: true }
+      expect(lines(all)).toBe(true)
+      expect(lines({ ...all, permissions: ['menu.dashboard'] })).toBe(false)
+      expect(lines({ ...all, namespaces: ['mon'] })).toBe(false)
+    }
+  })
+})

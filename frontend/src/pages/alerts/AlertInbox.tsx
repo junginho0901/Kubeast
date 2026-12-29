@@ -183,7 +183,8 @@ export default function AlertInbox() {
   const activeEngine = activeScreenTab ? undefined : engine.find((x) => x.id === engineTab) ?? (inboxOff && !storeReadable ? engine[0] : undefined)
   // alerting.mode b: the receivers as they are to be written (AlertmanagerConfig objects), beside the store's Routing tab
   const modeB = features.data?.alerting?.mode === 'b' && !features.isPlaceholderData
-  const receiversShown = screenTab === RECEIVERS && modeB && !clusterNamespaces?.length
+  const receiversTab = modeB && !clusterNamespaces?.length && has('resource.pod.read')
+  const receiversShown = screenTab === RECEIVERS && receiversTab
   const routingShown = showRouting && storeReadable && !activeScreenTab && !activeEngine && !receiversShown
   const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown && !activeEngine && !receiversShown
   // the incidents view needs the inbox (and so AI and the webhook) on; with the inbox off it has no button and no view
@@ -447,7 +448,7 @@ export default function AlertInbox() {
             {tr('alertInbox.routing.tab', 'Routing')}
           </Chip>
         )}
-        {modeB && !clusterNamespaces?.length && (
+        {receiversTab && (
           <Chip
             onClick={() => { setShowRouting(false); setShowSilences(false); setShowIncidents(false); setScreenTab(RECEIVERS) }}
             data-testid="alert-tab-receivers"
