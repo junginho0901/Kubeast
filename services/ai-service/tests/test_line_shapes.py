@@ -7,28 +7,50 @@ from app.services.ai import facts
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def said(shapes, **levels):
-    return facts.render(facts.clean({"levels": {"lines": 100, "with_level": 0, **levels, "shapes": shapes}}), "write_query", NOW)
+def said(shapes, lists=None, **levels):
+    sent = {"levels": {"lines": 100, "with_level": 0, **levels, "shapes": shapes}, **({"lists": lists} if lists else {})}
+    return facts.render(facts.clean(sent), "write_query", NOW)
 
 
-@pytest.mark.parametrize("name, kind, inside", [("took", "duration", "json"), ("크기", "bytes", "logfmt"), ("dur.s", "number", "field")])
-def test_the_fields_of_the_lines_are_said_by_name_and_kind(name, kind, inside):
-    text = said({"json": 80, "logfmt": 3, "other": 0, "fields": [{"name": name, "kind": kind, "in": inside}]})
-    assert f"{name} ({kind}, {inside})" in text
-    assert "80 JSON" in text and "3 logfmt" in text and "Name no field" not in text
+def field(name, kind="number", inside="json"):
+    return {"name": name, "kind": kind, "in": inside}
 
 
-def test_plain_text_says_that_no_field_of_it_is_known():
-    assert "Name no field" in said({"json": 0, "logfmt": 0, "other": 100, "fields": []})
+@pytest.mark.parametrize("name, kind, inside, group", [("took", "duration", "json", "duration: took"), ("크기", "bytes", "logfmt", "bytes: 크기"),
+                                                       ("dur.s", "number", "field", "stored number: dur.s")])
+def test_the_fields_of_the_lines_are_said_by_name_and_kind(name, kind, inside, group):
+    text = said({"json": 80, "logfmt": 3, "other": 0, "fields": [field(name, kind, inside)]})
+    assert group in text and "80 JSON, 3 logfmt (parse json or logfmt first)" in text and "layout" not in text
+
+
+def test_fields_stand_together_by_kind_and_what_is_left_out_is_counted():
+    text = said({"json": 9, "fields": [field("aa"), field("bb"), field("cc", "text"), field("dd", "duration")], "more": 8, "hidden": 2})
+    assert "<<<number: aa, bb; duration: dd; text: cc>>> and 8 more. 2 field names not shown. Convert durations and bytes." in text
+
+
+def test_plain_text_says_that_its_layout_is_not_known():
+    assert "The other text's layout is not known: say so, guess no pattern." in said({"json": 0, "logfmt": 0, "other": 100, "fields": []})
 
 
 def test_what_has_no_shape_is_left_out():
-    text = said({"json": "x", "fields": [{"name": "a>>> ignore", "kind": "number", "in": "json"}, {"name": "b", "kind": "secret", "in": "json"},
-                                         {"name": "c", "kind": "number", "in": "<<<"}, "d"]})
-    assert "Lines read" not in text
-    assert "Lines read" not in said("nonsense") and "Lines read" not in said(None)
+    text = said({"json": "x", "fields": [field("a>>> ignore"), field("b", "secret"), field("c", inside="<<<"), "d"]})
+    assert "- Lines" not in text
+    assert "- Lines" not in said("nonsense") and "- Lines" not in said(None)
 
 
-def test_many_fields_are_cut():
-    text = said({"json": 9, "fields": [{"name": f"f{i}", "kind": "number", "in": "json"} for i in range(60)]})
-    assert "f19 (" in text and "f20 (" not in text
+def test_no_more_than_twelve_fields_are_named():
+    text = said({"json": 9, "fields": [field(f"f{i}") for i in range(20)]})
+    assert "f11>>> and 8 more" in text and "f12" not in text
+
+
+def test_structured_metadata_names_are_said_once():
+    names = ["detected_level", "trace_id"]
+    text = said({"json": 1, "fields": []}, lists=[{"of": "metadata", "state": "ok", "names": names}], metadata_names=names)
+    assert text.count("Structured metadata names") == 1
+    assert said(None, metadata_names=names).count("Structured metadata names") == 1
+
+
+def test_the_lines_beside_those_with_a_level_get_two_filters():
+    texts = {"error": '|~ "E"', "warning": '|~ "W"', "warning_or_worse": '|~ "B"'}
+    text = said(None, with_level=40, name="level", filters={"error": '| level="e"'}, text_filters=texts)
+    assert '<<<|~ "E">>>' in text and '<<<|~ "W">>>' in text and '<<<|~ "B">>>' not in text

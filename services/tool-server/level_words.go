@@ -24,7 +24,7 @@ type lokiLevels struct {
 	Filters       map[string]string        `json:"filters"`
 	TextFilters   map[string]string        `json:"text_filters"`
 	Unclassified  []string                 `json:"unclassified"`
-	Shapes        map[string]interface{}   `json:"shapes"`
+	Shapes        *lineShapes              `json:"shapes"`
 	Failed        string                   `json:"failed"`
 }
 
@@ -45,8 +45,74 @@ func levelGuess(victoriaLogs bool) map[string]string {
 	return guess
 }
 
-// shapesSaid goes beside the field names of the lines.
-const shapesSaid = "Field names and kinds of the lines read, no values. A json or logfmt field needs that parser first, a duration or bytes one its conversion. Read other text with logs_query before writing a pattern."
+// lineShapes is how the lines read are written, as k8s-service reads it from them.
+type lineShapes struct {
+	JSON   int `json:"json"`
+	Logfmt int `json:"logfmt"`
+	Other  int `json:"other"`
+	Fields []struct {
+		Name string `json:"name"`
+		Kind string `json:"kind"`
+		In   string `json:"in"`
+	} `json:"fields"`
+	More   int `json:"more"`
+	Hidden int `json:"hidden"`
+}
+
+// said is the shapes in one sentence: the counts, the field names by the kind of their values, never a value.
+func (s *lineShapes) said() string {
+	var counts, parsers []string
+	for _, c := range []struct {
+		n             int
+		word, parsing string
+	}{{s.JSON, "JSON", "json"}, {s.Logfmt, "logfmt", "logfmt"}, {s.Other, "other text", ""}} {
+		if c.n > 0 {
+			counts = append(counts, fmt.Sprintf("%d %s", c.n, c.word))
+			if c.parsing != "" {
+				parsers = append(parsers, c.parsing)
+			}
+		}
+	}
+	out := strings.Join(counts, ", ")
+	if len(parsers) > 0 {
+		out += " (parse " + strings.Join(parsers, " or ") + " first)"
+	}
+	out += "."
+	var kinds []string
+	names := map[string][]string{}
+	converted := false
+	for _, f := range s.Fields {
+		kind := f.Kind
+		if f.In == "field" {
+			kind = "stored " + kind
+		}
+		if names[kind] == nil {
+			kinds = append(kinds, kind)
+		}
+		names[kind] = append(names[kind], f.Name)
+		converted = converted || f.Kind == "duration" || f.Kind == "bytes"
+	}
+	if len(kinds) > 0 {
+		for i, kind := range kinds {
+			kinds[i] = kind + ": " + strings.Join(names[kind], ", ")
+		}
+		out += " Fields: " + strings.Join(kinds, "; ")
+		if s.More > 0 {
+			out += fmt.Sprintf(" and %d more", s.More)
+		}
+		out += "."
+	}
+	if s.Hidden > 0 {
+		out += fmt.Sprintf(" %d field names not shown.", s.Hidden)
+	}
+	if converted {
+		out += " Convert durations and bytes."
+	}
+	if s.Other > 0 {
+		out += " The other text's layout is not known: read some with logs_query before writing a pattern, guess none."
+	}
+	return out
+}
 
 // addLevels puts what the newest lines say about their level into a list of label names. An answer without it (an older
 // k8s-service) adds nothing.
@@ -85,9 +151,8 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 	}
 	level["note"] = note
 	result["level"] = level
-	if len(lv.Shapes) > 0 {
-		lv.Shapes["note"] = shapesSaid
-		result["line_shapes"] = lv.Shapes
+	if lv.Shapes != nil {
+		result["line_shapes"] = lv.Shapes.said()
 	}
 	if len(lv.MetadataNames) > 0 {
 		result["metadata_names"] = lv.MetadataNames

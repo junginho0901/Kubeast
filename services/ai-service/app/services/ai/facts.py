@@ -205,6 +205,7 @@ def _shapes(raw: Any) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
     out: Dict[str, Any] = {k: raw[k] for k in ("json", "logfmt", "other") if _count(raw.get(k)) and raw[k]}
+    out.update({k: raw[k] for k in ("more", "hidden") if _count(raw.get(k)) and raw[k]})
     if fields := [{"name": f["name"], "kind": f["kind"], "in": f["in"]} for f in _rows(raw.get("fields"), 20)
                   if _plain(f.get("name")) and f.get("kind") in _SHAPE_KINDS and f.get("in") in _SHAPE_IN]:
         out["fields"] = fields
@@ -343,21 +344,34 @@ def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
     return lines
 
 
+MAX_SHAPE_FIELDS = 12
+
+
 def _shape_lines(levels: Dict[str, Any], of: str) -> List[str]:
     shapes = levels.get("shapes")
     if not shapes:
         return []
     counts = ", ".join(f"{shapes[k]} {word}" for k, word in (("json", "JSON"), ("logfmt", "logfmt"), ("other", "other text")) if k in shapes)
-    line = f"- Lines read{of}: {counts or 'not counted'}."
-    if fields := shapes.get("fields"):
-        said = ", ".join(f"{f['name']} ({f['kind']}, {f['in']})" for f in fields)
-        line += f" Fields: {_fenced(said)}. Parse json or logfmt first; convert durations and bytes."
+    parsers = " or ".join(k for k in ("json", "logfmt") if k in shapes)
+    line = f"- Lines{of}: {counts or 'not counted'}" + (f" (parse {parsers} first)" if parsers else "") + "."
+    fields = shapes.get("fields") or []
+    groups: Dict[str, List[str]] = {}
+    for f in fields[:MAX_SHAPE_FIELDS]:
+        groups.setdefault(("stored " if f["in"] == "field" else "") + f["kind"], []).append(f["name"])
+    if groups:
+        said = "; ".join(f"{kind}: {', '.join(names)}" for kind, names in groups.items())
+        more = shapes.get("more", 0) + max(0, len(fields) - MAX_SHAPE_FIELDS)
+        line += f" Fields: {_fenced(said)}" + (f" and {more} more" if more else "") + "."
+    if hidden := shapes.get("hidden"):
+        line += f" {hidden} field names not shown."
+    if any(f["kind"] in ("duration", "bytes") for f in fields[:MAX_SHAPE_FIELDS]):
+        line += " Convert durations and bytes."
     if "other" in shapes:
-        line += " Name no field of the other text."
+        line += " The other text's layout is not known: say so, guess no pattern."
     return [line]
 
 
-def _level_lines(levels: Dict[str, Any]) -> List[str]:
+def _level_lines(levels: Dict[str, Any], metadata_said: bool = False) -> List[str]:
     of = f" of query {ref_words(levels['ref'])}" if levels.get("ref") else ""
     if levels.get("failed"):
         head = f"- The log levels{of} could not be read. For errors or warnings use a level name only if label_names lists one; else "
@@ -382,10 +396,10 @@ def _level_lines(levels: Dict[str, Any]) -> List[str]:
     # lines beside the ones that carry a level are found by their words only
     if carried and filters and isinstance(seen, int) and carried < seen and (text := levels.get("text_filters")):
         lines.append(f"- The other {seen - carried} lines carry none. When those matter too, a text search finds them: "
-                     + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
+                     + "; ".join(f"{k}: {_fenced(text[k])}" for k in ("error", "warning") if k in text) + ".")
     if levels.get("unclassified"):
         lines.append(f"- Level values of unknown meaning: {_named(levels['unclassified'])}.")
-    if levels.get("metadata_names"):
+    if levels.get("metadata_names") and not metadata_said:
         lines.append(f"- Structured metadata names{of}: {_named(levels['metadata_names'])}. Never write one inside the stream "
                      'selector {}; write it after the selector as | name="value".')
     return lines
@@ -423,7 +437,8 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
                          "count_over_time()): write a search query and say so.")
     lines += _list_lines(facts.get("lists") or [])
     if levels := facts.get("levels"):
-        lines += _level_lines(levels)
+        listed = any(e["of"] == "metadata" and e["state"] == "ok" and e.get("names") for e in facts.get("lists") or [])
+        lines += _level_lines(levels, metadata_said=listed)
         lines += _shape_lines(levels, f" of query {ref_words(levels['ref'])}" if levels.get("ref") else "")
     if (result := facts.get("result")) and result["rows"] == 0:
         lines.append(f"- Query {ref_words(result['ref'])} ran and returned 0 rows. That is not an error.")

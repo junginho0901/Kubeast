@@ -13,7 +13,7 @@ import (
 
 const (
 	// maxShapeFields is how many field names of the lines an answer names.
-	maxShapeFields = 20
+	maxShapeFields = 12
 	// maxShapedLine is the longest line read for its field names; a longer one counts as plain text.
 	maxShapedLine = 8 << 10
 )
@@ -27,6 +27,8 @@ type LineShapes struct {
 	Fields []ShapeField `json:"fields"`
 	// Hidden counts the field names that are not told: one line alone has it, or it does not read as a name.
 	Hidden int `json:"hidden,omitempty"`
+	// More counts the names past the most that are told.
+	More int `json:"more,omitempty"`
 }
 
 // ShapeField is one name: Kind is "number", "duration", "bytes" or "text" (values of more than one kind are text); In is
@@ -237,6 +239,7 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		return a.name+" "+a.in < b.name+" "+b.in
 	})
+	out.More = max(0, len(names)-maxShapeFields)
 	for _, k := range names[:min(len(names), maxShapeFields)] {
 		kind := kinds[k]
 		if kind == "" {

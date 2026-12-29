@@ -20,7 +20,7 @@ export interface Levels {
   text_filters: Partial<Record<LevelGroup, string>>
   unclassified: string[]
   // how the lines are written: field names and kinds, never a value (none from an older k8s-service)
-  shapes?: { json: number; logfmt: number; other: number; fields: { name: string; kind: string; in: string }[] }
+  shapes?: { json: number; logfmt: number; other: number; fields: { name: string; kind: string; in: string }[]; more?: number; hidden?: number }
   failed: string
 }
 

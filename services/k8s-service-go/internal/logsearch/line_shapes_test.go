@@ -82,3 +82,10 @@ func TestLevelsAnswerTheShapeOfTheLinesOfBothStores(t *testing.T) {
 		}
 	}
 }
+
+func TestLineShapesNameTwelveFieldsAndCountTheRest(t *testing.T) {
+	line := `{"a":1,"b":1,"c":1,"d":1,"e":1,"f":1,"g":1,"h":1,"i":1,"j":1,"k":1,"l":1,"m":1,"n":1,"o":1}`
+	if s := shapesOfLines(textLines(line, line), false); len(s.Fields) != 12 || s.More != 3 || s.Hidden != 0 {
+		t.Fatalf("%+v", s)
+	}
+}
