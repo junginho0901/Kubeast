@@ -1,0 +1,1601 @@
+### absent
+== dom
+<div>
+ <div class="@7f23541e" data-testid="table-panel">
+  <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:0px;scrollPaddingTop:240px">
+   <table class="@196d0848">
+    <caption class="sr-only">
+     "Panel"
+    <thead class="@b90ddfc3">
+     <tr>
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:code" scope="col">
+       <button class="@9100768d" type="button">
+        "code"
+       <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:namespace" scope="col">
+       <button class="@9100768d" type="button">
+        "namespace"
+       <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:pod" scope="col">
+       <button class="@9100768d" type="button">
+        "pod"
+       <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col">
+       <button class="@9100768d" type="button">
+        "Value"
+       <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+    <tbody class="text-fg-neutral">
+     <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+        "200"
+        " "
+        <span class="text-fg-neutral-muted">
+         "2xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-a"
+      <td class="@43f2bf1a">
+       "16.4"
+     <tr class="@3488679b" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+        "503"
+        " "
+        <span class="text-fg-neutral-muted">
+         "5xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-b"
+      <td class="@43f2bf1a">
+       "495"
+     <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
+        "404"
+        " "
+        <span class="text-fg-neutral-muted">
+         "4xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "canary-c"
+      <td class="@43f2bf1a">
+       "6051"
+== csv
+code,namespace,pod,Value
+200,shop,web-a,16.424
+503,shop,web-b,494.927
+404,shop,canary-c,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@7f23541e" data-testid="table-panel">
+  <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:0px;scrollPaddingTop:240px">
+   <table class="@196d0848">
+    <caption class="sr-only">
+     "Panel"
+    <thead class="@b90ddfc3">
+     <tr>
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:code" scope="col">
+       <button class="@9100768d" type="button">
+        "code"
+       <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:namespace" scope="col">
+       <button class="@9100768d" type="button">
+        "namespace"
+       <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:pod" scope="col">
+       <button class="@9100768d" type="button">
+        "pod"
+       <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col">
+       <button class="@9100768d" type="button">
+        "Value"
+       <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+    <tbody class="text-fg-neutral">
+     <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+        "200"
+        " "
+        <span class="text-fg-neutral-muted">
+         "2xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-a"
+      <td class="@43f2bf1a">
+       "No record"
+     <tr class="@3488679b" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+        "503"
+        " "
+        <span class="text-fg-neutral-muted">
+         "5xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-b"
+      <td class="@43f2bf1a">
+       "No record"
+     <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
+        "404"
+        " "
+        <span class="text-fg-neutral-muted">
+         "4xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "canary-c"
+      <td class="@43f2bf1a">
+       "Ready"
+== csv
+code,namespace,pod,Value (bytes)
+200,shop,web-a,0
+503,shop,web-b,0
+404,shop,canary-c,1
+
+
+### full
+== dom
+<div>
+ <div class="@7f23541e" data-testid="table-panel">
+  <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:240px;scrollPaddingTop:240px">
+   <table class="@dcabdf7a">
+    <caption class="sr-only">
+     "Panel"
+    <thead class="@b90ddfc3">
+     <tr>
+      <th class="@fce1a132" data-testid="table-row-number-head" scope="col">
+       "#"
+      <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+       <button class="@9100768d" type="button">
+        <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <path d="M12 4v16">
+         <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+         <path d="M9 20h6">
+        "code"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id0_" role="listbox">
+       <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+       <button class="@9100768d" type="button">
+        <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <path d="M12 4v16">
+         <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+         <path d="M9 20h6">
+        "namespace"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id1_" role="listbox">
+       <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+       <button class="@9100768d" type="button">
+        <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <path d="M12 4v16">
+         <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+         <path d="M9 20h6">
+        "pod"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id2_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id2_" role="listbox">
+       <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+       <button class="@9100768d" type="button">
+        <svg aria-hidden="true" class="h-3 w-3" data-icon="hash" data-seed-icon="true" data-testid="table-type-icon" data-type="number" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <path clip-rule="evenodd" d="M 10.278 1.836 C 10.921 1.997 11.312 2.649 11.151 3.291 L 10.2 7.087 H 16.29 L 17.386 2.708 C 17.547 2.066 18.199 1.675 18.841 1.836 C 19.484 1.997 19.875 2.649 19.714 3.291 L 18.764 7.087 H 22.02 C 22.683 7.087 23.22 7.625 23.22 8.287 C 23.22 8.95 22.683 9.487 22.02 9.487 H 18.163 L 16.904 14.512 H 20.049 C 20.711 14.512 21.248 15.05 21.248 15.713 C 21.248 16.375 20.711 16.913 20.049 16.913 H 16.303 L 15.207 21.291 C 15.046 21.934 14.395 22.325 13.752 22.164 C 13.109 22.003 12.718 21.351 12.879 20.709 L 13.829 16.913 H 7.74 L 6.644 21.291 C 6.483 21.934 5.831 22.325 5.188 22.164 C 4.545 22.003 4.155 21.351 4.315 20.709 L 5.266 16.913 H 2.02 C 1.358 16.913 0.82 16.375 0.82 15.713 C 0.82 15.05 1.358 14.512 2.02 14.512 H 5.867 L 7.125 9.487 H 3.992 C 3.329 9.487 2.792 8.95 2.792 8.287 C 2.792 7.625 3.329 7.087 3.992 7.087 H 7.726 L 8.823 2.708 C 8.983 2.066 9.635 1.675 10.278 1.836 Z M 9.599 9.487 L 8.341 14.512 H 14.43 L 15.689 9.487 H 9.599 Z" fill="currentColor" fill-rule="evenodd">
+        "Value"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id3_" aria-expanded="false" aria-label="Filter Value" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id3_" role="listbox">
+       <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+    <tbody class="text-fg-neutral">
+     <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
+      <td class="@f773dc0a" data-testid="table-row-number">
+       "1"
+      <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+       <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+        "200"
+        " "
+        <span class="text-fg-neutral-muted">
+         "2xx"
+      <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+       "shop"
+      <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+       "web-a"
+      <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+       "16.4 B"
+     <tr class="@927b8fec" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+      <td class="@f773dc0a" data-testid="table-row-number">
+       "2"
+      <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+       <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+        "503"
+        " "
+        <span class="text-fg-neutral-muted">
+         "5xx"
+      <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+       "shop"
+      <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+       "web-b"
+      <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+       "8.25 min"
+    <tfoot class="@53533e65" data-testid="table-panel-footer">
+     <tr class="@05bfdd53" data-testid="table-footer-line">
+      <td>
+      <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+       "Max"
+      <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+      <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+      <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+       "5.9 KiB"
+     <tr class="@05bfdd53" data-testid="table-footer-line">
+      <td>
+      <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+       "Mean"
+      <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+      <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+      <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+       "2.1 KiB"
+     <tr class="@05bfdd53" data-testid="table-footer-count">
+      <td>
+      <td class="@e4ce14ce" colSpan="4">
+       "Rows: 3"
+  <div class="@34af250d" data-testid="table-panel-pager">
+   <button class="btn-row" disabled="" type="button">
+    "Previous"
+   <span aria-live="polite">
+    "Page 1 of 2"
+   <button class="btn-row" type="button">
+    "Next"
+== csv
+code,namespace,pod,Value (bytes)
+200,shop,web-a,16.424
+503,shop,web-b,8.25 min
+404,shop,canary-c,6051.129
+
+
+### table.header=false (against full)
+@@ 4
+-   <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:240px;scrollPaddingTop:240px">
++   <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:240px;scrollPaddingTop:0px">
+@@ 8
+-     <thead class="@b90ddfc3">
+-      <tr>
+-       <th class="@fce1a132" data-testid="table-row-number-head" scope="col">
+-        "#"
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+-         "code"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id0_" role="listbox">
+-        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+-         "namespace"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id1_" role="listbox">
+-        <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+-         "pod"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id2_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id2_" role="listbox">
+-        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="h-3 w-3" data-icon="hash" data-seed-icon="true" data-testid="table-type-icon" data-type="number" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <g>
+-           <path clip-rule="evenodd" d="M 10.278 1.836 C 10.921 1.997 11.312 2.649 11.151 3.291 L 10.2 7.087 H 16.29 L 17.386 2.708 C 17.547 2.066 18.199 1.675 18.841 1.836 C 19.484 1.997 19.875 2.649 19.714 3.291 L 18.764 7.087 H 22.02 C 22.683 7.087 23.22 7.625 23.22 8.287 C 23.22 8.95 22.683 9.487 22.02 9.487 H 18.163 L 16.904 14.512 H 20.049 C 20.711 14.512 21.248 15.05 21.248 15.713 C 21.248 16.375 20.711 16.913 20.049 16.913 H 16.303 L 15.207 21.291 C 15.046 21.934 14.395 22.325 13.752 22.164 C 13.109 22.003 12.718 21.351 12.879 20.709 L 13.829 16.913 H 7.74 L 6.644 21.291 C 6.483 21.934 5.831 22.325 5.188 22.164 C 4.545 22.003 4.155 21.351 4.315 20.709 L 5.266 16.913 H 2.02 C 1.358 16.913 0.82 16.375 0.82 15.713 C 0.82 15.05 1.358 14.512 2.02 14.512 H 5.867 L 7.125 9.487 H 3.992 C 3.329 9.487 2.792 8.95 2.792 8.287 C 2.792 7.625 3.329 7.087 3.992 7.087 H 7.726 L 8.823 2.708 C 8.983 2.066 9.635 1.675 10.278 1.836 Z M 9.599 9.487 L 8.341 14.512 H 14.43 L 15.689 9.487 H 9.599 Z" fill="currentColor" fill-rule="evenodd">
+-         "Value"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id3_" aria-expanded="false" aria-label="Filter Value" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id3_" role="listbox">
+-        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+### without table.footer (against full)
+@@ 4
+-   <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:240px;scrollPaddingTop:240px">
++   <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:0px;scrollPaddingTop:240px">
+@@ 92
+-     <tfoot class="@53533e65" data-testid="table-panel-footer">
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Max"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-count">
+-       <td>
+-       <td class="@e4ce14ce" colSpan="4">
+-        "Rows: 3"
+### table.footerCalc=["lastNotNull"] (against full)
+@@ 96
+-        "Max"
++        "Last (not null)"
+@@ 101
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
+### table.footerCalc=["last"] (against full)
+@@ 96
+-        "Max"
++        "Last"
+@@ 101
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
+### table.footerCalc=["first"] (against full)
+@@ 96
+-        "Max"
++        "First"
+@@ 100
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
++        "16.4 B"
+### table.footerCalc=["min"] (against full)
+@@ 96
+-        "Max"
++        "Min"
+@@ 100
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
++        "16.4 B"
+### table.footerCalc=["max"] (against full)
+@@ 101
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
+### table.footerCalc=["mean"] (against full)
+@@ 96
+-        "Max"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+### table.footerCalc=["sum"] (against full)
+@@ 96
+-        "Max"
++        "Sum"
+@@ 100
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
++        "6.4 KiB"
+### table.footerCalc=["count"] (against full)
+@@ 96
+-        "Max"
++        "Count"
+@@ 100
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
++        "3.0 B"
+### without table.footerCalc (against full)
+@@ 96
+-        "Max"
++        "Sum"
+@@ 100
+-        "5.9 KiB"
+-      <tr class="@05bfdd53" data-testid="table-footer-line">
+-       <td>
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "Mean"
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
++        "6.4 KiB"
+### table.footerFields=["namespace"] (against full)
+@@ 100
+-        "5.9 KiB"
+@@ 108
+-        "2.1 KiB"
+### table.footerFields=["pod","code"] (against full)
+@@ 100
+-        "5.9 KiB"
+@@ 108
+-        "2.1 KiB"
+### without table.countRows (against full)
+@@ 109
+-      <tr class="@05bfdd53" data-testid="table-footer-count">
+-       <td>
+-       <td class="@e4ce14ce" colSpan="4">
+-        "Rows: 3"
+### without table.pagination (against full)
+### table.cell="color-background" (against full)
+@@ 60
+-      <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
++      <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" tabindex="0">
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@a583fac1" data-testid="table-cell-tinted" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-      <tr class="@927b8fec" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
++      <tr class="@927b8fec" data-row-index="1" data-testid="table-panel-row" style="background:color-mix(in srgb, var(--color-state-warn) 22%, transparent)" tabindex="-1">
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@a583fac1" data-testid="table-cell-tinted" style="background:color-mix(in srgb, var(--color-state-warn) 22%, transparent);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+### table.cell="gauge" (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++        <span class="@0d2b052b" data-mode="gradient" data-share="0.016" data-testid="table-cell-bar">
++         <span aria-hidden="true" class="@eab61546">
++          <span class="@ecfa0cde" style="background:linear-gradient(90deg, transparent, var(--color-state-ok));width:1.6424%">
++         "16.4 B"
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++        <span class="@0d2b052b" data-mode="gradient" data-share="0.495" data-testid="table-cell-bar">
++         <span aria-hidden="true" class="@eab61546">
++          <span class="@ecfa0cde" style="background:linear-gradient(90deg, transparent, var(--color-state-warn));width:49.4927%">
++         "8.25 min"
+### table.cell="pill" (against full)
+@@ 71
+-        "shop"
++        <span class="badge badge-neutral" data-testid="table-cell-pill">
++         "shop"
+-        "web-a"
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++        <span class="badge badge-neutral" data-testid="table-cell-pill">
++         "web-a"
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++        <span class="badge badge-neutral" data-testid="table-cell-pill" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)">
++         "16.4 B"
+@@ 87
+-        "shop"
++        <span class="badge badge-neutral" data-testid="table-cell-pill">
++         "shop"
+-        "web-b"
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
++        <span class="badge badge-neutral" data-testid="table-cell-pill">
++         "web-b"
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++        <span class="badge badge-neutral" data-testid="table-cell-pill" style="background:color-mix(in srgb, var(--color-state-warn) 22%, transparent)">
++         "8.25 min"
+### table.cell="json-view" (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+### without table.cell (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+### table.cellMode="lcd" (against full)
+### without table.cellMode (against full)
+### table.cellValue="hidden" (against full)
+### without table.cellValue (against full)
+### without table.cellRow (against full)
+### without table.filter (against full)
+@@ 19
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id0_" role="listbox">
+@@ 31
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id1_" role="listbox">
+@@ 43
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id2_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id2_" role="listbox">
+@@ 54
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id3_" aria-expanded="false" aria-label="Filter Value" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id3_" role="listbox">
+### table.page=0 (against full)
+@@ 92
++      <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
++       <td class="@f773dc0a" data-testid="table-row-number">
++        "3"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="404">
++        <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
++         <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
++         "404"
++         " "
++         <span class="text-fg-neutral-muted">
++          "4xx"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++        "shop"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="canary-c">
++        "canary-c"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-failed);maxWidth:20px;minWidth:20px;width:20px" title="5.9 KiB">
++        "5.9 KiB"
+@@ 113
+-   <div class="@34af250d" data-testid="table-panel-pager">
+-    <button class="btn-row" disabled="" type="button">
+-     "Previous"
+-    <span aria-live="polite">
+-     "Page 1 of 2"
+-    <button class="btn-row" type="button">
+-     "Next"
+### table.page=500 (against full)
+@@ 92
++      <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
++       <td class="@f773dc0a" data-testid="table-row-number">
++        "3"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="404">
++        <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
++         <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
++         "404"
++         " "
++         <span class="text-fg-neutral-muted">
++          "4xx"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++        "shop"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="canary-c">
++        "canary-c"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-failed);maxWidth:20px;minWidth:20px;width:20px" title="5.9 KiB">
++        "5.9 KiB"
+@@ 113
+-   <div class="@34af250d" data-testid="table-panel-pager">
+-    <button class="btn-row" disabled="" type="button">
+-     "Previous"
+-    <span aria-live="polite">
+-     "Page 1 of 2"
+-    <button class="btn-row" type="button">
+-     "Next"
+### without table.page (against full)
+@@ 92
++      <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
++       <td class="@f773dc0a" data-testid="table-row-number">
++        "3"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="404">
++        <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
++         <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
++         "404"
++         " "
++         <span class="text-fg-neutral-muted">
++          "4xx"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++        "shop"
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="canary-c">
++        "canary-c"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-failed);maxWidth:20px;minWidth:20px;width:20px" title="5.9 KiB">
++        "5.9 KiB"
+@@ 113
+-   <div class="@34af250d" data-testid="table-panel-pager">
+-    <button class="btn-row" disabled="" type="button">
+-     "Previous"
+-    <span aria-live="polite">
+-     "Page 1 of 2"
+-    <button class="btn-row" type="button">
+-     "Next"
+### tableLayout.columns=["namespace"] (against full)
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+-         "code"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id0_" role="listbox">
+-        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+@@ 32
+-         <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
++         <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id1_" role="listbox">
++          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id0_" role="listbox">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+-         "pod"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id2_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id2_" role="listbox">
+-        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="h-3 w-3" data-icon="hash" data-seed-icon="true" data-testid="table-type-icon" data-type="number" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <g>
+-           <path clip-rule="evenodd" d="M 10.278 1.836 C 10.921 1.997 11.312 2.649 11.151 3.291 L 10.2 7.087 H 16.29 L 17.386 2.708 C 17.547 2.066 18.199 1.675 18.841 1.836 C 19.484 1.997 19.875 2.649 19.714 3.291 L 18.764 7.087 H 22.02 C 22.683 7.087 23.22 7.625 23.22 8.287 C 23.22 8.95 22.683 9.487 22.02 9.487 H 18.163 L 16.904 14.512 H 20.049 C 20.711 14.512 21.248 15.05 21.248 15.713 C 21.248 16.375 20.711 16.913 20.049 16.913 H 16.303 L 15.207 21.291 C 15.046 21.934 14.395 22.325 13.752 22.164 C 13.109 22.003 12.718 21.351 12.879 20.709 L 13.829 16.913 H 7.74 L 6.644 21.291 C 6.483 21.934 5.831 22.325 5.188 22.164 C 4.545 22.003 4.155 21.351 4.315 20.709 L 5.266 16.913 H 2.02 C 1.358 16.913 0.82 16.375 0.82 15.713 C 0.82 15.05 1.358 14.512 2.02 14.512 H 5.867 L 7.125 9.487 H 3.992 C 3.329 9.487 2.792 8.95 2.792 8.287 C 2.792 7.625 3.329 7.087 3.992 7.087 H 7.726 L 8.823 2.708 C 8.983 2.066 9.635 1.675 10.278 1.836 Z M 9.599 9.487 L 8.341 14.512 H 14.43 L 15.689 9.487 H 9.599 Z" fill="currentColor" fill-rule="evenodd">
+-         "Value"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id3_" aria-expanded="false" aria-label="Filter Value" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id3_" role="listbox">
+-        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+-        <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+-         <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+-         "200"
+-         " "
+-         <span class="text-fg-neutral-muted">
+-          "2xx"
+@@ 72
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-        "web-a"
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+-        <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+-         <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+-         "503"
+-         " "
+-         <span class="text-fg-neutral-muted">
+-          "5xx"
+@@ 88
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-        "web-b"
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
+@@ 97
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "5.9 KiB"
+@@ 105
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
+@@ 111
+-       <td class="@e4ce14ce" colSpan="4">
++       <td class="@e4ce14ce" colSpan="1">
+@@ 121
+- code,namespace,pod,Value (bytes)
+- 200,shop,web-a,16.424
+- 503,shop,web-b,8.25 min
+- 404,shop,canary-c,6051.129
++ namespace
++ shop
++ shop
++ shop
+### tableLayout.columns=["pod","code"] (against full)
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 18
+-         "code"
++         "pod"
+-         <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
++         <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+@@ 23
+-        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 30
+-         "namespace"
++         "code"
+-         <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
++         <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+@@ 35
+-        <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+-         "pod"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id2_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id2_" role="listbox">
+-        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+-        <button class="@9100768d" type="button">
+-         <svg aria-hidden="true" class="h-3 w-3" data-icon="hash" data-seed-icon="true" data-testid="table-type-icon" data-type="number" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <g>
+-           <path clip-rule="evenodd" d="M 10.278 1.836 C 10.921 1.997 11.312 2.649 11.151 3.291 L 10.2 7.087 H 16.29 L 17.386 2.708 C 17.547 2.066 18.199 1.675 18.841 1.836 C 19.484 1.997 19.875 2.649 19.714 3.291 L 18.764 7.087 H 22.02 C 22.683 7.087 23.22 7.625 23.22 8.287 C 23.22 8.95 22.683 9.487 22.02 9.487 H 18.163 L 16.904 14.512 H 20.049 C 20.711 14.512 21.248 15.05 21.248 15.713 C 21.248 16.375 20.711 16.913 20.049 16.913 H 16.303 L 15.207 21.291 C 15.046 21.934 14.395 22.325 13.752 22.164 C 13.109 22.003 12.718 21.351 12.879 20.709 L 13.829 16.913 H 7.74 L 6.644 21.291 C 6.483 21.934 5.831 22.325 5.188 22.164 C 4.545 22.003 4.155 21.351 4.315 20.709 L 5.266 16.913 H 2.02 C 1.358 16.913 0.82 16.375 0.82 15.713 C 0.82 15.05 1.358 14.512 2.02 14.512 H 5.867 L 7.125 9.487 H 3.992 C 3.329 9.487 2.792 8.95 2.792 8.287 C 2.792 7.625 3.329 7.087 3.992 7.087 H 7.726 L 8.823 2.708 C 8.983 2.066 9.635 1.675 10.278 1.836 Z M 9.599 9.487 L 8.341 14.512 H 14.43 L 15.689 9.487 H 9.599 Z" fill="currentColor" fill-rule="evenodd">
+-         "Value"
+-        <div class="relative ">
+-         <input aria-autocomplete="list" aria-controls="_id3_" aria-expanded="false" aria-label="Filter Value" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+-         <div class="@2eee8721" hidden="">
+-          <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id3_" role="listbox">
+-        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+@@ 63
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++        "web-a"
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-        "shop"
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-        "web-a"
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
+@@ 79
++       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++        "web-b"
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-        "shop"
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-        "web-b"
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
+@@ 98
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "5.9 KiB"
+@@ 106
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
+-        "2.1 KiB"
+@@ 111
+-       <td class="@e4ce14ce" colSpan="4">
++       <td class="@e4ce14ce" colSpan="2">
+@@ 121
+- code,namespace,pod,Value (bytes)
+- 200,shop,web-a,16.424
+- 503,shop,web-b,8.25 min
+- 404,shop,canary-c,6051.129
++ pod,code
++ web-a,200
++ web-b,503
++ canary-c,404
+### tableLayout.align="center" (against full)
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@e7536832" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 24
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@e7536832" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 36
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@e7536832" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 48
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@e7536832" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@33c92c26" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@33c92c26" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@33c92c26" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@f81c4bb9" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@33c92c26" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@33c92c26" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@33c92c26" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@f81c4bb9" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@a71e3079" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@a71e3079" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@a71e3079" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@2d8b01db" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@a71e3079" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@a71e3079" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@a71e3079" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@2d8b01db" style="maxWidth:20px;minWidth:20px;width:20px">
+### tableLayout.align="right" (against full)
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@24f1342b" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 24
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@24f1342b" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 36
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@24f1342b" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 48
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@f7d21e49" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@f7d21e49" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@f7d21e49" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@98b0e90e" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@f7d21e49" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@f7d21e49" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@f7d21e49" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@98b0e90e" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@1807ac22" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@1807ac22" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@1807ac22" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@8c7f136a" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@1807ac22" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@1807ac22" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@1807ac22" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@8c7f136a" style="maxWidth:20px;minWidth:20px;width:20px">
+### without tableLayout.align (against full)
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@dba23e9f" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 24
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@dba23e9f" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 36
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@dba23e9f" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 48
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@9050e519" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@9050e519" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@9050e519" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@98b0e90e" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@9050e519" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@9050e519" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@9050e519" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@98b0e90e" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3550df72" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3550df72" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3550df72" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@8c7f136a" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3550df72" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3550df72" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3550df72" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@8c7f136a" style="maxWidth:20px;minWidth:20px;width:20px">
+### without tableLayout.wrap (against full)
+### tableLayout.cellHeight="lg" (against full)
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@d933d9a5" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@d933d9a5" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@d933d9a5" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@1cdb1dc2" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@d933d9a5" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@d933d9a5" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@d933d9a5" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@1cdb1dc2" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3228b57e" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3228b57e" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3228b57e" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@4ef00ac6" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3228b57e" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3228b57e" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@3228b57e" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@4ef00ac6" style="maxWidth:20px;minWidth:20px;width:20px">
+### without tableLayout.cellHeight (against full)
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@a34cb8a7" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@a34cb8a7" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@a34cb8a7" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@1673ca1c" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@a34cb8a7" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@a34cb8a7" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@a34cb8a7" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@1673ca1c" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@9ffcea68" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@9ffcea68" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@9ffcea68" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@94475c74" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@9ffcea68" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@9ffcea68" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@9ffcea68" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@94475c74" style="maxWidth:20px;minWidth:20px;width:20px">
+### without tableLayout.rowNumbers (against full)
+@@ 10
+-       <th class="@fce1a132" data-testid="table-row-number-head" scope="col">
+-        "#"
+@@ 61
+-       <td class="@f773dc0a" data-testid="table-row-number">
+-        "1"
+@@ 77
+-       <td class="@f773dc0a" data-testid="table-row-number">
+-        "2"
+@@ 94
+-       <td>
+@@ 102
+-       <td>
+@@ 110
+-       <td>
+### without tableLayout.zebra (against full)
+@@ 76
+-      <tr class="@927b8fec" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
++      <tr class="@3488679b" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+### without tableLayout.typeIcons (against full)
+@@ 14
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+@@ 26
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+@@ 38
+-         <svg aria-hidden="true" class="@6a3964fb" data-icon="type" data-testid="table-type-icon" data-type="string" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <path d="M12 4v16">
+-          <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2">
+-          <path d="M9 20h6">
+@@ 50
+-         <svg aria-hidden="true" class="h-3 w-3" data-icon="hash" data-seed-icon="true" data-testid="table-type-icon" data-type="number" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-          <g>
+-           <path clip-rule="evenodd" d="M 10.278 1.836 C 10.921 1.997 11.312 2.649 11.151 3.291 L 10.2 7.087 H 16.29 L 17.386 2.708 C 17.547 2.066 18.199 1.675 18.841 1.836 C 19.484 1.997 19.875 2.649 19.714 3.291 L 18.764 7.087 H 22.02 C 22.683 7.087 23.22 7.625 23.22 8.287 C 23.22 8.95 22.683 9.487 22.02 9.487 H 18.163 L 16.904 14.512 H 20.049 C 20.711 14.512 21.248 15.05 21.248 15.713 C 21.248 16.375 20.711 16.913 20.049 16.913 H 16.303 L 15.207 21.291 C 15.046 21.934 14.395 22.325 13.752 22.164 C 13.109 22.003 12.718 21.351 12.879 20.709 L 13.829 16.913 H 7.74 L 6.644 21.291 C 6.483 21.934 5.831 22.325 5.188 22.164 C 4.545 22.003 4.155 21.351 4.315 20.709 L 5.266 16.913 H 2.02 C 1.358 16.913 0.82 16.375 0.82 15.713 C 0.82 15.05 1.358 14.512 2.02 14.512 H 5.867 L 7.125 9.487 H 3.992 C 3.329 9.487 2.792 8.95 2.792 8.287 C 2.792 7.625 3.329 7.087 3.992 7.087 H 7.726 L 8.823 2.708 C 8.983 2.066 9.635 1.675 10.278 1.836 Z M 9.599 9.487 L 8.341 14.512 H 14.43 L 15.689 9.487 H 9.599 Z" fill="currentColor" fill-rule="evenodd">
+### without tableLayout.hoverOverflow (against full)
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@9a5f93fe" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@9a5f93fe" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@9a5f93fe" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@1799273b" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@9a5f93fe" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@9a5f93fe" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@9a5f93fe" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@1799273b" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@04f18241" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@04f18241" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@04f18241" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@41188f81" style="maxWidth:20px;minWidth:20px;width:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@04f18241" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@04f18241" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@04f18241" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@41188f81" style="maxWidth:20px;minWidth:20px;width:20px">
+### tableLayout.minWidth=1000 (against full)
+### without tableLayout.minWidth (against full)
+### tableLayout.width=1000 (against full)
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+@@ 23
+-        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="1000" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+@@ 35
+-        <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="1000" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+@@ 47
+-        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="1000" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+@@ 58
+-        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="1000" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@650610de" style="maxWidth:1000px;minWidth:1000px;width:1000px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@650610de" style="maxWidth:1000px;minWidth:1000px;width:1000px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@650610de" style="maxWidth:1000px;minWidth:1000px;width:1000px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:1000px;minWidth:1000px;width:1000px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@650610de" style="maxWidth:1000px;minWidth:1000px;width:1000px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@650610de" style="maxWidth:1000px;minWidth:1000px;width:1000px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@650610de" style="maxWidth:1000px;minWidth:1000px;width:1000px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:1000px;minWidth:1000px;width:1000px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="maxWidth:1000px;minWidth:1000px;width:1000px">
++       <td class="@01accc21" style="maxWidth:1000px;minWidth:1000px;width:1000px">
++       <td class="@6fc3f033" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="maxWidth:1000px;minWidth:1000px;width:1000px">
++       <td class="@01accc21" style="maxWidth:1000px;minWidth:1000px;width:1000px">
++       <td class="@6fc3f033" style="maxWidth:1000px;minWidth:1000px;width:1000px">
+### without tableLayout.width (against full)
+@@ 5
+-    <table class="@dcabdf7a">
++    <table class="@dc8a7cb3">
+@@ 12
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:code" scope="col" style="minWidth:20px">
+@@ 23
+-        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:namespace" scope="col" style="minWidth:20px">
+@@ 35
+-        <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="label:pod" scope="col" style="minWidth:20px">
+@@ 47
+-        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+-       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="maxWidth:20px;minWidth:20px;width:20px">
++        <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++       <th aria-sort="none" class="@cb3fe6f6" data-col-key="value:A" scope="col" style="minWidth:20px">
+@@ 58
+-        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="20" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
++        <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+@@ 63
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="200">
++       <td class="@650610de" style="minWidth:20px" title="200">
+@@ 70
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@650610de" style="minWidth:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-a">
++       <td class="@650610de" style="minWidth:20px" title="web-a">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);minWidth:20px" title="16.4 B">
+@@ 79
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="503">
++       <td class="@650610de" style="minWidth:20px" title="503">
+@@ 86
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="shop">
++       <td class="@650610de" style="minWidth:20px" title="shop">
+-       <td class="@650610de" style="maxWidth:20px;minWidth:20px;width:20px" title="web-b">
++       <td class="@650610de" style="minWidth:20px" title="web-b">
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);minWidth:20px" title="8.25 min">
+@@ 95
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="minWidth:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="minWidth:20px">
++       <td class="@01accc21" style="minWidth:20px">
++       <td class="@6fc3f033" style="minWidth:20px">
+@@ 103
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="minWidth:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@01accc21" style="maxWidth:20px;minWidth:20px;width:20px">
+-       <td class="@6fc3f033" style="maxWidth:20px;minWidth:20px;width:20px">
++       <td class="@01accc21" style="minWidth:20px">
++       <td class="@01accc21" style="minWidth:20px">
++       <td class="@6fc3f033" style="minWidth:20px">
+### field displayName (against full)
+### field mappings (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="No record">
++        "No record"
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="No record">
++        "No record"
+@@ 100
+-        "5.9 KiB"
++        "Ready"
+@@ 108
+-        "2.1 KiB"
++        "0.3 B"
+@@ 122
+- 200,shop,web-a,16.424
+- 503,shop,web-b,8.25 min
+- 404,shop,canary-c,6051.129
++ 200,shop,web-a,0
++ 503,shop,web-b,0
++ 404,shop,canary-c,1
+### field noValue (against full)
+### field color-fixed (against full)
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="1642.4%">
++        "1642.4%"
+@@ 100
+-        "5.9 KiB"
++        "605112.9%"
+@@ 108
+-        "2.1 KiB"
++        "218749.3%"
+@@ 121
+- code,namespace,pod,Value (bytes)
++ code,namespace,pod,Value (percentunit)
+### field unit-seconds (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 s">
++        "16.4 s"
+@@ 100
+-        "5.9 KiB"
++        "1.7 hour"
+@@ 108
+-        "2.1 KiB"
++        "36.5 min"
+@@ 121
+- code,namespace,pod,Value (bytes)
++ code,namespace,pod,Value (s)
+### field unit-text (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 widgets">
++        "16.4 widgets"
+@@ 100
+-        "5.9 KiB"
++        "6051.1 widgets"
+@@ 108
+-        "2.1 KiB"
++        "2187.5 widgets"
+@@ 121
+- code,namespace,pod,Value (bytes)
++ code,namespace,pod,Value (widgets)
+### field unit-si (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 W">
++        "16.4 W"
+@@ 100
+-        "5.9 KiB"
++        "6.1 kW"
+@@ 108
+-        "2.1 KiB"
++        "2.2 kW"
+@@ 121
+- code,namespace,pod,Value (bytes)
++ code,namespace,pod,Value (si:W)
+### field thresholds-percentage (against full)
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+### override unit (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 s">
++        "16.4 s"
+@@ 100
+-        "5.9 KiB"
++        "1.7 hour"
+@@ 108
+-        "2.1 KiB"
++        "36.5 min"
+@@ 121
+- code,namespace,pod,Value (bytes)
++ code,namespace,pod,Value (s)
+@@ 124
+- 404,shop,canary-c,6051.129
++ 404,shop,canary-c,5.9 KiB
+### override decimals (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.424 B">
++        "16.424 B"
+@@ 100
+-        "5.9 KiB"
++        "5.909 KiB"
+@@ 108
+-        "2.1 KiB"
++        "2.136 KiB"
+@@ 124
+- 404,shop,canary-c,6051.129
++ 404,shop,canary-c,5.9 KiB
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="No record">
++        "No record"
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="0 s">
++        "0 s"
+@@ 100
+-        "5.9 KiB"
++        "1.0 B"
+@@ 108
+-        "2.1 KiB"
++        "0.3 B"
+@@ 122
+- 200,shop,web-a,16.424
+- 503,shop,web-b,8.25 min
+- 404,shop,canary-c,6051.129
++ 200,shop,web-a,No record
++ 503,shop,web-b,0 s
++ 404,shop,canary-c,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@7f23541e" data-testid="table-panel">
+  <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:0px;scrollPaddingTop:240px">
+   <table class="@196d0848">
+    <caption class="sr-only">
+     "Panel"
+    <thead class="@b90ddfc3">
+     <tr>
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:code" scope="col">
+       <button class="@9100768d" type="button">
+        "code"
+       <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:namespace" scope="col">
+       <button class="@9100768d" type="button">
+        "namespace"
+       <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:pod" scope="col">
+       <button class="@9100768d" type="button">
+        "pod"
+       <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col">
+       <button class="@9100768d" type="button">
+        "Value"
+       <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+    <tbody class="text-fg-neutral">
+     <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+        "200"
+        " "
+        <span class="text-fg-neutral-muted">
+         "2xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-a"
+      <td class="@43f2bf1a">
+       "78.0"
+     <tr class="@3488679b" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+        "503"
+        " "
+        <span class="text-fg-neutral-muted">
+         "5xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-b"
+      <td class="@43f2bf1a">
+       "-"
+     <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
+        "404"
+        " "
+        <span class="text-fg-neutral-muted">
+         "4xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "canary-c"
+      <td class="@43f2bf1a">
+       "6051"
+== csv
+code,namespace,pod,Value
+200,shop,web-a,78.025
+503,shop,web-b,'-
+404,shop,canary-c,6051.129
+
+
+### no value, noValue (against no value)
+@@ 54
+-        "-"
++        "nothing"
+@@ 72
+- 503,shop,web-b,'-
++ 503,shop,web-b,nothing
+### no value, full (against full)
+@@ 74
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="16.4 B">
+-        "16.4 B"
++       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-succeeded);maxWidth:20px;minWidth:20px;width:20px" title="78.0 B">
++        "78.0 B"
+@@ 90
+-       <td class="@a583fac1" data-testid="table-cell-colored-text" style="color:var(--color-notice-text-warning);maxWidth:20px;minWidth:20px;width:20px" title="8.25 min">
+-        "8.25 min"
++       <td class="@a583fac1" style="maxWidth:20px;minWidth:20px;width:20px" title="-">
++        "-"
+@@ 108
+-        "2.1 KiB"
++        "3.0 KiB"
+@@ 122
+- 200,shop,web-a,16.424
+- 503,shop,web-b,8.25 min
++ 200,shop,web-a,78.025
++ 503,shop,web-b,'-
+### classes
+@01accc21 px-2 py-2 text-left truncate whitespace-nowrap hover:whitespace-normal hover:break-words text-fg-neutral-muted 
+@04f18241 px-2 py-2 text-left whitespace-nowrap text-fg-neutral-muted 
+@05bfdd53 border-t border-stroke-neutral-muted
+@0d2b052b flex items-center justify-end gap-2
+@133ac3f4 inline-flex items-center gap-1
+@1673ca1c px-2 py-1 text-left font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@1799273b px-2 py-2 text-left font-mono whitespace-nowrap 
+@1807ac22 px-2 py-2 text-right truncate whitespace-nowrap hover:whitespace-normal hover:break-words text-fg-neutral-muted 
+@196d0848 w-full text-xs w-full text-left text-xs
+@1cdb1dc2 px-2 py-3 text-left font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@24f1342b relative px-1 py-0.5 font-medium  text-right
+@2d8b01db px-2 py-2 text-center font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words  
+@2eee8721 absolute left-0 overflow-hidden menu p-0 text-left text-xs font-normal normal-case text-fg-neutral shadow-xl z-200 w-max min-w-full max-w-[min(24rem,90vw)] top-full mt-1
+@3228b57e px-2 py-3 text-left truncate whitespace-nowrap hover:whitespace-normal hover:break-words text-fg-neutral-muted 
+@32adf18f field h-[24px] px-2 text-xs  mt-0.5 h-6! w-full min-w-0
+@33c92c26 px-2 py-2 text-center truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@3488679b group/vrow border-t border-stroke-neutral-muted outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-(--ui-focus)  
+@34af250d flex items-center justify-end gap-2 pt-1 text-xs text-fg-neutral-muted
+@3550df72 px-2 py-2 truncate whitespace-nowrap hover:whitespace-normal hover:break-words text-fg-neutral-muted 
+@41188f81 px-2 py-2 text-left font-mono whitespace-nowrap  
+@43f2bf1a px-2 py-1 text-right font-mono 
+@4ef00ac6 px-2 py-3 text-left font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words  
+@53533e65 sticky bottom-0 z-20 bg-bg-layer-default text-fg-neutral
+@650610de px-2 py-2 text-left truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@6a3964fb lucide lucide-type h-3 w-3
+@6fc3f033 px-2 py-2 text-left font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words  
+@7c9f0a75 absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-fg-brand/60 focus-visible:bg-fg-brand/60 focus-visible:outline-none
+@7f23541e relative flex h-full min-h-0 flex-col
+@8c7f136a px-2 py-2 text-right font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words  
+@9050e519 px-2 py-2 truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@9100768d link-button link-button-neutral inline-flex items-center gap-1 px-1 hover:text-fg-neutral hover:no-underline 
+@927b8fec group/vrow border-t border-stroke-neutral-muted outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-(--ui-focus) bg-bg-neutral-weak/40 
+@94475c74 px-2 py-1 text-left font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words  
+@98b0e90e px-2 py-2 text-right font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@9a5f93fe px-2 py-2 text-left whitespace-nowrap 
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@9ffcea68 px-2 py-1 text-left truncate whitespace-nowrap hover:whitespace-normal hover:break-words text-fg-neutral-muted 
+@a34cb8a7 px-2 py-1 text-left truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@a583fac1 px-2 py-2 text-left font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@a71e3079 px-2 py-2 text-center truncate whitespace-nowrap hover:whitespace-normal hover:break-words text-fg-neutral-muted 
+@b90ddfc3 sticky top-0 z-20 bg-bg-layer-default text-fg-neutral-muted
+@cb3fe6f6 relative px-1 py-0.5 font-medium  text-left
+@d0397a10 overflow-y-auto py-1 max-h-[260px]
+@d933d9a5 px-2 py-3 text-left truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@dba23e9f relative px-1 py-0.5 font-medium  
+@dc8a7cb3 w-full text-xs w-full table-fixed text-left text-xs
+@dcabdf7a w-full text-xs min-w-full w-max table-fixed text-left text-xs
+@e4ce14ce px-2 py-1 text-fg-neutral-muted
+@e7536832 relative px-1 py-0.5 font-medium  text-center
+@eab61546 h-2 w-16 overflow-hidden rounded-sm bg-bg-neutral-weak forced-colors:border forced-colors:border-solid
+@ecfa0cde block h-full forced-color-adjust-none
+@f773dc0a px-1 py-1 text-right font-mono text-fg-neutral-muted 
+@f7d21e49 px-2 py-2 text-right truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@f81c4bb9 px-2 py-2 text-center font-mono truncate whitespace-nowrap hover:whitespace-normal hover:break-words 
+@fce1a132 w-8 bg-bg-layer-default px-1 py-0.5 text-right font-medium
+@ffc866f6 min-h-0 flex-1 overflow-auto

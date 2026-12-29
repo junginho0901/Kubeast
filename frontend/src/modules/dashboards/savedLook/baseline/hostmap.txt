@@ -1,0 +1,385 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-cells="3" data-testid="hostmap-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Host map of 3 cells" class="w-full" data-testid="hostmap-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 600 48">
+    <g data-state="ok" data-testid="hostmap-cell" data-token="neutral" transform="translate(0,0)">
+     <rect fill="var(--color-neutral)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "web-a: 16.4"
+    <g data-state="ok" data-testid="hostmap-cell" data-token="neutral" transform="translate(50,0)">
+     <rect fill="var(--color-neutral)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "web-b: 495"
+    <g data-state="ok" data-testid="hostmap-cell" data-token="neutral" transform="translate(100,0)">
+     <rect fill="var(--color-neutral)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "canary-c: 6051"
+  <ul class="sr-only" data-testid="hostmap-rows">
+   <li>
+    "web-a: 16.4, normal"
+   <li>
+    "web-b: 495, normal"
+   <li>
+    "canary-c: 6051, normal"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-cells="3" data-testid="hostmap-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Host map of 3 cells" class="w-full" data-testid="hostmap-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 600 48">
+    <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(0,0)">
+     <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "web-a: No record"
+    <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(50,0)">
+     <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "web-b: No record"
+    <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(100,0)">
+     <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "canary-c: Ready"
+  <ul class="sr-only" data-testid="hostmap-rows">
+   <li>
+    "web-a: No record, normal"
+   <li>
+    "web-b: No record, normal"
+   <li>
+    "canary-c: Ready, normal"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-cells="3" data-testid="hostmap-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Host map of 3 cells" class="w-full" data-testid="hostmap-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 600 48">
+    <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(0,0)">
+     <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "web-a: 16.4 B"
+    <g data-state="warn" data-testid="hostmap-cell" data-token="state-warn" transform="translate(50,0)">
+     <rect fill="var(--color-state-warn)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+      "!"
+     <title>
+      "web-b: 8.25 min"
+    <g data-state="crit" data-testid="hostmap-cell" data-token="state-crit" transform="translate(100,0)">
+     <rect fill="var(--color-state-crit)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+      "×"
+     <title>
+      "canary-c: 5.9 KiB"
+  <ul class="sr-only" data-testid="hostmap-rows">
+   <li>
+    "web-a: 16.4 B, normal"
+   <li>
+    "web-b: 8.25 min, warning"
+   <li>
+    "canary-c: 5.9 KiB, critical"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### field displayName (against full)
+### field mappings (against full)
+@@ 9
+-       "web-a: 16.4 B"
+-     <g data-state="warn" data-testid="hostmap-cell" data-token="state-warn" transform="translate(50,0)">
+-      <rect fill="var(--color-state-warn)" fill-opacity="0.85" height="48" rx="4" width="48">
+-      <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+-       "!"
++       "web-a: No record"
++     <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(50,0)">
++      <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+-       "web-b: 8.25 min"
+-     <g data-state="crit" data-testid="hostmap-cell" data-token="state-crit" transform="translate(100,0)">
+-      <rect fill="var(--color-state-crit)" fill-opacity="0.85" height="48" rx="4" width="48">
+-      <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+-       "×"
++       "web-b: No record"
++     <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(100,0)">
++      <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+-       "canary-c: 5.9 KiB"
++       "canary-c: Ready"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: No record, normal"
+-     "web-b: 8.25 min, warning"
++     "web-b: No record, normal"
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: Ready, normal"
+@@ 31
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 9
+-       "web-a: 16.4 B"
++       "web-a: 1642.4%"
+@@ 21
+-       "canary-c: 5.9 KiB"
++       "canary-c: 605112.9%"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 1642.4%, normal"
+@@ 28
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: 605112.9%, critical"
+### field unit-seconds (against full)
+@@ 9
+-       "web-a: 16.4 B"
++       "web-a: 16.4 s"
+@@ 21
+-       "canary-c: 5.9 KiB"
++       "canary-c: 1.7 hour"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 16.4 s, normal"
+@@ 28
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: 1.7 hour, critical"
+### field unit-text (against full)
+@@ 9
+-       "web-a: 16.4 B"
++       "web-a: 16.4 widgets"
+@@ 21
+-       "canary-c: 5.9 KiB"
++       "canary-c: 6051.1 widgets"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 16.4 widgets, normal"
+@@ 28
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: 6051.1 widgets, critical"
+### field unit-si (against full)
+@@ 9
+-       "web-a: 16.4 B"
++       "web-a: 16.4 W"
+@@ 21
+-       "canary-c: 5.9 KiB"
++       "canary-c: 6.1 kW"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 16.4 W, normal"
+@@ 28
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: 6.1 kW, critical"
+### field thresholds-percentage (against full)
+@@ 10
+-     <g data-state="warn" data-testid="hostmap-cell" data-token="state-warn" transform="translate(50,0)">
++     <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(50,0)">
++      <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
++      <title>
++       "web-b: 8.25 min"
++     <g data-state="warn" data-testid="hostmap-cell" data-token="state-warn" transform="translate(100,0)">
+@@ 15
+-       "web-b: 8.25 min"
+-     <g data-state="crit" data-testid="hostmap-cell" data-token="state-crit" transform="translate(100,0)">
+-      <rect fill="var(--color-state-crit)" fill-opacity="0.85" height="48" rx="4" width="48">
+-      <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+-       "×"
+-      <title>
+@@ 26
+-     "web-b: 8.25 min, warning"
++     "web-b: 8.25 min, normal"
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: 5.9 KiB, warning"
+### override unit (against full)
+@@ 9
+-       "web-a: 16.4 B"
++       "web-a: 16.4 s"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 16.4 s, normal"
+### override decimals (against full)
+@@ 9
+-       "web-a: 16.4 B"
++       "web-a: 16.424 B"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 16.424 B, normal"
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 9
+-       "web-a: 16.4 B"
+-     <g data-state="warn" data-testid="hostmap-cell" data-token="state-warn" transform="translate(50,0)">
+-      <rect fill="var(--color-state-warn)" fill-opacity="0.85" height="48" rx="4" width="48">
+-      <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+-       "!"
++       "web-a: 0.0 B"
++     <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(50,0)">
++      <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+-       "web-b: 8.25 min"
+-     <g data-state="crit" data-testid="hostmap-cell" data-token="state-crit" transform="translate(100,0)">
+-      <rect fill="var(--color-state-crit)" fill-opacity="0.85" height="48" rx="4" width="48">
+-      <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+-       "×"
++       "web-b: 0 s"
++     <g data-state="ok" data-testid="hostmap-cell" data-token="state-ok" transform="translate(100,0)">
++      <rect fill="var(--color-state-ok)" fill-opacity="0.85" height="48" rx="4" width="48">
+-       "canary-c: 5.9 KiB"
++       "canary-c: 1.0 B"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 0.0 B, normal"
+-     "web-b: 8.25 min, warning"
++     "web-b: 0 s, normal"
+-     "canary-c: 5.9 KiB, critical"
++     "canary-c: 1.0 B, normal"
+@@ 31
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-cells="3" data-testid="hostmap-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Host map of 3 cells" class="w-full" data-testid="hostmap-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 600 48">
+    <g data-state="ok" data-testid="hostmap-cell" data-token="neutral" transform="translate(0,0)">
+     <rect fill="var(--color-neutral)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "web-a: 78.0"
+    <g data-state="none" data-testid="hostmap-cell" data-token="neutral" transform="translate(50,0)">
+     <rect fill="var(--color-neutral)" fill-opacity="0.25" height="48" rx="4" width="48">
+     <title>
+      "web-b: -"
+    <g data-state="ok" data-testid="hostmap-cell" data-token="neutral" transform="translate(100,0)">
+     <rect fill="var(--color-neutral)" fill-opacity="0.85" height="48" rx="4" width="48">
+     <title>
+      "canary-c: 6051"
+  <ul class="sr-only" data-testid="hostmap-rows">
+   <li>
+    "web-a: 78.0, normal"
+   <li>
+    "web-b: -, no data"
+   <li>
+    "canary-c: 6051, normal"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+@@ 13
+-       "web-b: -"
++       "web-b: nothing"
+@@ 22
+-     "web-b: -, no data"
++     "web-b: nothing, no data"
+### no value, full (against full)
+@@ 9
+-       "web-a: 16.4 B"
+-     <g data-state="warn" data-testid="hostmap-cell" data-token="state-warn" transform="translate(50,0)">
+-      <rect fill="var(--color-state-warn)" fill-opacity="0.85" height="48" rx="4" width="48">
+-      <text font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" text-anchor="middle" x="24" y="28">
+-       "!"
++       "web-a: 78.0 B"
++     <g data-state="none" data-testid="hostmap-cell" data-token="neutral" transform="translate(50,0)">
++      <rect fill="var(--color-neutral)" fill-opacity="0.25" height="48" rx="4" width="48">
+-       "web-b: 8.25 min"
++       "web-b: -"
+@@ 24
+-     "web-a: 16.4 B, normal"
++     "web-a: 78.0 B, normal"
+-     "web-b: 8.25 min, warning"
++     "web-b: -, no data"
+@@ 31
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### classes
+@fb9b870a flex h-full min-h-0 flex-col gap-1
+@ffc866f6 min-h-0 flex-1 overflow-auto

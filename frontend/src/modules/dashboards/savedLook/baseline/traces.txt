@@ -1,0 +1,480 @@
+### absent
+== dom
+<div>
+ <div class="@7e08f432">
+  <div class="@0e1519c9" data-cluster="c1" data-testid="trace-waterfall" data-trace="4bf92f3577b34da6a3ce929d0e0e4736">
+   <p class="sr-only" data-testid="trace-summary">
+    "Trace 4bf92f3577b34da6a3ce929d0e0e4736: 3 spans of 3 services over 100 ms."
+    " The longest: GET /orders of web, 100 ms."
+   <div aria-hidden="true" class="@955ea30f">
+    <span class="@acd66061">
+     "4bf92f3577b34da6a3ce929d0e0e4736"
+    <span>
+     "3 spans"
+    <span>
+     "3 services"
+    <span>
+     "100 ms"
+   <div class="@1ee2878f">
+    <span class="@1bb64c13">
+     <svg aria-hidden="true" data-icon="search" fill="none" height="24" viewBox="0 0 24 24" width="24">
+      <g class="icon-line">
+       <g>
+        <path clip-rule="evenodd" d="M 11.311 1.2 C 6.003 1.2 1.7 5.499 1.7 10.805 V 10.818 C 1.7 16.124 6.003 20.422 11.311 20.422 C 13.599 20.422 15.711 19.623 17.363 18.279 L 21.493 22.408 C 21.884 22.799 22.517 22.799 22.907 22.408 C 23.298 22.018 23.298 21.385 22.907 20.994 L 18.777 16.864 C 20.12 15.21 20.922 13.1 20.922 10.805 C 20.922 5.499 16.619 1.2 11.311 1.2 Z M 3.7 10.805 C 3.7 6.605 7.106 3.2 11.311 3.2 C 15.516 3.2 18.922 6.605 18.922 10.805 C 18.922 13.079 17.93 15.121 16.346 16.518 L 16.345 16.52 C 15.007 17.707 13.242 18.422 11.311 18.422 C 7.106 18.422 3.7 15.018 3.7 10.818 V 10.805 Z" fill="currentColor" fill-rule="evenodd">
+      <g class="icon-fill">
+       <g>
+        <path clip-rule="evenodd" d="M 10.811 1 C 5.393 1 1 5.388 1 10.805 V 10.818 C 1 16.234 5.393 20.622 10.811 20.622 C 12.792 20.622 14.644 20.035 16.19 19.019 L 20.286 23.116 C 21.067 23.897 22.333 23.897 23.114 23.116 C 23.895 22.335 23.895 21.068 23.114 20.287 L 19.017 16.19 C 20.033 14.643 20.622 12.792 20.622 10.805 C 20.622 5.388 16.229 1 10.811 1 Z M 3.4 10.805 C 3.4 6.715 6.717 3.4 10.811 3.4 C 14.905 3.4 18.222 6.715 18.222 10.805 C 18.222 13.02 17.256 15.007 15.714 16.368 L 15.712 16.37 C 14.409 17.526 12.692 18.222 10.811 18.222 C 6.717 18.222 3.4 14.907 3.4 10.818 V 10.805 Z" fill="currentColor" fill-rule="evenodd">
+     <input aria-label="Find spans by name, service or attribute" checked="false" class="field-input" data-testid="trace-span-search" placeholder="Find spans by name, service or attribute" type="search">
+   <div class="@76839963" data-testid="trace-toolbar">
+    <div aria-label="Trace views" class="@d4d149b5" role="group">
+     <button aria-pressed="true" data-testid="trace-view-waterfall" type="button">
+      <span class="seg-content">
+       "Waterfall"
+     <button aria-pressed="false" data-testid="trace-view-table" type="button">
+      <span class="seg-content">
+       "Spans"
+     <button aria-pressed="false" data-testid="trace-view-stats" type="button">
+      <span class="seg-content">
+       "Statistics"
+     <button aria-pressed="false" data-testid="trace-view-flame" type="button">
+      <span class="seg-content">
+       "Flame graph"
+     <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+    <button class="btn-row" data-testid="trace-collapse-all" type="button">
+     "Collapse all"
+    <button class="btn-row" data-testid="trace-expand-all" type="button">
+     "Expand all"
+    <button class="btn-row" data-testid="trace-expand-level" disabled="" type="button">
+     "Expand one level"
+    <div aria-label="Colour by" class="@526a2eaa" data-testid="trace-color-basis" role="group">
+     "Colour by"
+     <button aria-pressed="true" class="chip chip-small" data-testid="trace-color-service" type="button">
+      <span class="chip-label">
+       "Service"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-status" type="button">
+      <span class="chip-label">
+       "Status"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-kind" type="button">
+      <span class="chip-label">
+       "Kind"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-namespace" type="button">
+      <span class="chip-label">
+       "Namespace"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-host" type="button">
+      <span class="chip-label">
+       "Host"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-node" type="button">
+      <span class="chip-label">
+       "Node"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-container" type="button">
+      <span class="chip-label">
+       "Container"
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="trace-matches-only" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Matching spans only"
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="trace-critical-path" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Critical path (approximate)"
+    <button class="btn-row ml-auto" data-testid="trace-download-jaeger" type="button">
+     "Download Jaeger JSON"
+    <button class="btn-row" data-testid="trace-download-otlp" type="button">
+     "Download OTLP JSON"
+   <div aria-hidden="true" class="@28acf61b" data-testid="trace-axis">
+    <span>
+    <span class="@container relative h-4">
+     <span class="@47c7009a" style="left:0%">
+      "0 s"
+     <span class="@602fdc90" style="left:25%;transform:translateX(-50%)">
+      "25 ms"
+     <span class="@47c7009a" style="left:50%;transform:translateX(-50%)">
+      "50 ms"
+     <span class="@602fdc90" style="left:75%;transform:translateX(-50%)">
+      "75 ms"
+     <span class="@47c7009a" style="left:100%;transform:translateX(-100%)">
+      "100 ms"
+    <span>
+   <ul class="@8817710b" data-drawn="all" data-list-bounded="true" data-testid="trace-spans">
+    <li class="@ae53de25" data-depth="0" data-span="s0" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s0" type="button">
+      <span class="@2168a5e5" style="paddingLeft:0px">
+       <svg aria-hidden="true" class="@39abbd08" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "web"
+       <span class="@279a91f4" title="GET /orders">
+        "GET /orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-3);left:0%;width:100%">
+      <span class="@0762629b">
+       "100 ms"
+     <button aria-expanded="true" class="@29598db9" data-testid="trace-fold" type="button">
+      "Collapse the spans under GET /orders"
+    <li class="@ae53de25" data-depth="1" data-span="s1" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s1" type="button">
+      <span class="@2168a5e5" style="paddingLeft:10px">
+       <svg aria-hidden="true" class="@39abbd08" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "api"
+       <span class="@279a91f4" title="list orders">
+        "list orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-1);left:5%;width:80%">
+      <span class="@0762629b">
+       "80 ms"
+     <button aria-expanded="true" class="@29598db9" data-testid="trace-fold" type="button">
+      "Collapse the spans under list orders"
+    <li class="@ae53de25" data-depth="2" data-span="s2" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s2" type="button">
+      <span class="@2168a5e5" style="paddingLeft:20px">
+       <svg aria-hidden="true" class="@64016434" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "db"
+       <span class="@279a91f4" title="SELECT orders">
+        "SELECT orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-2);left:10%;width:60%">
+      <span class="@0762629b">
+       "60 ms"
+== csv
+null
+
+### absent, field set
+== dom
+<div>
+ <div class="@7e08f432">
+  <div class="@0e1519c9" data-cluster="c1" data-testid="trace-waterfall" data-trace="4bf92f3577b34da6a3ce929d0e0e4736">
+   <p class="sr-only" data-testid="trace-summary">
+    "Trace 4bf92f3577b34da6a3ce929d0e0e4736: 3 spans of 3 services over 100 ms."
+    " The longest: GET /orders of web, 100 ms."
+   <div aria-hidden="true" class="@955ea30f">
+    <span class="@acd66061">
+     "4bf92f3577b34da6a3ce929d0e0e4736"
+    <span>
+     "3 spans"
+    <span>
+     "3 services"
+    <span>
+     "100 ms"
+   <div class="@1ee2878f">
+    <span class="@1bb64c13">
+     <svg aria-hidden="true" data-icon="search" fill="none" height="24" viewBox="0 0 24 24" width="24">
+      <g class="icon-line">
+       <g>
+        <path clip-rule="evenodd" d="M 11.311 1.2 C 6.003 1.2 1.7 5.499 1.7 10.805 V 10.818 C 1.7 16.124 6.003 20.422 11.311 20.422 C 13.599 20.422 15.711 19.623 17.363 18.279 L 21.493 22.408 C 21.884 22.799 22.517 22.799 22.907 22.408 C 23.298 22.018 23.298 21.385 22.907 20.994 L 18.777 16.864 C 20.12 15.21 20.922 13.1 20.922 10.805 C 20.922 5.499 16.619 1.2 11.311 1.2 Z M 3.7 10.805 C 3.7 6.605 7.106 3.2 11.311 3.2 C 15.516 3.2 18.922 6.605 18.922 10.805 C 18.922 13.079 17.93 15.121 16.346 16.518 L 16.345 16.52 C 15.007 17.707 13.242 18.422 11.311 18.422 C 7.106 18.422 3.7 15.018 3.7 10.818 V 10.805 Z" fill="currentColor" fill-rule="evenodd">
+      <g class="icon-fill">
+       <g>
+        <path clip-rule="evenodd" d="M 10.811 1 C 5.393 1 1 5.388 1 10.805 V 10.818 C 1 16.234 5.393 20.622 10.811 20.622 C 12.792 20.622 14.644 20.035 16.19 19.019 L 20.286 23.116 C 21.067 23.897 22.333 23.897 23.114 23.116 C 23.895 22.335 23.895 21.068 23.114 20.287 L 19.017 16.19 C 20.033 14.643 20.622 12.792 20.622 10.805 C 20.622 5.388 16.229 1 10.811 1 Z M 3.4 10.805 C 3.4 6.715 6.717 3.4 10.811 3.4 C 14.905 3.4 18.222 6.715 18.222 10.805 C 18.222 13.02 17.256 15.007 15.714 16.368 L 15.712 16.37 C 14.409 17.526 12.692 18.222 10.811 18.222 C 6.717 18.222 3.4 14.907 3.4 10.818 V 10.805 Z" fill="currentColor" fill-rule="evenodd">
+     <input aria-label="Find spans by name, service or attribute" checked="false" class="field-input" data-testid="trace-span-search" placeholder="Find spans by name, service or attribute" type="search">
+   <div class="@76839963" data-testid="trace-toolbar">
+    <div aria-label="Trace views" class="@d4d149b5" role="group">
+     <button aria-pressed="true" data-testid="trace-view-waterfall" type="button">
+      <span class="seg-content">
+       "Waterfall"
+     <button aria-pressed="false" data-testid="trace-view-table" type="button">
+      <span class="seg-content">
+       "Spans"
+     <button aria-pressed="false" data-testid="trace-view-stats" type="button">
+      <span class="seg-content">
+       "Statistics"
+     <button aria-pressed="false" data-testid="trace-view-flame" type="button">
+      <span class="seg-content">
+       "Flame graph"
+     <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+    <button class="btn-row" data-testid="trace-collapse-all" type="button">
+     "Collapse all"
+    <button class="btn-row" data-testid="trace-expand-all" type="button">
+     "Expand all"
+    <button class="btn-row" data-testid="trace-expand-level" disabled="" type="button">
+     "Expand one level"
+    <div aria-label="Colour by" class="@526a2eaa" data-testid="trace-color-basis" role="group">
+     "Colour by"
+     <button aria-pressed="true" class="chip chip-small" data-testid="trace-color-service" type="button">
+      <span class="chip-label">
+       "Service"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-status" type="button">
+      <span class="chip-label">
+       "Status"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-kind" type="button">
+      <span class="chip-label">
+       "Kind"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-namespace" type="button">
+      <span class="chip-label">
+       "Namespace"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-host" type="button">
+      <span class="chip-label">
+       "Host"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-node" type="button">
+      <span class="chip-label">
+       "Node"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-container" type="button">
+      <span class="chip-label">
+       "Container"
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="trace-matches-only" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Matching spans only"
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="trace-critical-path" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Critical path (approximate)"
+    <button class="btn-row ml-auto" data-testid="trace-download-jaeger" type="button">
+     "Download Jaeger JSON"
+    <button class="btn-row" data-testid="trace-download-otlp" type="button">
+     "Download OTLP JSON"
+   <div aria-hidden="true" class="@28acf61b" data-testid="trace-axis">
+    <span>
+    <span class="@container relative h-4">
+     <span class="@47c7009a" style="left:0%">
+      "0 s"
+     <span class="@602fdc90" style="left:25%;transform:translateX(-50%)">
+      "25 ms"
+     <span class="@47c7009a" style="left:50%;transform:translateX(-50%)">
+      "50 ms"
+     <span class="@602fdc90" style="left:75%;transform:translateX(-50%)">
+      "75 ms"
+     <span class="@47c7009a" style="left:100%;transform:translateX(-100%)">
+      "100 ms"
+    <span>
+   <ul class="@8817710b" data-drawn="all" data-list-bounded="true" data-testid="trace-spans">
+    <li class="@ae53de25" data-depth="0" data-span="s0" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s0" type="button">
+      <span class="@2168a5e5" style="paddingLeft:0px">
+       <svg aria-hidden="true" class="@39abbd08" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "web"
+       <span class="@279a91f4" title="GET /orders">
+        "GET /orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-3);left:0%;width:100%">
+      <span class="@0762629b">
+       "100 ms"
+     <button aria-expanded="true" class="@29598db9" data-testid="trace-fold" type="button">
+      "Collapse the spans under GET /orders"
+    <li class="@ae53de25" data-depth="1" data-span="s1" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s1" type="button">
+      <span class="@2168a5e5" style="paddingLeft:10px">
+       <svg aria-hidden="true" class="@39abbd08" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "api"
+       <span class="@279a91f4" title="list orders">
+        "list orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-1);left:5%;width:80%">
+      <span class="@0762629b">
+       "80 ms"
+     <button aria-expanded="true" class="@29598db9" data-testid="trace-fold" type="button">
+      "Collapse the spans under list orders"
+    <li class="@ae53de25" data-depth="2" data-span="s2" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s2" type="button">
+      <span class="@2168a5e5" style="paddingLeft:20px">
+       <svg aria-hidden="true" class="@64016434" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "db"
+       <span class="@279a91f4" title="SELECT orders">
+        "SELECT orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-2);left:10%;width:60%">
+      <span class="@0762629b">
+       "60 ms"
+== csv
+null
+
+### full
+== dom
+<div>
+ <div class="@7e08f432">
+  <div class="@0e1519c9" data-cluster="c1" data-testid="trace-waterfall" data-trace="4bf92f3577b34da6a3ce929d0e0e4736">
+   <p class="sr-only" data-testid="trace-summary">
+    "Trace 4bf92f3577b34da6a3ce929d0e0e4736: 3 spans of 3 services over 100 ms."
+    " The longest: GET /orders of web, 100 ms."
+   <div aria-hidden="true" class="@955ea30f">
+    <span class="@acd66061">
+     "4bf92f3577b34da6a3ce929d0e0e4736"
+    <span>
+     "3 spans"
+    <span>
+     "3 services"
+    <span>
+     "100 ms"
+   <div class="@1ee2878f">
+    <span class="@1bb64c13">
+     <svg aria-hidden="true" data-icon="search" fill="none" height="24" viewBox="0 0 24 24" width="24">
+      <g class="icon-line">
+       <g>
+        <path clip-rule="evenodd" d="M 11.311 1.2 C 6.003 1.2 1.7 5.499 1.7 10.805 V 10.818 C 1.7 16.124 6.003 20.422 11.311 20.422 C 13.599 20.422 15.711 19.623 17.363 18.279 L 21.493 22.408 C 21.884 22.799 22.517 22.799 22.907 22.408 C 23.298 22.018 23.298 21.385 22.907 20.994 L 18.777 16.864 C 20.12 15.21 20.922 13.1 20.922 10.805 C 20.922 5.499 16.619 1.2 11.311 1.2 Z M 3.7 10.805 C 3.7 6.605 7.106 3.2 11.311 3.2 C 15.516 3.2 18.922 6.605 18.922 10.805 C 18.922 13.079 17.93 15.121 16.346 16.518 L 16.345 16.52 C 15.007 17.707 13.242 18.422 11.311 18.422 C 7.106 18.422 3.7 15.018 3.7 10.818 V 10.805 Z" fill="currentColor" fill-rule="evenodd">
+      <g class="icon-fill">
+       <g>
+        <path clip-rule="evenodd" d="M 10.811 1 C 5.393 1 1 5.388 1 10.805 V 10.818 C 1 16.234 5.393 20.622 10.811 20.622 C 12.792 20.622 14.644 20.035 16.19 19.019 L 20.286 23.116 C 21.067 23.897 22.333 23.897 23.114 23.116 C 23.895 22.335 23.895 21.068 23.114 20.287 L 19.017 16.19 C 20.033 14.643 20.622 12.792 20.622 10.805 C 20.622 5.388 16.229 1 10.811 1 Z M 3.4 10.805 C 3.4 6.715 6.717 3.4 10.811 3.4 C 14.905 3.4 18.222 6.715 18.222 10.805 C 18.222 13.02 17.256 15.007 15.714 16.368 L 15.712 16.37 C 14.409 17.526 12.692 18.222 10.811 18.222 C 6.717 18.222 3.4 14.907 3.4 10.818 V 10.805 Z" fill="currentColor" fill-rule="evenodd">
+     <input aria-label="Find spans by name, service or attribute" checked="false" class="field-input" data-testid="trace-span-search" placeholder="Find spans by name, service or attribute" type="search">
+   <div class="@76839963" data-testid="trace-toolbar">
+    <div aria-label="Trace views" class="@d4d149b5" role="group">
+     <button aria-pressed="true" data-testid="trace-view-waterfall" type="button">
+      <span class="seg-content">
+       "Waterfall"
+     <button aria-pressed="false" data-testid="trace-view-table" type="button">
+      <span class="seg-content">
+       "Spans"
+     <button aria-pressed="false" data-testid="trace-view-stats" type="button">
+      <span class="seg-content">
+       "Statistics"
+     <button aria-pressed="false" data-testid="trace-view-flame" type="button">
+      <span class="seg-content">
+       "Flame graph"
+     <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+    <button class="btn-row" data-testid="trace-collapse-all" type="button">
+     "Collapse all"
+    <button class="btn-row" data-testid="trace-expand-all" type="button">
+     "Expand all"
+    <button class="btn-row" data-testid="trace-expand-level" disabled="" type="button">
+     "Expand one level"
+    <div aria-label="Colour by" class="@526a2eaa" data-testid="trace-color-basis" role="group">
+     "Colour by"
+     <button aria-pressed="true" class="chip chip-small" data-testid="trace-color-service" type="button">
+      <span class="chip-label">
+       "Service"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-status" type="button">
+      <span class="chip-label">
+       "Status"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-kind" type="button">
+      <span class="chip-label">
+       "Kind"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-namespace" type="button">
+      <span class="chip-label">
+       "Namespace"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-host" type="button">
+      <span class="chip-label">
+       "Host"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-node" type="button">
+      <span class="chip-label">
+       "Node"
+     <button aria-pressed="false" class="chip chip-small" data-testid="trace-color-container" type="button">
+      <span class="chip-label">
+       "Container"
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="trace-matches-only" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Matching spans only"
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="trace-critical-path" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Critical path (approximate)"
+    <button class="btn-row ml-auto" data-testid="trace-download-jaeger" type="button">
+     "Download Jaeger JSON"
+    <button class="btn-row" data-testid="trace-download-otlp" type="button">
+     "Download OTLP JSON"
+   <div aria-hidden="true" class="@28acf61b" data-testid="trace-axis">
+    <span>
+    <span class="@container relative h-4">
+     <span class="@47c7009a" style="left:0%">
+      "0 s"
+     <span class="@602fdc90" style="left:25%;transform:translateX(-50%)">
+      "25 ms"
+     <span class="@47c7009a" style="left:50%;transform:translateX(-50%)">
+      "50 ms"
+     <span class="@602fdc90" style="left:75%;transform:translateX(-50%)">
+      "75 ms"
+     <span class="@47c7009a" style="left:100%;transform:translateX(-100%)">
+      "100 ms"
+    <span>
+   <ul class="@8817710b" data-drawn="all" data-list-bounded="true" data-testid="trace-spans">
+    <li class="@ae53de25" data-depth="0" data-span="s0" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s0" type="button">
+      <span class="@2168a5e5" style="paddingLeft:0px">
+       <svg aria-hidden="true" class="@39abbd08" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "web"
+       <span class="@279a91f4" title="GET /orders">
+        "GET /orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-3);left:0%;width:100%">
+      <span class="@0762629b">
+       "100 ms"
+     <button aria-expanded="true" class="@29598db9" data-testid="trace-fold" type="button">
+      "Collapse the spans under GET /orders"
+    <li class="@ae53de25" data-depth="1" data-span="s1" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s1" type="button">
+      <span class="@2168a5e5" style="paddingLeft:10px">
+       <svg aria-hidden="true" class="@39abbd08" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "api"
+       <span class="@279a91f4" title="list orders">
+        "list orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-1);left:5%;width:80%">
+      <span class="@0762629b">
+       "80 ms"
+     <button aria-expanded="true" class="@29598db9" data-testid="trace-fold" type="button">
+      "Collapse the spans under list orders"
+    <li class="@ae53de25" data-depth="2" data-span="s2" data-testid="trace-span-row">
+     <button aria-expanded="false" class="@a7b5fb44" data-row-button="true" data-span-id="s2" type="button">
+      <span class="@2168a5e5" style="paddingLeft:20px">
+       <svg aria-hidden="true" class="@64016434" data-icon="chevron-right" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+        <g>
+         <path clip-rule="evenodd" d="M 7.931 2.603 C 7.474 3.083 7.492 3.842 7.972 4.299 L 16.06 12.002 L 7.972 19.704 C 7.493 20.161 7.474 20.921 7.931 21.401 C 8.388 21.881 9.148 21.899 9.628 21.442 L 18.628 12.871 C 18.865 12.645 19 12.331 19 12.002 C 19 11.674 18.865 11.36 18.628 11.133 L 9.628 2.562 C 9.148 2.104 8.388 2.123 7.931 2.603 Z" fill="currentColor" fill-rule="evenodd">
+       <span class="@c3e31df8">
+        "db"
+       <span class="@279a91f4" title="SELECT orders">
+        "SELECT orders"
+      <span aria-hidden="true" class="@d8f045da">
+       <span class="@d1cf8a41" style="background:var(--color-series-2);left:10%;width:60%">
+      <span class="@0762629b">
+       "60 ms"
+== csv
+null
+
+### classes
+@0762629b text-right font-mono text-fg-neutral-muted [@container(max-width:16rem)]:hidden
+@0e1519c9 flex h-full min-h-0 flex-col gap-1 overflow-y-auto text-xs
+@1bb64c13 field field-box search-field h-8 px-3 text-xs pr-1 pl-4 rounded-r2_5 min-w-0 flex-1
+@1ee2878f flex items-center gap-2 [@container(max-height:7.5rem)]:hidden
+@2168a5e5 flex min-w-0 items-center gap-1
+@279a91f4 truncate text-fg-neutral 
+@28acf61b grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem] gap-2 px-1 text-fg-neutral-muted [@container(max-height:10rem)]:hidden
+@29598db9 link-button sr-only focus-visible:not-sr-only
+@39abbd08 h-3 w-3 shrink-0 text-fg-neutral-muted transition-transform rotate-90
+@47c7009a absolute top-0 whitespace-nowrap font-mono 
+@526a2eaa flex min-w-0 flex-wrap items-center gap-1 text-fg-neutral-muted [@container(max-height:10rem)]:flex-nowrap
+@602fdc90 absolute top-0 whitespace-nowrap font-mono @max-[18rem]:hidden
+@64016434 h-3 w-3 shrink-0 text-fg-neutral-muted transition-transform invisible
+@76839963 flex flex-wrap items-center gap-2 [@container(max-height:7.5rem)]:hidden [@container(max-height:10rem)]:flex-nowrap [@container(max-height:10rem)]:overflow-x-auto [@container(max-height:10rem)]:[&>*]:shrink-0 [@container(max-height:10rem)]:shrink-0
+@7e08f432 h-full min-h-0 [container-type:size] [[data-fit-height]_&]:[container-type:normal]
+@8817710b min-h-16 flex-1 overflow-auto [overflow-anchor:none]
+@8eecc996 switch-field inline-flex min-h-6 items-center gap-2 text-left text-sm text-fg-neutral focus-visible:outline-2 focus-visible:outline-offset-2
+@955ea30f flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-neutral-muted [@container(max-height:10rem)]:hidden
+@a78e80d9 flex min-w-0 flex-col gap-0.5
+@a7b5fb44 list-row grid min-h-6 w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem] [@container(max-width:16rem)]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-center gap-2 px-1 py-0 text-xs focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-expanded:bg-(--ui-weak)
+@acd66061 font-mono text-fg-neutral-muted
+@ae53de25 border-t border-l-2 border-stroke-neutral-muted first:border-t-0 border-l-transparent
+@c3e31df8 truncate text-fg-neutral-muted [@container(max-width:16rem)]:hidden
+@d1cf8a41 absolute inset-y-0 rounded-full forced-color-adjust-none 
+@d4d149b5 seg [&>button]:min-h-6 [&>button]:px-3 [&>button]:text-xs
+@d8f045da relative h-2.5 rounded-full bg-bg-neutral-weak

@@ -1,0 +1,1840 @@
+### absent
+== dom
+<div>
+ <div class="@ce7e919b" data-testid="logs-panel">
+  <div class="@16e5bd69" data-testid="logs-toolbar">
+   <div class="@caa8ad40" data-testid="logs-density">
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-error" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-crit)">
+     <span class="chip-label">
+      "2 errors"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-warn" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-warn)">
+     <span class="chip-label">
+      "1 warning"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-other" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-neutral)">
+     <span class="chip-label">
+      "5 others"
+   <button aria-expanded="false" class="@cd075dfa" data-on="false" data-testid="logs-facets-toggle" type="button">
+    "Filters"
+   <input aria-label="Find in lines" checked="false" class="@11a20f55" data-testid="logs-find" placeholder="Find in lines" type="search">
+   <button class="@cd075dfa" data-testid="logs-tail-open" type="button">
+    "Follow"
+  <div class="@254082d6">
+   <div class="shrink-0" data-testid="logs-volume">
+    <div aria-label="8 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:00:00: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:01:15: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:02:30: 1 line (0 errors, 1 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:50%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:03:45: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="2" data-unread="false" title="2026-01-15 00:05:00: 2 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:06:15: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:07:30: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:08:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:10:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:11:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:12:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:13:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:15:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:16:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:17:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:18:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:20:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:21:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:22:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:23:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:25:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:26:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:27:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:28:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:30:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:31:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:32:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:33:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:35:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:36:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:37:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:38:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:40:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:41:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:42:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:43:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:45:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:46:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:47:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:48:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:50:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:51:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:52:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:53:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:55:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:56:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:57:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:58:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+    <p class="@67c8c5d0">
+     "Drag across the bars to narrow the time range to that span."
+  <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@9ba0403d" data-list-bounded="true" tabindex="0">
+   <li class="@8a0d70a6" data-chosen="false" data-index="0" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736">
+     "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="1" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="FATAL out of memory">
+     <span class="text-fg-critical">
+      "FATAL"
+     " out of memory"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="2" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="3" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="DEBUG cache miss key=abc">
+     "DEBUG cache miss key=abc"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="4" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="ERROR failed to connect: dial tcp: timeout">
+     "ERROR failed to connect: dial tcp: timeout"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="5" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
+    <span class="@8f491b60">
+     "WARN"
+    <span class="@59989ee6" title="{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}">
+     "{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="6" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="7" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="INFO server started on :8080">
+     "INFO server started on :8080"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+  <div class="@fce212a9" data-testid="logs-ends">
+   <button class="@cd075dfa" data-testid="logs-first" type="button">
+    "First line"
+   <button class="@cd075dfa" data-testid="logs-last" type="button">
+    "Last line"
+  <p class="@fbab5b12" data-testid="logs-end">
+   "End of results: 8 lines in this range."
+== csv
+time,namespace,pod,container,line
+2026-01-15T00:01:00.000Z,shop,web-a,app,INFO server started on :8080
+2026-01-15T00:02:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:03:00.000Z,shop,web-a,app,"{""level"":""warn"",""msg"":""slow query"",""ms"":812,""nested"":{""ok"":false}}"
+2026-01-15T00:04:00.000Z,shop,web-a,app,ERROR failed to connect: dial tcp: timeout
+2026-01-15T00:05:00.000Z,shop,web-a,app,DEBUG cache miss key=abc
+2026-01-15T00:06:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:07:00.000Z,shop,web-a,app,FATAL out of memory
+2026-01-15T00:08:00.000Z,shop,web-a,app,http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@ce7e919b" data-testid="logs-panel">
+  <div class="@16e5bd69" data-testid="logs-toolbar">
+   <div class="@caa8ad40" data-testid="logs-density">
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-error" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-crit)">
+     <span class="chip-label">
+      "2 errors"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-warn" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-warn)">
+     <span class="chip-label">
+      "1 warning"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-other" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-neutral)">
+     <span class="chip-label">
+      "5 others"
+   <button aria-expanded="false" class="@cd075dfa" data-on="false" data-testid="logs-facets-toggle" type="button">
+    "Filters"
+   <input aria-label="Find in lines" checked="false" class="@11a20f55" data-testid="logs-find" placeholder="Find in lines" type="search">
+   <button class="@cd075dfa" data-testid="logs-tail-open" type="button">
+    "Follow"
+  <div class="@254082d6">
+   <div class="shrink-0" data-testid="logs-volume">
+    <div aria-label="8 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:00:00: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:01:15: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:02:30: 1 line (0 errors, 1 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:50%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:03:45: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="2" data-unread="false" title="2026-01-15 00:05:00: 2 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:06:15: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:07:30: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:08:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:10:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:11:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:12:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:13:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:15:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:16:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:17:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:18:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:20:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:21:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:22:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:23:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:25:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:26:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:27:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:28:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:30:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:31:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:32:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:33:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:35:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:36:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:37:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:38:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:40:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:41:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:42:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:43:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:45:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:46:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:47:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:48:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:50:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:51:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:52:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:53:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:55:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:56:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:57:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:58:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+    <p class="@67c8c5d0">
+     "Drag across the bars to narrow the time range to that span."
+  <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@9ba0403d" data-list-bounded="true" tabindex="0">
+   <li class="@8a0d70a6" data-chosen="false" data-index="0" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736">
+     "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="1" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="FATAL out of memory">
+     <span class="text-fg-critical">
+      "FATAL"
+     " out of memory"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="2" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="3" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="DEBUG cache miss key=abc">
+     "DEBUG cache miss key=abc"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="4" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="ERROR failed to connect: dial tcp: timeout">
+     "ERROR failed to connect: dial tcp: timeout"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="5" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
+    <span class="@8f491b60">
+     "WARN"
+    <span class="@59989ee6" title="{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}">
+     "{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="6" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="7" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="INFO server started on :8080">
+     "INFO server started on :8080"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+  <div class="@fce212a9" data-testid="logs-ends">
+   <button class="@cd075dfa" data-testid="logs-first" type="button">
+    "First line"
+   <button class="@cd075dfa" data-testid="logs-last" type="button">
+    "Last line"
+  <p class="@fbab5b12" data-testid="logs-end">
+   "End of results: 8 lines in this range."
+== csv
+time,namespace,pod,container,line
+2026-01-15T00:01:00.000Z,shop,web-a,app,INFO server started on :8080
+2026-01-15T00:02:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:03:00.000Z,shop,web-a,app,"{""level"":""warn"",""msg"":""slow query"",""ms"":812,""nested"":{""ok"":false}}"
+2026-01-15T00:04:00.000Z,shop,web-a,app,ERROR failed to connect: dial tcp: timeout
+2026-01-15T00:05:00.000Z,shop,web-a,app,DEBUG cache miss key=abc
+2026-01-15T00:06:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:07:00.000Z,shop,web-a,app,FATAL out of memory
+2026-01-15T00:08:00.000Z,shop,web-a,app,http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736
+
+
+### full
+== dom
+<div>
+ <div class="@ce7e919b" data-testid="logs-panel">
+  <div class="@16e5bd69" data-testid="logs-toolbar">
+   <div class="@caa8ad40" data-testid="logs-density">
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-error" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-crit)">
+     <span class="chip-label">
+      "2 errors"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-warn" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-warn)">
+     <span class="chip-label">
+      "1 warning"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-other" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-neutral)">
+     <span class="chip-label">
+      "4 others"
+   <button aria-expanded="false" class="@cd075dfa" data-on="false" data-testid="logs-facets-toggle" type="button">
+    "Filters"
+   <input aria-label="Find in lines" checked="false" class="@11a20f55" data-testid="logs-find" placeholder="Find in lines" type="search">
+   <button class="@cd075dfa" data-testid="logs-tail-open" type="button">
+    "Follow"
+  <div class="@254082d6">
+   <div class="shrink-0" data-testid="logs-volume">
+    <div aria-label="7 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:00:00: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:01:15: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:02:30: 1 line (0 errors, 1 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:100%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:03:45: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:100%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:05:00: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:06:15: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:100%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:07:30: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:08:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:10:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:11:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:12:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:13:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:15:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:16:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:17:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:18:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:20:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:21:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:22:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:23:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:25:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:26:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:27:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:28:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:30:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:31:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:32:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:33:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:35:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:36:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:37:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:38:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:40:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:41:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:42:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:43:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:45:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:46:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:47:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:48:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:50:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:51:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:52:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:53:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:55:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:56:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:57:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:58:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+    <p class="@67c8c5d0">
+     "Drag across the bars to narrow the time range to that span."
+  <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@fbc6c9ab" data-list-bounded="true" tabindex="0">
+   <li class="@ba06357c" data-chosen="false" data-index="0" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <time class="@8f491b60" dateTime="2026-01-15T00:01:00.000Z">
+     "2026-01-15 00:01:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "INFO server started on :8080"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@ba06357c" data-chosen="false" data-index="1" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <time class="@8f491b60" dateTime="2026-01-15T00:02:00.000Z">
+     "2026-01-15 00:02:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "request handled in 12ms"
+    <span class="@8f491b60" data-testid="logs-panel-count">
+     "×2"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@ba06357c" data-chosen="false" data-index="2" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
+    <time class="@8f491b60" dateTime="2026-01-15T00:03:00.000Z">
+     "2026-01-15 00:03:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "{\n  \"level\": \"warn\",\n  \"msg\": \"slow query\",\n  \"ms\": 812,\n  \"nested\": {\n    \"ok\": false\n  }\n}"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@ba06357c" data-chosen="false" data-index="3" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <time class="@8f491b60" dateTime="2026-01-15T00:04:00.000Z">
+     "2026-01-15 00:04:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "ERROR failed to connect: dial tcp: timeout"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@ba06357c" data-chosen="false" data-index="4" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <time class="@8f491b60" dateTime="2026-01-15T00:05:00.000Z">
+     "2026-01-15 00:05:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "DEBUG cache miss key=abc"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@ba06357c" data-chosen="false" data-index="5" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <time class="@8f491b60" dateTime="2026-01-15T00:07:00.000Z">
+     "2026-01-15 00:07:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "FATAL out of memory"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@ba06357c" data-chosen="false" data-index="6" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <time class="@8f491b60" dateTime="2026-01-15T00:08:00.000Z">
+     "2026-01-15 00:08:00.000"
+    <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+     "shop"
+    <span class="@e05e37c1">
+     "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+  <div class="@fce212a9" data-testid="logs-ends">
+   <button class="@cd075dfa" data-testid="logs-first" type="button">
+    "First line"
+   <button class="@cd075dfa" data-testid="logs-last" type="button">
+    "Last line"
+  <p class="@fbab5b12" data-testid="logs-end">
+   "End of results: 8 lines in this range."
+== csv
+time,namespace,pod,container,line
+2026-01-15T00:01:00.000Z,shop,web-a,app,INFO server started on :8080
+2026-01-15T00:02:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:03:00.000Z,shop,web-a,app,"{""level"":""warn"",""msg"":""slow query"",""ms"":812,""nested"":{""ok"":false}}"
+2026-01-15T00:04:00.000Z,shop,web-a,app,ERROR failed to connect: dial tcp: timeout
+2026-01-15T00:05:00.000Z,shop,web-a,app,DEBUG cache miss key=abc
+2026-01-15T00:06:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:07:00.000Z,shop,web-a,app,FATAL out of memory
+2026-01-15T00:08:00.000Z,shop,web-a,app,http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736
+
+
+### without logs.time (against full)
+@@ 225
+-     <time class="@8f491b60" dateTime="2026-01-15T00:01:00.000Z">
+-      "2026-01-15 00:01:00.000"
+@@ 237
+-     <time class="@8f491b60" dateTime="2026-01-15T00:02:00.000Z">
+-      "2026-01-15 00:02:00.000"
+@@ 251
+-     <time class="@8f491b60" dateTime="2026-01-15T00:03:00.000Z">
+-      "2026-01-15 00:03:00.000"
+@@ 263
+-     <time class="@8f491b60" dateTime="2026-01-15T00:04:00.000Z">
+-      "2026-01-15 00:04:00.000"
+@@ 275
+-     <time class="@8f491b60" dateTime="2026-01-15T00:05:00.000Z">
+-      "2026-01-15 00:05:00.000"
+@@ 287
+-     <time class="@8f491b60" dateTime="2026-01-15T00:07:00.000Z">
+-      "2026-01-15 00:07:00.000"
+@@ 299
+-     <time class="@8f491b60" dateTime="2026-01-15T00:08:00.000Z">
+-      "2026-01-15 00:08:00.000"
+### logs.labels=true (against full)
+@@ 223
++   <p class="@9b2d0623" data-testid="logs-common-labels">
++    "namespace=shop pod=web-a container=app"
+### without logs.wrap (against full)
+### without logs.prettify (against full)
+@@ 230
+-      "INFO server started on :8080"
++      "INFO server started on :"
++      <span class="@ca7ef630">
++       "8080"
+@@ 242
+-      "request handled in 12ms"
++      "request handled in "
++      <span class="@ca7ef630">
++       "12ms"
+@@ 256
+-      "{\n  \"level\": \"warn\",\n  \"msg\": \"slow query\",\n  \"ms\": 812,\n  \"nested\": {\n    \"ok\": false\n  }\n}"
++      "{"
++      <span class="@2afb0ea7">
++       "\"level\""
++      ":"
++      <span class="@2afb0ea7">
++       "\"warn\""
++      ","
++      <span class="@2afb0ea7">
++       "\"msg\""
++      ":"
++      <span class="@2afb0ea7">
++       "\"slow query\""
++      ","
++      <span class="@2afb0ea7">
++       "\"ms\""
++      ":"
++      <span class="@ca7ef630">
++       "812"
++      ","
++      <span class="@2afb0ea7">
++       "\"nested\""
++      ":{"
++      <span class="@2afb0ea7">
++       "\"ok\""
++      ":false}}"
+@@ 268
+-      "ERROR failed to connect: dial tcp: timeout"
++      "ERROR failed to "
++      <span class="font-semibold">
++       "connect"
++      ": dial "
++      <span class="font-semibold">
++       "tcp"
++      ": timeout"
+@@ 280
+-      "DEBUG cache miss key=abc"
++      "DEBUG cache miss "
++      <span class="font-semibold">
++       "key"
++      "=abc"
+@@ 292
+-      "FATAL out of memory"
++      <span class="text-fg-critical">
++       "FATAL"
++      " out of memory"
+@@ 304
+-      "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
++      "http://example.com/trace "
++      <span class="font-semibold">
++       "traceID"
++      "=4bf92f3577b34da6a3ce929d0e0e4736"
+### logs.dedup="numbers" (against full)
+### logs.dedup="signature" (against full)
+### without logs.dedup (against full)
+@@ 20
+-       "4 others"
++       "5 others"
+@@ 28
+-     <div aria-label="7 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
++     <div aria-label="8 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
+-       <div style="backgroundColor:var(--color-neutral);height:100%">
++       <div style="backgroundColor:var(--color-neutral);height:50%">
+@@ 34
+-       <div style="backgroundColor:var(--color-neutral);height:100%">
++       <div style="backgroundColor:var(--color-neutral);height:50%">
+@@ 39
+-       <div style="backgroundColor:var(--color-state-warn);height:100%">
++       <div style="backgroundColor:var(--color-state-warn);height:50%">
+@@ 44
+-       <div style="backgroundColor:var(--color-state-crit);height:100%">
+-      <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:05:00: 1 line (0 errors, 0 warnings)">
++       <div style="backgroundColor:var(--color-state-crit);height:50%">
++      <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="2" data-unread="false" title="2026-01-15 00:05:00: 2 lines (0 errors, 0 warnings)">
+@@ 52
+-       <div style="backgroundColor:var(--color-state-crit);height:100%">
++       <div style="backgroundColor:var(--color-state-crit);height:50%">
+-       <div style="backgroundColor:var(--color-neutral);height:100%">
++       <div style="backgroundColor:var(--color-neutral);height:50%">
+@@ 243
+-     <span class="@8f491b60" data-testid="logs-panel-count">
+-      "×2"
+@@ 286
+-    <li class="@ba06357c" data-chosen="false" data-index="5" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
++    <li class="@ba06357c" data-chosen="false" data-index="5" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
++     <time class="@8f491b60" dateTime="2026-01-15T00:06:00.000Z">
++      "2026-01-15 00:06:00.000"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
++      "shop"
++     <span class="@e05e37c1">
++      "request handled in 12ms"
++     <span class="@18fe85dd">
++     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
++      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
++       <g>
++        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
++    <li class="@ba06357c" data-chosen="false" data-index="6" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+@@ 298
+-    <li class="@ba06357c" data-chosen="false" data-index="6" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
++    <li class="@ba06357c" data-chosen="false" data-index="7" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+### logs.resolution="ns" (against full)
+@@ 226
+-      "2026-01-15 00:01:00.000"
++      "2026-01-15 00:01:00.000000000"
+@@ 238
+-      "2026-01-15 00:02:00.000"
++      "2026-01-15 00:02:00.000000000"
+@@ 252
+-      "2026-01-15 00:03:00.000"
++      "2026-01-15 00:03:00.000000000"
+@@ 264
+-      "2026-01-15 00:04:00.000"
++      "2026-01-15 00:04:00.000000000"
+@@ 276
+-      "2026-01-15 00:05:00.000"
++      "2026-01-15 00:05:00.000000000"
+@@ 288
+-      "2026-01-15 00:07:00.000"
++      "2026-01-15 00:07:00.000000000"
+@@ 300
+-      "2026-01-15 00:08:00.000"
++      "2026-01-15 00:08:00.000000000"
+### without logs.resolution (against full)
+@@ 226
+-      "2026-01-15 00:01:00.000"
++      "2026-01-15 00:01:00"
+@@ 238
+-      "2026-01-15 00:02:00.000"
++      "2026-01-15 00:02:00"
+@@ 252
+-      "2026-01-15 00:03:00.000"
++      "2026-01-15 00:03:00"
+@@ 264
+-      "2026-01-15 00:04:00.000"
++      "2026-01-15 00:04:00"
+@@ 276
+-      "2026-01-15 00:05:00.000"
++      "2026-01-15 00:05:00"
+@@ 288
+-      "2026-01-15 00:07:00.000"
++      "2026-01-15 00:07:00"
+@@ 300
+-      "2026-01-15 00:08:00.000"
++      "2026-01-15 00:08:00"
+### without logs.level (against full)
+@@ 253
++     <span class="@8f491b60">
++      "WARN"
+@@ 265
++     <span class="@8f491b60">
++      "ERROR"
+@@ 289
++     <span class="@8f491b60">
++      "ERROR"
+### without logs.fontSize (against full)
+@@ 223
+-   <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@fbc6c9ab" data-list-bounded="true" tabindex="0">
++   <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@9ba0403d" data-list-bounded="true" tabindex="0">
+### logs.labelRule=false (against full)
+### without logs.labelRule (against full)
+### logs.fields=["pod","code"] (against full)
+@@ 227
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+@@ 239
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+@@ 253
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+@@ 265
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+@@ 277
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+@@ 289
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+@@ 301
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="pod: web-a">
++      "web-a"
++     <span class="@fbe29495" data-testid="logs-panel-column" title="code: ">
++      "-"
+### without logs.fields (against full)
+@@ 227
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+@@ 239
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+@@ 253
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+@@ 265
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+@@ 277
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+@@ 289
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+@@ 301
+-     <span class="@fbe29495" data-testid="logs-panel-column" title="namespace: shop">
+-      "shop"
+### without logs.highlight (against full)
+### logs.details=false (against full)
+@@ 232
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+@@ 246
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+@@ 258
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+@@ 270
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+@@ 282
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+@@ 294
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+@@ 306
+-     <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+-      <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+-       <g>
+-        <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+### without logs.detailsMode (against full)
+### without logs.order (against full)
+@@ 30
+-       <div style="backgroundColor:var(--color-neutral);height:100%">
++       <div style="backgroundColor:var(--color-neutral);height:50%">
+@@ 33
+-      <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:01:15: 1 line (0 errors, 0 warnings)">
+-       <div style="backgroundColor:var(--color-neutral);height:100%">
++      <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:01:15: 0 lines (0 errors, 0 warnings)">
++       <div style="backgroundColor:var(--color-neutral);height:0%">
+@@ 39
+-       <div style="backgroundColor:var(--color-state-warn);height:100%">
++       <div style="backgroundColor:var(--color-state-warn);height:50%">
+@@ 44
+-       <div style="backgroundColor:var(--color-state-crit);height:100%">
+-      <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:05:00: 1 line (0 errors, 0 warnings)">
++       <div style="backgroundColor:var(--color-state-crit);height:50%">
++      <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="2" data-unread="false" title="2026-01-15 00:05:00: 2 lines (0 errors, 0 warnings)">
+@@ 52
+-       <div style="backgroundColor:var(--color-state-crit);height:100%">
++       <div style="backgroundColor:var(--color-state-crit);height:50%">
+-       <div style="backgroundColor:var(--color-neutral);height:100%">
++       <div style="backgroundColor:var(--color-neutral);height:50%">
+@@ 225
+-     <time class="@8f491b60" dateTime="2026-01-15T00:01:00.000Z">
+-      "2026-01-15 00:01:00.000"
++     <time class="@8f491b60" dateTime="2026-01-15T00:08:00.000Z">
++      "2026-01-15 00:08:00.000"
+@@ 230
+-      "INFO server started on :8080"
++      "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+@@ 236
+-    <li class="@ba06357c" data-chosen="false" data-index="1" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+-     <time class="@8f491b60" dateTime="2026-01-15T00:02:00.000Z">
+-      "2026-01-15 00:02:00.000"
++    <li class="@ba06357c" data-chosen="false" data-index="1" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
++     <time class="@8f491b60" dateTime="2026-01-15T00:07:00.000Z">
++      "2026-01-15 00:07:00.000"
+@@ 242
+-      "request handled in 12ms"
+-     <span class="@8f491b60" data-testid="logs-panel-count">
+-      "×2"
++      "FATAL out of memory"
+@@ 250
+-    <li class="@ba06357c" data-chosen="false" data-index="2" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
+-     <time class="@8f491b60" dateTime="2026-01-15T00:03:00.000Z">
+-      "2026-01-15 00:03:00.000"
++    <li class="@ba06357c" data-chosen="false" data-index="2" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
++     <time class="@8f491b60" dateTime="2026-01-15T00:06:00.000Z">
++      "2026-01-15 00:06:00.000"
+@@ 256
+-      "{\n  \"level\": \"warn\",\n  \"msg\": \"slow query\",\n  \"ms\": 812,\n  \"nested\": {\n    \"ok\": false\n  }\n}"
++      "request handled in 12ms"
++     <span class="@8f491b60" data-testid="logs-panel-count">
++      "×2"
+@@ 262
+-    <li class="@ba06357c" data-chosen="false" data-index="3" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+-     <time class="@8f491b60" dateTime="2026-01-15T00:04:00.000Z">
+-      "2026-01-15 00:04:00.000"
++    <li class="@ba06357c" data-chosen="false" data-index="3" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
++     <time class="@8f491b60" dateTime="2026-01-15T00:05:00.000Z">
++      "2026-01-15 00:05:00.000"
+@@ 268
+-      "ERROR failed to connect: dial tcp: timeout"
++      "DEBUG cache miss key=abc"
+@@ 274
+-    <li class="@ba06357c" data-chosen="false" data-index="4" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+-     <time class="@8f491b60" dateTime="2026-01-15T00:05:00.000Z">
+-      "2026-01-15 00:05:00.000"
++    <li class="@ba06357c" data-chosen="false" data-index="4" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
++     <time class="@8f491b60" dateTime="2026-01-15T00:04:00.000Z">
++      "2026-01-15 00:04:00.000"
+@@ 280
+-      "DEBUG cache miss key=abc"
++      "ERROR failed to connect: dial tcp: timeout"
+@@ 286
+-    <li class="@ba06357c" data-chosen="false" data-index="5" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+-     <time class="@8f491b60" dateTime="2026-01-15T00:07:00.000Z">
+-      "2026-01-15 00:07:00.000"
++    <li class="@ba06357c" data-chosen="false" data-index="5" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
++     <time class="@8f491b60" dateTime="2026-01-15T00:03:00.000Z">
++      "2026-01-15 00:03:00.000"
+@@ 292
+-      "FATAL out of memory"
++      "{\n  \"level\": \"warn\",\n  \"msg\": \"slow query\",\n  \"ms\": 812,\n  \"nested\": {\n    \"ok\": false\n  }\n}"
+@@ 299
+-     <time class="@8f491b60" dateTime="2026-01-15T00:08:00.000Z">
+-      "2026-01-15 00:08:00.000"
++     <time class="@8f491b60" dateTime="2026-01-15T00:01:00.000Z">
++      "2026-01-15 00:01:00.000"
+@@ 304
+-      "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
++      "INFO server started on :8080"
+### field displayName (against full)
+### field mappings (against full)
+### field noValue (against full)
+### field color-fixed (against full)
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+### field unit-seconds (against full)
+### field unit-text (against full)
+### field unit-si (against full)
+### field thresholds-percentage (against full)
+### override unit (against full)
+### override decimals (against full)
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### line details
+== dom
+<div>
+ <div class="@ce7e919b" data-testid="logs-panel">
+  <div class="@16e5bd69" data-testid="logs-toolbar">
+   <div class="@caa8ad40" data-testid="logs-density">
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-error" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-crit)">
+     <span class="chip-label">
+      "2 errors"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-warn" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-warn)">
+     <span class="chip-label">
+      "1 warning"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-other" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-neutral)">
+     <span class="chip-label">
+      "5 others"
+   <button aria-expanded="false" class="@cd075dfa" data-on="false" data-testid="logs-facets-toggle" type="button">
+    "Filters"
+   <input aria-label="Find in lines" checked="false" class="@11a20f55" data-testid="logs-find" placeholder="Find in lines" type="search">
+   <button class="@cd075dfa" data-testid="logs-tail-open" type="button">
+    "Follow"
+  <div class="@254082d6">
+   <div class="shrink-0" data-testid="logs-volume">
+    <div aria-label="8 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:00:00: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:01:15: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:02:30: 1 line (0 errors, 1 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:50%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:03:45: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="2" data-unread="false" title="2026-01-15 00:05:00: 2 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:06:15: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:07:30: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:08:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:10:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:11:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:12:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:13:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:15:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:16:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:17:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:18:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:20:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:21:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:22:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:23:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:25:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:26:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:27:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:28:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:30:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:31:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:32:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:33:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:35:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:36:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:37:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:38:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:40:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:41:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:42:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:43:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:45:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:46:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:47:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:48:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:50:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:51:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:52:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:53:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:55:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:56:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:57:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:58:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+    <p class="@67c8c5d0">
+     "Drag across the bars to narrow the time range to that span."
+  <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@9ba0403d" data-list-bounded="true" tabindex="0">
+   <li class="@8a0d70a6" data-chosen="false" data-index="0" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736">
+     "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="1" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="FATAL out of memory">
+     <span class="text-fg-critical">
+      "FATAL"
+     " out of memory"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="2" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="3" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="DEBUG cache miss key=abc">
+     "DEBUG cache miss key=abc"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="4" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="ERROR failed to connect: dial tcp: timeout">
+     "ERROR failed to connect: dial tcp: timeout"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="5" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
+    <span class="@8f491b60">
+     "WARN"
+    <span class="@59989ee6" title="{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}">
+     "{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="6" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="7" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="INFO server started on :8080">
+     "INFO server started on :8080"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+  <div class="@fce212a9" data-testid="logs-ends">
+   <button class="@cd075dfa" data-testid="logs-first" type="button">
+    "First line"
+   <button class="@cd075dfa" data-testid="logs-last" type="button">
+    "Last line"
+  <p class="@fbab5b12" data-testid="logs-end">
+   "End of results: 8 lines in this range."
+== press logs-panel-open
+ <div class="@4a283fe5" data-testid="logs-panel">
+   <li aria-current="true" class="@8a0d70a6" data-chosen="false" data-index="0" data-level="other" data-marked="true" data-open="true" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <button aria-expanded="true" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+  <aside aria-label="Line details" class="@0862b620" data-testid="logs-drawer" tabindex="-1">
+   <div class="@1dcaa0f8">
+    <div aria-label="Line details" class="tabs [&>button]:h-7" role="tablist">
+     <button aria-selected="true" class="h-10" data-testid="logs-drawer-tab-overview" role="tab" type="button">
+      "Overview"
+     <button aria-selected="false" class="h-10" data-testid="logs-drawer-tab-fields" role="tab" tabindex="-1" type="button">
+      "Fields"
+     <span aria-hidden="true" class="tabs-indicator" data-indicator-mark="true">
+    <span class="text-fg-neutral-muted">
+     "1 of 8"
+    <button aria-label="Close line details" class="@d1c7ed9e" data-testid="logs-drawer-close" type="button">
+     <svg aria-hidden="true" class="h-3 w-3" data-icon="x" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 3.351 21.05 C 3.821 21.52 4.581 21.52 5.051 21.05 L 12.2 13.9 L 19.351 21.05 C 19.82 21.52 20.581 21.52 21.05 21.05 C 21.52 20.581 21.52 19.82 21.05 19.351 L 13.9 12.2 L 21.05 5.051 C 21.52 4.581 21.52 3.821 21.05 3.351 C 20.581 2.881 19.82 2.881 19.351 3.351 L 12.2 10.501 L 5.051 3.351 C 4.581 2.881 3.821 2.881 3.351 3.351 C 2.881 3.821 2.881 4.581 3.351 5.051 L 10.501 12.2 L 3.351 19.351 C 2.881 19.82 2.881 20.581 3.351 21.05 Z" fill="currentColor" fill-rule="evenodd">
+   <div data-testid="logs-drawer-overview">
+    <dl class="@05e5b316">
+     <dt class="text-fg-neutral-muted">
+      "Time"
+     <dd>
+      <time dateTime="2026-01-15T00:08:00.000Z">
+       "2026-01-15 00:08:00"
+     <dt class="text-fg-neutral-muted">
+      "namespace"
+     <dd>
+      "shop"
+     <dt class="text-fg-neutral-muted">
+      "pod"
+     <dd>
+      "web-a"
+     <dt class="text-fg-neutral-muted">
+      "container"
+     <dd>
+      "app"
+    <p class="@0e163a2f">
+     "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+    <div class="mt-1 flex gap-3">
+     <button class="link-button min-h-6" data-testid="logs-drawer-copy" type="button">
+      <svg aria-hidden="true" class="mr-1.5 inline h-3 w-3" data-icon="copy" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+       <g>
+        <g>
+         <path d="M 4.8 6 C 3.254 6 2 7.254 2 8.8 V 19.2 C 2 20.746 3.254 22 4.8 22 H 15.2 C 16.746 22 18 20.746 18 19.2 V 8.8 C 18 7.254 16.746 6 15.2 6 H 4.8 Z" fill="currentColor">
+         <path clip-rule="evenodd" d="M 6.8 3 C 6.8 2.337 7.337 1.8 8 1.8 H 19.2 C 20.857 1.8 22.2 3.143 22.2 4.8 V 16 C 22.2 16.663 21.663 17.2 21 17.2 C 20.337 17.2 19.8 16.663 19.8 16 V 4.8 C 19.8 4.469 19.531 4.2 19.2 4.2 H 8 C 7.337 4.2 6.8 3.663 6.8 3 Z" fill="currentColor" fill-rule="evenodd">
+      "Copy line"
+     <button aria-pressed="false" class="link-button min-h-6" data-testid="logs-drawer-context" type="button">
+      "Context"
+     <button class="link-button min-h-6" data-testid="logs-drawer-follow" type="button">
+      "Follow"
+    <div class="mt-1">
+== csv
+time,namespace,pod,container,line
+2026-01-15T00:01:00.000Z,shop,web-a,app,INFO server started on :8080
+2026-01-15T00:02:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:03:00.000Z,shop,web-a,app,"{""level"":""warn"",""msg"":""slow query"",""ms"":812,""nested"":{""ok"":false}}"
+2026-01-15T00:04:00.000Z,shop,web-a,app,ERROR failed to connect: dial tcp: timeout
+2026-01-15T00:05:00.000Z,shop,web-a,app,DEBUG cache miss key=abc
+2026-01-15T00:06:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:07:00.000Z,shop,web-a,app,FATAL out of memory
+2026-01-15T00:08:00.000Z,shop,web-a,app,http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736
+
+
+### line details, full (against full)
+@@ 317
++ == press logs-panel-open
++  <div class="@4a283fe5" data-testid="logs-panel">
++    <li aria-current="true" class="@ba06357c" data-chosen="false" data-index="0" data-level="other" data-marked="true" data-open="true" data-testid="logs-panel-line" style="borderLeftColor:transparent">
++     <button aria-expanded="true" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
++    <li class="@05bfdd53" data-testid="logs-inline-drawer">
++     <aside aria-label="Line details" class="@01273edb" data-inline="true" data-testid="logs-drawer" tabindex="-1">
++      <div class="@1dcaa0f8">
++       <div aria-label="Line details" class="tabs [&>button]:h-7" role="tablist">
++        <button aria-selected="true" class="h-10" data-testid="logs-drawer-tab-overview" role="tab" type="button">
++         "Overview"
++        <button aria-selected="false" class="h-10" data-testid="logs-drawer-tab-fields" role="tab" tabindex="-1" type="button">
++         "Fields"
++        <span aria-hidden="true" class="tabs-indicator" data-indicator-mark="true">
++       <span class="text-fg-neutral-muted">
++        "1 of 7"
++       <button aria-label="Close line details" class="@d1c7ed9e" data-testid="logs-drawer-close" type="button">
++        <svg aria-hidden="true" class="h-3 w-3" data-icon="x" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
++         <g>
++          <path clip-rule="evenodd" d="M 3.351 21.05 C 3.821 21.52 4.581 21.52 5.051 21.05 L 12.2 13.9 L 19.351 21.05 C 19.82 21.52 20.581 21.52 21.05 21.05 C 21.52 20.581 21.52 19.82 21.05 19.351 L 13.9 12.2 L 21.05 5.051 C 21.52 4.581 21.52 3.821 21.05 3.351 C 20.581 2.881 19.82 2.881 19.351 3.351 L 12.2 10.501 L 5.051 3.351 C 4.581 2.881 3.821 2.881 3.351 3.351 C 2.881 3.821 2.881 4.581 3.351 5.051 L 10.501 12.2 L 3.351 19.351 C 2.881 19.82 2.881 20.581 3.351 21.05 Z" fill="currentColor" fill-rule="evenodd">
++      <div data-testid="logs-drawer-overview">
++       <dl class="@05e5b316">
++        <dt class="text-fg-neutral-muted">
++         "Time"
++        <dd>
++         <time dateTime="2026-01-15T00:01:00.000Z">
++          "2026-01-15 00:01:00"
++        <dt class="text-fg-neutral-muted">
++         "namespace"
++        <dd>
++         "shop"
++        <dt class="text-fg-neutral-muted">
++         "pod"
++        <dd>
++         "web-a"
++        <dt class="text-fg-neutral-muted">
++         "container"
++        <dd>
++         "app"
++       <p class="@0e163a2f">
++        "INFO server started on :8080"
++       <div class="mt-1 flex gap-3">
++        <button class="link-button min-h-6" data-testid="logs-drawer-copy" type="button">
++         <svg aria-hidden="true" class="mr-1.5 inline h-3 w-3" data-icon="copy" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
++          <g>
++           <g>
++            <path d="M 4.8 6 C 3.254 6 2 7.254 2 8.8 V 19.2 C 2 20.746 3.254 22 4.8 22 H 15.2 C 16.746 22 18 20.746 18 19.2 V 8.8 C 18 7.254 16.746 6 15.2 6 H 4.8 Z" fill="currentColor">
++            <path clip-rule="evenodd" d="M 6.8 3 C 6.8 2.337 7.337 1.8 8 1.8 H 19.2 C 20.857 1.8 22.2 3.143 22.2 4.8 V 16 C 22.2 16.663 21.663 17.2 21 17.2 C 20.337 17.2 19.8 16.663 19.8 16 V 4.8 C 19.8 4.469 19.531 4.2 19.2 4.2 H 8 C 7.337 4.2 6.8 3.663 6.8 3 Z" fill="currentColor" fill-rule="evenodd">
++         "Copy line"
++        <button aria-pressed="false" class="link-button min-h-6" data-testid="logs-drawer-context" type="button">
++         "Context"
++        <button class="link-button min-h-6" data-testid="logs-drawer-follow" type="button">
++         "Follow"
++       <div class="mt-1">
+### classes
+@01273edb max-h-64 min-h-0 shrink-0 scroll-pt-8 overflow-auto border-t border-stroke-neutral-muted pt-1 text-xs
+@05bfdd53 border-t border-stroke-neutral-muted
+@05e5b316 grid grid-cols-[max-content_1fr] gap-x-2
+@0862b620 max-h-[55%] min-h-0 shrink-0 scroll-pt-8 overflow-auto border-t border-stroke-neutral-muted pt-1 text-xs
+@0e163a2f mt-1 whitespace-pre-wrap font-mono [overflow-wrap:anywhere]
+@1168acc6 inline-block h-2 w-2 rounded-full
+@11a20f55 field h-[24px] px-2 text-xs  w-32
+@16e5bd69 flex shrink-0 flex-wrap items-center gap-1.5 text-xs [@container(max-height:7.5rem)]:hidden [@container(max-height:10rem)]:flex-nowrap [@container(max-height:10rem)]:overflow-x-auto [@container(max-height:10rem)]:[&>*]:shrink-0
+@18fe85dd ml-auto flex shrink-0 items-center
+@1dcaa0f8 sticky top-0 z-10 mb-1 flex items-center gap-2 bg-bg-layer-default
+@254082d6 shrink-0 [@container(max-height:10rem)]:hidden
+@2afb0ea7 text-fg-positive-contrast
+@4a283fe5 flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal] overflow-y-auto [&_[data-list-bounded]:is(ol)]:min-h-24
+@4ce5dc8e btn-icon btn-small -my-1
+@543b8233 flex h-10 items-end gap-px cursor-col-resize
+@59989ee6 min-w-0 flex-[1_1_16ch] truncate
+@67c8c5d0 mt-0.5 text-t1 text-fg-neutral-muted
+@8a0d70a6 group/vrow flex gap-x-2 border-t border-l-2 border-stroke-neutral-muted px-1 py-0.5 first:border-t-0 data-[marked=true]:bg-bg-neutral-weak/60 data-[chosen=true]:bg-bg-brand-tint/50 data-[found=true]:border-l-fg-brand
+@8f491b60 shrink-0 text-fg-neutral-muted
+@9b2d0623 shrink-0 truncate text-xs text-fg-neutral-muted
+@9ba0403d min-h-0 flex-1 overflow-auto rounded-sm font-mono text-xs leading-snug text-fg-neutral focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@ba06357c group/vrow flex gap-x-2 border-t border-l-2 border-stroke-neutral-muted px-1 py-0.5 first:border-t-0 data-[marked=true]:bg-bg-neutral-weak/60 data-[chosen=true]:bg-bg-brand-tint/50 data-[found=true]:border-l-fg-brand flex-wrap
+@ca7ef630 text-fg-warning-contrast
+@caa8ad40 flex flex-wrap items-center gap-1
+@cd075dfa btn-row px-2 py-0.5 min-h-6
+@ce7e919b flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]
+@d1c7ed9e btn-icon btn-small ml-auto
+@e05e37c1 min-w-[16ch] flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]
+@e68f8c62 flex h-full min-w-0 flex-1 flex-col justify-end
+@fbab5b12 text-xs text-fg-neutral-muted [@container(max-height:10rem)]:hidden
+@fbc6c9ab min-h-0 flex-1 overflow-auto rounded-sm font-mono text-t1 leading-snug text-fg-neutral focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@fbe29495 max-w-[16ch] shrink-0 truncate text-fg-neutral
+@fce212a9 flex shrink-0 items-center gap-2 text-xs text-fg-neutral-muted [@container(max-height:7.5rem)]:hidden

@@ -1,0 +1,1708 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "16.4"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.3" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:0.27142%;left:1.5%;width:97%" title="web-a · 16.4">
+     <span class="@1ad3283e" title="web-a">
+      "web-a"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "495"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="8.2" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:8.179085%;left:1.5%;width:97%" title="web-b · 495">
+     <span class="@1ad3283e" title="web-b">
+      "web-b"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "6051"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:100%;left:1.5%;width:97%" title="canary-c · 6051">
+     <span class="@1ad3283e" title="canary-c">
+      "canary-c"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+  <span class="sr-only" data-testid="barchart-summary">
+   "3 bars between 0 and 6051.129."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "No record"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.0" data-testid="barchart-bar" data-token="state-warn" style="background:var(--color-state-warn);borderRadius:4px 4px 0 0;bottom:0%;height:0%;left:1.5%;width:97%" title="web-a · No record">
+     <span class="@1ad3283e" title="web-a">
+      "web-a"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "No record"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.0" data-testid="barchart-bar" data-token="state-warn" style="background:var(--color-state-warn);borderRadius:4px 4px 0 0;bottom:0%;height:0%;left:1.5%;width:97%" title="web-b · No record">
+     <span class="@1ad3283e" title="web-b">
+      "web-b"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "Ready"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.1" data-testid="barchart-bar" data-token="state-ok" style="background:var(--color-state-ok);borderRadius:4px 4px 0 0;bottom:0%;height:0.1%;left:1.5%;width:97%" title="canary-c · Ready">
+     <span class="@1ad3283e" title="canary-c">
+      "canary-c"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+  <span class="sr-only" data-testid="barchart-summary">
+   "3 bars between 0 and 1000."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@a3a97dc5">
+   <ul class="@72f74ffa">
+    <li class="@bbbdeedd" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "-16.4 B"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+      <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+     <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
+      <span class="sr-only">
+       "web-a"
+      <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+       "we…"
+    <li class="@bbbdeedd" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "-8.25 min"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+      <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+     <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
+      <span class="sr-only">
+       "second"
+      <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+       "se…"
+    <li class="@bbbdeedd" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "-5.9 KiB"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+     <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
+      <span class="sr-only">
+       "canary-c"
+      <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+       "ca…"
+   <div class="@d77744a2" data-legend-side="right" data-testid="barchart-legend-box" style="width:40%">
+    <div class="@b5a806a1">
+     <table class="@39a2e0c8" data-testid="barchart-legend">
+      <thead>
+       <tr>
+        <th class="px-1 py-0.5 font-medium" scope="col">
+         "Series"
+        <th aria-sort="descending" class="@dd3fe637" scope="col">
+         <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+          <span class="truncate">
+           "Max"
+          <span aria-hidden="true">
+           "▼"
+        <th aria-sort="none" class="@dd3fe637" scope="col">
+         <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+          <span class="truncate">
+           "Mean"
+          <span aria-hidden="true">
+      <tbody>
+       <tr class="@cdcf4747" data-testid="barchart-legend-row">
+        <td class="@8faacb8d">
+         <div class="@8232644d">
+          <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+           <span class="@9babac18" style="background:var(--color-series-1)">
+          <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+           <span class="@828514a7">
+            "web-a"
+        <td class="@2bade620" data-testid="barchart-legend-value">
+         "-16.4 B"
+        <td class="@2bade620" data-testid="barchart-legend-value">
+         "-2.1 KiB"
+  <span class="sr-only" data-testid="barchart-summary">
+   "3 bars between -1000 and 1000."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### legend.show=false (against full)
+@@ 4
+-   <div class="@a3a97dc5">
++   <div class="@fe1918ff">
+@@ 39
+-    <div class="@d77744a2" data-legend-side="right" data-testid="barchart-legend-box" style="width:40%">
+-     <div class="@b5a806a1">
+-      <table class="@39a2e0c8" data-testid="barchart-legend">
+-       <thead>
+-        <tr>
+-         <th class="px-1 py-0.5 font-medium" scope="col">
+-          "Series"
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+-         <th aria-sort="none" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Mean"
+-           <span aria-hidden="true">
+-       <tbody>
+-        <tr class="@cdcf4747" data-testid="barchart-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-1)">
+-           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-            <span class="@828514a7">
+-             "web-a"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-16.4 B"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-2.1 KiB"
+### without legend.mode (against full)
+### without legend.placement (against full)
+@@ 4
+-   <div class="@a3a97dc5">
++   <div class="@fe1918ff">
+@@ 39
+-    <div class="@d77744a2" data-legend-side="right" data-testid="barchart-legend-box" style="width:40%">
++    <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+### legend.calcs=["last"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 53
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Last (descending, ascending, then the answer's order)" type="button">
+-            "Mean"
++            "Last"
+@@ 67
+-          "-16.4 B"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-2.1 KiB"
++          "-5.9 KiB"
+### legend.calcs=["min"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 53
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Min (descending, ascending, then the answer's order)" type="button">
+-            "Mean"
++            "Min"
+@@ 67
+-          "-16.4 B"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-2.1 KiB"
++          "-5.9 KiB"
+### legend.calcs=["max"] (against full)
+@@ 52
+-         <th aria-sort="none" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Mean"
+-           <span aria-hidden="true">
+@@ 68
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-2.1 KiB"
+### legend.calcs=["mean"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 66
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-16.4 B"
+### legend.calcs=["sum"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 53
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Sum (descending, ascending, then the answer's order)" type="button">
+-            "Mean"
++            "Sum"
+@@ 67
+-          "-16.4 B"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-2.1 KiB"
++          "-6.4 KiB"
+### without legend.calcs (against full)
+@@ 40
+-     <div class="@b5a806a1">
+-      <table class="@39a2e0c8" data-testid="barchart-legend">
+-       <thead>
+-        <tr>
+-         <th class="px-1 py-0.5 font-medium" scope="col">
+-          "Series"
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+-         <th aria-sort="none" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="barchart-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Mean"
+-           <span aria-hidden="true">
+-       <tbody>
+-        <tr class="@cdcf4747" data-testid="barchart-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-1)">
+-           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-            <span class="@828514a7">
+-             "web-a"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-16.4 B"
+-         <td class="@2bade620" data-testid="barchart-legend-value">
+-          "-2.1 KiB"
++     <ul class="@70110c61" data-testid="barchart-legend">
++      <li class="@eefebce1" data-testid="barchart-legend-row">
++       <div class="@8232644d">
++        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
++         <span class="@9babac18" style="background:var(--color-series-1)">
++        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++         <span class="@828514a7">
++          "web-a"
+### without legend.sortBy (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
++         <th aria-sort="none" class="@dd3fe637" scope="col">
+@@ 51
+-            "▼"
+### without legend.sortDesc (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
++         <th aria-sort="ascending" class="@dd3fe637" scope="col">
+@@ 51
+-            "▼"
++            "▲"
+### without legend.width (against full)
+@@ 39
+-    <div class="@d77744a2" data-legend-side="right" data-testid="barchart-legend-box" style="width:40%">
++    <div class="@d77744a2" data-legend-side="right" data-testid="barchart-legend-box" style="maxWidth:40%">
+### legend.limit=1000 (against full)
+### without legend.limit (against full)
+### without legend.overflow (against full)
+@@ 64
+-            <span class="@828514a7">
++            <span class="min-w-0 truncate">
+### dist.tooltipMode="none" (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%">
+### without dist.tooltipMode (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c · -5.9 KiB">
+### bar.lineWidth=0 (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### bar.lineWidth=10 (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:10px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:10px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:10px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### without bar.lineWidth (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### bar.fill=0 (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 0%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 0%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 0%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### bar.fill=100 (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 100%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 100%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 100%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### without bar.fill (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### bar.transform="constant" (against full)
+@@ 8
+-       "-16.4 B"
++       "16.4 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:4px 4px 0 0;bottom:50%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · 16.4 B">
+@@ 19
+-       "-8.25 min"
++       "16.42 s"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:4px 4px 0 0;bottom:50%;height:0.8212%;left:1.5%;width:97%" title="second\nweb-a · 16.42 s">
+@@ 30
+-       "-5.9 KiB"
++       "16.4 B"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:4px 4px 0 0;bottom:50%;height:0.8212%;left:1.5%;width:97%" title="canary-c\nweb-a · 16.4 B">
+@@ 67
+-          "-16.4 B"
++          "16.4 B"
+-          "-2.1 KiB"
++          "16.4 B"
+### without bar.transform (against full)
+@@ 8
+-       "-16.4 B"
++       "16.4 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:4px 4px 0 0;bottom:50%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · 16.4 B">
+@@ 19
+-       "-8.25 min"
++       "8.25 min"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:4px 4px 0 0;bottom:50%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · 8.25 min">
+@@ 30
+-       "-5.9 KiB"
++       "5.9 KiB"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:4px 4px 0 0;bottom:50%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · 5.9 KiB">
+@@ 67
+-          "-16.4 B"
++          "5.9 KiB"
+-          "-2.1 KiB"
++          "2.1 KiB"
+### bar.tickMax=1000 (against full)
+@@ 12
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:17px" title="web-a">
+@@ 16
+-        "we…"
++        "web-a"
+@@ 23
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:17px" title="second">
+@@ 27
+-        "se…"
++        "second"
+@@ 34
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:17px" title="canary-c">
+@@ 38
+-        "ca…"
++        "canary-c"
+### without bar.tickMax (against full)
+@@ 12
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:17px" title="web-a">
+@@ 16
+-        "we…"
++        "web-a"
+@@ 23
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:17px" title="second">
+@@ 27
+-        "se…"
++        "second"
+@@ 34
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:17px" title="canary-c">
+@@ 38
+-        "ca…"
++        "canary-c"
+### bar.tickSpacing=0 (against full)
+### bar.tickSpacing=1000 (against full)
+### without bar.tickSpacing (against full)
+### bar.tickRotation=90 (against full)
+@@ 12
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:35px" title="web-a">
+@@ 15
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(90deg);transformOrigin:left top">
+@@ 23
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:35px" title="second">
+@@ 26
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(90deg);transformOrigin:left top">
+@@ 34
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:35px" title="canary-c">
+@@ 37
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(90deg);transformOrigin:left top">
+### without bar.tickRotation (against full)
+@@ 12
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
+-       <span class="sr-only">
+-        "web-a"
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+-        "we…"
++      <span class="@1ad3283e" title="web-a">
++       "we…"
+@@ 23
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
+-       <span class="sr-only">
+-        "second"
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+-        "se…"
++      <span class="@1ad3283e" title="second">
++       "se…"
+@@ 34
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
+-       <span class="sr-only">
+-        "canary-c"
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+-        "ca…"
++      <span class="@1ad3283e" title="canary-c">
++       "ca…"
+### without bar.fullHighlight (against full)
+@@ 6
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 17
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 28
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+### without axis.softMin (against full)
+### without axis.softMax (against full)
+### without draw.centerZero (against full)
+@@ 10
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="1.6" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:-1.6424%;height:1.6424%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 21
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="49.5" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:-49.4927%;height:49.4927%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 32
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-605.1129%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+@@ 71
+-    "3 bars between -1000 and 1000."
++    "3 bars between 0 and 1000."
+### reduceOptions.values=true (against full)
+### orientation="horizontal" (against full)
+@@ 3
+-  <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
++  <div class="@fb9b870a" data-orientation="horizontal" data-stacking="none" data-testid="barchart-panel">
+-    <ul class="@72f74ffa">
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++    <ul class="@88e98954">
++     <li class="@1c37ace6" data-testid="barchart-group">
++      <span class="@c760e12f" title="web-a">
++       "we…"
++      <span aria-hidden="true" class="@3bd8423e">
++       <span class="@e7aac667" style="bottom:0;left:50%;top:0;width:1px">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:4px 0 0 4px;height:97%;left:49.1788%;top:1.5%;width:0.8212%" title="web-a\nweb-a · -16.4 B">
+@@ 9
+-      <span aria-hidden="true" class="@e0f7aee1">
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
+-       <span class="sr-only">
+-        "web-a"
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+-        "we…"
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@1c37ace6" data-testid="barchart-group">
++      <span class="@c760e12f" title="second">
++       "se…"
++      <span aria-hidden="true" class="@3bd8423e">
++       <span class="@e7aac667" style="bottom:0;left:50%;top:0;width:1px">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:4px 0 0 4px;height:97%;left:25.25365%;top:1.5%;width:24.74635%" title="second\nweb-a · -8.25 min">
+@@ 20
+-      <span aria-hidden="true" class="@e0f7aee1">
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
+-       <span class="sr-only">
+-        "second"
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+-        "se…"
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@1c37ace6" data-testid="barchart-group">
++      <span class="@c760e12f" title="canary-c">
++       "ca…"
++      <span aria-hidden="true" class="@3bd8423e">
++       <span class="@e7aac667" style="bottom:0;left:50%;top:0;width:1px">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:4px 0 0 4px;height:97%;left:-252.55645%;top:1.5%;width:100%" title="canary-c\nweb-a · -5.9 KiB">
+@@ 31
+-      <span aria-hidden="true" class="@e0f7aee1">
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
+-       <span class="sr-only">
+-        "canary-c"
+-       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
+-        "ca…"
+### orientation="vertical" (against full)
+### stacking="normal" (against full)
+@@ 3
+-  <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
++  <div class="@fb9b870a" data-orientation="vertical" data-stacking="normal" data-testid="barchart-panel">
+@@ 6
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 17
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 28
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### stacking="percent" (against full)
+@@ 3
+-  <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
++  <div class="@fb9b870a" data-orientation="vertical" data-stacking="percent" data-testid="barchart-panel">
+@@ 6
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="5.0" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);bottom:50%;height:5%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 17
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="5.0" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);bottom:50%;height:5%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 28
+-     <li class="@bbbdeedd" data-testid="barchart-group">
++     <li class="@2016ed0d" data-testid="barchart-group">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="5.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);bottom:50%;height:5%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### showValue="always" (against full)
+### showValue="never" (against full)
+@@ 7
+-      <span class="@7ab8a8a7">
++      <span class="sr-only">
+@@ 18
+-      <span class="@7ab8a8a7">
++      <span class="sr-only">
+@@ 29
+-      <span class="@7ab8a8a7">
++      <span class="sr-only">
+### barWidth=0.5 (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:25%;width:50%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:25%;width:50%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:25%;width:50%" title="canary-c\nweb-a · -5.9 KiB">
+### barWidth=0.8 (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:10%;width:80%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:10%;width:80%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:10%;width:80%" title="canary-c\nweb-a · -5.9 KiB">
+### reduceOptions.calcs=["max"] (against full)
+@@ 8
+-       "-16.4 B"
++       "-97.7 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="4.9" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:45.11405%;height:4.88595%;left:1.5%;width:97%" title="web-a\nweb-a · -97.7 B">
+@@ 19
+-       "-8.25 min"
++       "-12.97 min"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="38.9" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:11.0812%;height:38.9188%;left:1.5%;width:97%" title="second\nweb-a · -12.97 min">
+@@ 30
+-       "-5.9 KiB"
++       "-9.2 KiB"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-421.09125%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -9.2 KiB">
+@@ 67
+-          "-16.4 B"
++          "-97.7 B"
+-          "-2.1 KiB"
++          "-3.4 KiB"
+### reduceOptions.calcs=["sum"] (against full)
+@@ 8
+-       "-16.4 B"
++       "-434.9 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="21.7" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:28.25355%;height:21.74645%;left:1.5%;width:97%" title="web-a\nweb-a · -434.9 B">
+@@ 19
+-       "-8.25 min"
++       "-1.17 hour"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:-160.6207%;height:100%;left:1.5%;width:97%" title="second\nweb-a · -1.17 hour">
+@@ 30
+-       "-5.9 KiB"
++       "-35.9 KiB"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-1790.55495%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -35.9 KiB">
+@@ 67
+-          "-16.4 B"
++          "-434.9 B"
+-          "-2.1 KiB"
++          "-13.5 KiB"
+### field displayName (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a x\nweb-a x · -16.4 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a x">
+-        "web-a"
++        "web-a x"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a x · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c x\nweb-a x · -5.9 KiB">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c x">
+-        "canary-c"
++        "canary-c x"
+@@ 61
+-           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
++           <button aria-label="Show or hide web-a x" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a x" type="button">
+-           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++           <button aria-label="Show only web-a x (again: show all). Ctrl or Cmd: show or hide web-a x" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a x (again: show all). Ctrl or Cmd: show or hide web-a x" type="button">
+-             "web-a"
++             "web-a x"
+### field mappings (against full)
+@@ 8
+-       "-16.4 B"
++       "No record"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.0" data-testid="barchart-bar" data-token="state-warn" style="background:color-mix(in srgb, var(--color-state-warn) 3%, transparent);border:3px solid var(--color-state-warn);borderRadius:4px 4px 0 0;bottom:50%;height:0%;left:1.5%;width:97%" title="web-a\nweb-a · No record">
+@@ 19
+-       "-8.25 min"
++       "No record"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="0.0" data-testid="barchart-bar" data-token="state-warn" style="background:color-mix(in srgb, var(--color-state-warn) 3%, transparent);border:3px solid var(--color-state-warn);borderRadius:4px 4px 0 0;bottom:50%;height:0%;left:1.5%;width:97%" title="second\nweb-a · No record">
+@@ 30
+-       "-5.9 KiB"
++       "-1.0 B"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="0.1" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:49.95%;height:0.05%;left:1.5%;width:97%" title="canary-c\nweb-a · -1.0 B">
+@@ 67
+-          "-16.4 B"
++          "0.0 B"
+-          "-2.1 KiB"
++          "-0.3 B"
+@@ 74
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="state-info" style="background:color-mix(in srgb, var(--color-state-info) 3%, transparent);border:3px solid var(--color-state-info);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="state-info" style="background:color-mix(in srgb, var(--color-state-info) 3%, transparent);border:3px solid var(--color-state-info);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="state-info" style="background:color-mix(in srgb, var(--color-state-info) 3%, transparent);border:3px solid var(--color-state-info);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+@@ 62
+-            <span class="@9babac18" style="background:var(--color-series-1)">
++            <span class="@9babac18" style="background:var(--color-state-info)">
+### field color-thresholds (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 3%, transparent);border:3px solid var(--color-state-ok);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 3%, transparent);border:3px solid var(--color-state-ok);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 3%, transparent);border:3px solid var(--color-state-ok);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### field color-scheme (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="state-warn" style="background:color-mix(in srgb, var(--color-state-warn) 3%, transparent);border:3px solid var(--color-state-warn);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 3%, transparent);border:3px solid var(--color-state-ok);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 3%, transparent);border:3px solid var(--color-state-ok);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+### field unit-percent (against full)
+@@ 8
+-       "-16.4 B"
++       "-1642.4%"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -1642.4%">
+@@ 30
+-       "-5.9 KiB"
++       "-605112.9%"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -605112.9%">
+@@ 67
+-          "-16.4 B"
++          "-1642.4%"
+-          "-2.1 KiB"
++          "-218749.3%"
+### field unit-seconds (against full)
+@@ 8
+-       "-16.4 B"
++       "-16.4 s"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 s">
+@@ 30
+-       "-5.9 KiB"
++       "-1.7 hour"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -1.7 hour">
+@@ 67
+-          "-16.4 B"
++          "-16.4 s"
+-          "-2.1 KiB"
++          "-36.5 min"
+### field unit-text (against full)
+@@ 8
+-       "-16.4 B"
++       "-16.4 widgets"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 widgets">
+@@ 30
+-       "-5.9 KiB"
++       "-6051.1 widgets"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -6051.1 widgets">
+@@ 67
+-          "-16.4 B"
++          "-16.4 widgets"
+-          "-2.1 KiB"
++          "-2187.5 widgets"
+### field unit-si (against full)
+@@ 8
+-       "-16.4 B"
++       "-16.4 W"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 W">
+@@ 30
+-       "-5.9 KiB"
++       "-6.1 kW"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -6.1 kW">
+@@ 67
+-          "-16.4 B"
++          "-16.4 W"
+-          "-2.1 KiB"
++          "-2.2 kW"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 8
+-       "-16.4 B"
++       "-16.4 s"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 s">
+@@ 67
+-          "-16.4 B"
++          "-16.4 s"
+-          "-2.1 KiB"
++          "-36.5 min"
+### override decimals (against full)
+@@ 8
+-       "-16.4 B"
++       "-16.424 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.424 B">
+@@ 67
+-          "-16.4 B"
++          "-16.424 B"
+-          "-2.1 KiB"
++          "-2.136 KiB"
+### override displayName (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="renamed\nrenamed · -16.4 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="renamed">
+-        "web-a"
++        "renamed"
+-        "we…"
++        "re…"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nrenamed · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nrenamed · -5.9 KiB">
+@@ 61
+-           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
++           <button aria-label="Show or hide renamed" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide renamed" type="button">
+-           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++           <button aria-label="Show only renamed (again: show all). Ctrl or Cmd: show or hide renamed" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only renamed (again: show all). Ctrl or Cmd: show or hide renamed" type="button">
+-             "web-a"
++             "renamed"
+### override min (against full)
+### override max (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="1.6" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:48.3576%;height:1.6424%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="49.5" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:0.5073%;height:49.4927%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-555.1129%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+@@ 71
+-    "3 bars between -1000 and 1000."
++    "3 bars between -500 and 500."
+### override color (against full)
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="state-crit" style="background:color-mix(in srgb, var(--color-state-crit) 3%, transparent);border:3px solid var(--color-state-crit);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 62
+-            <span class="@9babac18" style="background:var(--color-series-1)">
++            <span class="@9babac18" style="background:var(--color-state-crit)">
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+@@ 8
+-       "-16.4 B"
+@@ 10
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+@@ 19
+-       "-8.25 min"
+@@ 21
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 30
+-       "-5.9 KiB"
+@@ 32
+-       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+@@ 61
+-           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
++           <button aria-disabled="true" aria-label="web-a: hidden in the panel settings" aria-pressed="false" class="@efefceb7" data-testid="barchart-legend-dot" title="web-a: hidden in the panel settings" type="button">
+-           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++           <button aria-disabled="true" aria-label="web-a: hidden in the panel settings" aria-pressed="false" class="@b07cc66f" data-testid="barchart-legend-name" title="web-a: hidden in the panel settings" type="button">
+@@ 71
+-    "3 bars between -1000 and 1000."
++    "3 bars between 0 and 1."
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 8
+-       "-16.4 B"
++       "0.0 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="0.0" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:4px 4px 0 0;bottom:50%;height:0%;left:1.5%;width:97%" title="web-a\nweb-a · 0.0 B">
+@@ 19
+-       "-8.25 min"
++       "0 s"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
++       <span class="@292fb011" data-percent="0.0" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:4px 4px 0 0;bottom:50%;height:0%;left:1.5%;width:97%" title="second\nweb-a · 0 s">
+@@ 30
+-       "-5.9 KiB"
++       "-1.0 B"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
++       <span class="@292fb011" data-percent="0.1" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:49.95%;height:0.05%;left:1.5%;width:97%" title="canary-c\nweb-a · -1.0 B">
+@@ 67
+-          "-16.4 B"
++          "0.0 B"
+-          "-2.1 KiB"
++          "-0.3 B"
+@@ 74
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "78.0"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="1.3" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:1.289429%;left:1.5%;width:97%" title="web-a · 78.0">
+     <span class="@1ad3283e" title="web-a">
+      "web-a"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+     <span aria-hidden="true" class="@e0f7aee1">
+     <span class="@1ad3283e" title="web-b">
+      "web-b"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "6051"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:100%;left:1.5%;width:97%" title="canary-c · 6051">
+     <span class="@1ad3283e" title="canary-c">
+      "canary-c"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+  <span class="sr-only" data-testid="barchart-summary">
+   "3 bars between 0 and 6051.129."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+@@ 8
+-       "-16.4 B"
++       "-78.0 B"
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
++       <span class="@292fb011" data-percent="3.9" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:46.09875%;height:3.90125%;left:1.5%;width:97%" title="web-a\nweb-a · -78.0 B">
+@@ 19
+-       "-8.25 min"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+@@ 67
+-          "-16.4 B"
++          "-78.0 B"
+-          "-2.1 KiB"
++          "-3.0 KiB"
+@@ 74
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### many bars
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "95.2"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="1.1" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:1.088225%;left:1.5%;width:97%" title="web-00 · 95.2">
+     <span class="@1ad3283e" title="web-00">
+      "web-00"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "463"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="5.3" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:5.293045%;left:1.5%;width:97%" title="web-01 · 463">
+     <span class="@1ad3283e" title="web-01">
+      "web-01"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "7436"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="85.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:85.025452%;left:1.5%;width:97%" title="web-02 · 7436">
+     <span class="@1ad3283e" title="web-02">
+      "web-02"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "16.4"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.2" data-testid="barchart-bar" data-token="series-4" style="background:var(--color-series-4);borderRadius:4px 4px 0 0;bottom:0%;height:0.188018%;left:1.5%;width:97%" title="web-03 · 16.4">
+     <span class="@1ad3283e" title="web-03">
+      "web-03"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "229"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="2.6" data-testid="barchart-bar" data-token="series-5" style="background:var(--color-series-5);borderRadius:4px 4px 0 0;bottom:0%;height:2.616926%;left:1.5%;width:97%" title="web-04 · 229">
+     <span class="@1ad3283e" title="web-04">
+      "web-04"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "8654"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="98.9" data-testid="barchart-bar" data-token="series-6" style="background:var(--color-series-6);borderRadius:4px 4px 0 0;bottom:0%;height:98.943676%;left:1.5%;width:97%" title="web-05 · 8654">
+     <span class="@1ad3283e" title="web-05">
+      "web-05"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "67.5"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-7" style="background:var(--color-series-7);borderRadius:4px 4px 0 0;bottom:0%;height:0.772103%;left:1.5%;width:97%" title="web-06 · 67.5">
+     <span class="@1ad3283e" title="web-06">
+      "web-06"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "967"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="11.1" data-testid="barchart-bar" data-token="series-8" style="background:var(--color-series-8);borderRadius:4px 4px 0 0;bottom:0%;height:11.053538%;left:1.5%;width:97%" title="web-07 · 967">
+     <span class="@1ad3283e" title="web-07">
+      "web-07"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "8746"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-9" style="background:var(--color-series-9);borderRadius:4px 4px 0 0;bottom:0%;height:100%;left:1.5%;width:97%" title="web-08 · 8746">
+     <span class="@1ad3283e" title="web-08">
+      "web-08"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "56.5"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.6" data-testid="barchart-bar" data-token="series-10" style="background:var(--color-series-10);borderRadius:4px 4px 0 0;bottom:0%;height:0.645988%;left:1.5%;width:97%" title="web-09 · 56.5">
+     <span class="@1ad3283e" title="web-09">
+      "web-09"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "994"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="11.4" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:11.363166%;left:1.5%;width:97%" title="web-10 · 994">
+     <span class="@1ad3283e" title="web-10">
+      "web-10"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "1131"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="12.9" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:12.929701%;left:1.5%;width:97%" title="web-11 · 1131">
+     <span class="@1ad3283e" title="web-11">
+      "web-11"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "13.6"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.2" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:0.155123%;left:1.5%;width:97%" title="web-12 · 13.6">
+     <span class="@1ad3283e" title="web-12">
+      "web-12"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "97.4"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="1.1" data-testid="barchart-bar" data-token="series-4" style="background:var(--color-series-4);borderRadius:4px 4px 0 0;bottom:0%;height:1.114202%;left:1.5%;width:97%" title="web-13 · 97.4">
+     <span class="@1ad3283e" title="web-13">
+      "web-13"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-00" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-00" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-00 (again: show all). Ctrl or Cmd: show or hide web-00" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-00 (again: show all). Ctrl or Cmd: show or hide web-00" type="button">
+        <span class="min-w-0 truncate">
+         "web-00"
+  <span class="sr-only" data-testid="barchart-summary">
+   "14 bars between 0 and 8745.987."
+== csv
+time,"web-00{pod=""web-00"",namespace=""shop"",code=""200""}","web-01{pod=""web-01"",namespace=""shop"",code=""503""}","web-02{pod=""web-02"",namespace=""shop"",code=""404""}","web-03{pod=""web-03"",namespace=""shop"",code=""200""}","web-04{pod=""web-04"",namespace=""shop"",code=""503""}","web-05{pod=""web-05"",namespace=""shop"",code=""404""}","web-06{pod=""web-06"",namespace=""shop"",code=""200""}","web-07{pod=""web-07"",namespace=""shop"",code=""503""}","web-08{pod=""web-08"",namespace=""shop"",code=""404""}","web-09{pod=""web-09"",namespace=""shop"",code=""200""}","web-10{pod=""web-10"",namespace=""shop"",code=""503""}","web-11{pod=""web-11"",namespace=""shop"",code=""404""}","web-12{pod=""web-12"",namespace=""shop"",code=""200""}","web-13{pod=""web-13"",namespace=""shop"",code=""503""}"
+2026-01-15T00:00:00.000Z,5.745,785.15,9234.715,37.129,174.025,2954.464,6.884,158.269,1627.022,38.189,3.077,2204.185,15.788,815.457
+2026-01-15T00:05:00.000Z,30.492,726.11,3458.828,93.718,222.481,1696.347,14.62,27.229,7777.214,38.338,61.788,2936.017,95.325,799.088
+2026-01-15T00:10:00.000Z,91.69,391.841,0,3.983,708.22,7985.631,82.827,495.635,8887.247,50.78,564.041,5053.79,72.807,52.804
+2026-01-15T00:15:00.000Z,8.501,172.414,-12.5,18.894,694.379,8917.82,10.853,570.299,5547.094,89.435,986.873,1172.867,77.395,628.699
+2026-01-15T00:20:00.000Z,81.947,342.412,5199.114,3.869,926.905,2709.843,85.018,358.376,3706.161,81.4,914.016,1242.818,52.926,349.779
+2026-01-15T00:25:00.000Z,84.135,46.563,6663.772,20.576,921.745,376.589,31.928,37.735,7216.836,91.037,648.996,955.303,11.135,633.234
+2026-01-15T00:30:00.000Z,57.634,816.282,6448.528,1.996,962.418,5312.131,69.649,10.558,2829.622,46.653,922.748,1195.853,36.519,606.262
+2026-01-15T00:35:00.000Z,95.176,462.929,7436.315,16.444,228.876,8653.601,67.528,966.741,8745.987,56.498,993.821,1130.83,13.567,97.448
+
+
+### many bars, full (against full)
+@@ 7
+-      <span class="@7ab8a8a7">
++      <span class="sr-only">
++       "-95.2 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="4.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:45.2412%;height:4.7588%;left:1.5%;width:97%" title="web-00\nweb-00 · -95.2 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-00">
++       <span class="sr-only">
++        "web-00"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-462.9 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="23.1" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:26.85355%;height:23.14645%;left:1.5%;width:97%" title="web-01\nweb-00 · -462.9 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-01">
++       <span class="sr-only">
++        "web-01"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-7.3 KiB"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-321.81575%;height:100%;left:1.5%;width:97%" title="web-02\nweb-00 · -7.3 KiB">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-02">
++       <span class="sr-only">
++        "web-02"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
+@@ 11
+-       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:49.1788%;height:0.8212%;left:1.5%;width:97%" title="web-a\nweb-a · -16.4 B">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-a">
++       <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-4" style="background:color-mix(in srgb, var(--color-series-4) 3%, transparent);border:3px solid var(--color-series-4);borderRadius:0 0 4px 4px;bottom:49.1778%;height:0.8222%;left:1.5%;width:97%" title="web-03\nweb-00 · -16.4 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-03">
+-        "web-a"
++        "web-03"
+@@ 18
+-      <span class="@7ab8a8a7">
+-       "-8.25 min"
++      <span class="sr-only">
++       "-228.9 B"
+@@ 22
+-       <span class="@292fb011" data-percent="24.7" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:25.25365%;height:24.74635%;left:1.5%;width:97%" title="second\nweb-a · -8.25 min">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="second">
++       <span class="@292fb011" data-percent="11.4" data-testid="barchart-bar" data-token="series-5" style="background:color-mix(in srgb, var(--color-series-5) 3%, transparent);border:3px solid var(--color-series-5);borderRadius:0 0 4px 4px;bottom:38.5562%;height:11.4438%;left:1.5%;width:97%" title="web-04\nweb-00 · -228.9 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-04">
+-        "second"
++        "web-04"
+-        "se…"
++        "we…"
+-      <span class="@7ab8a8a7">
+-       "-5.9 KiB"
++      <span class="sr-only">
++       "-8.5 KiB"
+@@ 33
+-       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:-252.55645%;height:100%;left:1.5%;width:97%" title="canary-c\nweb-a · -5.9 KiB">
+-      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="canary-c">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-6" style="background:color-mix(in srgb, var(--color-series-6) 3%, transparent);border:3px solid var(--color-series-6);borderRadius:0 0 4px 4px;bottom:-382.68005%;height:100%;left:1.5%;width:97%" title="web-05\nweb-00 · -8.5 KiB">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-05">
+-        "canary-c"
++        "web-05"
+-        "ca…"
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-67.5 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="3.4" data-testid="barchart-bar" data-token="series-7" style="background:color-mix(in srgb, var(--color-series-7) 3%, transparent);border:3px solid var(--color-series-7);borderRadius:0 0 4px 4px;bottom:46.6236%;height:3.3764%;left:1.5%;width:97%" title="web-06\nweb-00 · -67.5 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-06">
++       <span class="sr-only">
++        "web-06"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-966.7 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="48.3" data-testid="barchart-bar" data-token="series-8" style="background:color-mix(in srgb, var(--color-series-8) 3%, transparent);border:3px solid var(--color-series-8);borderRadius:0 0 4px 4px;bottom:1.66295%;height:48.33705%;left:1.5%;width:97%" title="web-07\nweb-00 · -966.7 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-07">
++       <span class="sr-only">
++        "web-07"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-8.5 KiB"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-9" style="background:color-mix(in srgb, var(--color-series-9) 3%, transparent);border:3px solid var(--color-series-9);borderRadius:0 0 4px 4px;bottom:-387.29935%;height:100%;left:1.5%;width:97%" title="web-08\nweb-00 · -8.5 KiB">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-08">
++       <span class="sr-only">
++        "web-08"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-56.5 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="2.8" data-testid="barchart-bar" data-token="series-10" style="background:color-mix(in srgb, var(--color-series-10) 3%, transparent);border:3px solid var(--color-series-10);borderRadius:0 0 4px 4px;bottom:47.1751%;height:2.8249%;left:1.5%;width:97%" title="web-09\nweb-00 · -56.5 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-09">
++       <span class="sr-only">
++        "web-09"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-993.8 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="49.7" data-testid="barchart-bar" data-token="series-1" style="background:color-mix(in srgb, var(--color-series-1) 3%, transparent);border:3px solid var(--color-series-1);borderRadius:0 0 4px 4px;bottom:0.30895%;height:49.69105%;left:1.5%;width:97%" title="web-10\nweb-00 · -993.8 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-10">
++       <span class="sr-only">
++        "web-10"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-1.1 KiB"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="56.5" data-testid="barchart-bar" data-token="series-2" style="background:color-mix(in srgb, var(--color-series-2) 3%, transparent);border:3px solid var(--color-series-2);borderRadius:0 0 4px 4px;bottom:-6.5415%;height:56.5415%;left:1.5%;width:97%" title="web-11\nweb-00 · -1.1 KiB">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-11">
++       <span class="sr-only">
++        "web-11"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-13.6 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="0.7" data-testid="barchart-bar" data-token="series-3" style="background:color-mix(in srgb, var(--color-series-3) 3%, transparent);border:3px solid var(--color-series-3);borderRadius:0 0 4px 4px;bottom:49.32165%;height:0.67835%;left:1.5%;width:97%" title="web-12\nweb-00 · -13.6 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-12">
++       <span class="sr-only">
++        "web-12"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
++     <li class="@bbbdeedd" data-testid="barchart-group">
++      <span class="sr-only">
++       "-97.4 B"
++      <span aria-hidden="true" class="@e0f7aee1">
++       <span class="@e7aac667" style="bottom:50%;height:1px;left:0;right:0">
++       <span class="@292fb011" data-percent="4.9" data-testid="barchart-bar" data-token="series-4" style="background:color-mix(in srgb, var(--color-series-4) 3%, transparent);border:3px solid var(--color-series-4);borderRadius:0 0 4px 4px;bottom:45.1276%;height:4.8724%;left:1.5%;width:97%" title="web-13\nweb-00 · -97.4 B">
++      <span class="relative block w-full" data-testid="barchart-tilted" style="height:16px" title="web-13">
++       <span class="sr-only">
++        "web-13"
++       <span aria-hidden="true" class="@f15fe118" style="left:50%;transform:rotate(3deg);transformOrigin:left top">
++        "we…"
+@@ 61
+-           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
++           <button aria-label="Show or hide web-00" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-00" type="button">
+-           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++           <button aria-label="Show only web-00 (again: show all). Ctrl or Cmd: show or hide web-00" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-00 (again: show all). Ctrl or Cmd: show or hide web-00" type="button">
+-             "web-a"
++             "web-00"
+-          "-16.4 B"
++          "-13.6 B"
+-          "-2.1 KiB"
++          "-2.0 KiB"
+-    "3 bars between -1000 and 1000."
++    "14 bars between -1000 and 1000."
+- time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ time,"web-00{pod=""web-00"",namespace=""shop"",code=""200""}","web-01{pod=""web-01"",namespace=""shop"",code=""503""}","web-02{pod=""web-02"",namespace=""shop"",code=""404""}","web-03{pod=""web-03"",namespace=""shop"",code=""200""}","web-04{pod=""web-04"",namespace=""shop"",code=""503""}","web-05{pod=""web-05"",namespace=""shop"",code=""404""}","web-06{pod=""web-06"",namespace=""shop"",code=""200""}","web-07{pod=""web-07"",namespace=""shop"",code=""503""}","web-08{pod=""web-08"",namespace=""shop"",code=""404""}","web-09{pod=""web-09"",namespace=""shop"",code=""200""}","web-10{pod=""web-10"",namespace=""shop"",code=""503""}","web-11{pod=""web-11"",namespace=""shop"",code=""404""}","web-12{pod=""web-12"",namespace=""shop"",code=""200""}","web-13{pod=""web-13"",namespace=""shop"",code=""503""}"
++ 2026-01-15T00:00:00.000Z,5.745,785.15,9234.715,37.129,174.025,2954.464,6.884,158.269,1627.022,38.189,3.077,2204.185,15.788,815.457
++ 2026-01-15T00:05:00.000Z,30.492,726.11,3458.828,93.718,222.481,1696.347,14.62,27.229,7777.214,38.338,61.788,2936.017,95.325,799.088
++ 2026-01-15T00:10:00.000Z,91.69,391.841,0,3.983,708.22,7985.631,82.827,495.635,8887.247,50.78,564.041,5053.79,72.807,52.804
++ 2026-01-15T00:15:00.000Z,8.501,172.414,-12.5,18.894,694.379,8917.82,10.853,570.299,5547.094,89.435,986.873,1172.867,77.395,628.699
++ 2026-01-15T00:20:00.000Z,81.947,342.412,5199.114,3.869,926.905,2709.843,85.018,358.376,3706.161,81.4,914.016,1242.818,52.926,349.779
++ 2026-01-15T00:25:00.000Z,84.135,46.563,6663.772,20.576,921.745,376.589,31.928,37.735,7216.836,91.037,648.996,955.303,11.135,633.234
++ 2026-01-15T00:30:00.000Z,57.634,816.282,6448.528,1.996,962.418,5312.131,69.649,10.558,2829.622,46.653,922.748,1195.853,36.519,606.262
++ 2026-01-15T00:35:00.000Z,95.176,462.929,7436.315,16.444,228.876,8653.601,67.528,966.741,8745.987,56.498,993.821,1130.83,13.567,97.448
+### each value
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "16.4"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.3" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:0.27142%;left:1.5%;width:97%" title="web-a · 16.4">
+     <span class="@1ad3283e" title="web-a">
+      "web-a"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "495"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="8.2" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:8.179085%;left:1.5%;width:97%" title="web-b · 495">
+     <span class="@1ad3283e" title="web-b">
+      "web-b"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "6051"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:100%;left:1.5%;width:97%" title="canary-c · 6051">
+     <span class="@1ad3283e" title="canary-c">
+      "canary-c"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+  <span class="sr-only" data-testid="barchart-summary">
+   "3 bars between 0 and 6051.129."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### each value, many
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "95.2"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="1.1" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:1.088225%;left:1.5%;width:97%" title="web-00 · 95.2">
+     <span class="@1ad3283e" title="web-00">
+      "web-00"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "463"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="5.3" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:5.293045%;left:1.5%;width:97%" title="web-01 · 463">
+     <span class="@1ad3283e" title="web-01">
+      "web-01"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "7436"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="85.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:85.025452%;left:1.5%;width:97%" title="web-02 · 7436">
+     <span class="@1ad3283e" title="web-02">
+      "web-02"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "16.4"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.2" data-testid="barchart-bar" data-token="series-4" style="background:var(--color-series-4);borderRadius:4px 4px 0 0;bottom:0%;height:0.188018%;left:1.5%;width:97%" title="web-03 · 16.4">
+     <span class="@1ad3283e" title="web-03">
+      "web-03"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "229"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="2.6" data-testid="barchart-bar" data-token="series-5" style="background:var(--color-series-5);borderRadius:4px 4px 0 0;bottom:0%;height:2.616926%;left:1.5%;width:97%" title="web-04 · 229">
+     <span class="@1ad3283e" title="web-04">
+      "web-04"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "8654"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="98.9" data-testid="barchart-bar" data-token="series-6" style="background:var(--color-series-6);borderRadius:4px 4px 0 0;bottom:0%;height:98.943676%;left:1.5%;width:97%" title="web-05 · 8654">
+     <span class="@1ad3283e" title="web-05">
+      "web-05"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "67.5"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.8" data-testid="barchart-bar" data-token="series-7" style="background:var(--color-series-7);borderRadius:4px 4px 0 0;bottom:0%;height:0.772103%;left:1.5%;width:97%" title="web-06 · 67.5">
+     <span class="@1ad3283e" title="web-06">
+      "web-06"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "967"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="11.1" data-testid="barchart-bar" data-token="series-8" style="background:var(--color-series-8);borderRadius:4px 4px 0 0;bottom:0%;height:11.053538%;left:1.5%;width:97%" title="web-07 · 967">
+     <span class="@1ad3283e" title="web-07">
+      "web-07"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "8746"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-9" style="background:var(--color-series-9);borderRadius:4px 4px 0 0;bottom:0%;height:100%;left:1.5%;width:97%" title="web-08 · 8746">
+     <span class="@1ad3283e" title="web-08">
+      "web-08"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "56.5"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.6" data-testid="barchart-bar" data-token="series-10" style="background:var(--color-series-10);borderRadius:4px 4px 0 0;bottom:0%;height:0.645988%;left:1.5%;width:97%" title="web-09 · 56.5">
+     <span class="@1ad3283e" title="web-09">
+      "web-09"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "994"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="11.4" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:11.363166%;left:1.5%;width:97%" title="web-10 · 994">
+     <span class="@1ad3283e" title="web-10">
+      "web-10"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "1131"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="12.9" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:12.929701%;left:1.5%;width:97%" title="web-11 · 1131">
+     <span class="@1ad3283e" title="web-11">
+      "web-11"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "13.6"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.2" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:0.155123%;left:1.5%;width:97%" title="web-12 · 13.6">
+     <span class="@1ad3283e" title="web-12">
+      "web-12"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="sr-only">
+      "97.4"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="1.1" data-testid="barchart-bar" data-token="series-4" style="background:var(--color-series-4);borderRadius:4px 4px 0 0;bottom:0%;height:1.114202%;left:1.5%;width:97%" title="web-13 · 97.4">
+     <span class="@1ad3283e" title="web-13">
+      "web-13"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-00" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-00" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-00 (again: show all). Ctrl or Cmd: show or hide web-00" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-00 (again: show all). Ctrl or Cmd: show or hide web-00" type="button">
+        <span class="min-w-0 truncate">
+         "web-00"
+  <span class="sr-only" data-testid="barchart-summary">
+   "14 bars between 0 and 8745.987."
+== csv
+time,"web-00{pod=""web-00"",namespace=""shop"",code=""200""}","web-01{pod=""web-01"",namespace=""shop"",code=""503""}","web-02{pod=""web-02"",namespace=""shop"",code=""404""}","web-03{pod=""web-03"",namespace=""shop"",code=""200""}","web-04{pod=""web-04"",namespace=""shop"",code=""503""}","web-05{pod=""web-05"",namespace=""shop"",code=""404""}","web-06{pod=""web-06"",namespace=""shop"",code=""200""}","web-07{pod=""web-07"",namespace=""shop"",code=""503""}","web-08{pod=""web-08"",namespace=""shop"",code=""404""}","web-09{pod=""web-09"",namespace=""shop"",code=""200""}","web-10{pod=""web-10"",namespace=""shop"",code=""503""}","web-11{pod=""web-11"",namespace=""shop"",code=""404""}","web-12{pod=""web-12"",namespace=""shop"",code=""200""}","web-13{pod=""web-13"",namespace=""shop"",code=""503""}"
+2026-01-15T00:00:00.000Z,5.745,785.15,9234.715,37.129,174.025,2954.464,6.884,158.269,1627.022,38.189,3.077,2204.185,15.788,815.457
+2026-01-15T00:05:00.000Z,30.492,726.11,3458.828,93.718,222.481,1696.347,14.62,27.229,7777.214,38.338,61.788,2936.017,95.325,799.088
+2026-01-15T00:10:00.000Z,91.69,391.841,0,3.983,708.22,7985.631,82.827,495.635,8887.247,50.78,564.041,5053.79,72.807,52.804
+2026-01-15T00:15:00.000Z,8.501,172.414,-12.5,18.894,694.379,8917.82,10.853,570.299,5547.094,89.435,986.873,1172.867,77.395,628.699
+2026-01-15T00:20:00.000Z,81.947,342.412,5199.114,3.869,926.905,2709.843,85.018,358.376,3706.161,81.4,914.016,1242.818,52.926,349.779
+2026-01-15T00:25:00.000Z,84.135,46.563,6663.772,20.576,921.745,376.589,31.928,37.735,7216.836,91.037,648.996,955.303,11.135,633.234
+2026-01-15T00:30:00.000Z,57.634,816.282,6448.528,1.996,962.418,5312.131,69.649,10.558,2829.622,46.653,922.748,1195.853,36.519,606.262
+2026-01-15T00:35:00.000Z,95.176,462.929,7436.315,16.444,228.876,8653.601,67.528,966.741,8745.987,56.498,993.821,1130.83,13.567,97.448
+
+
+### classes
+@0c514dcc -my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@1ad3283e w-full text-center truncate text-fg-neutral-muted
+@1c37ace6 grid min-w-0 grid-cols-[minmax(0,30%)_1fr_auto] items-center gap-2 text-xs rounded-md hover:bg-bg-neutral-weak/40
+@2016ed0d flex min-w-6 flex-1 flex-col items-center gap-1 text-xs
+@292fb011 absolute block forced-color-adjust-none
+@2bade620 whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral
+@39a2e0c8 w-full text-xs text-left
+@3bd8423e relative block w-full rounded-md bg-bg-neutral-weak forced-colors:border forced-colors:border-solid
+@70110c61 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-col 
+@72f74ffa flex min-h-0 flex-1 items-stretch gap-1.5 overflow-auto
+@73e650b6 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@7ab8a8a7 font-mono text-fg-neutral
+@8232644d flex min-w-0 max-w-full items-center
+@828514a7 whitespace-normal [overflow-wrap:anywhere] text-left
+@88e98954 flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-auto
+@8d85c921 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-wrap 
+@8faacb8d w-full min-w-[8ch] max-w-0 px-1
+@980361f4 flex flex-col gap-1 min-h-0
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a3a97dc5 flex min-h-0 flex-1 gap-1 flex-row
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@b5a806a1 overflow-auto text-xs text-fg-neutral-muted 
+@bbbdeedd flex min-w-6 flex-1 flex-col items-center gap-1 text-xs rounded-md hover:bg-bg-neutral-weak/40
+@c760e12f text-left truncate text-fg-neutral-muted
+@cdcf4747 group/vrow border-t border-stroke-neutral-muted
+@d77744a2 flex flex-col gap-1 max-h-full min-h-0 min-w-0 shrink-0
+@dd3fe637 whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium
+@e0f7aee1 relative block min-h-0 w-full flex-1 rounded-md bg-bg-neutral-weak forced-colors:border forced-colors:border-solid
+@e7aac667 absolute bg-bg-neutral-solid-muted
+@eefebce1 group/vrow flex min-w-0 items-center gap-1
+@efefceb7 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) opacity-50
+@f15fe118 absolute top-0 whitespace-nowrap text-fg-neutral-muted
+@fb9b870a flex h-full min-h-0 flex-col gap-1
+@fe1918ff flex min-h-0 flex-1 gap-1 flex-col

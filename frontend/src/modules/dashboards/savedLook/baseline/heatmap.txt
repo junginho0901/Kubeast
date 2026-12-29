@@ -1,0 +1,670 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="4" data-testid="heatmap-panel">
+  <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(5ch, 40%) 1fr">
+   <div aria-hidden="true" class="@a22b65fa" data-testid="heatmap-ticks">
+    <span class="@655b6a57" style="top:87.5%" title="0.100">
+     "0.100"
+    <span class="@655b6a57" style="top:62.5%" title="0.500">
+     "0.500"
+    <span class="@655b6a57" style="top:37.5%" title="1">
+     "1"
+    <span class="@655b6a57" style="top:12.5%" title="+Inf">
+     "+Inf"
+   <div aria-label="Heatmap cells. Arrows move, Enter opens a cell's menu, Shift with arrows chooses an area" class="@9896bf98" data-testid="heatmap-area" role="group" tabindex="0">
+    <svg aria-label="Heatmap of 4 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 40">
+     <rect data-testid="heatmap-cell" fill-opacity="0.720635" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:00:00 · 37"
+     <rect data-testid="heatmap-cell" fill-opacity="0.67873" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:05:00 · 33"
+     <rect data-testid="heatmap-cell" fill-opacity="0.664762" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:10:00 · 31"
+     <rect data-testid="heatmap-cell" fill-opacity="0.580952" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:15:00 · 22"
+     <rect data-testid="heatmap-cell" fill-opacity="0.804444" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:20:00 · 48"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:25:00 · 40"
+     <rect data-testid="heatmap-cell" fill-opacity="0.427302" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:30:00 · 10"
+     <rect data-testid="heatmap-cell" fill-opacity="0.734603" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:35:00 · 39"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:00:00 · 61"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:05:00 · 46"
+     <rect data-testid="heatmap-cell" fill-opacity="0.902222" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:10:00 · 63"
+     <rect data-testid="heatmap-cell" fill-opacity="0.902222" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:15:00 · 63"
+     <rect data-testid="heatmap-cell" fill-opacity="0.413333" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:20:00 · 9"
+     <rect data-testid="heatmap-cell" fill-opacity="0.804444" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:25:00 · 49"
+     <rect data-testid="heatmap-cell" fill-opacity="1" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:30:00 · 80"
+     <rect data-testid="heatmap-cell" fill-opacity="0.636825" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:35:00 · 28"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:00:00 · 47"
+     <rect data-testid="heatmap-cell" fill-opacity="0.720635" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:05:00 · 38"
+     <rect data-testid="heatmap-cell" fill-opacity="0.76254" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:10:00 · 43"
+     <rect data-testid="heatmap-cell" fill-opacity="0.622857" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:15:00 · 26"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:20:00 · 58"
+     <rect data-testid="heatmap-cell" fill-opacity="0.776508" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:25:00 · 45"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:30:00 · 53"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:35:00 · 46"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:00:00 · 53"
+     <rect data-testid="heatmap-cell" fill-opacity="0.972063" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:05:00 · 75"
+     <rect data-testid="heatmap-cell" fill-opacity="0.706667" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:10:00 · 36"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:15:00 · 47"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:20:00 · 61"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:25:00 · 58"
+     <rect data-testid="heatmap-cell" fill-opacity="0.539048" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:30:00 · 18"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:35:00 · 41"
+    <span class="sr-only" data-testid="heatmap-said" role="status">
+  <div class="@037085cc">
+   <span>
+    "2026-01-15 00:00:00"
+   <span aria-hidden="true" class="flex items-center gap-1" data-placement="bottom" data-testid="heatmap-legend">
+    "0"
+    <span class="h-2 rounded-sm" style="background:linear-gradient(to right, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:64px">
+    "80"
+   <span>
+    "2026-01-15 00:35:00"
+  <p class="@dcd71659" data-testid="heatmap-summary">
+   "4 bucket rows. The rows are the le buckets, turned into counts per bucket."
+== csv
+time,"0.1{le=""0.1""}","0.5{le=""0.5""}","1{le=""1""}","'+Inf{le=""+Inf""}"
+2026-01-15T00:00:00.000Z,37,98,145,198
+2026-01-15T00:05:00.000Z,33,79,117,192
+2026-01-15T00:10:00.000Z,31,94,137,173
+2026-01-15T00:15:00.000Z,22,85,111,158
+2026-01-15T00:20:00.000Z,48,57,115,176
+2026-01-15T00:25:00.000Z,40,89,134,192
+2026-01-15T00:30:00.000Z,10,90,143,161
+2026-01-15T00:35:00.000Z,39,67,113,154
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="4" data-testid="heatmap-panel">
+  <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(5ch, 40%) 1fr">
+   <div aria-hidden="true" class="@a22b65fa" data-testid="heatmap-ticks">
+    <span class="@655b6a57" style="top:87.5%" title="0.1 B">
+     "0.1 B"
+    <span class="@655b6a57" style="top:62.5%" title="0.5 B">
+     "0.5 B"
+    <span class="@655b6a57" style="top:37.5%" title="1.0 B">
+     "1.0 B"
+    <span class="@655b6a57" style="top:12.5%" title="+Inf">
+     "+Inf"
+   <div aria-label="Heatmap cells. Arrows move, Enter opens a cell's menu, Shift with arrows chooses an area" class="@9896bf98" data-testid="heatmap-area" role="group" tabindex="0">
+    <svg aria-label="Heatmap of 4 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 40">
+     <rect data-testid="heatmap-cell" fill-opacity="0.720635" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:00:00 · 37.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.67873" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:05:00 · 33.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.664762" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:10:00 · 31.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.580952" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:15:00 · 22.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.804444" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:20:00 · 48.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:25:00 · 40.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.427302" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:30:00 · 10.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.734603" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="30.5">
+      <title>
+       "0.1 B · 2026-01-15 00:35:00 · 39.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:00:00 · 61.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:05:00 · 46.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.902222" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:10:00 · 63.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.902222" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:15:00 · 63.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.413333" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:20:00 · 9.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.804444" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:25:00 · 49.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="1" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:30:00 · 80.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.636825" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="20.5">
+      <title>
+       "0.5 B · 2026-01-15 00:35:00 · 28.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:00:00 · 47.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.720635" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:05:00 · 38.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.76254" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:10:00 · 43.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.622857" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:15:00 · 26.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:20:00 · 58.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.776508" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:25:00 · 45.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:30:00 · 53.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="10.5">
+      <title>
+       "1.0 B · 2026-01-15 00:35:00 · 46.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:00:00 · 53.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.972063" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:05:00 · 75.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.706667" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:10:00 · 36.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:15:00 · 47.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:20:00 · 61.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:25:00 · 58.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.539048" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:30:00 · 18.0 B"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:35:00 · 41.0 B"
+    <span class="sr-only" data-testid="heatmap-said" role="status">
+  <div class="@037085cc">
+   <span>
+    "2026-01-15 00:00:00"
+   <span aria-hidden="true" class="flex items-center gap-1" data-placement="bottom" data-testid="heatmap-legend">
+    "0.0 B"
+    <span class="h-2 rounded-sm" style="background:linear-gradient(to right, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:64px">
+    "80.0 B"
+   <span>
+    "2026-01-15 00:35:00"
+  <p class="@dcd71659" data-testid="heatmap-summary">
+   "4 bucket rows. The rows are the le buckets, turned into counts per bucket."
+== csv
+time,"0.1{le=""0.1""}","0.5{le=""0.5""}","1{le=""1""}","'+Inf{le=""+Inf""}"
+2026-01-15T00:00:00.000Z,37,98,145,198
+2026-01-15T00:05:00.000Z,33,79,117,192
+2026-01-15T00:10:00.000Z,31,94,137,173
+2026-01-15T00:15:00.000Z,22,85,111,158
+2026-01-15T00:20:00.000Z,48,57,115,176
+2026-01-15T00:25:00.000Z,40,89,134,192
+2026-01-15T00:30:00.000Z,10,90,143,161
+2026-01-15T00:35:00.000Z,39,67,113,154
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="1" data-testid="heatmap-panel">
+  <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr auto">
+   <div aria-hidden="true" class="@a22b65fa" data-testid="heatmap-ticks">
+    <span class="@655b6a57" style="top:0%" title="+Inf">
+     "+Inf"
+   <div aria-label="Heatmap cells. Arrows move, Enter opens a cell's menu, Shift with arrows chooses an area" class="@9896bf98" data-testid="heatmap-area" role="group" tabindex="0">
+    <svg aria-label="Heatmap of 1 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 10">
+    <span class="sr-only" data-testid="heatmap-said" role="status">
+   <span aria-hidden="true" class="@9bb57885" data-placement="right" data-testid="heatmap-legend">
+    "75.0 B"
+    <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
+    "0.0 B"
+  <div class="@037085cc">
+   <span>
+    "2026-01-15 00:00:00"
+   <span>
+    "2026-01-15 00:35:00"
+  <p class="@dcd71659" data-testid="heatmap-summary">
+   "1 bucket rows. The rows are the le buckets, turned into counts per bucket."
+== csv
+time,"0.1{le=""0.1""}","0.5{le=""0.5""}","1{le=""1""}","'+Inf{le=""+Inf""}"
+2026-01-15T00:00:00.000Z,37,98,145,198
+2026-01-15T00:05:00.000Z,33,79,117,192
+2026-01-15T00:10:00.000Z,31,94,137,173
+2026-01-15T00:15:00.000Z,22,85,111,158
+2026-01-15T00:20:00.000Z,48,57,115,176
+2026-01-15T00:25:00.000Z,40,89,134,192
+2026-01-15T00:30:00.000Z,10,90,143,161
+2026-01-15T00:35:00.000Z,39,67,113,154
+
+
+### dist.tooltipMode="none" (against full)
+### without dist.tooltipMode (against full)
+@@ 22
++ == onPointerMove on DIV heatmap-area onPointerMove
++     <div class="@1c32186f" data-testid="heatmap-tooltip" style="left:212px;top:72px">
++      <p class="font-mono">
++       "2026-01-15 00:10:00"
++       " · +Inf · 36.0 B"
++      <ul class="@b73790f2" data-testid="heatmap-tooltip-histogram">
++       <li class="flex items-center gap-1" data-selected="true">
++        <span class="@65eb9d95">
++         "+Inf"
++        <span class="h-1.5 rounded-sm" style="background:var(--color-series-1);opacity:1;width:100%">
++      <div class="mt-1" data-testid="heatmap-tooltip-scale">
++       <div class="relative h-2 rounded-sm" style="background:linear-gradient(to right, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%)">
++        <span class="@c882557e" data-testid="heatmap-tooltip-marker" style="left:48%">
++       <div class="@e48cb576">
++        <span>
++         "0.0 B"
++        <span>
++         "75.0 B"
+### without heat.tooltipHistogram (against full)
+### without heat.tooltipScale (against full)
+### without heat.yMin (against full)
+@@ 3
+-  <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="1" data-testid="heatmap-panel">
+-   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr auto">
++  <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="4" data-testid="heatmap-panel">
++   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(5ch, 40%) 1fr auto">
++     <span class="@655b6a57" style="top:75%" title="0.1 B">
++      "0.1 B"
++     <span class="@655b6a57" style="top:39.510192%" title="0.5 B">
++      "0.5 B"
++     <span class="@655b6a57" style="top:24.225563%" title="1.0 B">
++      "1.0 B"
+@@ 9
+-     <svg aria-label="Heatmap of 1 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 10">
++     <svg aria-label="Heatmap of 4 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 40">
+@@ 12
+-     "75.0 B"
++     "80.0 B"
+@@ 21
+-    "1 bucket rows. The rows are the le buckets, turned into counts per bucket."
++    "4 bucket rows. The rows are the le buckets, turned into counts per bucket."
+### without heat.yMax (against full)
+@@ 6
+-     <span class="@655b6a57" style="top:0%" title="+Inf">
++     <span class="@655b6a57" style="top:50%" title="+Inf">
+### without heat.scale (against full)
+@@ 6
+-     <span class="@655b6a57" style="top:0%" title="+Inf">
++     <span class="@655b6a57" style="top:50%" title="+Inf">
+### without heat.logBase (against full)
+### without heat.calcScale (against full)
+### without heat.calcLogBase (against full)
+### without heat.hideLE (against full)
+### without heat.hideGE (against full)
+@@ 10
++      <rect data-testid="heatmap-cell" fill-opacity="0.860317" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="0.5">
++       <title>
++        "2026-01-15 00:00:00\n+Inf · 53.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="1" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="0.5">
++       <title>
++        "2026-01-15 00:05:00\n+Inf · 75.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="0.734603" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="0.5">
++       <title>
++        "2026-01-15 00:10:00\n+Inf · 36.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="0.818413" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="0.5">
++       <title>
++        "2026-01-15 00:15:00\n+Inf · 47.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="0.91619" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="0.5">
++       <title>
++        "2026-01-15 00:20:00\n+Inf · 61.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="0.5">
++       <title>
++        "2026-01-15 00:25:00\n+Inf · 58.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="0.553016" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="0.5">
++       <title>
++        "2026-01-15 00:30:00\n+Inf · 18.0 B"
++      <rect data-testid="heatmap-cell" fill-opacity="0.776508" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="0.5">
++       <title>
++        "2026-01-15 00:35:00\n+Inf · 41.0 B"
+### without heat.legendPlacement (against full)
+@@ 4
+-   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr auto">
++   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr">
+@@ 11
+-    <span aria-hidden="true" class="@9bb57885" data-placement="right" data-testid="heatmap-legend">
+-     "75.0 B"
+-     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
+-     "0.0 B"
+@@ 18
++    <span aria-hidden="true" class="flex items-center gap-1" data-placement="bottom" data-testid="heatmap-legend">
++     "0.0 B"
++     <span class="h-2 rounded-sm" style="background:linear-gradient(to right, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
++     "75.0 B"
+### heat.legendWidth=400 (against full)
+@@ 13
+-     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
++     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:400px">
+### without heat.legendWidth (against full)
+@@ 13
+-     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
++     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:12px">
+### rowsFrame.layout="le" (against full)
+### rowsFrame.layout="ge" (against full)
+@@ 12
+-     "75.0 B"
++     "198.0 B"
+@@ 21
+-    "1 bucket rows. The rows are the le buckets, turned into counts per bucket."
++    "1 bucket rows."
+### rowsFrame.layout="unknown" (against full)
+@@ 3
+-  <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="1" data-testid="heatmap-panel">
++  <div class="@fb9b870a" data-cols="8" data-from-le="false" data-rows="4" data-testid="heatmap-panel">
+@@ 6
+-     <span class="@655b6a57" style="top:0%" title="+Inf">
++     <span class="@655b6a57" style="top:87.5%" title="0.1">
++      "0.1"
++     <span class="@655b6a57" style="top:62.5%" title="0.5">
++      "0.5"
++     <span class="@655b6a57" style="top:37.5%" title="1">
++      "1"
++     <span class="@655b6a57" style="top:12.5%" title="+Inf">
+@@ 9
+-     <svg aria-label="Heatmap of 1 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 10">
++     <svg aria-label="Heatmap of 4 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 40">
+@@ 12
+-     "75.0 B"
++     "198.0 B"
+@@ 21
+-    "1 bucket rows. The rows are the le buckets, turned into counts per bucket."
++    "4 bucket rows."
+### calculate=true (against full)
+@@ 3
+-  <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="1" data-testid="heatmap-panel">
+-   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr auto">
++  <div class="@fb9b870a" data-cols="8" data-from-le="false" data-rows="1" data-testid="heatmap-panel">
++   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(6ch, 40%) 1fr auto">
+-     <span class="@655b6a57" style="top:0%" title="+Inf">
+-      "+Inf"
++     <span class="@655b6a57" style="top:0%" title="16.0 B">
++      "16.0 B"
+@@ 12
+-     "75.0 B"
++     "1.0 B"
+@@ 21
+-    "1 bucket rows. The rows are the le buckets, turned into counts per bucket."
++    "1 bucket rows."
+### color.scale="linear" (against full)
+@@ 13
+-     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
++     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 34%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 78%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
+### yAxis.reverse=true (against full)
+### legend.show=false (against full)
+@@ 4
+-   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr auto">
++   <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(4ch, 40%) 1fr">
+@@ 11
+-    <span aria-hidden="true" class="@9bb57885" data-placement="right" data-testid="heatmap-legend">
+-     "75.0 B"
+-     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
+-     "0.0 B"
+### field displayName (against full)
+### field mappings (against full)
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 13
+-     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:3px">
++     <span class="@f210c16c" style="background:linear-gradient(to top, color-mix(in srgb, var(--color-state-info) 12%, transparent) 0%, color-mix(in srgb, var(--color-state-info) 57%, transparent) 25%, color-mix(in srgb, var(--color-state-info) 75%, transparent) 50%, color-mix(in srgb, var(--color-state-info) 89%, transparent) 75%, color-mix(in srgb, var(--color-state-info) 100%, transparent) 100%);width:3px">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 12
+-     "75.0 B"
++     "7500.0%"
+-     "0.0 B"
++     "0.0%"
+### field unit-seconds (against full)
+@@ 12
+-     "75.0 B"
++     "1.3 min"
+-     "0.0 B"
++     "0 s"
+### field unit-text (against full)
+@@ 12
+-     "75.0 B"
++     "75.0 widgets"
+-     "0.0 B"
++     "0.0 widgets"
+### field unit-si (against full)
+@@ 12
+-     "75.0 B"
++     "75.0 W"
+-     "0.0 B"
++     "0.0 W"
+### field thresholds-percentage (against full)
+### override unit (against full)
+### override decimals (against full)
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="4" data-testid="heatmap-panel">
+  <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(5ch, 40%) 1fr">
+   <div aria-hidden="true" class="@a22b65fa" data-testid="heatmap-ticks">
+    <span class="@655b6a57" style="top:87.5%" title="0.100">
+     "0.100"
+    <span class="@655b6a57" style="top:62.5%" title="0.500">
+     "0.500"
+    <span class="@655b6a57" style="top:37.5%" title="1">
+     "1"
+    <span class="@655b6a57" style="top:12.5%" title="+Inf">
+     "+Inf"
+   <div aria-label="Heatmap cells. Arrows move, Enter opens a cell's menu, Shift with arrows chooses an area" class="@9896bf98" data-testid="heatmap-area" role="group" tabindex="0">
+    <svg aria-label="Heatmap of 4 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 40">
+     <rect data-testid="heatmap-cell" fill-opacity="0.720635" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:00:00 · 37"
+     <rect data-testid="heatmap-cell" fill-opacity="0.67873" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:05:00 · 33"
+     <rect data-testid="heatmap-cell" fill-opacity="0.664762" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:10:00 · 31"
+     <rect data-testid="heatmap-cell" fill-opacity="0.580952" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:15:00 · 22"
+     <rect data-testid="heatmap-cell" fill-opacity="0.804444" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:20:00 · 48"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:25:00 · 40"
+     <rect data-testid="heatmap-cell" fill-opacity="0.427302" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:30:00 · 10"
+     <rect data-testid="heatmap-cell" fill-opacity="0.734603" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:35:00 · 39"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:00:00 · 61"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:05:00 · 46"
+     <rect data-testid="heatmap-cell" fill-opacity="0.902222" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:10:00 · 63"
+     <rect data-testid="heatmap-cell" fill-opacity="0.902222" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:15:00 · 63"
+     <rect data-testid="heatmap-cell" fill-opacity="0.413333" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:20:00 · 9"
+     <rect data-testid="heatmap-cell" fill-opacity="0.804444" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:25:00 · 49"
+     <rect data-testid="heatmap-cell" fill-opacity="1" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:30:00 · 80"
+     <rect data-testid="heatmap-cell" fill-opacity="0.636825" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:35:00 · 28"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:00:00 · 47"
+     <rect data-testid="heatmap-cell" fill-opacity="0.720635" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:05:00 · 38"
+     <rect data-testid="heatmap-cell" fill-opacity="0.76254" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:10:00 · 43"
+     <rect data-testid="heatmap-cell" fill-opacity="0.622857" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:15:00 · 26"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:20:00 · 58"
+     <rect data-testid="heatmap-cell" fill-opacity="0.776508" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:25:00 · 45"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:30:00 · 53"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:35:00 · 46"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:00:00 · 53"
+     <rect data-testid="heatmap-cell" fill-opacity="0.972063" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:05:00 · 75"
+     <rect data-testid="heatmap-cell" fill-opacity="0.706667" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:10:00 · 36"
+     <rect data-testid="heatmap-cell" fill-opacity="0.790476" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:15:00 · 47"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:20:00 · 61"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:25:00 · 58"
+     <rect data-testid="heatmap-cell" fill-opacity="0.539048" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:30:00 · 18"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:35:00 · 41"
+    <span class="sr-only" data-testid="heatmap-said" role="status">
+  <div class="@037085cc">
+   <span>
+    "2026-01-15 00:00:00"
+   <span aria-hidden="true" class="flex items-center gap-1" data-placement="bottom" data-testid="heatmap-legend">
+    "0"
+    <span class="h-2 rounded-sm" style="background:linear-gradient(to right, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:64px">
+    "80"
+   <span>
+    "2026-01-15 00:35:00"
+  <p class="@dcd71659" data-testid="heatmap-summary">
+   "4 bucket rows. The rows are the le buckets, turned into counts per bucket."
+== csv
+time,"0.1{le=""0.1""}","0.5{le=""0.5""}","1{le=""1""}","'+Inf{le=""+Inf""}"
+2026-01-15T00:00:00.000Z,37,98,145,198
+2026-01-15T00:05:00.000Z,33,79,117,192
+2026-01-15T00:10:00.000Z,31,94,137,173
+2026-01-15T00:15:00.000Z,22,85,111,158
+2026-01-15T00:20:00.000Z,48,57,115,176
+2026-01-15T00:25:00.000Z,40,89,134,192
+2026-01-15T00:30:00.000Z,10,90,143,161
+2026-01-15T00:35:00.000Z,39,67,113,154
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+### classes
+@037085cc flex items-center justify-between gap-2 text-xs text-fg-neutral-muted
+@1c32186f hovercard pointer-events-none absolute z-20 w-48
+@3944093c grid min-h-0 flex-1 gap-1
+@655b6a57 absolute left-0 right-0 -translate-y-1/2 truncate
+@65eb9d95 w-12 shrink-0 truncate text-right text-fg-neutral-muted
+@9896bf98 relative h-full w-full rounded-sm focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@9bb57885 flex h-full flex-col items-center justify-between gap-1
+@a22b65fa relative text-right text-xs text-fg-neutral-muted tabular-nums
+@b73790f2 mt-1 flex max-h-32 flex-col-reverse overflow-hidden
+@c882557e absolute -top-0.5 h-3 w-0.5 bg-bg-neutral-inverted
+@dcd71659 text-xs text-fg-neutral-muted
+@e48cb576 flex justify-between text-fg-neutral-muted
+@f210c16c min-h-0 flex-1 rounded-sm
+@fb9b870a flex h-full min-h-0 flex-col gap-1

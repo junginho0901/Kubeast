@@ -1,0 +1,581 @@
+### requests
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="6" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "6 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 52.2 req/s; web-b 348.2 req/s; canary 6.7K req/s; web-a 60.1 req/s; web-b 821 req/s."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@99e0dc4f" data-legend-side="right" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:80px;top:17px;width:495px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:80px;top:17px;width:495px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(-10px,-10px);width:7px">
+       <div class="u-cursor-pt u-off" style="height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(-10px,-10px);width:7px">
+       <div class="u-cursor-pt u-off" style="height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(-10px,-10px);width:7px">
+       <div class="u-cursor-pt u-off" style="height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(-10px,-10px);width:7px">
+       <div class="u-cursor-pt u-off" style="height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(-10px,-10px);width:7px">
+       <div class="u-cursor-pt u-off" style="height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(-10px,-10px);width:7px">
+      <div class="u-axis" style="height:50px;left:80px;top:150px;width:495px">
+      <div class="u-axis" style="height:133px;left:20px;top:17px;width:60px">
+   <p aria-live="polite" class="sr-only">
+   <div aria-label="Series" class="@ed8d0586" data-testid="timeseries-legend" role="group" style="maxWidth:max(45%, min(55%, calc(9ch + 10.9rem)));width:min(max(45%, min(55%, calc(9ch + 10.9rem))), calc(9ch + 10.9rem))" tabindex="0">
+    <table class="@b53607f7" style="minWidth:calc(8ch + 10.9rem)">
+     <colgroup>
+      <col>
+      <col class="font-mono" style="width:calc(11ch + 0.5rem)">
+      <col class="font-mono" style="width:calc(11ch + 0.5rem)">
+     <thead>
+      <tr>
+       <th aria-sort="none" class="px-1 py-0.5 font-medium" scope="col">
+        <button class="@724f1763" data-testid="timeseries-legend-sort" title="Sort the legend by Series (descending, ascending, then the answer's order)" type="button">
+         <span class="truncate">
+          "Series"
+         <span aria-hidden="true">
+       <th aria-sort="none" class="@8be1c052" scope="col" title="Last">
+        <button class="@78afb304" data-testid="timeseries-legend-sort" title="Sort the legend by Last (descending, ascending, then the answer's order)" type="button">
+         <span class="truncate">
+          "Last"
+         <span aria-hidden="true">
+       <th aria-sort="descending" class="@8be1c052" scope="col" title="Max">
+        <button class="@78afb304" data-testid="timeseries-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+         <span class="truncate">
+          "Max"
+         <span aria-hidden="true">
+          "▼"
+     <tbody>
+      <tr class="@a37acdce">
+       <td class="@8faacb8d">
+        <div class="@8232644d">
+         <span class="@66382969" data-testid="timeseries-legend-dot" title="canary: hidden in the panel settings">
+          <span class="@9babac18" style="background:var(--color-series-3)">
+         <button aria-disabled="true" aria-label="canary: hidden in the panel settings" aria-pressed="false" class="@b07cc66f" data-testid="timeseries-legend-name" title="canary: hidden in the panel settings" type="button">
+          <span class="truncate">
+           "canary"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="6.7K req/s">
+        "6.7K req/s"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="9.7K req/s">
+        "9.7K req/s"
+      <tr class="@a37acdce">
+       <td class="@8faacb8d">
+        <div class="@8232644d">
+         <span class="@66382969" data-testid="timeseries-legend-dot" title="canary: hidden in the panel settings">
+          <span class="@9babac18" style="background:var(--color-series-6)">
+         <button aria-disabled="true" aria-label="canary: hidden in the panel settings" aria-pressed="false" class="@b07cc66f" data-testid="timeseries-legend-name" title="canary: hidden in the panel settings" type="button">
+          <span class="truncate">
+           "canary"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="7.61K req/s">
+        "7.61K req/s"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="7.61K req/s">
+        "7.61K req/s"
+      <tr class="@a37acdce">
+       <td class="@8faacb8d">
+        <div class="@8232644d">
+         <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+          <span class="@9babac18" style="background:var(--color-series-2)">
+         <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+          <span class="truncate">
+           "web-b"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="348.2 req/s">
+        "348.2 req/s"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="949.6 req/s">
+        "949.6 req/s"
+      <tr class="@a37acdce">
+       <td class="@8faacb8d">
+        <div class="@8232644d">
+         <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+          <span class="@9babac18" style="background:var(--color-series-5)">
+         <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+          <span class="truncate">
+           "web-b"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="821 req/s">
+        "821 req/s"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="822 req/s">
+        "822 req/s"
+      <tr class="@a37acdce">
+       <td class="@8faacb8d">
+        <div class="@8232644d">
+         <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+          <span class="@9babac18" style="background:var(--color-series-4)">
+         <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+          <span class="truncate">
+           "web-a"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="60.1 req/s">
+        "60.1 req/s"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="99.4 req/s">
+        "99.4 req/s"
+      <tr class="@a37acdce">
+       <td class="@8faacb8d">
+        <div class="@8232644d">
+         <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+          <span class="@9babac18" style="background:var(--color-series-1)">
+         <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+          <span class="truncate">
+           "web-a"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="52.2 req/s">
+        "52.2 req/s"
+       <td class="@36b2d24c" data-testid="timeseries-legend-value" title="95.6 req/s">
+        "95.6 req/s"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",80,165
+fillText "1/15/26",80,183
+fillText "12:10am",163,165
+fillText "12:20am",245,165
+fillText "12:30am",328,165
+fillText "12:40am",410,165
+fillText "12:50am",493,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 80,150
+lineTo 80,160
+moveTo 163,150
+lineTo 163,160
+moveTo 245,150
+lineTo 245,160
+moveTo 328,150
+lineTo 328,160
+moveTo 410,150
+lineTo 410,160
+moveTo 493,150
+lineTo 493,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 80,17
+lineTo 80,150
+moveTo 163,17
+lineTo 163,150
+moveTo 245,17
+lineTo 245,150
+moveTo 328,17
+lineTo 328,150
+moveTo 410,17
+lineTo 410,150
+moveTo 493,17
+lineTo 493,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+font="12px sans-serif"
+textBaseline="bottom"
+save 
+translate 20,84
+rotate -1.57
+fillText "requests",0,0
+restore 
+font="12px system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\""
+textAlign="right"
+textBaseline="middle"
+fillText "0.0 req/s",65,150
+fillText "500.0 req/s",65,108
+fillText "1.0K req/s",65,67
+fillText "1.5K req/s",65,25
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 80,150
+lineTo 70,150
+moveTo 80,108
+lineTo 70,108
+moveTo 80,67
+lineTo 70,67
+moveTo 80,25
+lineTo 70,25
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 80,150
+lineTo 575,150
+moveTo 80,108
+lineTo 575,108
+moveTo 80,67
+lineTo 575,67
+moveTo 80,25
+lineTo 575,25
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+strokeStyle="var(--color-slate-400)"
+fillStyle="var(--color-slate-400)"
+beginPath 
+moveTo 80,17
+lineTo 80,150
+stroke 
+translate -0.5,-0.5
+strokeStyle="var(--color-series-1)"
+fillStyle="color-mix(in srgb, var(--color-series-1) 20%, transparent)"
+lineWidth=2
+save 
+clip path[rect 79,16,497,135]
+fill path[moveTo 80,143;bezierCurveTo 93.67,144.33,107.33,146.48,121,147;bezierCurveTo 135,147.54,149,148,163,148;bezierCurveTo 176.67,148,190.33,142,204,142;bezierCurveTo 217.67,142,231.33,144,245,144;bezierCurveTo 258.67,144,272.33,142,286,142;bezierCurveTo 300,142,314,143.33,328,144;bezierCurveTo 341.67,144.66,355.33,145.33,369,146;lineTo 369,150;lineTo 80,150]
+stroke path[moveTo 80,143;bezierCurveTo 93.67,144.33,107.33,146.48,121,147;bezierCurveTo 135,147.54,149,148,163,148;bezierCurveTo 176.67,148,190.33,142,204,142;bezierCurveTo 217.67,142,231.33,144,245,144;bezierCurveTo 258.67,144,272.33,142,286,142;bezierCurveTo 300,142,314,143.33,328,144;bezierCurveTo 341.67,144.66,355.33,145.33,369,146]
+restore 
+strokeStyle="var(--color-series-2)"
+fillStyle="color-mix(in srgb, var(--color-series-2) 20%, transparent)"
+save 
+clip path[rect 79,16,497,135]
+save 
+clip path[moveTo 80,143;bezierCurveTo 93.67,144.33,107.33,146.48,121,147;bezierCurveTo 135,147.54,149,148,163,148;bezierCurveTo 176.67,148,190.33,142,204,142;bezierCurveTo 217.67,142,231.33,144,245,144;bezierCurveTo 258.67,144,272.33,142,286,142;bezierCurveTo 300,142,314,143.33,328,144;bezierCurveTo 341.67,144.66,355.33,145.33,369,146;lineTo 369,17;lineTo 80,17;lineTo 80,143]
+fill path[moveTo 80,69;bezierCurveTo 93.67,80.67,107.33,104,121,104;bezierCurveTo 135,104,149,75,163,75;bezierCurveTo 176.67,75,190.33,81.56,204,89;bezierCurveTo 217.67,96.44,231.33,144,245,144;bezierCurveTo 258.67,144,272.33,143.29,286,142;bezierCurveTo 300,140.67,314,65,328,65;bezierCurveTo 341.67,65,355.33,99.67,369,117;lineTo 369,150;lineTo 80,150]
+restore 
+stroke path[moveTo 80,69;bezierCurveTo 93.67,80.67,107.33,104,121,104;bezierCurveTo 135,104,149,75,163,75;bezierCurveTo 176.67,75,190.33,81.56,204,89;bezierCurveTo 217.67,96.44,231.33,144,245,144;bezierCurveTo 258.67,144,272.33,143.29,286,142;bezierCurveTo 300,140.67,314,65,328,65;bezierCurveTo 341.67,65,355.33,99.67,369,117]
+restore 
+strokeStyle="var(--color-series-4)"
+fillStyle="#0000"
+save 
+clip path[rect 79,16,497,135]
+stroke path[moveTo 80,61;bezierCurveTo 93.67,75,107.33,103,121,103;bezierCurveTo 135,103,149,74,163,74;bezierCurveTo 176.67,74,190.33,79.57,204,86;bezierCurveTo 217.67,92.43,231.33,131.44,245,135;bezierCurveTo 258.67,138.56,272.33,141,286,141;bezierCurveTo 300,141,314,61,328,61;bezierCurveTo 341.67,61,355.33,95,369,112]
+restore 
+strokeStyle="var(--color-series-5)"
+fillStyle="color-mix(in srgb, var(--color-series-5) 20%, transparent)"
+save 
+clip path[rect 79,16,497,135]
+save 
+clip path[moveTo 80,61;bezierCurveTo 93.67,75,107.33,103,121,103;bezierCurveTo 135,103,149,74,163,74;bezierCurveTo 176.67,74,190.33,79.57,204,86;bezierCurveTo 217.67,92.43,231.33,131.44,245,135;bezierCurveTo 258.67,138.56,272.33,141,286,141;bezierCurveTo 300,141,314,61,328,61;bezierCurveTo 341.67,61,355.33,95,369,112;lineTo 369,17;lineTo 80,17;lineTo 80,61]
+fill path[moveTo 80,56;bezierCurveTo 93.67,70,107.33,98,121,98;bezierCurveTo 135,98,149,45.85,163,36;bezierCurveTo 176.67,26.38,190.33,17,204,17;bezierCurveTo 217.67,17,231.33,131.19,245,135;bezierCurveTo 258.67,138.81,272.33,141,286,141;bezierCurveTo 300,141,314,34,328,34;bezierCurveTo 341.67,34,355.33,40,369,43;lineTo 369,150;lineTo 80,150]
+restore 
+stroke path[moveTo 80,56;bezierCurveTo 93.67,70,107.33,98,121,98;bezierCurveTo 135,98,149,45.85,163,36;bezierCurveTo 176.67,26.38,190.33,17,204,17;bezierCurveTo 217.67,17,231.33,131.19,245,135;bezierCurveTo 258.67,138.81,272.33,141,286,141;bezierCurveTo 300,141,314,34,328,34;bezierCurveTo 341.67,34,355.33,40,369,43]
+restore 
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(165px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(165px,127px);width:7px">
+       <div class="u-cursor-pt" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(165px,127px);width:7px">
+       <div class="u-cursor-pt" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(165px,119px);width:7px">
+       <div class="u-cursor-pt" style="background:var(--color-series-5);borderColor:var(--color-series-5);height:7px;marginLeft:-3.5px;marginTop:-3.5px;transform:translate(165px,119px);width:7px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:177px;maxHeight:300px;maxWidth:400px;overflowY:auto;top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@56bc0dd4" data-series="3">
+      <span class="@b20605bc" style="background:var(--color-series-4)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "99.4 req/s"
+      <span class="@621cc148" data-testid="timeseries-readout-share">
+       "56.6%"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-series-1)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "76.1 req/s"
+      <span class="@621cc148" data-testid="timeseries-readout-share">
+       "43.4%"
+     <div class="@20a98e21" data-testid="timeseries-readout-total">
+      <span>
+       "Total"
+      <span class="ml-auto pl-2 font-mono">
+       "176 req/s"
+       <th class="@8be1c052" data-testid="timeseries-legend-cursor-head" scope="col" title="While the cursor is on the plot, the Last column (else the first) shows the value at the cursor.">
+        "Cursor"
+       <td class="@36b2d24c" data-at-cursor="true" data-testid="timeseries-legend-value" title="9.2K req/s">
+        "9.2K req/s"
+       <td class="@36b2d24c" data-at-cursor="true" data-testid="timeseries-legend-value" title="5.11K req/s">
+        "5.11K req/s"
+       <td class="@36b2d24c" data-at-cursor="true" data-testid="timeseries-legend-value" title="-">
+        "-"
+       <td class="@36b2d24c" data-at-cursor="true" data-testid="timeseries-legend-value" title="-">
+        "-"
+       <td class="@36b2d24c" data-at-cursor="true" data-testid="timeseries-legend-value" title="99.4 req/s">
+        "99.4 req/s"
+       <td class="@36b2d24c" data-at-cursor="true" data-testid="timeseries-legend-value" title="76.1 req/s">
+        "76.1 req/s"
+== csv
+time,"A: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","A: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","A: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}","B: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","B: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","B: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,82.618,885.942,7303.361,97.805,60.261,7097.455
+2026-01-15T00:05:00.000Z,38.055,516.905,9699.886,2.608,64.672,3972.793
+2026-01-15T00:10:00.000Z,25.496,868.678,0,19.069,455.453,0
+2026-01-15T00:15:00.000Z,94.589,634.722,-12.5,42.228,822.176,-12.5
+2026-01-15T00:20:00.000Z,76.104,,9184.702,99.434,,5107.38
+2026-01-15T00:25:00.000Z,95.569,,8698.688,17.217,,6562.215
+2026-01-15T00:30:00.000Z,73.525,949.587,2718.489,44.493,320.055,3215.11
+2026-01-15T00:35:00.000Z,52.215,348.188,6682.452,60.124,821.458,7609.323
+
+
+### pods
+== dom
+<div>
+ <div class="@7f23541e" data-testid="table-panel">
+  <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:240px;scrollPaddingTop:240px">
+   <table class="@dcabdf7a">
+    <caption class="sr-only">
+     "Panel"
+    <thead class="@b90ddfc3">
+     <tr>
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:code" scope="col" style="minWidth:150px;width:150px">
+       <button class="@9100768d" type="button">
+        "code"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id0_" aria-expanded="false" aria-label="Filter code" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id0_" role="listbox">
+       <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:namespace" scope="col" style="minWidth:150px;width:150px">
+       <button class="@9100768d" type="button">
+        "namespace"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id1_" aria-expanded="false" aria-label="Filter namespace" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id1_" role="listbox">
+       <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:pod" scope="col" style="minWidth:150px;width:150px">
+       <button class="@9100768d" type="button">
+        "pod"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id2_" aria-expanded="false" aria-label="Filter pod" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id2_" role="listbox">
+       <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col" style="maxWidth:120px;minWidth:120px;width:120px">
+       <button class="@9100768d" type="button">
+        "Restarts"
+       <div class="relative ">
+        <input aria-autocomplete="list" aria-controls="_id3_" aria-expanded="false" aria-label="Filter Value" autoComplete="off" checked="false" class="@32adf18f" data-testid="table-panel-filter" placeholder="Filter" role="combobox" title="Text, =x, !=x, >n, >=n, <n, <=n or /expression/" type="search">
+        <div class="@2eee8721" hidden="">
+         <ul aria-label="Suggestions" class="@d0397a10" data-list-bounded="at most 100 suggestions; typing narrows the rest" id="_id3_" role="listbox">
+       <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="120" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+    <tbody class="text-fg-neutral">
+     <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+        "200"
+        " "
+        <span class="text-fg-neutral-muted">
+         "2xx"
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       "shop"
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       "web-a"
+      <td class="@43f2bf1a" style="maxWidth:120px;minWidth:120px;width:120px">
+       "85.8"
+     <tr class="@3488679b" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+        "503"
+        " "
+        <span class="text-fg-neutral-muted">
+         "5xx"
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       "shop"
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       "web-b"
+      <td class="@43f2bf1a" style="maxWidth:120px;minWidth:120px;width:120px">
+       "727"
+     <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
+        "404"
+        " "
+        <span class="text-fg-neutral-muted">
+         "4xx"
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       "shop"
+      <td class="px-2 py-1 " style="minWidth:150px;width:150px">
+       "canary-c"
+      <td class="@43f2bf1a" style="maxWidth:120px;minWidth:120px;width:120px">
+       "9.46 K"
+    <tfoot class="@53533e65" data-testid="table-panel-footer">
+     <tr class="@05bfdd53" data-testid="table-footer-line">
+      <td class="@1e6af2aa" style="minWidth:150px;width:150px">
+       "Sum"
+      <td class="@1e6af2aa" style="minWidth:150px;width:150px">
+      <td class="@1e6af2aa" style="minWidth:150px;width:150px">
+      <td class="@3123084e" style="maxWidth:120px;minWidth:120px;width:120px">
+       "10.3 K"
+== csv
+code,namespace,pod,Restarts (short)
+200,shop,web-a,85.793
+503,shop,web-b,727.319
+404,shop,canary-c,9458.083
+
+
+### memory
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,20.84 14.29,28.00 28.57,7.78 42.86,4.00 57.14,10.70 71.43,27.91 85.71,27.08 100.00,7.88 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,20.84 14.29,28.00 28.57,7.78 42.86,4.00 57.14,10.70 71.43,27.91 85.71,27.08 100.00,7.88" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="80.3 B">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="80.3 B">
+      "80.3"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " B"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 11.8 B to 93.5 B. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,6.48 14.29,21.49 28.57,10.99 42.86,20.34 57.14,6.33 71.43,28.00 85.71,4.00 100.00,4.85 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,6.48 14.29,21.49 28.57,10.99 42.86,20.34 57.14,6.33 71.43,28.00 85.71,4.00 100.00,4.85" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="678 B">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="678 B">
+      "678"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " B"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 11.5 B to 703 B. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,12.01 14.29,26.33 28.57,27.97 42.86,28.00 57.14,20.56 71.43,4.00 85.71,27.67 100.00,7.54 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,12.01 14.29,26.33 28.57,27.97 42.86,28.00 57.14,20.56 71.43,4.00 85.71,27.67 100.00,7.54" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="7.48 KiB">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="7.48 KiB">
+      "7.48"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " KiB"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range -12.5 B to 8.77 KiB. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,36.179,631.321,5978.855
+2026-01-15T00:05:00.000Z,11.808,198.945,612.352
+2026-01-15T00:10:00.000Z,80.612,501.533,0
+2026-01-15T00:15:00.000Z,93.463,232.047,-12.5
+2026-01-15T00:20:00.000Z,70.651,635.708,2776.272
+2026-01-15T00:25:00.000Z,12.114,11.5,8981.918
+2026-01-15T00:30:00.000Z,14.924,702.808,109.741
+2026-01-15T00:35:00.000Z,80.256,678.197,7656.186
+
+
+### restarts
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,25.73 28.57,27.27 42.86,27.80 57.14,16.79 71.43,9.99 85.71,18.90 100.00,4.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,25.73 28.57,27.27 42.86,27.80 57.14,16.79 71.43,9.99 85.71,18.90 100.00,4.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="93.3">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="93.3">
+      "93.3"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 17.2 to 93.3. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,27.00 14.29,13.90 28.57,4.00 42.86,13.36 57.14,27.26 71.43,15.28 85.71,28.00 100.00,19.85 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,27.00 14.29,13.90 28.57,4.00 42.86,13.36 57.14,27.26 71.43,15.28 85.71,28.00 100.00,19.85" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="337">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="337">
+      "337"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 63.0 to 870. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,25.17 14.29,17.17 28.57,27.97 42.86,28.00 57.14,4.00 71.43,14.95 85.71,7.48 100.00,11.10 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,25.17 14.29,17.17 28.57,27.97 42.86,28.00 57.14,4.00 71.43,14.95 85.71,7.48 100.00,11.10" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="6.18 K">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="6.18 K">
+      "6.18"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " K"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range -12.5 to 8.78 K. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,17.2,96.524,1024.219
+2026-01-15T00:05:00.000Z,24.391,537.035,3955.576
+2026-01-15T00:10:00.000Z,19.524,870.063,0
+2026-01-15T00:15:00.000Z,17.83,555.253,-12.5
+2026-01-15T00:20:00.000Z,52.719,88.084,8782.762
+2026-01-15T00:25:00.000Z,74.282,490.61,4770.638
+2026-01-15T00:30:00.000Z,46.024,63.033,7506.824
+2026-01-15T00:35:00.000Z,93.258,337.021,6181.363
+
+
+### classes
+@05bfdd53 border-t border-stroke-neutral-muted
+@085d352d relative flex min-h-0 min-w-0 overflow-hidden rounded-xl px-2 pt-1 flex-col
+@133ac3f4 inline-flex items-center gap-1
+@1e6af2aa px-2 py-1 text-fg-neutral-muted 
+@20a98e21 flex items-center gap-1.5 border-t border-stroke-neutral-weak pt-0.5 font-semibold
+@236df797 pointer-events-none absolute inset-x-0 bottom-0 h-[45%] min-h-4 w-full
+@24f1342b relative px-1 py-0.5 font-medium  text-right
+@2eee8721 absolute left-0 overflow-hidden menu p-0 text-left text-xs font-normal normal-case text-fg-neutral shadow-xl z-200 w-max min-w-full max-w-[min(24rem,90vw)] top-full mt-1
+@3123084e px-2 py-1 text-right font-mono  
+@32adf18f field h-[24px] px-2 text-xs  mt-0.5 h-6! w-full min-w-0
+@3488679b group/vrow border-t border-stroke-neutral-muted outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-(--ui-focus)  
+@36b2d24c pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral overflow-hidden text-ellipsis whitespace-nowrap
+@43f2bf1a px-2 py-1 text-right font-mono 
+@4eeeffdf min-w-0 truncate font-medium
+@51708491 dash-plot relative min-h-0 min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-focus) 
+@53533e65 sticky bottom-0 z-20 bg-bg-layer-default text-fg-neutral
+@56bc0dd4 flex items-center gap-1.5 whitespace-nowrap 
+@621cc148 w-12 text-right font-mono text-fg-neutral-muted
+@66382969 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 opacity-50
+@6d702713 relative flex min-h-0 min-w-0 flex-1 items-center justify-start 
+@724f1763 -my-0.5 flex min-h-6 w-full items-center gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) text-left
+@78afb304 -my-0.5 flex min-h-6 w-full items-center gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) justify-end
+@7c9f0a75 absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-fg-brand/60 focus-visible:bg-fg-brand/60 focus-visible:outline-none
+@7ed1ebb1 relative truncate text-xs text-fg-neutral-muted 
+@7f23541e relative flex h-full min-h-0 flex-col
+@8232644d flex min-w-0 max-w-full items-center
+@8be1c052 overflow-hidden whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium
+@8bec9295 hovercard pointer-events-none fixed z-20  z-30! w-max focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@8faacb8d w-full min-w-[8ch] max-w-0 px-1
+@9100768d link-button link-button-neutral inline-flex items-center gap-1 px-1 hover:text-fg-neutral hover:no-underline 
+@9229123c flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40
+@99e0dc4f flex min-h-0 min-w-0 flex-1 gap-2 flex-row
+@9a81208f flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-fg-neutral
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a37acdce group/vrow border-t border-stroke-neutral-muted aria-[pressed=false]:opacity-50
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@b20605bc inline-block h-2 w-2 shrink-0 rounded-full
+@b53607f7 w-full text-xs table-fixed text-left
+@b7886883 max-w-full shrink-0 truncate
+@b90ddfc3 sticky top-0 z-20 bg-bg-layer-default text-fg-neutral-muted
+@d0397a10 overflow-y-auto py-1 max-h-[260px]
+@dba23e9f relative px-1 py-0.5 font-medium  
+@dcabdf7a w-full text-xs min-w-full w-max table-fixed text-left text-xs
+@e60537f0 grid h-full min-h-0 auto-rows-fr gap-2 overflow-auto
+@ed8d0586 overflow-auto text-xs text-fg-neutral-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus) shrink-0
+@fa9b8577 flex h-full min-h-0 flex-col gap-2
+@ffc866f6 min-h-0 flex-1 overflow-auto

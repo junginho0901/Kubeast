@@ -1,0 +1,923 @@
+### absent
+== dom
+<div>
+ <div class="@646cd34c">
+  <ul class="@dbd4d990" data-testid="bargauge-panel">
+   <li class="@ad4b6272" data-percent="0.3" data-testid="bargauge-row" data-token="series-1">
+    <span class="@7a50f0ce" title="web-a">
+     "web-a"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-series-1);borderRadius:0 6px 6px 0;height:100%;width:0.306583%">
+    <span class="@7ab8a8a7">
+     "16.4"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "0% of the scale -12.5 to 9422."
+   <li class="@ad4b6272" data-percent="5.4" data-testid="bargauge-row" data-token="series-2">
+    <span class="@7a50f0ce" title="web-b">
+     "web-b"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-series-2);borderRadius:0 6px 6px 0;height:100%;width:5.378519%">
+    <span class="@7ab8a8a7">
+     "495"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "5% of the scale -12.5 to 9422."
+   <li class="@ad4b6272" data-percent="64.3" data-testid="bargauge-row" data-token="series-3">
+    <span class="@7a50f0ce" title="canary-c">
+     "canary-c"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-series-3);borderRadius:0 6px 6px 0;height:100%;width:64.271996%">
+    <span class="@7ab8a8a7">
+     "6051"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "64% of the scale -12.5 to 9422."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@646cd34c">
+  <ul class="@dbd4d990" data-testid="bargauge-panel">
+   <li class="@ad4b6272" data-percent="0.0" data-testid="bargauge-row" data-token="state-warn">
+    <span class="@7a50f0ce" title="web-a">
+     "web-a"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-state-warn);borderRadius:0 6px 6px 0;height:100%;width:0%">
+    <span class="@7ab8a8a7">
+     "No record"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "0% of the scale 0.0 B to 1000.0 B. State: warning."
+   <li class="@ad4b6272" data-percent="0.0" data-testid="bargauge-row" data-token="state-warn">
+    <span class="@7a50f0ce" title="web-b">
+     "web-b"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-state-warn);borderRadius:0 6px 6px 0;height:100%;width:0%">
+    <span class="@7ab8a8a7">
+     "No record"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "0% of the scale 0.0 B to 1000.0 B. State: warning."
+   <li class="@ad4b6272" data-percent="0.1" data-testid="bargauge-row" data-token="state-ok">
+    <span class="@7a50f0ce" title="canary-c">
+     "canary-c"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-state-ok);borderRadius:0 6px 6px 0;height:100%;width:0.1%">
+    <span class="@7ab8a8a7">
+     "Ready"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "0% of the scale 0.0 B to 1000.0 B. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-testid="values-cut-frame">
+  <div class="min-h-0 flex-1">
+   <div class="@b9aa1a07" data-testid="bargauge-with-legend">
+    <ul class="@dbd4d990" data-testid="bargauge-panel">
+     <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+      <span class="@2fcaaad4" title="web-a: 97.7 B">
+       "web-a"
+      <span aria-hidden="true" class="@b43e814e">
+       <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
+      <span class="sr-only" data-testid="bargauge-summary">
+       "10% of the scale 0.0 B to 1000.0 B. State: ok."
+     <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+      <span class="@2fcaaad4" title="web-a: 54.1 B">
+       "web-a"
+      <span aria-hidden="true" class="@b43e814e">
+       <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
+      <span class="sr-only" data-testid="bargauge-summary">
+       "5% of the scale 0.0 B to 1000.0 B. State: ok."
+    <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
+     <li class="@2168a5e5" data-testid="bargauge-legend-row">
+      <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+      <span class="truncate" title="web-a">
+       "web-a"
+     <li class="@2168a5e5" data-testid="bargauge-legend-row">
+      <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+      <span class="truncate" title="web-a">
+       "web-a"
+  <span class="@9abe3993" data-testid="values-cut">
+   "Showing 2 of 8 values."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### without bargauge.legendShow (against full)
+@@ 5
+-    <div class="@b9aa1a07" data-testid="bargauge-with-legend">
++    <div class="@646cd34c">
+@@ 21
+-     <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+### without bargauge.legendPlacement (against full)
+@@ 5
+-    <div class="@b9aa1a07" data-testid="bargauge-with-legend">
++    <div class="@687982dd" data-testid="bargauge-with-legend">
+@@ 21
+-     <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
++     <ul aria-label="Legend" class="@0484d51b" data-testid="bargauge-legend">
+### without value.values (against full)
+@@ 3
+-  <div class="@fb9b870a" data-testid="values-cut-frame">
+-   <div class="min-h-0 flex-1">
+-    <div class="@b9aa1a07" data-testid="bargauge-with-legend">
+-     <ul class="@dbd4d990" data-testid="bargauge-panel">
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
+-        "web-a"
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
+-       <span class="sr-only" data-testid="bargauge-summary">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
+-        "web-a"
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
+-       <span class="sr-only" data-testid="bargauge-summary">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
+-     <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-   <span class="@9abe3993" data-testid="values-cut">
+-    "Showing 2 of 8 values."
++  <div class="@b9aa1a07" data-testid="bargauge-with-legend">
++   <ul class="@dbd4d990" data-testid="bargauge-panel">
++    <li class="@87749684" data-percent="1.6" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="16.4 B">
++     <span class="@2fcaaad4" title="web-a: 16.4 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:1.6424%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "2% of the scale 0.0 B to 1000.0 B. State: ok."
++   <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
+### value.limit=1000 (against full)
+@@ 3
+-  <div class="@fb9b870a" data-testid="values-cut-frame">
+-   <div class="min-h-0 flex-1">
+-    <div class="@b9aa1a07" data-testid="bargauge-with-legend">
+-     <ul class="@dbd4d990" data-testid="bargauge-panel">
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
+-        "web-a"
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
+-       <span class="sr-only" data-testid="bargauge-summary">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
+-        "web-a"
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
+-       <span class="sr-only" data-testid="bargauge-summary">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
+-     <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-   <span class="@9abe3993" data-testid="values-cut">
+-    "Showing 2 of 8 values."
++  <div class="@b9aa1a07" data-testid="bargauge-with-legend">
++   <ul class="@dbd4d990" data-testid="bargauge-panel">
++    <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++     <span class="@2fcaaad4" title="web-a: 97.7 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "10% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++     <span class="@2fcaaad4" title="web-a: 54.1 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "5% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="5.7" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="57.3 B">
++     <span class="@2fcaaad4" title="web-a: 57.3 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.7294%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "6% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="1.9" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="19.3 B">
++     <span class="@2fcaaad4" title="web-a: 19.3 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:1.9322%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "2% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="8.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="84.2 B">
++     <span class="@2fcaaad4" title="web-a: 84.2 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:8.4153%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "8% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="2.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="27.9 B">
++     <span class="@2fcaaad4" title="web-a: 27.9 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:2.7865%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "3% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="7.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="78.0 B">
++     <span class="@2fcaaad4" title="web-a: 78.0 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:7.8025%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "8% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="1.6" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="16.4 B">
++     <span class="@2fcaaad4" title="web-a: 16.4 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:1.6424%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "2% of the scale 0.0 B to 1000.0 B. State: ok."
++   <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
+### without value.limit (against full)
+@@ 3
+-  <div class="@fb9b870a" data-testid="values-cut-frame">
+-   <div class="min-h-0 flex-1">
+-    <div class="@b9aa1a07" data-testid="bargauge-with-legend">
+-     <ul class="@dbd4d990" data-testid="bargauge-panel">
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
+-        "web-a"
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
+-       <span class="sr-only" data-testid="bargauge-summary">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
+-        "web-a"
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
+-       <span class="sr-only" data-testid="bargauge-summary">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
+-     <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-      <li class="@2168a5e5" data-testid="bargauge-legend-row">
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
+-       <span class="truncate" title="web-a">
+-        "web-a"
+-   <span class="@9abe3993" data-testid="values-cut">
+-    "Showing 2 of 8 values."
++  <div class="@b9aa1a07" data-testid="bargauge-with-legend">
++   <ul class="@dbd4d990" data-testid="bargauge-panel">
++    <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++     <span class="@2fcaaad4" title="web-a: 97.7 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "10% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++     <span class="@2fcaaad4" title="web-a: 54.1 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "5% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="5.7" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="57.3 B">
++     <span class="@2fcaaad4" title="web-a: 57.3 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.7294%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "6% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="1.9" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="19.3 B">
++     <span class="@2fcaaad4" title="web-a: 19.3 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:1.9322%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "2% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="8.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="84.2 B">
++     <span class="@2fcaaad4" title="web-a: 84.2 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:8.4153%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "8% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="2.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="27.9 B">
++     <span class="@2fcaaad4" title="web-a: 27.9 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:2.7865%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "3% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="7.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="78.0 B">
++     <span class="@2fcaaad4" title="web-a: 78.0 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:7.8025%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "8% of the scale 0.0 B to 1000.0 B. State: ok."
++    <li class="@87749684" data-percent="1.6" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="16.4 B">
++     <span class="@2fcaaad4" title="web-a: 16.4 B">
++      "web-a"
++     <span aria-hidden="true" class="@b43e814e">
++      <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:1.6424%">
++     <span class="sr-only" data-testid="bargauge-summary">
++      "2% of the scale 0.0 B to 1000.0 B. State: ok."
++   <ul aria-label="Legend" class="@196bc357" data-testid="bargauge-legend">
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
++    <li class="@2168a5e5" data-testid="bargauge-legend-row">
++     <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++     <span class="truncate" title="web-a">
++      "web-a"
+### without value.fields (against full)
+@@ 31
+-    "Showing 2 of 8 values."
++    "Showing 2 of 24 values."
+### value.orientation="vertical" (against full)
+@@ 6
+-     <ul class="@dbd4d990" data-testid="bargauge-panel">
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++     <ul class="@0eb19f1c" data-testid="bargauge-panel">
++      <li class="@d222257d" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="minWidth:3px" title="97.7 B">
++       <span aria-hidden="true" class="@638bc0a3">
++        <span class="@9fcb2380" data-mode="lcd" style="background:repeating-linear-gradient(0deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:9.7719%;width:100%">
+@@ 10
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++      <li class="@d222257d" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="minWidth:3px" title="54.1 B">
++       <span aria-hidden="true" class="@638bc0a3">
++        <span class="@9fcb2380" data-mode="lcd" style="background:repeating-linear-gradient(0deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:5.4127%;width:100%">
+@@ 17
+-       <span aria-hidden="true" class="@b43e814e">
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
+### without value.orientation (against full)
+### without bargauge.sizing (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++      <li class="@340aa7fb" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" title="97.7 B">
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++      <li class="@340aa7fb" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" title="54.1 B">
+### bargauge.minWidth=2000 (against full)
+### without bargauge.minWidth (against full)
+### bargauge.minHeight=2000 (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:2000px" title="97.7 B">
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:2000px" title="54.1 B">
+### without bargauge.minHeight (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:16px" title="97.7 B">
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:16px" title="54.1 B">
+### bargauge.namePlacement="hidden" (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
+-        "web-a"
++      <li class="@39f19251" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="web-a: 97.7 B">
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
+-        "web-a"
++      <li class="@39f19251" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="web-a: 54.1 B">
+### without bargauge.namePlacement (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@07dfee79" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++       <span class="@7a50f0ce" title="web-a: 97.7 B">
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++      <li class="@07dfee79" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++       <span class="@7a50f0ce" title="web-a: 54.1 B">
+### without bargauge.showUnfilled (against full)
+@@ 10
+-       <span aria-hidden="true" class="@b43e814e">
++       <span aria-hidden="true" class="@efb264ac">
+@@ 17
+-       <span aria-hidden="true" class="@b43e814e">
++       <span aria-hidden="true" class="@efb264ac">
+### without bargauge.valueMode (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px">
++       <span class="@2fcaaad4" title="web-a">
+@@ 12
++       <span class="@7ab8a8a7">
++        "97.7 B"
+@@ 14
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px">
++       <span class="@2fcaaad4" title="web-a">
+@@ 19
++       <span class="@7ab8a8a7">
++        "54.1 B"
+### stat.calcs=["first"] (against full)
+### stat.calcs=["min"] (against full)
+### stat.calcs=["max"] (against full)
+### stat.calcs=["mean"] (against full)
+### stat.calcs=["sum"] (against full)
+### stat.calcs=["count"] (against full)
+### without stat.calcs (against full)
+### without bar.mode (against full)
+@@ 11
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++        <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-state-ok);borderRadius:0 6px 6px 0;height:100%;width:9.7719%">
+@@ 18
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++        <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-state-ok);borderRadius:0 6px 6px 0;height:100%;width:5.4127%">
+### field displayName (against full)
+@@ 8
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
+-        "web-a"
++       <span class="@2fcaaad4" title="web-a x: 97.7 B">
++        "web-a x"
+@@ 15
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
+-        "web-a"
++       <span class="@2fcaaad4" title="web-a x: 54.1 B">
++        "web-a x"
+@@ 24
+-       <span class="truncate" title="web-a">
+-        "web-a"
++       <span class="truncate" title="web-a x">
++        "web-a x"
+@@ 28
+-       <span class="truncate" title="web-a">
+-        "web-a"
++       <span class="truncate" title="web-a x">
++        "web-a x"
+### field mappings (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="0.1" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="Ready">
++       <span class="@2fcaaad4" title="web-a: Ready">
+@@ 11
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:0.1%">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "0% of the scale 0.0 B to 1000.0 B. State: ok."
++      <li class="@87749684" data-percent="0.1" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="Ready">
++       <span class="@2fcaaad4" title="web-a: Ready">
+@@ 18
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:0.1%">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "0% of the scale 0.0 B to 1000.0 B. State: ok."
+@@ 34
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-info" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+@@ 11
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-info) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++        "10% of the scale 0.0 B to 1000.0 B."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-info" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+@@ 18
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-info) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0.0 B to 1000.0 B."
+@@ 23
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-info)">
+@@ 27
+-       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-ok)">
++       <span aria-hidden="true" class="@3fa65b03" style="background:var(--color-state-info)">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
++        "10% of the scale 0.0 B to 1000.0 B."
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0.0 B to 1000.0 B."
+### field unit-percent (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="9771.9%">
++       <span class="@2fcaaad4" title="web-a: 9771.9%">
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "10% of the scale 0.0% to 100000.0%. State: ok."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="5412.7%">
++       <span class="@2fcaaad4" title="web-a: 5412.7%">
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0.0% to 100000.0%. State: ok."
+### field unit-seconds (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="1.6 min">
++       <span class="@2fcaaad4" title="web-a: 1.6 min">
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "10% of the scale 0 s to 16.7 min. State: ok."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 s">
++       <span class="@2fcaaad4" title="web-a: 54.1 s">
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0 s to 16.7 min. State: ok."
+### field unit-text (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 widgets">
++       <span class="@2fcaaad4" title="web-a: 97.7 widgets">
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "10% of the scale 0.0 widgets to 1000.0 widgets. State: ok."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 widgets">
++       <span class="@2fcaaad4" title="web-a: 54.1 widgets">
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0.0 widgets to 1000.0 widgets. State: ok."
+### field unit-si (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 W">
++       <span class="@2fcaaad4" title="web-a: 97.7 W">
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "10% of the scale 0.0 W to 1.0 kW. State: ok."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 W">
++       <span class="@2fcaaad4" title="web-a: 54.1 W">
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0.0 W to 1.0 kW. State: ok."
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="1.6 min">
++       <span class="@2fcaaad4" title="web-a: 1.6 min">
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "10% of the scale 0 s to 16.7 min. State: ok."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 s">
++       <span class="@2fcaaad4" title="web-a: 54.1 s">
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0 s to 16.7 min. State: ok."
+### override decimals (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.719 B">
++       <span class="@2fcaaad4" title="web-a: 97.719 B">
+@@ 13
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "10% of the scale 0.000 B to 1000.000 B. State: ok."
++      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.127 B">
++       <span class="@2fcaaad4" title="web-a: 54.127 B">
+@@ 20
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "5% of the scale 0.000 B to 1000.000 B. State: ok."
+### override displayName (against full)
+@@ 8
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
+-        "web-a"
++       <span class="@2fcaaad4" title="renamed: 97.7 B">
++        "renamed"
+@@ 15
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
+-        "web-a"
++       <span class="@2fcaaad4" title="renamed: 54.1 B">
++        "renamed"
+@@ 24
+-       <span class="truncate" title="web-a">
+-        "web-a"
++       <span class="truncate" title="renamed">
++        "renamed"
+@@ 28
+-       <span class="truncate" title="web-a">
+-        "web-a"
++       <span class="truncate" title="renamed">
++        "renamed"
+### override min (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++      <li class="@87749684" data-percent="18.0" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+@@ 11
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:17.974455%">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++        "18% of the scale -100.0 B to 1000.0 B. State: ok."
++      <li class="@87749684" data-percent="14.0" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+@@ 18
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:14.011545%">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "14% of the scale -100.0 B to 1000.0 B. State: ok."
+### override max (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
++      <li class="@87749684" data-percent="19.5" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+@@ 11
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:19.5438%">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
++        "20% of the scale 0.0 B to 500.0 B. State: ok."
++      <li class="@87749684" data-percent="10.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+@@ 18
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:10.8254%">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "11% of the scale 0.0 B to 500.0 B. State: ok."
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 7
+-      <li class="@87749684" data-percent="9.8" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="97.7 B">
+-       <span class="@2fcaaad4" title="web-a: 97.7 B">
++      <li class="@87749684" data-percent="0.1" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="1.0 B">
++       <span class="@2fcaaad4" title="web-a: 1.0 B">
+@@ 11
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:9.7719%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:0.1%">
+-        "10% of the scale 0.0 B to 1000.0 B. State: ok."
+-      <li class="@87749684" data-percent="5.4" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="54.1 B">
+-       <span class="@2fcaaad4" title="web-a: 54.1 B">
++        "0% of the scale 0.0 B to 1000.0 B. State: ok."
++      <li class="@87749684" data-percent="0.1" data-testid="bargauge-row" data-token="state-ok" style="maxHeight:300px;minHeight:3px" title="1.0 B">
++       <span class="@2fcaaad4" title="web-a: 1.0 B">
+@@ 18
+-        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:5.4127%">
++        <span class="@68fc3aa4" data-mode="lcd" style="background:repeating-linear-gradient(90deg, var(--color-state-ok) 0 6px, transparent 6px 8px);height:100%;width:0.1%">
+-        "5% of the scale 0.0 B to 1000.0 B. State: ok."
++        "0% of the scale 0.0 B to 1000.0 B. State: ok."
+@@ 34
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@646cd34c">
+  <ul class="@dbd4d990" data-testid="bargauge-panel">
+   <li class="@ad4b6272" data-percent="1.0" data-testid="bargauge-row" data-token="series-1">
+    <span class="@7a50f0ce" title="web-a">
+     "web-a"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-series-1);borderRadius:0 6px 6px 0;height:100%;width:0.959528%">
+    <span class="@7ab8a8a7">
+     "78.0"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "1% of the scale -12.5 to 9422."
+   <li class="@ad4b6272" data-percent="0.0" data-testid="bargauge-row" data-token="series-2">
+    <span class="@7a50f0ce" title="web-b">
+     "web-b"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-series-2);borderRadius:0 6px 6px 0;height:100%;width:0%">
+    <span class="@7ab8a8a7">
+     "-"
+    <span class="sr-only" data-testid="bargauge-summary">
+   <li class="@ad4b6272" data-percent="64.3" data-testid="bargauge-row" data-token="series-3">
+    <span class="@7a50f0ce" title="canary-c">
+     "canary-c"
+    <span aria-hidden="true" class="@efb264ac">
+     <span class="@68fc3aa4" data-mode="basic" style="background:var(--color-series-3);borderRadius:0 6px 6px 0;height:100%;width:64.271996%">
+    <span class="@7ab8a8a7">
+     "6051"
+    <span class="sr-only" data-testid="bargauge-summary">
+     "64% of the scale -12.5 to 9422."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+@@ 20
+-      "-"
++      "nothing"
+### no value, full (against full)
+@@ 34
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### classes
+@0484d51b flex shrink-0 gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-row flex-wrap
+@07dfee79 relative grid min-w-0  flex-1 items-center gap-2 text-xs grid-cols-[minmax(0,45%)_minmax(1rem,1fr)_auto]
+@0eb19f1c flex min-h-0 flex-1 gap-1.5 overflow-auto flex-row items-stretch
+@196bc357 flex shrink-0 gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted max-w-[40%] flex-col
+@2168a5e5 flex min-w-0 items-center gap-1
+@2fcaaad4 truncate text-fg-neutral-muted col-span-2
+@340aa7fb relative grid min-w-0 max-h-10 min-h-4 flex-1 grid-cols-[minmax(1rem,1fr)_auto] items-center gap-x-2 text-xs
+@39f19251 relative grid min-w-0  flex-1 items-center gap-2 text-xs grid-cols-[minmax(1rem,1fr)_auto]
+@3fa65b03 inline-block size-2 shrink-0 rounded-full
+@638bc0a3 relative overflow-hidden rounded-md forced-colors:border forced-colors:border-solid bg-transparent w-full flex-1
+@646cd34c flex h-full min-h-0 flex-col
+@687982dd flex h-full min-h-0 gap-2 flex-col
+@68fc3aa4 absolute forced-color-adjust-none left-0 top-0
+@7a50f0ce truncate text-fg-neutral-muted 
+@7ab8a8a7 font-mono text-fg-neutral
+@87749684 relative grid min-w-0  flex-1 grid-cols-[minmax(1rem,1fr)_auto] items-center gap-x-2 text-xs
+@9abe3993 shrink-0 text-xs text-fg-neutral-muted
+@9fcb2380 absolute forced-color-adjust-none bottom-0 left-0
+@ad4b6272 relative grid min-w-0 max-h-10 min-h-4 flex-1 items-center gap-2 text-xs grid-cols-[minmax(0,45%)_minmax(1rem,1fr)_auto]
+@b43e814e relative overflow-hidden rounded-md forced-colors:border forced-colors:border-solid bg-transparent h-full max-h-8 min-h-3
+@b9aa1a07 flex h-full min-h-0 gap-2 flex-row
+@d222257d relative flex min-h-0 min-w-0 flex-1 flex-col items-center gap-1 text-xs
+@dbd4d990 flex min-h-0 flex-1 gap-1.5 overflow-auto flex-col justify-center
+@efb264ac relative overflow-hidden rounded-md forced-colors:border forced-colors:border-solid bg-bg-neutral-weak h-full max-h-8 min-h-3
+@fb9b870a flex h-full min-h-0 flex-col gap-1

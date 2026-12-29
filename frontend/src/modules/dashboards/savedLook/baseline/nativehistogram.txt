@@ -1,0 +1,233 @@
+### absent
+== dom
+<div>
+ <div class="@635ce50d" data-testid="nativehistogram-panel">
+  <figure class="flex-auto shrink-0" data-testid="nativehistogram-bars">
+   <figcaption class="@a4cb7689" title="instant">
+    "instant"
+   <svg aria-label="instant: a native histogram of 60 observations, sum 12.5, in 4 buckets. Bar height is the count per unit of the value, so a bar's area is its count." class="h-24 w-full" preserveAspectRatio="none" role="img" viewBox="0 0 400 120">
+    <rect data-count="30" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="120" width="25" x="25" y="0">
+    <rect data-count="20" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="40" width="50" x="50" y="80">
+    <rect data-count="6" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="3" width="200" x="200" y="117">
+    <rect data-count="4" data-testid="nativehistogram-zero" fill="var(--color-series-1)" fill-opacity="0.5" height="16" width="8" x="0" y="104">
+   <div class="@ea865e3c">
+    <span>
+     "0"
+    <span>
+     "8"
+   <p class="@624f24e3" data-testid="nativehistogram-zerotext">
+    "Zero bucket: 4 observations, drawn as a fixed-width bar at 0 as high as its count."
+   <span class="sr-only" data-testid="nativehistogram-summary">
+    "instant: a native histogram of 60 observations, sum 12.5, in 4 buckets. Bar height is the count per unit of the value, so a bar's area is its count."
+  <figure class="flex-auto shrink-0" data-testid="nativehistogram-heat">
+   <figcaption class="@a4cb7689" title="ranged">
+    "ranged"
+   <svg aria-label="ranged: native histogram buckets over 8 samples and 4 buckets; the largest count in a cell is 51." class="h-28 w-full" preserveAspectRatio="none" role="img" viewBox="0 0 400 120">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="0" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="50" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="100" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="150" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="200" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="250" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="300" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="350" y="90">
+    <rect data-count="30" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.588235" height="30.3" width="50.3" x="0" y="60">
+    <rect data-count="33" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.647059" height="30.3" width="50.3" x="50" y="60">
+    <rect data-count="36" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.705882" height="30.3" width="50.3" x="100" y="60">
+    <rect data-count="39" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.764706" height="30.3" width="50.3" x="150" y="60">
+    <rect data-count="42" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.823529" height="30.3" width="50.3" x="200" y="60">
+    <rect data-count="45" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.882353" height="30.3" width="50.3" x="250" y="60">
+    <rect data-count="48" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.941176" height="30.3" width="50.3" x="300" y="60">
+    <rect data-count="51" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="1" height="30.3" width="50.3" x="350" y="60">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="0" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="50" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="100" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="150" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="200" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="250" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="300" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="350" y="30">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="0" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="50" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="100" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="150" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="200" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="250" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="300" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="350" y="0">
+   <div class="@ea865e3c">
+    <span>
+     "-0.001 … 0.001"
+    <span>
+     "4 … 8"
+   <span class="sr-only" data-testid="nativehistogram-summary">
+    "ranged: native histogram buckets over 8 samples and 4 buckets; the largest count in a cell is 51."
+== csv
+time,instant,ranged
+2026-01-15T00:00:00.000Z,,
+2026-01-15T00:05:00.000Z,,
+2026-01-15T00:10:00.000Z,,
+2026-01-15T00:15:00.000Z,,
+2026-01-15T00:20:00.000Z,,
+2026-01-15T00:25:00.000Z,,
+2026-01-15T00:30:00.000Z,,
+2026-01-15T00:35:00.000Z,,
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@635ce50d" data-testid="nativehistogram-panel">
+  <figure class="flex-auto shrink-0" data-testid="nativehistogram-bars">
+   <figcaption class="@a4cb7689" title="instant">
+    "instant"
+   <svg aria-label="instant: a native histogram of 60 observations, sum 12.5, in 4 buckets. Bar height is the count per unit of the value, so a bar's area is its count." class="h-24 w-full" preserveAspectRatio="none" role="img" viewBox="0 0 400 120">
+    <rect data-count="30" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="120" width="25" x="25" y="0">
+    <rect data-count="20" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="40" width="50" x="50" y="80">
+    <rect data-count="6" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="3" width="200" x="200" y="117">
+    <rect data-count="4" data-testid="nativehistogram-zero" fill="var(--color-series-1)" fill-opacity="0.5" height="16" width="8" x="0" y="104">
+   <div class="@ea865e3c">
+    <span>
+     "0"
+    <span>
+     "8"
+   <p class="@624f24e3" data-testid="nativehistogram-zerotext">
+    "Zero bucket: 4 observations, drawn as a fixed-width bar at 0 as high as its count."
+   <span class="sr-only" data-testid="nativehistogram-summary">
+    "instant: a native histogram of 60 observations, sum 12.5, in 4 buckets. Bar height is the count per unit of the value, so a bar's area is its count."
+  <figure class="flex-auto shrink-0" data-testid="nativehistogram-heat">
+   <figcaption class="@a4cb7689" title="ranged">
+    "ranged"
+   <svg aria-label="ranged: native histogram buckets over 8 samples and 4 buckets; the largest count in a cell is 51." class="h-28 w-full" preserveAspectRatio="none" role="img" viewBox="0 0 400 120">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="0" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="50" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="100" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="150" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="200" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="250" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="300" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="350" y="90">
+    <rect data-count="30" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.588235" height="30.3" width="50.3" x="0" y="60">
+    <rect data-count="33" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.647059" height="30.3" width="50.3" x="50" y="60">
+    <rect data-count="36" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.705882" height="30.3" width="50.3" x="100" y="60">
+    <rect data-count="39" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.764706" height="30.3" width="50.3" x="150" y="60">
+    <rect data-count="42" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.823529" height="30.3" width="50.3" x="200" y="60">
+    <rect data-count="45" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.882353" height="30.3" width="50.3" x="250" y="60">
+    <rect data-count="48" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.941176" height="30.3" width="50.3" x="300" y="60">
+    <rect data-count="51" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="1" height="30.3" width="50.3" x="350" y="60">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="0" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="50" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="100" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="150" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="200" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="250" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="300" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="350" y="30">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="0" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="50" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="100" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="150" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="200" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="250" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="300" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="350" y="0">
+   <div class="@ea865e3c">
+    <span>
+     "-0.001 … 0.001"
+    <span>
+     "4 … 8"
+   <span class="sr-only" data-testid="nativehistogram-summary">
+    "ranged: native histogram buckets over 8 samples and 4 buckets; the largest count in a cell is 51."
+== csv
+time,instant,ranged
+2026-01-15T00:00:00.000Z,,
+2026-01-15T00:05:00.000Z,,
+2026-01-15T00:10:00.000Z,,
+2026-01-15T00:15:00.000Z,,
+2026-01-15T00:20:00.000Z,,
+2026-01-15T00:25:00.000Z,,
+2026-01-15T00:30:00.000Z,,
+2026-01-15T00:35:00.000Z,,
+
+
+### full
+== dom
+<div>
+ <div class="@635ce50d" data-testid="nativehistogram-panel">
+  <figure class="flex-auto shrink-0" data-testid="nativehistogram-bars">
+   <figcaption class="@a4cb7689" title="instant">
+    "instant"
+   <svg aria-label="instant: a native histogram of 60 observations, sum 12.5, in 4 buckets. Bar height is the count per unit of the value, so a bar's area is its count." class="h-24 w-full" preserveAspectRatio="none" role="img" viewBox="0 0 400 120">
+    <rect data-count="30" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="120" width="25" x="25" y="0">
+    <rect data-count="20" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="40" width="50" x="50" y="80">
+    <rect data-count="6" data-testid="nativehistogram-bar" fill="var(--color-series-1)" fill-opacity="0.85" height="3" width="200" x="200" y="117">
+    <rect data-count="4" data-testid="nativehistogram-zero" fill="var(--color-series-1)" fill-opacity="0.5" height="16" width="8" x="0" y="104">
+   <div class="@ea865e3c">
+    <span>
+     "0"
+    <span>
+     "8"
+   <p class="@624f24e3" data-testid="nativehistogram-zerotext">
+    "Zero bucket: 4 observations, drawn as a fixed-width bar at 0 as high as its count."
+   <span class="sr-only" data-testid="nativehistogram-summary">
+    "instant: a native histogram of 60 observations, sum 12.5, in 4 buckets. Bar height is the count per unit of the value, so a bar's area is its count."
+  <figure class="flex-auto shrink-0" data-testid="nativehistogram-heat">
+   <figcaption class="@a4cb7689" title="ranged">
+    "ranged"
+   <svg aria-label="ranged: native histogram buckets over 8 samples and 4 buckets; the largest count in a cell is 51." class="h-28 w-full" preserveAspectRatio="none" role="img" viewBox="0 0 400 120">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="0" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="50" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="100" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="150" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="200" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="250" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="300" y="90">
+    <rect data-count="4" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.1" height="30.3" width="50.3" x="350" y="90">
+    <rect data-count="30" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.588235" height="30.3" width="50.3" x="0" y="60">
+    <rect data-count="33" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.647059" height="30.3" width="50.3" x="50" y="60">
+    <rect data-count="36" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.705882" height="30.3" width="50.3" x="100" y="60">
+    <rect data-count="39" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.764706" height="30.3" width="50.3" x="150" y="60">
+    <rect data-count="42" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.823529" height="30.3" width="50.3" x="200" y="60">
+    <rect data-count="45" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.882353" height="30.3" width="50.3" x="250" y="60">
+    <rect data-count="48" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.941176" height="30.3" width="50.3" x="300" y="60">
+    <rect data-count="51" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="1" height="30.3" width="50.3" x="350" y="60">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="0" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="50" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="100" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="150" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="200" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="250" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="300" y="30">
+    <rect data-count="20" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.392157" height="30.3" width="50.3" x="350" y="30">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="0" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="50" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="100" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="150" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="200" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="250" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="300" y="0">
+    <rect data-count="6" data-testid="nativehistogram-cell" fill="var(--color-series-2)" fill-opacity="0.117647" height="30.3" width="50.3" x="350" y="0">
+   <div class="@ea865e3c">
+    <span>
+     "-0.001 … 0.001"
+    <span>
+     "4 … 8"
+   <span class="sr-only" data-testid="nativehistogram-summary">
+    "ranged: native histogram buckets over 8 samples and 4 buckets; the largest count in a cell is 51."
+== csv
+time,instant,ranged
+2026-01-15T00:00:00.000Z,,
+2026-01-15T00:05:00.000Z,,
+2026-01-15T00:10:00.000Z,,
+2026-01-15T00:15:00.000Z,,
+2026-01-15T00:20:00.000Z,,
+2026-01-15T00:25:00.000Z,,
+2026-01-15T00:30:00.000Z,,
+2026-01-15T00:35:00.000Z,,
+
+
+### classes
+@624f24e3 text-t1 text-fg-neutral-muted
+@635ce50d flex h-full min-h-0 flex-col gap-2 overflow-auto
+@a4cb7689 truncate text-xs text-fg-neutral-muted
+@ea865e3c flex justify-between font-mono text-t1 text-fg-neutral-muted

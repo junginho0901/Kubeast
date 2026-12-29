@@ -1,0 +1,216 @@
+### absent
+== dom
+<div>
+ <div class="@646cd34c" data-testid="alertlist-panel">
+  <ul class="@d205bdf2">
+   <li data-status="firing" data-testid="alertlist-row">
+    <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@0e3dbfac">
+         "Firing"
+        <span class="@dc380e6f" title="errors are high">
+         "HighErrorRate"
+         <span class="text-fg-neutral-muted">
+          " · critical · shop"
+        <span class="text-fg-neutral-muted">
+         "60m"
+   <li data-status="firing" data-testid="alertlist-row">
+    <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@0e3dbfac">
+         "Firing"
+        <span class="@dc380e6f" title="errors are high">
+         "HighErrorRate"
+         <span class="text-fg-neutral-muted">
+          " · critical · shop"
+        <span class="text-fg-neutral-muted">
+         "60m"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@646cd34c" data-testid="alertlist-panel">
+  <ul class="@d205bdf2">
+   <li data-status="firing" data-testid="alertlist-row">
+    <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@0e3dbfac">
+         "Firing"
+        <span class="@dc380e6f" title="errors are high">
+         "HighErrorRate"
+         <span class="text-fg-neutral-muted">
+          " · critical · shop"
+        <span class="text-fg-neutral-muted">
+         "60m"
+   <li data-status="firing" data-testid="alertlist-row">
+    <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@0e3dbfac">
+         "Firing"
+        <span class="@dc380e6f" title="errors are high">
+         "HighErrorRate"
+         <span class="text-fg-neutral-muted">
+          " · critical · shop"
+        <span class="text-fg-neutral-muted">
+         "60m"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@646cd34c" data-testid="alertlist-panel">
+  <ul class="@d205bdf2">
+   <li data-status="firing" data-testid="alertlist-row">
+    <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@0e3dbfac">
+         "Firing"
+        <span class="@dc380e6f" title="errors are high">
+         "HighErrorRate"
+         <span class="text-fg-neutral-muted">
+          " · critical · shop"
+        <span class="text-fg-neutral-muted">
+         "60m"
+   <li data-status="firing" data-testid="alertlist-row">
+    <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@0e3dbfac">
+         "Firing"
+        <span class="@dc380e6f" title="errors are high">
+         "HighErrorRate"
+         <span class="text-fg-neutral-muted">
+          " · critical · shop"
+        <span class="text-fg-neutral-muted">
+         "60m"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### maxItems=1 (against full)
+@@ 18
+-    <li data-status="firing" data-testid="alertlist-row">
+-     <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+-      <span class="min-w-0 flex-1">
+-       <span class="block">
+-        <span class="@093321a7">
+-         <span class="@0e3dbfac">
+-          "Firing"
+-         <span class="@dc380e6f" title="errors are high">
+-          "HighErrorRate"
+-          <span class="text-fg-neutral-muted">
+-           " · critical · shop"
+-         <span class="text-fg-neutral-muted">
+-          "60m"
++   <p class="@189ea1a1" data-testid="alertlist-more">
++    "1 of 2 shown. The rest are in the alert inbox."
+### status="firing" (against full)
+@@ 18
+-    <li data-status="firing" data-testid="alertlist-row">
+-     <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+-      <span class="min-w-0 flex-1">
+-       <span class="block">
+-        <span class="@093321a7">
+-         <span class="@0e3dbfac">
+-          "Firing"
+-         <span class="@dc380e6f" title="errors are high">
+-          "HighErrorRate"
+-          <span class="text-fg-neutral-muted">
+-           " · critical · shop"
+-         <span class="text-fg-neutral-muted">
+-          "60m"
+### status="stale" (against full)
+@@ 18
+-    <li data-status="firing" data-testid="alertlist-row">
+-     <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+-      <span class="min-w-0 flex-1">
+-       <span class="block">
+-        <span class="@093321a7">
+-         <span class="@0e3dbfac">
+-          "Firing"
+-         <span class="@dc380e6f" title="errors are high">
+-          "HighErrorRate"
+-          <span class="text-fg-neutral-muted">
+-           " · critical · shop"
+-         <span class="text-fg-neutral-muted">
+-          "60m"
+### status="resolved" (against full)
+@@ 18
+-    <li data-status="firing" data-testid="alertlist-row">
+-     <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+-      <span class="min-w-0 flex-1">
+-       <span class="block">
+-        <span class="@093321a7">
+-         <span class="@0e3dbfac">
+-          "Firing"
+-         <span class="@dc380e6f" title="errors are high">
+-          "HighErrorRate"
+-          <span class="text-fg-neutral-muted">
+-           " · critical · shop"
+-         <span class="text-fg-neutral-muted">
+-          "60m"
+### status="all" (against full)
+@@ 18
+-    <li data-status="firing" data-testid="alertlist-row">
+-     <a class="@2ed935cb" data-discover="true" href="/alerts?alert=a1&cluster=c1">
+-      <span class="min-w-0 flex-1">
+-       <span class="block">
+-        <span class="@093321a7">
+-         <span class="@0e3dbfac">
+-          "Firing"
+-         <span class="@dc380e6f" title="errors are high">
+-          "HighErrorRate"
+-          <span class="text-fg-neutral-muted">
+-           " · critical · shop"
+-         <span class="text-fg-neutral-muted">
+-          "60m"
+### alertName="High" (against full)
+### severity="critical" (against full)
+### classes
+@093321a7 grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2
+@0e3dbfac badge badge-error justify-self-start
+@189ea1a1 pt-1 text-xs text-fg-neutral-muted
+@2ed935cb list-row min-h-8 px-2 py-1 text-xs
+@646cd34c flex h-full min-h-0 flex-col
+@d205bdf2 min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs
+@dc380e6f min-w-0 truncate text-fg-neutral

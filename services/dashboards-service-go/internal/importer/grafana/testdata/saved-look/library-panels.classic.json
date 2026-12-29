@@ -1,0 +1,276 @@
+{
+  "__elements": {
+    "lib-cpu": {
+      "uid": "lib-cpu",
+      "kind": 1,
+      "name": "CPU by pod",
+      "model": {
+        "type": "timeseries",
+        "title": "CPU (library)",
+        "options": {
+          "legend": {
+            "placement": "bottom",
+            "showLegend": true,
+            "displayMode": "list"
+          }
+        },
+        "targets": [
+          {
+            "expr": "sum(rate(container_cpu_usage_seconds_total[5m])) by (pod)",
+            "refId": "A",
+            "datasource": {
+              "uid": "${DS_PROMETHEUS-FOR-LIBRARY-PANEL}",
+              "type": "prometheus"
+            },
+            "legendFormat": "{{pod}}"
+          }
+        ],
+        "datasource": {
+          "uid": "${DS_PROMETHEUS-FOR-LIBRARY-PANEL}",
+          "type": "prometheus"
+        },
+        "description": "Kept in the library",
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percentunit"
+          },
+          "overrides": []
+        },
+        "pluginVersion": "13.3.0"
+      }
+    },
+    "lib-mem": {
+      "uid": "lib-mem",
+      "kind": 1,
+      "name": "Memory",
+      "model": {
+        "type": "stat",
+        "title": "Memory (library)",
+        "options": {},
+        "targets": [
+          {
+            "expr": "sum(container_memory_working_set_bytes)",
+            "refId": "A",
+            "datasource": {
+              "uid": "${DS_PROMETHEUS-FOR-LIBRARY-PANEL}",
+              "type": "prometheus"
+            }
+          }
+        ],
+        "datasource": {
+          "uid": "${DS_PROMETHEUS-FOR-LIBRARY-PANEL}",
+          "type": "prometheus"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bytes"
+          },
+          "overrides": []
+        },
+        "maxDataPoints": 100
+      }
+    },
+    "lib-var": {
+      "uid": "lib-var",
+      "kind": 2,
+      "name": "A library variable",
+      "model": {
+        "name": "namespace",
+        "type": "query"
+      }
+    }
+  },
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "type": "datasource",
+      "label": "prometheus",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus",
+      "description": ""
+    },
+    {
+      "name": "DS_PROMETHEUS-FOR-LIBRARY-PANEL",
+      "type": "datasource",
+      "label": "prometheus",
+      "usage": {
+        "libraryPanels": [
+          {
+            "uid": "lib-cpu",
+            "name": "CPU by pod"
+          },
+          {
+            "uid": "lib-mem",
+            "name": "Memory"
+          }
+        ]
+      },
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus",
+      "description": ""
+    }
+  ],
+  "__requires": [
+    {
+      "id": "prometheus",
+      "name": "Prometheus",
+      "type": "datasource",
+      "version": "1.0.0"
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "type": "grafana",
+      "version": "13.3.0"
+    },
+    {
+      "id": "stat",
+      "name": "Stat",
+      "type": "panel",
+      "version": ""
+    },
+    {
+      "id": "timeseries",
+      "name": "Time series",
+      "type": "panel",
+      "version": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "libraryPanel": {
+        "uid": "lib-cpu",
+        "name": "CPU by pod"
+      }
+    },
+    {
+      "datasource": {
+        "uid": "${DS_PROMETHEUS}",
+        "type": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "uid": "${DS_PROMETHEUS}",
+            "type": "prometheus"
+          },
+          "expr": "sum(rate(http_requests_total[5m]))",
+          "refId": "A"
+        }
+      ],
+      "title": "Requests",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3,
+      "panels": [],
+      "title": "Open row",
+      "type": "row"
+    },
+    {
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "id": 4,
+      "libraryPanel": {
+        "uid": "lib-cpu",
+        "name": "CPU by pod"
+      },
+      "title": "CPU, this dashboard's title",
+      "type": "library-panel-ref"
+    },
+    {
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "id": 5,
+      "libraryPanel": {
+        "uid": "lib-disk",
+        "name": "Disk"
+      },
+      "title": "Not in this file",
+      "type": "library-panel-ref"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "id": 6,
+      "panels": [
+        {
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 0,
+            "y": 18
+          },
+          "id": 7,
+          "libraryPanel": {
+            "uid": "lib-mem",
+            "name": "Memory"
+          },
+          "title": "Memory",
+          "type": "library-panel-ref"
+        }
+      ],
+      "title": "Folded row",
+      "type": "row"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 42,
+  "tags": [],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Library panels",
+  "uid": "library-panels",
+  "weekStart": ""
+}
