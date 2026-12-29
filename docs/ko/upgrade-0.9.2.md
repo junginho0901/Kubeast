@@ -158,6 +158,11 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - Namespace 설명의 `resource_counts`는 나열하지 못한 종류에 0이 아니라 `null`을 줍니다(Read 역할의 Secret).
 - 클러스터 창에서 Prometheus 주소를 바꾸면(`PATCH /api/v1/clusters/{id}`의 `prometheus_url`) 그 지표 저장소의 수집 간격이 지워집니다. 다시 정하세요.
 - `webhook`과 `email` 감사 내보내기(audit sink)는 링크로컬 주소와 클라우드 메타데이터 주소, `metadata`라는 짧은 이름으로 부르는 Service, 링크로컬 주소의 프록시를 거절합니다. 허용하는 설정은 없으므로 주소를 바꾸세요. auth-service 로그에는 `cloud metadata and link-local addresses are not allowed`가 남고, 행은 기다렸다가 주소를 바꾸면 나갑니다([주소 목록](audit-log-plan.md)).
+- 클러스터 변수에 `multi: true`가 이미 있던 모든 클러스터(`*`) 대시보드는 이제 클러스터를 여럿 고를 수 있고, 저장된 값에 적힌 클러스터들로 열립니다.
+- 템플릿으로 이미 만든 대시보드는 옛 질의를 그대로 씁니다. 바뀐 질의를 쓰려면 Templates 탭에서 다시 만드세요.
+- 클러스터 상태 확인을 끄면(`multicluster.healthcheckIntervalSec: 0`) 마지막으로 저장된 상태 대신 "Unknown"으로 보입니다.
+- 클러스터 안 Prometheus의 규칙 · TSDB 답이 32 MiB를 넘거나 exemplar 답이 16 MiB를 넘으면 이제 오류입니다.
+- 그 사이 주소가 바뀌었으면 저장소 자격 증명 저장은 409 `store_address_changed`로 답합니다. 클러스터를 다시 읽고 저장하세요.
 
 ## 클러스터의 자격 증명 거절은 502입니다
 

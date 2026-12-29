@@ -158,6 +158,11 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 - A Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
 - Changing the cluster's Prometheus address on the cluster form (`prometheus_url` in `PATCH /api/v1/clusters/{id}`) clears the scrape interval of that metrics store: set it again.
 - An audit export by `webhook` or `email` (audit sink) refuses a link-local or cloud metadata address, a Service addressed by the bare name `metadata` and a proxy on a link-local address. No setting allows them: change the address. The auth-service log says `cloud metadata and link-local addresses are not allowed`; the rows wait and go out once the address is changed ([the list of addresses](audit-log-plan.md)).
+- A dashboard for every cluster (`*`) whose cluster variable already had `multi: true` now lets several clusters be chosen, and opens on the clusters its saved value names.
+- Dashboards already made from a template keep their old queries. Make them again from the Templates tab to get the changes.
+- With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "Unknown" instead of its last stored state.
+- A rules or TSDB answer of a Prometheus in the cluster past 32 MiB, or an exemplar answer past 16 MiB, is now an error.
+- Saving new store credentials answers 409 `store_address_changed` when the address changed meanwhile. Read the cluster again and save.
 
 ## A cluster's refusal of the credential is a 502
 
