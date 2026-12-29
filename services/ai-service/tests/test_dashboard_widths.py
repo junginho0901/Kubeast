@@ -1,12 +1,13 @@
 """A new document's line that stops short of the width is spread over it; a board's own and a person's widths are not."""
 import pytest
 
-from app.services.ai import dashboard_fill
+from app.services.ai import dashboard_builder, dashboard_fill, module_ai_tools
 from app.services.ai import dashboard_plan as plans
 
-from tests.test_dashboard_builder import _doc, _panel
+from tests.module_tools_on import modules_on  # noqa: F401
+from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway  # noqa: F401
 
-SETS = [("Orders", ["show the orders in {w} columns"]), ("주문", ["주문을 {w}칸으로 보여줘"])]
+SETS = [("Orders", []), ("주문", [])]
 
 
 def _board(title, cells, rows=None):
@@ -49,12 +50,23 @@ def test_rows_are_spread_each_by_itself(title, words):
 
 
 @pytest.mark.parametrize("title,words", SETS)
-def test_a_boards_own_layout_and_a_width_the_person_said_stay(title, words):
+def test_a_boards_own_layout_stays(title, words):
     cells = [("a", 0, 0, 8, 8), ("b", 8, 0, 8, 8)]
     want = {"a": (0, 8), "b": (8, 8)}
     doc = _board(title, cells)
     assert _filled(doc, changed={"a"})[0] == want
-    assert _filled(doc, words=[words[0].format(w=8)])[0] == want
-    assert _filled(doc, words=[words[0].format(w=3)])[0] != want
     doc["spec"]["layout"]["auto"] = {"maxColumns": 3}
     assert _filled(doc)[0] == want
+
+
+@pytest.mark.parametrize("words", [["requests over the last 12 hours"], ["errors in the last 6 hours"], ["show 8 pods"],
+                                   ["최근 12시간 동안의 요청 수"], ["메모리 많이 쓰는 Pod 8개"]])
+async def test_a_number_in_the_persons_words_leaves_no_gap(modules_on, gateway, words):
+    async def said():
+        return words
+
+    doc = _doc({"a": _panel("timeseries", "a", "up", unit="short")})
+    doc["spec"]["layout"] = {"items": [{"panel": "a", "x": 0, "y": 0, "w": 12, "h": 8}]}
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": doc},
+                                        authorization=AUTH, cluster="c1", said=said)
+    assert made.args["dashboard"]["spec"]["layout"]["items"][0]["w"] == 24

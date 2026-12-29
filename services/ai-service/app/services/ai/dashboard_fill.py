@@ -264,17 +264,10 @@ def _layout_ops(doc: Dict[str, Any], targets: List[str], new: bool, keep_layout:
     return ops, [{"code": "placed", "panels": unplaced}]
 
 
-def line_gaps(doc: Dict[str, Any]) -> bool:
-    """Whether a line of the layout stops short of the grid's width."""
-    return bool(_widened(doc, ()))
-
-
-def _widened(doc: Dict[str, Any], words: Iterable[str]) -> List[Tuple[tuple, Dict[str, int]]]:
+def _widened(doc: Dict[str, Any]) -> List[Tuple[tuple, Dict[str, int]]]:
     """(path of a cell, its x and w) for the cells of each line that stops short of the width, spread over it in their
-    order and in proportion. A line is left where another cell stands in its height, where the person's words hold one of
-    its widths, where the screen lays the panels out itself, and where the cells cannot be read or already overlap."""
+    order and in proportion. A line is left where another cell stands in its height, where the screen lays the panels out itself, and where the cells cannot be read or already overlap."""
     layout = _obj(plans.spec_of(doc).get("layout"))
-    words = list(words)
     holders = [(("spec", "layout"), layout)]
     holders += [(("spec", "layout", "rows", r), _obj(row)) for r, row in enumerate(_list(layout.get("rows")))]
     out = []
@@ -288,8 +281,6 @@ def _widened(doc: Dict[str, Any], words: Iterable[str]) -> List[Tuple[tuple, Dic
             total, end = sum(cells[n][2] for n in line), y + max(cells[n][3] for n in line)
             if total >= GRID or any(n not in line and c[1] < end and y < c[1] + c[3] for n, c in enumerate(cells)):
                 continue
-            if any(re.search(rf"(?<![A-Za-z0-9_.-]){cells[n][2]}(?![A-Za-z0-9_.])", text or "") for n in line for text in words):
-                continue
             widths = {n: cells[n][2] * GRID // total for n in line}
             most = sorted(line, key=lambda n: -(cells[n][2] * GRID % total))
             for n in most[:GRID - sum(widths.values())]:
@@ -301,8 +292,8 @@ def _widened(doc: Dict[str, Any], words: Iterable[str]) -> List[Tuple[tuple, Dic
     return out
 
 
-def _width_ops(doc: Dict[str, Any], words: Iterable[str]) -> Tuple[list, list]:
-    found = _widened(doc, words)
+def _width_ops(doc: Dict[str, Any]) -> Tuple[list, list]:
+    found = _widened(doc)
     ops = [{"op": "add", "path": _pointer(*path, member), "value": value} for path, cell in found for member, value in cell.items()]
     if not ops:
         return [], []
@@ -476,12 +467,12 @@ def _share_ops(doc, targets, before=None) -> Tuple[list, list]:
 
 def fill(doc: Any, *, changed: Optional[Iterable[str]] = None, slow: Iterable[Tuple[str, str]] = (),
          keep_layout: bool = False, before: Any = None, scrape: Optional[Dict[str, str]] = None,
-         wide: Iterable[Tuple[str, str]] = (), words: Iterable[str] = ()) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+         wide: Iterable[Tuple[str, str]] = ()) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """(operations, notes) for a document. changed: the panels this write adds or changes, None for a new document.
     slow: (panel, refId) of queries the check found only in the slow step's window; wide: of those it found only with a
     wider rate window. keep_layout: the person said where
     the panels go, so their cells are not laid again. before: the saved panels by id, what they already had is left as it
-    is. words: the person's, whose widths a new document's lines keep. doc is not modified."""
+    is. doc is not modified."""
     panels = plans.panels_of(doc)
     wanted = None if changed is None else set(changed)
     targets = [pid for pid in panels if wanted is None or pid in wanted]
@@ -492,7 +483,7 @@ def fill(doc: Any, *, changed: Optional[Iterable[str]] = None, slow: Iterable[Tu
     more, said = _layout_ops(doc, targets, wanted is None, keep_layout)
     ops, notes = ops + more, notes + said
     if wanted is None:  # a board's own layout is not touched
-        more, said = _width_ops(plans.apply_patch(doc, ops), words)
+        more, said = _width_ops(plans.apply_patch(doc, ops))
         ops, notes = ops + more, notes + said
     # the shared reads are found on the document as filled: the step is part of what makes two reads one
     more, said = _share_ops(plans.apply_patch(doc, ops), set(targets), before)
