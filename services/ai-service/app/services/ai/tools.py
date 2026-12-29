@@ -430,7 +430,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "Run a PromQL expression against the Prometheus Kubeast reads for this cluster (its own Prometheus Service, or the external store "
                 "registered for it — Kubeast adds the cluster matcher). Instant by default (one moment: put a period to total or average over "
                 "in the expression, e.g. increase(m[24h])); range=true, since or since_time–until_time return points over a window "
-                "(default 1h, at most 168h); step is automatic (at least 15s). Do not guess metric or label names: find "
+                "(default 1h, at most 168h; since alone is one value where the expression already looks back that far). Do not guess metric or label names: find "
                 "them first with metrics_names and metrics_labels. Aggregate when many series may match (sum by (namespace), topk(10, …)): "
                 "results are capped at 100 series and 120 points each, and a result marked truncated must not be answered from — narrow it and query "
                 "again. {\"status\":\"unavailable\"} means no Prometheus reaches this cluster: use get_pod_metrics / get_node_metrics for current "
@@ -462,7 +462,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "description": (
                 "Find metric names in this cluster's Prometheus (seen in the last hour) whose name contains pattern (singular or plural). "
                 "Call it before writing PromQL for a metric you have not seen in a result; for a "
-                "question about a namespace pass it, to list its metrics first. Node metrics are node_* (node-exporter) or system_* (OpenTelemetry hostmetrics, node in the k8s_node_name label): "
+                "question about a namespace pass it: that namespace's names come first. Node metrics are node_* (node-exporter) or system_* (OpenTelemetry hostmetrics, node in the k8s_node_name label): "
                 "check which one is there. Returns total and up to limit names; truncated means narrow the pattern."
             ),
             "parameters": {

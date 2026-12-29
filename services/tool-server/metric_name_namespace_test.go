@@ -9,7 +9,7 @@ import (
 // A word is searched so that names holding its singular and its plural are both found.
 func TestEitherNumberIsPartOfBothForms(t *testing.T) {
 	for _, pair := range [][2]string{{"restart", "restarts"}, {"policy", "policies"}, {"query", "queries"}, {"status", "statuses"},
-		{"process", "processes"}, {"byte", "bytes"}, {"batch", "batches"}, {"key", "keys"}} {
+		{"process", "processes"}, {"byte", "bytes"}, {"batch", "batches"}} {
 		for _, asked := range pair {
 			found := eitherNumber(asked)
 			for _, name := range pair {
@@ -19,7 +19,8 @@ func TestEitherNumberIsPartOfBothForms(t *testing.T) {
 			}
 		}
 	}
-	for _, word := range []string{"tls", "dns", "cpu", "class", "redis", "결제"} {
+	// what would be left shorter than four letters stays as written
+	for _, word := range []string{"tls", "dns", "cpu", "class", "redis", "결제", "series", "uses", "keys", "pods"} {
 		if got := eitherNumber(word); got != word {
 			t.Errorf("%s: %s", word, got)
 		}
@@ -42,7 +43,7 @@ func TestMetricsNamesAsksForTheNamespacesNamesFirst(t *testing.T) {
 		}
 		q := (*seen)[0].URL.Query()
 		m := decode(t, out)
-		if q.Get("namespace") != c.namespace || q.Get("pattern") != c.searched || q.Get("parts") != c.parts || q.Get("spread") != "1" ||
+		if q.Get("namespace") != c.namespace || q.Get("pattern") != c.searched || q.Get("parts") != c.parts || q.Get("spread") != "1" || q.Get("prefer") != c.pattern ||
 			m["namespace"] != c.namespace || m["namespace_names"] != float64(1) || m["pattern"] != c.pattern {
 			t.Errorf("%v: %s", q, out)
 		}

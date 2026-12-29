@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -67,7 +66,7 @@ func (h *Handler) promUnavailableWith(w http.ResponseWriter, r *http.Request, al
 
 // PrometheusMetrics — metric names seen in the last hour containing ?pattern=,
 // up to ?limit= (default 50, max 200), with type, help and unit when the store
-// keeps metadata. ?namespace=a,b lists the names of those namespaces' series first ("namespace_names" says how many of
+// keeps metadata. ?prefer= puts the names that hold it first. ?namespace=a,b lists the names of those namespaces' series first ("namespace_names" says how many of
 // the listed ones they are) and ?spread=1 has a cut list take each first word in turn.
 func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	if h.promNamespaceUnavailable(w, r) {
@@ -94,12 +93,11 @@ func (h *Handler) prometheusMetricsOf(w http.ResponseWriter, r *http.Request, na
 		startsMax = promNameStartsMax
 	}
 	ctx, partial := k8s.WithPartialNote(r.Context())
-	order := k8s.PromNameOrder{Spread: q.Get("spread") == "1"}
-	if v := q.Get("namespace"); v != "" {
-		order.Namespaces = strings.Split(v, ",")
-		if len(order.Namespaces) > promNameNamespacesMax || slices.ContainsFunc(order.Namespaces, func(ns string) bool { return !namespaceName.MatchString(ns) }) {
-			response.Error(w, http.StatusBadRequest, "namespace: not a list of namespace names")
-			return
+	order := k8s.PromNameOrder{Spread: q.Get("spread") == "1", Prefer: q.Get("prefer")}
+	// these only order the list, so what is not a namespace name is left out rather than refused
+	for _, ns := range strings.Split(q.Get("namespace"), ",") {
+		if ns = strings.TrimSpace(ns); namespaceName.MatchString(ns) && len(order.Namespaces) < promNameNamespacesMax {
+			order.Namespaces = append(order.Namespaces, ns)
 		}
 	}
 	metrics, total, starts, inside, err := h.svc.PrometheusMetricNamesOrdered(ctx, q.Get("pattern"), parts, limit, startsMax, order)

@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A store of thousands of names, most of them one family: a cut list still shows the others, whatever the family and the
@@ -59,5 +62,42 @@ func TestPrometheusMetricNamesOrdered_TheNamespacesNamesFirst(t *testing.T) {
 		if err != nil || len(got) != 10 || got[0].Name != c.held || inside != 1 || !strings.HasPrefix(got[1].Name, "aa_") {
 			t.Errorf("%s: %d inside, %+v %v", c.label, inside, got, err)
 		}
+	}
+}
+
+// A namespace read that does not answer in time costs the order and nothing else.
+func TestPrometheusMetricNamesOrdered_ASlowNamespaceReadCostsTheOrderAlone(t *testing.T) {
+	was := promNameNamespaceTimeout
+	promNameNamespaceTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { promNameNamespaceTimeout = was })
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("match[]") != "" {
+			select {
+			case <-release:
+			case <-time.After(3 * time.Second):
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","data":["a_total","b_total"]}`))
+	}))
+	t.Cleanup(func() { close(release); srv.Close() })
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "")
+	s := &Service{promQ: newPromQueryCache(0)}
+	s.defaultBundle.Store(&clientBundle{prom: &promCache{}, promExt: &promExternal{baseURL: srv.URL}})
+	began := time.Now()
+	got, total, _, inside, err := s.PrometheusMetricNamesOrdered(context.Background(), "", nil, 10, 0, PromNameOrder{Namespaces: []string{"shop"}, Spread: true})
+	if err != nil || total != 2 || len(got) != 2 || inside != -1 || time.Since(began) > time.Second {
+		t.Errorf("%v %d %d %v %s", got, total, inside, err, time.Since(began))
+	}
+}
+
+// Of the names found, those that hold what was written stand before those found by its shortened form.
+func TestPrometheusMetricNamesOrdered_AsWrittenFirst(t *testing.T) {
+	s := storeService(t, &fakeStore{paths: map[string]string{"/api/v1/label/__name__/values": `["a_ready_total","b_read_total","c_reads","d_ready"]`}}, "")
+	got, _, _, _, err := s.PrometheusMetricNamesOrdered(context.Background(), "read", nil, 2, 0, PromNameOrder{Spread: true, Prefer: "ready"})
+	if err != nil || len(got) != 2 || got[0].Name != "a_ready_total" || got[1].Name != "d_ready" {
+		t.Errorf("%+v %v", got, err)
 	}
 }
