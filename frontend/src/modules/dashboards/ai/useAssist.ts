@@ -381,7 +381,8 @@ export function useAssist(i: AssistInput): AssistState {
       }
       // the query the metric names go with
       const measured = pickQuery(asked, ['prometheus'])
-      const namesOf = (q?: Query) => async (word: string) => {
+      const namesOf = (q?: Query) => async (word: string, first?: string[]) => {
+        if (first) return await storeFor(q ?? ({ refId: 'A' } as Query)).metricNames?.(word, first) ?? { names: [] }
         const r = await reader(q).metrics(word)
         return {
           names: r.items.map((m) => m.name), truncated: r.truncated || !!r.warnings?.length, failed: r.failed, missing: r.missing, namespaces: r.namespaces,

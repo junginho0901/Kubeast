@@ -71,21 +71,46 @@ export function pickAttributeNames(question: string, names: string[], limit: num
   return scored.filter((x) => kept.has(x)).map((x) => x.n)
 }
 
-/** At most `limit` names: those holding words of the question first, the one holding more (a specific word weighs ten broad ones) before the one holding fewer, equal ones in the order given; then the rest. */
-export function pickMetricNames(question: string, names: string[], limit = 200): string[] {
+// a word ending in a consonant and y is written -ies for many (policy, policies): without the y it is part of both
+const eitherNumber = (word: string) => (word.length > 3 ? word.replace(/([b-df-hj-np-tv-z])y$/, '$1') : word)
+const manyOf = (term: string) => (eitherNumber(term) === term ? '' : `${eitherNumber(term)}ies`)
+
+// names taken one of each first word in turn, the words in the order their first names stand
+function spreadByWord<T>(items: T[], name: (item: T) => string): T[] {
+  const byWord = new Map<string, T[]>()
+  for (const item of items) {
+    const word = name(item).split(/[_:]/)[0]
+    byWord.set(word, [...(byWord.get(word) ?? []), item])
+  }
+  return inTurn([...byWord.values()])
+}
+
+/**
+ * At most `limit` names: those holding words of the question first, the one holding more (a specific word weighs ten broad
+ * ones) before the one holding fewer. Of equal ones, a list that has to be cut takes each first word in turn, so one large
+ * family does not fill it; else they keep the order given. `first` are the names of the namespace the question is of: they
+ * stand before the others, whatever the question's words, a quarter of the list left for others that hold a word.
+ */
+export function pickMetricNames(question: string, names: string[], limit = 200, first?: ReadonlySet<string>): string[] {
   const terms = questionTerms(question)
-  if (terms.length === 0) return names.slice(0, limit)
   const score = (n: string) => {
     const lower = n.toLowerCase()
-    return terms.reduce((s, t) => (lower.includes(t) ? s + (BROAD.has(t) ? 1 : 10) : s), 0)
+    return terms.reduce((s, t) => (lower.includes(t) || (!!manyOf(t) && lower.includes(manyOf(t))) ? s + (BROAD.has(t) ? 1 : 10) : s), 0)
   }
-  const scored = names.map((n, i) => ({ n, i, s: score(n) }))
-  scored.sort((a, b) => b.s - a.s || a.i - b.i)
-  return scored.slice(0, limit).map((x) => x.n)
+  const scored = names.map((n) => ({ n, s: score(n) }))
+  const ranked = [...new Set(scored.map((x) => x.s))].sort((a, b) => b - a).flatMap((s) => {
+    const equal = scored.filter((x) => x.s === s)
+    return names.length > limit ? spreadByWord(equal, (x) => x.n) : equal
+  })
+  if (!first?.size) return ranked.slice(0, limit).map((x) => x.n)
+  const inside = ranked.filter((x) => first.has(x.n))
+  const outside = ranked.filter((x) => !first.has(x.n))
+  const held = Math.min(outside.filter((x) => x.s >= 10).length, Math.floor(limit / 4))
+  return [...inside.slice(0, limit - held), ...outside].slice(0, limit).map((x) => x.n)
 }
 
 /** One read of the metric names holding a word ('' is every name), as a source gives it. */
-export type ReadNames = (word: string) => Promise<{ names: string[]; truncated?: boolean; failed?: string; missing?: boolean; info?: MetricInfo[]; namespaces?: string[] }>
+export type ReadNames = (word: string, first?: string[]) => Promise<{ names: string[]; truncated?: boolean; failed?: string; missing?: boolean; info?: MetricInfo[]; namespaces?: string[]; inside?: number }>
 
 export interface FoundNames {
   names: string[]
@@ -135,12 +160,12 @@ export const namesIn = (words: string, names: readonly string[]): string[] => wi
 // the words a metric name is written of: what `_`, `:` and a capital after a small letter part
 const partsOf = (name: string) => name.split(/[_:]|(?<=[a-z0-9])(?=[A-Z])/).map((p) => p.toLowerCase())
 // a term is a word of metric names, not only letters inside one (`see` in `seen`); one of several words is looked for whole
-const isWordOf = (term: string, parts: ReadonlySet<string>) => parts.has(term) || parts.has(`${term}s`) || parts.has(`${term}es`)
+const isWordOf = (term: string, parts: ReadonlySet<string>) => parts.has(term) || parts.has(`${term}s`) || parts.has(`${term}es`) || parts.has(manyOf(term))
 const namesWord = (term: string, name: string) => (term.includes('_') ? name.toLowerCase().includes(term) : isWordOf(term, new Set(partsOf(name))))
 
 // one of each list in turn, so a cut takes no list's names out for another's
-function inTurn(lists: string[][]): string[] {
-  const out: string[] = []
+function inTurn<T>(lists: T[][]): T[] {
+  const out: T[] = []
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i])
   return out
 }
@@ -150,9 +175,10 @@ function inTurn(lists: string[][]): string[] {
  * time until two of them are words of metric names (which words those are is asked of the store, never listed here);
  * a namespace name written as a place is read after them unless the rest says enough; where their lists came back cut, two words joined are read too.
  * Every name is read when none was such a word, then the object asked of (pod, node, container) if that list came back cut. namespaces and clusters are the names those lists were read with,
- * never guessed. Made only for a press of an AI button.
+ * never guessed. Made only for a press of an AI button. Where the question names a namespace (or one is `picked`) and the
+ * list had to be cut, one more read asks for the names of that namespace's series, which then stand first.
  */
-export async function findMetricNames(read: ReadNames, question: string, { namespaces = [], clusters = [], cached = null, limit = 200 }: { namespaces?: string[]; clusters?: string[]; cached?: CachedNames | null; limit?: number } = {}): Promise<FoundNames> {
+export async function findMetricNames(read: ReadNames, question: string, { namespaces = [], clusters = [], cached = null, limit = 200, picked: chosen = '' }: { namespaces?: string[]; clusters?: string[]; cached?: CachedNames | null; limit?: number; picked?: string } = {}): Promise<FoundNames> {
   const { text, held } = withoutNames(question, [...namespaces, ...clusters])
   const terms = questionTerms(text)
   const spaces = new Set(namespaces.map((n) => n.toLowerCase()))
@@ -179,7 +205,7 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   let real = 0
   let dead = false
   const readWords = async (batch: string[]) => {
-    const got = await Promise.all(batch.map(read))
+    const got = await Promise.all(batch.map((w) => read(eitherNumber(w))))
     batch.forEach((word, i) => {
       const isReal = got[i].names.some((n) => namesWord(word, n))
       if (isReal) real++
@@ -211,25 +237,37 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   if (second && !dead && !cached?.complete && (cutWords.has(second) && (first === object || cutWords.has(first))) && room() > 0) {
     const joined = `${first}_${second}`
     words.push(joined)
-    const got = await read(joined)
+    const got = await read(eitherNumber(joined))
     answers.push(got)
     found = [...got.names, ...found]
   }
+  // the namespace's own names: only a list that is not the whole one can leave one out
+  const spaceNames = [...new Set([...(chosen ? [chosen] : []), ...spacesHeld])].slice(0, 5)
+  let inside: Set<string> | undefined
+  const own = (got: Awaited<ReturnType<ReadNames>>) => new Set(got.names.slice(0, got.inside ?? 0))
   if (real === 0 && !dead && !cached?.complete) {
-    const all = await read('')
+    // the read of every name puts the namespace's own first, when there is one
+    const all = await read('', spaceNames.length > 0 ? spaceNames : undefined)
+    if (spaceNames.length > 0) inside = own(all)
     answers.push(all)
     found = [...found, ...all.names]
     whole = !all.truncated && !all.failed && !all.missing
     const broad = object ?? (queue.length === 0 ? terms[0] : undefined)
     if (all.truncated && broad && !words.includes(broad) && words.length + 1 < NAME_READS_MAX) {
       words.push(broad)
-      const got = await read(broad)
+      const got = await read(eitherNumber(broad))
       answers.push(got)
       found = [...got.names, ...found]
     }
   }
-  const names = [...new Set([...found, ...known])]
-  const picked = pickMetricNames([text, ...about, ...place].join(' '), names, limit)
+  let names = [...new Set([...found, ...known])]
+  if (!inside && spaceNames.length > 0 && !dead && (!whole || names.length > limit)) {
+    const got = await read('', spaceNames)
+    answers.push(got)
+    inside = own(got)
+    names = [...new Set([...names, ...inside])]
+  }
+  const picked = pickMetricNames([text, ...about, ...place].join(' '), names, limit, inside)
   const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed

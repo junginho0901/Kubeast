@@ -251,7 +251,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       const prometheus = store === 'prometheus'
       const [metric, attributes, scope, levels] = await Promise.all([
         prometheus && source.metricNames
-          ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
+          ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, picked: namespace, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
           : null,
         prometheus ? null : attributeNamesFor(source, asked.trim() || `${draft} ${error}`, traceNamespaceAttribute(obs, store)),
         scoping,

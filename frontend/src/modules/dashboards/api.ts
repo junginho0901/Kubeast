@@ -361,10 +361,13 @@ export const queryApi = {
   },
 
   // the names holding pattern (any case), each with its metadata; at most limit (the service's default 50, at most 200)
-  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[]; namespaces?: string[] }> => {
+  // first: the names these namespaces' series have are listed first (namespace_names says how many), and a cut list takes
+  // each first word in turn
+  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string, first?: string[]): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[]; namespaces?: string[]; namespace_names?: number }> => {
     const params: Record<string, string | number> = {}
     if (pattern) params.pattern = pattern
     if (limit) params.limit = limit
+    if (first?.length) Object.assign(params, { namespace: first.join(','), spread: 1 })
     const { data } = await client.get(`${QUERY_BASE}/prometheus/metrics`, { ...queryConfig(cluster, params, undefined, source), signal })
     return data
   },

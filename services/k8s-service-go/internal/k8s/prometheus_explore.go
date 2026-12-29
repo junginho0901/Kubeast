@@ -346,25 +346,37 @@ type PromNameStart struct {
 // startsMax above 0 and a list cut at limit, counts the names it leaves out by their first word, the startsMax largest
 // first (equal counts by word).
 func (s *Service) PrometheusMetricNamesFor(ctx context.Context, pattern string, parts []string, limit, startsMax int) ([]PromMetricInfo, int, *PromNameStarts, error) {
+	out, total, starts, _, err := s.PrometheusMetricNamesOrdered(ctx, pattern, parts, limit, startsMax, PromNameOrder{})
+	return out, total, starts, err
+}
+
+// PrometheusMetricNamesOrdered is PrometheusMetricNamesFor in the order asked. The last count is how many of the names
+// listed are those of order's namespaces (they stand first), -1 when those could not be read.
+func (s *Service) PrometheusMetricNamesOrdered(ctx context.Context, pattern string, parts []string, limit, startsMax int, order PromNameOrder) ([]PromMetricInfo, int, *PromNameStarts, int, error) {
 	src := s.getPromSource(ctx)
 	if src == nil {
-		return nil, 0, nil, nil
+		return nil, 0, nil, 0, nil
 	}
 	match, err := src.matchParam(ctx, "")
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, 0, err
 	}
 	data, err := s.promSharedData(ctx, src, "/api/v1/label/__name__/values?"+windowParams(match, 0, 0).Encode())
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, 0, err
 	}
 	// the answer is read one name at a time (pickNames), so the words of the names left out are counted on the way
 	p := strings.ToLower(strings.TrimSpace(pattern))
 	words := map[string]int{}
+	var matched []string
+	var groups [][]string
 	pick := func(keep func(string) bool) ([]string, int, error) {
 		return pickNames(data, func(n string) bool {
 			if !keep(n) {
 				return false
+			}
+			if order.asked() {
+				matched = append(matched, n)
 			}
 			if startsMax > 0 {
 				words[nameWord(n)]++
@@ -375,16 +387,36 @@ func (s *Service) PrometheusMetricNamesFor(ctx context.Context, pattern string, 
 	asWritten := func(n string) bool { return p == "" || strings.Contains(strings.ToLower(n), p) }
 	picked, total, err := pick(asWritten)
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
+		return nil, 0, nil, 0, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
 	}
+	groups, matched = append(groups, matched), nil
 	if len(parts) > 1 {
 		byParts, n, err := pick(func(n string) bool { return !asWritten(n) && holdsPartsInOrder(n, parts) })
 		if err != nil {
-			return nil, 0, nil, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
+			return nil, 0, nil, 0, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
 		}
+		groups = append(groups, matched)
 		picked, total = append(picked, byParts...), total+n
 		if limit > 0 && len(picked) > limit {
 			picked = picked[:limit]
+		}
+	}
+	listedInside := 0
+	if order.asked() {
+		var inside map[string]bool
+		if len(order.Namespaces) > 0 {
+			// without that read the names are still listed, in the order without it
+			if inside, err = s.namespaceNameSet(ctx, src, order.Namespaces); err != nil {
+				listedInside = -1
+			}
+		}
+		if len(inside) > 0 || order.Spread && total > len(picked) {
+			picked = orderNames(groups, inside, order, max(len(picked), min(limit, total)))
+		}
+		for _, n := range picked {
+			if inside[n] {
+				listedInside++
+			}
 		}
 	}
 	var starts *PromNameStarts
@@ -413,7 +445,7 @@ func (s *Service) PrometheusMetricNamesFor(ctx context.Context, pattern string, 
 		info.Name = n
 		out = append(out, info)
 	}
-	return out, total, starts, nil
+	return out, total, starts, listedInside, nil
 }
 
 // holdsPartsInOrder reports whether every part is in name, each after the one before (case-insensitive).

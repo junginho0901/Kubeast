@@ -421,7 +421,7 @@ ai:
                            # 이런 행 최신 3개까지, 질의는 나란히 질의당 2초·합계 3초, 읽지 못하면 limit_effect_not_read에 까닭을 적습니다(파드 계열 없음, Prometheus 없음, 이름공간으로 묶인 권한은 namespaceScopedReads가 꺼져 있으면 읽지 않음). 자원이 바뀐 컨테이너만 잽니다. symptom_after는 그대로입니다. 끄면 전과 같습니다
   metricsAbsentPrometheus: true # (alpha) 사용량 읽기가 metrics-server를 못 찾았는데 클러스터에 답하는 Prometheus가 있으면, 답이 Prometheus가 연결돼 있다고 말하고 컨테이너 CPU·메모리·스로틀을 그 컨테이너 시계열에서 metrics_query로 읽으라고 합니다
                            # (이름은 metrics_names로, 요청·한도는 k8s_describe_resource로). 글에 지표 이름이나 숫자는 없습니다. Prometheus가 없으면 글은 전과 같습니다. 끄면 전과 같습니다
-  metricNameParts: true   # (alpha) 밑줄이나 공백이 든 패턴으로 metrics_names를 부르면, 패턴 전체가 맞는 이름 다음에 조각이 모두 순서대로 든 이름도 줍니다(k8s-service가 저장소의 이름 전체에서 거르며 limit은 그대로). limit에서 잘린 목록은 안 보이는 이름이 몇 개인지를 앞 낱말별로 알리고, 목록에 없는 이름이 저장소에 없는 이름은 아니라고 말합니다.
+  metricNameParts: true   # (alpha) 밑줄이나 공백이 든 패턴으로 metrics_names를 부르면, 패턴 전체가 맞는 이름 다음에 조각이 모두 순서대로 든 이름도 줍니다(k8s-service가 저장소의 이름 전체에서 거르며 limit은 그대로). 패턴은 복수형 어미를 떼고 찾아 단수와 복수 이름을 모두 찾습니다. limit에서 잘린 목록은 앞 낱말마다 몇 개씩 담고, 안 보이는 이름이 몇 개인지를 앞 낱말별로 알리고, 목록에 없는 이름이 저장소에 없는 이름은 아니라고 말합니다.
                            # 하나도 못 찾으면 이 검색이 이름 글자를 맞추는 것이라 시계열이나 그 내보내는 쪽이 없다는 뜻이 아니라고 말합니다. 끄면 전과 같습니다
   causeNoNote: true       # (alpha) causeMode와 함께: 답을 남기기 전에 축·확인·열린 가설에 대한 노트를 주지 않습니다. 첫 실행의 초안이 답입니다(API 키·Claude 구독의 AI Chat, 경보 조사). causeEndedNote와 causeClosingJson의 노트는 따로여서 그대로 옵니다. 노트를 꾸미는 값들(causeLeanNote, causeOneNote, causeNoteKeepsForm,
                            # causeNoteDraftAtLimit, causeNoteTargetOnly, causeNoteKeepDraft, causeNoteTurns)은 값 그대로 두고 노트가 안 오는 동안 아무것도 안 합니다. 원인 기록의 note_gate가 no_note를 말하고(causeNoteTurns와 함께), 줄 수 있는 노트가 없으면 causeCounterCheck의 두 번째 확인과 causeNoiseGuard의 턴 예약도 아무것도 안 합니다. causeMode 없이는 아무것도 안 합니다. 끄면 전과 같습니다
