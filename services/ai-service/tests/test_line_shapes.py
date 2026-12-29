@@ -15,11 +15,11 @@ def said(shapes, **levels):
 def test_the_fields_of_the_lines_are_said_by_name_and_kind(name, kind, inside):
     text = said({"json": 80, "logfmt": 3, "other": 0, "fields": [{"name": name, "kind": kind, "in": inside}]})
     assert f"{name} ({kind}, {inside})" in text
-    assert "80 JSON" in text and "3 logfmt" in text and "name no field" not in text
+    assert "80 JSON" in text and "3 logfmt" in text and "Name no field" not in text
 
 
 def test_plain_text_says_that_no_field_of_it_is_known():
-    assert "name no field" in said({"json": 0, "logfmt": 0, "other": 100, "fields": []})
+    assert "Name no field" in said({"json": 0, "logfmt": 0, "other": 100, "fields": []})
 
 
 def test_what_has_no_shape_is_left_out():
