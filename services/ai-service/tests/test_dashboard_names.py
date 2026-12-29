@@ -244,7 +244,7 @@ async def test_a_wrong_value_behind_or_vector_is_still_said(modules_on, gateway,
                                         authorization=AUTH, cluster="c1")
     (query,) = made.plan["panels"][0]["queries"]
     assert query["check"] == "ok" and f'{label}="{typed}" matches no value of {label}: 1 values: {there}.' in query["message"]
-    assert "Keep an unseen right value" not in query["message"] and "on its own" not in query["message"]
+    assert "Keep a right but unseen value" not in query["message"] and "on its own" not in query["message"]
 
 
 @pytest.mark.parametrize("written, first, second", [
@@ -278,3 +278,37 @@ async def test_the_count_of_names_read_is_of_all_that_were_read(monkeypatch, s):
     _reads(monkeypatch, s)
     made = await _gathered(s["message"])
     assert made.read["metric_names"] > 200 and f"Metric names ({made.read['metric_names']} read, the list was cut" in made.text
+
+
+@pytest.mark.parametrize("zero, metric, label", [("a_total", "b_total", "app"), ("jumun_total", "gyeolje_total", "service")])
+async def test_an_empty_panel_is_read_before_panels_that_or_vector_answers(modules_on, gateway, monkeypatch, zero, metric, label):
+    from app.services import http_shared
+    import httpx
+
+    zeros = [f'sum(rate({zero}_{i}{{{label}="shopp"}}[5m])) or vector(0)' for i in range(dashboard_builder.MAX_LABEL_READS)]
+    written = f'sum(rate({metric}{{{label}="shopp"}}[5m]))'
+    empty = (200, {"available": True, "results": []})
+    gateway.prom[written] = gateway.ranges[written] = empty
+    for query in zeros:
+        gateway.prom[query] = (200, {"available": True, "results": [{"metric": {}, "value": [1, "0"]}]})
+        gateway.ranges[query] = (200, {"available": True, "results": [{"metric": {}, "values": [[1, "0"]]}]})
+    pool = http_shared._pools[(module_ai_tools.GATEWAY_URL, module_ai_tools.TIMEOUT_SECONDS)]
+    before = pool._transport.handler
+
+    def handle(request):
+        path, params = request.url.path, request.url.params
+        if path == dashboard_builder.METRIC_NAMES_PATH and params.get("selector"):
+            return httpx.Response(200, json={"values": ["shop"]} if params.get("label") else {"names": ["__name__", label]})
+        if path == dashboard_builder.RANGE_PATH and params.get("query") not in (*zeros, written):
+            some = params.get("query", "").startswith(f"count({zero}_") and "shopp" not in params["query"]
+            return httpx.Response(200, json={"available": True, "results": [{"metric": {}, "values": [[1, "1"]]}] if some else []})
+        return before(request)
+
+    monkeypatch.setattr(pool._transport, "handler", handle)
+    panels = {f"z{i}": _panel("stat", f"Z{i}", q, unit="ops") for i, q in enumerate(zeros)}
+    panels["p"] = _panel("stat", "P", written, unit="ops")
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": _doc(panels)},
+                                        authorization=AUTH, cluster="c1")
+    queries = [q for panel in made.plan["panels"] for q in panel["queries"]]
+    (left,) = [q for q in queries if q["check"] == "empty"]
+    assert f'{label}="shopp" matches no value' in left["message"]

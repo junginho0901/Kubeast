@@ -901,7 +901,7 @@ async def _read(client, query: plans.Query, cluster: str, range_s: int, now: flo
 NO_VALUE = "no value "
 NO_LEFT_SERIES = "the side before `or vector(…)` has no series "
 # said once a query, ahead of the values: `or vector(0)` draws a latency, a ratio or a `by` series that is not there as 0
-KEEP_A_VALUE = ". Keep an unseen right value; `or vector(0)` is only for a count or request rate without `by`."
+KEEP_A_VALUE = ". Keep a right but unseen value; `or vector(0)` is only for a count or request rate without `by`."
 
 
 async def _read_one(client, query: plans.Query, cluster: str, range_s: int, now: float,
@@ -1084,7 +1084,8 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
     since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
     held: Dict[tuple, Dict[str, Any]] = {}
     values: Dict[tuple, Dict[str, Any]] = {}
-    for query in (q for row in rows for q in row.queries):
+    # empty queries first: the few label reads go to them before those `or vector(…)` answers
+    for query in sorted((q for row in rows for q in row.queries), key=lambda q: q.check != "empty"):
         # a query `or vector(…)` answers stays ok, and is still told which of its values the store does not have
         hidden = query.check == "ok" and query.message.startswith(NO_LEFT_SERIES)
         if not (query.check == "empty" or hidden) or query.store != "prometheus":
