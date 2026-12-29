@@ -111,6 +111,8 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
 
   // the answered reads with namespaces put first, so a press of the same question spends none of the reads
   const firsts = new Map<string, MetricsAnswer>()
+  // of them, those without the namespaces' names (their read ran out of time): read again while reads remain
+  const unordered = new WeakSet<MetricsAnswer>()
 
   async function metricsFirst(pattern: string, first: string[]): Promise<MetricsAnswer> {
     // a whole list already read is in no need of another order
@@ -118,21 +120,20 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
     if (whole && !whole.truncated && !whole.warnings) return whole
     const key = `${first.join(',')}\n${pattern}`
     const before = firsts.get(key)
-    if (before) return before
+    if (before && !unordered.has(before)) return before
     try {
       const answer = await counted(['dashboards', 'explore', 'metrics', cluster, 'first', first.join(','), pattern, ...named], () => api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store, first))
       const got: MetricsAnswer = {
         items: answer.available === false ? [] : (answer.metrics ?? []).map(nameOf), truncated: !!answer.truncated, warnings: answer.warnings,
         missing: answer.available === false ? true : undefined, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0,
       }
-      // an answer without the namespaces' names (their read ran out of time) is read again at the next press
-      if (first.length === 0 || got.missing || answer.namespace_names !== undefined) {
-        // the oldest goes first once it holds this many
-        if (firsts.size >= FIRSTS_KEPT) firsts.delete(firsts.keys().next().value!)
-        firsts.set(key, got)
-      }
+      if (first.length > 0 && !got.missing && answer.namespace_names === undefined) unordered.add(got)
+      // the oldest goes first once it holds this many
+      if (firsts.size >= FIRSTS_KEPT) firsts.delete(firsts.keys().next().value!)
+      firsts.set(key, got)
       return got
     } catch (err) {
+      if (before && err instanceof OverBudget) return before
       return { items: [], truncated: false, failed: reason(err) }
     }
   }

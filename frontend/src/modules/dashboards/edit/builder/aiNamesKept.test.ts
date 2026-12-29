@@ -27,6 +27,14 @@ describe('the names read with namespaces put first', () => {
     expect(metrics).toHaveBeenCalledTimes(2)
   })
 
+  it.each([['shop', 'redis'], ['결제', 'error']])('are given without the order once the reads are spent: %s', async (space, word) => {
+    const metrics = vi.fn(async () => ({ available: true, metrics: ['up'] }))
+    const source = make(metrics)
+    for (let press = 1; press <= 40; press++) expect(await source.metrics(word, [space])).toMatchObject({ items: [{ name: 'up' }] })
+    expect(metrics.mock.calls.length).toBeGreaterThan(1)
+    expect(metrics.mock.calls.length).toBeLessThan(40)
+  })
+
   it('are read again for another namespace, and after a read that failed', async () => {
     const metrics = vi.fn(async () => ({ available: true, metrics: ['up'], namespace_names: 0 }))
     metrics.mockRejectedValueOnce(new Error('refused'))
