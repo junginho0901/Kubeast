@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -98,6 +99,9 @@ func (s *lineShapes) said() (string, map[string][]string) {
 		kind := f.Kind
 		if f.In == "field" {
 			kind = "stored " + kind
+		}
+		if slices.Contains(fields[kind], f.Name) { // two parsers give the same name: it is written once
+			continue
 		}
 		fields[kind] = append(fields[kind], f.Name)
 		named++
