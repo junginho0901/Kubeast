@@ -69,6 +69,15 @@ describe('what a fix of an empty query is told of its filter values', () => {
     expect(said).toBe(`${label}="${value}" is not among the values of ${label} in the time range shown. It may be right and have had no data yet.`)
     for (const v of held) expect(said).not.toContain(v)
   })
+  it.each([
+    ['code', '500', 'up{code="500"}', 30, 'the last 7 days of the time range shown'],
+    ['pod', 'web-old', 'up{pod="web-old"}', 8, 'the last 7 days of the time range shown'],
+    ['code', '500', 'up{code="500"}', 7, 'the time range shown'],
+  ])('names the days the values were read of: %s=%s over %s', async (label, value, expr, days, read) => {
+    api.labels.mockResolvedValue({ available: true, values: ['other'] })
+    const source = completionSource({ store: 'prometheus', cluster: 'c', fromMs: Date.now() - days * 86_400_000, toMs: Date.now(), read: (_key, run) => run() })
+    expect(await emptyValuesWhy(source, expr)).toBe(`${label}="${value}" is not among the values of ${label} in ${read}. It may be right and have had no data yet.`)
+  })
   it('says nothing for a value that is there, or one too long to say whole', async () => {
     expect(await emptyValuesWhy(of({ app: ['kelp'] }), 'up{app="kelp"}')).toBe('')
     expect(await emptyValuesWhy(of({ app: ['kelp'] }), `up{app="${'x'.repeat(300)}"}`)).toBe('')
