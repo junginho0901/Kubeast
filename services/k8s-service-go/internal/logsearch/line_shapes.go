@@ -6,6 +6,9 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
+
+	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
 
 const (
@@ -22,6 +25,8 @@ type LineShapes struct {
 	Logfmt int          `json:"logfmt"`
 	Other  int          `json:"other"`
 	Fields []ShapeField `json:"fields"`
+	// Hidden counts the field names that are not told: one line alone has it, or it does not read as a name.
+	Hidden int `json:"hidden,omitempty"`
 }
 
 // ShapeField is one name: Kind is "number", "duration", "bytes" or "text" (values of more than one kind are text); In is
@@ -33,9 +38,14 @@ type ShapeField struct {
 }
 
 var (
-	// fieldShape is a name that reads as a field's and not as data: no long run of digits or hex.
-	fieldShape  = regexp.MustCompile(`^@?[A-Za-z_][A-Za-z0-9_.\-]{0,39}$`)
-	dataLike    = regexp.MustCompile(`[0-9a-fA-F]{16}|(?:[0-9][^0-9]*){6}`)
+	// fieldShape is an ordinary identifier, short enough to be a field's name.
+	fieldShape = regexp.MustCompile(`^@?[A-Za-z_][A-Za-z0-9_.\-]{0,31}$`)
+	// dataLike is a long run of hex or many digits: an id, not a name.
+	dataLike = regexp.MustCompile(`[0-9a-fA-F]{16}|(?:[0-9][^0-9]*){6}`)
+	// credentialStart is how the keys of common services begin, at the start of a name or of a part of one.
+	credentialStart = regexp.MustCompile(`(?:^|[_.\-@])(?:(?:sk|pk|rk)[\-_](?:live|test|proj|ant|svcacct)|xox[a-z]-|glpat-|gh[pousr]_|github_pat_|npm_|hf_|shpat_|dop_v1_|AKIA|ASIA|AIza|eyJ)`)
+	// nameWords are the words of a camelCase part.
+	nameWords   = regexp.MustCompile(`[A-Z]+[a-z]*|[a-z]+`)
 	numberText  = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
 	durationTx  = regexp.MustCompile(`^-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$`)
 	bytesText   = regexp.MustCompile(`^\d+(\.\d+)?\s?([KMGTP]i?B|[kmgtp]i?b|B)$`)
@@ -57,14 +67,44 @@ func valueKind(v string) string {
 	return "text"
 }
 
+// readsAsName is whether a key, as the line writes it, is a field's name and not a value, a credential or a random run
+// that stands where a name does.
+func readsAsName(key string) bool {
+	if !fieldShape.MatchString(key) || dataLike.MatchString(key) || credentialStart.MatchString(key) {
+		return false
+	}
+	if masked, _ := redact.Text(key, redact.Options{Enabled: true}); masked != key {
+		return false
+	}
+	for _, part := range strings.FieldsFunc(key, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if len(part) < 8 {
+			continue
+		}
+		// capitals and small letters in runs of one or two, as base64 has them: camelCase words are longer
+		words := nameWords.FindAllString(part, -1)
+		letters := 0
+		for _, w := range words {
+			letters += len(w)
+		}
+		if len(words) >= 3 && letters < len(words)*3 {
+			return false
+		}
+	}
+	return true
+}
+
 // jsonFields are the names an object's parser gives: a nested object's joined with sep, two levels down; a list none.
-func jsonFields(into map[string]string, prefix, sep string, obj map[string]any, depth int) {
+func jsonFields(into map[string]string, refused map[string]bool, prefix, sep string, obj map[string]any, depth int) {
 	for k, v := range obj {
 		name := prefix + k
+		if !readsAsName(k) {
+			refused[name] = true
+			continue
+		}
 		switch x := v.(type) {
 		case map[string]any:
 			if depth < 2 {
-				jsonFields(into, name+sep, sep, x, depth+1)
+				jsonFields(into, refused, name+sep, sep, x, depth+1)
 			}
 		case json.Number:
 			into[name] = "number"
@@ -78,8 +118,9 @@ func jsonFields(into map[string]string, prefix, sep string, obj map[string]any, 
 	}
 }
 
-// lineFields are the fields of one line and how it is written ("json", "logfmt" or "other").
-func lineFields(text, sep string) (map[string]string, string) {
+// lineFields are the fields of one line and how it is written ("json", "logfmt" or "other"); the keys that do not read as
+// names go into refused.
+func lineFields(text, sep string, refused map[string]bool) (map[string]string, string) {
 	if len(text) > maxShapedLine {
 		return nil, "other"
 	}
@@ -89,13 +130,18 @@ func lineFields(text, sep string) (map[string]string, string) {
 		d.UseNumber()
 		if d.Decode(&obj) == nil {
 			fields := map[string]string{}
-			jsonFields(fields, "", sep, obj, 0)
+			jsonFields(fields, refused, "", sep, obj, 0)
 			return fields, "json"
 		}
 	}
-	pairs := logfmtPair.FindAllStringSubmatch(text, -1)
+	var pairs [][]string
 	taken := 0
-	for _, p := range pairs {
+	for _, p := range logfmtPair.FindAllStringSubmatch(text, -1) {
+		// "abc=" and "abc==" are the end of an encoded value, not a key with a value
+		if p[2] == "" || strings.HasPrefix(p[2], "=") {
+			continue
+		}
+		pairs = append(pairs, p)
 		taken += len(p[0])
 	}
 	// a sentence with a pair or two in it is not logfmt
@@ -104,6 +150,10 @@ func lineFields(text, sep string) (map[string]string, string) {
 	}
 	fields := map[string]string{}
 	for _, p := range pairs {
+		if !readsAsName(p[1]) {
+			refused[p[1]] = true
+			continue
+		}
 		fields[p[1]] = valueKind(strings.Trim(p[2], `"`))
 	}
 	return fields, "logfmt"
@@ -118,8 +168,9 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 	}
 	type key struct{ name, in string }
 	seen, kinds := map[key]int{}, map[key]string{}
+	refused := map[string]bool{}
 	add := func(name, kind, in string) {
-		if !fieldShape.MatchString(name) || dataLike.MatchString(name) || levelName.MatchString(name) {
+		if levelName.MatchString(name) {
 			return
 		}
 		k := key{name, in}
@@ -140,6 +191,10 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		for _, m := range []map[string]string{l.meta, l.field} {
 			for n, v := range m {
 				if kind := valueKind(v); kind != "" && kind != "text" && !strings.HasPrefix(n, "__") {
+					if !readsAsName(n) {
+						refused[n] = true
+						continue
+					}
 					add(n, kind, "field")
 				}
 			}
@@ -148,7 +203,7 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		if text == "" {
 			continue
 		}
-		fields, in := lineFields(text, sep)
+		fields, in := lineFields(text, sep, refused)
 		switch in {
 		case "json":
 			out.JSON++
@@ -161,14 +216,16 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 			add(n, kind, in)
 		}
 	}
-	of := map[string]int{"json": out.JSON, "logfmt": out.Logfmt, "field": len(lines)}
 	var names []key
 	for k, n := range seen {
 		// a name one line alone has may be that line's data
-		if n > 1 || of[k.in] < 2 {
+		if n > 1 {
 			names = append(names, k)
+		} else {
+			out.Hidden++
 		}
 	}
+	out.Hidden += len(refused)
 	numeric := func(k key) bool { return kinds[k] != "text" && kinds[k] != "" }
 	sort.Slice(names, func(i, j int) bool {
 		a, b := names[i], names[j]
@@ -187,7 +244,7 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		out.Fields = append(out.Fields, ShapeField{Name: k.name, Kind: kind, In: k.in})
 	}
-	if out.JSON+out.Logfmt+out.Other == 0 && len(out.Fields) == 0 {
+	if out.JSON+out.Logfmt+out.Other == 0 && len(out.Fields) == 0 && out.Hidden == 0 {
 		return nil
 	}
 	out.Fields = slices.Clip(out.Fields)

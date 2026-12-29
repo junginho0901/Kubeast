@@ -42,8 +42,8 @@ func TestLineShapesNameTheFieldsAndNoValue(t *testing.T) {
 		{"mixed, a kind that differs is text", textLines(`{"n":1}`, `{"n":"many"}`, `a=1 b=2`, `a=3 b=4`, `GET /x 200`), false,
 			`{"json":2,"logfmt":2,"other":1,"fields":[{"name":"a","kind":"number","in":"logfmt"},{"name":"b","kind":"number","in":"logfmt"},{"name":"n","kind":"text","in":"json"}]}`},
 		{"names that are data are left out", textLines(`{"alice":1,"f47ac10b58cc4372a5670e02b2c3d479":1,"order-20261229":1,"a b":1,"ok":1}`, `{"ok":2,"f47ac10b58cc4372a5670e02b2c3d479":2,"order-20261229":1,"a b":2}`), false,
-			`{"json":2,"logfmt":0,"other":0,"fields":[{"name":"ok","kind":"number","in":"json"}]}`},
-		{"a number the store keeps beside the line", []levelLine{{field: map[string]string{"dur_s": "0.5", "host": "h-1"}, text: "done"}}, true,
+			`{"json":2,"logfmt":0,"other":0,"fields":[{"name":"ok","kind":"number","in":"json"}],"hidden":4}`},
+		{"a number the store keeps beside the line", []levelLine{{field: map[string]string{"dur_s": "0.5", "host": "h-1"}, text: "done"}, {field: map[string]string{"dur_s": "1.5"}}}, true,
 			`{"json":0,"logfmt":0,"other":1,"fields":[{"name":"dur_s","kind":"number","in":"field"}]}`},
 	} {
 		if got := shapeSaid(t, shapesOfLines(c.lines, c.vl)); got != c.want {
