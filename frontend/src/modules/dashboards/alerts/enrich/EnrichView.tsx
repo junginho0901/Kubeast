@@ -43,6 +43,8 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
   const chosen = reads.logContainer
   const events = pod?.events ?? (reads.job.state === 'ok' ? reads.job.data.events : reads.nodeEvents.state === 'ok' ? asEvents(reads.nodeEvents) : [])
   const eventsTotal = pod ? pod.eventsTotal : reads.job.state === 'ok' ? reads.job.data.eventsTotal : reads.nodeEvents.state === 'ok' ? reads.nodeEvents.data.length : 0
+  // why the Pod's or Job's describe holds no events: not read is not none
+  const eventsError = pod ? pod.eventsError : reads.job.state === 'ok' ? reads.job.data.eventsError : ''
   const usage = pod && reads.usage.state === 'ok' && reads.usage.data ? usageRows(pod, reads.usage.data) : null
   const nodeFor = reads.node.state === 'ok' ? reads.node.data : null
 
@@ -75,7 +77,7 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
           {pod || reads.job.state === 'ok' || reads.nodeEvents.state === 'ok' ? (
             <div>
               <h4 className="mb-1 text-label-title text-fg-neutral-muted">{t(`${P}.events`)}</h4>
-              <EventsTable events={events} total={eventsTotal} />
+              {eventsError ? <PartNote part={{ state: 'failed', reason: eventsError }} name="events" /> : <EventsTable events={events} total={eventsTotal} />}
             </div>
           ) : null}
           <PartNote part={reads.nodeEvents} name="nodeEvents" />

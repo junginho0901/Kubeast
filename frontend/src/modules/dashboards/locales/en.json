@@ -259,7 +259,8 @@
         "node": "The node",
         "nodeEvents": "The node's events",
         "job": "The Job",
-        "jobPods": "The Job's Pods"
+        "jobPods": "The Job's Pods",
+        "events": "The events"
       }
     },
     "guided": {
