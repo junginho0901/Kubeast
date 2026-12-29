@@ -61,10 +61,10 @@ var (
 	longRun  = regexp.MustCompile(`[a-z]{16}|[A-Z]{16}`)
 	digitRun = regexp.MustCompile(`[0-9]+`)
 	// nameWords are the words of a camelCase part.
-	nameWords   = regexp.MustCompile(`[A-Z]+[a-z]*|[a-z]+`)
-	numberText  = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
-	durationTx  = regexp.MustCompile(`^-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$`)
-	bytesText   = regexp.MustCompile(`^\d+(\.\d+)?\s?([KMGTP]i?B|[kmgtp]i?b|B)$`)
+	nameWords  = regexp.MustCompile(`[A-Z]+[a-z]*|[a-z]+`)
+	numberText = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
+	durationTx = regexp.MustCompile(`^-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$`)
+	bytesText  = regexp.MustCompile(`^\d+(\.\d+)?\s?([KMGTP]i?B|[kmgtp]i?b|B)$`)
 	// ownLevel is the name of a line's own level, not that of something else (compression_level).
 	ownLevel    = regexp.MustCompile(`(?i)^(log[._]?)?(level|severity|lvl)$`)
 	logfmtPair  = regexp.MustCompile(`(?:^|\s)(@?[A-Za-z_][\w.\-]*)=("(?:\\.|[^"\\])*"|[^\s"]*)`)
