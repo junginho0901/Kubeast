@@ -38,6 +38,20 @@ func TestLokiLabelsKeepsFieldNamesOutOfTheSentence(t *testing.T) {
 	}
 }
 
+// A name both parsers give is listed and counted once.
+func TestLokiLabelsListsAFieldNameOnce(t *testing.T) {
+	for _, name := range []string{"status", "응답코드"} {
+		f := `{"name":"` + name + `","kind":"number","in":"`
+		m, _ := labelsAnswer(t, `,"levels":{"lines":2,"name":"",`+textF+`,"shapes":{"json":1,"logfmt":1,"other":0,"fields":[`+f+`json"},`+f+`logfmt"},`+f+`field"}],"more":0,"hidden":0},"failed":""}`, map[string]interface{}{})
+		if fields, _ := json.Marshal(m["line_fields"]); string(fields) != `{"number":["`+name+`"],"stored number":["`+name+`"]}` {
+			t.Errorf("%s", fields)
+		}
+		if said, _ := m["line_shapes"].(string); !strings.Contains(said, " 2 field names are in line_fields") {
+			t.Errorf("%q", said)
+		}
+	}
+}
+
 // The field names stay in the conversation, so they are written once a kind: what the lines' shape adds to the answer
 // for 12 fields and 8 more is held here.
 func TestLokiLabelsStaysShortWithFields(t *testing.T) {

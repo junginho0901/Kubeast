@@ -42,6 +42,8 @@ export interface CompletionSource {
   suggest(ctx: CompletionContext): Promise<SuggestAnswer>
   // what the history of the query box is kept under: the cluster and the store's name (a test's source may leave it out)
   scope?: { cluster: string; source: string }
+  // the range is longer than a metric store's label reads go back (7 days), so their names and values are of its last 7 days
+  labelsOfLastWeek?: boolean
   // only a trace-store source has it
   traceNames?: TraceNames
   // the metric names the cache already holds for this cluster and store (every word read so far), none when nothing was read; it never reads
@@ -268,6 +270,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
 
   return {
     scope: { cluster, source },
+    labelsOfLastWeek: store === 'prometheus' && toMs - fromMs > 7 * 86_400_000,
     traceNames,
     attributeRead: store === 'prometheus' ? undefined : attributeRead,
     seriesLabels: store === 'prometheus' ? seriesLabels : undefined,

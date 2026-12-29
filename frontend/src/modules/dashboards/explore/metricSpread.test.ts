@@ -62,6 +62,30 @@ describe('a read by a word of the question', () => {
     expect(got.cut).toBe(true)
   })
 
+  it.each([
+    ['shop latency', 'shop', 'zz_latency', 'aaa'],
+    ['결제 error', '결제', 'zz_error', 'bbb'],
+  ])('gives a whole list that fits as it is: %s', async (question, space, held, other) => {
+    const s = store([...family(other, 150), `${held}_a`], [`${held}_a`])
+    const cached = { names: [...family(other, 150), `${held}_a`], complete: true }
+    const got = await findMetricNames(s.read, question, { namespaces: [space], cached })
+    expect(got.names).toHaveLength(151)
+    expect(got.cut).toBe(false)
+  })
+
+  it.each([
+    ['shop latency', 'shop', 'latency', 'aaa'],
+    ['pay error', 'pay', 'error', 'bbb'],
+  ])('stops the names with no word before the cut, so the names with a word keep the room: %s', async (question, space, word, other) => {
+    const wordless = family(other, 180)
+    const outside = family(`zz_${word}`, 120)
+    const s = store([...wordless, ...outside], wordless)
+    const got = await findMetricNames(s.read, question, { namespaces: [space] })
+    expect(got.names.filter((n) => n.includes(word))).toHaveLength(120)
+    expect(got.names.filter((n) => n.startsWith(other))).toHaveLength(30)
+    expect(got.cut).toBe(true)
+  })
+
   it('keeps every name that holds a word, past eighty', async () => {
     const s = store([...family('aaa', 3000), ...family('latency', 150)], ['latency_0000'])
     const got = await findMetricNames(s.read, 'shop latency', { namespaces: ['shop'] })

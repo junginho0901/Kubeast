@@ -43,13 +43,30 @@ def _parts(text: str) -> List[str]:
 
 
 def _closeness(written: str, have: str) -> int:
-    theirs = _parts(have)
-    score = sum(1000 for p in _parts(written) if p in theirs)
+    return _shared_words(_parts(written), _parts(have)) + _shared_start(written, have)
+
+
+def _shared_words(mine: List[str], theirs: List[str]) -> int:
+    return sum(1000 for p in mine if p in theirs)
+
+
+def _shared_start(written: str, have: str) -> int:
     a, b = written.lower().encode(), have.lower().encode()
     n = 0
     while n < len(a) and n < len(b) and a[n] == b[n]:
         n += 1
-    return score + n
+    return n
+
+
+_DRESS = ("k8s", "kubernetes", "name")  # words that only dress a label up
+
+
+def _label_parts(written: str, have: str) -> tuple:
+    """The words of two label names that tell one label from another; all of them when the written name has no other."""
+    mine, theirs = _parts(written), _parts(have)
+    if any(p not in _DRESS for p in mine):
+        mine, theirs = [p for p in mine if p not in _DRESS], [p for p in theirs if p not in _DRESS]
+    return mine, theirs
 
 
 def _one_slip(written: str, have: str) -> bool:
@@ -72,14 +89,13 @@ def _one_slip(written: str, have: str) -> bool:
 def closest_label(written: str, names: Sequence[str]) -> Optional[str]:
     """The label name a written one means (closestLabels and labelRelated), None when none shares a word with it or is one
     slip from it. A word the writer did not write counts against a name; equal names keep the store's order."""
-    mine = _parts(written)
-
     def score(have: str) -> int:
-        return (_closeness(written, have) - 100 * sum(p not in mine for p in _parts(have))
+        mine, theirs = _label_parts(written, have)
+        return (_shared_words(mine, theirs) + _shared_start(written, have) - 100 * sum(p not in mine for p in theirs)
                 + (100000 if _one_slip(written, have) else 0))
 
     near = max(names, key=score, default=None)
-    if near is None or not (_one_slip(written, near) or any(p in mine for p in _parts(near))):
+    if near is None or not (_one_slip(written, near) or _shared_words(*_label_parts(written, near))):
         return None
     return near
 
