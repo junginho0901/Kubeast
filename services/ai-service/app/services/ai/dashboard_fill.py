@@ -303,6 +303,12 @@ def _step_ops(panels, targets, slow, before=None) -> Tuple[list, list]:
 # a rate over one fixed window, `rate(x{...}[1m])`; a variable's or a subquery's window is left as written
 _RATE = re.compile(r"\b(?:rate|irate)\s*\(")
 _FIXED_WINDOW = re.compile(r"\[((?:\d+(?:ms|[smhd]))+)\]")
+# the other functions that read a window: of these a difference needs two samples in it, the rest one
+_OTHER_RANGE = re.compile(r"\b(?:increase|delta|idelta|deriv|predict_linear|changes|resets|[a-z]+_over_time)\s*\(")
+_NEEDS_TWO = ("increase", "delta", "idelta", "deriv", "predict_linear")
+# where how often the store is collected is not set, a window under this (the screen's $__rate_interval at MIN_STEP) is
+# one a longer read can be tried for; it is not thereby too short
+UNSEEN_WINDOW = 4 * 60 * 1_000_000_000
 
 
 def _window_starts(expr: str) -> List[int]:
@@ -323,19 +329,43 @@ def _window_starts(expr: str) -> List[int]:
     return out
 
 
-def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Optional[Tuple[str, str]]:
+def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]], unseen: bool = False) -> Optional[Tuple[str, str]]:
     """(the query with $__rate_interval, the window it had) where a rate window of it is too short to hold two samples of
     its store (`scrape`, by source); the screen works that variable out from how often the store is scraped. None for
-    a query the panel had (`saved`), another store's and one with no such window."""
+    a query the panel had (`saved`), another store's and one with no such window. unseen: also where the collection
+    interval is not set, for a window under UNSEEN_WINDOW."""
     q = _obj(query)
     expr, ref = str(q.get("expr") or ""), str(q.get("refId") or "")
-    every = parse_interval(str((scrape or {}).get(str(q.get("source") or ""), "")))
-    if (q.get("store") or "prometheus") != "prometheus" or not every or (ref, expr) in saved:
+    every = scraped_ns(q, scrape)
+    if (q.get("store") or "prometheus") != "prometheus" or (not every and not unseen) or (ref, expr) in saved:
         return None
+    return _rewritten(expr, _RATE, lambda _function: 2 * every if every else UNSEEN_WINDOW)
+
+
+def scraped_ns(query: Any, scrape: Optional[Dict[str, str]]) -> int:
+    """How often the query's store is collected, in nanoseconds; 0 where that is not set."""
+    return parse_interval(str((scrape or {}).get(str(_obj(query).get("source") or ""), ""))) or 0
+
+
+def other_window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Optional[Tuple[str, str]]:
+    """window_of for a function that is no rate (increase, delta, the _over_time ones): written with $__rate_interval its
+    number would be another one, so the answer is only for a read that tries it and for the words about it."""
+    q = _obj(query)
+    expr, ref = str(q.get("expr") or ""), str(q.get("refId") or "")
+    every = scraped_ns(q, scrape)
+    if (q.get("store") or "prometheus") != "prometheus" or (ref, expr) in saved:
+        return None
+    return _rewritten(expr, _OTHER_RANGE, lambda function: UNSEEN_WINDOW if not every else 2 * every
+                      if function in _NEEDS_TWO else every)
+
+
+def _rewritten(expr: str, functions: "re.Pattern[str]", least: Callable[[str], int]) -> Optional[Tuple[str, str]]:
+    """(the query with $__rate_interval for each window of `functions` shorter than `least` of the function, the first
+    such window); None when there is none."""
     starts = _window_starts(expr)
     written: List[str] = []
     at, had, read = 0, "", set()
-    for rate in _RATE.finditer(expr):
+    for rate in functions.finditer(expr):
         start = starts[rate.end()]
         if rate.start() < at or start < 0 or start in read:
             continue
@@ -344,7 +374,7 @@ def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Opti
         if not found:
             continue
         window = parse_interval(found.group(1))
-        short = window is not None and window < 2 * every
+        short = window is not None and window < least(rate.group().split("(")[0].strip())
         written += [expr[at:start], "[$__rate_interval]" if short else found.group()]
         at, had = found.end(), had or (found.group(1) if short else "")
     return ("".join([*written, expr[at:]]), had) if had else None
@@ -357,10 +387,11 @@ def _window_ops(panels, targets, scrape, wide: set, before=None) -> Tuple[list, 
         saved = _saved(before, pid)
         for n, q in enumerate(_list(panels[pid].get("queries"))):
             ref = str(_obj(q).get("refId") or "")
-            found = window_of(q, saved, scrape) if (pid, ref) in wide else None
+            found = window_of(q, saved, scrape, unseen=True) if (pid, ref) in wide else None
             if found:
                 ops.append({"op": "replace", "path": _pointer("spec", "panels", pid, "queries", n, "expr"), "value": found[0]})
-                notes.append({"code": "window_widened", "panel": pid, "ref": ref, "before": found[1]})
+                code = "window_widened" if scraped_ns(q, scrape) else "window_empty"
+                notes.append({"code": code, "panel": pid, "ref": ref, "before": found[1]})
     return ops, notes
 
 

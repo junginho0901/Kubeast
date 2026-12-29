@@ -1810,6 +1810,11 @@ def _completed_args(args: Any, before: Any, ops: List[Dict[str, Any]]) -> Any:
     return {**args, "dashboard": plans.apply_patch(args.get("dashboard"), ops)}
 
 
+def _has_windows(doc: Dict[str, Any]) -> bool:
+    return any(dashboard_fill._FIXED_WINDOW.search(str(plans._obj(q).get("expr") or ""))
+               for panel in plans.panels_of(doc).values() for q in plans._list(panel.get("queries")))
+
+
 def _has_thresholds(doc: Dict[str, Any]) -> bool:
     return any(dashboard_grounds._thresholds(panel) for panel in plans.panels_of(doc).values())
 
@@ -1904,11 +1909,25 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
     return slow
 
 
+TOO_SHORT = ("; its window [{had}] holds too few samples of a store collected every {every}: write [$__rate_interval] or a "
+             "longer window")
+TOO_SHORT_SEEN = ("; nothing with the window [{had}] and series with a longer one: it holds too few samples. Write "
+                  "[$__rate_interval] or a longer window")
+NAMED_WINDOW = "; the person named the window [{had}], which is kept: tell them it answers nothing and a longer one does"
+
+
+def _window_said(window: str, words: Sequence[str]) -> bool:
+    """Whether the person's words hold this length of time."""
+    seconds = (dashboard_fill.parse_interval(window) or 0) / 1_000_000_000
+    return any(abs(base - seconds) < 1e-6 for _kind, _n, bases in dashboard_grounds.said_numbers(words) for base in bases)
+
+
 async def _read_wide(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], before: Any, values, range_s: int, cluster: str,
-                     at: float, deadline: float, made: int, scrape: Dict[str, str]) -> tuple[set, int]:
-    """Each query that answered nothing as written and has a rate window shorter than two collections of its store, read
-    once more with $__rate_interval: (those that answer then as (panel, refId), the reads made). One that still answers
-    nothing keeps what was written."""
+                     at: float, deadline: float, made: int, scrape: Dict[str, str], words: Sequence[str] = ()) -> tuple[set, int]:
+    """Each query that answered nothing as written and may have a window too short for its store (shorter than the samples
+    it needs where the collection interval is set; any short one where it is not), read once more with $__rate_interval:
+    (the rates that answer then as (panel, refId), to be written so, the reads made). Another function, and a window the
+    person named, is kept and the query says why it answers nothing. One that still answers nothing keeps what was written."""
     title = plans._words(plans._obj(doc.get("metadata")).get("title"))
     panels = plans.panels_of(doc)
     again: List[tuple] = []
@@ -1916,28 +1935,40 @@ async def _read_wide(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], b
         for query in (q for q in row.queries if q.check == "empty"):
             panel = panels.get(query.panel, {})
             saved = next((q for q in map(plans._obj, plans._list(panel.get("queries"))) if str(q.get("refId") or "") == query.ref), {})
-            found = dashboard_fill.window_of(saved, dashboard_fill._saved(before, query.panel), scrape)
-            if not found or made + len(again) >= MAX_CHECKED_QUERIES:
-                continue
+            had_saved = dashboard_fill._saved(before, query.panel)
             every = scrape.get(str(saved.get("source") or ""), "")
+            found = dashboard_fill.window_of(saved, had_saved, scrape, unseen=True)
+            rate = found is not None
+            found = found or dashboard_fill.other_window_of(saved, had_saved, scrape)
+            if not found:
+                continue
+            if every and not rate:  # the set interval says it, with no read
+                query.message += TOO_SHORT.format(had=found[1], every=every)
+                continue
+            if made + len(again) >= MAX_CHECKED_QUERIES:
+                continue
+            step = str(saved.get("minStep") or ("" if every else dashboard_fill.MIN_STEP))
             longest = plans._longest_scrape(panel, scrape)
             try:
-                sent = plans.written(found[0], values, query.span or range_s, title, str(saved.get("minStep") or ""), every,
+                sent = plans.written(found[0], values, query.span or range_s, title, step, every,
                                      plans._interval(panel, {**saved, "expr": found[0]}, values, longest, every),
                                      str(plans._obj(panel.get("ext")).get("interval") or ""), longest)
             except (plans.Unchecked, plans.Undeclared):
                 continue
-            again.append((query, found[0], query.sent, query.message))
+            again.append((query, found, rate, query.sent, query.message))
             query.sent, query.check = sent, "pending"
     if again:
         await _read_all(client, [plans.Panel("", "", "", "", [q for q, *_ in again])], cluster, range_s, at, deadline)
     wide: set = set()
-    for query, expr, sent, message in again:
-        if query.check == "ok":
+    for query, (expr, had), rate, sent, message in again:
+        named = rate and query.check == "ok" and _window_said(had, words)
+        if query.check == "ok" and rate and not named:
             wide.add((query.panel, query.ref))
             query.message = ""
             query.expr = plans._words(expr, plans.MAX_EXPR_CHARS)
             continue
+        if query.check == "ok":
+            message += (NAMED_WINDOW if named else TOO_SHORT_SEEN).format(had=had)
         query.sent, query.check, query.series, query.message = sent, "empty", 0, message
     return wide, len(again)
 
@@ -2109,7 +2140,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                                   visibility=visibility or "", owner=owner or "")
     # The code completes the document before it is checked: the steps, units, places, shared reads and thresholds.
     words: Sequence[str] = ()
-    if said is not None and _has_thresholds(checked):
+    if said is not None and (_has_thresholds(checked) or _has_windows(checked)):
         try:
             words = await asyncio.wait_for(said(), max(0.0, deadline - time.monotonic()))
         except Exception:  # the conversation could not be read: no number of it grounds anything
@@ -2178,7 +2209,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     stepped = {(n["panel"], n["ref"]) for n in notes if n["code"] == "min_step"}
     before_panels = None if was is None else plans.panels_of(was)
     held = [(q, (q.expr, q.sent, q.check, q.series, q.message)) for row in rows for q in row.queries]
-    wide, widened = await _read_wide(client, rows, checked, before_panels, values, range_s, reads_on, at, deadline, len(read), scrape)
+    wide, widened = await _read_wide(client, rows, checked, before_panels, values, range_s, reads_on, at, deadline, len(read), scrape, words)
     slow = await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read) + widened, scrape)
     if slow or wide:
         completion.slow, completion.wide = slow, wide
