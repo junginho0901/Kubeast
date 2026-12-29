@@ -26,6 +26,7 @@ type lokiLevels struct {
 	Filters       map[string]string        `json:"filters"`
 	TextFilters   map[string]string        `json:"text_filters"`
 	Unclassified  []string                 `json:"unclassified"`
+	Numbered      *numberedLevel           `json:"numbered"`
 	Shapes        *lineShapes              `json:"shapes"`
 	Failed        string                   `json:"failed"`
 }
@@ -45,6 +46,27 @@ func levelGuess(victoriaLogs bool) map[string]string {
 		}
 	}
 	return guess
+}
+
+// numberedLevel is a level the lines write as a number, where the store keeps none (k8s-service NumberedLevel).
+type numberedLevel struct {
+	Name  string `json:"name"`
+	In    string `json:"in"`
+	Lines int    `json:"lines"`
+}
+
+var numberedName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]{0,31}$`)
+
+// said is how many of the lines read write their level as a number and how to filter on it, "" where none do.
+func (n *numberedLevel) said(read int, of string, victoriaLogs bool) string {
+	if n == nil || !numberedName.MatchString(n.Name) || (n.In != "json" && n.In != "logfmt") {
+		return ""
+	}
+	parser := "| " + n.In
+	if victoriaLogs {
+		parser = "| unpack_" + n.In
+	}
+	return fmt.Sprintf("%d of %d of %s write their level as a number in %s: filter on that number after %s. A level word or a text filter does not find a numbered level.", n.Lines, read, of, n.Name, parser)
 }
 
 // lineShapes is how the lines read are written, as k8s-service reads it from them.
@@ -147,6 +169,8 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level. " + tryLevelFirst
 	case lv.Lines == 0:
 		note = "No line was read for this scope in the window, so nothing is known about levels."
+	case lv.Name == "" && lv.Numbered.said(lv.Lines, "the newest lines read", victoriaLogs) != "":
+		note = lv.Numbered.said(lv.Lines, "the newest lines read", victoriaLogs) + " Only those newest lines were read: do not say the store has no level field."
 	case lv.Name == "":
 		note = fmt.Sprintf("None of the %d newest lines read has a level field (one named level, severity, lvl or loglevel). For lines of one level add text_filters to the query: it finds lines that write their level in their text. "+textOnly+" Only those newest lines were read: do not say the store has no level field.", lv.Lines)
 	default:
@@ -279,6 +303,9 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	if name := levelNotRead(logql); lv.Name == "" && name != "" {
 		return fmt.Sprintf("The query filters on %s, which is not a name this check reads (level, severity, lvl, loglevel), so whether the lines have it is not known: see whether logs_labels lists it (values or metadata_names) and look at its values before saying there is none of that level, or filter by the level written in the text: %s. %s", name, textFilterList(lv.TextFilters), foundByWord)
 	}
+	if said := lv.Numbered.said(lv.Lines, selected, logStoreKindIsVictoriaLogs(reply.Backend)); lv.Name == "" && said != "" {
+		return said + " So this 0 means none of that level only if the query filtered on the number."
+	}
 	if lv.Name == "" && parsesLines.MatchString(logql) {
 		return fmt.Sprintf("None of %d of %s has a level field in the store. The query takes it out of the lines with a parser, which this check did not run, so whether the lines write it is not known. To check, filter by the level written in the text: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
 	}
@@ -402,6 +429,8 @@ func wordCount(ctx context.Context, headers http.Header, namespace, logql string
 		return said + fmt.Sprintf(" %d of the %d newest lines keep a level in %s: for errors by level use %s, and for the other lines %s. %s", lv.WithLevel, lv.Lines, lv.Name, byField, byText, textOnly)
 	case lv.Name != "" && lv.WithLevel == lv.Lines && byField != "":
 		return said + " For errors by level use " + byField + " instead of the words."
+	case lv.Name == "" && lv.Numbered.said(lv.Lines, "the newest lines", victoriaLogs) != "":
+		return said + " " + lv.Numbered.said(lv.Lines, "the newest lines", victoriaLogs)
 	case lv.Name == "" && byText != "":
 		return said + " None of the newest lines has a level field; for the level a line writes, use " + byText + " instead of the words. " + textOnly
 	}

@@ -360,3 +360,14 @@ def test_a_name_that_looks_like_a_secret_is_masked_and_still_that_query(monkeypa
     assert "hunter2" not in told and "the store of the first query holds" not in told
     assert "the store of query <<<password=" in told
     assert any(line.startswith("- ") and "password=" in line and "app" in line for line in told.split("FACTS (")[1].splitlines())
+
+
+@pytest.mark.parametrize("name, parser, filters, said", [
+    ("level", "json", {"error": '|~ "E"'}, "filter on that number after | json."),
+    ("severity", "logfmt", {"error": '_msg:~"E"'}, "filter on that number after | unpack_logfmt."),
+])
+def test_a_numbered_level_is_told_with_how_to_filter_it(name, parser, filters, said):
+    levels = {"lines": 9, "with_level": 0, "name": "", "text_filters": filters, "numbered": {"name": name, "in": parser, "lines": 7}}
+    lines = facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"])
+    assert lines[0].startswith("- 7 of the newest 9 lines write their level as a number in ") and name in lines[0] and said in lines[0]
+    assert not any("carries a level" in line for line in lines)
