@@ -31,6 +31,7 @@
         "useNames": "이 이름으로 다시 쓰기",
         "undoText": "되돌리기",
         "byLevel": "등급으로 찾기",
+        "byText": "글자로 찾기",
         "chooseNamespace": "그 Namespace 고르기",
         "openCluster": "그 Cluster에서 보기"
       },

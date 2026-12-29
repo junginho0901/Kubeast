@@ -19,7 +19,7 @@ import { metricOf } from './metricOf'
 import { metricLabelsFor } from './metricLabels'
 import { pickQuery } from './pickQuery'
 import { ATTRIBUTE_NAMES_MAX, attributeNamesFor, isMasked, unfilledOf } from '../explore/exploreAi'
-import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
+import { clusterWords, drawnOf, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
 import { levelFit, type Levels } from './levelFit'
 import { listsWith, lookFor, lookNotices, namesWith, type Looked } from './lookFor'
 import { answerFit } from '../explore/answerLanguage'
@@ -93,7 +93,7 @@ export interface AssistInput {
   // what the preview showed: its error words, or that it drew nothing
   error: string
   empty: boolean
-  // the lowest and highest value drawn: kept on the screen, never sent
+  // the lowest and highest value drawn
   drawnValues?: DrawnRange
   shape?: Record<string, unknown>
   source: BuilderSource
@@ -228,6 +228,10 @@ const queryAs = (draft: EditorDraft, ref: string) => {
   const q = draft.form.queries.find((x) => x.refId === ref)
   return q ? JSON.stringify([q.store || 'prometheus', q.source ?? '', (q.expr ?? '').trim()]) : ''
 }
+
+/** Whether the numbers the queries returned are the panel's own: no transformation is on, no expression reads them and no
+ *  query is hidden. */
+const returnedIsDrawn = (form: EditorDraft['form']) => !form.transforms.some((t) => !t.disabled) && !form.queries.some((q) => q.hide || isExpressionTarget(q))
 
 export function useAssist(i: AssistInput): AssistState {
   const ai = useAIState()
@@ -504,7 +508,7 @@ export function useAssist(i: AssistInput): AssistState {
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists,
         // with several queries the model is told which one the levels are of
         levels: levels && asked.length > 1 ? { ...levels, ref: logQ!.refId } : levels,
-        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
+        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : drawnOf(cur.drawn && { ...cur.drawn, ...(returnedIsDrawn(cur.draft.form) ? cur.drawnValues : {}) }),
       })
       // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
       const first = subject?.expr ?? ''

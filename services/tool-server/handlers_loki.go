@@ -142,6 +142,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		"start":           start.UTC().Format(time.RFC3339),
 		"end":             end.UTC().Format(time.RFC3339),
 	}
+	nothing := foundNoLine(reply.Lines, reply.Series) // before the series are thinned
 	truncated := reply.Truncated
 	cut := ""
 	if reply.ResultType == "matrix" {
@@ -206,7 +207,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)
 	}
-	if (reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0) {
+	if nothing {
 		if check := emptyLevelCheck(ctx, headers, namespace, logql, start, end); check != "" {
 			result["level_check"] = check
 		}
@@ -246,6 +247,9 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 		Levels *lokiLevels `json:"levels"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/labels", q, logAlternative, &reply); done {
+		if err != nil && label == "" {
+			err = fmt.Errorf("%w. The names and the level were not read. For errors or warnings still try logs_query once with one level filter on the usual level name after the selector, taking the other names from the person's words; count words only if that fails, and say it is a word count, not a count by level", err)
+		}
 		return out, err
 	}
 	result := map[string]interface{}{"namespace": namespaceOrAll(namespace), "values": reply.Values}
@@ -357,7 +361,8 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	}
 	namespace := argString(args, "namespace", "")
 	q := url.Values{"q": {selector}}
-	if _, _, err := lokiWindow(args, q); err != nil {
+	start, end, err := lokiWindow(args, q)
+	if err != nil {
 		return "", wrapBadRequest(err.Error())
 	}
 	type patternsReply struct {
@@ -407,6 +412,11 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	result := map[string]interface{}{
 		"selector": selector, "effective_query": reply.EffectiveQuery, "namespace": namespaceOrAll(namespace),
 		"total": reply.Total, "patterns": patterns,
+	}
+	if reply.Total == 0 {
+		if check := emptyLevelCheck(ctx, headers, namespace, selector, start, end); check != "" {
+			result["level_check"] = check
+		}
 	}
 	switch {
 	case reply.Total > len(patterns):

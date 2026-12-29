@@ -67,7 +67,7 @@ describe('Explore and its AI line', () => {
   it('says the counts of a run only of the query in the box, of an answer read now, and never a zero', () => {
     const ran = { expr: 'up' }
     const read = { loading: false, refreshing: false, result: { frames: [{ values: [1] }], logs: [] } as never }
-    expect(drawnRun(ran, read, ' up ')).toEqual({ series: 1 })
+    expect(drawnRun(ran, read, ' up ')).toEqual({ series: 1, min: 1, max: 1 })
     expect(drawnRun(null, read, 'up')).toBeUndefined()
     expect(drawnRun(ran, read, 'down')).toBeUndefined()
     expect(drawnRun(ran, { ...read, refreshing: true }, 'up')).toBeUndefined()
@@ -83,7 +83,7 @@ describe('Explore and its AI line', () => {
     expect(emptyRun(ran, read, 'up', 'east')).toBe(true)
     expect(emptyRun(ran, read, 'up', 'west')).toBe(false)
     const drew = { ...read, result: { frames: [{ values: [1] }], logs: [] } as never }
-    expect(drawnRun(ran, drew, 'up', 'east')).toEqual({ series: 1 })
+    expect(drawnRun(ran, drew, 'up', 'east')).toEqual({ series: 1, min: 1, max: 1 })
     expect(drawnRun(ran, drew, 'up', 'west')).toBeUndefined()
   })
 

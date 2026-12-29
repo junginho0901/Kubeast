@@ -57,6 +57,8 @@ type Levels struct {
 	TextFilters map[string]string `json:"text_filters"`
 	// Unclassified are values of Name that are no level word (a numbered level).
 	Unclassified []string `json:"unclassified"`
+	// Shapes is how the lines are written (line_shapes.go): field names, never a value.
+	Shapes *LineShapes `json:"shapes,omitempty"`
 	// Failed says why the lines were not read ("" = they were).
 	Failed string `json:"failed"`
 }
@@ -67,8 +69,11 @@ type LevelValue struct {
 	Lines int    `json:"lines"`
 }
 
-// levelLine is a sample line's names, apart from its text.
-type levelLine struct{ label, meta, field map[string]string }
+// levelLine is a sample line's names, and its text, which is read for its shape only.
+type levelLine struct {
+	label, meta, field map[string]string
+	text               string
+}
 
 // keepNames cuts a list of label names to MaxLabelValues, keeping the install's own and the common filter names ahead
 // of the rest; the answer is in name order.
@@ -128,7 +133,7 @@ func notWhole(lines []levelLine, warnings []string) error {
 // levelsOf reads the lines' level. validName says whether the store's query language takes a name as it is.
 func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bool) {
 	out := emptyLevels(vl)
-	out.Lines = len(lines)
+	out.Lines, out.Shapes = len(lines), shapesOfLines(lines, vl)
 	names, metaNames := map[string]bool{}, map[string]bool{}
 	for _, l := range lines {
 		for _, m := range []map[string]string{l.label, l.meta, l.field} {
@@ -483,7 +488,7 @@ func (l *loki) levelLines(ctx context.Context, store Store, selector string, sta
 			if len(lines) == levelSample {
 				return lines, nil
 			}
-			line := levelLine{label: s.Stream}
+			line := levelLine{label: s.Stream, text: x.Line}
 			if len(x.Extra) > 0 {
 				line.meta, _ = categorizedOf(x.Extra, intern)
 			}
@@ -513,12 +518,13 @@ func (v *vlogs) levelLines(ctx context.Context, store Store, query string, scope
 		if len(lines) == levelSample || json.Unmarshal([]byte(raw), &f) != nil {
 			continue
 		}
+		text := f["_msg"]
 		for name := range f {
 			if strings.HasPrefix(name, "_") {
 				delete(f, name)
 			}
 		}
-		lines = append(lines, levelLine{field: f})
+		lines = append(lines, levelLine{field: f, text: text})
 	}
 	return lines, notWhole(lines, vlPartial(resp))
 }

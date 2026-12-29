@@ -108,6 +108,21 @@ def _count(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10**12
 
 
+def _finite(value: Any) -> bool:
+    # NaN compares false with everything, so it fails here with the infinities
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and -1e308 <= value <= 1e308
+
+
+def _value(number: Any) -> str:
+    return str(int(number)) if number == int(number) and abs(number) < 1e15 else f"{number:.6g}"
+
+
+def _range_words(drawn: Dict[str, Any]) -> str:
+    low, high = _value(drawn["min"]), _value(drawn["max"])
+    said = f"Every value returned is {low}" if drawn["min"] == drawn["max"] else f"The queries returned values from {low} to {high}"
+    return f" {said} (raw: before unit, stacking or reducing)."
+
+
 def _plain_names(value: Any, limit: int = MAX_LIST_NAMES) -> List[str]:
     return [n for n in value if _plain(n)][:limit] if isinstance(value, list) else []
 
@@ -181,6 +196,22 @@ def _level_text(value: Any) -> str:
     return value if _str(value, MAX_FILTER_TEXT) and "\n" not in value and "\r" not in value else ""
 
 
+_SHAPE_KINDS = ("number", "duration", "bytes", "text")
+_SHAPE_IN = ("json", "logfmt", "field")
+
+
+def _shapes(raw: Any) -> Dict[str, Any]:
+    """How the lines read are written, as the server's log read tells it: counts, field names and their kinds."""
+    if not isinstance(raw, dict):
+        return {}
+    out: Dict[str, Any] = {k: raw[k] for k in ("json", "logfmt", "other") if _count(raw.get(k)) and raw[k]}
+    out.update({k: raw[k] for k in ("more", "hidden") if _count(raw.get(k)) and raw[k]})
+    if fields := [{"name": f["name"], "kind": f["kind"], "in": f["in"]} for f in _rows(raw.get("fields"), 20)
+                  if _plain(f.get("name")) and f.get("kind") in _SHAPE_KINDS and f.get("in") in _SHAPE_IN]:
+        out["fields"] = fields
+    return out
+
+
 def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
@@ -201,6 +232,8 @@ def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
         found = raw.get(key) if isinstance(raw.get(key), dict) else {}
         if kept := {k: _level_text(found.get(k)) for k in ("error", "warning", "warning_or_worse") if _level_text(found.get(k))}:
             out[key] = kept
+    if shapes := _shapes(raw.get("shapes")):
+        out["shapes"] = shapes
     if _str(raw.get("failed"), 600):
         out["failed"] = True
     if ref := _ref(raw.get("ref"), refs):
@@ -249,6 +282,9 @@ def clean(raw: Any, sent: Optional[set] = None, refs: Optional[set] = None) -> D
     drawn = raw.get("drawn")
     if isinstance(drawn, dict):
         if counts := {k: drawn[k] for k in ("series", "log_lines", "traces", "spans") if _count(drawn.get(k))}:
+            low, high = drawn.get("min"), drawn.get("max")
+            if _finite(low) and _finite(high) and low <= high:
+                counts.update(min=low, max=high)
             out["drawn"] = counts
     if filters := [{"n": f["n"], "key": f["key"], "op": f["op"], "fixed": f.get("fixed") is True,
                     **({"value": v} if (v := _level_text(f.get("value"))) and len(v) <= 256 else {})}
@@ -308,10 +344,41 @@ def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
     return lines
 
 
-def _level_lines(levels: Dict[str, Any]) -> List[str]:
+MAX_SHAPE_FIELDS = 12
+
+
+def _shape_lines(levels: Dict[str, Any], of: str) -> List[str]:
+    shapes = levels.get("shapes")
+    if not shapes:
+        return []
+    counts = ", ".join(f"{shapes[k]} {word}" for k, word in (("json", "JSON"), ("logfmt", "logfmt"), ("other", "other text")) if k in shapes)
+    parsers = " or ".join(k for k in ("json", "logfmt") if k in shapes)
+    line = f"- Lines{of}: {counts or 'not counted'}" + (f" (parse {parsers} first)" if parsers else "") + "."
+    fields = shapes.get("fields") or []
+    groups: Dict[str, List[str]] = {}
+    for f in fields[:MAX_SHAPE_FIELDS]:
+        groups.setdefault(("stored " if f["in"] == "field" else "") + f["kind"], []).append(f["name"])
+    if groups:
+        said = "; ".join(f"{kind}: {', '.join(names)}" for kind, names in groups.items())
+        more = shapes.get("more", 0) + max(0, len(fields) - MAX_SHAPE_FIELDS)
+        line += f" Fields: {_fenced(said)}" + (f" and {more} more" if more else "") + "."
+    if hidden := shapes.get("hidden"):
+        line += f" {hidden} field names not shown."
+    if any(f["kind"] in ("duration", "bytes") for f in fields[:MAX_SHAPE_FIELDS]):
+        line += " Convert durations and bytes."
+    if "other" in shapes:
+        line += " The other text's layout is not known: say so, guess no pattern."
+    return [line]
+
+
+def _level_lines(levels: Dict[str, Any], metadata_said: bool = False) -> List[str]:
     of = f" of query {ref_words(levels['ref'])}" if levels.get("ref") else ""
     if levels.get("failed"):
-        return [f"- The log levels{of} could not be read."]
+        head = f"- The log levels{of} could not be read. For errors or warnings use a level name only if label_names lists one; else "
+        if text := levels.get("text_filters"):
+            return [head + "copy one of these exactly after the stream selector and say the lines' text was searched: "
+                    + "; ".join(f"{k}: {_fenced(text[k])}" for k in ("error", "warning") if k in text) + "."]
+        return [head + "search words and say it was a word search."]
     if levels.get("lines") == 0:
         return [f"- No log line{of} was read for the levels, so nothing is known of them: never say that the lines have none."]
     lines: List[str] = []
@@ -320,8 +387,8 @@ def _level_lines(levels: Dict[str, Any]) -> List[str]:
     if carried and filters and levels.get("name"):
         counts = ", ".join(f"{v['value']} {v['lines']}" for v in levels.get("values") or [])
         lines.append(f"- Log levels{of}: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
-                     + (f" ({_fenced(counts)})" if counts else "") + ". When the person asks for errors or warnings, copy one of "
-                     "these filters exactly after the stream selector and never search the line for the word: "
+                     + (f" ({_fenced(counts)})" if counts else "") + ". For errors or warnings copy one of these exactly after the "
+                     "stream selector and never search the line for the word: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
     elif carried == 0 and (text := levels.get("text_filters")):
         lines.append(f"- None of the newest {seen} lines{of} carries a level. For errors or warnings copy one of these exactly: "
@@ -329,10 +396,10 @@ def _level_lines(levels: Dict[str, Any]) -> List[str]:
     # lines beside the ones that carry a level are found by their words only
     if carried and filters and isinstance(seen, int) and carried < seen and (text := levels.get("text_filters")):
         lines.append(f"- The other {seen - carried} lines carry none. When those matter too, a text search finds them: "
-                     + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
+                     + "; ".join(f"{k}: {_fenced(text[k])}" for k in ("error", "warning") if k in text) + ".")
     if levels.get("unclassified"):
         lines.append(f"- Level values of unknown meaning: {_named(levels['unclassified'])}.")
-    if levels.get("metadata_names"):
+    if levels.get("metadata_names") and not metadata_said:
         lines.append(f"- Structured metadata names{of}: {_named(levels['metadata_names'])}. Never write one inside the stream "
                      'selector {}; write it after the selector as | name="value".')
     return lines
@@ -370,7 +437,9 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
                          "count_over_time()): write a search query and say so.")
     lines += _list_lines(facts.get("lists") or [])
     if levels := facts.get("levels"):
-        lines += _level_lines(levels)
+        listed = any(e["of"] == "metadata" and e["state"] == "ok" and e.get("names") for e in facts.get("lists") or [])
+        lines += _level_lines(levels, metadata_said=listed)
+        lines += _shape_lines(levels, f" of query {ref_words(levels['ref'])}" if levels.get("ref") else "")
     if (result := facts.get("result")) and result["rows"] == 0:
         lines.append(f"- Query {ref_words(result['ref'])} ran and returned 0 rows. That is not an error.")
         if why := result.get("why"):
@@ -386,7 +455,9 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
                      + ". Give a different one and say what differs.")
     if drawn := facts.get("drawn"):
         counts = ", ".join(f"{drawn[k]} {word}" for k, word in _DRAWN_WORDS.items() if k in drawn)
-        lines.append(f"- The panel drew: {counts}. These are the only counts of it you may say.")
+        # an explanation has each series' numbers in its summary, which the server read
+        values = _range_words(drawn) if "min" in drawn and task != "explain_panel" else ""
+        lines.append(f"- The panel drew: {counts}. Say no other count of it.{values}")
     for one in facts.get("filters") or []:
         value = f" {_fenced(one['value'])}" if "value" in one else ""
         fixed = " (fixed: it cannot be taken off)" if one["fixed"] else ""
