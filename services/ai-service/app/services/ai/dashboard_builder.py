@@ -901,7 +901,7 @@ async def _read(client, query: plans.Query, cluster: str, range_s: int, now: flo
 NO_VALUE = "no value "
 NO_LEFT_SERIES = "the side before `or vector(…)` has no series "
 # said once a query, ahead of the values: `or vector(0)` draws a latency, a ratio or a `by` series that is not there as 0
-KEEP_A_VALUE = ". Keep a right value not seen yet; only a count or request rate without `by` may end in `or vector(0)`."
+KEEP_A_VALUE = ". Keep an unseen right value; `or vector(0)` is only for a count or request rate without `by`."
 
 
 async def _read_one(client, query: plans.Query, cluster: str, range_s: int, now: float,
