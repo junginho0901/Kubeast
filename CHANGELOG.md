@@ -77,6 +77,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- With `alerting.mode: b` alone the menu and the Go to window have the Alerts line, and the Receivers & routes tab is shown only to a person who can read the cluster's pods.
+- The Data sources window, the configuration and cluster requirement pages and the chart's values no longer say that receivers are not written or that event rules are not evaluated.
 - What a resource change did (`limit_effect`) counts an init container's memory and OOM kills; it could say `oom_killed` 0 while an init container was being killed
 - A Warning event about a Node or PersistentVolume that names a namespace is read as that object's, so a node that is there is not said to be gone
 - The `symptom_start` argument tells the model that an alert can fire after the symptom began
