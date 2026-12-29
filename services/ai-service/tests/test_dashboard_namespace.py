@@ -117,3 +117,54 @@ async def test_the_listed_request_counters_say_their_count_and_keep_their_order(
     assert all(n in asked[0] for n in listed["requests"]) and "m19_requests_total" not in asked[0]
     assert (f"{narrow} (9 job or service names)" in row) is (narrow in listed["requests"])
     assert await dashboard_material._apps_of(None, "c1", [narrow, "node_load1_bucket"], 0) == {} and len(asked) == 1
+
+
+async def _asked(doc, named, answers=None):
+    """What ns.problems says of every panel of doc, the labels route answering from answers: {metric: {label: values}}."""
+    async def read(params):
+        labels = (answers or {}).get(params.get("selector"), {})
+        return {"values": labels.get(params["label"], [])} if params.get("label") else {"names": list(labels)}
+
+    return await ns.problems(read, doc, set(doc["spec"]["panels"]), {named}, values={}, cluster="c1", since="1h", shown=set())
+
+
+@pytest.mark.parametrize("name", ["shop", "pay-kr"])
+@pytest.mark.parametrize("one_trace", ["$traceId", '{ trace:id = "4bf92f3577b34da6a3ce929d0e0e4736" }'])
+async def test_a_panel_of_one_trace_needs_no_namespace(name, one_trace):
+    doc = _doc({"t": _panel("table", "t", f'{{resource.k8s.namespace.name="{name}"}}', store="tempo"),
+                "one": _panel("traces", "one", one_trace, store="tempo")})
+    assert await _asked(doc, name) == {}
+
+
+@pytest.mark.parametrize("own, other", [("monitoring", "shop"), ("telemetry", "pay-kr")])
+async def test_the_label_of_the_thing_described_comes_before_the_reporters(own, other):
+    metric = "kube_pod_status_phase"
+    doc = _doc({"a": _panel("timeseries", "a", f"sum by (phase) ({metric})")})
+    found = await _asked(doc, own, {metric: {"namespace": [own], "exported_namespace": [own, other]}})
+    assert f'{metric} add exported_namespace="{own}"' in found["a"]
+
+
+@pytest.mark.parametrize("name, label", [("shop", "namespace PROBE sentence with spaces."), ("pay-kr", "네임스페이스 namespace 안내 문장.")])
+@pytest.mark.parametrize("store, held, plain", [
+    ("loki", '{{"{label}"="{name}"}}', '{{app="web"}}'),
+    ("victorialogs", '"{label}":="{name}"', 'app:="web"'),
+])
+async def test_only_a_label_shaped_as_one_is_said(store, held, plain, name, label):
+    doc = _doc({"old": _panel("logs", "old", held.format(label=label, name=name), store=store),
+                "new": _panel("logs", "new", plain, store=store)})
+    assert await _asked(doc, name) == {}
+
+
+@pytest.mark.parametrize("name", ["shop", "pay-kr"])
+async def test_a_stored_label_longer_than_a_name_is_not_said(name):
+    doc = _doc({"a": _panel("timeseries", "a", "up")})
+    assert await _asked(doc, name, {"up": {"namespace_" + "x" * 550: [name]}}) == {}
+
+
+@pytest.mark.parametrize("name", ["shop", "pay-kr"])
+@pytest.mark.parametrize("label, written", [("k8s_namespace_name", "k8s_namespace_name"),
+                                            ("resource.k8s.namespace.name", '"resource.k8s.namespace.name"')])
+async def test_a_stored_label_shaped_as_a_name_is_said(name, label, written):
+    doc = _doc({"a": _panel("timeseries", "a", "up")})
+    found = await _asked(doc, name, {"up": {label: [name]}})
+    assert f'up add {written}="{name}"' in found["a"]

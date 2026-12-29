@@ -84,8 +84,11 @@ def _named(value: str, values: Dict[str, Any]) -> List[str]:
 
 
 def _queries(doc: Any) -> Iterable[Tuple[str, str, str, str]]:
-    """(panel, refId, store, expr) of each query a panel shows, the expression whole."""
+    """(panel, refId, store, expr) of each query a panel shows, the expression whole. A panel of one trace asks for it by
+    its id, which no namespace condition goes with, and is left out."""
     for pid, panel in plans.panels_of(doc).items():
+        if panel.get("kind") == "traces":
+            continue
         for q in panel.get("queries") if isinstance(panel.get("queries"), list) else []:
             if isinstance(q, dict) and not q.get("hide") and str(q.get("expr") or "").strip():
                 yield pid, str(q.get("refId") or ""), str(q.get("store") or "prometheus"), str(q["expr"])
@@ -122,8 +125,9 @@ def of_board(doc: Any, about: str, before: Any, values: Dict[str, Any]) -> Optio
 async def _label_of(read, metric: str, params: Dict[str, str], named: Set[str]) -> str:
     """The namespace label by which this metric describes the dashboard's namespaces; "" when none, or not known."""
     names = (await read({**params, "selector": metric})).get("names")
-    labels = [n for n in names or [] if isinstance(n, str) and _is_namespace(n) and re.fullmatch(r"[A-Za-z_]\w*", n)]
-    for label in sorted(labels, key=lambda n: (n != "namespace", n))[:MAX_LABELS_TRIED]:
+    labels = [n for n in names or [] if isinstance(n, str) and _is_namespace(n) and plain_names.shaped(plain_names.NAME, n)]
+    # where a metric has both, exported_namespace is the thing described and namespace whoever reports it
+    for label in sorted(labels, key=lambda n: (n != "exported_namespace", n != "namespace", n))[:MAX_LABELS_TRIED]:
         values = (await read({**params, "selector": metric, "label": label})).get("values")
         if isinstance(values, list) and named & set(values):
             return label
@@ -152,7 +156,8 @@ async def problems(read: Callable[[Dict[str, str]], Awaitable[Dict[str, Any]]], 
     for pid, ref, store, expr in queries:
         key = "prometheus" if store == "prometheus" else (store, sources.get((pid, ref), ""))
         written.setdefault(key, []).extend(c for c in _held(expr, store == "victorialogs")
-                                           if set(_named(c[2], values)) & named and _writable(c[2], named))
+                                           if set(_named(c[2], values)) & named and _writable(c[2], named)
+                                           and plain_names.shaped(plain_names.NAME, c[0]))
     for found in written.values():
         found.sort(key=lambda c: not plans._REF.fullmatch(c[2]))
     one = next(iter(named)) if len(named) == 1 and plain_names.plain(plain_names.NAMESPACE, sorted(named))[0] else "<the namespace>"
@@ -176,7 +181,8 @@ async def problems(read: Callable[[Dict[str, str]], Awaitable[Dict[str, Any]]], 
             other = next(iter(written.get("prometheus") or ()), None)
             for metric in _open(expr):
                 if label := held.get((metric, source)):
-                    condition = f'{label}{other[1]}"{other[2]}"' if other else f'{label}="{one}"'
+                    written_as = label if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", label) else f'"{label}"'
+                    condition = f'{written_as}{other[1]}"{other[2]}"' if other else f'{written_as}="{one}"'
                     add.append(f"{metric} add {condition}")
         elif not conditions(expr, store == "victorialogs"):
             if other := next(iter(written.get((store, source)) or ()), None):
