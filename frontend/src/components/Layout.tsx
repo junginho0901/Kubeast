@@ -46,12 +46,13 @@ import { useAskRefusedOnAccessChange } from '@/services/queryDefaults'
 import { useClusterList, useClusterSettled } from '@/hooks/useAccessibleClusterSelection'
 import { connectionState } from '@/utils/clusterHealth'
 import ClusterGate from './ClusterGate'
-import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor, costEnabled, policyReportsEnabled } from '@/utils/features'
+import { aiEnabled, alertInvestigationEnabled, costEnabled, policyReportsEnabled } from '@/utils/features'
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
 import { ADMIN_PAGE_PERMISSIONS, isGlobalAdmin, readsHygiene } from '@/utils/adminAccess'
-import { MODULES, alertTabs, chatChartActions, enabledModules, goToSources, menuGroups, moduleOverlays, moduleRoutes } from '@/modules/registry'
+import { MODULES, alertScreenTabs, alertTabs, chatChartActions, enabledModules, goToSources, menuGroups, moduleOverlays, moduleRoutes } from '@/modules/registry'
 import { ModuleSlotsContext } from '@/modules/ModuleSlotsContext'
 import { useModulesOn } from '@/modules/useModulesOn'
+import { alertsTabs } from '@/utils/alertsTabs'
 import { ModulesUnread } from '@/components/ModulesUnread'
 import { isForbiddenError } from '@/services/api'
 import type { MenuBelowProps } from '@/modules/contract'
@@ -283,8 +284,6 @@ export default function Layout() {
   // Chart features.networkPath.enabled: named in /cluster/features only while on; off hides the Network Path entry.
   const networkPathOn = clusterFeatures?.networkPath?.enabled === true
   const investigationsOn = aiOn && alertInvestigationEnabled(clusterFeatures)
-  // Alerts cover the whole cluster: the inbox, and the alert store's silences without it, are for whoever reads the selected cluster without a namespace limit.
-  const alertsOn = (investigationsOn || alertStoreEnabledFor(clusterFeatures, currentCluster) || clusterFeatures?.alerting?.mode === 'c') && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
   const fleetOn = (accessibleClusters?.length ?? 0) > 1
   // Admin pages each need their own permission (utils/adminAccess), held in the matrix "*" entry; only "*" itself
   // reaches every cluster.
@@ -336,6 +335,7 @@ export default function Layout() {
   // The sidebar: the menus of the modules on (modules/registry), each entry whose switch is on.
   const modules = useModulesOn()
   const modulesOn = modules.names
+  const alertsOn = alertsTabs({ features: clusterFeatures, clusterId: currentCluster, has: hasPermission, clusterNamespaces, moduleTabs: alertScreenTabs(enabledModules(MODULES, modulesOn)).length }).any
   const moduleSlots = useMemo(() => {
     const on = enabledModules(MODULES, modulesOn)
     return { routes: moduleRoutes(on).map((r) => r.path), alertTabs: alertTabs(on) }

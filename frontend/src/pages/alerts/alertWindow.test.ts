@@ -34,7 +34,7 @@ describe('the alert window', () => {
   })
 
   it('draws the screen tabs of the modules on only for a grant with no namespace limit, and the panel only once pressed', () => {
-    expect(source).toContain('clusterNamespaces?.length ? [] : alertScreenTabs(')
+    expect(source).toContain('const screenTabs = can.modules ? moduleScreenTabs : []')
     expect(source).toContain('{activeScreenTab && (')
     expect(source).not.toMatch(/useEffect\([^)]*setScreenTab/)
     // each other tab (status, Incidents, Silences) leaves the module's tab
@@ -45,23 +45,23 @@ describe('the alert window', () => {
   })
 
   it('shows the Routing tab only where the alert store is on and the person reads the whole cluster\'s pods, not to a grant limited to namespaces', () => {
-    expect(source).toContain("const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')")
+    expect(source).toContain('const storeReadable = can.store')
     expect(source).toContain('const routingShown = showRouting && storeReadable && !activeScreenTab')
     expect(source).toContain('{storeReadable && (')
     // the Silences tab is held to the same guard, and the inbox-off page says why
     expect(source).toContain('{silencesShown && storeReadable && <SilenceList')
     expect(source).toContain('const storeForbidden = storeOn && !storeReadable')
-    expect(source).toContain('(forbidden || (inboxOff && storeForbidden))')
+    expect(source).toContain('!first && (forbidden || (inboxOff && storeForbidden))')
     // another cluster's explain is never read: the tab starts again with the cluster
     expect(source).toContain('<RoutingTab key={currentCluster} />')
   })
 
   it('gives a user limited to namespaces, or without pod read, no Silences tab and the no-permission notice instead of the list', () => {
-    expect(source).toContain("const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')")
+    expect(source).toContain('const storeReadable = can.store')
     expect(source).toMatch(/\{storeReadable && \(\s*<Chip[^>]*\s+type="button"\s+onClick=\{\(\) => \{ setShowSilences\(true\)/)
     expect(source).toContain('{silencesShown && storeReadable && <SilenceList')
     // with the inbox off the page is the silences: the notice stands there; with it on the inbox's own refusal shows it
-    expect(source).toMatch(/\{\(forbidden \|\| \(inboxOff && storeForbidden\)\) && \([\s\S]*?\{forbiddenText\}/)
+    expect(source).toMatch(/\{!first && \(forbidden \|\| \(inboxOff && storeForbidden\)\) && \([\s\S]*?\{forbiddenText\}/)
     expect(source).not.toContain('{silencesShown && storeOn && <SilenceList')
   })
 
