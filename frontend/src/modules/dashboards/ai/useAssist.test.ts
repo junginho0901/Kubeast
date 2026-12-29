@@ -68,6 +68,27 @@ beforeEach(() => {
 })
 
 describe('the AI help hook', () => {
+  // what the queries returned is told only where it is what the panel draws
+  const math = { refId: 'C', hide: false, ext: { datasource: { type: '__expr__', uid: '__expr__' }, type: 'math', expression: '$A / $B * 100' } }
+  it.each([
+    ['hidden queries and an expression', [{ refId: 'A', expr: 'a', hide: true }, { refId: 'B', expr: 'b', hide: true }, math], []],
+    ['a calculated field', [{ refId: 'A', expr: 'a' }], [{ id: 'calculateField', options: {} }]],
+    ['a reduce', [{ refId: 'A', expr: 'a' }], [{ id: 'reduce', options: { reducers: ['sum'] } }]],
+    ['one hidden query', [{ refId: 'A', expr: 'a' }, { refId: 'B', expr: 'b', hide: true }], []],
+  ])('tells no range of the values with %s', async (_, queries, transforms) => {
+    post.mockResolvedValue(answer())
+    current = { ...first, form: { ...first.form, queries: queries as never, transforms: transforms as never } }
+    await hook({ drawn: { series: 1 }, drawnValues: { min: 10, max: 120000 } }).run('adjust', 'thresholds')
+    expect((post.mock.calls[0][1] as { facts: { drawn: unknown } }).facts.drawn).toEqual({ series: 1 })
+  })
+
+  it('tells it of plain queries, and with a transformation that is off', async () => {
+    post.mockResolvedValue(answer())
+    current = { ...first, form: { ...first.form, transforms: [{ id: 'reduce', options: {}, disabled: true }] as never } }
+    await hook({ drawn: { series: 1 }, drawnValues: { min: 1, max: 3 } }).run('adjust', 'thresholds')
+    expect((post.mock.calls[0][1] as { facts: { drawn: unknown } }).facts.drawn).toEqual({ series: 1, min: 1, max: 3 })
+  })
+
   it('explains with the unit each query is drawn in, not the panel\'s default for all', async () => {
     post.mockResolvedValue(answer({ say: 'x' }))
     const written = {

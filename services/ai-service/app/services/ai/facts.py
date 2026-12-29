@@ -119,8 +119,8 @@ def _value(number: Any) -> str:
 
 def _range_words(drawn: Dict[str, Any]) -> str:
     low, high = _value(drawn["min"]), _value(drawn["max"])
-    said = f" Every value drawn is {low}." if drawn["min"] == drawn["max"] else f" Values run from {low} to {high} across series."
-    return said + " Raw: no unit scaling or stacking."
+    said = f"Every value returned is {low}" if drawn["min"] == drawn["max"] else f"The queries returned values from {low} to {high}"
+    return f" {said} (raw: before unit, stacking or reducing)."
 
 
 def _plain_names(value: Any, limit: int = MAX_LIST_NAMES) -> List[str]:

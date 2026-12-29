@@ -18,13 +18,13 @@ def said(drawn, task="write_query"):
 ])
 def test_the_lowest_and_highest_value_drawn_are_said(low, high, low_said, high_said):
     text = said({"series": 4000, "min": low, "max": high})
-    assert f"from {low_said} to {high_said}" in text
+    assert f"returned values from {low_said} to {high_said}" in text
     assert "4000 series" in text
-    assert "unit" in text  # said to be the query's own numbers
+    assert "before unit" in text
 
 
 def test_one_value():
-    assert "Every value drawn is 7." in said({"series": 1, "min": 7, "max": 7.0})
+    assert "Every value returned is 7 " in said({"series": 1, "min": 7, "max": 7.0})
 
 
 @pytest.mark.parametrize("drawn", [
@@ -33,7 +33,7 @@ def test_one_value():
     {"series": 2, "min": 1}, {"series": 2, "min": 0, "max": 10**400},
 ])
 def test_no_range_is_said_of_what_is_no_pair_of_numbers(drawn):
-    assert "from " not in said(drawn) and "Every value" not in said(drawn)
+    assert "returned" not in said(drawn)
 
 
 def test_values_without_a_count_say_nothing():

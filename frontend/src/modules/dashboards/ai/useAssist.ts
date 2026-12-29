@@ -229,6 +229,10 @@ const queryAs = (draft: EditorDraft, ref: string) => {
   return q ? JSON.stringify([q.store || 'prometheus', q.source ?? '', (q.expr ?? '').trim()]) : ''
 }
 
+/** Whether the numbers the queries returned are the panel's own: no transformation is on, no expression reads them and no
+ *  query is hidden. */
+const returnedIsDrawn = (form: EditorDraft['form']) => !form.transforms.some((t) => !t.disabled) && !form.queries.some((q) => q.hide || isExpressionTarget(q))
+
 export function useAssist(i: AssistInput): AssistState {
   const ai = useAIState()
   const queryClient = useQueryClient()
@@ -503,7 +507,7 @@ export function useAssist(i: AssistInput): AssistState {
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists,
         // with several queries the model is told which one the levels are of
         levels: levels && asked.length > 1 ? { ...levels, ref: logQ!.refId } : levels,
-        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : drawnOf(cur.drawn && { ...cur.drawn, ...cur.drawnValues }),
+        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : drawnOf(cur.drawn && { ...cur.drawn, ...(returnedIsDrawn(cur.draft.form) ? cur.drawnValues : {}) }),
       })
       // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
       const first = subject?.expr ?? ''
