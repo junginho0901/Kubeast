@@ -82,6 +82,7 @@ describe('a read by a word of the question', () => {
     const s = store([...wordless, ...outside], wordless)
     const got = await findMetricNames(s.read, question, { namespaces: [space] })
     expect(got.names.filter((n) => n.includes(word))).toHaveLength(120)
+    expect(got.names.filter((n) => n.startsWith(other))).toHaveLength(30)
     expect(got.cut).toBe(true)
   })
 

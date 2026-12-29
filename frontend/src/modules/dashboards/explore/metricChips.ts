@@ -106,8 +106,10 @@ export function pickMetricNames(question: string, names: string[], limit = 200, 
   let kept = ranked
   if (wordless) {
     const order = first?.size ? [...ranked.filter((x) => first.has(x.n)), ...ranked.filter((x) => !first.has(x.n))] : ranked
-    let room = wordless.upTo - order.filter((x) => wordless.holds(x.n)).length
-    const dropped = new Set(order.filter((x) => !wordless.holds(x.n) && room-- <= 0).map((x) => x.n))
+    const room = wordless.upTo - order.filter((x) => wordless.holds(x.n)).length
+    // the namespace's own names keep thirty places however many others hold a word
+    let used = 0
+    const dropped = new Set(order.filter((x) => !wordless.holds(x.n) && used++ >= (first?.has(x.n) ? Math.max(room, 30) : room)).map((x) => x.n))
     kept = ranked.filter((x) => !dropped.has(x.n))
   }
   if (!first?.size) return kept.slice(0, limit).map((x) => x.n)
