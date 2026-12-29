@@ -20,6 +20,7 @@ import type { QueryStore } from './completion'
 import { ATTRIBUTE_NAMES_MAX, attributeNamesFor, exploreAiBody, exploreAsk, isMasked, unfilledOf, questionGroup, type ExploreAiTask } from './exploreAi'
 import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from '../ai/facts'
 import { levelFit, type Levels } from '../ai/levelFit'
+import { emptyValuesWhy } from '../ai/valueOffer'
 import { listsWith, lookFor, lookNotices, namesWith, type Looked } from '../ai/lookFor'
 import { findMetricNames } from './metricChips'
 import { metricOf } from '../ai/metricOf'
@@ -250,7 +251,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       const prometheus = store === 'prometheus'
       const [metric, attributes, scope, levels] = await Promise.all([
         prometheus && source.metricNames
-          ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
+          ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, picked: namespace, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
           : null,
         prometheus ? null : attributeNamesFor(source, asked.trim() || `${draft} ${error}`, traceNamespaceAttribute(obs, store)),
         scoping,
@@ -276,6 +277,9 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       const failed = metric?.failed || read?.failed
       const notes = failed ? [t('dashboards.ai.namesUnread', { reason: failed })] : []
       const metricInfo = [...(source.cachedMetrics?.()?.info ?? []), ...(metric?.info ?? [])]
+      let why = !fresh && empty ? keptWhy(queryClient, cluster, draft.trim(), { source: storeName, namespace, fromMs: shown?.fromMs, toMs: shown?.toMs }) : ''
+      // without a press of "Why is it empty?", a fix reads which filter value the store does not have
+      if (!why && task === 'fix_query' && !fresh && empty && store !== 'tempo' && store !== 'victorialogs') why = await emptyValuesWhy(source, draft)
       const facts = moreFacts(factsOf({
         timeZone, namespace, text: asked, cluster, clusters, stores: storeFacts(obs), lists, levels,
         result: !fresh && empty ? { ref: 'A', rows: 0 } : undefined, drawn: fresh || empty ? undefined : drawn,
@@ -284,7 +288,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
         // a refinement and a fix always say it, empty when the words are not known
         madeFrom: task === 'fix_query' || expr.trim() ? (madeBy.current?.query === draft ? madeBy.current.words : '') : undefined,
         tried: tried.current.get(key)?.filter((q) => q !== expr),
-        why: !fresh && empty ? keptWhy(queryClient, cluster, draft.trim(), { source: storeName, namespace, fromMs: shown?.fromMs, toMs: shown?.toMs }) : undefined,
+        why: why || undefined,
       })
       const body = { task, text: asked, store, kind, expr, error: fresh ? '' : error, empty: !fresh && empty, answers: given, range, names, labels, tries: triesOf(tries, key), lang: uiLang(), scope, facts }
       // the namespace names are checked by the server and are no input of the model

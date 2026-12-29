@@ -140,7 +140,7 @@ def test_a_windowed_search_takes_the_default_the_arguments_or_says_none_was_name
 
 @pytest.mark.parametrize("args, said", [
     ({}, "순간값(조회 시각)"),
-    ({"since": "1h"}, "순간값(조회 시각)"),
+    ({"since": "1h"}, "범위 창 since=1h"),
     ({"range": True, "since": "6h"}, "범위 창 since=6h"),
     ({"range": "true"}, "범위 창 미지정"),
     (BOTH, "범위 창 12-08 03:00~04:00 UTC"),

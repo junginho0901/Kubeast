@@ -408,11 +408,16 @@ async def screen_assist(
     notices = [{"id": "no_metrics_query", "args": {"kind": unanswerable}}] if unanswerable else []
     notices += sa.notices_of(answer, task=body.task, panel=panel, facts=facts, namespaces=body.namespaces, log_label=body.namespace_label,
                               truncated=body.namespaces_truncated)
-    # every change the answer proposed was dropped: its sentence may say one was made
+    # a change the answer proposed was dropped: its sentence may say it was made, so it is not shown, and the screen says
+    # which of the two happened. One held for a namespace is offered by the screen itself
     proposes = body.task not in ("explain_panel", "explain_transform") and body.task not in sa.NOTE_TASKS
-    if (body.facts is not None and proposes and answer["dropped"] and not answer["actions"] and not moved
-            and not answer.get("namespace_held") and not unanswerable and not answer["invalid"]):
-        notices.append({"id": "nothing_changed"})
+    unmade = [d for d in answer["dropped"] if d["reason"] != "namespace_not_listed"]
+    if body.facts is not None and proposes and unmade and not answer["invalid"]:
+        answer["say"] = ""
+        if answer["actions"] or moved:
+            notices.append({"id": "part_dropped"})
+        elif not unanswerable:
+            notices.append({"id": "nothing_changed"})
     extra = {**({"notices": notices} if notices else {}), **({"look_for": words} if (words := sa.look_for_of(parsed, facts)) else {}),
              **({"cut": True} if cut else {})}
     if answer["invalid"]:

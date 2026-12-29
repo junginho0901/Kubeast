@@ -1,4 +1,5 @@
 import { drawnOf, type Facts } from '../ai/facts'
+import { drawnRange } from '../ai/thresholdScale'
 import type { PanelResult } from '../panels/common'
 import { allValuesEmpty } from '../panels/emptyReason'
 
@@ -24,5 +25,5 @@ export function emptyRun(ran: Run | null, read: Read, draft: string, cluster?: s
 export function drawnRun(ran: Run | null, read: Read, draft: string, cluster?: string): Facts['drawn'] {
   const r = read.result
   if (!r || !ended(ran, read, draft, cluster) || resultIsEmpty(r)) return undefined
-  return drawnOf({ series: r.frames.length, log_lines: r.logs.length, traces: r.traces?.length, spans: r.trace?.spans.length })
+  return drawnOf({ series: r.frames.length, log_lines: r.logs.length, traces: r.traces?.length, spans: r.trace?.spans.length, ...drawnRange(r.frames) })
 }

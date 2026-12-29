@@ -401,6 +401,17 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Templates tab says when your dashboards could not be read, so a template in use is not marked; a graph group's Pod list that could not be read shows no count instead of 0.
 - Settings → Cluster access says that its setting could not be read, instead of leaving the section out.
 - The Nodes and Pods tabs of Monitoring ask a cluster that refuses the credentials once a minute, not every five seconds.
+- AI: a metric query given a window (`since`) is read as a range over it, unless its expression already has a period that long or longer, which is read at one moment.
+- AI: a log query run again with the store's namespace label says so, and the query it gives is the one that ran.
+- AI: an empty metrics or log query names the label or value that is not there, with what the store has.
+- AI: a metric-name list that has to be cut keeps the names of the namespace asked about first, and finds singular and plural.
+- AI dashboards: a board of one namespace keeps its panels to it, a window too short for its store is widened or explained, the answer no longer says a dropped change was made, and a new board's short lines are spread over the width.
+- AI dashboards: a board of one namespace passes over panels of one trace, takes `exported_namespace` first where a metric has it, and names only labels shaped as labels.
+- AI: a store's value is shown only when it is written like a name.
+- AI help now learns the lowest and highest number the queries returned for what a panel or Explore drew (only those two numbers, and none with a transformation, an expression or a hidden query).
+- A level filter that meets lines with no level is checked also when the count is 0 at every point or no pattern is found, and the screen offers a text search.
+- The log level read also says how the lines are written: JSON, logfmt or text, and up to twelve field names with their kinds. A name is told only when two lines have it and it reads as a name.
+- Where the level could not be read, AI tries one level filter before counting words.
 
 ### Security
 

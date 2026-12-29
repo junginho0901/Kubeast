@@ -428,12 +428,13 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "name": "metrics_query",
             "description": (
                 "Run a PromQL expression against the Prometheus Kubeast reads for this cluster (its own Prometheus Service, or the external store "
-                "registered for it — Kubeast adds the cluster matcher). Instant by default; range=true returns points over since (default 1h, at most "
-                "168h), or over since_time–until_time for a fixed window; step is automatic (at least 15s). Do not guess metric or label names: find "
+                "registered for it — Kubeast adds the cluster matcher). Instant by default (one moment: put a period to total or average over "
+                "in the expression, e.g. increase(m[24h])); range=true, since or since_time–until_time return points over a window "
+                "(default 1h, at most 168h; since alone is one value where the expression already looks back that far). Do not guess metric or label names: find "
                 "them first with metrics_names and metrics_labels. Aggregate when many series may match (sum by (namespace), topk(10, …)): "
                 "results are capped at 100 series and 120 points each, and a result marked truncated must not be answered from — narrow it and query "
                 "again. {\"status\":\"unavailable\"} means no Prometheus reaches this cluster: use get_pod_metrics / get_node_metrics for current "
-                "values and say that history is unavailable. The tool is only offered when the cluster has the Prometheus feature. To show the "
+                "values and say that history is unavailable. To show the "
                 "user a trend, set chart=true with a short title and the unit: the user sees that range result as a graph under your answer — "
                 "at most 2 graphs per answer, aggregated to a few series (topk) first."
             ),
@@ -443,7 +444,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                     "promql": {"type": "string", "description": "PromQL expression, e.g. sum(rate(container_cpu_usage_seconds_total{namespace=\"shop\"}[5m])) by (pod)"},
                     "range": {"type": "boolean", "description": "Return a series of points over since instead of one value"},
                     "since": {"type": "string", "description": "Range window back from now, e.g. 30m, 6h, 48h (default 1h, max 168h)"},
-                    "since_time": {"type": "string", "description": "Start of a fixed window: 2d, 24h or an RFC3339 time (makes it a range query)"},
+                    "since_time": {"type": "string", "description": "Start of a fixed window: 2d, 24h or an RFC3339 time"},
                     "until_time": {"type": "string", "description": "End of that window, an RFC3339 time (default now)"},
                     "step": {"type": "integer", "description": "Seconds between points (default: window/120, at least 15)"},
                     "chart": {"type": "boolean", "description": "Also show this range result to the user as a graph under your answer (makes it a range query)"},
@@ -459,15 +460,16 @@ K8S_READONLY_TOOLS: List[Dict] = [
         "function": {
             "name": "metrics_names",
             "description": (
-                "Find metric names in this cluster's Prometheus (seen in the last hour) whose name contains pattern, with type and help text when "
-                "the store keeps them. Call it before writing PromQL for a metric you have not seen in a result — it is the quickest way to learn "
-                "what exists. Node metrics are node_* (node-exporter) or system_* (OpenTelemetry hostmetrics, node in the k8s_node_name label): "
+                "Find metric names in this cluster's Prometheus (seen in the last hour) whose name contains pattern (singular or plural). "
+                "Call it before writing PromQL for a metric you have not seen in a result; for a "
+                "question about a namespace pass it: that namespace's names come first. Node metrics are node_* (node-exporter) or system_* (OpenTelemetry hostmetrics, node in the k8s_node_name label): "
                 "check which one is there. Returns total and up to limit names; truncated means narrow the pattern."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "pattern": {"type": "string", "description": "Part of the metric name, case-insensitive, e.g. memory, http_requests, restarts"},
+                    "pattern": {"type": "string", "description": "Part of the metric name, any case, e.g. memory, http_request"},
+                    "namespace": {"type": "string", "description": "Namespace the question is about"},
                     "limit": {"type": "integer", "description": "Names to return (default 50, max 200)"},
                 },
             },

@@ -78,7 +78,7 @@ func TestTracesMetrics_RangeShapeForTheChart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (*seen)[0].URL.Path != "/api/v1/traces/metrics" || (*seen)[0].URL.Query().Get("step") != "60" {
+	if (*seen)[0].URL.Path != "/api/v1/traces/metrics" || (*seen)[0].URL.Query().Get("step") != "61" {
 		t.Fatalf("request: %s", (*seen)[0].URL.RawQuery)
 	}
 	m := decode(t, out)

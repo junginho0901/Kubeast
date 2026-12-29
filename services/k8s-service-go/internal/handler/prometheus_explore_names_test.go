@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +47,32 @@ func TestPrometheusMetrics_PartsAndUnlisted(t *testing.T) {
 	if rec.Code != 200 || got.Total != 3 || !got.Truncated || len(got.Metrics) != 1 || got.Metrics[0]["name"] != "a_duration_bucket" ||
 		got.Unlisted.Count != 2 || len(got.Unlisted.ByPrefix) != 2 || got.Unlisted.ByPrefix[0].Prefix != "y" || got.Unlisted.ByPrefix[1].Prefix != "z" {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// ?namespace= orders the list by Kubernetes names alone: what would not be one is left out and never reaches a selector,
+// and the names are answered either way.
+func TestPrometheusMetrics_NamespaceTakesNamesAlone(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "true")
+	t.Setenv("PROMETHEUS_SERVICE", "monitoring/prometheus:9090")
+	var asked []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Query()["match[]"]...)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","data":["up"]}`))
+	}))
+	t.Cleanup(api.Close)
+	h := metricsHandler(t, api.URL)
+	for _, v := range []string{"shop", "shop,billing", `shop"}`, "a.*", "Shop", "a, b", "*", "a,b,c,d,e,f,g"} {
+		if rec := consoleGet(h, h.PrometheusMetrics, "/api/v1/prometheus/metrics?"+url.Values{"namespace": {v}}.Encode()); rec.Code != 200 {
+			t.Errorf("%q: %d %s", v, rec.Code, rec.Body.String())
+		}
+	}
+	for _, match := range asked {
+		for _, not := range []string{`shop\"}`, ".*", "Shop", " b", "f"} {
+			if strings.Contains(match, not) {
+				t.Errorf("selector %s", match)
+			}
+		}
 	}
 }

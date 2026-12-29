@@ -58,10 +58,16 @@ describe('the sentence of a view answer', () => {
     const a = await answered([], [], true)
     expect([a.say, a.late]).toEqual([SAID, true])
   })
-  it('stays where a part of the changes went in', async () => {
-    const a = await answered([{ id: 'set_variable', args: { name: 'env', value: 'dev' } }], [{ id: 'remove_filter', reason: 'unknown_filter' }])
-    expect(a.say).toBe(SAID)
-    expect(a.notices.some((n) => n.id === 'nothing_changed')).toBe(false)
+  it('is not shown where only a part of the changes went in, and the screen says so', async () => {
+    const env = (value: string) => ({ id: 'set_variable', args: { name: 'env', value } })
+    for (const [actions, dropped] of [[[env('dev')], [{ id: 'remove_filter', reason: 'unknown_filter' }]], [[env('dev'), env('nowhere')], []]]) {
+      const a = await answered(actions, dropped)
+      expect([a.say, a.notices.map((n) => n.id).filter((id) => id.endsWith('_changed') || id === 'part_dropped')]).toEqual(['', ['part_dropped']])
+      fakeUnmount()
+    }
+  })
+  it('stays where every change went in', async () => {
+    expect((await answered([{ id: 'set_variable', args: { name: 'env', value: 'dev' } }])).say).toBe(SAID)
   })
   it('stays where there was nothing to change', async () => {
     expect((await answered([{ id: 'set_variable', args: { name: 'env', value: 'prod' } }])).say).toBe(SAID)

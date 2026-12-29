@@ -68,6 +68,27 @@ beforeEach(() => {
 })
 
 describe('the AI help hook', () => {
+  // what the queries returned is told only where it is what the panel draws
+  const math = { refId: 'C', hide: false, ext: { datasource: { type: '__expr__', uid: '__expr__' }, type: 'math', expression: '$A / $B * 100' } }
+  it.each([
+    ['hidden queries and an expression', [{ refId: 'A', expr: 'a', hide: true }, { refId: 'B', expr: 'b', hide: true }, math], []],
+    ['a calculated field', [{ refId: 'A', expr: 'a' }], [{ id: 'calculateField', options: {} }]],
+    ['a reduce', [{ refId: 'A', expr: 'a' }], [{ id: 'reduce', options: { reducers: ['sum'] } }]],
+    ['one hidden query', [{ refId: 'A', expr: 'a' }, { refId: 'B', expr: 'b', hide: true }], []],
+  ])('tells no range of the values with %s', async (_, queries, transforms) => {
+    post.mockResolvedValue(answer())
+    current = { ...first, form: { ...first.form, queries: queries as never, transforms: transforms as never } }
+    await hook({ drawn: { series: 1 }, drawnValues: { min: 10, max: 120000 } }).run('adjust', 'thresholds')
+    expect((post.mock.calls[0][1] as { facts: { drawn: unknown } }).facts.drawn).toEqual({ series: 1 })
+  })
+
+  it('tells it of plain queries, and with a transformation that is off', async () => {
+    post.mockResolvedValue(answer())
+    current = { ...first, form: { ...first.form, transforms: [{ id: 'reduce', options: {}, disabled: true }] as never } }
+    await hook({ drawn: { series: 1 }, drawnValues: { min: 1, max: 3 } }).run('adjust', 'thresholds')
+    expect((post.mock.calls[0][1] as { facts: { drawn: unknown } }).facts.drawn).toEqual({ series: 1, min: 1, max: 3 })
+  })
+
   it('explains with the unit each query is drawn in, not the panel\'s default for all', async () => {
     post.mockResolvedValue(answer({ say: 'x' }))
     const written = {
@@ -1175,6 +1196,14 @@ describe('the answer card and the two ways of writing', () => {
     expect(sent().facts).toMatchObject({ made_from: 'lines of b', result: { ref: 'B', rows: 0, why: 'each condition matches alone, none match together' } })
     // what was tried for query A is none of B's
     expect(sent().facts.tried).toBeUndefined()
+  })
+
+  it('tells a fix of an empty query which filter value the store does not have, without a press of "Why is it empty?"', async () => {
+    other.mockImplementation(async (_url: string, o?: { params?: { label?: string } }) => ({ data: { available: true, values: o?.params?.label === 'namespace' ? ['shop-prod', 'billing'] : [], names: ['namespace'], metrics: [] } }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{namespace="shop"}' }] } }
+    post.mockResolvedValue(answer())
+    await hook({ empty: true, error: '' }).run('fix_query')
+    expect(sent().facts).toMatchObject({ result: { rows: 0, why: 'namespace="shop" is not among the values of namespace in the time range shown. It may be right and have had no data yet.' } })
   })
 
   it('says the metrics store is shared when a name is missing from a metric query, whichever query stands first, and of no other', async () => {

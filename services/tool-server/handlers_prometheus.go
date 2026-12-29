@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -97,13 +98,26 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 	if pattern != "" {
 		q.Set("pattern", pattern)
 	}
+	namespace := strings.TrimSpace(argString(args, "namespace", ""))
+	if namespace != "" {
+		q.Set("namespace", namespace)
+	}
 	parts := []string(nil)
 	if metricNameParts() {
+		// searched without its plural ending, a word is found in names written either way
+		if pattern != "" {
+			q.Set("pattern", eitherNumber(pattern))
+			q.Set("prefer", pattern)
+		}
 		// the store holds the names: it keeps those that hold every part in order and counts the names a cut list leaves out
 		if parts = patternParts(pattern); len(parts) > 1 {
+			for i := range parts {
+				parts[i] = eitherNumber(parts[i])
+			}
 			q.Set("parts", strings.Join(parts, ","))
 		}
 		q.Set("unlisted", "1")
+		q.Set("spread", "1")
 	}
 	var reply struct {
 		Metrics   []map[string]interface{} `json:"metrics"`
@@ -111,11 +125,16 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		Truncated bool                     `json:"truncated"`
 		Unlisted  *unlistedNames           `json:"unlisted"`
 		Warnings  []string                 `json:"warnings"`
+		// how many of the listed names, the first ones, the namespace asked for has
+		NamespaceNames *int `json:"namespace_names"`
 	}
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/metrics", q, promAlternative, &reply); done {
 		return out, err
 	}
 	result := map[string]interface{}{"pattern": pattern, "total": reply.Total, "metrics": reply.Metrics}
+	if namespace != "" && reply.NamespaceNames != nil {
+		result["namespace"], result["namespace_names"] = namespace, *reply.NamespaceNames
+	}
 	switch {
 	case reply.Total == 0 && metricNameParts():
 		result["hint"] = metricPartsNoneHint
@@ -129,7 +148,7 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		}
 		// a cut list is long and the model reads the front of it: the counts of what is not listed come before the names
 		sayPartial(result, reply.Warnings, reply.Total)
-		return marshalOrdered(result, []string{"pattern", "total", "truncated", "warnings", "unlisted", "hint"}, []string{"metrics"})
+		return marshalOrdered(result, []string{"pattern", "total", "truncated", "namespace", "namespace_names", "warnings", "unlisted", "hint"}, []string{"metrics"})
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = fmt.Sprintf("Only %d of %d names are listed. Narrow the pattern before choosing one.", len(reply.Metrics), reply.Total)
@@ -169,10 +188,44 @@ func (u *unlistedNames) plain() map[string]interface{} {
 	return out
 }
 
-// metricNamesCutHint is the hint of a cut name list: the names are in the store's order, so a name that is not listed is not a
-// name that is not there.
+// eitherNumber is a word, or a pattern's last word, without the ending that tells one from many, so that it is part of the
+// name written either way (restarts and restart, policy and policies). The endings of ss, us and is stay. A last s alone
+// comes off down to three letters (pods, keys); any other ending stays where fewer than four would be left.
+func eitherNumber(word string) string {
+	stem := singularStem(word)
+	lastS := len(word) == len(stem)+1 && (strings.HasSuffix(word, "s") || strings.HasSuffix(word, "S"))
+	if n := len([]rune(stem)); n >= 4 || n == 3 && lastS {
+		return stem
+	}
+	return word
+}
+
+func singularStem(word string) string {
+	lower := strings.ToLower(word)
+	cut := func(n int) string { return word[:len(word)-n] }
+	ends := func(endings ...string) bool {
+		return slices.ContainsFunc(endings, func(e string) bool { return strings.HasSuffix(lower, e) })
+	}
+	switch {
+	case len(word) <= 3 || len(lower) != len(word):
+		return word
+	case len(word) > 4 && ends("ies"):
+		return cut(3)
+	case ends("sses", "uses", "xes", "ches", "shes"):
+		return cut(2)
+	case ends("ss", "us", "is"):
+		return word
+	case ends("s"):
+		return cut(1)
+	case ends("y") && !strings.ContainsRune("aeiou", rune(lower[len(lower)-2])):
+		return cut(1)
+	}
+	return word
+}
+
+// metricNamesCutHint is the hint of a cut name list: a name that is not listed is not a name that is not there.
 func metricNamesCutHint(listed, total int) string {
-	return fmt.Sprintf("%d of %d names are listed, in the order the store gives them; the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with metrics_labels (label __name__, the selector of that workload).", listed, total, total-listed)
+	return fmt.Sprintf("%d of %d names are listed, a few of each first word (a namespace's own first); the other %d are not shown, so a name missing here is not a name missing from the store. `unlisted` counts them by the word they start with. To see them search a word the name holds (several words, separated by _ or a space, must come in that order), or list one workload's names with metrics_labels (label __name__, the selector of that workload).", listed, total, total-listed)
 }
 
 // handlePrometheusLabels lists label names on the series a selector matches,
@@ -218,6 +271,11 @@ func handlePrometheusLabels(ctx context.Context, args map[string]interface{}, he
 		result["hint"] = "The list is cut. Add a matcher to the selector to narrow it before relying on it."
 	}
 	sayPartial(result, reply.Warnings, found)
+	if found == 0 && len(reply.Warnings) == 0 && emptyResultWhyRead() {
+		if said := emptyLabelsWhy(ctx, headers, label, selector, argString(args, "since", "")); said != "" {
+			result["empty_why"] = said
+		}
+	}
 	cut, window := "", ""
 	if reply.Truncated {
 		unit := "names"

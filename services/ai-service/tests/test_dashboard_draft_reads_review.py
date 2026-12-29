@@ -110,7 +110,7 @@ async def test_past_the_first_200_names_the_ones_the_templates_read_are_still_fo
     out = await _gather(stores)
     assert "web/rps: Requests (reqps)" in out.text and "http_requests_total" in out.text and "no/" not in out.text
     assert "in all" not in out.text.splitlines()[1] and "more are there" in out.text and out.names[2] is True
-    assert len(stores.seen) == 5  # one more than a cluster whose names fit one answer
+    assert len(stores.seen) == 6  # past a cluster whose names fit one answer: the templates' names, the namespace's
 
 
 async def test_the_second_read_that_did_not_answer_is_said():
