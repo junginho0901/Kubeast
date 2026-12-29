@@ -121,6 +121,7 @@ The built-in Write role has the new permission `resource.alertrule.write`. A cus
 - **With access limited to namespaces, the AI and MCP tools answer of those namespaces** and their Namespace objects. Other objects that have no namespace are answered as `cannot be seen in this scope`.
 - With tool-server's `TOOL_SERVER_KUBECTL_PROXY=false`, the kubectl tools refuse a caller whose access is limited to namespaces.
 - MCP with an API key: when auth-service cannot check the key, the answer is `503` with `Retry-After`, not `401`.
+- `metrics_query` with `since` alone now returns points over that window, unless the expression already looks back that far. For one value, put the period in the expression.
 
 ## AI tool names
 

@@ -121,6 +121,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - **권한이 네임스페이스로 제한돼 있으면 AI와 MCP 도구는 그 네임스페이스와 그 Namespace 객체만 답합니다.** 네임스페이스가 없는 다른 객체는 `cannot be seen in this scope`로 답합니다.
 - tool-server의 `TOOL_SERVER_KUBECTL_PROXY=false`이면 kubectl 도구는 네임스페이스로 제한된 사용자를 거절합니다.
 - API 키로 쓰는 MCP: auth-service가 키를 확인할 수 없으면 `401`이 아니라 `Retry-After`가 붙은 `503`을 답합니다.
+- `since`만 준 `metrics_query`는 이제 그 구간의 점들을 돌려줍니다. 식이 이미 그만큼 뒤를 보면 값 하나입니다. 값 하나가 필요하면 식에 기간을 쓰세요.
 
 ## AI 도구 이름
 
