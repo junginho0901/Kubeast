@@ -83,6 +83,29 @@ func TestLineShapesCountNoPairWithoutAValue(t *testing.T) {
 	}
 }
 
+// An "=" followed at once by a separator ends a value and starts no pair; a value that only begins unusually is one.
+func TestLineShapesCountNoPairThatStartsWithASeparator(t *testing.T) {
+	short, word := "YWRt"+"aW4", "cGFzc3"+"dvcmQ"
+	for _, sep := range []string{":", ";", ",", ")", "]", "}", ">", "="} {
+		for _, line := range []string{
+			"user " + short + "=" + sep + word + "= status=200 took=3ms",
+			"level=info status=200 method=GET path=/api/users took=12ms bytes=1234 user " + short + "=" + sep + word + "=",
+		} {
+			b, _ := json.Marshal(shapesOfLines(textLines(line, line), false))
+			if strings.Contains(string(b), short) {
+				t.Errorf("%q: %q is told: %s", line, short, b)
+			}
+		}
+	}
+	line := `path=/usr x=(a) t=-1 u="a b" k=[1,2]`
+	b, _ := json.Marshal(shapesOfLines(textLines(line, line), false))
+	for _, name := range []string{"path", "x", "t", "u", "k"} {
+		if !strings.Contains(string(b), `"name":"`+name+`"`) {
+			t.Errorf("%q: %q is not told: %s", line, name, b)
+		}
+	}
+}
+
 // A letter or a digit of any script makes a value.
 func TestLineShapesCountAPairWithALetterOfAnyScript(t *testing.T) {
 	line := "사용=가나다 status=200 note=é count=٣"
