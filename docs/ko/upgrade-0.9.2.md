@@ -172,6 +172,10 @@ helm rollback kubeast <revision> -n kubeast
 
 `alerting.mode: c`를 켰으면 되돌리기 전에 [엔진 켜기 · 끄기](configuration.md#알림-모드-alertingmode)의 순서로 먼저 끕니다. 규칙을 끄고 해소 알림이 나갈 때까지 기다립니다. 엔진을 켠 채 되돌리면 울리던 알림이 알림함에 `firing`으로 남고 해소를 보낼 것이 없습니다.
 
+0.9.2에서 만든 답은 저장한 대화에 남습니다. 0.9.x에서는 `metrics_query`나 `logs_query`로 읽은 답의 그래프 아래에 **패널로 저장**이 없고, 그래프가 아닌 읽기에는 표나 로그 카드가 없습니다. [새 도구 이름](#ai-도구-이름)으로 바꾼 MCP 클라이언트는 옛 이름으로 되돌리세요. 0.9.x는 새 이름에 `unknown tool`로 답합니다.
+
+Docker Compose는 되돌아갈 태그(`v0.9.1`이나 `v0.9.0`)를 받고 `./install-docker.sh --port <쓰는 포트>`를 실행합니다. `docker compose up -d`를 직접 실행한다면 그 뒤에 `docker compose restart gateway`를 실행하세요.
+
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`, 그리고 [AI 도구 이름](#ai-도구-이름)의 새 `ai.tool.` 이름 여덟 개입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`, `ai.tool.*`, `*` 같은 와일드카드는 그대로 둡니다). 업그레이드가 지운 이전 도구 권한은 되살아나지 않으므로, 되돌린 뒤 그 도구가 필요한 사용자 정의 역할에서 다시 고르십시오. 업그레이드가 끝나기 전에 되돌렸으면 auth-service를 한 번 다시 시작하십시오(`kubectl -n kubeast rollout restart deploy/auth-service`). 기본 역할은 auth-service가 켜질 때 권한을 받습니다.
 
 업그레이드는 데이터베이스를 스키마 61에서 68로 올립니다. 마이그레이션 00062~00066과 00068은 더하기만 하고(00068은 지표 저장소의 수집 간격이며 0.9.x는 건드리지도 쓰지도 않습니다. 15초보다 뜸하게 수집하는 저장소는 업그레이드 뒤 Admin → Clusters의 **수집 간격** 칸이나 `features.prometheus.scrapeInterval`에 적으세요), 00067은 프로파일 저장소 종류로 `parca`를 허용합니다. 0.9.x는 Parca 저장소를 읽지 않습니다. Parca 저장소가 클러스터의 기본 프로파일 저장소이면, 0.9.x에서 다른 저장소를 지정하지 않은 읽기는 프로파일이 설정되지 않았다고 답합니다.

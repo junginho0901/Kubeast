@@ -25,7 +25,7 @@ Kubeast에서는 여러 Kubernetes 클러스터를 웹 콘솔 하나로 관리�
 ## 빠른 시작
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
   --namespace kubeast --create-namespace
 ```
 

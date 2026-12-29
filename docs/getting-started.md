@@ -14,7 +14,7 @@ Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the
 Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.2/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # Set the chart version
-bash install.sh --version 0.9.1
+bash install.sh --version 0.9.2
 ```
 
 > Prerequisites: `kubectl`, `helm`, and a reachable Kubernetes cluster.
@@ -40,13 +40,13 @@ bash install.sh --version 0.9.1
 ### Option 2. Using Helm directly
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # optional: can also be registered in the UI later
 
 # Lightest: console, management and audit only, without AI or cache (6 pods, docs/architecture.md "Resource usage")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.2/helm/kubeast/values-minimal.yaml
 ```
 
 #### On EKS, with your own sign-in and database
@@ -74,9 +74,9 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 -
 4. Install:
 
    ```bash
-   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.1/helm/kubeast/values-eks.yaml
+   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.2/helm/kubeast/values-eks.yaml
    # edit values-eks.yaml, then
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
      -n kubeast --create-namespace -f values-eks.yaml
    ```
 
@@ -85,7 +85,7 @@ The gateway is a ClusterIP Service: put your load balancer or Ingress, with its 
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
-git clone --branch v0.9.1 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.9.2 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -115,7 +115,7 @@ Choose the guide for your upgrade. Each one covers what to check beforehand, wha
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
   -n kubeast --reset-then-reuse-values
 ```
 
