@@ -66,7 +66,7 @@ describe('what a fix of an empty query is told of its filter values', () => {
     ['application', '결제', ['주문-api', '결제-api'], '{application="결제"} |= "x"'],
   ])('says only that %s=%s was not seen, with no value of the store', async (label, value, held, expr) => {
     const said = await emptyValuesWhy(of({ [label]: held }), expr)
-    expect(said).toBe(`${label}="${value}" is not among the values of ${label} seen now. There may have been none yet: do not replace it with another value.`)
+    expect(said).toBe(`${label}="${value}" is not among the values of ${label} in the time range shown. It may be right and have had no data yet.`)
     for (const v of held) expect(said).not.toContain(v)
   })
   it('says nothing for a value that is there, or one too long to say whole', async () => {

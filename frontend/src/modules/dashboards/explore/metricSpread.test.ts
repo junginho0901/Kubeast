@@ -54,14 +54,26 @@ describe('a read by a word of the question', () => {
     expect(s.asked.every(([, first]) => first?.[0] === 'shop')).toBe(true)
   })
 
-  it('fills the room the namespace leaves with the other names its read gave', async () => {
-    const s = store([...family('aaa', 3000), 'zz_latency_a', 'zz_latency_b'], ['zz_latency_a'])
+  it('stops the names that hold none of the words at eighty, once a word found some, and says the list is cut', async () => {
+    const s = store([...family('aaa', 150), 'zz_latency_a', 'zz_latency_b'], ['zz_latency_a'])
     const got = await findMetricNames(s.read, 'shop latency', { namespaces: ['shop'] })
-    expect(got.names).toHaveLength(200)
+    expect(got.names).toHaveLength(80)
+    expect(got.names.slice(0, 2)).toEqual(['zz_latency_a', 'zz_latency_b'])
+    expect(got.cut).toBe(true)
+  })
+
+  it('keeps every name that holds a word, past eighty', async () => {
+    const s = store([...family('aaa', 3000), ...family('latency', 150)], ['latency_0000'])
+    const got = await findMetricNames(s.read, 'shop latency', { namespaces: ['shop'] })
+    expect(got.names.filter((n) => n.startsWith('latency'))).toHaveLength(150)
+    expect(got.names).toHaveLength(150)
   })
 })
 
-it.each(['shop 말고 다른 곳의 latency', 'latency except shop', 'latency not in shop'])('does not put first the names of a namespace left out: %s', async (question) => {
+it.each([
+  'shop 말고 다른 곳의 latency', 'latency except shop', 'latency not in shop',
+  'shop은 빼고 latency', 'shop을 제외한 latency', 'shop 네임스페이스는 제외하고 latency', 'shop 네임스페이스를 뺀 latency', 'latency excluding namespace shop', 'latency other than shop',
+])('does not put first the names of a namespace left out: %s', async (question) => {
   const s = store(family('a_latency', 300), [])
   const got = await findMetricNames(s.read, question, { namespaces: ['shop'], picked: 'shop' })
   expect(got.words).not.toContain('shop')

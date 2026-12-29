@@ -128,6 +128,9 @@ export interface FoundNames {
   words: string[]
 }
 
+// once a word of the question found names, the ones that hold no word fill the list up to this many only
+const WORDLESS_FILL = 80
+
 // the most reads of names one question makes, the read of every name included
 const NAME_READS_MAX = 5
 
@@ -157,8 +160,8 @@ function saidAsPlace(question: string, name: string): boolean {
 // Whether a name is written as what to leave out (`except shop`, `shop 말고`)
 function leftOut(question: string, name: string): boolean {
   const n = `(?<![a-z0-9_.-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_-]|\\.[a-z0-9])`
-  const before = `\\b(?:excluding|exclude|except|without|besides|not)\\s+(?:(?:in|from|on|of|for)\\s+)?(?:the\\s+)?["']?${n}`
-  const after = `${n}["']?\\s*(?:(?:namespace|ns|네임스페이스)\\s*)?(?:빼|제외|말고)`
+  const before = `\\b(?:excluding|exclude|except|without|besides|not|other than)\\s+(?:(?:in|from|on|of|for)\\s+)?(?:the\\s+)?(?:(?:namespaces?|ns)\\s+)?["']?${n}`
+  const after = `${n}["']?(?:은|는|을|를)?\\s*(?:(?:namespace|ns|네임스페이스)(?:은|는|을|를)?\\s*)?(?:빼고|뺀|빼|제외|말고)(?!먹)`
   return new RegExp(`${before}|${after}`, 'i').test(question)
 }
 
@@ -283,12 +286,17 @@ export async function findMetricNames(read: ReadNames, question: string, { names
     answers.push(got)
     names = [...new Set([...names, ...got.names])]
   }
-  const picked = pickMetricNames([text, ...about, ...place].join(' '), names, limit, inside)
+  const asked = [text, ...about, ...place].join(' ')
+  const ranked = pickMetricNames(asked, names, limit, inside)
+  const sought = questionTerms(asked).filter((t) => !BROAD.has(t))
+  const holds = (n: string) => sought.some((t) => n.toLowerCase().includes(eitherNumber(t)))
+  let fill = Math.max(0, WORDLESS_FILL - ranked.filter(holds).length)
+  const picked = real > 0 ? ranked.filter((n) => holds(n) || fill-- > 0) : ranked
   const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed
   const readWithin = answers.find((a) => a.namespaces?.length)?.namespaces ?? cached?.namespaces
-  return { ...(readWithin ? { namespaces: readWithin } : {}), names: picked, cut: !whole || names.length > limit, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
+  return { ...(readWithin ? { namespaces: readWithin } : {}), names: picked, cut: !whole || names.length > limit || picked.length < ranked.length, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
 }
 
 // The metric names an Explore example question needs, as the cluster must hold them (logs and traces ones need none)

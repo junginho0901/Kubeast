@@ -83,6 +83,8 @@ export interface BuilderSource {
   forAI?(): BuilderSource
 }
 
+const FIRSTS_KEPT = 60
+
 class OverBudget extends Error {}
 
 function reason(err: unknown): string {
@@ -107,16 +109,26 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
       return dashboardQueries.run(run)
     })
 
+  // the answered reads with namespaces put first, so a press of the same question spends none of the reads
+  const firsts = new Map<string, MetricsAnswer>()
+
   async function metricsFirst(pattern: string, first: string[]): Promise<MetricsAnswer> {
     // a whole list already read is in no need of another order
     const whole = first.length === 0 ? known.get(pattern) : undefined
     if (whole && !whole.truncated && !whole.warnings) return whole
+    const key = `${first.join(',')}\n${pattern}`
+    const before = firsts.get(key)
+    if (before) return before
     try {
       const answer = await counted(['dashboards', 'explore', 'metrics', cluster, 'first', first.join(','), pattern, ...named], () => api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store, first))
-      return {
+      const got: MetricsAnswer = {
         items: answer.available === false ? [] : (answer.metrics ?? []).map(nameOf), truncated: !!answer.truncated, warnings: answer.warnings,
         missing: answer.available === false ? true : undefined, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0,
       }
+      // the oldest goes first once it holds this many
+      if (firsts.size >= FIRSTS_KEPT) firsts.delete(firsts.keys().next().value!)
+      firsts.set(key, got)
+      return got
     } catch (err) {
       return { items: [], truncated: false, failed: reason(err) }
     }

@@ -89,7 +89,7 @@ describe('the names found for a question', () => {
     expect(got.words).toEqual(['deployment', 'user_service'])
     // the other names of that read fill the room left, after the ones the words and the namespace give
     expect(got.names[0]).toBe('kube_deployment_status_replicas')
-    expect(got.names).toHaveLength(200)
+    expect(got.names).toHaveLength(80)
   })
 
   it('keeps a word that only sits inside a longer name of the list, and a name the list does not have', async () => {

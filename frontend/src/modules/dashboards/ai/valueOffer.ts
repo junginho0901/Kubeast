@@ -56,13 +56,13 @@ const WHY_CHARS = 300
 // the longest a fix waits for these reads, all of them together
 const WHY_WAIT_MS = 2500
 
-/** What a fix of a query that found nothing is told of its filter values, '' for nothing to say: that a value the query holds was not seen. No value of the store is in it, so a right query is not rewritten to another one. */
+/** What a fix of a query that found nothing is told of its filter values, '' for nothing to say: that a value the query holds is not there in the time range shown. No value of the store is in it, so a right query is not rewritten to another one. */
 export async function emptyValuesWhy(source: Pick<CompletionSource, 'suggest'>, expr: string): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<ValueOffer[]>((resolve) => { timer = setTimeout(() => resolve([]), WHY_WAIT_MS) })
   const [offer] = await Promise.race([offerValues(source, '', expr).catch(() => []), late])
   clearTimeout(timer)
   if (!offer) return ''
-  const said = `${offer.label}="${offer.value}" is not among the values of ${offer.label} seen now. There may have been none yet: do not replace it with another value.`
+  const said = `${offer.label}="${offer.value}" is not among the values of ${offer.label} in the time range shown. It may be right and have had no data yet.`
   return said.length > WHY_CHARS ? '' : said
 }
