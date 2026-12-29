@@ -46,9 +46,8 @@ import SilenceWindow from './engine/SilenceWindow'
 import { matcherText } from '@/components/alertEngine/notifyModel'
 import EngineTab from './engine/EngineTab'
 import EngineStatusLine from './engine/EngineStatusLine'
-import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
 import { exporterPod } from '@/utils/scrapeLabels'
-import { engineTabs, type EngineTabId } from './engine/tabs'
+import { type EngineTabId } from './engine/tabs'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
 import { useDashboardLink } from '@/hooks/useDashboardLink'
@@ -58,6 +57,7 @@ import { MODULES, alertPanels, alertScreenTabs, enabledModules } from '@/modules
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
+import { alertsTabs } from '@/utils/alertsTabs'
 import { alertNamespace, alertResource, alertTargetUnsure, inboxState, liveLineOf, liveStateOf, outsideStoreRead, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
 import { severityClass, skipReason } from '@/utils/investigationFormat'
 import { investigateErrorText, earlierFiringText, investigateNowView } from '@/utils/investigateNow'
@@ -118,12 +118,13 @@ export default function AlertInbox() {
   // tabs a module on adds beside Incidents and Silences: shown for whoever reads the cluster without a namespace limit,
   // as the Alerts menu line; the tab's code is fetched and its read made only once it is pressed
   const modulesOnHere = useModulesOn()
-  const screenTabs = clusterNamespaces?.length ? [] : alertScreenTabs(enabledModules(MODULES, modulesOnHere.names))
+  const moduleScreenTabs = alertScreenTabs(enabledModules(MODULES, modulesOnHere.names))
+  const can = alertsTabs({ features: features.data, clusterId: currentCluster, has, clusterNamespaces, moduleTabs: moduleScreenTabs.length })
+  const screenTabs = can.modules ? moduleScreenTabs : []
   const [screenTab, setModuleTab] = useState<string | null>(null)
   // the engine's own tabs, only with alerting.mode c: choosing any other tab leaves them (each goes through setScreenTab)
   const [engineTab, setEngineTab] = useState<EngineTabId | null>(null)
   const setScreenTab = (id: string | null) => { setModuleTab(id); setEngineTab(null) }
-  const activeScreenTab = screenTabs.find((x) => x.id === screenTab) ?? null
   const [status, setStatus] = useState('')
   const [showSilences, setShowSilences] = useState(false)
   const [showIncidents, setShowIncidents] = useState(false)
@@ -133,6 +134,22 @@ export default function AlertInbox() {
   const [severity, setSeverity] = useState('')
   const [mine, setMine] = useState(false)
   const [openOnly, setOpenOnly] = useState(false)
+  const inbox = inboxState(features.data, features.isPlaceholderData)
+  const storeOn = alertStoreEnabledFor(features.data, currentCluster)
+  // without the inbox the page is the store's silences
+  const inboxOff = inbox === 'off' || inbox === 'aiOff'
+  // every read of the alert store (alerts, silences, routing) asks the whole cluster's pods (resource.pod.read): a grant limited to namespaces has no Silences or Routing tab
+  const storeReadable = can.store
+  const engineOn = features.data?.alerting?.mode === 'c'
+  const engine = can.engine
+  // alerting.mode b: the receivers as they are to be written (AlertmanagerConfig objects), beside the store's Routing tab
+  const modeB = features.data?.alerting?.mode === 'b' && !features.isPlaceholderData
+  const receiversTab = modeB && can.receivers
+  // A person with neither the inbox nor the store's tabs, but another: the screen opens on that one, not on an empty or refused list.
+  const noList = inbox !== 'wait' && !(!inboxOff && !clusterNamespaces?.length && has('resource.pod.read')) && !storeReadable
+  const first = !noList ? null : receiversTab ? 'receivers' : engine.length ? 'engine' : screenTabs.length ? 'module' : null
+  const untouched = screenTab === null && engineTab === null
+  const activeScreenTab = screenTabs.find((x) => x.id === screenTab) ?? (untouched && first === 'module' ? screenTabs[0] : null)
   // the server searches the whole inbox (q), not only the page shown; asked once typing pauses
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -156,7 +173,6 @@ export default function AlertInbox() {
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage: fitted, fit } = useAdaptiveTable({ recalculationKey: `${status}|${all}` })
   const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
 
-  const inbox = inboxState(features.data, features.isPlaceholderData)
   // with Fit the first page is one block that does not depend on the measured count (utils/fitServerPage), so a row
   // height that wavers by a row asks the same read again, a refused one included
   const filter = { status, severity, mine, open: openOnly, q: search, ...(allIds ? { clusters: allIds } : {}), ...serverPageRead(page, rowsPerPage, fit) }
@@ -170,21 +186,10 @@ export default function AlertInbox() {
     placeholderData: keepSameRead(listKey, ['limit', 'offset']),
     refetchInterval: everyUntilRefused(30_000),
     retry: false,
-    enabled: inbox === 'on',
+    enabled: inbox === 'on' && !first,
   })
-  const storeOn = alertStoreEnabledFor(features.data, currentCluster)
-  // without the inbox the page is the store's silences
-  const inboxOff = inbox === 'off' || inbox === 'aiOff'
-  // every read of the alert store (alerts, silences, routing) asks the whole cluster's pods (resource.pod.read): a grant limited to namespaces has no Silences or Routing tab
-  const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')
-  const engineOn = features.data?.alerting?.mode === 'c'
-  const engine = engineOn ? engineTabs({ reads: !clusterNamespaces?.length && has('resource.pod.read'), manages: has(NOTIFY_PERMISSION) }) : []
-  // with no inbox and no alert store the engine's first tab is what the page has to show
-  const activeEngine = activeScreenTab ? undefined : engine.find((x) => x.id === engineTab) ?? (inboxOff && !storeReadable ? engine[0] : undefined)
-  // alerting.mode b: the receivers as they are to be written (AlertmanagerConfig objects), beside the store's Routing tab
-  const modeB = features.data?.alerting?.mode === 'b' && !features.isPlaceholderData
-  const receiversTab = modeB && !clusterNamespaces?.length && has('resource.pod.read')
-  const receiversShown = screenTab === RECEIVERS && receiversTab
+  const activeEngine = activeScreenTab ? undefined : engine.find((x) => x.id === engineTab) ?? (first === 'engine' ? engine[0] : undefined)
+  const receiversShown = (screenTab === RECEIVERS || (untouched && first === 'receivers')) && receiversTab
   const routingShown = showRouting && storeReadable && !activeScreenTab && !activeEngine && !receiversShown
   const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown && !activeEngine && !receiversShown
   // the incidents view needs the inbox (and so AI and the webhook) on; with the inbox off it has no button and no view
@@ -197,7 +202,7 @@ export default function AlertInbox() {
   const storeQuery = useQuery({
     queryKey: ['alert-inbox', 'store', currentCluster],
     queryFn: api.listAlertStoreAlerts,
-    enabled: storeOn && !inboxOff,
+    enabled: storeOn && !inboxOff && !first,
     // read again when the server said after a refusal at the request limit, not at the next minute
     refetchInterval: (q) => unlessRefused(q.state.error, storeRefetchMs(q.state.error)),
     retry: false,
@@ -261,7 +266,7 @@ export default function AlertInbox() {
   }
 
   const silencesRefused = inboxOff && storeOn && !storeReadable
-  useAIContext(inboxOff ? {
+  useAIContext(first && !inboxOff ? null : inboxOff ? {
     summary: `no alert inbox — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : 'alert investigation (features.alertInvestigation.enabled)'} is off, so no alerts come in${silencesRefused ? `. ${forbiddenText}` : ''}`,
     data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled', silences: silencesRefused ? 'refused' : undefined, ...(storeForbidden ? { refused: forbiddenText } : {}) },
   } : data ? {
@@ -303,7 +308,7 @@ export default function AlertInbox() {
       alert_store_limited: limitedUntil !== null ? { read_again_at: new Date(limitedUntil).toISOString() } : undefined,
       alert_store_failed: storeFailedTold,
     },
-  } : null, [inbox, data, clusters, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, error, cut?.listed, cut?.total, forbidden, forbiddenText, storeForbidden])
+  } : null, [first, inbox, data, clusters, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, error, cut?.listed, cut?.total, forbidden, forbiddenText, storeForbidden])
 
   const statusLabel = (s: string) => tr(`alertInbox.status.${s}`, s)
   const loading = isLoading || inbox === 'wait'
@@ -373,7 +378,7 @@ export default function AlertInbox() {
         </Callout>
       )}
       <RefreshFailure failure={!forbidden && rows.length ? failureOf(error, errorUpdatedAt) : null} />
-      {(forbidden || (inboxOff && storeForbidden)) && (
+      {!first && (forbidden || (inboxOff && storeForbidden)) && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-inbox-forbidden">
           {forbiddenText}
         </Callout>
@@ -409,7 +414,7 @@ export default function AlertInbox() {
       />
 
       <div className="flex flex-wrap items-end gap-3 shrink-0">
-        {!inboxOff && (
+        {!inboxOff && !first && (
           <>
             {tab('firing', statusLabel('firing'), counts.firing)}
             {tab('stale', statusLabel('stale'), counts.stale)}

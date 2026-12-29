@@ -328,13 +328,13 @@ describe('the Data sources line of an administrator', () => {
 
 // The same conditions as what /alerts has to show. The Go to window lists the menu's lines, so it follows them.
 describe('the Alerts line', () => {
-  const lines = (over: { mode?: 'a' | 'b' | 'c'; store?: boolean; investigation?: boolean; ai?: boolean; permissions?: string[]; namespaces?: string[] }) => {
+  const lines = (over: { mode?: 'a' | 'b' | 'c'; store?: boolean; investigation?: boolean; ai?: boolean; permissions?: string[]; namespaces?: string[]; dashboards?: boolean }) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const permissions = over.permissions ?? ['menu.dashboard', 'resource.pod.read']
-    qc.setQueryData(['me'], { id: 'u1', name: 'u1', role: { id: 2, name: 'Member', permissions: [] }, created_at: '', updated_at: '', permissions_matrix: { self: permissions }, ...(over.namespaces ? { cluster_namespaces: { self: over.namespaces } } : {}) })
+    qc.setQueryData(['me'], { id: 'u1', name: 'u1', role: { id: 2, name: 'Member', permissions: [] }, created_at: '', updated_at: '', permissions_matrix: { self: permissions.filter((p) => !p.startsWith('admin.')), '*': permissions.filter((p) => p.startsWith('admin.')) }, ...(over.namespaces ? { cluster_namespaces: { self: over.namespaces } } : {}) })
     qc.setQueryData(['clusters-accessible'], [{ id: 'self', display_name: 'self' }])
     qc.setQueryData(['cluster-features', 'self'], {
-      prometheus: { enabled: false }, modules: { enabled: ['console'] },
+      prometheus: { enabled: false }, modules: { enabled: over.dashboards ? ['console', 'dashboards'] : ['console'] },
       ai: { enabled: over.ai ?? true }, alertInvestigation: { enabled: over.investigation ?? false },
       alertStore: { enabled: over.store ?? false, clusters: ['self'] },
       ...(over.mode ? { alerting: { mode: over.mode } } : {}),
@@ -351,6 +351,15 @@ describe('the Alerts line', () => {
         for (const investigation of [false, true])
           for (const ai of [false, true])
             expect([mode, store, investigation, ai, lines({ mode, store, investigation, ai })]).toEqual([mode, store, investigation, ai, mode === 'b' || mode === 'c' || store || (investigation && ai)])
+  })
+
+  it('is there for a person whose one tab is the module\'s Rules or the engine\'s contact points', () => {
+    expect(lines({ dashboards: true })).toBe(true)
+    expect(lines({ dashboards: true, permissions: ['menu.dashboard'] })).toBe(true)
+    expect(lines({ mode: 'c', permissions: ['menu.dashboard', 'admin.alerting.manage'] })).toBe(true)
+    expect(lines({ dashboards: true, namespaces: ['mon'] })).toBe(false)
+    // the Rules tab of mode b reads the cluster's pods
+    expect(lines({ mode: 'b', dashboards: true, permissions: ['menu.dashboard'] })).toBe(false)
   })
 
   it('is not there for a person the screen has nothing for', () => {
