@@ -48,3 +48,20 @@ func TestPrometheusMetrics_PartsAndUnlisted(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// ?namespace= takes Kubernetes names alone: what would not be one never reaches a selector.
+func TestPrometheusMetrics_NamespaceTakesNamesAlone(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "true")
+	t.Setenv("PROMETHEUS_SERVICE", "monitoring/prometheus:9090")
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","data":["up"]}`))
+	}))
+	t.Cleanup(api.Close)
+	h := metricsHandler(t, api.URL)
+	for v, code := range map[string]int{"shop": 200, "shop,billing": 200, `shop"}`: 400, "a.*": 400, "a,b,c,d,e,f": 400} {
+		if rec := consoleGet(h, h.PrometheusMetrics, "/api/v1/prometheus/metrics?"+url.Values{"namespace": {v}}.Encode()); rec.Code != code {
+			t.Errorf("%q: %d %s", v, rec.Code, rec.Body.String())
+		}
+	}
+}

@@ -46,6 +46,12 @@ func lokiGet(ctx context.Context, headers http.Header, namespace, path string, q
 	return "", false, nil
 }
 
+// ranSaid ends the note of a result that is of the query written again: without it the person is given the one as
+// written, which names a label the store does not keep.
+func ranSaid(field, label string) string {
+	return fmt.Sprintf(" `%s` here is the query that ran. Give the person that one, with %s, not the one you wrote (also for alerts and dashboards), and say the name was changed.", field, label)
+}
+
 // lokiWindow sets start and end on q from since / since_time / until_time
 // (the metrics_query rules: default 1h, at most 7 days — the log store's
 // own limit, 24h by default, refuses more).
@@ -118,10 +124,10 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			case done || err != nil:
 				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. The query with %s gave no answer, so this result is of the query as written: do not read it as none.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 			case len(second.Lines) == 0 && len(second.Series) == 0:
-				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. With that name it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("logql", reply.NamespaceLabel)
 				reply, logql = second, renamed
 			default:
-				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query as written was run again with that name, and this is its result. Say so in the answer. Use %s in further queries and in alert or dashboard expressions.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query was run again with that name, and this is its result.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("logql", reply.NamespaceLabel)
 				reply, logql = second, renamed
 			}
 		}
@@ -178,7 +184,11 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	if emptyResultWhy() && ((reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0)) {
 		result["empty_why"] = lokiEmptyWhy(logql, start, end, time.Duration(step)*time.Second)
-		if emptyResultWhyRead() && !logStoreKindIsVictoriaLogs(reply.Backend) { // the count read below asks for series, which a VictoriaLogs answer has none of
+		switch {
+		case !emptyResultWhyRead():
+		case logStoreKindIsVictoriaLogs(reply.Backend): // the count read asks for series, which a VictoriaLogs answer has none of
+			result["empty_why"] = result["empty_why"].(string) + logWrongLabels(ctx, headers, namespace, logql, true, start.UTC().Format(time.RFC3339), end.UTC().Format(time.RFC3339))
+		default:
 			result["empty_why"] = result["empty_why"].(string) + lokiMoreWhy(ctx, headers, namespace, logql, start, end)
 		}
 		if emptyResultWhyKube() {
@@ -256,6 +266,11 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 		result["hint"] = "Nothing in the window: widen since, or check the namespace."
 		if namespace != "" && reply.Backend != "victorialogs" { // Loki, also a Loki cluster in an install whose default store is VictoriaLogs (its tag is "loki")
 			addStreamCandidates(ctx, headers, q, result, namespace, reply.NamespaceLabel, reply.ServiceLabel)
+		}
+		if label != "" && emptyResultWhyRead() {
+			if said := noSuchLogLabel(ctx, headers, namespace, label, q); said != "" {
+				result["empty_why"] = said
+			}
 		}
 	}
 	cut := ""
@@ -370,10 +385,10 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		case done || err != nil:
 			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. The read with %s gave no answer: do not read this as no patterns.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 		case second.Total == 0:
-			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. With that name it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("selector", reply.NamespaceLabel)
 			reply, selector = second, renamed
 		default:
-			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector as written was run again with that name, and these are its patterns. Say so in the answer.", reply.NamespaceLabel, strings.Join(was, ", "))
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector was run again with that name, and these are its patterns.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("selector", reply.NamespaceLabel)
 			reply, selector = second, renamed
 		}
 	}

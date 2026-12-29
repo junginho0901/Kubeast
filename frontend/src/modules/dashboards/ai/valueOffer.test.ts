@@ -5,7 +5,7 @@ vi.mock('../api', () => ({ queryApi: api, traceApi: {}, QUERY_BASE: '/obs', dash
 
 import '../strings'
 import { completionSource } from '../explore/source'
-import { offerValues } from './valueOffer'
+import { emptyValuesWhy, offerValues } from './valueOffer'
 
 const values: Record<string, string[]> = { app: ['harbor-api', 'kelp', 'quillfish-web'], namespace: ['reef'] }
 const store = (over: { truncated?: boolean; failed?: string } = {}) => ({
@@ -54,5 +54,25 @@ describe('the values offered for a filter the store does not have', () => {
     api.labels.mockResolvedValue({ available: true, values: ['aa-1'] })
     const whole = completionSource({ store: 'prometheus', cluster: 'c', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_key, read) => read() })
     expect(await offerValues(whole, 'A', 'up{pod="zz-real"}')).toHaveLength(1)
+  })
+})
+
+describe('what a fix of an empty query is told of its filter values', () => {
+  const of = (held: Record<string, string[]>) => ({
+    suggest: async (c: { label?: string; prefix: string }) => ({ items: (held[c.label!] ?? []).filter((v) => v.includes(c.prefix)).map((v) => ({ kind: 'value' as const, label: v, insert: v })) }),
+  })
+  it.each([
+    ['namespace', 'shop', ['billing', 'shop-prod'], 'up{namespace="shop"}'],
+    ['application', '결제', ['주문-api', '결제-api'], '{application="결제"} |= "x"'],
+  ])('names the value %s=%s is not there and the nearest first', async (label, value, held, expr) => {
+    const said = await emptyValuesWhy(of({ [label]: held }), expr)
+    expect(said).toBe(`${label}="${value}" matches nothing. Values of ${label} there are, the nearest first: ${held[1]}, ${held[0]}`)
+  })
+  it('says nothing for a value that is there, and never cuts a name to fit', async () => {
+    expect(await emptyValuesWhy(of({ app: ['kelp'] }), 'up{app="kelp"}')).toBe('')
+    const long = ['a', 'b', 'c'].map((x) => x.repeat(150))
+    const said = await emptyValuesWhy(of({ app: long }), 'up{app="nowhere"}')
+    expect(said.endsWith(long[0])).toBe(true)
+    expect(said.length).toBeLessThanOrEqual(300)
   })
 })

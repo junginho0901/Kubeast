@@ -1182,7 +1182,8 @@ ai:
   metricsAbsentPrometheus: true
   # metrics_names with a pattern that holds an underscore or a space also gives the names
   # that hold all its parts in order (the names the whole pattern matches come first), found
-  # among every name the store has, up to the same limit. A list cut at its limit counts the names
+  # among every name the store has, up to the same limit. The pattern is searched without its plural
+  # ending. A list cut at its limit takes a few names of each first word and counts the names
   # it leaves out by the word they start with. A search that finds none says the search matches
   # name text, which does not say the series or its exporter is missing. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
@@ -1293,6 +1294,8 @@ ai:
   # (and the labels the metric has), every selector matches and the comparison or join after them removed everything, the log selector
   # matches no stream or the line filter removed every line, a trace attribute of the query is not in the window's list. A confirming
   # sentence comes only when a count says it; logsearch, traces_search and traces_metrics get the line too. Nothing without ai.emptyResultWhy.
+  # A selector that matched nothing also gets the label or value that is not there, with what there is (the label names once and at most two
+  # labels' values).
   # Off: the line is the first step's.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   emptyResultWhyRead: true

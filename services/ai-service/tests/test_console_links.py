@@ -452,10 +452,11 @@ async def test_the_service_gives_its_cluster_token_and_features(monkeypatch):
 
 
 def test_an_instant_query_is_linked_at_the_call_not_over_a_window_it_ignored():
-    for args in ({"promql": "up"}, {"promql": "up", "since": "6h"}, {"promql": "up", "range": False, "since": "999999w"}):
+    for args in ({"promql": "up"}, {"promql": "up", "range": False}):
         path = links(args=args)[0]["path"]
         assert f"from={NOW - console_links.INSTANT_WINDOW_MS}&to={NOW}" in path, args
-    for args in ({"promql": "up", "range": True}, {"promql": "up", "chart": True}, {"promql": "up", "since_time": "2h"}):
+    for args in ({"promql": "up", "range": True}, {"promql": "up", "chart": True}, {"promql": "up", "since": "6h"},
+                 {"promql": "up", "since_time": "2h"}):
         assert f"from={NOW - console_links.INSTANT_WINDOW_MS}&" not in links(args=args)[0]["path"], args
 
 
