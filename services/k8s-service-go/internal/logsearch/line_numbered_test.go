@@ -21,6 +21,13 @@ func TestLevelsNameALevelWrittenAsANumber(t *testing.T) {
 		{textLines(`{"compression_level":6}`, `{"compression_level":9}`), ""},
 		{textLines(`{"n":1}`, `no level`), ""},
 		{[]levelLine{{meta: map[string]string{"detected_level": "info"}, text: `{"level":30}`}}, ""},
+		// lines with a stored level beside lines without one
+		{[]levelLine{
+			{meta: map[string]string{"detected_level": "info"}, text: `{"level":30}`},
+			{meta: map[string]string{"detected_level": "unknown"}, text: `{"level":50}`},
+			{text: `{"level":40}`},
+		}, `{"name":"level","in":"json","lines":2}`},
+		{textLines(`ERROR a`, `level=error b=1`, `{"level":30}`), `{"name":"level","in":"json","lines":1}`},
 	} {
 		got, _ := levelsOf(c.lines, false, anyName)
 		b := []byte("")

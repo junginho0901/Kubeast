@@ -163,16 +163,23 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 		level["text_filters"] = lv.TextFilters
 	}
 	var note string
+	said := lv.Numbered.said(lv.Lines, "the newest lines read", victoriaLogs)
 	switch {
 	case lv.Failed != "":
 		level["try_filters"] = levelGuess(victoriaLogs)
 		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level. " + tryLevelFirst
 	case lv.Lines == 0:
 		note = "No line was read for this scope in the window, so nothing is known about levels."
-	case lv.Name == "" && lv.Numbered.said(lv.Lines, "the newest lines read", victoriaLogs) != "":
-		note = lv.Numbered.said(lv.Lines, "the newest lines read", victoriaLogs) + " Only those newest lines were read: do not say the store has no level field."
 	case lv.Name == "":
-		note = fmt.Sprintf("None of the %d newest lines read has a level field (one named level, severity, lvl or loglevel). For lines of one level add text_filters to the query: it finds lines that write their level in their text. "+textOnly+" Only those newest lines were read: do not say the store has no level field.", lv.Lines)
+		head := fmt.Sprintf("None of the %d newest lines read has a level field (one named level, severity, lvl or loglevel). For lines of one level", lv.Lines)
+		text := " add text_filters to the query: it finds lines that write their level in their text. " + textOnly
+		if said != "" {
+			head = said + " For the other lines"
+			if lv.Numbered.Lines >= lv.Lines {
+				head, text = said, ""
+			}
+		}
+		note = head + text + " Only those newest lines were read: do not say the store has no level field."
 	default:
 		level["name"], level["kind"], level["values"], level["filters"] = lv.Name, lv.Kind, lv.Values, lv.Filters
 		level["lines_read"], level["lines_with_level"] = lv.Lines, lv.WithLevel
@@ -187,6 +194,9 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 		if len(lv.Unclassified) > 0 {
 			level["unclassified"] = lv.Unclassified
 			note += " The unclassified values are not level words and filters do not cover them: judge what they mean before counting."
+		}
+		if said != "" {
+			note += " " + said
 		}
 	}
 	level["note"] = note
@@ -303,8 +313,12 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	if name := levelNotRead(logql); lv.Name == "" && name != "" {
 		return fmt.Sprintf("The query filters on %s, which is not a name this check reads (level, severity, lvl, loglevel), so whether the lines have it is not known: see whether logs_labels lists it (values or metadata_names) and look at its values before saying there is none of that level, or filter by the level written in the text: %s. %s", name, textFilterList(lv.TextFilters), foundByWord)
 	}
-	if said := lv.Numbered.said(lv.Lines, selected, logStoreKindIsVictoriaLogs(reply.Backend)); lv.Name == "" && said != "" {
-		return said + " So this 0 means none of that level only if the query filtered on the number."
+	numbered := lv.Numbered.said(lv.Lines, selected, logStoreKindIsVictoriaLogs(reply.Backend))
+	if lv.Name == "" && numbered != "" {
+		if lv.Numbered.Lines >= lv.Lines {
+			return numbered + " So this 0 means none of that level only if the query filtered on the number."
+		}
+		return fmt.Sprintf("%s For the other lines, filter by the level written in the text: %s. %s", numbered, textFilterList(lv.TextFilters), foundByWord)
 	}
 	if lv.Name == "" && parsesLines.MatchString(logql) {
 		return fmt.Sprintf("None of %d of %s has a level field in the store. The query takes it out of the lines with a parser, which this check did not run, so whether the lines write it is not known. To check, filter by the level written in the text: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
@@ -336,6 +350,9 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	out := fmt.Sprintf("%d of %d of %s keep their level in %s (values seen: %s).", lv.WithLevel, lv.Lines, selected, lv.Name, strings.Join(seen, ", "))
 	if lv.WithLevel < lv.Lines {
 		out += " The other lines have no such field, so this 0 says nothing about them. For those: " + textFilterList(lv.TextFilters) + "."
+	}
+	if numbered != "" {
+		out += " " + numbered
 	}
 	if n := len(lv.Unclassified); n > 0 {
 		out += " Values that are not level words (a number, for one) are not covered by the filters logs_labels gives: judge what they mean and filter on the values themselves."
@@ -417,6 +434,11 @@ func wordCount(ctx context.Context, headers http.Header, namespace, logql string
 		return said + unreadLevels
 	}
 	byField, byText := lv.Filters["error"], lv.TextFilters["error"]
+	numbered := lv.Numbered.said(lv.Lines, "the newest lines", victoriaLogs)
+	also := ""
+	if numbered != "" {
+		also = " " + numbered
+	}
 	switch {
 	case lv.Failed != "" && byText != "":
 		return said + " The lines' level field was not read; for the level a line writes, use " + byText + " instead of the words. " + textOnly
@@ -424,15 +446,19 @@ func wordCount(ctx context.Context, headers http.Header, namespace, logql string
 		return said + unreadLevels
 	case lv.Lines == 0:
 	case lv.Name != "" && len(lv.Unclassified) > 0:
-		return said + " The lines keep their level in " + lv.Name + " with values that are not level words: judge from its values (logs_labels) which are errors."
+		return said + " The lines keep their level in " + lv.Name + " with values that are not level words: judge from its values (logs_labels) which are errors." + also
 	case lv.Name != "" && lv.WithLevel < lv.Lines && byField != "" && byText != "":
-		return said + fmt.Sprintf(" %d of the %d newest lines keep a level in %s: for errors by level use %s, and for the other lines %s. %s", lv.WithLevel, lv.Lines, lv.Name, byField, byText, textOnly)
+		return said + fmt.Sprintf(" %d of the %d newest lines keep a level in %s: for errors by level use %s, and for the other lines %s. %s", lv.WithLevel, lv.Lines, lv.Name, byField, byText, textOnly) + also
 	case lv.Name != "" && lv.WithLevel == lv.Lines && byField != "":
 		return said + " For errors by level use " + byField + " instead of the words."
-	case lv.Name == "" && lv.Numbered.said(lv.Lines, "the newest lines", victoriaLogs) != "":
-		return said + " " + lv.Numbered.said(lv.Lines, "the newest lines", victoriaLogs)
+	case lv.Name == "" && numbered != "" && (byText == "" || lv.Numbered.Lines >= lv.Lines):
+		return said + also
 	case lv.Name == "" && byText != "":
-		return said + " None of the newest lines has a level field; for the level a line writes, use " + byText + " instead of the words. " + textOnly
+		head := " None of the newest lines has a level field; for the level a line writes, use "
+		if numbered != "" {
+			head = also + " For the level the other lines write, use "
+		}
+		return said + head + byText + " instead of the words. " + textOnly
 	}
 	return said
 }
