@@ -38,7 +38,9 @@ func TestARenamedReadSaysWhichQueryToGive(t *testing.T) {
 			m := decode(t, out)
 			note, _ := m["namespace_label_note"].(string)
 			want := "`" + key + "` here is the query that ran. Give the person that one, with " + c.label
-			if m[key] != `{`+c.label+`="depot"}` || !strings.Contains(note, want) {
+			// where nothing was found either way, the label is what Kubeast is set to read, not what the store is known to have
+			if m[key] != `{`+c.label+`="depot"}` || strings.Contains(note, want) != c.found ||
+				!c.found && !strings.HasPrefix(note, "Kubeast is set to read the namespace from "+c.label) {
 				t.Errorf("%+v patterns=%v: %s", c, patterns, out)
 			}
 		}

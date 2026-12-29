@@ -124,7 +124,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			case done || err != nil:
 				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. The query with %s gave no answer, so this result is of the query as written: do not read it as none.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 			case len(second.Lines) == 0 && len(second.Series) == 0:
-				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. With that name it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("logql", reply.NamespaceLabel)
+				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 				reply, logql = second, renamed
 			default:
 				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query was run again with that name, and this is its result.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("logql", reply.NamespaceLabel)
@@ -385,7 +385,7 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		case done || err != nil:
 			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. The read with %s gave no answer: do not read this as no patterns.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 		case second.Total == 0:
-			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. With that name it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("selector", reply.NamespaceLabel)
+			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 			reply, selector = second, renamed
 		default:
 			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector was run again with that name, and these are its patterns.", reply.NamespaceLabel, strings.Join(was, ", ")) + ranSaid("selector", reply.NamespaceLabel)
