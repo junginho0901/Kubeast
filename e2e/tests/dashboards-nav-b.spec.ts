@@ -21,7 +21,7 @@ test.describe('alerts rules tab and dashboard link', () => {
     admin = await login(request)
     skip = await moduleOff(request, admin)
     if (skip) return
-    // The Rules tab is drawn while the Alerts screen is open (Layout.tsx: alert investigations on, or the alert store on for the cluster).
+    // With neither AI alert investigation nor the alert store on the cluster the Alerts screen opens on the Rules tab by itself (utils/alertsTabs.ts); these tests press it.
     // That is read from the features, not from the page: a page that does not draw the tab then fails the test.
     const features = await (await request.get(`/api/v1/cluster/features?cluster=${CLUSTER}`, { headers: bearer(admin) })).json()
     editing = features.alerting?.mode === 'b'
@@ -29,7 +29,7 @@ test.describe('alerts rules tab and dashboard link', () => {
     const store = features.alertStore?.enabled === true && (features.alertStore.clusters ?? []).includes(CLUSTER)
     // deploy/kind/values.yaml turns both on for every kind run; the run script says so with E2E_ALERTS=1, and then an answer that has them off fails
     if (!investigations && !store) {
-      skip = `the Alerts screen is off for ${CLUSTER} (no alert investigations and no alert store on it)`
+      skip = `the Alerts screen of ${CLUSTER} opens on the Rules tab by itself (no alert investigations and no alert store on it)`
       if (kitOn('E2E_ALERTS')) throw new Error(`E2E_ALERTS=1 but ${skip}`)
       return
     }

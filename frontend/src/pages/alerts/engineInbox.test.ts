@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   handsOver: false, stale: false, failing: 0, statusFails: false,
   alert: {} as Record<string, unknown>,
   posts: [] as Array<{ url?: string; body: Record<string, unknown> }>,
+  denied: [] as string[], gets: [] as string[],
   layers: [] as Array<{ source?: string; data?: Record<string, any> }>,
 }))
 
@@ -22,7 +23,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'a', setCurrentCluster: () => {} }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { source?: string } | null) => { if (input) state.layers.push(input) } }))
-vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true }) }))
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: (key: string) => !state.denied.includes(key) }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({
   useClusterFeatures: () => ({ data: { ai: { enabled: true }, alertInvestigation: { enabled: state.inbox }, alertStore: { enabled: state.storeOn, clusters: ['a'], silences: true }, alerting: state.mode ? { mode: state.mode } : undefined }, isPlaceholderData: false }),
 }))
@@ -34,6 +35,10 @@ vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => false }))
 vi.mock('./engine/EngineTab', async () => {
   const { createElement } = await import('react')
   return { default: ({ tab }: { tab: string }) => createElement('div', { 'data-testid': `engine-panel-${tab}` }) }
+})
+vi.mock('./ReceiversTab', async () => {
+  const { createElement } = await import('react')
+  return { default: () => createElement('div', { 'data-testid': 'receivers-panel' }) }
 })
 // The module's own page is loaded lazily and reads its stores: stood in for, so that what it needs does not decide this test.
 vi.mock('@/modules/dashboards/alerts/rules/AlertRulesTab', async () => {
@@ -66,6 +71,7 @@ client.defaults.adapter = async (config) => {
     state.posts.push({ url: config.url, body: JSON.parse(String(config.data)) })
     return answer({ id: 'es1' })
   }
+  state.gets.push(String(config.url))
   if (config.url === '/alerts/inbox/x1') return answer(state.alert)
   if (config.url === '/alerts/inbox') return answer({ items: [state.alert], total: 1, counts: { firing: 1, stale: 0, resolved: 0 }, severities: [] })
   if (config.url === '/alertstore/alerts') return answer({ alerts: state.held, total: state.held.length + (state.cut ? 1 : 0), truncated: state.cut })
@@ -81,7 +87,7 @@ afterEach(async () => {
   await mounted?.unmount()
   mounted = null
   announceCreated('', [])
-  Object.assign(state, { mode: 'c', inbox: true, storeOn: true, modules: [], held: [], cut: false, handsOver: false, posts: [], layers: [], stale: false, failing: 0, statusFails: false })
+  Object.assign(state, { mode: 'c', inbox: true, storeOn: true, modules: [], held: [], cut: false, handsOver: false, posts: [], layers: [], denied: [], gets: [], stale: false, failing: 0, statusFails: false })
 })
 
 const open = async (alert: Record<string, unknown>, path = '/alerts?alert=x1') => {
@@ -226,5 +232,37 @@ describe('the Rules tab of a module beside the engine\'s', () => {
       expect(m.find('module-panel-rules')).not.toBeNull()
     }, 5000)
     expect(m.find('engine-panel-rules')).toBeNull()
+  })
+})
+
+describe('a person who has another tab but neither the inbox nor the store', () => {
+  const opened = async (over: Partial<typeof state>) => {
+    Object.assign(state, { storeOn: false, ...over })
+    const m = await open(ALERT, '/alerts')
+    const { act } = await import('react')
+    await act(async () => { await vi.dynamicImportSettled() })
+    await m.settle()
+    return m
+  }
+  const panels = ['receivers-panel', 'module-panel-rules', 'engine-panel-rules', 'engine-panel-contacts']
+  const drawn = (m: Mounted) => panels.filter((id) => m.find(id))
+
+  it.each([
+    ['engine contact points with admin.alerting.manage alone', { denied: ['resource.pod.read'] }, 'engine-panel-contacts'],
+    ['the module\'s Rules with the inbox off', { mode: undefined, inbox: false, modules: ['dashboards'] }, 'module-panel-rules'],
+    ['the module\'s Rules without pod read', { mode: undefined, denied: ['resource.pod.read'], modules: ['dashboards'] }, 'module-panel-rules'],
+    ['Receivers & routes in mode b', { mode: 'b', inbox: false, modules: ['dashboards'] }, 'receivers-panel'],
+  ])('opens on %s, with no refusal and no read of the inbox', async (_, over, panel) => {
+    const m = await opened(over)
+    expect(drawn(m)).toEqual([panel])
+    expect(m.find('alert-inbox-forbidden')).toBeNull()
+    expect(m.find('alert-tab-firing')).toBeNull()
+    expect(state.gets.filter((u) => u.startsWith('/alerts/inbox') || u === '/alertstore/alerts')).toEqual([])
+  })
+
+  it('opens on the inbox, and reads no other tab, where the person has it', async () => {
+    const m = await opened({ mode: undefined, modules: ['dashboards'] })
+    expect(m.find('alert-row-x1')).not.toBeNull()
+    expect(drawn(m)).toEqual([])
   })
 })

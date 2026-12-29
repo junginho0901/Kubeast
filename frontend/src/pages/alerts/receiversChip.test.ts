@@ -10,10 +10,10 @@ import { mount } from '@/testing/renderTest'
 
 // The Receivers & routes tab is on the Alerts screen only with alerting.mode b, and not for a grant limited to namespaces.
 
-const at = vi.hoisted(() => ({ mode: undefined as 'b' | 'c' | undefined, placeholder: false, namespaces: undefined as string[] | undefined }))
+const at = vi.hoisted(() => ({ mode: undefined as 'b' | 'c' | undefined, placeholder: false, namespaces: undefined as string[] | undefined, reads: true }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'self' }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, clusterNamespaces: at.namespaces }) }))
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: (key: string) => key !== 'resource.pod.read' || at.reads, clusterNamespaces: at.namespaces }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({
   useClusterFeatures: () => ({ data: { ai: { enabled: true }, alertInvestigation: { enabled: true }, prometheus: { enabled: false }, ...(at.mode ? { alerting: { mode: at.mode } } : {}) }, isPlaceholderData: at.placeholder }),
 }))
@@ -45,6 +45,10 @@ describe('the Receivers & routes tab button', () => {
     at.placeholder = false
     at.namespaces = ['mon']
     expect(chip()).toBe(false)
+    at.namespaces = undefined
+    at.reads = false
+    expect(chip()).toBe(false)
+    at.reads = true
   })
 
   it('opens its panel, says which routes are which, and is left by another tab', async () => {
