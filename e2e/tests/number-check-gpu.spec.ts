@@ -1152,7 +1152,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
   // ── a grant limited to namespaces ─────────────────────────────────────────────────────────────────────────────────
 
   test('a grant limited to namespaces reads "-" on the nodes\' GPU cards and is told why, and lists its own GPU pods', async ({ page, browser, request }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(240_000)
     await prepare(page)
     const headers = await admin(request)
     const id = Date.now().toString(36)
@@ -1167,7 +1167,15 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       subjects: [{ apiGroup: 'rbac.authorization.k8s.io', kind: 'Group', name: READ_GROUP }],
     })
     const ctx = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://localhost:30080', viewport: { width: 2560, height: 1200 } })
+    // a GPU pod outside the grant: nothing below may count or name it
+    const OTHER = `${NS}-other`
+    const dropOther = () => kubectl(`delete namespace ${OTHER} --ignore-not-found --wait=false`)
     try {
+      kubectl(`delete namespace ${OTHER} --ignore-not-found --wait=true --timeout=120s`)
+      withUndo(true, dropOther)
+      kubectl('apply -f -', list([{ apiVersion: 'v1', kind: 'Namespace', metadata: { name: OTHER } },
+        { ...ONE, metadata: { name: 'gpu-elsewhere', namespace: OTHER } }]))
+      await waitFor('the pod outside the grant', () => JSON.parse(kubectl(`get pods -n ${OTHER} -o json`)).items[0]?.status?.phase === 'Running', 60_000)
       kubectl('apply -f -', binding)
       const put = await request.put(`/api/v1/auth/admin/users/${userId}/cluster-roles/${CLUSTER}`, { headers, data: { role: 'Read', namespaces: [NS] } })
       expect(put.ok(), await put.text()).toBeTruthy()
@@ -1189,9 +1197,22 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
         const signedIn = await request.post('/api/v1/auth/login', { data: { email, password } })
         expect(signedIn.ok(), `login ${email}`).toBeTruthy()
         const tool = await gpuTool(request, `Bearer ${sessionToken(signedIn)}`)
-        expect({ capacity: tool.total_gpu_capacity, allocatable: tool.total_gpu_allocatable, used: tool.total_gpu_used, free: tool.total_gpu_free, nodes: tool.gpu_nodes, pods: tool.pod_counts, vendors: tool.vendors, gpus: tool.gpus })
-          .toEqual({ capacity: null, allocatable: null, used: null, free: null, nodes: null, pods: null, vendors: null, gpus: null })
-        expect(tool.refused.dashboard, 'the cluster refuses the nodes').toContain('forbidden')
+        const c = await cluster()
+        expect(c.pods.filter((p) => p.namespace === OTHER).map((p) => p.name), 'the pod a leak would add').toEqual(['gpu-elsewhere'])
+        const own = c.pods.filter((p) => p.namespace === NS)
+        const live = own.filter((p) => !p.ended)
+        const gpus = (pods: typeof own) => pods.reduce((s, p) => s + p.gpus, 0)
+        // used, waiting and the pods are those of the granted namespace; what is read from the nodes is not counted
+        expect({ used: tool.total_gpu_used, waiting: tool.total_gpu_waiting, pods: tool.pod_counts }).toEqual({
+          used: gpus(live.filter((p) => p.node)), waiting: gpus(live.filter((p) => !p.node)),
+          pods: { total: own.length, ...podCards(own), requested: gpus(live), namespaces: 1 },
+        })
+        expect(Object.fromEntries(tool.gpu_pods.map((p: Obj) => [`${p.namespace}/${p.name}`, [p.gpu_requested, p.status, p.node_name ?? '']])), 'each pod').toEqual(
+          Object.fromEntries(own.map((p) => [p.key, [p.gpus, p.status, p.node]])))
+        const fromNodes = ['total_gpu_capacity', 'total_gpu_allocatable', 'total_gpu_free', 'allocation_rate', 'vendors', 'node_counts', 'models',
+          'device_plugins', 'mig_enabled', 'time_slicing_enabled', 'time_slicing_config', 'gpu_nodes', 'dra_pods', 'gpus']
+        expect(Object.fromEntries(fromNodes.map((k) => [k, tool[k]]))).toEqual(Object.fromEntries(fromNodes.map((k) => [k, null])))
+        expect(tool.refused.nodes, 'the cluster refuses the nodes').toContain('limited to namespaces')
         expect(tool.refused.metrics, 'the cluster\'s Prometheus spans the cluster').toContain('limited to namespaces')
         expect(tool.utilization.available).toBeNull()
         expect(tool.null_note).toContain('not counted, not zero')
@@ -1216,6 +1237,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
       await ctx.close()
       await request.delete(`/api/v1/auth/admin/users/${userId}`, { headers })
       kubectl(`delete rolebinding e2e-gpu-num-read -n ${NS} --ignore-not-found`)
+      dropOther()
     }
   })
 })

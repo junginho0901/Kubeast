@@ -168,9 +168,10 @@ const conditionsTable = (conds: Obj[]): TableView[] => {
   }]
 }
 // newest first, as kubectl's printEvent dates them
-const eventsTable = (events: Obj[]): TableView[] => (events.length
-  ? [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }]
-  : [])
+const eventsSection = (events: Obj[]) => (events.length
+  ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }] })
+  : section({ notes: ['None'] }))
+const conditionsSection = (conds: Obj[]) => (conds.length ? section({ tables: conditionsTable(conds) }) : section({ notes: ['None'] }))
 const backendTable = (refs: Obj[]): TableView => ({
   head: ['Name', 'Namespace', 'Kind', 'Group', 'Port', 'Weight'],
   rows: refs.map((b) => [dash(b.name), dash(b.namespace), dash(b.kind), dash(b.group), dash(b.port), dash(b.weight)]),
@@ -185,7 +186,7 @@ const lifecycle = (o: Obj) => ({ UID: o.metadata.uid, 'Resource version': o.meta
 // the sections after a drawer's own: events, the object's metadata, labels and annotations when it has any
 function closing(c: Ctx, withLifecycle = true): Record<string, Section> {
   return {
-    Events: section({ tables: eventsTable(c.events) }),
+    Events: eventsSection(c.events),
     ...(withLifecycle ? { Lifecycle: section() } : {}),
     ...(Object.keys(c.o.metadata.labels ?? {}).length ? { Labels: section() } : {}),
     ...(Object.keys(c.o.metadata.annotations ?? {}).length ? { Annotations: section() } : {}),
@@ -213,7 +214,7 @@ const KINDS: Kind[] = [
         counts: features.length ? { 'Supported features': features.length } : {} as Record<string, number>,
         sections: {
           'GatewayClass info': section(),
-          Conditions: section({ tables: conditionsTable(conds) }),
+          Conditions: conditionsSection(conds),
           ...(features.length ? { 'Supported features': section({ chips: features.map((f) => dash(f.name)) }) } : {}),
           ...closing(c),
         },
@@ -258,7 +259,7 @@ const KINDS: Kind[] = [
               notes: [`Total: ${attached} route(s) attached across ${statuses.length} listener(s). Route details are available in HTTPRoute / GRPCRoute resources that reference this gateway.`],
             })
             : section({ notes: ['No listener status data available to determine attached routes.'] }),
-          Conditions: section({ tables: conditionsTable(conds) }),
+          Conditions: conditionsSection(conds),
           ...closing(c),
         },
       }
@@ -417,7 +418,7 @@ function routeTail(c: Ctx): Record<string, Section> {
     'Parent status': parents.length
       ? section({ cards: parents.map((p) => ({ lines: { Controller: dash(p.controllerName), 'Parent ref': parentRef(p.parentRef ?? {}) }, tables: conditionsTable(p.conditions ?? []) })) })
       : section({ notes: ['None'] }),
-    Conditions: section({ tables: conditionsTable(routeConds(c.o)) }),
+    Conditions: conditionsSection(routeConds(c.o)),
     ...closing(c),
   }
 }
