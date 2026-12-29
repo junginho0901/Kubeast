@@ -1203,7 +1203,7 @@ describe('the answer card and the two ways of writing', () => {
     current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{namespace="shop"}' }] } }
     post.mockResolvedValue(answer())
     await hook({ empty: true, error: '' }).run('fix_query')
-    expect(sent().facts).toMatchObject({ result: { rows: 0, why: 'namespace="shop" matches nothing. Values of namespace there are, the nearest first: shop-prod, billing' } })
+    expect(sent().facts).toMatchObject({ result: { rows: 0, why: 'namespace="shop" is not among the values of namespace in the time range shown. It may be right and have had no data yet.' } })
   })
 
   it('says the metrics store is shared when a name is missing from a metric query, whichever query stands first, and of no other', async () => {

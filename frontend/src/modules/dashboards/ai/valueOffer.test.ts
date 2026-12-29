@@ -62,17 +62,26 @@ describe('what a fix of an empty query is told of its filter values', () => {
     suggest: async (c: { label?: string; prefix: string }) => ({ items: (held[c.label!] ?? []).filter((v) => v.includes(c.prefix)).map((v) => ({ kind: 'value' as const, label: v, insert: v })) }),
   })
   it.each([
-    ['namespace', 'shop', ['billing', 'shop-prod'], 'up{namespace="shop"}'],
+    ['code', '500', ['200', '404'], 'up{code="500"}'],
     ['application', '결제', ['주문-api', '결제-api'], '{application="결제"} |= "x"'],
-  ])('names the value %s=%s is not there and the nearest first', async (label, value, held, expr) => {
+  ])('says only that %s=%s was not seen, with no value of the store', async (label, value, held, expr) => {
     const said = await emptyValuesWhy(of({ [label]: held }), expr)
-    expect(said).toBe(`${label}="${value}" matches nothing. Values of ${label} there are, the nearest first: ${held[1]}, ${held[0]}`)
+    expect(said).toBe(`${label}="${value}" is not among the values of ${label} in the time range shown. It may be right and have had no data yet.`)
+    for (const v of held) expect(said).not.toContain(v)
   })
-  it('says nothing for a value that is there, and never cuts a name to fit', async () => {
+  it('says nothing for a value that is there, or one too long to say whole', async () => {
     expect(await emptyValuesWhy(of({ app: ['kelp'] }), 'up{app="kelp"}')).toBe('')
-    const long = ['a', 'b', 'c'].map((x) => x.repeat(150))
-    const said = await emptyValuesWhy(of({ app: long }), 'up{app="nowhere"}')
-    expect(said.endsWith(long[0])).toBe(true)
-    expect(said.length).toBeLessThanOrEqual(300)
+    expect(await emptyValuesWhy(of({ app: ['kelp'] }), `up{app="${'x'.repeat(300)}"}`)).toBe('')
+  })
+  it('waits no more than a few seconds for a store that does not answer', async () => {
+    vi.useFakeTimers()
+    try {
+      let said: string | undefined
+      void emptyValuesWhy({ suggest: () => new Promise<never>(() => {}) }, 'up{app="kelp"}').then((s) => { said = s })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(said).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -1,6 +1,6 @@
 // The values a store holds for a filter of a query that found nothing, offered to the person by code: a value the label
 // does not have is named, with the nearest ones it does have, each as the query with that value in its place. A fix of
-// that query is also told them, as "Why is it empty?" tells what it found (emptyValuesWhy).
+// that query is told only that the value was not seen (emptyValuesWhy).
 import type { CompletionSource } from '../explore/source'
 
 export interface ValueOffer { ref_id: string; label: string; value: string; was: string; choices: { name: string; expr: string }[] }
@@ -53,15 +53,16 @@ export async function offerValues(source: Pick<CompletionSource, 'suggest'>, ref
 // the server cuts `why` at this many characters
 const WHY_CHARS = 300
 
-/** What a fix of a query that found nothing is told of its filter values, '' for nothing to say: the value the label does not have and those nearest to it that it has, whole names only. */
+// the longest a fix waits for these reads, all of them together
+const WHY_WAIT_MS = 2500
+
+/** What a fix of a query that found nothing is told of its filter values, '' for nothing to say: that a value the query holds is not there in the time range shown. No value of the store is in it, so a right query is not rewritten to another one. */
 export async function emptyValuesWhy(source: Pick<CompletionSource, 'suggest'>, expr: string): Promise<string> {
-  const [offer] = await offerValues(source, '', expr).catch(() => [])
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<ValueOffer[]>((resolve) => { timer = setTimeout(() => resolve([]), WHY_WAIT_MS) })
+  const [offer] = await Promise.race([offerValues(source, '', expr).catch(() => []), late])
+  clearTimeout(timer)
   if (!offer) return ''
-  let said = ''
-  for (let n = 1; n <= offer.choices.length; n++) {
-    const next = `${offer.label}="${offer.value}" matches nothing. Values of ${offer.label} there are, the nearest first: ${offer.choices.slice(0, n).map((c) => c.name).join(', ')}`
-    if (next.length > WHY_CHARS) break
-    said = next
-  }
-  return said
+  const said = `${offer.label}="${offer.value}" is not among the values of ${offer.label} in the time range shown. It may be right and have had no data yet.`
+  return said.length > WHY_CHARS ? '' : said
 }

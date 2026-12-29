@@ -87,7 +87,9 @@ describe('the names found for a question', () => {
     // and the namespace the question names has its own names read once more, the list being cut
     expect(s.asked).toEqual(['deployment', 'user_service', ''])
     expect(got.words).toEqual(['deployment', 'user_service'])
-    expect(got.names).toEqual(['kube_deployment_status_replicas'])
+    // the other names of that read fill the room left, after the ones the words and the namespace give
+    expect(got.names[0]).toBe('kube_deployment_status_replicas')
+    expect(got.names).toHaveLength(80)
   })
 
   it('keeps a word that only sits inside a longer name of the list, and a name the list does not have', async () => {
@@ -159,7 +161,7 @@ describe('the reads of a question', () => {
     const s = store(NAMES)
     const got = await findMetricNames(s.read, 'redis 연결 상태', { namespaces: ['redis', 'argocd'] })
     expect(s.asked).toEqual(['redis', ''])
-    expect(got.names).toEqual(['redis_connected_clients'])
+    expect(got.names[0]).toBe('redis_connected_clients')
     const both = store(NAMES)
     await findMetricNames(both.read, 'argocd memory', { namespaces: ['argocd'] })
     expect(both.asked).toEqual(['memor', 'argocd', ''])
