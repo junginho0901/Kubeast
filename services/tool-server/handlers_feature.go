@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -228,8 +229,32 @@ const (
 	logAlternative  = "Log search is not configured for this cluster. Use k8s_get_pod_logs (the pod must still exist; previous=true for a restarted container) and k8s_get_events."
 )
 
+// A range or subquery selector's span, as written between its brackets.
+var promRangeSpan = regexp.MustCompile(`\[\s*((?:\d+(?:ms|[smhdwy]))+)\s*[\]:]`)
+
+var promSpanPart = regexp.MustCompile(`(\d+)(ms|[smhdwy])`)
+
+var promSpanUnits = map[string]time.Duration{"ms": time.Millisecond, "s": time.Second, "m": time.Minute, "h": time.Hour,
+	"d": 24 * time.Hour, "w": 7 * 24 * time.Hour, "y": 365 * 24 * time.Hour}
+
+// looksBack says whether a selector of the expression already reads at least d back.
+func looksBack(promql string, d time.Duration) bool {
+	for _, m := range promRangeSpan.FindAllStringSubmatch(stripPromStrings(promql), -1) {
+		var span time.Duration
+		for _, p := range promSpanPart.FindAllStringSubmatch(m[1], -1) {
+			n, _ := strconv.Atoi(p[1])
+			span += time.Duration(n) * promSpanUnits[p[2]]
+		}
+		if span >= d {
+			return true
+		}
+	}
+	return false
+}
+
 // handlePrometheusQuery runs PromQL through k8s-service: an instant query, or
-// a range when range=true or a window (since, since_time, until_time) is given. The cluster's own Prometheus (or the
+// a range when range=true or a window (since, since_time, until_time) is given; since alone is an instant query where
+// the expression already looks back that far. The cluster's own Prometheus (or the
 // external store with the cluster's label) answers; results are capped.
 func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	promql := strings.TrimSpace(argString(args, "promql", ""))
@@ -239,7 +264,15 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	q := url.Values{"query": {promql}}
 	path := "/prometheus/query"
 	sinceTime, untilTime := argString(args, "since_time", ""), argString(args, "until_time", "")
-	isRange := argBool(args, "range") || argString(args, "since", "") != "" || sinceTime != "" || untilTime != ""
+	asked := argString(args, "since", "")
+	isRange := argBool(args, "range") || asked != "" || sinceTime != "" || untilTime != ""
+	readAs := ""
+	if !argBool(args, "range") && sinceTime == "" && untilTime == "" {
+		if d, err := time.ParseDuration(asked); err == nil && d > 0 && looksBack(promql, d) {
+			isRange = false
+			readAs = "One value at the time of the call: the expression already looks back over since=" + d.String() + " or more. Pass range=true for points over time."
+		}
+	}
 	var since time.Duration
 	var start, end time.Time
 	step := 0
@@ -251,7 +284,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		since = end.Sub(start)
 		step = argInt(args, "step", 0)
 		if step <= 0 {
-			step = int(since.Seconds()) / promPointsCap
+			// both ends of the window are points, so the window is cut in one part fewer than the points kept
+			step = (int(since.Seconds()) + promPointsCap - 2) / (promPointsCap - 1)
 		}
 		if step < promMinStepSecond {
 			step = promMinStepSecond
@@ -316,6 +350,9 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		"range":   isRange,
 		"series":  len(reply.Results) + reply.More,
 		"results": results,
+	}
+	if readAs != "" {
+		result["read_as"] = readAs
 	}
 	if isRange {
 		result["since"] = since.String()

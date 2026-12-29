@@ -148,7 +148,7 @@ func TestPrometheusQuery_AbsoluteWindowAndCutHint(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := (*seen)[0].URL.Query()
-	if (*seen)[0].URL.Path != "/api/v1/prometheus/query_range" || q.Get("start") != "1792281600" || q.Get("end") != "1792303200" || q.Get("step") != "180" {
+	if (*seen)[0].URL.Path != "/api/v1/prometheus/query_range" || q.Get("start") != "1792281600" || q.Get("end") != "1792303200" || q.Get("step") != "182" {
 		t.Fatalf("absolute range: %s %s", (*seen)[0].URL.Path, (*seen)[0].URL.RawQuery)
 	}
 	m := decode(t, out)

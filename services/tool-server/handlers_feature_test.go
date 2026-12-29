@@ -80,12 +80,12 @@ func TestPrometheusQuery_RangeStepAndThinning(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := (*seen)[0].URL.Query()
-	if (*seen)[0].URL.Path != "/api/v1/prometheus/query_range" || q.Get("step") != "60" || q.Get("start") == "" || q.Get("end") == "" {
+	if (*seen)[0].URL.Path != "/api/v1/prometheus/query_range" || q.Get("step") != "61" || q.Get("start") == "" || q.Get("end") == "" {
 		t.Fatalf("range request: %s %s", (*seen)[0].URL.Path, (*seen)[0].URL.RawQuery)
 	}
 	m := decode(t, out)
 	pts := m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})
-	if len(pts) != promPointsCap || m["truncated"] != true || m["step_seconds"] != float64(60) {
+	if len(pts) != promPointsCap || m["truncated"] != true || m["step_seconds"] != float64(61) {
 		t.Fatalf("thinned to %d points, truncated=%v step=%v", len(pts), m["truncated"], m["step_seconds"])
 	}
 	if last := pts[len(pts)-1].(map[string]interface{})["t"]; last != float64(499) {
