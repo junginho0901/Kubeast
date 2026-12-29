@@ -360,8 +360,11 @@ def _shape_lines(levels: Dict[str, Any], of: str) -> List[str]:
 def _level_lines(levels: Dict[str, Any]) -> List[str]:
     of = f" of query {ref_words(levels['ref'])}" if levels.get("ref") else ""
     if levels.get("failed"):
-        return [f"- The log levels{of} could not be read. For errors or warnings still filter once by the level after the stream "
-                "selector, not by a word; search words only if no level filter can be written, and say it was a word search."]
+        head = f"- The log levels{of} could not be read. For errors or warnings use a level name only if label_names lists one; else "
+        if text := levels.get("text_filters"):
+            return [head + "copy one of these exactly after the stream selector and say the lines' text was searched: "
+                    + "; ".join(f"{k}: {_fenced(text[k])}" for k in ("error", "warning") if k in text) + "."]
+        return [head + "search words and say it was a word search."]
     if levels.get("lines") == 0:
         return [f"- No log line{of} was read for the levels, so nothing is known of them: never say that the lines have none."]
     lines: List[str] = []
