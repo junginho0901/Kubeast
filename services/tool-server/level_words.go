@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type lokiLevels struct {
@@ -47,20 +48,28 @@ func levelGuess(victoriaLogs bool) map[string]string {
 
 // lineShapes is how the lines read are written, as k8s-service reads it from them.
 type lineShapes struct {
-	JSON   int `json:"json"`
-	Logfmt int `json:"logfmt"`
-	Other  int `json:"other"`
-	Fields []struct {
-		Name string `json:"name"`
-		Kind string `json:"kind"`
-		In   string `json:"in"`
-	} `json:"fields"`
-	More   int `json:"more"`
-	Hidden int `json:"hidden"`
+	JSON   int         `json:"json"`
+	Logfmt int         `json:"logfmt"`
+	Other  int         `json:"other"`
+	Fields []lineField `json:"fields"`
+	More   int         `json:"more"`
+	Hidden int         `json:"hidden"`
 }
 
-// said is the shapes in one sentence: the counts, the field names by the kind of their values, never a value.
-func (s *lineShapes) said() string {
+// lineField is one field name of the lines: In is "json" or "logfmt" (that parser gives it) or "field" (the store keeps
+// it beside the line).
+type lineField struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	In   string `json:"in"`
+}
+
+// maxSaidFieldName is the longest field name listed in line_fields; a longer one is only counted.
+const maxSaidFieldName = 64
+
+// said is the shapes in one sentence of counts, with the field names beside it: they are the log's words, not the
+// sentence's. Never a value.
+func (s *lineShapes) said() (string, []lineField) {
 	var counts, parsers []string
 	for _, c := range []struct {
 		n             int
@@ -78,32 +87,30 @@ func (s *lineShapes) said() string {
 		out += " (parse " + strings.Join(parsers, " or ") + " first)"
 	}
 	out += "."
-	var kinds []string
-	names := map[string][]string{}
-	converted := false
+	var fields []lineField
+	converted, stored := false, false
+	hidden := s.Hidden
 	for _, f := range s.Fields {
-		kind := f.Kind
-		if f.In == "field" {
-			kind = "stored " + kind
+		if utf8.RuneCountInString(f.Name) > maxSaidFieldName {
+			hidden++
+			continue
 		}
-		if names[kind] == nil {
-			kinds = append(kinds, kind)
-		}
-		names[kind] = append(names[kind], f.Name)
+		fields = append(fields, f)
 		converted = converted || f.Kind == "duration" || f.Kind == "bytes"
+		stored = stored || f.In == "field"
 	}
-	if len(kinds) > 0 {
-		for i, kind := range kinds {
-			kinds[i] = kind + ": " + strings.Join(names[kind], ", ")
-		}
-		out += " Fields: " + strings.Join(kinds, "; ")
+	if len(fields) > 0 {
+		out += fmt.Sprintf(" %d field names are in line_fields", len(fields))
 		if s.More > 0 {
-			out += fmt.Sprintf(" and %d more", s.More)
+			out += fmt.Sprintf(", and %d more", s.More)
 		}
 		out += "."
 	}
-	if s.Hidden > 0 {
-		out += fmt.Sprintf(" %d field names not shown.", s.Hidden)
+	if stored {
+		out += ` One whose in is "field" is stored beside the line: no parser for it.`
+	}
+	if hidden > 0 {
+		out += fmt.Sprintf(" %d field names not shown.", hidden)
 	}
 	if converted {
 		out += " Convert durations and bytes."
@@ -111,7 +118,7 @@ func (s *lineShapes) said() string {
 	if s.Other > 0 {
 		out += " The other text's layout is not known: read some with logs_query before writing a pattern, guess none."
 	}
-	return out
+	return out, fields
 }
 
 // addLevels puts what the newest lines say about their level into a list of label names. An answer without it (an older
@@ -152,7 +159,11 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 	level["note"] = note
 	result["level"] = level
 	if lv.Shapes != nil {
-		result["line_shapes"] = lv.Shapes.said()
+		said, fields := lv.Shapes.said()
+		result["line_shapes"] = said
+		if len(fields) > 0 {
+			result["line_fields"] = fields
+		}
 	}
 	if len(lv.MetadataNames) > 0 {
 		result["metadata_names"] = lv.MetadataNames
@@ -266,13 +277,25 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 		return fmt.Sprintf("None of %d of %s has a level field, so a filter on a level field matches nothing and this 0 does not mean none of that level. Filter by the level written in the text instead: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
 	}
 	seen := make([]string, 0, len(lv.Values))
+	unwritten := 0
 	for _, v := range lv.Values {
 		if s, ok := v["value"].(string); ok {
-			seen = append(seen, strconv.Quote(s)) // a value is the log's, not this sentence's
+			// a value is the log's, not this sentence's: one with "//" in it is only counted
+			if strings.Contains(s, "//") {
+				unwritten++
+				continue
+			}
+			seen = append(seen, strconv.Quote(s))
 		}
 	}
 	if more := len(seen) - levelValuesSaid; more > 0 {
-		seen = append(seen[:levelValuesSaid], fmt.Sprintf("and %d more", more))
+		seen, unwritten = seen[:levelValuesSaid], unwritten+more
+	}
+	switch {
+	case unwritten > 0 && len(seen) == 0:
+		seen = append(seen, fmt.Sprintf("%d not written here", unwritten))
+	case unwritten > 0:
+		seen = append(seen, fmt.Sprintf("and %d more", unwritten))
 	}
 	out := fmt.Sprintf("%d of %d of %s keep their level in %s (values seen: %s).", lv.WithLevel, lv.Lines, selected, lv.Name, strings.Join(seen, ", "))
 	if lv.WithLevel < lv.Lines {
