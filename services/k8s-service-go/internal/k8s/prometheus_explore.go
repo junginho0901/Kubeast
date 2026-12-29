@@ -410,8 +410,8 @@ func (s *Service) PrometheusMetricNamesOrdered(ctx context.Context, pattern stri
 				listedInside = -1
 			}
 		}
-		if len(inside) > 0 || order.Spread && total > len(picked) {
-			picked = orderNames(groups, inside, order, max(len(picked), min(limit, total)))
+		if len(inside) > 0 || order.Prefer != "" || order.Spread && total > len(picked) {
+			picked = orderNames(preferred(groups, order.Prefer), inside, order, max(len(picked), min(limit, total)))
 		}
 		for _, n := range picked {
 			if inside[n] {

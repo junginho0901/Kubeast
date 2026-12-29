@@ -107,6 +107,7 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		// searched without its plural ending, a word is found in names written either way
 		if pattern != "" {
 			q.Set("pattern", eitherNumber(pattern))
+			q.Set("prefer", pattern)
 		}
 		// the store holds the names: it keeps those that hold every part in order and counts the names a cut list leaves out
 		if parts = patternParts(pattern); len(parts) > 1 {
@@ -188,8 +189,18 @@ func (u *unlistedNames) plain() map[string]interface{} {
 }
 
 // eitherNumber is a word, or a pattern's last word, without the ending that tells one from many, so that it is part of the
-// name written either way (restarts and restart, policy and policies). Short words and the endings of ss, us and is stay.
+// name written either way (restarts and restart, policy and policies). The endings of ss, us and is stay. A last s alone
+// comes off down to three letters (pods, keys); any other ending stays where fewer than four would be left.
 func eitherNumber(word string) string {
+	stem := singularStem(word)
+	lastS := len(word) == len(stem)+1 && (strings.HasSuffix(word, "s") || strings.HasSuffix(word, "S"))
+	if n := len([]rune(stem)); n >= 4 || n == 3 && lastS {
+		return stem
+	}
+	return word
+}
+
+func singularStem(word string) string {
 	lower := strings.ToLower(word)
 	cut := func(n int) string { return word[:len(word)-n] }
 	ends := func(endings ...string) bool {

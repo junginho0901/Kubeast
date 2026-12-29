@@ -39,10 +39,10 @@ SUBSCRIPTION = {
 # 12-27: taken anew, the investigator's tools no longer offer a graph (charts.without_graphs); no other byte changed.
 # 12-29: taken anew for the descriptions of metrics_query and metrics_names; no other line changed.
 INVESTIGATION = {
-    ("mode", "s"): "baba7f5df5dba67051fd471a18591d0e83314a64a5f83b0a6a0ab8c4d02c221c",
-    ("a14", "s"): "924012920cf9b357735c7c9e10d731382274a8a8ea2f40e153701808c464edb9",
-    ("mode", "requests to app-1 return 503 and time out"): "3989f22de135129ca91dddf6a1a3fd84ce97dd73554596598e260a188af68e28",
-    ("a14", "requests to app-1 return 503 and time out"): "184166bd17c5d1eccdb204b1b3187ed0c6c8c7d6f5b636b9f2ed8575e5f99657",
+    ("mode", "s"): "67a412fbf6d74696099ec9a18e66dfa2d28de1afd1828f2618eeb86d8565ce84",
+    ("a14", "s"): "3c35f1a6747b19d01b33340149a3a6dfa670807fadd3beb919da62fa37472d22",
+    ("mode", "requests to app-1 return 503 and time out"): "c3c899e4ca470f2cc9c37fe7ae76dd53f43da224e931e145b51f2a769ef231c5",
+    ("a14", "requests to app-1 return 503 and time out"): "7fdf315ff2ac43935671b3227cff554a688bd207ee590d8924b60d19fba9d6b8",
 }
 
 

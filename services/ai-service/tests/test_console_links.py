@@ -354,7 +354,10 @@ def test_a_range_read_is_linked_over_the_window_tool_server_says_it_read():
     found = links(name="logs_query", args={"logql": "{a=\"b\"}"}, result=said)
     assert "from=1796806800000&to=1796814000000" in found[0]["path"]
     # an instant query and a trace read by ID keep the window the call gives, not the answer's times
-    assert f"to={NOW}" in links(args={"promql": "up"}, result=said)[0]["path"]
+    one_value = json.dumps({**json.loads(said), "range": False})
+    assert f"to={NOW}" in links(args={"promql": "up"}, result=one_value)[0]["path"]
+    # and the answer says which of the two it was, whatever the arguments asked: since alone can be read as one value
+    assert f"to={NOW}" in links(args={"promql": "up", "since": "24h"}, result=one_value)[0]["path"]
     assert f"to={NOW}" in links(name="traces_get", args={"trace_id": "AB12" * 8}, result=said)[0]["path"]
     # until_time alone ends the window there, as tool-server's promWindow reads it, and since goes back from it
     assert "from=1796716800000&to=1796724000000" in links(args={"promql": "up", "until_time": "2026-12-08T10:00:00Z", "since": "2h"})[0]["path"]

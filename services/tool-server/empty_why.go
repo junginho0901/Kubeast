@@ -74,6 +74,9 @@ func seriesCountOf(body []byte) int {
 // promEmptyWhy is the line for a metrics_query that matched no series: whether the store holds series of the metric the
 // query names (one more read), with the window the query read.
 func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRange bool, start, end time.Time) string {
+	// the further reads end together, however many there are
+	ctx, cancel := context.WithTimeout(ctx, whyEmptyTimeout)
+	defer cancel()
 	span := "the newest sample of each series within the store's lookback (5 minutes by default)"
 	if isRange {
 		span = "the window " + start.UTC().Format(time.RFC3339) + " to " + end.UTC().Format(time.RFC3339)
@@ -90,7 +93,12 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 	own := scopedNamespaces(ctx) // such a grant's reads are narrowed to its namespaces, so n counts those alone
 	more := ""
 	if emptyResultWhyRead() {
-		more = promMoreWhy(ctx, headers, promql, isRange, metric, n)
+		window := url.Values{}
+		if isRange {
+			window.Set("start", strconv.FormatInt(start.Unix(), 10))
+			window.Set("end", strconv.FormatInt(end.Unix(), 10))
+		}
+		more = promMoreWhy(ctx, headers, promql, isRange, metric, n, window)
 	}
 	if emptyResultWhyKube() {
 		more += kubeWhy(ctx, headers, kubeInputFromPromQL(promql))

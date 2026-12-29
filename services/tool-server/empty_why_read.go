@@ -50,6 +50,9 @@ const (
 // whyReadTimeout is how long one further read may take (a variable so a test can shorten it).
 var whyReadTimeout = 2 * time.Second
 
+// whyEmptyTimeout is how long all the further reads of one empty metrics answer may take together.
+var whyEmptyTimeout = 6 * time.Second
+
 // whyReads is the budget of further reads for one empty answer.
 type whyReads struct {
 	ctx     context.Context
@@ -285,7 +288,7 @@ func clipSelector(s string) string {
 // promMoreWhy is the second step of promEmptyWhy: what to add to its line, with a leading space, or "" when there is
 // nothing to add. n is the series count of the first metric by name (metricSeries): -1 gives nothing, since the store
 // could not be read once already.
-func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRange bool, metric string, n int) string {
+func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRange bool, metric string, n int, window url.Values) string {
 	if n < 0 || metric == "" {
 		return ""
 	}
@@ -350,11 +353,11 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 					} else {
 						out += ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now" + unseen + "; labels of " + sels[zero].name + in + ": " + shown + ")."
 					}
-					out += promWrongValues(ctx, headers, sels[zero], names, truncated)
+					out += promWrongValues(ctx, headers, sels[zero], names, truncated, window)
 					break
 				}
 			}
-			out += "." + promWrongValues(ctx, headers, sels[zero], nil, false)
+			out += "." + promWrongValues(ctx, headers, sels[zero], nil, false, window)
 		case allRead && !isRange && filtersSeries(promql) && onlyCountedSelectors(promql, sels):
 			var each []string
 			for i, s := range sels {
@@ -595,8 +598,9 @@ var plainStoreNameRe = regexp.MustCompile(`^[A-Za-z_:][A-Za-z0-9_:.]{0,199}$`)
 func plainStoreName(s string) bool { return plainStoreNameRe.MatchString(s) }
 
 // promWrongValues is wrongLabels of one selector of a PromQL query, its names and values read on the metric's series.
-// names and namesCut are the label names when already read (nil: read them here).
-func promWrongValues(ctx context.Context, headers http.Header, sel promSelector, names []string, namesCut bool) string {
+// names and namesCut are the label names when already read (nil: read them here). window is the query's, as the label
+// route takes it (start and end, or since; empty: the route's last hour), so names already read are read again in it.
+func promWrongValues(ctx context.Context, headers http.Header, sel promSelector, names []string, namesCut bool, window url.Values) string {
 	matchers := askedMatchers(sel.inside)
 	if len(matchers) == 0 {
 		return ""
@@ -605,8 +609,11 @@ func promWrongValues(ctx context.Context, headers http.Header, sel promSelector,
 	if sel.name != "" {
 		q.Set("selector", sel.name)
 	}
+	for k, v := range window {
+		q[k] = v
+	}
 	read := storeLabels(ctx, headers, "/prometheus/labels", q)
-	if names == nil {
+	if names == nil || len(window) > 0 {
 		var ok bool
 		if names, namesCut, ok = read(""); !ok {
 			return ""

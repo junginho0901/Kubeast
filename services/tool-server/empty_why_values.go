@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -107,6 +108,58 @@ func closest(written string, have []string) []string {
 	return out
 }
 
+// closestLabels orders label names by what a written name means: a slip of one letter first, then shared words, a word
+// the writer did not write counting against a name, then a shared start.
+func closestLabels(written string, names []string) []string {
+	out := slices.Clone(names)
+	sort.SliceStable(out, func(i, j int) bool { return labelScore(written, out[i]) > labelScore(written, out[j]) })
+	return out
+}
+
+func labelScore(written, have string) int {
+	score := closeness(written, have)
+	mine := nameParts(written)
+	for _, p := range nameParts(have) {
+		if !slices.Contains(mine, p) {
+			score -= 100
+		}
+	}
+	if oneSlip(written, have) {
+		score += 100000
+	}
+	return score
+}
+
+// labelRelated says a name shares a word with what was written, or is one slip from it.
+func labelRelated(written, have string) bool {
+	mine := nameParts(written)
+	return oneSlip(written, have) || slices.ContainsFunc(nameParts(have), func(p string) bool { return slices.Contains(mine, p) })
+}
+
+// oneSlip is one letter added or left out, or two neighbours swapped, in a name of four letters or more; one letter
+// changed counts from six letters on, since short names a letter apart are often other names (node, mode, code).
+func oneSlip(written, have string) bool {
+	a, b := []rune(strings.ToLower(written)), []rune(strings.ToLower(have))
+	if len(a) < 4 || slices.Equal(a, b) {
+		return false
+	}
+	for len(a) > 0 && len(b) > 0 && a[0] == b[0] {
+		a, b = a[1:], b[1:]
+	}
+	for len(a) > 0 && len(b) > 0 && a[len(a)-1] == b[len(b)-1] {
+		a, b = a[:len(a)-1], b[:len(b)-1]
+	}
+	switch {
+	case len(a) == 1 && len(b) == 1:
+		return utf8.RuneCountInString(written) >= 6
+	case len(a)+len(b) == 1:
+		return true
+	case len(a) == 2 && len(b) == 2:
+		return a[0] == b[1] && a[1] == b[0]
+	}
+	return false
+}
+
 // valuesSaid is the values of a label as a sentence's end: all of a short list, else those closest to written, with how
 // many there are.
 func valuesSaid(written string, values []string, cut bool) string {
@@ -170,10 +223,10 @@ func wrongLabels(matchers []labelMatcher, names []string, namesCut bool, read la
 				every = false
 				continue
 			}
-			near := closest(label, names)
-			if len(near) == 0 || closeness(label, near[0]) < 1000 || !plainStoreName(near[0]) {
+			near := closestLabels(label, names)
+			if len(near) == 0 || !labelRelated(label, near[0]) || !plainStoreName(near[0]) {
 				every = false
-				continue // no label shares a word with it: the names listed are all there is to say
+				continue // no label is like it: the names listed are all there is to say
 			}
 			label, instead = near[0], true
 		}
@@ -249,7 +302,7 @@ func storeLabels(ctx context.Context, headers http.Header, path string, q url.Va
 func shownNames(written []labelMatcher, names []string) string {
 	ordered := names
 	if len(written) > 0 {
-		ordered = closest(written[0].label, names)
+		ordered = closestLabels(written[0].label, names)
 	}
 	var shown []string
 	for _, n := range ordered {
@@ -326,6 +379,12 @@ func logWrongLabels(ctx context.Context, headers http.Header, namespace, query s
 // emptyLabelsWhy is the line of a metrics_labels answer with nothing in it: the label asked for that the selected series
 // do not have, with the names they have, and the matcher of the selector whose value is not there.
 func emptyLabelsWhy(ctx context.Context, headers http.Header, label, selector, since string) string {
+	ctx, cancel := context.WithTimeout(ctx, whyEmptyTimeout)
+	defer cancel()
+	window := url.Values{}
+	if since != "" {
+		window.Set("since", since)
+	}
 	var sel promSelector
 	if found := promSelectors(selector); len(found) == 1 {
 		sel = found[0]
@@ -333,7 +392,7 @@ func emptyLabelsWhy(ctx context.Context, headers http.Header, label, selector, s
 		sel.name = selector
 	}
 	if label == "" {
-		return strings.TrimSpace(promWrongValues(ctx, headers, sel, nil, false))
+		return strings.TrimSpace(promWrongValues(ctx, headers, sel, nil, false, window))
 	}
 	q := url.Values{"limit": {strconv.Itoa(promValuesCap)}}
 	if selector != "" {
@@ -347,7 +406,7 @@ func emptyLabelsWhy(ctx context.Context, headers http.Header, label, selector, s
 		return ""
 	}
 	if len(names) == 0 { // the selector matches nothing
-		return strings.TrimSpace(promWrongValues(ctx, headers, sel, nil, false))
+		return strings.TrimSpace(promWrongValues(ctx, headers, sel, nil, false, window))
 	}
 	if cut || slices.Contains(names, label) {
 		return ""
