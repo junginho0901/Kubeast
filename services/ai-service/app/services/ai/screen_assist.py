@@ -1144,15 +1144,12 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
 
 def parse_answer(text: str) -> Optional[Dict[str, Any]]:
     """The model's JSON object, from a bare answer or one in a code fence; None when there is none."""
-    cleaned = (text or "").strip()
-    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.DOTALL)
-    if fence:
-        cleaned = fence.group(1)
-    start, end = cleaned.find("{"), cleaned.rfind("}")
+    text = text or ""
+    start, end = text.find("{"), text.rfind("}")  # a fence and its language hold no brace
     if start < 0 or end <= start:
         return None
     try:
-        data = json.loads(cleaned[start:end + 1])
+        data = json.loads(text[start:end + 1])
     except ValueError:
         return None
     return data if isinstance(data, dict) else None

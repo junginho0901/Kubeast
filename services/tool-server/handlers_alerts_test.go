@@ -156,18 +156,18 @@ func TestAlertsList_EmptyMissingAndRefused(t *testing.T) {
 		return 200, `{"alerts":[],"total":0,"states":{"silenced":2},"byName":[],"silences":[]}`
 	})
 	out, _ := handleAlertsList(ctxFor("c1"), map[string]interface{}{}, bearer())
-	if m := decode(t, out); !strings.Contains(m["hint"].(string), "state=all") || !strings.Contains(m["hint"].(string), "prometheus_rules with active_only=true") {
+	if m := decode(t, out); !strings.Contains(m["hint"].(string), "state=all") || !strings.Contains(m["hint"].(string), "metrics_rules with active_only=true") {
 		t.Fatalf("empty firing: %s", out)
 	}
 	out, _ = handleAlertsList(ctxFor("c1"), map[string]interface{}{"state": "all"}, bearer())
-	if m := decode(t, out); !strings.Contains(m["hint"].(string), "prometheus_rules") {
+	if m := decode(t, out); !strings.Contains(m["hint"].(string), "metrics_rules") {
 		t.Fatalf("empty store: %s", out)
 	}
 	fakeK8sService(t, func(r *http.Request) (int, string) {
 		return 404, `{"detail":"alert store is not configured for this cluster"}`
 	})
 	out, err := handleAlertsList(ctxFor("c1"), map[string]interface{}{}, bearer())
-	if m := decode(t, out); err != nil || m["status"] != "unavailable" || !strings.Contains(m["alternative"].(string), "prometheus_rules") {
+	if m := decode(t, out); err != nil || m["status"] != "unavailable" || !strings.Contains(m["alternative"].(string), "metrics_rules") {
 		t.Fatalf("missing store: %s %v", out, err)
 	}
 	fakeK8sService(t, func(r *http.Request) (int, string) {

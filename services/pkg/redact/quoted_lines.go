@@ -83,7 +83,7 @@ func maskQuotedLines(s string, st *Stats) string {
 		if i > 0 {
 			name = envName(name, lines[i-1])
 		}
-		if !keyIsSensitive(name) || leftToTheWordRule(m[2], line) {
+		if !keyIsSensitive(name) || leftToTheWordRule(m[2], line, inlinePair) {
 			continue
 		}
 		if value, ok := quoteMask(name, m[3]); ok {

@@ -283,7 +283,7 @@ func TestLimitEffect_OnlyTheChangedContainerAndHonestZeros(t *testing.T) {
 	}
 }
 
-// A grant limited to namespaces reads no Prometheus for it while PROMETHEUS_NAMESPACE_SCOPED_READS is off, as prometheus_query
+// A grant limited to namespaces reads no Prometheus for it while PROMETHEUS_NAMESPACE_SCOPED_READS is off, as metrics_query
 // is refused; with it on the read goes through the grant's namespaces.
 func TestLimitEffect_AGrantLimitedToNamespacesFollowsPrometheusQuery(t *testing.T) {
 	now, _, _ := chgWindow()

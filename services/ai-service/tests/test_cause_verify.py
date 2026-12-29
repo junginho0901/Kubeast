@@ -148,7 +148,7 @@ def test_without_a_block_the_logs_of_the_stated_causes_pods_are_its_evidence():
 
 @pytest.mark.parametrize("more", [
     (*LOGS, LOG_STILL),  # an error still logged
-    ("prometheus_query", {"query": "rate(errors[5m])"}, {"result": []}),  # a metric: not judged here
+    ("metrics_query", {"query": "rate(errors[5m])"}, {"result": []}),  # a metric: not judged here
     ("k8s_describe_resource", {"resource_type": "pod", "name": "app-1-7d9f-x", "namespace": "ns-1"},
      "State: Waiting\n  Reason: CrashLoopBackOff"),  # it fails now
     ("issues", {"namespace": "ns-1"}, {"issues": [{"kind": "Pod", "namespace": "ns-1", "name": "app-1-7d9f-x",

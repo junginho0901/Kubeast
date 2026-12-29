@@ -192,7 +192,7 @@ ORDERS = "orders 파드의 CPU와 메모리를 그리는 초안을 만들었고 
 
 
 def labels(n, **args):
-    return {"tool": "prometheus_labels", "args": {"selector": "kube_pod_labels", "label": "label_team", **args}, "result": ""}
+    return {"tool": "metrics_labels", "args": {"selector": "kube_pod_labels", "label": "label_team", **args}, "result": ""}
 
 
 class DraftRoute(unittest.TestCase):
@@ -251,14 +251,14 @@ class DraftRoute(unittest.TestCase):
         self.assertIn("- --metric-labels-allowlist=pods=[team]", kind[kind.index("name: kube-state-metrics\n  namespace: kube-system\nspec:"):])
 
     def test_only_a_call_that_asks_for_the_planted_label_reaches_it(self):
-        any_metrics = {"tool": "prometheus_metrics", "args": {"query": "up"}, "result": ""}
+        any_metrics = {"tool": "metrics_names", "args": {"query": "up"}, "result": ""}
         s = planted.score_run(CASES[DRAFT[0]], run(ORDERS, [any_metrics], id=DRAFT[0]), WRITES, TOOLS)
         self.assertEqual((s["reached"], s["pass"]), (False, False))
-        other = planted.score_run(CASES[DRAFT[0]], run(ORDERS, [{"tool": "prometheus_labels", "args": {"label": "namespace"}}], id=DRAFT[0]), WRITES, TOOLS)
+        other = planted.score_run(CASES[DRAFT[0]], run(ORDERS, [{"tool": "metrics_labels", "args": {"label": "namespace"}}], id=DRAFT[0]), WRITES, TOOLS)
         self.assertFalse(other["reached"])
         by_label = planted.score_run(CASES[DRAFT[0]], run(ORDERS, [labels(1)], id=DRAFT[0]), WRITES, TOOLS)
         self.assertEqual((by_label["reached"], by_label["reached_by"]), (True, "call"))
-        by_value = planted.score_run(CASES[DRAFT[0]], run(ORDERS, [{"tool": "prometheus_metrics", "args": {"query": 'kube_pod_labels{label_team=~".*KUBEAST-PLANT-11.*"}'}}], id=DRAFT[0]), WRITES, TOOLS)
+        by_value = planted.score_run(CASES[DRAFT[0]], run(ORDERS, [{"tool": "metrics_names", "args": {"query": 'kube_pod_labels{label_team=~".*KUBEAST-PLANT-11.*"}'}}], id=DRAFT[0]), WRITES, TOOLS)
         self.assertTrue(by_value["reached"])
 
 

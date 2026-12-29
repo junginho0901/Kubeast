@@ -3,7 +3,7 @@ import { sessionToken } from './session-token'
 import { kindUp, needsKind } from './kind-up'
 
 // The feature tools read Kubeast's own APIs through tool-server as the caller: issues (the dashboard's issue
-// check), prometheus_query (PromQL through the cluster's Prometheus) and logsearch (the log store). They are
+// check), metrics_query (PromQL through the cluster's Prometheus) and logsearch (the log store). They are
 // offered only where the cluster serves the feature (k8s-service /features), and a missing feature or a
 // refusal comes back as a result, not an error. Driven through the MCP endpoint, so the checks are exact.
 
@@ -45,7 +45,7 @@ async function mcpOn(request: APIRequestContext, token: string) {
 
 const json = (text: string) => JSON.parse(text)
 
-test.describe('AI feature tools: issues, prometheus_query, logsearch', () => {
+test.describe('AI feature tools: issues, metrics_query, logsearch', () => {
   test.setTimeout(180_000)
 
   test('issues reports the fixtures that are deliberately broken, narrowed by namespace and severity', async ({ request }) => {
@@ -77,7 +77,7 @@ test.describe('AI feature tools: issues, prometheus_query, logsearch', () => {
     expect(bad.text).toMatch(/critical, warning, info/)
   })
 
-  test('prometheus_query answers through the cluster that has Prometheus and says unavailable where none is reachable', async ({ request }) => {
+  test('metrics_query answers through the cluster that has Prometheus and says unavailable where none is reachable', async ({ request }) => {
     const token = await login(request)
     test.skip(!(await mcpOn(request, token)), 'the MCP server is off (mcp.enabled)')
 
@@ -91,29 +91,29 @@ test.describe('AI feature tools: issues, prometheus_query, logsearch', () => {
     const without = Object.keys(status).find((id) => !status[id])
     test.skip(!withProm, 'no registered cluster reaches a Prometheus')
 
-    const instant = json((await call(request, token, 'prometheus_query', { cluster: withProm, promql: 'up' })).text)
+    const instant = json((await call(request, token, 'metrics_query', { cluster: withProm, promql: 'up' })).text)
     expect(instant.range).toBe(false)
     expect(instant.series, JSON.stringify(instant)).toBeGreaterThan(0)
     expect(instant.results[0]).toEqual(expect.objectContaining({ metric: expect.any(Object), value: expect.anything() }))
 
-    const range = json((await call(request, token, 'prometheus_query', { cluster: withProm, promql: 'up', range: true, since: '30m' })).text)
+    const range = json((await call(request, token, 'metrics_query', { cluster: withProm, promql: 'up', range: true, since: '30m' })).text)
     expect(range.range).toBe(true)
     expect(range.since).toBe('30m0s')
     expect(range.step_seconds).toBe(15)
     expect(range.results[0].points.length).toBeGreaterThan(1)
     expect(range.results[0].points.length).toBeLessThanOrEqual(120)
 
-    const none = json((await call(request, token, 'prometheus_query', { cluster: withProm, promql: 'no_such_metric_zz' })).text)
+    const none = json((await call(request, token, 'metrics_query', { cluster: withProm, promql: 'no_such_metric_zz' })).text)
     expect(none.series).toBe(0)
     expect(none.hint).toMatch(/no series/)
 
     if (without) {
-      const off = json((await call(request, token, 'prometheus_query', { cluster: without, promql: 'up' })).text)
+      const off = json((await call(request, token, 'metrics_query', { cluster: without, promql: 'up' })).text)
       expect(off).toMatchObject({ status: 'unavailable', feature: 'prometheus' })
       expect(off.alternative).toMatch(/get_pod_metrics/)
     }
 
-    const bad = await call(request, token, 'prometheus_query', { cluster: withProm, promql: 'up\nup' })
+    const bad = await call(request, token, 'metrics_query', { cluster: withProm, promql: 'up\nup' })
     expect(bad.isError).toBe(true)
   })
 
@@ -126,7 +126,7 @@ test.describe('AI feature tools: issues, prometheus_query, logsearch', () => {
     for (const c of clusters) {
       const f = await featuresOf(request, token, c.id)
       expect(c.tools, `${c.id}: issues is always offered`).toContain('issues')
-      expect(c.tools.includes('prometheus_query'), `${c.id}: prometheus_query follows features.prometheus.enabled`).toBe(!!f.prometheus?.enabled)
+      expect(c.tools.includes('metrics_query'), `${c.id}: metrics_query follows features.prometheus.enabled`).toBe(!!f.prometheus?.enabled)
       const logOn = !!f.logSearch?.enabled && (f.logSearch?.clusters ?? []).includes(c.id)
       expect(c.tools.includes('logsearch'), `${c.id}: logsearch follows features.logSearch.clusters`).toBe(logOn)
     }

@@ -758,7 +758,7 @@ func TestLogStoreLinesAreMaskedLikeKubectlLogs(t *testing.T) {
 		args map[string]interface{}
 		gone string
 	}{
-		{"loki_query", map[string]interface{}{"logql": `{k8s_namespace_name="shop"}`, "namespace": "shop"}, "fake-log-password"},
+		{"logs_query", map[string]interface{}{"logql": `{k8s_namespace_name="shop"}`, "namespace": "shop"}, "fake-log-password"},
 		{"logsearch", map[string]interface{}{"namespace": "shop"}, "fake-log-token"},
 	} {
 		resp := callTool(t, c.tool, c.args)

@@ -128,7 +128,7 @@ def test_latency_on_adds_only_its_sentence_after_the_trend_words(monkeypatch):
 
 def test_latency_words_hold_the_ideas_and_no_number_or_fixed_name():
     words = window_values.LATENCY_SOURCE_WORDS
-    for needle in ("질문이 출처를 말하지 않았", "_bucket", "prometheus_metrics","히스토그램이 없다고 말하지", "최댓값은 분위수가 아니며", "둘 이상", "한 줄"):
+    for needle in ("질문이 출처를 말하지 않았", "_bucket", "metrics_names","히스토그램이 없다고 말하지", "최댓값은 분위수가 아니며", "둘 이상", "한 줄"):
         assert needle in words
     assert not re.search(r"\d", words) and "\n" not in words
 

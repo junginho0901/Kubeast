@@ -48,10 +48,10 @@ def test_on_three_lines_change_and_nothing_else(monkeypatch):
 
 def test_the_trend_line_and_the_trace_line_no_longer_send_the_error_rate_two_ways(monkeypatch):
     old = "오류율·지연 추이는 `traces_metrics`"
-    assert old in prompts.SYSTEM_MESSAGE and "오류율)는 `prometheus_query`" in prompts.SYSTEM_MESSAGE
+    assert old in prompts.SYSTEM_MESSAGE and "오류율)는 `metrics_query`" in prompts.SYSTEM_MESSAGE
     monkeypatch.setenv(WINDOW, "true")
     text = prompts.system_message()
-    assert old not in text and "오류율)는 `prometheus_query`" in text
+    assert old not in text and "오류율)는 `metrics_query`" in text
     assert "히스토그램·카운터가 있으면 그것으로 셉니다" in text and "근사값" in text
 
 
@@ -89,18 +89,18 @@ def test_the_tool_descriptions_change_only_on_and_only_for_the_two_tools(monkeyp
     before, after = _described(ALL_TOOLS), _described(out)
     assert [t["function"]["name"] for t in out] == [t["function"]["name"] for t in ALL_TOOLS]
     for name in before:
-        if name in ("traces_metrics", "prometheus_metrics"):
+        if name in ("traces_metrics", "metrics_names"):
             assert after[name] != before[name]
         else:
             assert after[name] == before[name]
-    assert after["prometheus_metrics"] == before["prometheus_metrics"] + window_values.PROMETHEUS_METRICS_WORDS
+    assert after["metrics_names"] == before["metrics_names"] + window_values.PROMETHEUS_METRICS_WORDS
     assert after["traces_metrics"].replace(window_values.TRACES_METRICS_WORDS, "") == before["traces_metrics"]
     assert after["traces_metrics"].index("p95 latency per service.") < after["traces_metrics"].index(window_values.TRACES_METRICS_WORDS)
 
 
 def test_a_tool_that_is_not_offered_is_not_added(monkeypatch):
     monkeypatch.setenv(WINDOW, "true")
-    rest = [t for t in ALL_TOOLS if t["function"]["name"] not in ("traces_metrics", "prometheus_metrics")]
+    rest = [t for t in ALL_TOOLS if t["function"]["name"] not in ("traces_metrics", "metrics_names")]
     assert window_values.offer_window_values(rest) == rest
 
 
@@ -109,7 +109,7 @@ async def test_the_offer_is_in_the_gate_after_the_stores_gates(monkeypatch):
     from app.services.ai import features
 
     monkeypatch.setenv(WINDOW, "true")
-    tools = [t for t in ALL_TOOLS if t["function"]["name"] in ("traces_metrics", "prometheus_metrics", "issues")]
+    tools = [t for t in ALL_TOOLS if t["function"]["name"] in ("traces_metrics", "metrics_names", "issues")]
 
     async def features_of(*a, **kw):
         return {"prometheus": {"enabled": True}, "traceStore": {"enabled": True, "backend": "tempo", "clusters": ["self"]}}
@@ -118,12 +118,12 @@ async def test_the_offer_is_in_the_gate_after_the_stores_gates(monkeypatch):
     service = SimpleNamespace(cluster_name="self", token=None, k8s_service=object())
     out = await features.gate_tools(tools, service)
     described = _described(out)
-    assert "traces_metrics" in described and "prometheus_metrics" in described
+    assert "traces_metrics" in described and "metrics_names" in described
     assert window_values.TRACES_METRICS_WORDS in described["traces_metrics"]
-    assert described["prometheus_metrics"].endswith(window_values.PROMETHEUS_METRICS_WORDS)
+    assert described["metrics_names"].endswith(window_values.PROMETHEUS_METRICS_WORDS)
     monkeypatch.setenv(WINDOW, "false")
     plain = _described(await features.gate_tools(tools, service))
-    assert "traces_metrics" in plain and "prometheus_metrics" in plain
+    assert "traces_metrics" in plain and "metrics_names" in plain
     assert all(window_values.PROMETHEUS_METRICS_WORDS not in d and window_values.TRACES_METRICS_WORDS not in d for d in plain.values())
 
 

@@ -138,7 +138,7 @@ func logFailure(err error) error {
 
 // metricsAbsentWithPrometheus is the alternative of a metrics-server that is not there, where the cluster has a Prometheus
 // (AI_METRICS_ABSENT_PROMETHEUS): no metric name or number in it, the model finds the names itself.
-const metricsAbsentWithPrometheus = "This cluster has no metrics-server. Prometheus is connected: read container CPU, memory and throttling from its container series with prometheus_query (find names with prometheus_metrics). Use k8s_describe_resource for requests and limits."
+const metricsAbsentWithPrometheus = "This cluster has no metrics-server. Prometheus is connected: read container CPU, memory and throttling from its container series with metrics_query (find names with metrics_names). Use k8s_describe_resource for requests and limits."
 
 // metricsAbsentPrometheus is AI_METRICS_ABSENT_PROMETHEUS by the one switch rule (chart ai.metricsAbsentPrometheus), read at each call.
 func metricsAbsentPrometheus() bool { return config.EnvSwitch("AI_METRICS_ABSENT_PROMETHEUS") }
@@ -147,7 +147,7 @@ func metricsAbsentPrometheus() bool { return config.EnvSwitch("AI_METRICS_ABSENT
 // Prometheus screens, as the caller): only a clear yes counts, a refusal or a failure reads as none.
 func prometheusConnected(ctx context.Context, headers http.Header) bool {
 	if len(scopedNamespaces(ctx)) > 0 && !config.EnvSwitch(promNamespaceScopedReadsEnv) {
-		return false // prometheus_query is refused to such a grant, so it is not the way to read usage for it
+		return false // metrics_query is refused to such a grant, so it is not the way to read usage for it
 	}
 	status, body, err := k8sServiceGet(ctx, headers, "/prometheus/status", nil)
 	if err != nil || status != http.StatusOK {

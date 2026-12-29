@@ -12,6 +12,7 @@ text's length.
 from __future__ import annotations
 
 import re
+from typing import Optional
 
 from app.services.redact import (
     Stats, _file_after_a_key, _holds_credential_word, _inline_value_stays, _INLINE_NOT_A_VALUE, _INLINE_REFERENCE, _key_is_sensitive, _may_read_fold,
@@ -152,13 +153,13 @@ def _trimmed(value: str) -> str:
     return value[:end]
 
 
-def _label_name(before: str, decorated_after: bool):
-    """(key, Korean) for the credential name a text ends with, when it is written as these rules read it."""
+def _label_name(before: str, decorated_after: bool, english: bool) -> Optional[str]:
+    """The key of the credential name a text ends with, when it is written as these rules read it."""
     stripped = before.rstrip(" \t")
     bare = stripped.rstrip(_MARKS).rstrip("_")
     if bare.endswith(_KOREAN_ENDS):
-        return next(((key, True) for pattern, key in _KOREAN_NAMES if pattern.search(bare)), None)
-    if not bare[-16:].lower().endswith(_ENGLISH_ENDS):
+        return next((key for pattern, key in _KOREAN_NAMES if pattern.search(bare)), None)
+    if not english or not bare[-16:].lower().endswith(_ENGLISH_ENDS):
         return None
     m = _ENGLISH_NAME.search(bare)
     if not m:
@@ -170,7 +171,7 @@ def _label_name(before: str, decorated_after: bool):
     if not decorated and not spaced:
         return None
     key = name.replace(" ", "_")
-    return (key, False) if _key_is_sensitive(key) or key.lower().endswith(("password", "passwd", "secret", "token")) else None
+    return key if _key_is_sensitive(key) or key.lower().endswith(("password", "passwd", "secret", "token")) else None
 
 
 def _mask_labels(text: str, stats: Stats) -> str:
@@ -183,13 +184,12 @@ def _mask_labels(text: str, stats: Stats) -> str:
         at = prefix.end()
         decorated = prefix.group().rstrip(" \t") != "" or text[at:at + 1] in ("`", "*", "_")
         before = text[max(0, sep.start() - _WINDOW):sep.start()]
-        label = _label_name(before, decorated)
-        if not label or (sep.group() == "=" and not label[1]):  # = after an English name is the inline rule's
+        key = _label_name(before, decorated, sep.group() != "=")  # = after an English name is the inline rule's
+        if not key:
             continue
         m = _LABEL_VALUE.match(text, at)
         if not m:
             continue
-        key = label[0]
         group = 2 if m.group(1) else 4 if m.group(3) else 5
         value = m.group(group)
         if group == 5:
@@ -336,7 +336,7 @@ _PLACED = {
 # mysql's glued -p is a container's port in `docker run --name mysql -p3306:3306`.
 _PORTS = re.compile(r"[0-9.]*:?[0-9]{1,5}:[0-9]{1,5}(?:/(?:tcp|udp))?")
 # Where one command of a line ends and the next begins, outside quotes: group 1.
-_SEPARATORS = re.compile(r""""[^"]*"|'[^']*'|((?<=[ \t])(?:&&|\|\|?)|;)""")
+_SEPARATORS = re.compile(r""""[^"]*"|'[^']*'|([ \t](?:&&|\|\|?)|;)""")
 
 
 def _family(program: str) -> str:

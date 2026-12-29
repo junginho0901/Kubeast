@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { settled } from './contrast'
 
-// Graphs under an AI answer (prometheus_query with chart=true): the saved answer keeps them in its tool calls, so a
+// Graphs under an AI answer (metrics_query with chart=true): the saved answer keeps them in its tool calls, so a
 // conversation opened later draws the same graphs. AI Chat draws them wide with the whole legend; the floating chat
 // draws the same data low and narrow with a short legend; "View larger" opens one in a window, above the floating
 // chat too. Seeded through the messages API (the path a stopped answer is saved by), so no model is needed.
@@ -32,7 +32,7 @@ const CPU = {
   series: [{ label: 'node CPU', points: Array.from({ length: 30 }, (_, i) => [T0 + i * 120, 10 + (i % 7)]) }],
 }
 const ANSWER = [
-  '<details>', '<summary>🔧 <strong>prometheus_query</strong></summary>', '', 'done', '', '</details>', '',
+  '<details>', '<summary>🔧 <strong>metrics_query</strong></summary>', '', 'done', '', '</details>', '',
   'kube-apiserver uses 824~864 MiB and etcd 289~303 MiB; the graphs below show the last hour.',
 ].join('\n')
 
@@ -41,9 +41,9 @@ async function seed(page: Page, title: string): Promise<string> {
   expect(created.ok(), `create session: ${created.status()}`).toBeTruthy()
   const id = withUndo((await created.json()).id as string, (i) => page.request.delete(`/api/v1/sessions/${i}?cluster=self`, { headers: XRW, failOnStatusCode: false }))
   const toolCalls = [
-    { function: 'prometheus_query', args: { promql: MEMORY.promql, chart: true }, result: '{}', call_id: 0, chart: MEMORY },
-    { function: 'prometheus_metrics', args: { pattern: 'cpu' }, result: '{}', call_id: 1 },
-    { function: 'prometheus_query', args: { promql: CPU.promql, chart: true }, result: '{}', call_id: 2, chart: CPU },
+    { function: 'metrics_query', args: { promql: MEMORY.promql, chart: true }, result: '{}', call_id: 0, chart: MEMORY },
+    { function: 'metrics_names', args: { pattern: 'cpu' }, result: '{}', call_id: 1 },
+    { function: 'metrics_query', args: { promql: CPU.promql, chart: true }, result: '{}', call_id: 2, chart: CPU },
   ]
   const saved = await page.request.post(`/api/v1/sessions/${id}/messages?cluster=self`, {
     headers: XRW,

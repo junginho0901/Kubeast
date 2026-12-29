@@ -63,6 +63,6 @@ def test_the_model_reads_one_count_for_the_variables_past_the_checks_reads():
 @pytest.mark.parametrize("backend", ["loki", "victorialogs"])
 def test_the_notes_log_examples_take_the_filter_the_labels_gave(backend):
     text = dashboard_builder.note_for(dashboard_builder.NOTE, backend)
-    assert "<level filter>" in text and "loki_labels" in text
+    assert "<level filter>" in text and "logs_labels" in text
     for fixed in ('|= "error"', "k8s.", "k8s_", "} error"):
         assert fixed not in text

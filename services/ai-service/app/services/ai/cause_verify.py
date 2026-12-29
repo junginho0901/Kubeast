@@ -99,10 +99,10 @@ _NAME_KEYS = {"name": "", "resource_name": "", "pod_name": "pod", "pod": "pod", 
 # The tools whose calls list objects of the kinds they name (cause_mode.Reads(kinds=True)).
 _LIST_TOOLS = frozenset(("k8s_get_resources", "k8s_describe_resource", "k8s_get_resource_yaml", "k8s_jq_query",
                          "k8s_tabular_query", "k8s_get_events"))
-_LOG_TOOLS = frozenset(("k8s_get_pod_logs", "logsearch", "loki_query", "loki_patterns", "logfiles", "nodes_log"))
+_LOG_TOOLS = frozenset(("k8s_get_pod_logs", "logsearch", "logs_query", "logs_patterns", "logfiles", "nodes_log"))
 # The tools that read what a workload's containers wrote (not a node's journal), and those a line may name, in order.
 _CONTAINER_LOG_TOOLS = _LOG_TOOLS - {"nodes_log"}
-LOG_READERS = ("k8s_get_pod_logs", "logsearch", "loki_query")
+LOG_READERS = ("k8s_get_pod_logs", "logsearch", "logs_query")
 _ROW_TOOLS = frozenset(("issues", "anomaly_rank"))
 _CONNECTIVITY = "k8s_check_service_connectivity"
 # The tools whose answers are Kubernetes state, which show no app's own lines.
@@ -781,7 +781,7 @@ def _start_up_only(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evid
 
 # The tools whose answer can show a failing that goes on now (metrics, queries, trace latency, flows, connectivity, alerts): one
 # of them among the calls an answer cites keeps cause_ended back (ai.causeTimeMatch).
-NOW_TOOLS = frozenset({"prometheus_query", "get_pod_metrics", "get_node_metrics", "traces_search", "traces_get", "traces_metrics",
+NOW_TOOLS = frozenset({"metrics_query", "get_pod_metrics", "get_node_metrics", "traces_search", "traces_get", "traces_metrics",
                        "traces_compare", "network_flows", "network_drops", "network_top_flows", "k8s_check_service_connectivity",
                        "alerts_list"})
 _READ_AT = re.compile(r"\bRead at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)")

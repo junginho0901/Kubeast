@@ -156,7 +156,7 @@ def test_at_most_the_limit_of_tools_is_offered_and_no_write():
     names = [cause_mode.tool_name(t) for t in picked]
     assert len(names) == cause_mode.TOOL_LIMIT == 24
     # the alerts, the rules, the trace metrics and the inbox are offered where the store is on (AI fix 1, P-2)
-    assert {"alerts_list", "prometheus_rules", "traces_metrics"} <= set(names)
+    assert {"alerts_list", "metrics_rules", "traces_metrics"} <= set(names)
     assert names == [n for n in (t["function"]["name"] for t in ALL_TOOLS) if n in names]  # the catalogue's order
     assert not set(names) & {t["function"]["name"] for t in catalog.module_tools("writes", "previews", "actions")}
     assert {"issues", "k8s_get_pod_logs", "timeline", "network_policy_check", "k8s_check_service_connectivity"} <= set(names)
@@ -165,31 +165,31 @@ def test_at_most_the_limit_of_tools_is_offered_and_no_write():
 def test_the_four_alert_and_trace_metric_tools_come_after_traces_compare_and_the_next_tool_fills_a_missing_one():
     order = cause_mode.TOOL_ORDER
     at = order.index("traces_compare")
-    assert order[at + 1:at + 5] == ("alerts_list", "prometheus_rules", "traces_metrics", "alerts_inbox")
+    assert order[at + 1:at + 5] == ("alerts_list", "metrics_rules", "traces_metrics", "alerts_inbox")
     names = {cause_mode.tool_name(t) for t in cause_mode.pick_tools(ALL_TOOLS)}
-    assert {"alerts_list", "prometheus_rules", "traces_metrics"} <= names
+    assert {"alerts_list", "metrics_rules", "traces_metrics"} <= names
     # a store that is off leaves its tools out of what is offered: the next tool in the order takes the place
     without = [t for t in ALL_TOOLS if cause_mode.tool_name(t) not in ("alerts_list", "alerts_inbox", "traces_metrics")]
     got = {cause_mode.tool_name(t) for t in cause_mode.pick_tools(without)}
-    assert len(got) == cause_mode.TOOL_LIMIT and "prometheus_rules" in got and not got & {"alerts_list", "traces_metrics"}
+    assert len(got) == cause_mode.TOOL_LIMIT and "metrics_rules" in got and not got & {"alerts_list", "traces_metrics"}
 
 
 def test_fewer_tools_are_all_offered_and_first_comes_first():
-    few = [t for t in ALL_TOOLS if t["function"]["name"] in ("k8s_get_resources", "prometheus_rules", "hygiene")]
-    assert [cause_mode.tool_name(t) for t in cause_mode.pick_tools(few)] == ["k8s_get_resources", "prometheus_rules"]
-    many = cause_mode.pick_tools(ALL_TOOLS, first=("prometheus_rules",))
-    assert "prometheus_rules" in {cause_mode.tool_name(t) for t in many} and len(many) == 24
+    few = [t for t in ALL_TOOLS if t["function"]["name"] in ("k8s_get_resources", "metrics_rules", "hygiene")]
+    assert [cause_mode.tool_name(t) for t in cause_mode.pick_tools(few)] == ["k8s_get_resources", "metrics_rules"]
+    many = cause_mode.pick_tools(ALL_TOOLS, first=("metrics_rules",))
+    assert "metrics_rules" in {cause_mode.tool_name(t) for t in many} and len(many) == 24
 
 
 # TOOL_ORDER before traces_search and traces_get moved up.
 ORDER_BEFORE = (
     "issues", "anomaly_rank", "k8s_describe_resource", "k8s_get_pod_logs", "k8s_get_events", "k8s_get_resources", "timeline",
     "k8s_get_resource_yaml", "k8s_find_resource", "k8s_check_service_connectivity", "network_policy_check", "resource_graph",
-    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_compare", "alerts_list", "prometheus_rules",
+    "get_pod_metrics", "get_node_metrics", "metrics_query", "logsearch", "traces_compare", "alerts_list", "metrics_rules",
     "traces_metrics", "alerts_inbox", "helm_read", "k8s_jq_query",
-    "loki_query", "traces_get", "network_policy_effective", "gitops_status", "prometheus_metrics",
-    "loki_patterns", "traces_search", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
-    "k8s_count", "storage_summary", "prometheus_labels", "loki_labels", "traces_tags",
+    "logs_query", "traces_get", "network_policy_effective", "gitops_status", "metrics_names",
+    "logs_patterns", "traces_search", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
+    "k8s_count", "storage_summary", "metrics_labels", "logs_labels", "traces_tags",
     "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
     "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",
 )
@@ -202,8 +202,8 @@ def test_the_trace_search_and_read_are_offered_where_there_are_trace_tools(monke
     without = [t for t in ALL_TOOLS if not t["function"]["name"].startswith("traces_")]
     offers = [
         without,
-        [t for t in without if not t["function"]["name"].startswith("prometheus_")],
-        [t for t in without if t["function"]["name"] not in ("anomaly_rank", "logsearch", "loki_query", "resource_graph")],
+        [t for t in without if not t["function"]["name"].startswith("metrics_")],
+        [t for t in without if t["function"]["name"] not in ("anomaly_rank", "logsearch", "logs_query", "resource_graph")],
         without[::2],
         without[:12],
     ]
@@ -265,8 +265,8 @@ def test_each_line_the_mode_changes_is_found_in_the_prompt():
 
 
 def test_the_tool_list_lines_name_their_tools():
-    assert prompts.listed_tools("- `prometheus_metrics` · `prometheus_labels`: 지표 이름 — `network_policy_check`") == \
-        {"prometheus_metrics", "prometheus_labels"}
+    assert prompts.listed_tools("- `metrics_names` · `metrics_labels`: 지표 이름 — `network_policy_check`") == \
+        {"metrics_names", "metrics_labels"}
     assert prompts.listed_tools("- `issues(namespace, severity)` - What is failing right now: pods") == {"issues"}
     assert prompts.listed_tools("- `hygiene`(Admin): 클러스터 위생") == {"hygiene"}
     assert prompts.listed_tools("1. Which namespace? `k8s_find_resource`") == set()
@@ -603,8 +603,8 @@ def test_an_alert_question_takes_the_two_alert_tools_before_the_others(monkeypat
     def offered(question):
         return {cause_mode.tool_name(t) for t in cause_mode.chat_turn(question, tools).tools}
 
-    assert {"prometheus_rules", "alerts_list"} <= offered("why didn't the alert reach anyone?")
-    assert not {"prometheus_rules", "alerts_list"} & offered("why does the api pod crash?")
+    assert {"metrics_rules", "alerts_list"} <= offered("why didn't the alert reach anyone?")
+    assert not {"metrics_rules", "alerts_list"} & offered("why does the api pod crash?")
 
 
 def test_an_alert_config_cause_raises_no_object_check(monkeypatch):
@@ -618,7 +618,7 @@ def test_an_alert_config_cause_raises_no_object_check(monkeypatch):
     monkeypatch.setenv("AI_ALERT_ROUTING", "true")
     turn = cause_mode.chat_turn("why didn't the alert reach anyone?", catalog.offer_alert_routing(catalog.module_tools()))
     offered = [cause_mode.tool_name(t) for t in turn.tools]
-    assert len(offered) == cause_mode.TOOL_LIMIT and {"alerts_list", "prometheus_rules"} <= set(offered)
+    assert len(offered) == cause_mode.TOOL_LIMIT and {"alerts_list", "metrics_rules"} <= set(offered)
     assert cause_mode.cause_verify.check(text, cs, offered=offered) == []
     assert cause_mode.cause_verify.check("The alert is inhibited by rule-1.", cs, offered=offered) == []
 

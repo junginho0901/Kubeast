@@ -34,7 +34,7 @@ const VERDICT: InvestigationVerdict = {
   not_looked_at: [
     { source: 'traces', reason: 'not_offered' },
     { check: 'trace_errors', reason: 'not_run', detail: 'no trace store', call: 2, tool: 'anomaly_rank', namespace: 'apps' },
-    { call: 3, tool: 'loki_query', reason: 'failed', detail: 'forbidden' },
+    { call: 3, tool: 'logs_query', reason: 'failed', detail: 'forbidden' },
   ],
 }
 
@@ -54,7 +54,7 @@ describe('an investigation result', () => {
   })
 
   it('names each call by its number in the tool calls and its tool', () => {
-    expect(callLabel({ call: 3, tool: 'prometheus_query' })).toBe('#3 prometheus_query')
+    expect(callLabel({ call: 3, tool: 'metrics_query' })).toBe('#3 metrics_query')
   })
 
   it('gives every state a badge and a catalog entry in both languages', () => {
@@ -139,7 +139,7 @@ describe('the outcome of an investigation', () => {
     expect(VERDICT.not_looked_at.map((n) => notLookedAtText(n, tr))).toEqual([
       'Traces: the cluster offers no tool for it',
       'trace_errors (apps): the check did not run (no trace store)',
-      '#3 loki_query: the call failed or was refused (forbidden)',
+      '#3 logs_query: the call failed or was refused (forbidden)',
     ])
     expect(checkText({ check: 'restarts', namespace: 'apps', workload: 'Deployment/web' })).toBe('restarts (apps, Deployment/web)')
   })
@@ -149,7 +149,7 @@ describe('the outcome of an investigation', () => {
     expect(told.outcome).toBe('cannot_tell')
     expect(told.outcome_said).toBe('cause_found')
     expect(told.checked_normal).toEqual(['restarts (apps) #2 anomaly_rank'])
-    expect(told.not_looked_at).toEqual(['traces: not_offered', 'trace_errors (apps): not_run', '#3 loki_query: failed'])
+    expect(told.not_looked_at).toEqual(['traces: not_offered', 'trace_errors (apps): not_run', '#3 logs_query: failed'])
     expect('outcome' in resultForChat(RESULT)).toBe(false)
     expect(Object.keys(resultForChat(RESULT))).toEqual(['status', 'no_fault', 'asked_again', 'causes', 'path', 'ruled_out', 'hypotheses'])
   })
@@ -250,7 +250,7 @@ describe("the report window's layer for the floating chat", () => {
 
   it("gives up the hypotheses, then the calls' arguments, before the causes when 24 calls fill the layer", () => {
     const query = (i: number) => `sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="apps", pod=~"web-.*"}[5m])) # ${i} ${'x'.repeat(120)}`
-    const calls = Array.from({ length: 24 }, (_v, i) => ({ tool: 'prometheus_query', args: { query: query(i) }, step: 1, result_chars: 900 }))
+    const calls = Array.from({ length: 24 }, (_v, i) => ({ tool: 'metrics_query', args: { query: query(i) }, step: 1, result_chars: 900 }))
     const data = reportLayer(investigation({ result: RESULT, tool_calls: calls, report: 'r'.repeat(5000) })).data
     expect(new Blob([JSON.stringify(data)]).size).toBeLessThanOrEqual(8192)
     const told = data?.result as Record<string, unknown>
@@ -258,7 +258,7 @@ describe("the report window's layer for the floating chat", () => {
     expect((told.causes as unknown[]).length).toBe(1)
     const shown = data?.tool_calls as Record<string, unknown>[]
     expect(shown.length).toBe(24)
-    expect(shown.every((c) => !('args' in c) && c.tool === 'prometheus_query')).toBe(true)
+    expect(shown.every((c) => !('args' in c) && c.tool === 'metrics_query')).toBe(true)
     expect(data?.tool_args_left_out).toBe(true)
   })
 

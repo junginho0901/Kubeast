@@ -8,6 +8,7 @@ import hashlib
 import pytest
 
 from app.services.ai import prompts, tools
+from tests.renamed_tools import earlier
 
 
 # the one switch rule (app/services/switch.py, fixtures/switch_cases.json)
@@ -44,7 +45,7 @@ def _only(monkeypatch, *on):
 def test_off_the_prompt_names_no_anomaly_rank_and_on_it_is_the_prompt_to_the_byte(monkeypatch):
     assert "\n".join(_only(monkeypatch)) == prompts.SYSTEM_MESSAGE and "anomaly_rank" not in prompts.SYSTEM_MESSAGE
     on = _only(monkeypatch, "ANOMALY_RANK_ENABLED")
-    assert hashlib.sha256("\n".join(on).encode()).hexdigest() == ANOMALY_RANK_PROMPT
+    assert hashlib.sha256(earlier("\n".join(on)).encode()).hexdigest() == ANOMALY_RANK_PROMPT
     for anchor, line in ((prompts._ISSUES_GUIDE, prompts.ANOMALY_RANK_GUIDE), (prompts._STATE_RULE, prompts.ANOMALY_RANK_RULE),
                          (prompts._ISSUES_SIGNATURE, prompts.ANOMALY_RANK_SIGNATURE)):
         assert on[on.index(anchor) + 1] == line

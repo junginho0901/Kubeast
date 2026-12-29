@@ -193,9 +193,9 @@ aiTools:
       Answers the query to run and its window, or why there is no link (the links are off, the span has no trace ID or
       no namespace, the log store holds no such label, a store is off, the user may not read it there). spanToLogs is
       a LogQL query of the span's namespace and its pod or service over the span's time and 2 s each side, filtered by
-      the trace ID when the logs carry one, for loki_query; approximate true means the lines are found by time and
+      the trace ID when the logs carry one, for logs_query; approximate true means the lines are found by time and
       pod, not tied by an ID: say so. spanToMetrics is TraceQL metrics of the span's service and route (run them with traces_metrics), the
-      pod's CPU and memory and the span metrics (run them with prometheus_query), 2 min each side. spanToPod names the
+      pod's CPU and memory and the span metrics (run them with metrics_query), 2 min each side. spanToPod names the
       pod; podToTraces is a TraceQL search for traces_search. Run what it answers with those tools: this reads no logs,
       metrics or traces itself.
     input:

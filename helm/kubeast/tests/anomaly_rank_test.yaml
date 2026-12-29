@@ -1,4 +1,4 @@
-suite: Narrowing for the AI — features.anomalyRank and loki_query's volume limit
+suite: Narrowing for the AI — features.anomalyRank and logs_query's volume limit
 templates:
   - configmap.yaml
 tests:
@@ -57,7 +57,7 @@ tests:
           value: "10737418240"
         documentSelector: {path: metadata.name, value: kubeast-config}
 
-  - it: leaves loki_query's volume limit off by default
+  - it: leaves logs_query's volume limit off by default
     set:
       features.logSearch.enabled: true
       features.logSearch.url: http://loki:3100
@@ -68,7 +68,7 @@ tests:
           value: "0"
         documentSelector: {path: metadata.name, value: kubeast-config}
 
-  - it: hands loki_query's volume limit to k8s-service as a whole number of bytes
+  - it: hands logs_query's volume limit to k8s-service as a whole number of bytes
     set:
       features.logSearch.enabled: true
       features.logSearch.url: http://loki:3100
@@ -80,7 +80,7 @@ tests:
           value: "53687091200"
         documentSelector: {path: metadata.name, value: kubeast-config}
 
-  - it: keeps loki_query's volume limit off on values from a chart without it (helm upgrade --reuse-values)
+  - it: keeps logs_query's volume limit off on values from a chart without it (helm upgrade --reuse-values)
     set:
       features.logSearch.enabled: true
       features.logSearch.url: http://loki:3100

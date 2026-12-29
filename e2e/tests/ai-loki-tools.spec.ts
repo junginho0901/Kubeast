@@ -7,7 +7,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { runKind } from './kind-names'
 
-// The AI's LogQL tools — loki_query, loki_labels, loki_patterns — driven through the MCP endpoint so the checks are
+// The AI's LogQL tools — logs_query, logs_labels, logs_patterns — driven through the MCP endpoint so the checks are
 // exact, against the kind setup of scripts/kind-logsearch.sh (one Loki for both clusters, its pattern ingester on).
 // A Job prints 60 error lines and 35 info lines (Loki lists a pattern only from 30 lines in the window). A Read user counts the errors with a
 // metric query, reads the info lines with a log query and gets both shapes as patterns, always inside this cluster
@@ -109,7 +109,7 @@ test.describe('AI LogQL tools', () => {
     reader = await user(request, 'read', { role: 'Read' })
     scoped = await user(request, 'scoped', { role: 'Read', namespaces: [NS] })
     await expect.poll(async () => {
-      const out = await call(request, reader, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}"`, since: '15m' })
+      const out = await call(request, reader, 'logs_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}"`, since: '15m' })
       return out.isError ? -1 : JSON.parse(out.text).returned
     }, { timeout: 120_000, intervals: [3000] }).toBe(95)
     ready = true
@@ -127,7 +127,7 @@ test.describe('AI LogQL tools', () => {
 
   test('a Read user counts the errors with a metric query and reads lines with a log query, in this cluster and namespace', async ({ request }) => {
     const q = `sum by (k8s_container_name) (count_over_time(${podSelector} |= "${marker}" | logfmt | level="error" [30m]))`
-    const metric = await tool(request, reader, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: q, since: '20m' })
+    const metric = await tool(request, reader, 'logs_query', { cluster: CLUSTER, namespace: NS, logql: q, since: '20m' })
     expect(metric).toMatchObject({ kind: 'metric', range: true, series: 1 })
     const series = metric.results as Series[]
     expect(series[0].metric).toEqual({ k8s_container_name: 'say' })
@@ -135,7 +135,7 @@ test.describe('AI LogQL tools', () => {
     expect(Math.max(...series[0].points.map((p) => p.v))).toBe(60)
     expect(metric.effective_query).toBe(q.replace(podSelector, `{k8s_cluster_name="kubeast", k8s_namespace_name="${NS}", k8s_pod_name=~"${job}-.*"}`))
 
-    const lines = await tool(request, reader, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}" | logfmt | level="info"`, since: '20m' })
+    const lines = await tool(request, reader, 'logs_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}" | logfmt | level="info"`, since: '20m' })
     expect(lines).toMatchObject({ kind: 'log', returned: 35 })
     expect((lines.lines as { line: string; namespace: string }[]).every((l) => l.line.includes('level=info') && l.namespace === NS)).toBe(true)
 
@@ -150,22 +150,22 @@ test.describe('AI LogQL tools', () => {
   })
 
   test('label lists hold only what this cluster and namespace have', async ({ request }) => {
-    const names = await tool(request, reader, 'loki_labels', { cluster: CLUSTER, namespace: NS })
+    const names = await tool(request, reader, 'logs_labels', { cluster: CLUSTER, namespace: NS })
     expect(names.values).toEqual(expect.arrayContaining(['k8s_container_name', 'k8s_namespace_name', 'k8s_pod_name']))
     expect((names.values as string[]).some((v) => v.startsWith('__'))).toBe(false)
-    const ns = await tool(request, reader, 'loki_labels', { cluster: CLUSTER, namespace: NS, label: 'k8s_namespace_name' })
+    const ns = await tool(request, reader, 'logs_labels', { cluster: CLUSTER, namespace: NS, label: 'k8s_namespace_name' })
     expect(ns.values).toEqual([NS])
     // the same Loki holds the second cluster's streams too; this cluster's list never shows them
-    const clusters = await tool(request, admin, 'loki_labels', { cluster: CLUSTER, label: 'k8s_cluster_name' })
+    const clusters = await tool(request, admin, 'logs_labels', { cluster: CLUSTER, label: 'k8s_cluster_name' })
     expect(clusters.values).toEqual(['kubeast'])
-    const pods = await tool(request, reader, 'loki_labels', { cluster: CLUSTER, namespace: NS, label: 'k8s_pod_name', since: '20m' })
+    const pods = await tool(request, reader, 'logs_labels', { cluster: CLUSTER, namespace: NS, label: 'k8s_pod_name', since: '20m' })
     expect((pods.values as string[]).filter((p) => p.startsWith(`${job}-`))).toHaveLength(1)
   })
 
   test('patterns group the lines by shape, most lines first', async ({ request }) => {
     let patterns: Pattern[] = []
     await expect.poll(async () => {
-      const out = await tool(request, reader, 'loki_patterns', { cluster: CLUSTER, namespace: NS, selector: podSelector, since: '20m' })
+      const out = await tool(request, reader, 'logs_patterns', { cluster: CLUSTER, namespace: NS, selector: podSelector, since: '20m' })
       if (out.status === 'unavailable') return JSON.stringify(out)
       patterns = out.patterns
       return patterns.reduce((n, p) => n + p.count, 0)
@@ -177,24 +177,24 @@ test.describe('AI LogQL tools', () => {
   })
 
   test('a grant limited to one namespace stays in it', async ({ request }) => {
-    const everywhere = await call(request, scoped, 'loki_query', { cluster: CLUSTER, logql: `${podSelector} |= "${marker}"` })
+    const everywhere = await call(request, scoped, 'logs_query', { cluster: CLUSTER, logql: `${podSelector} |= "${marker}"` })
     expect(everywhere.isError).toBe(true)
     expect(everywhere.text).toContain('limited to namespaces')
-    const elsewhere = await call(request, scoped, 'loki_labels', { cluster: CLUSTER, namespace: 'kube-system', label: 'k8s_pod_name' })
+    const elsewhere = await call(request, scoped, 'logs_labels', { cluster: CLUSTER, namespace: 'kube-system', label: 'k8s_pod_name' })
     expect(elsewhere.isError).toBe(true)
     expect(elsewhere.text).toContain('outside your grant')
     // Its own namespace: the cluster asks the grant's group, which auth.impersonation.customRoles with namespaces binds
     // there; the dev cluster binds none, so the test binds it for the call.
     const self = kubectlFor('kubeast')
     const binding = `e2e-loki-read-${id}`
-    const refused = await tool(request, scoped, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}"` })
+    const refused = await tool(request, scoped, 'logs_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}"` })
     expect(refused.status, JSON.stringify(refused)).toBe('forbidden')
     withUndo(self(`-n ${NS} create rolebinding ${binding} --clusterrole=view --group=kubeast:role:read`), () => self(`-n ${NS} delete rolebinding ${binding} --ignore-not-found`))
     try {
       // the refusal above is kept up to 60 s by the k8s-service pod that asked (accessCheckTTL), as every access check is
       let own: { returned?: number; status?: string; effective_query?: string } = {}
       await expect.poll(async () => {
-        own = await tool(request, scoped, 'loki_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}" | logfmt | level="error"`, since: '20m' })
+        own = await tool(request, scoped, 'logs_query', { cluster: CLUSTER, namespace: NS, logql: `${podSelector} |= "${marker}" | logfmt | level="error"`, since: '20m' })
         return own.status ?? own.returned
       }, { timeout: 75_000, intervals: [5000] }).toBe(60)
       expect(own.effective_query).toContain(`k8s_namespace_name="${NS}"`)
@@ -219,8 +219,8 @@ test.describe('AI LogQL tools', () => {
     const end = new Date(Date.now() - 60_000)
     const window = { since_time: new Date(end.getTime() - 10 * 60_000).toISOString().replace(/\.\d+Z$/, 'Z'), until_time: end.toISOString().replace(/\.\d+Z$/, 'Z') }
     const ask = async () => ({
-      labels: (await tool(request, admin, 'loki_labels', { cluster: OTHER, namespace: 'kube-system', label: 'k8s_pod_name' })).values,
-      metric: (await tool(request, admin, 'loki_query', { cluster: OTHER, namespace: 'kube-system', logql: 'sum by (k8s_container_name) (count_over_time({k8s_namespace_name="kube-system"}[5m]))', ...window })).results,
+      labels: (await tool(request, admin, 'logs_labels', { cluster: OTHER, namespace: 'kube-system', label: 'k8s_pod_name' })).values,
+      metric: (await tool(request, admin, 'logs_query', { cluster: OTHER, namespace: 'kube-system', logql: 'sum by (k8s_container_name) (count_over_time({k8s_namespace_name="kube-system"}[5m]))', ...window })).results,
     })
     const direct = await ask()
     expect(direct.labels.length).toBeGreaterThan(0)

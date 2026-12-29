@@ -94,7 +94,7 @@ helm install otel-collector open-telemetry/opentelemetry-collector --version 0.1
 ```
 
 - `prod-1` is the cluster name the logs carry as `k8s.cluster.name`. Use the value you give Kubeast as the cluster's log label value (below).
-- The Loki values run one process on local disk with the pattern ingester on (the AI's `loki_patterns`) and no tenant header. A store for several clusters, or for logs you keep, needs object storage and a distributed mode; see the chart's documentation.
+- The Loki values run one process on local disk with the pattern ingester on (the AI's `logs_patterns`) and no tenant header. A store for several clusters, or for logs you keep, needs object storage and a distributed mode; see the chart's documentation.
 - The collector reads `/var/log/pods` as root with only the capability to read other users' files, and needs no Kubernetes API access.
 - Kubeast setting: `features.logSearch.enabled`, and for this cluster either `features.logSearch.clusters` or Admin → Clusters → Edit → Log search with Service = `loki/loki:3100` and Cluster label = the value above. A Service is read through the cluster's API server, so Read users need `loki/loki:3100` in `viewerProxyServices` and `get` on its `services/proxy`.
 - Check: the label values at `/loki/api/v1/label/k8s_cluster_name/values` hold your value, and Pod log search for the cluster returns lines ([cluster-requirements §14](cluster-requirements.md)).

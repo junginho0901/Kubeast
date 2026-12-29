@@ -35,8 +35,8 @@ const objectsReadKey = "resource.objects.read"
 // The read tools behind a list or detail with no permission of its own.
 var readToolsOfListsAndDetails = []string{
 	"k8s_get_resources", "k8s_get_resource_yaml", "k8s_describe_resource", "k8s_get_events", "get_cluster_overview", "get_node_metrics",
-	"get_pod_metrics", "k8s_check_service_connectivity", "k8s_find_resource", "prometheus_query", "prometheus_metrics", "prometheus_labels",
-	"prometheus_rules", "prometheus_targets", "traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare", "issues",
+	"get_pod_metrics", "k8s_check_service_connectivity", "k8s_find_resource", "metrics_query", "metrics_names", "metrics_labels",
+	"metrics_rules", "metrics_targets", "traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare", "issues",
 	"gitops_status", "optimization", "resource_graph", "k8s_jq_query", "k8s_tabular_query", "k8s_count", "pod_rbac", "storage_summary",
 	"limit_range_violations", "timeline", "gpu", "anomaly_rank",
 }
@@ -50,8 +50,8 @@ var readToolsOfNoObject = []string{
 var readRoleTools = []string{
 	"get_cluster_overview", "get_pod_metrics", "get_node_metrics", "k8s_get_resources", "k8s_get_resource_yaml", "k8s_describe_resource",
 	"k8s_get_pod_logs", "k8s_get_events", "k8s_get_available_api_resources", "k8s_get_cluster_configuration", "k8s_check_service_connectivity",
-	"k8s_find_resource", "k8s_explain", "issues", "prometheus_query", "prometheus_metrics", "prometheus_labels", "prometheus_rules",
-	"prometheus_targets", "logsearch", "loki_query", "loki_labels", "loki_patterns", "traces_search", "traces_get", "traces_tags",
+	"k8s_find_resource", "k8s_explain", "issues", "metrics_query", "metrics_names", "metrics_labels", "metrics_rules",
+	"metrics_targets", "logsearch", "logs_query", "logs_labels", "logs_patterns", "traces_search", "traces_get", "traces_tags",
 	"traces_metrics", "traces_compare", "alerts_list", "policy_reports", "helm_read", "cost", "optimization", "can_i", "network_policy_check",
 	"network_flows", "network_drops", "network_top_flows", "resource_graph", "k8s_jq_query", "k8s_tabular_query", "k8s_count", "gitops_status",
 	"clusters_list",
@@ -96,7 +96,7 @@ func screenPermissionCases() []screenCase {
 
 	// Reads a screen's route asks a permission for.
 	add("k8s_get_pod_logs", args{"pod_name": "web"}, "resource.pod.read")
-	for _, tool := range []string{"alerts_list", "logsearch", "loki_query", "loki_labels", "loki_patterns"} {
+	for _, tool := range []string{"alerts_list", "logsearch", "logs_query", "logs_labels", "logs_patterns"} {
 		add(tool, nil, "resource.pod.read")
 	}
 	add("policy_reports", nil, "resource.policyreport.read")

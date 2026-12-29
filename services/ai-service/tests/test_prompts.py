@@ -45,15 +45,15 @@ def test_tool_usage_guide():
         "k8s_find_resource",
         "k8s_explain",
         "issues",
-        "prometheus_query",
-        "prometheus_metrics",
-        "prometheus_labels",
-        "prometheus_rules",
-        "prometheus_targets",
+        "metrics_query",
+        "metrics_names",
+        "metrics_labels",
+        "metrics_rules",
+        "metrics_targets",
         "logsearch",
-        "loki_query",
-        "loki_labels",
-        "loki_patterns",
+        "logs_query",
+        "logs_labels",
+        "logs_patterns",
         "traces_search",
         "traces_get",
         "traces_tags",
@@ -128,21 +128,21 @@ def test_not_found_protocol():
     assert "한 번만" in SYSTEM_MESSAGE
     # Feature tools: the state question starts with issues, trends go to Prometheus, gone pods to the log store.
     assert "`issues` **한 번**으로 시작" in SYSTEM_MESSAGE
-    assert "prometheus_query`(range=true)" in SYSTEM_MESSAGE
+    assert "metrics_query`(range=true)" in SYSTEM_MESSAGE
     # Prometheus: find before querying, aggregate, never answer from a cut result, rules first for an alert, both node metric families.
     rules = SYSTEM_MESSAGE.split("**Prometheus는 찾고 나서 질의하세요**")[1].split("\n")[0]
-    for phrase in ("`prometheus_metrics`·`prometheus_labels`로 먼저", "`topk(10, …)`", "`truncated`", "`prometheus_rules`로 그 규칙의 식부터", "`system_*`", "`k8s_node_name`", "`prometheus_targets`"):
+    for phrase in ("`metrics_names`·`metrics_labels`로 먼저", "`topk(10, …)`", "`truncated`", "`metrics_rules`로 그 규칙의 식부터", "`system_*`", "`k8s_node_name`", "`metrics_targets`"):
         assert phrase in rules, phrase
     assert "`logsearch`로" in SYSTEM_MESSAGE
     # Logs: count with a metric query, labels first, patterns for error kinds, then the logs around a metric's jump.
     logs = SYSTEM_MESSAGE.split("**로그는 세고 묶어서 보세요**")[1].split("\n")[0]
-    for phrase in ("`loki_query` 지표 질의로 세세요", "count_over_time", "`loki_labels`로 먼저", "`loki_patterns`로 유형과 횟수"):
+    for phrase in ("`logs_query` 지표 질의로 세세요", "count_over_time", "`logs_labels`로 먼저", "`logs_patterns`로 유형과 횟수"):
         assert phrase in logs, phrase
     assert "그 앞뒤 몇 분의 로그" in SYSTEM_MESSAGE.split("**시각으로 이으세요**")[1].split("\n")[0]
     # Alerts: what fires now and why one did not come.
     alerts = SYSTEM_MESSAGE.split("**Prometheus는 찾고 나서 질의하세요**")[1].split("\n")[0]
     assert "`alerts_list`로(안 온 알림은 `state=all`" in alerts
-    assert "`prometheus_rules`(`active_only=true`)" in alerts  # an empty alert store is not "nothing fires" (evals/ai 06)
+    assert "`metrics_rules`(`active_only=true`)" in alerts  # an empty alert store is not "nothing fires" (evals/ai 06)
     # Traces: names first, a baseline before a "slow" threshold, open a sample, metrics for trends, what is refused.
     tr = SYSTEM_MESSAGE.split("**트레이스는 기준선부터 보세요**")[1].split("\n")[0]
     for phrase in ("`traces_tags`로 먼저", "`traces_compare`로 p50·p90", "`traces_get`으로 열어", "`traces_metrics`", "`parent.`"):

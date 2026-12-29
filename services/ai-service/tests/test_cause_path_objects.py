@@ -135,7 +135,7 @@ def test_p2_a_list_of_the_webhook_kinds_is_no_admission_and_a_nested_name_is_no_
                                                                "false MutatingWebhookConfiguration")
     assert not [o for o in found([api]) if o.rule == "P2"]
     event = call(1, "k8s_get_events", {"namespace": "ns-1"}, "Error creating: admission webhook \"x\" denied the request")
-    metric = call(2, "prometheus_query", {}, json.dumps(
+    metric = call(2, "metrics_query", {}, json.dumps(
         {"metric": {"kind": "ValidatingWebhookConfiguration", "name": "zz-from-a-metric"}}))
     got = [o for o in found([event, metric]) if o.rule == "P2"]
     assert [o.form for o in got] == ["kinds"]

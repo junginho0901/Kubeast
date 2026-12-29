@@ -36,7 +36,9 @@ func maskURLPasswords(s string, st *Stats) string {
 			authority = authority[:end]
 		}
 		cut += strings.LastIndexByte(authority, '@')
-		if cut == p || s[p:cut] == "<REDACTED:password>" {
+		// or the whole userinfo is that mark
+		marked := s[p:cut] == "<REDACTED:password>" || s[p:cut] == "password>" && strings.HasSuffix(s[loc[0]:p], "://<REDACTED:")
+		if cut == p || marked {
 			continue
 		}
 		out.WriteString(s[at:p])

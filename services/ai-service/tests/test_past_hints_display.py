@@ -10,7 +10,7 @@ from app.services.ai.formatters import _build_tool_display, _format_tool_result
 from app.services.ai.tools import CLUSTER_METRICS_TOOLS, K8S_READONLY_TOOLS, offer_node_neighbors, offer_result_details
 
 SWITCHES = ("AI_PAST_HINTS", "NODE_NEIGHBORS_BUSIEST_CPU", "AI_TOOL_RESULT_DETAILS", "NODE_NEIGHBORS_ENABLED")
-REASON = "No event matched. What reaches further back, over a window that holds that time: loki_query (where offered) …"
+REASON = "No event matched. What reaches further back, over a window that holds that time: logs_query (where offered) …"
 POLICY = {"type": "Warning", "reason": "PolicyViolation", "message": "m", "namespace": "shop", "object": {"kind": "Pod", "name": "web-1"}}
 POLICY_TABLE = "NAMESPACE  LAST SEEN  TYPE     REASON           OBJECT     MESSAGE\nshop       -          Warning  PolicyViolation  Pod/web-1  m      "
 NODES = [{"name": "n1", "cpu": "1205m", "cpu_percent": "15%", "memory": "1809Mi", "memory_percent": "2%"}]

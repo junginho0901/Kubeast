@@ -54,6 +54,30 @@ type Options struct {
 	Numbered bool
 	// alertmanager runs the Alertmanager rule with key_name off (Stored).
 	alertmanager bool
+	// reading is which rules read a text: today's, 0.9.1's (floor.go), or both, where what either hides is hidden.
+	reading int
+	// done is what the first reading of a text leaves for the second, which asks for most of the same.
+	done map[step]stepAnswer
+}
+
+type step struct{ rule, text string }
+
+type stepAnswer struct {
+	text  string
+	found Stats
+}
+
+// step is rule(s), kept for the other reading.
+func (o Options) step(name string, rule func(string, *Stats) string, s string, st *Stats) string {
+	a, ok := o.done[step{name, s}]
+	if !ok {
+		a.text = rule(s, &a.found)
+		if o.done != nil {
+			o.done[step{name, s}] = a
+		}
+	}
+	st.merge(a.found)
+	return a.text
 }
 
 // Stats says what was replaced, for the audit row.
@@ -239,8 +263,8 @@ var commandAfter = regexp.MustCompile(`^[ \t]+(?:[A-Za-z_][A-Za-z0-9_]*=|[./~][^
 // leftToTheWordRule: KEY=word stays with the rule for a line's words when the command after the word is not the value:
 // always under a glued name, as PGPASSWORD=x psql has to, and under a name standing apart when the rest reads as a
 // command. Whatever that rule cannot read as one word is masked to the end of the line.
-func leftToTheWordRule(key, line string) bool {
-	loc := inlinePair.FindStringSubmatchIndex(line)
+func leftToTheWordRule(key, line string, word *regexp.Regexp) bool {
+	loc := word.FindStringSubmatchIndex(line)
 	if loc == nil || line[loc[4]:loc[5]] != key {
 		return false
 	}
@@ -701,8 +725,9 @@ func containsFold(s, word string) bool {
 	return false
 }
 
-// replaceOnCredentialLines is replaceCount for a rule that reads one line at a time, on the lines holding a credential word.
-func replaceOnCredentialLines(re *regexp.Regexp, s string, f func(string) string, st *Stats, kind string) string {
+// replaceOnCredentialLines is replaceCount for a rule that reads one line at a time, on the lines holding a credential word
+// and, unless needs is empty, one of its characters, which the rule cannot match without.
+func replaceOnCredentialLines(re *regexp.Regexp, needs, s string, f func(string) string, st *Stats, kind string) string {
 	var out strings.Builder
 	at := 0
 	for i := nextCredentialWord(s, 0); i >= 0; i = nextCredentialWord(s, i) {
@@ -712,6 +737,10 @@ func replaceOnCredentialLines(re *regexp.Regexp, s string, f func(string) string
 			end = i + nl
 		}
 		line := s[start:end]
+		if needs != "" && !strings.ContainsAny(line, needs) {
+			i = end
+			continue
+		}
 		if replaced := replaceCount(re, line, f, st, kind); replaced != line {
 			out.WriteString(s[at:start])
 			out.WriteString(replaced)
@@ -867,6 +896,29 @@ var (
 	cardNum   = regexp.MustCompile(`\b\d{4}[-` + spaceChars + `]?\d{4}[-` + spaceChars + `]?\d{4}[-` + spaceChars + `]?\d{4}\b`)
 )
 
+// maskKeyValueLines reads `key: value` lines and YAML env entries. word is the reading's own rule for a line's words, which
+// takes over what this one leaves.
+func maskKeyValueLines(s string, word *regexp.Regexp, st *Stats) string {
+	s = replaceOnCredentialLines(keyValueLine, ":=", s, func(m string) string {
+		sub := keyValueLine.FindStringSubmatch(m)
+		key, value := sub[2], sub[4]
+		if !keyIsSensitive(key) || valueStays(key, value) || leftToTheWordRule(key, m, word) {
+			return m
+		}
+		return sub[1] + sub[3] + "<REDACTED:" + key + ">" + sub[5] + sub[6]
+	}, st, "key_name")
+	if strings.Contains(s, "name:") && strings.Contains(s, "value:") {
+		s = replaceCount(envListYAML, s, func(m string) string {
+			sub := envListYAML.FindStringSubmatch(m)
+			if !keyIsSensitive(sub[2]) || valueStays(sub[2], sub[4]) {
+				return m
+			}
+			return sub[1] + sub[3] + "<REDACTED:" + sub[2] + ">" + sub[5] + sub[6]
+		}, st, "key_name")
+	}
+	return s
+}
+
 // Text redacts free text (kubectl output, logs, YAML, JSON). Secret documents
 // are stripped even when o.Enabled is false. The personal-data numbers start at 1 for each text.
 func Text(s string, o Options) (string, Stats) {
@@ -876,15 +928,31 @@ func Text(s string, o Options) (string, Stats) {
 // TextNumbered is Text numbering personal data with n, which keeps a value's number across the texts it is given; nil
 // starts a table for this text.
 func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
+	if o.reading != readBoth || !o.Enabled {
+		return readText(s, o, n)
+	}
+	o.reading, o.done = readNow, map[step]stepAnswer{}
+	now, st := readText(s, o, n)
+	o.reading, o.Numbered = readFloor, false
+	floor, _ := readText(s, o, nil)
+	now, more := keepHidden(s, now, floor)
+	st.add("key_name", more)
+	return now, st
+}
+
+func readText(s string, o Options, n *Numbers) (string, Stats) {
 	var st Stats
 	if s == "" {
 		return s, st
 	}
-	if namesSecret(s) {
-		var n int
-		s, n = stripSecretDocuments(s)
-		st.add("secret", n)
-	}
+	s = o.step("secret", func(s string, st *Stats) string {
+		if namesSecret(s) {
+			out, n := stripSecretDocuments(s)
+			st.add("secret", n)
+			return out
+		}
+		return s
+	}, s, &st)
 	if !o.Enabled {
 		return s, st
 	}
@@ -895,7 +963,14 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		s = replaceCount(privateKeyBlock, s, func(string) string { return "<REDACTED:private_key>" }, &st, "private_key")
 	}
 	if o.on("url_credentials") && strings.Contains(s, "://") && strings.IndexByte(s, '@') >= 0 {
-		s = maskURLPasswords(s, &st)
+		if o.reading == readFloor {
+			s = replaceCount(floorURL, s, func(m string) string {
+				sub := floorURL.FindStringSubmatch(m)
+				return sub[1] + "<REDACTED:password>" + sub[2]
+			}, &st, "url_credentials")
+		} else {
+			s = maskURLPasswords(s, &st)
+		}
 	}
 	if o.on("url_credentials") && (containsFold(s, "hooks.slack") || containsFold(s, "discord")) {
 		s = replaceCount(webhookURL, s, func(m string) string {
@@ -945,10 +1020,18 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		}, &st, "provider_key")
 	}
 	if o.on("key_name") && nextCredentialWord(s, 0) >= 0 {
-		s = maskBlockValues(s, &st)
-		s = maskFoldedValues(s, &st)
-		s = maskListValues(s, &st)
-		s = maskJSONLists(s, &st)
+		s = o.step("block", maskBlockValues, s, &st)
+		if o.reading != readFloor {
+			s = maskFoldedValues(s, &st)
+		}
+		s = o.step("list", maskListValues, s, &st)
+		s = o.step("json list", maskJSONLists, s, &st)
+	}
+	if o.reading == readFloor {
+		if o.on("key_name") && nextCredentialWord(s, 0) >= 0 {
+			s = floorNames(s, &st)
+		}
+	} else if o.on("key_name") && nextCredentialWord(s, 0) >= 0 {
 		pairs := []*regexp.Regexp{jsonPair}
 		if strings.Contains(s, `\"`) {
 			pairs = []*regexp.Regexp{jsonPairPlain, jsonPairLines, jsonPair, jsonPairEscaped}
@@ -984,33 +1067,17 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 			}
 		}
 		s = maskQuotedLines(s, &st)
-		s = replaceOnCredentialLines(keyValueLine, s, func(m string) string {
-			sub := keyValueLine.FindStringSubmatch(m)
-			key, value := sub[2], sub[4]
-			if !keyIsSensitive(key) || valueStays(key, value) || leftToTheWordRule(key, m) {
-				return m
-			}
-			return sub[1] + sub[3] + "<REDACTED:" + key + ">" + sub[5] + sub[6]
-		}, &st, "key_name")
-		if strings.Contains(s, "name:") && strings.Contains(s, "value:") {
-			s = replaceCount(envListYAML, s, func(m string) string {
-				sub := envListYAML.FindStringSubmatch(m)
-				if !keyIsSensitive(sub[2]) || valueStays(sub[2], sub[4]) {
-					return m
-				}
-				return sub[1] + sub[3] + "<REDACTED:" + sub[2] + ">" + sub[5] + sub[6]
-			}, &st, "key_name")
-		}
-		s = replaceOnCredentialLines(inlineQuoted, s, maskInlineQuoted, &st, "key_name")
-		s = replaceOnCredentialLines(inlinePair, s, maskInlinePair, &st, "key_name")
+		s = maskKeyValueLines(s, inlinePair, &st)
+		s = replaceOnCredentialLines(inlineQuoted, `"'`, s, maskInlineQuoted, &st, "key_name")
+		s = replaceOnCredentialLines(inlinePair, "=", s, maskInlinePair, &st, "key_name")
 	}
 	if o.on("key_name") || o.alertmanager {
-		s = maskAlertmanagerConfig(s, &st)
+		s = o.step("alertmanager", maskAlertmanagerConfig, s, &st)
 	}
-	if o.on("authorization") {
+	if o.reading != readFloor && o.on("authorization") {
 		s = maskHeaders(s, &st)
 	}
-	if o.on("key_name") {
+	if o.reading != readFloor && o.on("key_name") {
 		s = maskWritten(s, &st)
 		s = maskListForms(s, &st)
 	}
@@ -1724,7 +1791,17 @@ func jsonValueEnd(s string, i int) int {
 // under it, with the last-applied annotation of any annotations under it.
 func Object(v any, o Options) (any, Stats) {
 	var st Stats
-	return walk(v, o, &st, false, 0), st
+	if o.reading != readBoth || !o.Enabled {
+		return walk(v, o, &st, false, 0), st
+	}
+	source, floor := copyOf(v), copyOf(v)
+	o.reading = readNow
+	now := walk(v, o, &st, false, 0)
+	o.reading = readFloor
+	floor = walk(floor, o, &Stats{}, false, 0)
+	now, more := keepHiddenIn(source, now, floor)
+	st.add("key_name", more)
+	return now, st
 }
 
 // StripSecrets removes the values of every Secret in a decoded object or list, in place, and leaves everything else as
@@ -1831,6 +1908,9 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 		}
 		envName, _ := t["name"].(string) // the key is "value", so the name decides
 		for k, val := range t {
+			if o.reading == readFloor {
+				break
+			}
 			if held, ok := val.(string); ok {
 				t[k] = maskMember(k, held, o, st)
 				val = t[k]
@@ -1843,10 +1923,10 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				}
 			}
 		}
-		if held, ok := t["value"].(string); ok && envName != "" {
+		if held, ok := t["value"].(string); ok && envName != "" && o.reading != readFloor {
 			t["value"] = maskMember(envName, held, o, st)
 		}
-		if o.on("key_name") {
+		if o.reading != readFloor && o.on("key_name") {
 			maskCommandMembers(t, st)
 		}
 		for k, val := range t {
@@ -1898,7 +1978,7 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				}
 			}
 			if items, ok := val.([]any); ok && k == "items" {
-				if o.on("key_name") {
+				if o.reading != readFloor && o.on("key_name") {
 					maskListItems(items, st)
 				}
 				for i, item := range items {
@@ -1928,7 +2008,7 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 		}
 		return t
 	case []any:
-		if o.on("key_name") {
+		if o.reading != readFloor && o.on("key_name") {
 			maskListItems(t, st)
 		}
 		for i, val := range t {

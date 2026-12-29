@@ -19,7 +19,7 @@ def _tool(name):
     return {"type": "function", "function": {"name": name, "parameters": {"type": "object"}}}
 
 
-NAMES = ["prometheus_metrics", "k8s_get_resources", "k8s_apply_manifest", "dashboards_search", "dashboards_create",
+NAMES = ["metrics_names", "k8s_get_resources", "k8s_apply_manifest", "dashboards_search", "dashboards_create",
          "dashboards_patch", "dashboards_import_grafana", "dashboards_restore"]
 
 
@@ -155,8 +155,8 @@ def test_the_draft_route_offers_no_read_that_answers_the_question_itself(modules
     tools = [_tool(n) for n in NAMES + sorted(draft.ANSWER_TOOLS)]
     kept = {t["function"]["name"] for t in draft.tool_filter(tools)}
     assert not (kept & draft.ANSWER_TOOLS)
-    assert {"prometheus_metrics", "k8s_get_resources", "dashboards_create"} <= kept  # the reads a draft is built from stay
-    assert {"alerts_list", "prometheus_rules", "cost"} <= draft.ANSWER_TOOLS  # cost's own hint points at optimization, which this route lacks
+    assert {"metrics_names", "k8s_get_resources", "dashboards_create"} <= kept  # the reads a draft is built from stay
+    assert {"alerts_list", "metrics_rules", "cost"} <= draft.ANSWER_TOOLS  # cost's own hint points at optimization, which this route lacks
     # the usage rule sits beside the "draw what the names allow, leave out what is missing" rule and says the same thing: a missing part is left out
     text = draft.SYSTEM
     assert "A count, an allocation or a cost metric is not utilization" in text and "that part is missing, so say so and leave it out" in text

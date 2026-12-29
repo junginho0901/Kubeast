@@ -101,7 +101,7 @@ def test_an_answer_with_no_card_is_said():
     user = SimpleNamespace(role="user", tool_calls=None)
     answer = lambda calls: SimpleNamespace(role="assistant", tool_calls=calls)
     assert not draft.made_no_draft([user])
-    assert draft.made_no_draft([user, answer([{"function": "prometheus_labels"}])])
+    assert draft.made_no_draft([user, answer([{"function": "metrics_labels"}])])
     assert not draft.made_no_draft([user, answer([{"function": "dashboards_create", "approval_id": "a"}]), user])
 
 

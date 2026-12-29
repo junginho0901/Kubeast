@@ -384,7 +384,7 @@ _ALL_WINDOWS = ("since", "since_time", "until_time")
 _FIXED_WINDOWS = ("since_time", "until_time")
 # The tools whose window is in their arguments or their default_window, and the arguments each reads.
 _WINDOWED = {
-    "logsearch": ("since",), "loki_query": _ALL_WINDOWS, "loki_patterns": _ALL_WINDOWS,
+    "logsearch": ("since",), "logs_query": _ALL_WINDOWS, "logs_patterns": _ALL_WINDOWS,
     "traces_search": _ALL_WINDOWS, "traces_compare": _ALL_WINDOWS, "traces_metrics": _ALL_WINDOWS,
     "anomaly_rank": _FIXED_WINDOWS,
 }
@@ -465,7 +465,7 @@ def _read(name: str, args: dict, body: str, recut: bool = False) -> Optional[Ite
     if name == "resource_graph" and not (isinstance(include, (list, str)) and "calls" in include
                                          and (doc is None or "calls" in doc)):
         return state
-    if name not in _WINDOWED and name not in ("logfiles", "nodes_log", "prometheus_query", "get_pod_metrics",
+    if name not in _WINDOWED and name not in ("logfiles", "nodes_log", "metrics_query", "get_pod_metrics",
                                               "get_node_metrics", "k8s_get_events", "timeline", "traces_get", "resource_graph"):
         return state
     target = _name(args, "namespace")
@@ -490,7 +490,7 @@ def _read(name: str, args: dict, body: str, recut: bool = False) -> Optional[Ite
             return Item(name, target, NOW_VALUE, cut, 0)
         words, known = _window(args, doc, _FIXED_WINDOWS)
         return Item(name, target, words, cut, 0, known)
-    if name == "prometheus_query":
+    if name == "metrics_query":
         # as tool-server: a range with range=true or either end of one (handlers_feature.go isRange)
         if not (_bool(args, "range") or _str(args, "since_time") or _str(args, "until_time")):
             return Item(name, _NONE, _w("순간값(조회 시각)", "instant value (when asked)"), cut, 0)

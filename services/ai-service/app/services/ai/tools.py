@@ -425,12 +425,12 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "prometheus_query",
+            "name": "metrics_query",
             "description": (
                 "Run a PromQL expression against the Prometheus Kubeast reads for this cluster (its own Prometheus Service, or the external store "
                 "registered for it — Kubeast adds the cluster matcher). Instant by default; range=true returns points over since (default 1h, at most "
                 "168h), or over since_time–until_time for a fixed window; step is automatic (at least 15s). Do not guess metric or label names: find "
-                "them first with prometheus_metrics and prometheus_labels. Aggregate when many series may match (sum by (namespace), topk(10, …)): "
+                "them first with metrics_names and metrics_labels. Aggregate when many series may match (sum by (namespace), topk(10, …)): "
                 "results are capped at 100 series and 120 points each, and a result marked truncated must not be answered from — narrow it and query "
                 "again. {\"status\":\"unavailable\"} means no Prometheus reaches this cluster: use get_pod_metrics / get_node_metrics for current "
                 "values and say that history is unavailable. The tool is only offered when the cluster has the Prometheus feature. To show the "
@@ -457,7 +457,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "prometheus_metrics",
+            "name": "metrics_names",
             "description": (
                 "Find metric names in this cluster's Prometheus (seen in the last hour) whose name contains pattern, with type and help text when "
                 "the store keeps them. Call it before writing PromQL for a metric you have not seen in a result — it is the quickest way to learn "
@@ -476,7 +476,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "prometheus_labels",
+            "name": "metrics_labels",
             "description": (
                 "List the label names on the series a selector matches, or the values of one label (label=namespace, pod, job, …), within since "
                 "(default 1h). Use it to learn how series are labelled before filtering — e.g. which namespaces or pods report "
@@ -496,11 +496,11 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "prometheus_rules",
+            "name": "metrics_rules",
             "description": (
                 "List the alerting and recording rules of this cluster's Prometheus with their expression, for duration, labels, annotations, state "
                 "(firing, pending, inactive) and active alerts. When investigating an alert, call this first with rule=<alert name> and check the same "
-                "expression with prometheus_query. On a store shared by several clusters only the rules labelled for this cluster are shown with their "
+                "expression with metrics_query. On a store shared by several clusters only the rules labelled for this cluster are shown with their "
                 "definition (a rule without a cluster label is counted, and listed by name and state while it alerts here). unavailable = the store serves no rules."
             ),
             "parameters": {
@@ -521,8 +521,8 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "This cluster's alerts in its alert store (Alertmanager, or Grafana alerting): name, severity, state (firing, silenced, "
                 "inhibited), since when, summary, labels and receivers, firing first; the silences on silenced alerts (who, why, until when); "
                 "counts by state and by name. Default state firing; state=all or silenced answers 'why did no alert come' (a silence or an "
-                "inhibition). The rule behind an alert (expression, threshold) is prometheus_rules. An empty store does not mean nothing fires: "
-                "Prometheus rules can fire without reaching it, so check prometheus_rules active_only=true before saying so. unavailable = no alert store here. "
+                "inhibition). The rule behind an alert (expression, threshold) is metrics_rules. An empty store does not mean nothing fires: "
+                "Prometheus rules can fire without reaching it, so check metrics_rules active_only=true before saying so. unavailable = no alert store here. "
                 "silences=true answers the Alerts page's Silences tab instead of the alerts: every active and pending silence on this cluster's alerts, one that "
                 "matches no alert now too (state, scope: cluster, all or pattern; matchers, createdBy, comment, startsAt, endsAt), with this_cluster and other_scopes counts."
             ),
@@ -692,7 +692,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "prometheus_targets",
+            "name": "metrics_targets",
             "description": (
                 "Scrape targets of this cluster's Prometheus and whether the last scrape worked (health up/down, last error), the down ones first. "
                 "Use it when a metric is missing or a graph is empty: a down target explains it. On a shared store or one without a targets API the "
@@ -738,16 +738,16 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "loki_query",
+            "name": "logs_query",
             "description": (
                 "LogQL on the cluster's log store. A log query ({…} with line filters |= \"x\", |~ \"re\", parsers | json, | logfmt and label "
                 "filters | <label>=\"<value>\") returns the newest lines (limit, default 100, max 200); a metric query returns one series per label "
                 "set, e.g. sum by (<label>) (count_over_time({<label>=\"<value>\"} <level filter> [5m])) for errors per label value over time, "
                 "rate(...) for lines per second, topk(5, ...) to keep the largest. Kubeast adds the cluster and namespace matchers to every selector "
-                "(effective_query shows what ran). Find label names and values with loki_labels first instead of guessing; for errors or warnings "
-                "append the level filter loki_labels gives, not a search for the word in the line (when that finds 0 and not every level form of the store is known, search the words too). A pod name you do not have "
+                "(effective_query shows what ran). Find label names and values with logs_labels first instead of guessing; for errors or warnings "
+                "append the level filter logs_labels gives, not a search for the word in the line (when that finds 0 and not every level form of the store is known, search the words too). A pod name you do not have "
                 "in full is a regex (<pod label>=~\"<start>.*\"), and a full name works for pods that no longer exist. Start with a short window. "
-                "To show the user a metric query's trend, set chart=true with a short title and unit (same rules as prometheus_query's graph). "
+                "To show the user a metric query's trend, set chart=true with a short title and unit (same rules as metrics_query's graph). "
                 "For simple text search in known pods, logsearch is enough. {\"status\":\"unavailable\"} = no log store for this cluster; "
                 "{\"status\":\"forbidden\"} = the cluster does not let the user read pod logs there; a cut result says truncated — do not answer "
                 "from it. A grant limited to namespaces must name one of them. Only offered when the cluster has log search."
@@ -773,7 +773,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "loki_labels",
+            "name": "logs_labels",
             "description": (
                 "Label names on the cluster's log streams, or the values of one label (label=…), within since (default 1h) — only the streams "
                 "of this cluster and of namespace when given. Call it before writing LogQL so the matchers use names and values that exist. "
@@ -794,13 +794,13 @@ K8S_READONLY_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
-            "name": "loki_patterns",
+            "name": "logs_patterns",
             "description": (
                 "Log patterns of the streams a selector picks (Loki's pattern ingester): each line shape with its variable parts as <_>, how many "
                 "lines had it, and when it was first and last seen — the kinds of errors at a glance, most frequent first (top 20; Loki lists a pattern only once 30 lines in the window have it). selector is a "
                 "stream selector only, e.g. {<label>=\"<value>\"}; Kubeast adds the cluster and namespace matchers. To read the lines of "
-                "one pattern, run loki_query with a line filter on its fixed text. {\"status\":\"unavailable\"} = this store keeps no patterns: "
-                "count with loki_query instead. Only offered when the cluster has log search."
+                "one pattern, run logs_query with a line filter on its fixed text. {\"status\":\"unavailable\"} = this store keeps no patterns: "
+                "count with logs_query instead. Only offered when the cluster has log search."
             ),
             "parameters": {
                 "type": "object",
@@ -2392,7 +2392,7 @@ _CAUSE_DISCOVERY = {
     "issues": ISSUES_WIRING + ISSUES_TIMING + ISSUES_CHANGES,
     "anomaly_rank": ANOMALY_RANK_WIRING + ANOMALY_RANK_TIMING,
     "logsearch": LOG_SHAPES,
-    "loki_query": LOG_SHAPES,
+    "logs_query": LOG_SHAPES,
 }
 
 

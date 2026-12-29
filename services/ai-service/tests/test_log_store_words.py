@@ -54,10 +54,10 @@ async def test_victorialogs_changes_the_four_descriptions_and_the_argument_words
     after = await _gated(VL)
     assert list(after) == list(before)
     assert after["logsearch"]["description"] == _swapped(before["logsearch"]["description"])
-    assert after["loki_query"]["description"] == words.VL_LOKI_QUERY
-    assert after["loki_labels"]["description"] == words.VL_LOKI_LABELS
-    assert after["loki_patterns"]["description"] == words.VL_LOKI_PATTERNS
-    assert after["loki_query"]["description"].startswith("LogsQL on the cluster's log store (VictoriaLogs). logql takes LogsQL, not LogQL")
+    assert after["logs_query"]["description"] == words.VL_LOKI_QUERY
+    assert after["logs_labels"]["description"] == words.VL_LOKI_LABELS
+    assert after["logs_patterns"]["description"] == words.VL_LOKI_PATTERNS
+    assert after["logs_query"]["description"].startswith("LogsQL on the cluster's log store (VictoriaLogs). logql takes LogsQL, not LogQL")
     for tool, params in words.VL_PARAMS.items():
         props = after[tool]["parameters"]["properties"]
         for key, text in params.items():
@@ -67,7 +67,7 @@ async def test_victorialogs_changes_the_four_descriptions_and_the_argument_words
         if name not in LOG_TOOLS:
             assert json.dumps(after[name], sort_keys=True) == json.dumps(before[name], sort_keys=True), name
     # the arguments not named in VL_PARAMS keep their words
-    b, a = before["loki_query"]["parameters"]["properties"], after["loki_query"]["parameters"]["properties"]
+    b, a = before["logs_query"]["parameters"]["properties"], after["logs_query"]["parameters"]["properties"]
     assert {k: v for k, v in a.items() if k != "logql"} == {k: v for k, v in b.items() if k != "logql"}
 
 
@@ -76,12 +76,12 @@ async def test_cause_discovery_words_stay_after_the_victorialogs_words(monkeypat
     monkeypatch.setenv("AI_CAUSE_DISCOVERY", "true")
     before = await _gated({"logSearch": LOG})
     after = await _gated(VL)
-    assert before["loki_query"]["description"].endswith(LOG_SHAPES)
-    assert after["loki_query"]["description"] == words.VL_LOKI_QUERY + LOG_SHAPES
+    assert before["logs_query"]["description"].endswith(LOG_SHAPES)
+    assert after["logs_query"]["description"] == words.VL_LOKI_QUERY + LOG_SHAPES
     assert after["logsearch"]["description"] == _swapped(before["logsearch"]["description"])
     assert after["logsearch"]["description"].endswith(LOG_SHAPES)
-    assert after["loki_labels"]["description"] == words.VL_LOKI_LABELS
-    assert after["loki_patterns"]["description"] == words.VL_LOKI_PATTERNS
+    assert after["logs_labels"]["description"] == words.VL_LOKI_LABELS
+    assert after["logs_patterns"]["description"] == words.VL_LOKI_PATTERNS
 
 
 @pytest.mark.asyncio
@@ -91,13 +91,13 @@ async def test_a_jaeger_trace_store_and_a_victorialogs_log_store_both_apply():
     got = await _gated(both)
     assert "traces_metrics" not in got
     assert got["traces_search"]["description"] == features.JAEGER_SEARCH
-    assert got["loki_query"]["description"] == words.VL_LOKI_QUERY
-    assert got["loki_patterns"]["description"] == words.VL_LOKI_PATTERNS
+    assert got["logs_query"]["description"] == words.VL_LOKI_QUERY
+    assert got["logs_patterns"]["description"] == words.VL_LOKI_PATTERNS
     assert list(got) == list(only_jaeger)
 
 
 def test_the_tools_stay_as_they_are_without_victorialogs():
-    tools = [{"type": "function", "function": {"name": "loki_query", "description": "x", "parameters": {}}}]
+    tools = [{"type": "function", "function": {"name": "logs_query", "description": "x", "parameters": {}}}]
     for feats in (None, {}, {"logSearch": LOG}, {"logSearch": {**LOG, "backend": "loki"}}, {"logSearch": {"backend": "other"}}):
         assert features.offer_victorialogs_store(tools, feats) is tools
 

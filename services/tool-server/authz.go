@@ -91,7 +91,7 @@ var clusterWideTools = map[string]struct{}{
 	// PromQL and the alert store are not bounded by a namespace; the hygiene
 	// report covers the cluster; a manifest preview names its own object; the
 	// audit log and node internals are Admin-only and cluster-wide.
-	"prometheus_query": {}, "prometheus_metrics": {}, "prometheus_labels": {}, "prometheus_rules": {}, "prometheus_targets": {}, "alerts_list": {},
+	"metrics_query": {}, "metrics_names": {}, "metrics_labels": {}, "metrics_rules": {}, "metrics_targets": {}, "alerts_list": {},
 	"hygiene": {}, "k8s_diff": {},
 	"audit_search": {}, "nodes_stats_summary": {}, "nodes_log": {},
 	"access_review": {}, "ai_usage": {}, "access_requests": {}, "audit_integrity": {}, "hygiene_history": {},
@@ -140,7 +140,7 @@ var namespaceFreeTools = map[string]struct{}{"k8s_explain": {}, "clusters_list":
 // ai-service keeps the same list and switch (permissions.PROMETHEUS_NAMESPACE_NARROWED_TOOLS).
 const promNamespaceScopedReadsEnv = "PROMETHEUS_NAMESPACE_SCOPED_READS"
 
-var promNamespaceNarrowedTools = map[string]struct{}{"prometheus_query": {}, "prometheus_metrics": {}, "prometheus_labels": {}}
+var promNamespaceNarrowedTools = map[string]struct{}{"metrics_query": {}, "metrics_names": {}, "metrics_labels": {}}
 
 var errNamespaceScope = errors.New("namespace scope")
 

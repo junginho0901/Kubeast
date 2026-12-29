@@ -1,5 +1,5 @@
 // Log lines of one shape, with AI_CAUSE_DISCOVERY (chart ai.causeDiscovery, off by default): the log answers of logsearch
-// and loki_query say ahead of their lines which lines have the same shape (numbers, IDs and addresses masked), how many,
+// and logs_query say ahead of their lines which lines have the same shape (numbers, IDs and addresses masked), how many,
 // the first and last time, the pods, how many seconds after its container started the first came and whether it still
 // comes. One that came within a minute of its container's start and not after its first two minutes, and not near the
 // window's end, is marked at_start_only: a container's start-up. The container starts come from one kubectl read per
@@ -88,7 +88,7 @@ type logShape struct {
 	namespace, pod, container string // of the first line
 }
 
-// shapesOf groups lines (logsearch's and loki_query's: ts, namespace, pod, container, line) by shape, the most lines
+// shapesOf groups lines (logsearch's and logs_query's: ts, namespace, pod, container, line) by shape, the most lines
 // first, then the earliest; the number of shapes in all comes beside the first logShapesMax.
 func shapesOf(lines []interface{}, end time.Time) ([]*logShape, int) {
 	byShape := map[string]*logShape{}

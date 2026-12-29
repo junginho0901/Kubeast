@@ -17,6 +17,7 @@ import pytest
 from app.services.ai import cause_mode, lean_note
 from tests.test_cause_mode import _tool_chunk, chat, hypotheses
 from tests.test_chat_turn_edges import text_chunk
+from tests.renamed_tools import earlier
 
 QUESTION = "Why does app-1 in ns-1 keep restarting?"
 ANSWERS = {"k8s_get_pod_logs": "OOM at 10:03", "timeline": {"changes": []}}
@@ -45,7 +46,7 @@ def env(monkeypatch):
 
 
 def sha(sent) -> str:
-    return hashlib.sha256(json.dumps(sent, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(earlier(json.dumps(sent, ensure_ascii=False, sort_keys=True)).encode()).hexdigest()
 
 
 async def sent_by(monkeypatch, replies, names=("AI_CAUSE_MODE",)):

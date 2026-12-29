@@ -3340,6 +3340,195 @@
    "refused": ""
   },
   {
+   "tool": "logs_labels",
+   "args": {},
+   "refused": "namespace is required"
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "namespace": "web"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "namespace": "db"
+   },
+   "refused": "outside your grant"
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "namespace": " shop "
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "all_namespaces": true
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "all_namespaces": "true"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "all_namespaces": true,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_labels",
+   "args": {
+    "all_namespaces": false,
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {},
+   "refused": "namespace is required"
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "namespace": "web"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "namespace": "db"
+   },
+   "refused": "outside your grant"
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "namespace": " shop "
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "all_namespaces": true
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "all_namespaces": "true"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "all_namespaces": true,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_patterns",
+   "args": {
+    "all_namespaces": false,
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_query",
+   "args": {},
+   "refused": "namespace is required"
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "namespace": "web"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "namespace": "db"
+   },
+   "refused": "outside your grant"
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "namespace": " shop "
+   },
+   "refused": ""
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "all_namespaces": true
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "all_namespaces": "true"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "all_namespaces": true,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "logs_query",
+   "args": {
+    "all_namespaces": false,
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
    "tool": "logsearch",
    "args": {},
    "refused": "namespace is required"
@@ -3403,54 +3592,54 @@
    "refused": ""
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {},
-   "refused": "namespace is required"
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "namespace": "shop"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "namespace": "web"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "namespace": "db"
    },
-   "refused": "outside your grant"
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "namespace": " shop "
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "all_namespaces": true
    },
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "all_namespaces": "true"
    },
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "all_namespaces": true,
     "namespace": "shop"
@@ -3458,62 +3647,62 @@
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_labels",
+   "tool": "metrics_labels",
    "args": {
     "all_namespaces": false,
     "namespace": "shop"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {},
-   "refused": "namespace is required"
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "namespace": "shop"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "namespace": "web"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "namespace": "db"
    },
-   "refused": "outside your grant"
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "namespace": " shop "
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "all_namespaces": true
    },
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "all_namespaces": "true"
    },
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "all_namespaces": true,
     "namespace": "shop"
@@ -3521,62 +3710,62 @@
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_patterns",
+   "tool": "metrics_names",
    "args": {
     "all_namespaces": false,
     "namespace": "shop"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {},
-   "refused": "namespace is required"
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "namespace": "shop"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "namespace": "web"
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "namespace": "db"
    },
-   "refused": "outside your grant"
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "namespace": " shop "
    },
-   "refused": ""
+   "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "all_namespaces": true
    },
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "all_namespaces": "true"
    },
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "all_namespaces": true,
     "namespace": "shop"
@@ -3584,12 +3773,138 @@
    "refused": "spans the cluster"
   },
   {
-   "tool": "loki_query",
+   "tool": "metrics_query",
    "args": {
     "all_namespaces": false,
     "namespace": "shop"
    },
-   "refused": ""
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {},
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "namespace": "web"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "namespace": "db"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "namespace": " shop "
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "all_namespaces": true
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "all_namespaces": "true"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "all_namespaces": true,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_rules",
+   "args": {
+    "all_namespaces": false,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {},
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "namespace": "web"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "namespace": "db"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "namespace": " shop "
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "all_namespaces": true
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "all_namespaces": "true"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "all_namespaces": true,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "metrics_targets",
+   "args": {
+    "all_namespaces": false,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
   },
   {
    "tool": "network_drops",
@@ -4220,321 +4535,6 @@
     "namespace": "shop"
    },
    "refused": ""
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {},
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "namespace": "web"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "namespace": "db"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "namespace": " shop "
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "all_namespaces": true
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "all_namespaces": "true"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "all_namespaces": true,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_labels",
-   "args": {
-    "all_namespaces": false,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {},
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "namespace": "web"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "namespace": "db"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "namespace": " shop "
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "all_namespaces": true
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "all_namespaces": "true"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "all_namespaces": true,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_metrics",
-   "args": {
-    "all_namespaces": false,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {},
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "namespace": "web"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "namespace": "db"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "namespace": " shop "
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "all_namespaces": true
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "all_namespaces": "true"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "all_namespaces": true,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_query",
-   "args": {
-    "all_namespaces": false,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {},
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "namespace": "web"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "namespace": "db"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "namespace": " shop "
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "all_namespaces": true
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "all_namespaces": "true"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "all_namespaces": true,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_rules",
-   "args": {
-    "all_namespaces": false,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {},
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "namespace": "web"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "namespace": "db"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "namespace": " shop "
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "all_namespaces": true
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "all_namespaces": "true"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "all_namespaces": true,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
-  },
-  {
-   "tool": "prometheus_targets",
-   "args": {
-    "all_namespaces": false,
-    "namespace": "shop"
-   },
-   "refused": "spans the cluster"
   },
   {
    "tool": "resource_graph",

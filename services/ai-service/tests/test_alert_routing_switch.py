@@ -123,7 +123,7 @@ def test_on_with_a_store_the_why_question_is_read_in_a_fixed_order(monkeypatch):
     offered = features.filter_tools(tools.offer_alert_routing(CATALOGUE), STORE, "c1")
     text = prompts.with_alert_routing(base, offered)
     assert text != base
-    assert text.index("prometheus_rules") < text.index("`state=all`", text.index("①")) < text.index("routing=true", text.index("③"))
+    assert text.index("metrics_rules") < text.index("`state=all`", text.index("①")) < text.index("routing=true", text.index("③"))
     assert "`store`가 맞고" in text
     # general words: no alert name, receiver name or scenario of a test is in the lines
     added = "\n".join(line for line in text.split("\n") if line not in base.split("\n"))

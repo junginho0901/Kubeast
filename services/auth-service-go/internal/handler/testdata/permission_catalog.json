@@ -359,23 +359,23 @@
         "description": "Read tool: the cluster issue check"
       },
       {
-        "key": "ai.tool.prometheus_query",
+        "key": "ai.tool.metrics_query",
         "description": "Read tool: PromQL through the cluster's Prometheus"
       },
       {
-        "key": "ai.tool.prometheus_metrics",
+        "key": "ai.tool.metrics_names",
         "description": "Read tool: find metric names in the cluster's Prometheus"
       },
       {
-        "key": "ai.tool.prometheus_labels",
+        "key": "ai.tool.metrics_labels",
         "description": "Read tool: label names and values in the cluster's Prometheus"
       },
       {
-        "key": "ai.tool.prometheus_rules",
+        "key": "ai.tool.metrics_rules",
         "description": "Read tool: alerting and recording rules of the cluster's Prometheus"
       },
       {
-        "key": "ai.tool.prometheus_targets",
+        "key": "ai.tool.metrics_targets",
         "description": "Read tool: scrape targets of the cluster's Prometheus"
       },
       {
@@ -383,15 +383,15 @@
         "description": "Read tool: search the log store"
       },
       {
-        "key": "ai.tool.loki_query",
+        "key": "ai.tool.logs_query",
         "description": "Read tool: LogQL on the log store (lines, or series for counts over time)"
       },
       {
-        "key": "ai.tool.loki_labels",
+        "key": "ai.tool.logs_labels",
         "description": "Read tool: label names and values on the log store"
       },
       {
-        "key": "ai.tool.loki_patterns",
+        "key": "ai.tool.logs_patterns",
         "description": "Read tool: log patterns from the log store"
       },
       {

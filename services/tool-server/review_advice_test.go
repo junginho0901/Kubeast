@@ -106,7 +106,7 @@ func TestPastReadsAskForTheLevelFilterNotAWord(t *testing.T) {
 				t.Errorf("%s: %s", backend, said)
 			}
 		}
-		// loki_labels does not always have a level filter to give
+		// logs_labels does not always have a level filter to give
 		if !strings.Contains(said, `{<namespace label>="shop"} <level filter>`) || !strings.Contains(said, "its level filter where it gives one") {
 			t.Errorf("%s: %s", backend, said)
 		}

@@ -3,7 +3,7 @@ window comes from. The chat's prompt says that a percentile, a ratio or an avera
 counted over the whole window (an instant query with the window as its range, not the top or last point of a range
 result), that a percentile or a ratio comes from the Prometheus histogram or counter when there is one and the trace
 metrics are an estimate from stored spans, and how to find a latency histogram whatever unit its name carries; the
-descriptions of traces_metrics and prometheus_metrics say the same where they are offered. Off, every line and
+descriptions of traces_metrics and metrics_names say the same where they are offered. Off, every line and
 description is as it was. Read with the one switch rule (app/services/switch.py), at each use."""
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def on() -> bool:
     return switch.env_on(ENV)
 
 
-# Added to the prompt line on trends (the one that sends a trend to prometheus_query), the line on finding a metric before
+# Added to the prompt line on trends (the one that sends a trend to metrics_query), the line on finding a metric before
 # querying it, and the line on traces; each follows the words that line already has.
 TREND_WORDS = (
     " 지난 N분 동안의 분위수·비율·평균은 그 구간 전체를 한 번에 센 값 하나입니다: 지금 시각의 instant 질의에 구간 길이를 창으로 쓰세요"
@@ -83,7 +83,7 @@ def latency_source_on() -> bool:
 
 # ai.latencySourceFind: one sentence after the trend words: where a service's latency percentile comes from.
 LATENCY_SOURCE_WORDS = (
-    " 질문이 출처를 말하지 않았고 서비스의 지연 분위수를 묻는다면 `_bucket` 히스토그램 이름을 `prometheus_metrics`로 먼저 찾고 그 서비스 "
+    " 질문이 출처를 말하지 않았고 서비스의 지연 분위수를 묻는다면 `_bucket` 히스토그램 이름을 `metrics_names`로 먼저 찾고 그 서비스 "
     "레이블(이름·job·배포 이름)이 붙었는지는 질의로 확인하세요: 지표 이름 하나만 보고 히스토그램이 없다고 말하지 말고, "
     "트레이스 표본의 최댓값은 분위수가 아니며, 히스토그램이 둘 이상이면 각 값과 이름을 적고 어느 것을 답으로 했는지 한 줄로 말하세요."
 )
@@ -92,7 +92,7 @@ SCOPED_SOURCE_WORDS = (
     "답에 어느 출처로 셌는지 한 줄 적으세요."
 )
 HISTOGRAM_WORDS = (
-    " 지연 히스토그램 이름은 단위가 seconds일 수도 milliseconds일 수도 있으니 `prometheus_metrics`는 단위 없는 조각(duration, latency 등)으로 "
+    " 지연 히스토그램 이름은 단위가 seconds일 수도 milliseconds일 수도 있으니 `metrics_names`는 단위 없는 조각(duration, latency 등)으로 "
     "찾고 `_bucket`으로 끝나는 이름을 고르세요."
 )
 TRACE_WORDS = (
@@ -101,7 +101,7 @@ TRACE_WORDS = (
     "트레이스는 느린 요청이 어디서 시간을 썼는지 설명할 때 씁니다."
 )
 # The words of the trace line that sent the error rate and latency trend to traces_metrics, which the trend line above sends
-# to prometheus_query; with the switch on, that sentence speaks of the trend the traces show.
+# to metrics_query; with the switch on, that sentence speaks of the trend the traces show.
 TRACE_TREND_OLD = "오류율·지연 추이는 `traces_metrics`"
 TRACE_TREND_NEW = "트레이스에서 낸 추이는 `traces_metrics`"
 
@@ -117,7 +117,7 @@ PROMETHEUS_METRICS_WORDS = (
 
 
 def offer_window_values(tools: List[Dict]) -> List[Dict]:
-    """tools as the model is offered them: with AI_WINDOW_VALUES on, traces_metrics and prometheus_metrics say what a quantile
+    """tools as the model is offered them: with AI_WINDOW_VALUES on, traces_metrics and metrics_names say what a quantile
     from them is and how to find a latency histogram, where those tools are offered at all (so after the gates); else as they are."""
     if not on():
         return tools
@@ -126,10 +126,10 @@ def offer_window_values(tools: List[Dict]) -> List[Dict]:
         fn = (t or {}).get("function") or {}
         name = fn.get("name")
         described = fn.get("description")
-        if name not in ("traces_metrics", "prometheus_metrics") or not isinstance(described, str):
+        if name not in ("traces_metrics", "metrics_names") or not isinstance(described, str):
             out.append(t)
             continue
-        if name == "prometheus_metrics":
+        if name == "metrics_names":
             described += PROMETHEUS_METRICS_WORDS
         elif TRACES_METRICS_ANCHOR in described:
             described = described.replace(TRACES_METRICS_ANCHOR, TRACES_METRICS_ANCHOR + TRACES_METRICS_WORDS, 1)

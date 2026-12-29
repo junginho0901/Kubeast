@@ -128,12 +128,12 @@ BOTH = {"since_time": "2026-12-08T03:00:00Z", "until_time": "2026-12-08T04:00:00
 def test_a_windowed_search_takes_the_default_the_arguments_or_says_none_was_named():
     got = line("logsearch", {"namespace": "ns-1"}, doc(lines=[], default_window=DEFAULT, cut="200 of 1532 lines"), 6)
     assert got == "- logsearch ns-1: 기본 창 1h · 잘림 200 of 1532 lines (호출 6)"
-    assert "창 12-08 03:00~04:00 UTC" in line("loki_query", BOTH, doc(result=[]))
+    assert "창 12-08 03:00~04:00 UTC" in line("logs_query", BOTH, doc(result=[]))
     assert "창 since=6h" in line("traces_search", {"since": "6h"}, doc(traces=[]))
     # logsearch reads since alone; a since the tool did not take is the default's
     assert "창 미지정" in line("logsearch", BOTH, doc(lines=[]))
     assert "기본 창 1h" in line("logsearch", {"since": "1d"}, doc(lines=[], default_window=DEFAULT))
-    assert "범위를 결과에서 못 읽음" in line("loki_patterns", {}, '{"patterns": [\n... (truncated for LLM) ...')
+    assert "범위를 결과에서 못 읽음" in line("logs_patterns", {}, '{"patterns": [\n... (truncated for LLM) ...')
     assert "잘림" in line("traces_compare", {"since": "1h"}, doc(truncated=True))
     assert "창 12-08 03:00~04:00 UTC" in line("anomaly_rank", BOTH, doc(findings=[]))
 
@@ -147,7 +147,7 @@ def test_a_windowed_search_takes_the_default_the_arguments_or_says_none_was_name
     ({"since_time": "2026-12-08T03:00:00Z"}, "범위 창 12-08 03:00 UTC부터"),
 ])
 def test_a_metric_query_is_a_range_as_tool_server_reads_it(args, said):
-    assert line("prometheus_query", args, doc(results=[])) == f"- prometheus_query: {said} (호출 1)"
+    assert line("metrics_query", args, doc(results=[])) == f"- metrics_query: {said} (호출 1)"
 
 
 def test_usage_metrics_and_the_graph():
@@ -191,7 +191,7 @@ def test_a_failed_call_a_repeat_and_a_status_answer():
     assert read_scope.section(failed, korean=True) == ""
     assert "범위를 결과에서 못 읽음" in line("k8s_get_pod_logs", LOG_ARGS, doc(status="no_previous"))
     assert "범위를 결과에서 못 읽음" in line("traces_search", {"since": "1h"}, doc(status="unavailable"))
-    assert read_scope.usage(failed + [call("issues", {}, "{}"), call("prometheus_query", {}, doc(cut="1 of 2 series")),
+    assert read_scope.usage(failed + [call("issues", {}, "{}"), call("metrics_query", {}, doc(cut="1 of 2 series")),
                                       call("traces_get", {}, "x")]) == {
         "windowed": 1, "state_reads": 1, "unknown": 1, "cut": 1}
 
@@ -224,7 +224,7 @@ def test_arguments_and_server_words_are_filtered():
     assert PLANT not in got and "값 생략/app-a-1" in got and "since 값 생략" in got
     for tool, args in (("logsearch", {"namespace": PLANT, "since": PLANT}),
                        ("k8s_get_events", {"namespace": PLANT, "kind": PLANT, "name": PLANT}),
-                       ("loki_query", {"since_time": PLANT, "until_time": PLANT}),
+                       ("logs_query", {"since_time": PLANT, "until_time": PLANT}),
                        ("nodes_log", {"node": PLANT, "pattern": PLANT, "since_time": PLANT})):
         got = line(tool, args, doc(items=[]))
         assert PLANT not in got and "값 생략" in got, got
@@ -349,11 +349,11 @@ def test_a_report_takes_the_heads_the_model_wrote_out_too():
 def test_a_duration_is_one_go_reads_not_days():
     result = json.dumps({"promql": "up", "range": True, "series": 0, "results": [], "since": "1h0m0s",
                          "start": "2026-12-08T03:00:00Z", "end": "2026-12-08T04:00:00Z", "step_seconds": 30})
-    got = line("prometheus_query", {"promql": "up", "range": True, "since": "7d"}, result)
+    got = line("metrics_query", {"promql": "up", "range": True, "since": "7d"}, result)
     assert "7d" not in got and "창 12-08 03:00~04:00 UTC" in got  # the range the tool queried
-    assert "7d" not in line("prometheus_query", {"promql": "up", "range": True, "since": "7d"}, doc(results=[]))
-    assert "창 값 생략" in line("loki_query", {"query": "{a=\"b\"}", "since": "3d"}, doc(result=[]))
-    assert "창 since=2h30m" in line("loki_query", {"query": "{a=\"b\"}", "since": "2h30m"}, doc(result=[]))
+    assert "7d" not in line("metrics_query", {"promql": "up", "range": True, "since": "7d"}, doc(results=[]))
+    assert "창 값 생략" in line("logs_query", {"query": "{a=\"b\"}", "since": "3d"}, doc(result=[]))
+    assert "창 since=2h30m" in line("logs_query", {"query": "{a=\"b\"}", "since": "2h30m"}, doc(result=[]))
     assert "since 값 생략" in line("k8s_get_pod_logs", {**LOG_ARGS, "since": "7d"}, "a\nb")
 
 

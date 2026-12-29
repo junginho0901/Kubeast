@@ -159,7 +159,7 @@ var argRules = map[string]argCheck{
 	"rule_type": checkEnum("alert", "record"),
 	"health":    checkEnum("up", "down", "unknown"),
 	"job":       checkPrintable(200),
-	// LogQL (the selector of loki_patterns is the "selector" rule above).
+	// LogQL (the selector of logs_patterns is the "selector" rule above).
 	"logql": checkLogQL,
 	// TraceQL and the trace tools.
 	"traceql":  checkTraceQL,
