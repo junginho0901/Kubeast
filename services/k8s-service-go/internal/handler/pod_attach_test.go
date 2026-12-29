@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -352,10 +351,7 @@ func TestAttachCutsAWindowThatCannotKeepUp(t *testing.T) {
 // With less output than the queue holds, a browser that stops reading is cut by the write's own limit: a write it has
 // not taken within 5 s ends the window.
 func TestAttachCutsAStalledWindowBeforeTheQueueIsFull(t *testing.T) {
-	var logs bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	logs := captureLog(t)
 	fake := &floodExecutor{chunk: 32 * 1024, max: 384, finished: make(chan struct{})} // 12 MiB: more than the sockets hold, less than the queue
 	_, done, _ := bridgeWith(t, fake, attachOpts, background)
 	// the client never reads

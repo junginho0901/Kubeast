@@ -1198,7 +1198,7 @@ test.describe('number check — GPU Dashboard, GPU Nodes, GPU Pods', () => {
         expect(signedIn.ok(), `login ${email}`).toBeTruthy()
         const tool = await gpuTool(request, `Bearer ${sessionToken(signedIn)}`)
         const c = await cluster()
-        expect(c.pods.filter((p) => p.namespace === OTHER).map((p) => p.name), 'the pod a leak would add').toEqual(['gpu-elsewhere'])
+        expect(c.pods.filter((p) => p.namespace === OTHER).map((p) => p.name), 'the pod outside the grant').toEqual(['gpu-elsewhere'])
         const own = c.pods.filter((p) => p.namespace === NS)
         const live = own.filter((p) => !p.ended)
         const gpus = (pods: typeof own) => pods.reduce((s, p) => s + p.gpus, 0)
