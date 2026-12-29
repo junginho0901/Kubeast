@@ -22,6 +22,7 @@ SECONDS = 4.0
 MAX_CHARS = 6000
 PER_SIGNAL = 6
 MAX_NAMESPACES = 200
+_NAMESPACE_NAME = re.compile(r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?")  # the metric names route's
 NAMES_LISTED = 200  # names of the read that lists the asked namespaces' first and one of each family in turn
 MAX_NAMESPACES_ASKED = 5  # as the route takes
 MAX_LABELS = 40
@@ -295,7 +296,8 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
         left = _left(plain_names.plain(plain_names.METRIC, names)[1])
         first, inside = [], 0
-        namespaces = [v for v in _plain_values(spaces) if v.lower() in words]
+        # only what the route takes as a namespace: it refuses the whole read for another shape
+        namespaces = [v for v in _plain_values(spaces) if v in words and _NAMESPACE_NAME.fullmatch(v)]
         if metrics and cut:
             first, inside = await _names_first(client, cluster, namespaces, deadline)
             names = sorted({*names, *first})

@@ -1107,7 +1107,10 @@ async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, rang
 
 async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[str, str], values: Dict[tuple, Dict[str, Any]],
                         deadline: float) -> str:
-    """Which value the query asks of this metric is not one of its label's, as tool-server says it of an empty query."""
+    """Which value the query asks of this metric is not one of its label's, as tool-server says it of an empty query, with
+    the time the values are of. Nothing is said of a query that reads another time (offset, @)."""
+    if any(t == "@" or t.lower() == "offset" for t in plans._TOKEN.findall(query.sent)):
+        return ""
     matchers = [m for found in _SELECTOR.finditer(query.sent) if found.group(1) == metric and found.group(2)
                 for m in _EQUAL_MATCHER.findall(found.group(2)) if m[1] in ("=", "=~") and m[2] and m[0] != "__name__"]
     out, every, reads = "", True, 0
@@ -1131,7 +1134,7 @@ async def _wrong_values(client, query: plans.Query, metric: str, params: Dict[st
             out += store_words.wrong_value(label, op, value, found, bool(values[key].get("truncated")))
     if not out and every and len(matchers) > 1:
         return " Each value the query asks for is there on its own: they do not occur together, or not in the window."
-    return out
+    return f" In the series of the last {span_words(int(params['since'][:-1]))}:{out}" if out else ""
 
 
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:

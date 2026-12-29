@@ -99,3 +99,62 @@ async def test_an_empty_panel_is_told_which_value_is_not_there(modules_on, gatew
                                         authorization=AUTH, cluster="c1")
     (query,) = made.plan["panels"][0]["queries"]
     assert f'{s["label"]}="{s["wrong"]}" matches no value of {s["label"]}: 2 values: {", ".join(s["have"])}.' in query["message"]
+
+
+async def _empty_panel(gateway, monkeypatch, written, names, have):
+    """The query of a draft's one panel, whose query answers nothing; the labels route answers names and, of each, have."""
+    from app.services import http_shared
+    import httpx
+
+    empty = (200, {"available": True, "results": []})
+    gateway.prom[written] = empty
+    gateway.ranges[written] = empty
+    pool = http_shared._pools[(module_ai_tools.GATEWAY_URL, module_ai_tools.TIMEOUT_SECONDS)]
+    before = pool._transport.handler
+
+    def handle(request):
+        if request.url.path == dashboard_builder.METRIC_NAMES_PATH and request.url.params.get("selector"):
+            gateway.seen.append(request)
+            label = request.url.params.get("label")
+            return httpx.Response(200, json={"values": have.get(label, [])} if label else {"names": ["__name__", *names]})
+        return before(request)
+
+    monkeypatch.setattr(pool._transport, "handler", handle)
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"),
+                                        {"dashboard": _doc({"p": _panel("stat", "P", written, unit="ops")})},
+                                        authorization=AUTH, cluster="c1")
+    (query,) = made.plan["panels"][0]["queries"]
+    return query["message"]
+
+
+@pytest.mark.parametrize("asked, there, beside", [
+    ("pod_name", "pod", "pod_ip"), ("container_name", "container", "container_id"), ("node_name", "node", "node_ip"),
+    ("service_name", "service", "service_port"), ("k8s_namespace_name", "namespace", "exported_namespace"),
+])
+async def test_a_label_that_is_not_there_is_answered_with_the_labels_there_are(modules_on, gateway, monkeypatch, asked, there, beside):
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate(a_total{{{asked}="x-1"}}[5m]))', [beside, there], {})
+    assert f"none with the label {asked} (its labels: {', '.join(sorted([beside, there]))})" in message
+    assert "closest" not in message
+
+
+@pytest.mark.parametrize("moved", ["offset 3d", "@ 1700000000"])
+@pytest.mark.parametrize("metric, label, value", [("a_total", "pod", "web-old-1"), ("jumun_total", "service", "결제")])
+async def test_a_query_of_another_time_is_told_nothing_of_todays_values(modules_on, gateway, monkeypatch, moved, metric, label, value):
+    written = f'sum(rate({metric}{{{label}="{value}"}}[5m] {moved}))'
+    message = await _empty_panel(gateway, monkeypatch, written, [label], {label: ["other"]})
+    assert "no value" not in message and "other" not in message
+
+
+@pytest.mark.parametrize("metric, label, value", [("a_total", "pod", "web-old-1"), ("jumun_total", "service", "결제")])
+async def test_a_value_that_is_not_there_names_the_time_looked_at(modules_on, gateway, monkeypatch, metric, label, value):
+    message = await _empty_panel(gateway, monkeypatch, f'sum(rate({metric}{{{label}="{value}"}}[5m]))', [label], {label: ["other"]})
+    assert f'In the series of the last 6h: {label}="{value}" matches no value of {label}' in message
+
+
+@pytest.mark.parametrize("word", ["Shop_A", "pay.kr"])
+async def test_only_a_name_a_namespace_can_have_is_sent_as_one(monkeypatch, word):
+    s = {**SETS[0], "ns": word}
+    asked = _reads(monkeypatch, s)
+    await _gathered(f"{word} errors")
+    (route,) = [p for path, p in asked if path == dashboard_builder.METRIC_INFO_PATH]
+    assert "namespace" not in route
