@@ -16,12 +16,14 @@ from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 from app.services.ai import dashboard_builder as builder
-from app.services.ai import dashboard_signals, module_ai_tools, plain_names
+from app.services.ai import dashboard_signals, module_ai_tools, plain_names, store_words
 
 SECONDS = 4.0
 MAX_CHARS = 6000
 PER_SIGNAL = 6
 MAX_NAMESPACES = 200
+NAMES_LISTED = 200  # names of the read that lists the asked namespaces' first and one of each family in turn
+MAX_NAMESPACES_ASKED = 5  # as the route takes
 MAX_LABELS = 40
 MAX_TRACE_NAMES = 40
 MAX_TEMPLATE_PANELS = 30
@@ -96,9 +98,30 @@ async def _apps_of(client, cluster: str, listed: Sequence[str], deadline: float)
     return out
 
 
-def _by_signal(names: Sequence[str], words: set, used: set) -> Dict[str, List[str]]:
-    """PER_SIGNAL names of each signal: those a template reads first, then those the person's words are in."""
-    ordered = sorted(names, key=lambda n: (n not in used, not any(w in n.lower() for w in words), n))
+def _held_in(words: set, text: str) -> int:
+    """How many of the person's words the text holds, one or many."""
+    return sum(store_words.either_number(w) in text for w in words)
+
+
+async def _names_first(client, cluster: str, namespaces: Sequence[str], deadline: float) -> tuple:
+    """(the names of the metric names route's own choice for a cut list, how many of the first are the namespaces'):
+    those of the namespaces' series first, one of each first word in turn. Empty when it did not answer."""
+    asked = {"cluster": cluster, "limit": str(NAMES_LISTED), "spread": "1"}
+    if namespaces:
+        asked["namespace"] = ",".join(namespaces[:MAX_NAMESPACES_ASKED])
+    state, data = await _get(client, builder.METRIC_INFO_PATH, asked, deadline)
+    rows = data.get("metrics") if state == "ok" else None
+    names = [m["name"] for m in rows if isinstance(m, dict) and isinstance(m.get("name"), str)] if isinstance(rows, list) else []
+    inside = data.get("namespace_names") if names else 0
+    return names, inside if isinstance(inside, int) and namespaces else 0
+
+
+def _by_signal(names: Sequence[str], words: set, used: set, first: Sequence[str] = (), inside: int = 0) -> Dict[str, List[str]]:
+    """PER_SIGNAL names of each signal: those of the asked namespaces (the first `inside` of `first`), then those a
+    template reads, those the person's words are in, and the rest as `first` has them, else by name."""
+    of_namespace, place = set(first[:inside]), {n: i for i, n in enumerate(first)}
+    ordered = sorted(names, key=lambda n: (n not in of_namespace, n not in used, not _held_in(words, n.lower()),
+                                           place.get(n, len(place)), n))
     found: Dict[str, List[str]] = {}
     for name in plain_names.plain(plain_names.METRIC, ordered)[0]:
         for signal in dashboard_signals._of_query("prometheus", name, ""):
@@ -114,6 +137,11 @@ def _signal_lines(found: Dict[str, List[str]], apps: Dict[str, int]) -> List[str
         return _line(name) + (f" ({apps[name]} job or service names)" if counted else "")
 
     return [f"- {signal}: {', '.join(said(signal, n) for n in row)}" for signal, row in sorted(found.items())]
+
+
+def _plain_values(answer: tuple) -> List[str]:
+    values = answer[1].get("values") if answer[0] == "ok" else None
+    return plain_names.plain(plain_names.NAMESPACE, values)[0] if isinstance(values, list) else []
 
 
 def _template_panels(templates: Any, names: set, words: set) -> tuple:
@@ -133,7 +161,7 @@ def _template_panels(templates: Any, names: set, words: set) -> tuple:
             near = f'{row} {t.get("title") or ""}'.lower()
             units, dropped = plain_names.plain(plain_names.UNIT, [unit])
             left += dropped
-            out.append((-sum(w in near for w in words), row + (f" ({units[0]})" if units else "")))
+            out.append((-_held_in(words, near), row + (f" ({units[0]})" if units else "")))
     return [row for _score, row in sorted(out, key=lambda pair: pair[0])], left
 
 
@@ -266,7 +294,14 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         out.read["metric_names"] = len(names)
         total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
         left = _left(plain_names.plain(plain_names.METRIC, names)[1])
-        listed = _by_signal(names, words, used)
+        first, inside = [], 0
+        namespaces = [v for v in _plain_values(spaces) if v.lower() in words]
+        if metrics and cut:
+            first, inside = await _names_first(client, cluster, namespaces, deadline)
+            names = sorted({*names, *first})
+            out.names = (names_state, names, cut)
+            out.read["metric_names"] = len(names)
+        listed = _by_signal(names, words, used, first, inside)
         apps = await _apps_of(client, cluster, listed.get("requests") or [], deadline)
         parts += [f"Metric names ({total}){left}, some of each signal:", *_signal_lines(listed, apps)]
     elif names_state != "not_offered":
