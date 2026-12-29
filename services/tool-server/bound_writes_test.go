@@ -63,13 +63,22 @@ func TestANamespaceLimitedRoleAndClusterScopedObjects(t *testing.T) {
 	}
 	refused("k8s_delete_resource", `"resource_type":"pods,namespaces","all":true,"namespace":"shop","wait":false,`, wide)
 
-	// A spelling with the version in it is not in the table of kinds: the request itself is refused.
-	const request = "cannot be seen in this scope"
+	// A spelling with the version and an empty group is turned away as no resource type.
+	const notType = "is not a resource type"
 	for _, name := range []string{"finance", "shop"} {
 		object := `"resource_type":"namespaces.v1.","resource_name":"` + name + `","namespace":"shop",`
-		refused("k8s_delete_resource", object+`"wait":false,`, request)
-		refused("k8s_patch_resource", object+`"patch":{"metadata":{"labels":{"a":"b"}}},`, request)
-		refused("k8s_label_resource", object+`"labels":{"a":"b"},`, request)
+		refused("k8s_delete_resource", object+`"wait":false,`, notType)
+		refused("k8s_patch_resource", object+`"patch":{"metadata":{"labels":{"a":"b"}}},`, notType)
+		refused("k8s_label_resource", object+`"labels":{"a":"b"},`, notType)
+	}
+
+	// kubectl also takes the start of a group, which the table of kinds does not hold: the request itself is refused.
+	const request = "cannot be seen in this scope"
+	for _, object := range []string{
+		`"resource_type":"clusterroles.rbac","resource_name":"some-cluster-role",`,
+		`"resource_type":"storageclasses.storage","resource_name":"some-class",`,
+	} {
+		refused("k8s_delete_resource", object+`"namespace":"shop","wait":false,`, request)
 	}
 
 	const manifest = `"yaml_content":"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: finance\n",`
