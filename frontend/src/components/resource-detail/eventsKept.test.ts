@@ -24,6 +24,7 @@ import WorkloadInfo from '@/components/resource-detail/WorkloadInfo'
 import { applyEventFrame } from '@/components/resource-detail/useDrawerFollowsEvents'
 import { diagnosePod, diagnosisLayer } from '@/components/resource-detail/diagnosis/diagnose'
 import { PodDescribeTab } from '@/pages/cluster-view/PodDescribeTab'
+import { podWindowLayer } from '@/pages/cluster-view/podWindowLayer'
 
 // Events a drawer already shows stay when the next read of the same object could not read them in time, and are said to be
 // the ones read before; a refusal, another object, another cluster or another person keeps none.
@@ -70,7 +71,15 @@ describe('the answer of a read that could not read the events', () => {
     expect((await read(qc, answer({ events_error: why }))).events).toBeUndefined()
   })
 
-  it.each([forbidden, 'Unauthorized', 'events could not be listed: Forbidden'])('keeps nothing after a refusal: %s', async (reason) => {
+  it('keeps the references of equal parts of any answer, as TanStack Query does', async () => {
+    const qc = appQueryClient()
+    const rows = [{ name: 'a' }, { name: 'b' }]
+    const first = await read(qc, rows, ['pods', 'ns'])
+    expect(await read(qc, rows, ['pods', 'ns'])).toBe(first)
+    expect((await read(qc, [{ name: 'a' }, { name: 'c' }], ['pods', 'ns']))[0]).toBe(first[0])
+  })
+
+  it.each([forbidden, 'Unauthorized', 'events could not be listed: Forbidden', 'the server has asked for the client to provide credentials (get events)'])('keeps nothing after a refusal: %s', async (reason) => {
     const qc = await held({ events: [ev] })
     expect((await read(qc, answer({ events_error: reason }))).events).toBeUndefined()
     expect((await read(qc, answer({ events_error: why }))).events).toBeUndefined()
@@ -215,6 +224,14 @@ describe('the drawer with events kept', () => {
     await read(qc, { name: 'w', events: [ev] }, key)
     await read(qc, http(502, 'bad gateway'), key)
     expect(draw(qc, createElement(GenericInfo, { name: 'w', namespace: 'ns', kind: 'Widget', apiVersion: 'example.com/v1' }))).not.toContain(note)
+  })
+
+  it('the Cluster View pod window tells the floating chat its events are the ones read before', () => {
+    const pod = { name: 'p', namespace: 'ns', containersKnown: false } as any
+    const said = (describe: object) => podWindowLayer(pod, 'describe', { describe, reading: false }).data as Record<string, unknown>
+    expect(said({ events: [ev], events_error: why }).events_note).toContain(note)
+    expect(said({ events: [ev] })).not.toHaveProperty('events_note')
+    expect(said({ events_error: why })).not.toHaveProperty('events_note')
   })
 
   it('the Cluster View pod window says why beside the events it keeps', () => {

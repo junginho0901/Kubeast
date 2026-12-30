@@ -6,7 +6,7 @@ import { replaceEqualDeep } from '@tanstack/react-query'
 type Fields = Record<string, unknown>
 
 // What a reason says when the events are not the caller's to read: nothing held of them stays then.
-const REFUSED = /forbidden|unauthorized/i
+const REFUSED = /forbidden|unauthorized|asked for the client to provide credentials/i
 
 export const EVENTS_READ_BEFORE = 'Could not read the events again; these are the ones read before.'
 
