@@ -121,6 +121,7 @@ The built-in Write role has the new permission `resource.alertrule.write`. A cus
 - **With access limited to namespaces, the AI and MCP tools answer of those namespaces** and their Namespace objects. Other objects that have no namespace are answered as `cannot be seen in this scope`.
 - With tool-server's `TOOL_SERVER_KUBECTL_PROXY=false`, the kubectl tools refuse a caller whose access is limited to namespaces.
 - MCP with an API key: when auth-service cannot check the key, the answer is `503` with `Retry-After`, not `401`.
+- `metrics_query` with `since` alone now returns points over that window, unless the expression already looks back that far. For one value, put the period in the expression.
 
 ## AI tool names
 
@@ -151,6 +152,7 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 
 - A read that names a log or trace store the cluster does not have is a `404`, or a `503` while the cluster's stores cannot be read. The install's store no longer answers it.
 - A large answer of a log, trace, profile or metrics store can be a `503` that says to narrow the read, when k8s-service finds no memory for it within 10 seconds (`kubeast_store_read_refusals_total` counts them).
+- On a cluster with very many events, an object's details answer without `events` and with the reason in `events_error` when its events cannot be read within 8 seconds, and a node's events (`GET /api/v1/nodes/{name}/events`) are then a `503`. A timeline answer made from a large list that was kept says when it was read in `summary.read_at`. Only a request with the new `late_ok=true` can get the list before it, with `summary.newer_not_ready`.
 - Reads and custom resource routes answer `400` to a name Kubernetes cannot have.
 - Saving a shared or team dashboard, or a shared library panel, is a `400` that names the field when it newly names a cluster the person saving may not read, or a store that the cluster does not have or the person may not read. Sharing it with more people checks every name in it.
 - Cluster Hygiene: a count from lists that could not be read shows `N+` or "Not read" instead of 0. Sign-offs saved before 0.9.2 carry no such mark and keep their 0.
@@ -158,6 +160,12 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 - A Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
 - Changing the cluster's Prometheus address on the cluster form (`prometheus_url` in `PATCH /api/v1/clusters/{id}`) clears the scrape interval of that metrics store: set it again.
 - An audit export by `webhook` or `email` (audit sink) refuses a link-local or cloud metadata address, a Service addressed by the bare name `metadata` and a proxy on a link-local address. No setting allows them: change the address. The auth-service log says `cloud metadata and link-local addresses are not allowed`; the rows wait and go out once the address is changed ([the list of addresses](audit-log-plan.md)).
+- A dashboard for every cluster (`*`) whose cluster variable already had `multi: true` now lets several clusters be chosen, and opens on the clusters its saved value names.
+- Dashboards already made from a template keep their old queries. Make them again from the Templates tab to get the changes.
+- With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "Unknown" instead of its last stored state.
+- A rules or TSDB answer of a Prometheus in the cluster past 32 MiB, or an exemplar answer past 16 MiB, is now an error.
+- Saving new store credentials answers 409 `store_address_changed` when the address changed meanwhile. Read the cluster again and save.
+- With the dashboards module on, the menu shows **Alerts** also without the alert store and AI alert investigation, to anyone whose access is not limited to namespaces (with `alerting.mode: b` it also takes `resource.pod.read`).
 
 ## A cluster's refusal of the credential is a 502
 
@@ -171,6 +179,10 @@ helm rollback kubeast <revision> -n kubeast
 ```
 
 With `alerting.mode: c`, turn the engine off before you roll back, in the order of [Turning the engine on and off](configuration.md#alerting-mode-alertingmode): disable the rules and wait until their resolutions have gone out. Rolled back with the engine on, its firing alerts stay `firing` in the alert inbox, with nothing left to resolve them.
+
+Answers made on 0.9.2 stay in saved conversations. On 0.9.x, a graph of an answer that read with `metrics_query` or `logs_query` has no **Save as panel** under it, and such a read that is not a graph has no table or log card. Point the MCP clients that you moved to the [new tool names](#ai-tool-names) back to the old ones: 0.9.x answers a new name with `unknown tool`.
+
+With Docker Compose, check out the tag you are going back to (`v0.9.1` or `v0.9.0`) and run `./install-docker.sh --port <your port>`. If you run `docker compose up -d` yourself, run `docker compose restart gateway` after it.
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`, and the eight new `ai.tool.` names under [AI tool names](#ai-tool-names). A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a wildcard such as `admin.*`, `ai.tool.*` or `*` can stay). The old tool permissions the upgrade took out are not put back: after the roll back, pick them again in the custom roles that are to have those tools. If the upgrade had not finished, restart the auth-service after the roll back (`kubectl -n kubeast rollout restart deploy/auth-service`): the built-in roles get their permissions when it starts.
 

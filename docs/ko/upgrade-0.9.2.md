@@ -121,6 +121,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - **권한이 네임스페이스로 제한돼 있으면 AI와 MCP 도구는 그 네임스페이스와 그 Namespace 객체만 답합니다.** 네임스페이스가 없는 다른 객체는 `cannot be seen in this scope`로 답합니다.
 - tool-server의 `TOOL_SERVER_KUBECTL_PROXY=false`이면 kubectl 도구는 네임스페이스로 제한된 사용자를 거절합니다.
 - API 키로 쓰는 MCP: auth-service가 키를 확인할 수 없으면 `401`이 아니라 `Retry-After`가 붙은 `503`을 답합니다.
+- `since`만 준 `metrics_query`는 이제 그 구간의 점들을 돌려줍니다. 식이 이미 그만큼 뒤를 보면 값 하나입니다. 값 하나가 필요하면 식에 기간을 쓰세요.
 
 ## AI 도구 이름
 
@@ -151,6 +152,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 
 - 클러스터에 없는 로그·트레이스 저장소 이름으로 읽으면 `404`입니다. 클러스터의 저장소 목록을 못 읽는 동안에는 `503`입니다. 설치 전체의 저장소가 대신 답하지 않습니다.
 - 로그·트레이스·프로파일·지표 저장소의 큰 답은, k8s-service가 10초 안에 담을 메모리를 못 구하면 읽기를 좁히라는 `503`이 됩니다(`kubeast_store_read_refusals_total`이 셉니다).
+- 이벤트가 아주 많은 클러스터에서 객체의 이벤트를 8초 안에 읽지 못하면 상세 조회는 `events` 없이 `events_error`에 까닭을 담아 답하고, 노드 이벤트(`GET /api/v1/nodes/{name}/events`)는 `503`입니다. 들고 있던 큰 목록으로 만든 타임라인 답은 `summary.read_at`에 읽은 때를 적습니다. 새로 생긴 `late_ok=true`를 붙인 요청만 그 앞의 목록을 받을 수 있고, 그때는 `summary.newer_not_ready`가 있습니다.
 - 조회와 커스텀 리소스 경로는 Kubernetes가 받을 수 없는 이름에 `400`을 답합니다.
 - 공유·팀 대시보드나 공유 라이브러리 패널을 저장할 때, 저장하는 사람이 읽을 수 없는 클러스터나 저장소, 또는 그 클러스터에 없는 저장소를 새로 적으면 필드를 말하는 `400`입니다. 더 많은 사람에게 공유할 때는 이미 적혀 있던 이름도 모두 봅니다.
 - Cluster Hygiene: 못 읽은 목록에서 센 수는 0 대신 `N+`나 "읽지 못함"으로 보입니다. 0.9.2 전에 저장한 서명 기록에는 그 표시가 없어 0 그대로입니다.
@@ -158,6 +160,12 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 - Namespace 설명의 `resource_counts`는 나열하지 못한 종류에 0이 아니라 `null`을 줍니다(Read 역할의 Secret).
 - 클러스터 창에서 Prometheus 주소를 바꾸면(`PATCH /api/v1/clusters/{id}`의 `prometheus_url`) 그 지표 저장소의 수집 간격이 지워집니다. 다시 정하세요.
 - `webhook`과 `email` 감사 내보내기(audit sink)는 링크로컬 주소와 클라우드 메타데이터 주소, `metadata`라는 짧은 이름으로 부르는 Service, 링크로컬 주소의 프록시를 거절합니다. 허용하는 설정은 없으므로 주소를 바꾸세요. auth-service 로그에는 `cloud metadata and link-local addresses are not allowed`가 남고, 행은 기다렸다가 주소를 바꾸면 나갑니다([주소 목록](audit-log-plan.md)).
+- 클러스터 변수에 `multi: true`가 이미 있던 모든 클러스터(`*`) 대시보드는 이제 클러스터를 여럿 고를 수 있고, 저장된 값에 적힌 클러스터들로 열립니다.
+- 템플릿으로 이미 만든 대시보드는 옛 질의를 그대로 씁니다. 바뀐 질의를 쓰려면 Templates 탭에서 다시 만드세요.
+- 클러스터 상태 확인을 끄면(`multicluster.healthcheckIntervalSec: 0`) 마지막으로 저장된 상태 대신 "Unknown"으로 보입니다.
+- 클러스터 안 Prometheus의 규칙 · TSDB 답이 32 MiB를 넘거나 exemplar 답이 16 MiB를 넘으면 이제 오류입니다.
+- 그 사이 주소가 바뀌었으면 저장소 자격 증명 저장은 409 `store_address_changed`로 답합니다. 클러스터를 다시 읽고 저장하세요.
+- 대시보드 모듈을 켜면 알림 저장소와 AI 알림 조사가 없어도 메뉴에 **Alerts**가 보입니다. 접근이 네임스페이스로 제한되지 않은 사람에게 보입니다(`alerting.mode: b`에서는 `resource.pod.read`도 필요합니다).
 
 ## 클러스터의 자격 증명 거절은 502입니다
 
@@ -171,6 +179,10 @@ helm rollback kubeast <revision> -n kubeast
 ```
 
 `alerting.mode: c`를 켰으면 되돌리기 전에 [엔진 켜기 · 끄기](configuration.md#알림-모드-alertingmode)의 순서로 먼저 끕니다. 규칙을 끄고 해소 알림이 나갈 때까지 기다립니다. 엔진을 켠 채 되돌리면 울리던 알림이 알림함에 `firing`으로 남고 해소를 보낼 것이 없습니다.
+
+0.9.2에서 만든 답은 저장한 대화에 남습니다. 0.9.x에서는 `metrics_query`나 `logs_query`로 읽은 답의 그래프 아래에 **패널로 저장**이 없고, 그래프가 아닌 읽기에는 표나 로그 카드가 없습니다. [새 도구 이름](#ai-도구-이름)으로 바꾼 MCP 클라이언트는 옛 이름으로 되돌리세요. 0.9.x는 새 이름에 `unknown tool`로 답합니다.
+
+Docker Compose는 되돌아갈 태그(`v0.9.1`이나 `v0.9.0`)를 받고 `./install-docker.sh --port <쓰는 포트>`를 실행합니다. `docker compose up -d`를 직접 실행한다면 그 뒤에 `docker compose restart gateway`를 실행하세요.
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`, 그리고 [AI 도구 이름](#ai-도구-이름)의 새 `ai.tool.` 이름 여덟 개입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`, `ai.tool.*`, `*` 같은 와일드카드는 그대로 둡니다). 업그레이드가 지운 이전 도구 권한은 되살아나지 않으므로, 되돌린 뒤 그 도구가 필요한 사용자 정의 역할에서 다시 고르십시오. 업그레이드가 끝나기 전에 되돌렸으면 auth-service를 한 번 다시 시작하십시오(`kubectl -n kubeast rollout restart deploy/auth-service`). 기본 역할은 auth-service가 켜질 때 권한을 받습니다.
 
