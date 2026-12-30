@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { node, podMap, reads } from './fixtures.test-util'
+import { node, podMap, reads, svc } from './fixtures.test-util'
 import { labelsOf, MAX_PROBLEM_NAMES, placeLabels, type Label, type Rect } from './labels'
 import { layoutInfraMap } from './layout'
 import { buildInfraMap } from './model'
@@ -70,5 +70,88 @@ describe('placeLabels around boxes', () => {
     expect(placed.filter((l) => l.tone === 'error')).toHaveLength(MAX_PROBLEM_NAMES)
     expect(placed.filter((l) => l.tone === 'warn')).toHaveLength(0)
     expect(placed.map((l) => l.key)).toContain('plate')
+  })
+})
+
+describe('placeLabels and the lines to the names', () => {
+  const box = (l: number, t: number, r: number, b: number): Rect => ({ l, t, r, b })
+  const tag = (key: string, own: Rect, over: Partial<Label> = {}): Label => ({ key, text: key, x: (own.l + own.r) / 2, y: own.t, priority: 2, tone: 'error', own, ...over })
+  type Out = ReturnType<typeof placeLabels>
+  const length = ([x1, y1, x2, y2]: NonNullable<Out[number]['lead']>) => Math.hypot(x2 - x1, y2 - y1)
+  const through = (lead: NonNullable<Out[number]['lead']>, r: Rect) => {
+    for (let i = 1; i < 100; i++) {
+      const x = lead[0] + ((lead[2] - lead[0]) * i) / 100
+      const y = lead[1] + ((lead[3] - lead[1]) * i) / 100
+      if (x > r.l && x < r.r && y > r.t && y < r.b) return true
+    }
+    return false
+  }
+  const turn = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
+  const cross = (a: number[], b: number[]) =>
+    turn(a[0], a[1], a[2], a[3], b[0], b[1]) * turn(a[0], a[1], a[2], a[3], b[2], b[3]) < 0 && turn(b[0], b[1], b[2], b[3], a[0], a[1]) * turn(b[0], b[1], b[2], b[3], a[2], a[3]) < 0
+  const clean = (placed: Out) => {
+    for (const a of placed) {
+      if (!a.lead) continue
+      for (const b of placed) {
+        if (a === b) continue
+        expect(through(a.lead, box(b.left, b.top, b.left + b.width, b.top + b.height)), `${a.key} line through ${b.key}`).toBe(false)
+        if (b.lead) expect(cross(a.lead, b.lead), `${a.key} and ${b.key} lines cross`).toBe(false)
+      }
+    }
+  }
+  // a tight cluster of problem boxes, as stacks of failing pods are
+  const cluster = (n: number) => Array.from({ length: n }, (_, i) => box(380 + (i % 8) * 14, 280 + Math.floor(i / 8) * 14, 392 + (i % 8) * 14, 292 + Math.floor(i / 8) * 14))
+
+  it('with many problems keeps every line short, and none through a name or another line', () => {
+    const own = cluster(40)
+    const placed = placeLabels(own.map((o, i) => tag(`svc-${i}`, o)), { width: 800, height: 600 }, { hard: own, soft: own })
+    expect(placed.length).toBeGreaterThan(0)
+    expect(placed.length).toBeLessThanOrEqual(MAX_PROBLEM_NAMES)
+    expect(MAX_PROBLEM_NAMES).toBe(12)
+    for (const l of placed) if (l.lead) expect(length(l.lead)).toBeLessThanOrEqual(3 * l.height)
+    clean(placed)
+  })
+
+  it('lets a line be longer where the problems are few, so that each one is named', () => {
+    const own = box(290, 290, 310, 310)
+    const wall = box(180, 180, 420, 420)
+    const [placed] = placeLabels([tag('mine', own)], { width: 600, height: 600 }, { hard: [own, wall], soft: [] })
+    expect(length(placed.lead!)).toBeGreaterThan(3 * placed.height)
+    const many = Array.from({ length: 13 }, (_, i) => tag(`far-${i}`, box(1000, 1000, 1001, 1001), { priority: 9 }))
+    expect(placeLabels([tag('mine', own), ...many], { width: 600, height: 600 }, { hard: [own, wall], soft: [] }).map((l) => l.key)).not.toContain('mine')
+  })
+
+  it('always writes the name of what is selected or under the pointer', () => {
+    const own = box(40, 40, 60, 60)
+    const wall = [box(0, 0, 100, 39), box(0, 61, 100, 100), box(0, 0, 39, 100), box(61, 0, 100, 100)]
+    const hard = { hard: [own, ...wall], soft: [] }
+    expect(placeLabels([tag('mine', own, { tone: 'selected' })], { width: 100, height: 100 }, hard).map((l) => l.key)).toEqual(['mine'])
+    expect(placeLabels([tag('mine', own, { tone: 'plain', hovered: true })], { width: 100, height: 100 }, hard).map((l) => l.key)).toEqual(['mine'])
+  })
+
+  const quad = (l: number, t: number, r: number, b: number): Array<[number, number]> => [[l, t], [r, t], [r, b], [l, b]]
+  const plate = (spots: Array<[number, number]>): Label => ({ key: 'p', text: 'kube-system', x: 0, y: 0, priority: 3, tone: 'plate', spots, within: quad(100, 100, 300, 200), keepOff: [quad(0, 100, 90, 200)] })
+
+  it('keeps the name of a plate on its own plate, off the others and off every box', () => {
+    const canvas = { width: 600, height: 400 }
+    // the first place is left of its own plate on another one, the second far from both
+    const [placed] = placeLabels([plate([[20, 150], [400, 150], [150, 150]])], canvas)
+    expect([placed.left, placed.top]).toEqual([150, 150])
+    expect(placeLabels([plate([[150, 150]])], canvas, { hard: [], soft: [box(100, 100, 300, 200)] })).toEqual([])
+    // just under the front edge is still its own
+    expect(placeLabels([plate([[150, 202]])], canvas)).toHaveLength(1)
+    // and just over the back one
+    expect(placeLabels([plate([[150, 83]])], canvas)).toHaveLength(1)
+    // the corners of a box's outline are empty: the name may take 4px of them
+    expect(placeLabels([plate([[150, 150]])], canvas, { hard: [], soft: [box(120, 100, 154, 200)] })).toHaveLength(1)
+    expect(placeLabels([plate([[150, 150]])], canvas, { hard: [], soft: [box(120, 100, 156, 200)] })).toEqual([])
+  })
+
+  it('gives each plate its own outline and those of the others on its floor', () => {
+    const model = buildInfraMap(reads({ pods: podMap([{ ns: 'a' }, { ns: 'b', node: 'n2' }]), services: { items: [svc('x', null, 'a'), svc('y', null, 'b')] }, nodes: { items: [node('n1'), node('n2')] } }))
+    const data = { model, layout: layoutInfraMap(model), shown: { services: true, entries: true } }
+    const plates = labelsOf((p) => ({ x: p[0] * 10, y: p[2] * 10 }), data, names, null, null).labels.filter((l) => l.tone === 'plate')
+    expect(plates.length).toBeGreaterThan(0)
+    for (const p of plates) expect(p.within).toHaveLength(4)
   })
 })

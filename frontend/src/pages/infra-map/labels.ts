@@ -1,4 +1,5 @@
-// Which names are written over the canvas and where: by priority, none on another or on a box with a problem.
+// Which names are written over the canvas and where: by priority, none on another or on a box with a problem, no line
+// from a name to its box through another name or across another line.
 import type { InfraMapLayout, MapBox, Vec3 } from './layout'
 import type { InfraMapModel } from './model'
 import { relatedTo, type Found } from './view'
@@ -25,23 +26,38 @@ export interface Label {
   /** places for a name with no box, instead of over its point */
   spots?: Array<[left: number, top: number]>
   hovered?: boolean
+  /** a plate's name: the outline of its plate on the canvas, and those of the other plates of its floor */
+  within?: Point[]
+  keepOff?: Point[][]
 }
+
+type Point = [x: number, y: number]
+type Lead = [x1: number, y1: number, x2: number, y2: number]
 
 export interface Placed extends Label {
   left: number
   top: number
   width: number
   height: number
-  lead: [x1: number, y1: number, x2: number, y2: number] | null
+  lead: Lead | null
 }
 
 export const MAX_LABELS = 70
 /** names of problems written over the map at once; the list beside it has every one */
-export const MAX_PROBLEM_NAMES = 24
+export const MAX_PROBLEM_NAMES = 12
+/** how long a line to a name may be, in heights of the name: with more problems than names, and with no more */
+const LEAD_CROWDED = 3
+const LEAD_FEW = 8
 /** names tried, so that thousands of problems cost no more than these */
 const MAX_TRIED = 240
 /** narrower than this and a problem is written as its mark alone */
 export const NARROW = 500
+
+/** the corners of a box's outline are empty, so the name of a plate may take this much of them */
+const CORNER = 4
+/** places tried over a plate for its name, as shares of its width and depth: the front and the middle first */
+const PLATE_ACROSS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]
+const PLATE_DEPTHS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0]
 
 export type Measure = (text: string, tone: Label['tone']) => number
 
@@ -101,49 +117,120 @@ function spotsOf(label: Label, w: number, h: number): Array<[number, number]> {
   return out
 }
 
+// whether a line goes through the inside of a rectangle
+function through([x1, y1, x2, y2]: Lead, r: Rect): boolean {
+  let from = 0
+  let to = 1
+  for (const [p, q] of [[x1 - x2, x1 - r.l], [x2 - x1, r.r - x1], [y1 - y2, y1 - r.t], [y2 - y1, r.b - y1]]) {
+    if (p === 0) {
+      if (q <= 0) return false
+    } else if (p < 0) from = Math.max(from, q / p)
+    else to = Math.min(to, q / p)
+  }
+  return from < to
+}
+
+const side = (ax: number, ay: number, bx: number, by: number, x: number, y: number) => Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax))
+const crosses = (a: Lead, b: Lead) => side(...a, b[0], b[1]) * side(...a, b[2], b[3]) < 0 && side(...b, a[0], a[1]) * side(...b, a[2], a[3]) < 0
+
+function inside([x, y]: Point, quad: Point[]): boolean {
+  let turn = 0
+  for (let i = 0; i < quad.length; i++) {
+    const [ax, ay] = quad[i]
+    const [bx, by] = quad[(i + 1) % quad.length]
+    const s = side(ax, ay, bx, by, x, y)
+    if (s !== 0 && turn !== 0 && s !== turn) return false
+    turn ||= s
+  }
+  return true
+}
+
+// a rectangle and a convex outline: apart when some axis of either separates them
+function meets(r: Rect, quad: Point[]): boolean {
+  const corners: Point[] = [[r.l, r.t], [r.r, r.t], [r.r, r.b], [r.l, r.b]]
+  const axes: Point[] = [[1, 0], [0, 1], ...quad.map(([x, y], i): Point => [quad[(i + 1) % quad.length][1] - y, x - quad[(i + 1) % quad.length][0]])]
+  return axes.every(([ux, uy]) => {
+    const a = corners.map(([x, y]) => x * ux + y * uy)
+    const b = quad.map(([x, y]) => x * ux + y * uy)
+    return Math.max(...a) > Math.min(...b) && Math.max(...b) > Math.min(...a)
+  })
+}
+
+// a plate's name stands on its plate or on the front or back edge of it, and on no other
+function onItsPlate(r: Rect, label: Label): boolean {
+  const own = label.within
+  if (!own) return true
+  const x = (r.l + r.r) / 2
+  return [(r.t + r.b) / 2, r.t - 3, r.b + 3].some((y) => inside([x, y], own)) && !label.keepOff?.some((quad) => meets(r, quad))
+}
+
+// the line from the box's point to the name, when the name is not beside it
+function leadTo(label: Label, r: Rect): Lead | null {
+  if (!label.own) return null
+  const x = Math.max(r.l, Math.min(label.x, r.r))
+  const y = Math.max(r.t, Math.min(label.y, r.b))
+  return Math.hypot(label.x - x, label.y - y) > 10 ? [label.x, label.y, x, y] : null
+}
+
 /**
  * Places the names. `hard` boxes are never covered: a name with nowhere else to go is left out, and the list beside the
- * map has it. `soft` boxes are covered only when there is no free place.
+ * map has it. `soft` boxes are covered only when there is no free place, and never by the name of a plate. No name lies
+ * on the line to another, and no line goes through a name or across another line. Where the problems are few, each is
+ * named even so; the names of what is selected or under the pointer are always written.
  */
 export function placeLabels(labels: Label[], canvas: { width: number; height: number }, boxes: { hard: Rect[]; soft: Rect[] } = { hard: [], soft: [] }, measure: Measure = estimate): Placed[] {
   const hard = new Grid()
   const soft = new Grid()
+  const corners = new Grid()
   const taken = new Grid()
   for (const r of boxes.hard) hard.add(r)
-  for (const r of boxes.soft) soft.add(r)
+  for (const r of boxes.soft) {
+    soft.add(r)
+    corners.add({ l: r.l + CORNER, t: r.t + CORNER, r: r.r - CORNER, b: r.b - CORNER })
+  }
   const out: Placed[] = []
   let tried = 0
   let problems = 0
+  const chosen = (l: Label) => l.tone === 'selected' || !!l.hovered
+  const isProblem = (l: Label) => l.tone === 'error' || l.tone === 'warn'
+  const few = labels.filter(isProblem).length <= MAX_PROBLEM_NAMES
   for (const label of [...labels].sort((a, b) => a.priority - b.priority)) {
-    const problem = label.tone === 'error' || label.tone === 'warn'
+    const problem = isProblem(label) && !chosen(label)
     if (problem && problems >= MAX_PROBLEM_NAMES) continue
-    if (out.length >= MAX_LABELS || tried++ >= MAX_TRIED) break
+    if (!chosen(label) && (out.length >= MAX_LABELS || tried++ >= MAX_TRIED)) continue
     const width = Math.ceil(measure(label.text, label.tone)) + PADDING[label.tone]
     const height = HEIGHTS[label.tone]
     const spots = spotsOf(label, width, height)
-    const free = (left: number, top: number, strict: boolean): Rect | null => {
+    const reach = height * (few ? LEAD_FEW : LEAD_CROWDED)
+    // `boxed`: off the hard boxes; `lined`: clear of the lines and within reach; `clear`: off the soft boxes too
+    const free = (left: number, top: number, boxed: boolean, lined: boolean, clear: boolean): Rect | null => {
       const r = { l: left, t: top, r: left + width, b: top + height }
       if (r.l < 2 || r.t < 2 || r.r > canvas.width - 2 || r.b > canvas.height - 2) return null
-      if (taken.hits({ l: r.l - 2, t: r.t - 2, r: r.r + 2, b: r.b + 2 }) || hard.hits(r, label.own)) return null
-      return strict && soft.hits(r, label.own) ? null : r
+      if (taken.hits({ l: r.l - 2, t: r.t - 2, r: r.r + 2, b: r.b + 2 }) || (boxed && hard.hits(r, label.own))) return null
+      if (clear && (label.within ? corners.hits(r) : soft.hits(r, label.own))) return null
+      if (!onItsPlate(r, label)) return null
+      if (!lined) return r
+      if (out.some((o) => o.lead && through(o.lead, r))) return null
+      const lead = leadTo(label, r)
+      if (!lead) return r
+      if (Math.hypot(lead[2] - lead[0], lead[3] - lead[1]) > reach) return null
+      return out.some((o) => (o.lead && crosses(lead, o.lead)) || through(lead, { l: o.left, t: o.top, r: o.left + o.width, b: o.top + o.height })) ? null : r
     }
+    const tries: Array<[boxed: boolean, lined: boolean, clear: boolean]> = [[true, true, true]]
+    if (!label.within) tries.push([true, true, false])
+    if (chosen(label) || (few && isProblem(label))) tries.push([true, false, true], [true, false, false])
+    if (chosen(label)) tries.push([false, false, false])
     let found: Rect | null = null
-    for (const strict of [true, false]) {
+    for (const [boxed, lined, clear] of tries) {
       for (const [left, top] of spots) {
-        if ((found = free(left, top, strict))) break
+        if ((found = free(left, top, boxed, lined, clear))) break
       }
       if (found) break
     }
     if (!found) continue
     taken.add(found)
     if (problem) problems++
-    let lead: Placed['lead'] = null
-    if (label.own) {
-      const x = Math.max(found.l, Math.min(label.x, found.r))
-      const y = Math.max(found.t, Math.min(label.y, found.b))
-      if (Math.hypot(label.x - x, label.y - y) > 10) lead = [label.x, label.y, x, y]
-    }
-    out.push({ ...label, left: found.l, top: found.t, width, height, lead })
+    out.push({ ...label, left: found.l, top: found.t, width, height, lead: leadTo(label, found) })
   }
   return out
 }
@@ -233,9 +320,9 @@ export function labelsOf(project: Project, data: LabelData, names: LayerNames, s
     })
   }
 
-  const add = (key: string, text: string, p: Vec3, priority: number, tone: Label['tone'], spots: (at: { x: number; y: number }) => Array<[number, number]>) => {
+  const add = (key: string, text: string, p: Vec3, priority: number, tone: Label['tone'], spots: (at: { x: number; y: number }) => Array<[number, number]>, more?: Pick<Label, 'within' | 'keepOff'>) => {
     const at = project(p)
-    if (at) labels.push({ key, text, x: at.x, y: at.y, priority, tone, spots: spots(at) })
+    if (at) labels.push({ key, text, x: at.x, y: at.y, priority, tone, spots: spots(at), ...more })
   }
   // the layer names stand left of the map
   const width = (text: string) => estimate(text, 'layer') + PADDING.layer
@@ -245,23 +332,35 @@ export function labelsOf(project: Project, data: LabelData, names: LayerNames, s
   if (shown.services && layout.services.length) side('layer:services', names.services, layout.services[0].p[1])
   if (layout.nodes.length || layout.pods.length) side('layer:nodes', names.nodes, 1)
 
-  // a namespace's or zone's name stands at the front edge of its plate, or elsewhere on it
-  for (const plate of layout.plates) {
+  // a namespace's or zone's name stands at the front edge of its plate, elsewhere on it or at its back edge
+  const outlines = layout.plates.map((p) => {
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => project([p.x + (u * p.w) / 2, p.y, p.z + (v * p.d) / 2]))
+    return corners.every((c) => !!c) ? corners.map((c): Point => [c.x, c.y]) : null
+  })
+  for (const [i, plate] of layout.plates.entries()) {
     if (plate.kind === 'entries' || (plate.kind === 'namespace' && !shown.services)) continue
+    const own = outlines[i]
+    if (!own) continue
+    // zones and the unscheduled plate share the floor, namespaces the level above it
+    const others = outlines.filter((o, j): o is Point[] => !!o && j !== i && layout.plates[j].y === plate.y)
     const whole = plate.kind === 'unscheduled' ? (layout.unscheduledHidden ? `${names.unscheduled} (+${layout.unscheduledHidden})` : names.unscheduled) : plate.name || names.noZone
     const text = middle(whole, narrow ? 11 : 24)
     const half = estimate(text, 'plate') / 2 + PADDING.plate / 2
     add(`plate:${plate.kind}:${plate.name}`, text, [plate.x, plate.y, plate.z + plate.d / 2], 3, 'plate', (at) => {
       const out: Array<[number, number]> = [[at.x - half, at.y - 16], [at.x - half, at.y + 2]]
       // then along the front edge and over the plate, before a box is covered
-      for (const v of [1, 0.85, 0.5, 0.25, 0]) {
-        for (const u of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+      for (const v of PLATE_DEPTHS) {
+        for (const u of PLATE_ACROSS) {
           const on = project([plate.x + (u - 0.5) * plate.w, plate.y, plate.z + (v - 0.5) * plate.d])
           if (on) out.push([on.x - half, on.y - 8])
         }
       }
+      for (const u of PLATE_ACROSS) {
+        const on = project([plate.x + (u - 0.5) * plate.w, plate.y, plate.z - plate.d / 2])
+        if (on) out.push([on.x - half, on.y - 18])
+      }
       return out
-    })
+    }, { within: own, keepOff: others })
   }
   return { labels, hard, soft }
 }

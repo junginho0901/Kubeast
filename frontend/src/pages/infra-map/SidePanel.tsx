@@ -157,7 +157,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, podL
             </div>
             {badge(current.state)}
           </div>
-          <p className="px-4 pt-2 text-sm text-fg-neutral [overflow-wrap:anywhere]">{about(selected)}</p>
+          {about(selected) && <p className="px-4 pt-2 text-sm text-fg-neutral [overflow-wrap:anywhere]">{about(selected)}</p>}
           <div className="flex flex-wrap items-center gap-3 px-4 py-2">
             <ActionButton
               size="small"

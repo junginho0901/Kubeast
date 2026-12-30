@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionButton } from '@/components/ui/ActionButton'
+import { BADGE_CLASS } from '@/components/ui/badgeTone'
 import { Chip, ChipGroup } from '@/components/ui/Chip'
 import HelpBubble from '@/components/ui/HelpBubble'
 import { Check } from '@/components/ui/icons'
@@ -27,13 +28,16 @@ interface Props {
 const TAG = 'rounded-r1_5 px-2 py-1 font-bold shadow-md'
 const TONE: Record<Label['tone'], string> = {
   plain: 'rounded-r1_5 border border-stroke-neutral-muted bg-bg-layer-default px-2 py-0.5 text-fg-neutral shadow-md',
-  error: `${TAG} bg-[color-mix(in_oklab,var(--color-bg-critical-solid)_14%,var(--color-bg-layer-default))] text-fg-critical`,
-  warn: `${TAG} bg-[color-mix(in_oklab,var(--color-mark-warning)_12%,var(--color-bg-layer-default))] text-fg-warning-contrast`,
+  // the list's badge colours over the page's ground: its fill is see-through, a name is not
+  error: 'rounded-r1_5 bg-bg-layer-default font-bold shadow-md',
+  warn: 'rounded-r1_5 bg-bg-layer-default font-bold shadow-md',
   selected: `${TAG} bg-bg-neutral-inverted text-fg-neutral-inverted`,
   // a halo of the ground keeps a name readable on a plate
   layer: 'font-bold text-fg-neutral-muted [text-shadow:0_0_3px_var(--color-bg-layer-default),0_0_3px_var(--color-bg-layer-default)]',
   plate: 'font-medium text-fg-neutral-muted [text-shadow:0_0_3px_var(--color-bg-layer-default),0_0_3px_var(--color-bg-layer-default)]',
 }
+/** the tones the list beside the map gives the same states */
+const BADGE: Partial<Record<Label['tone'], string>> = { error: BADGE_CLASS.critical, warn: BADGE_CLASS.warning }
 /** ms the view must stand still before places for the names are looked for again */
 const SETTLE = 120
 
@@ -225,7 +229,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onShown,
           </svg>
           {labels.map((l) => (
             <div key={l.key} data-tone={l.tone} data-x={l.x} data-y={l.y} style={{ left: l.left, top: l.top, width: l.width, height: l.height }} className={`absolute flex items-center justify-center overflow-hidden whitespace-nowrap text-xs leading-4 ${TONE[l.tone]}`}>
-              {l.text}
+              {BADGE[l.tone] ? <span className={`${BADGE[l.tone]} !border-0 flex h-full w-full items-center justify-center`}>{l.text}</span> : l.text}
             </div>
           ))}
         </div>

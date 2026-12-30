@@ -69,6 +69,13 @@ describe('the list beside the map', () => {
     expect(markup).not.toContain('type="checkbox"')
   })
 
+  it('leaves no empty line in the card of what has nothing to say of itself', () => {
+    const bare = buildInfraMap(reads({ routes: { items: [{ name: 'bare', namespace: 'shop', rules: [] }] } }))
+    const out = render(bare, { kind: 'entries', index: 0 })
+    expect(out).toContain('infra-map-selected')
+    expect(out).not.toMatch(/<p[^>]*><\/p>/)
+  })
+
   it('marks a namespace with a warning or an error by a sign and a word, not by a colour', () => {
     const bad = buildInfraMap(reads({ pods: podMap([{ ns: 'pay', health: 2 }, { ns: 'ops', health: 1 }, { ns: 'ok' }]) }))
     const out = render(bad)
