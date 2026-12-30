@@ -39,6 +39,11 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
+	// the screen says when the list was read, so it may be given one past its time while the next takes long
+	if queryParamBool(r, "late_ok", false) {
+		ctx = k8s.WithLateReads(ctx)
+	}
+
 	// read as the caller, so kept per identity: another user's answer is never served
 	cacheKey := h.svc.IdentityCacheKey(ctx, "timeline|ns|"+namespace+"|"+r.URL.RawQuery)
 

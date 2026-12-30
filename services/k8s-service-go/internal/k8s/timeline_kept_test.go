@@ -20,9 +20,12 @@ import (
 // keptSettings gives the kept reads room of their own, a time to live and a clock, restored after the test.
 func keptSettings(t *testing.T, places int, bytes int64, ttl time.Duration) (room *keptBudget) {
 	t.Helper()
-	wasRoom, wasFor, wasNow := keptRoom, keptWindowFor, keptNow
-	keptRoom, keptWindowFor = newKeptBudget(places, bytes), ttl
-	t.Cleanup(func() { keptRoom, keptWindowFor, keptNow = wasRoom, wasFor, wasNow })
+	wasRoom, wasFor, wasNow, wasAfter, wasLate := keptRoom, keptWindowFor, keptNow, keptAfter, keptLateAge
+	// no late readers unless the test asks: a kept read then ends with its time
+	keptRoom, keptWindowFor, keptLateAge = newKeptBudget(places, bytes), ttl, 0
+	t.Cleanup(func() {
+		keptRoom, keptWindowFor, keptNow, keptAfter, keptLateAge = wasRoom, wasFor, wasNow, wasAfter, wasLate
+	})
 	return keptRoom
 }
 

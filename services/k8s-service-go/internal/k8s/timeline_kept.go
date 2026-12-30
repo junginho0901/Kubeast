@@ -2,13 +2,17 @@ package k8s
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"runtime/debug"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
@@ -16,6 +20,7 @@ import (
 
 // The Timeline's reads of more than one page as kubeast:cache are kept for keptWindowFor after they end and given to
 // those whose own review allows the list: keptWindowPlaces of them and about keptWindowBytes in the whole process.
+// One past its time stays up to keptLateAge from its start for readers told when it was read (WithLateReads).
 const (
 	keptWindowPlaces = 32
 	keptWindowBytes  = 32 << 20
@@ -26,15 +31,49 @@ var (
 	keptWindowFor = 30 * time.Second
 	keptNow       = time.Now
 	keptRoom      = newKeptBudget(keptWindowPlaces, keptWindowBytes)
+	// a kept read may answer a late reader until keptLateAge after it started, and keeps one waiting keptLateWait for
+	// a newer one; a read made again goes on keptAgainLimit at most while no one waits for it
+	keptLateAge    = 2 * time.Minute
+	keptLateWait   = 15 * time.Second
+	keptAgainLimit = 3 * time.Minute
+	keptAfter      = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 )
 
-// keptBudget is what the kept reads may hold together, by number and by estimated size.
+// keptAgains counts the reads made again under way, for SetKeptTimesForTest.
+var keptAgains sync.WaitGroup
+
+// SetKeptTimesForTest sets how long a kept read answers everyone and how long a late reader waits, for the tests of
+// other packages, which have no clock of the kept reads. What it returns waits for the reads made again to end and puts
+// both back.
+func SetKeptTimesForTest(window, lateWait time.Duration) (restore func()) {
+	wasWindow, wasWait := keptWindowFor, keptLateWait
+	keptWindowFor, keptLateWait = window, lateWait
+	return func() {
+		keptAgains.Wait()
+		keptWindowFor, keptLateWait = wasWindow, wasWait
+	}
+}
+
+// keptBudget is what the kept reads may hold together, by number and by estimated size. A read past its time keeps its
+// place only until another needs it.
 type keptBudget struct {
 	places *limits.Slots
 	bytes  atomic.Int64
 	most   int64
 	// when a refusal of each kind may next be logged
 	nextPlacesLog, nextBytesLog atomic.Int64
+
+	// taken after a keptWindows' mu, never before
+	mu   sync.Mutex
+	held []*keptPlace
+}
+
+// keptPlace is one read's part of the room: from until on it may be dropped for another (drop).
+type keptPlace struct {
+	until time.Time
+	drop  func()
+	size  int64
+	give  func()
 }
 
 // keptRefusedLogEvery bounds the log line of a read that found no room, for each reason.
@@ -53,35 +92,103 @@ func newKeptBudget(places int, most int64) *keptBudget {
 	return &keptBudget{places: limits.NewSlots("kept window", places), most: most}
 }
 
-// take is a place and size bytes, and what gives them back; false when there is no room for them.
-func (b *keptBudget) take(size int64) (func(), bool) {
-	give, ok := b.places.TryTake()
-	if !ok {
-		b.refused(&b.nextPlacesLog, "places", size)
-		return nil, false
-	}
-	if b.bytes.Add(size) > b.most {
-		b.bytes.Add(-size)
-		give()
+// take is a place and size bytes, dropping the reads longest past their time while there is no room; false when there
+// is still none. Called with no keptWindows' mu held, as a drop takes the one of the read it drops.
+func (b *keptBudget) take(size int64) (*keptPlace, bool) {
+	// one that could never fit drops nothing
+	if size > b.most {
 		b.refused(&b.nextBytesLog, "bytes", size)
 		return nil, false
 	}
-	return func() {
-		b.bytes.Add(-size)
-		give()
-	}, true
+	for {
+		p, next, why := b.try(size)
+		if p != nil {
+			return p, true
+		}
+		if !b.dropLate() {
+			b.refused(next, why, size)
+			return nil, false
+		}
+	}
 }
 
-// keptRead is a read and, when it is kept, when it started and until when it answers.
+func (b *keptBudget) try(size int64) (p *keptPlace, next *atomic.Int64, why string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	give, ok := b.places.TryTake()
+	if !ok {
+		return nil, &b.nextPlacesLog, "places"
+	}
+	if b.bytes.Load()+size > b.most {
+		give()
+		return nil, &b.nextBytesLog, "bytes"
+	}
+	b.bytes.Add(size)
+	return &keptPlace{size: size, give: give}, nil, ""
+}
+
+// hold lists p as one to drop for another once until has passed.
+func (b *keptBudget) hold(p *keptPlace, until time.Time, drop func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	p.until, p.drop = until, drop
+	b.held = append(b.held, p)
+}
+
+// free gives p back, once.
+func (b *keptBudget) free(p *keptPlace) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.held = slices.DeleteFunc(b.held, func(o *keptPlace) bool { return o == p })
+	b.bytes.Add(-p.size)
+	p.give()
+}
+
+// dropLate drops the read longest past its time; false when none is past it.
+func (b *keptBudget) dropLate() bool {
+	now := keptNow()
+	b.mu.Lock()
+	at := -1
+	for i, p := range b.held {
+		if !now.Before(p.until) && (at < 0 || p.until.Before(b.held[at].until)) {
+			at = i
+		}
+	}
+	if at < 0 {
+		b.mu.Unlock()
+		return false
+	}
+	drop := b.held[at].drop
+	b.held = slices.Delete(b.held, at, at+1)
+	b.mu.Unlock()
+	drop()
+	return true
+}
+
+// keptRead is a read and, when it is kept, when it started and until when it answers. older: it was past its time and
+// a newer one was not ready.
 type keptRead[T any] struct {
 	v             T
 	readAt, until time.Time
+	older         bool
 }
 
 type heldRead[T any] struct {
 	keptRead[T]
-	release func()
-	timer   *time.Timer
+	// lateUntil is the later of until and keptLateAge after readAt: between the two only a late reader gets it
+	lateUntil time.Time
+	notBefore time.Time // when the next read again may start, after one that failed; under the windows' mu
+	room      *keptBudget
+	place     *keptPlace
+	stop      func() bool
+}
+
+// readAgain is a read made again for a kept one past its time: got and err are set once done is closed.
+type readAgain[T any] struct {
+	started time.Time
+	done    chan struct{}
+	got     keptRead[T]
+	err     error
 }
 
 // keptWindows are a kind's kept reads of one cluster, and its reads under way (reads), apart from those that keep
@@ -89,8 +196,9 @@ type heldRead[T any] struct {
 type keptWindows[T any] struct {
 	reads flight.Group[keptRead[T]]
 
-	mu   sync.Mutex
-	held map[string]*heldRead[T]
+	mu    sync.Mutex
+	held  map[string]*heldRead[T]
+	again map[string]*readAgain[T]
 }
 
 func (k *keptWindows[T]) get(key string) (keptRead[T], bool) {
@@ -102,75 +210,221 @@ func (k *keptWindows[T]) get(key string) (keptRead[T], bool) {
 	return keptRead[T]{}, false
 }
 
-// put keeps v, read since readAt, when there is room; else what it gives says nothing is kept.
+// put keeps v, read since readAt, when there is room; else what it gives says nothing is kept. What was kept before
+// goes first, whether v gets a place or not.
 func (k *keptWindows[T]) put(key string, v T, readAt time.Time, size int64) keptRead[T] {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if old := k.held[key]; old != nil {
-		old.timer.Stop()
-		delete(k.held, key)
-		old.release()
-	}
-	release, ok := keptRoom.take(size)
+	k.forget(key)
+	room := keptRoom
+	place, ok := room.take(size) // with no windows' mu held
 	if !ok {
 		return keptRead[T]{v: v}
 	}
-	h := &heldRead[T]{keptRead: keptRead[T]{v: v, readAt: readAt, until: keptNow().Add(keptWindowFor)}, release: release}
-	h.timer = time.AfterFunc(keptWindowFor, func() { k.drop(key, h) })
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.forgetLocked(key)
+	now := keptNow()
+	h := &heldRead[T]{keptRead: keptRead[T]{v: v, readAt: readAt, until: now.Add(keptWindowFor)}, room: room, place: place}
+	h.lateUntil = h.until
+	if late := readAt.Add(keptLateAge); late.After(h.lateUntil) {
+		h.lateUntil = late
+	}
+	h.stop = keptAfter(h.lateUntil.Sub(now), func() { k.drop(key, h) })
 	if k.held == nil {
 		k.held = map[string]*heldRead[T]{}
 	}
 	k.held[key] = h
+	room.hold(place, h.until, func() { k.drop(key, h) })
 	return h.keptRead
 }
 
+func (k *keptWindows[T]) forget(key string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.forgetLocked(key)
+}
+
+func (k *keptWindows[T]) forgetLocked(key string) {
+	if h := k.held[key]; h != nil {
+		h.stop()
+		delete(k.held, key)
+		h.room.free(h.place)
+	}
+}
+
+// drop forgets h unless another read has taken its key.
 func (k *keptWindows[T]) drop(key string, h *heldRead[T]) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.held[key] == h {
-		delete(k.held, key)
-		h.release()
+		k.forgetLocked(key)
 	}
 }
 
-// do is the kept read of key, else one read for everyone waiting, kept when it took more than one page. read gets none
-// of the caller's values but the record of its calls, and goes on after its caller left while others wait (judged once,
-// as that caller leaves: it then ends on its own even if they leave too). The caller
-// has to have been allowed what read lists before it calls.
+// do is the kept read of key, else one read for everyone waiting, kept when it took more than one page. A late reader
+// may get the one kept before (late). read gets none of the caller's values but the record of its calls, and goes on
+// after its caller left while others wait (judged once, as that caller leaves: it then ends on its own even if they
+// leave too). The caller has to have been allowed what read lists before it calls.
 func (k *keptWindows[T]) do(ctx context.Context, key string, size func(T) int64, read func(context.Context) (T, error)) (T, error) {
 	r, ok := k.get(key)
+	var err error
 	if !ok {
-		var err error
-		r, _, err = k.reads.Do(ctx, key, func(ctx context.Context) (keptRead[T], error) {
-			// the read before this one may have kept what these callers ask
-			if r, ok := k.get(key); ok {
-				return r, nil
+		r, ok, err = k.late(ctx, key, size, read)
+	}
+	if !ok && err == nil {
+		r, _, err = k.reads.Do(ctx, key, k.reader(key, size, read))
+	}
+	if err != nil {
+		var none T
+		return none, err
+	}
+	readAgeOf(ctx).note(r.readAt, r.until, r.older)
+	return r.v, nil
+}
+
+// reader is one read of key, kept when it took more than one page. One page, or a refusal of kubeast:cache, ends what
+// was kept before.
+func (k *keptWindows[T]) reader(key string, size func(T) int64, read func(context.Context) (T, error)) func(context.Context) (keptRead[T], error) {
+	return func(ctx context.Context) (keptRead[T], error) {
+		// the read before this one may have kept what these callers ask
+		if r, ok := k.get(key); ok {
+			return r, nil
+		}
+		paged := new(atomic.Bool)
+		plain, cancel := context.WithCancel(context.WithValue(carryClusterCalls(context.Background(), ctx), pagedKey{}, paged))
+		defer context.AfterFunc(ctx, func() {
+			if k.reads.Waiting(key) == 0 {
+				cancel()
 			}
-			paged := new(atomic.Bool)
-			plain, cancel := context.WithCancel(context.WithValue(carryClusterCalls(context.Background(), ctx), pagedKey{}, paged))
-			defer context.AfterFunc(ctx, func() {
-				if k.reads.Waiting(key) == 0 {
-					cancel()
-				}
-			})()
-			defer cancel()
-			start := keptNow()
-			v, err := read(plain)
-			if err != nil {
-				return keptRead[T]{}, err
-			}
-			if !paged.Load() {
-				return keptRead[T]{v: v}, nil
-			}
-			return k.put(key, v, start, size(v)), nil
-		})
+		})()
+		defer cancel()
+		start := keptNow()
+		v, err := read(plain)
 		if err != nil {
-			var none T
-			return none, err
+			if cacheRefused(err) {
+				k.forget(key)
+			}
+			return keptRead[T]{}, err
+		}
+		if !paged.Load() {
+			k.forget(key)
+			return keptRead[T]{v: v}, nil
+		}
+		return k.put(key, v, start, size(v)), nil
+	}
+}
+
+func cacheRefused(err error) bool { return apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) }
+
+// late answers a late reader while key's kept read is past its time and not past lateUntil: it has the read made again,
+// waits for it until keptLateWait after that read or this answer began, whichever was first, and else gives the one
+// kept. After a read that failed the next starts keptWindowFor later at the soonest. ok false: read as anyone does.
+func (k *keptWindows[T]) late(ctx context.Context, key string, size func(T) int64, read func(context.Context) (T, error)) (r keptRead[T], ok bool, err error) {
+	age := readAgeOf(ctx)
+	if age == nil || !age.takesLate {
+		return r, false, nil
+	}
+	k.mu.Lock()
+	h, now := k.held[key], keptNow()
+	if h == nil || !now.Before(h.lateUntil) {
+		k.mu.Unlock()
+		return r, false, nil
+	}
+	if now.Before(h.until) { // kept since the caller looked
+		k.mu.Unlock()
+		return h.keptRead, true, nil
+	}
+	a := k.again[key]
+	if a == nil && !now.Before(h.notBefore) {
+		a = &readAgain[T]{started: now, done: make(chan struct{})}
+		if k.again == nil {
+			k.again = map[string]*readAgain[T]{}
+		}
+		k.again[key] = a
+		keptAgains.Add(1)
+		go k.readAgain(apartFrom(ctx), key, a, size, read)
+	}
+	k.mu.Unlock()
+	if a != nil {
+		from := age.asked
+		if a.started.Before(from) {
+			from = a.started
+		}
+		waited := make(chan struct{})
+		if d := from.Add(keptLateWait).Sub(now); d > 0 {
+			defer keptAfter(d, func() { close(waited) })()
+		} else {
+			close(waited)
+		}
+		select {
+		case <-a.done:
+		case <-waited:
+		case <-ctx.Done():
+			return r, false, ctx.Err()
+		}
+		select { // the new one before the old when both are there
+		case <-a.done:
+			if a.err == nil {
+				return a.got, true, nil
+			}
+			if cacheRefused(a.err) {
+				return r, false, a.err
+			}
+		default:
 		}
 	}
-	readAgeOf(ctx).note(r.readAt, r.until)
-	return r.v, nil
+	if r, ok := k.get(key); ok {
+		return r, true, nil
+	}
+	if !keptNow().Before(h.lateUntil) { // grew too old while waiting: wait for the read
+		return r, false, nil
+	}
+	r = h.keptRead
+	r.until, r.older = h.lateUntil, true
+	return r, true, nil
+}
+
+// readAgain reads key for those given the kept read, apart from any request: it goes on for keptAgainLimit with no one
+// waiting for it.
+func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain[T], size func(T) int64, read func(context.Context) (T, error)) {
+	defer keptAgains.Done() // after the defer below
+	id := clusterOf(ctx)
+	ctx, cancel := context.WithCancel(ctx)
+	stop := keptAfter(keptAgainLimit, cancel)
+	defer func() {
+		// nothing above this goroutine recovers, and a read of one's own (flight) does not
+		if p := recover(); p != nil {
+			slog.Error("timeline read again panicked", "cluster", id, "panic", p, "stack", string(debug.Stack()))
+			a.err = fmt.Errorf("%w: %v", flight.ErrPanicked, p)
+		}
+		stop()
+		cancel()
+		took := keptNow().Sub(a.started)
+		long := took > keptLateWait
+		k.mu.Lock()
+		delete(k.again, key)
+		if h := k.held[key]; a.err != nil && h != nil {
+			h.notBefore = keptNow().Add(keptWindowFor)
+		}
+		k.mu.Unlock()
+		switch {
+		case a.err != nil:
+			slog.Warn("timeline read again failed", "cluster", id, "took", took, "error", a.err)
+		case long:
+			slog.Info("timeline read again took long", "cluster", id, "took", took)
+		}
+		close(a.done)
+	}()
+	a.got, _, a.err = k.reads.Do(ctx, key, k.reader(key, size, read))
+}
+
+// apartFrom is a context of none of ctx's values and not its end, with a record of its own of the calls to the cluster
+// ctx's request is of: what a read made again gets no answer to stays off the request.
+func apartFrom(ctx context.Context) context.Context {
+	plain := context.Background()
+	if calls, ok := ctx.Value(clusterCallsKey{}).(*ClusterCalls); ok {
+		plain, _ = WithClusterCalls(plain, calls.id, calls.answered)
+	}
+	return plain
 }
 
 type pagedKey struct{}
@@ -182,18 +436,34 @@ func markPaged(ctx context.Context) {
 	}
 }
 
-// readAge is how old the kept reads one answer used are: the earliest start and the earliest end of keeping, and whether
-// it also used a read that is not kept (anew). A context that carries one may be answered by a kept read.
+// readAge is how old the kept reads one answer used are: the earliest start and the earliest end of keeping, whether
+// it also used a read that is not kept (anew) and whether one past its time (older). A context that carries one may be
+// answered by a kept read.
 type readAge struct {
+	// takesLate and asked, when the answer began, are set before the reads
+	takesLate bool
+	asked     time.Time
+
 	mu            sync.Mutex
 	readAt, until time.Time
-	anew          bool
+	anew, older   bool
 }
 
 type readAgeKey struct{}
 
+type lateReadsKey struct{}
+
+// WithLateReads says the answer's reader is told when the list was read, so a Timeline read past its time may answer
+// it while the next one takes long.
+func WithLateReads(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lateReadsKey{}, true)
+}
+
 func withReadAge(ctx context.Context) (context.Context, *readAge) {
 	a := &readAge{}
+	if ctx.Value(lateReadsKey{}) != nil {
+		a.takesLate, a.asked = true, keptNow()
+	}
 	return context.WithValue(ctx, readAgeKey{}, a), a
 }
 
@@ -202,7 +472,7 @@ func readAgeOf(ctx context.Context) *readAge {
 	return a
 }
 
-func (a *readAge) note(readAt, until time.Time) {
+func (a *readAge) note(readAt, until time.Time, older bool) {
 	if a == nil {
 		return
 	}
@@ -212,6 +482,7 @@ func (a *readAge) note(readAt, until time.Time) {
 		a.anew = true
 		return
 	}
+	a.older = a.older || older
 	if a.readAt.IsZero() || readAt.Before(a.readAt) {
 		a.readAt = readAt
 	}
@@ -221,7 +492,13 @@ func (a *readAge) note(readAt, until time.Time) {
 }
 
 // readAnew notes a read that is not kept: it is made again at the next asking.
-func (a *readAge) readAnew() { a.note(time.Time{}, time.Time{}) }
+func (a *readAge) readAnew() { a.note(time.Time{}, time.Time{}, false) }
+
+func (a *readAge) usedOlder() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.older
+}
 
 func (a *readAge) when() (readAt, until time.Time, anew bool) {
 	a.mu.Lock()
