@@ -46,6 +46,26 @@ func (c *clusterShare) take(ctx context.Context, id cluster.ID) (func(), error) 
 	}, nil
 }
 
+// tryTake is take where it would not wait.
+func (c *clusterShare) tryTake(id cluster.ID) (func(), bool) {
+	if !c.several.Load() {
+		return c.all.TryTake()
+	}
+	giveOwn, ok := c.own.on(id).TryTake()
+	if !ok {
+		return nil, false
+	}
+	give, ok := c.all.TryTake()
+	if !ok {
+		giveOwn()
+		return nil, false
+	}
+	return func() {
+		give()
+		giveOwn()
+	}, true
+}
+
 // Registered says how many clusters the registry holds, at each read of it (internal/clustersync): bigReadShare goes by it.
 func (s *Service) Registered(clusters int) { bigReadShare.registered(clusters) }
 
