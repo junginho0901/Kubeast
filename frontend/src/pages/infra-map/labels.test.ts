@@ -153,5 +153,20 @@ describe('placeLabels and the lines to the names', () => {
     const plates = labelsOf((p) => ({ x: p[0] * 10, y: p[2] * 10 }), data, names, null, null).labels.filter((l) => l.tone === 'plate')
     expect(plates.length).toBeGreaterThan(0)
     for (const p of plates) expect(p.within).toHaveLength(4)
+    const namespaces = plates.filter((p) => p.key.startsWith('plate:namespace:'))
+    expect(namespaces.map((p) => p.keepOff?.length)).toEqual([1, 1])
+  })
+
+  it('keeps the name of a plate off another one even where its middle is on its own', () => {
+    // the middle of the name is on its plate, its left end on the plate beside it
+    expect(placeLabels([plate([[88, 150]])], { width: 600, height: 400 })).toEqual([])
+  })
+
+  it('puts the name of a failing Ingress and Service before that of a failing pod', () => {
+    const model = buildInfraMap(reads({ pods: podMap([{ app: 'web', health: 2 }]), services: { items: [svc('web', 'web')] }, ingresses: { items: [{ name: 'front', namespace: 'shop', hosts: [], backends: ['web'] }] } }))
+    const data = { model, layout: layoutInfraMap(model), shown: { services: true, entries: true } }
+    const of = Object.fromEntries(labelsOf(at, data, names, null, null).labels.map((l) => [l.text, l.priority]))
+    expect(of['✕ front']).toBeLessThan(of['✕ pod-0000'])
+    expect(of['✕ web']).toBeLessThan(of['✕ pod-0000'])
   })
 })

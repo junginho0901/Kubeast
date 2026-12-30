@@ -73,6 +73,32 @@ describe('InfraMapCanvas', () => {
     await mounted.unmount()
   })
 
+  it('leaves no timer behind that would look for names once the screen is left', async () => {
+    fakeCanvas()
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+    const data = { model: null, layout: null, palette: {}, related: null, lines: [], shown: { services: true, entries: true } }
+    const mounted = await mount(createElement(InfraMapCanvas, { ...props, data: data as never }))
+    const set = vi.spyOn(window, 'setTimeout')
+    const cleared = vi.spyOn(window, 'clearTimeout')
+    await act(async () => { drawn.frame() })
+    const waiting = set.mock.results.at(-1)?.value
+    cleared.mockClear()
+    await mounted.unmount()
+    expect(cleared).toHaveBeenCalledWith(waiting)
+  })
+
+  it('deselects on Escape', async () => {
+    fakeCanvas()
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+    const data = { model: null, layout: null, palette: null, related: null, lines: [], shown: { services: true, entries: true } }
+    const onSelect = vi.fn()
+    const mounted = await mount(createElement(InfraMapCanvas, { ...props, data: data as never, onSelect }))
+    const holder = mounted.findAll((n) => !!mounted.props(n).onKeyDown && !!mounted.props(n).onPointerDown)[0]
+    ;(mounted.props(holder).onKeyDown as (e: unknown) => void)({ key: 'Escape', preventDefault() {} })
+    expect(onSelect).toHaveBeenCalledWith(null)
+    await mounted.unmount()
+  })
+
   it('has a chip for each layer that says whether it is drawn', async () => {
     fakeCanvas()
     globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }

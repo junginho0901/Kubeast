@@ -10,7 +10,9 @@ import { LinkButton } from '@/components/ui/LinkButton'
 import { ListHeader } from '@/components/ui/ListHeader'
 import { ListItem } from '@/components/ui/ListItem'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import type { InfraMapModel, MapState } from './model'
+import { greyCss } from './palette'
 import { relatedTo, type Found, type Kind } from './view'
 
 /** rows a list shows before "Show more", and how many more each press adds */
@@ -51,6 +53,7 @@ interface Props {
 export default function SidePanel({ model, selected, onSelect, onNamespace, podLinesLeft, entryLinesLeft }: Props) {
   const { t } = useTranslation()
   const { open } = useResourceDetail()
+  const dark = baseColorMode(useColorMode()) !== 'light'
 
   const states: Record<MapState, string> = {
     ok: t('infraMap.state.ok', { defaultValue: 'OK' }),
@@ -116,25 +119,31 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, podL
   }
 
   // each namespace's pods, and the worst of its objects
-  const namespaces = new Map<string, { pods: number; error: boolean; warn: boolean }>()
+  const namespaces = new Map<string, { pods: number; error: boolean; warn: boolean; unknown: boolean }>()
   for (const [list, counts] of [[model.pods, true], [model.services, false], [model.entries, false]] as const) {
     for (const o of list) {
       let n = namespaces.get(o.namespace)
-      if (!n) namespaces.set(o.namespace, (n = { pods: 0, error: false, warn: false }))
+      if (!n) namespaces.set(o.namespace, (n = { pods: 0, error: false, warn: false, unknown: false }))
       if (counts) n.pods++
-      if (o.state === 'error') n.error = true
-      if (o.state === 'warn') n.warn = true
+      if (o.state !== 'ok') n[o.state] = true
     }
   }
-  const sign = ({ error, warn }: { error: boolean; warn: boolean }) =>
-    error || warn ? (
+  const sign = ({ error, warn, unknown }: { error: boolean; warn: boolean; unknown: boolean }) => {
+    if (error || warn) return (
       <span className={`inline-flex w-2.5 justify-center text-xs font-bold leading-[1.375rem] ${error ? 'text-fg-critical' : 'text-fg-warning'}`}>
         <span aria-hidden="true">{error ? '✕' : '▲'}</span>
         <span className="sr-only">{states[error ? 'error' : 'warn']}</span>
       </span>
-    ) : (
-      <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 rounded-sm bg-bg-neutral-solid-muted opacity-50" />
     )
+    // the pale outlined square of the key under the map
+    if (unknown) return (
+      <>
+        <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 rounded-sm border border-stroke-neutral-contrast" style={{ background: greyCss('unknown', dark) }} />
+        <span className="sr-only">{states.unknown}</span>
+      </>
+    )
+    return <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 rounded-sm bg-bg-neutral-solid-muted opacity-50" />
+  }
 
   const current = selected ? model[selected.kind][selected.index] : null
   const related: Found[] = []

@@ -199,7 +199,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onShown,
     <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${tone === 'unknown' ? 'border border-stroke-neutral-contrast' : ''}`} style={{ background: greyCss(tone, dark) }} />
   )
   const key = (mark: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5">{mark}{text}</span>
-  const controls = t('infraMap.controlsText', { defaultValue: 'Drag or arrow keys turn, Shift+drag moves, wheel or + − zooms, Esc deselects. A circle marks an error and a triangle a warning. A pale outlined box is unknown; a node that was not read is one. The name of a healthy object shows under the pointer or selected.' })
+  const controls = t('infraMap.controlsText', { defaultValue: 'Drag or arrow keys turn, Shift+drag moves, wheel or + − zooms, Esc deselects. A circle marks an error and a triangle a warning. A pale outlined box is unknown; a node that was not read is one. The name of a healthy object shows under the pointer, selected, or (but for pods) linked to the selection.' })
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2 [container-type:inline-size]">

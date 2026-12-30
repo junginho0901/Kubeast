@@ -60,9 +60,7 @@ describe('placeLabels', () => {
 
   it('keeps the one of higher priority where two would overlap, and drops what leaves the canvas', () => {
     const placed = placeLabels([label('low', 100, 100, 5), label('high', 102, 102, 1), label('out', 2, 100, 0)], { width: 400, height: 300 })
-    // the one of lower priority may go to another side of its point, never over the first
-    expect(placed[0].key).toBe('high')
-    expect(placed.map((l) => l.key)).not.toContain('out')
+    expect(placed.map((l) => l.key)).toEqual(['high'])
   })
 
   it('writes no more than the limit', () => {

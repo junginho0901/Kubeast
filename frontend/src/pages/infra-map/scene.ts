@@ -166,10 +166,12 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       if (state === 'unknown') return grey.unknown
       return kind === 'nodes' ? grey.node : grey.ok
     }
-    const lit = (kind: Kind, i: number, c: Rgb): Rgb => (related && !related[kind].has(i) ? mix(c, palette.bg, 0.62) : c)
+    const faded = (c: Rgb): Rgb => mix(c, palette.bg, 0.62)
+    const lit = (kind: Kind, i: number, c: Rgb): Rgb => (related && !related[kind].has(i) ? faded(c) : c)
 
-    const problems: Array<{ p: Vec3; r: number }> = []
-    const warnings: Array<{ p: Vec3; r: number }> = []
+    // the circles and triangles; `dim` is one of what a selection does not light
+    const problems: Array<{ p: Vec3; r: number; dim: boolean }> = []
+    const warnings: Array<{ p: Vec3; r: number; dim: boolean }> = []
     const unknown: number[] = []
     const corner = new THREE.BoxGeometry(1, 1, 1)
     const outline = new THREE.EdgesGeometry(corner)
@@ -187,7 +189,7 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
         let group = groups.get(key)
         if (!group) groups.set(key, (group = { s: box.s, problem, ids: [] }))
         group.ids.push(i)
-        if (problem && !(related && !related[kind].has(i))) (state === 'error' ? problems : warnings).push({ p: [box.p[0], box.p[1] + box.s[1] / 2 + 0.06, box.p[2]], r: Math.max(box.s[0], 0.8) })
+        if (problem) (state === 'error' ? problems : warnings).push({ p: [box.p[0], box.p[1] + box.s[1] / 2 + 0.06, box.p[2]], r: Math.max(box.s[0], 0.8), dim: !!related && !related[kind].has(i) })
         if (state === 'unknown') {
           const at = outline.attributes.position
           for (let v = 0; v < at.count; v++) for (let k = 0; k < 3; k++) unknown.push(box.p[k] + at.getComponent(v, k) * box.s[k] * 0.98)
@@ -254,7 +256,9 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       return c
     })
 
-    const chosen = data.selected ? data.layout[data.selected.kind][data.selected.index] : null
+    // nothing stands where its layer is turned off
+    const off = (data.selected?.kind === 'services' && !shown.services) || (data.selected?.kind === 'entries' && !shown.entries)
+    const chosen = data.selected && !off ? data.layout[data.selected.kind][data.selected.index] : null
     if (chosen) {
       const under = instances(geometries.halo, flat, 1, (_, o) => {
         o.position.set(chosen.p[0], chosen.p[1] - chosen.s[1] / 2 + 0.03, chosen.p[2])
@@ -267,17 +271,19 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       const mesh = instances(shape, material, at.length, (i, o) => {
         o.position.set(...at[i].p)
         o.scale.set(at[i].r, 1, at[i].r)
-        return c
+        return at[i].dim ? faded(c) : c
       })
       mesh.renderOrder = 2
       return mesh
     }
     mark(problems, geometries.ring, flatTop, palette.error)
     mark(warnings, geometries.triangle, flatTop, palette.warn)
-    if (problems.length && !options.still) {
-      const mesh = mark(problems, geometries.ring, ripple, palette.error)
+    // rings move out only from what is lit
+    const moving = problems.filter((p) => !p.dim)
+    if (moving.length && !options.still) {
+      const mesh = mark(moving, geometries.ring, ripple, palette.error)
       mesh.renderOrder = 3
-      ripples = { mesh, at: problems }
+      ripples = { mesh, at: moving }
     }
 
     if (refit) fit()

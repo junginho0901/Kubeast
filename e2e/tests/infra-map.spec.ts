@@ -196,7 +196,7 @@ test.describe('Infra Map', () => {
       expect([map.namespaces, map.read_namespaces]).toEqual([['kube-system'], ['kube-system']])
       const namespaces = page.getByTestId('infra-map-namespaces').getByRole('button')
       // a row says the name and how many pods the namespace has
-      await expect(namespaces).toHaveText([/^kube-system\s*\d+ pods?$/])
+      await expect(namespaces).toHaveText([/kube-system\s*\d+ pods?$/])
       await expect(page.getByText('Nodes: you do not have permission to read them')).toBeVisible()
       // another namespace asked by address is refused, with nothing of it shown
       await page.goto('/infra-map?cluster=self&namespace=default')

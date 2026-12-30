@@ -309,7 +309,8 @@ export function labelsOf(project: Project, data: LabelData, names: LayerNames, s
       const near = !!related && kind !== 'pods' && related[kind].has(i)
       // of what a selection does not light, only the pointer writes a name
       if (!chosen && !pointed && !near && !(problem && (!related || related[kind].has(i)))) return
-      const priority = pointed ? 0 : chosen ? 1 : problem ? (object.state === 'error' ? 2 : 2.1) : 4
+      // a failing node, Ingress or Service is named before a failing pod: there are far more pods
+      const priority = pointed ? 0 : chosen ? 1 : problem ? (object.state === 'error' ? (kind === 'pods' ? 2.05 : 2) : 2.1) : 4
       const notRead = kind === 'nodes' && object.state === 'unknown' ? ` (${names.nodeNotRead})` : ''
       const mark = MARK[object.state]
       const text = narrow && problem && !chosen && !pointed ? mark.trim() : `${mark}${middle(object.name, 28)}${notRead}`

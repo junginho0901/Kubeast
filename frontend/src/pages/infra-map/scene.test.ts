@@ -140,6 +140,104 @@ describe('the scene', () => {
     for (const m of problems) expect((m.material as THREE.Material).transparent).toBe(true)
   })
 
+  // the instances at the place of a box
+  const instancesAt = (p: readonly number[]) => {
+    const found: Array<{ mesh: THREE.InstancedMesh; i: number }> = []
+    const m = new THREE.Matrix4()
+    for (const mesh of meshes()) {
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m)
+        if (new THREE.Vector3().setFromMatrixPosition(m).distanceTo(new THREE.Vector3(...(p as [number, number, number]))) < 1e-6) found.push({ mesh, i })
+      }
+    }
+    return found
+  }
+
+  it('draws the box of every problem after the upper plates', () => {
+    const data = map(true)
+    open(data)
+    let seen = 0
+    for (const kind of ['nodes', 'pods', 'services', 'entries'] as const) {
+      data.model[kind].forEach((o, i) => {
+        if (o.state !== 'error' && o.state !== 'warn') return
+        const at = instancesAt(data.layout[kind][i]!.p)
+        expect(at.length).toBeGreaterThan(0)
+        for (const { mesh } of at) expect(mesh.renderOrder).toBeGreaterThan(1)
+        seen++
+      })
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+
+  it('outlines each unknown box', () => {
+    const data = map(false)
+    open(data)
+    const unknown = (['nodes', 'pods', 'services', 'entries'] as const).reduce((n, k) => n + data.model[k].filter((o, i) => o.state === 'unknown' && data.layout[k][i]).length, 0)
+    const lines: THREE.LineSegments[] = []
+    drawn.scene!.traverse((o) => { if ((o as THREE.LineSegments).isLineSegments) lines.push(o as THREE.LineSegments) })
+    expect(unknown).toBeGreaterThan(0)
+    // the twelve edges of a box, two points each
+    expect(lines.map((l) => l.geometry.attributes.position.count)).toEqual([unknown * 24])
+  })
+
+  const halo = () => rings(48)
+
+  it('takes the selection ring away with the layer of what is selected', () => {
+    for (const kind of ['services', 'entries'] as const) {
+      const data = { ...map(true), selected: { kind, index: 0 } }
+      open(data)
+      expect(halo()).toBe(1)
+      open({ ...data, shown: { ...data.shown, [kind]: false } })
+      expect(halo()).toBe(0)
+    }
+    open({ ...map(true), selected: { kind: 'pods', index: 0 }, shown: { services: false, entries: false } })
+    expect(halo()).toBe(1)
+  })
+
+  it('keeps the circle and triangle of what a selection does not light, paler', () => {
+    const data = map(true)
+    const colours = (segments: number) => {
+      const out: number[] = []
+      const c = new THREE.Color()
+      for (const mesh of meshes()) {
+        if ((mesh.geometry as THREE.RingGeometry).parameters?.thetaSegments !== segments) continue
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getColorAt(i, c)
+          out.push(c.getHex())
+        }
+      }
+      return out
+    }
+    open(data)
+    const [errors, warnings] = [colours(32), colours(3)]
+    // nothing is related: every mark stays, each paler than before
+    const none = { nodes: new Set<number>(), pods: new Set<number>(), services: new Set<number>(), entries: new Set<number>() }
+    open({ ...data, related: none })
+    for (const [before, after] of [[errors, colours(32)], [warnings, colours(3)]]) {
+      expect(after).toHaveLength(before.length)
+      for (const c of after) expect(before).not.toContain(c)
+    }
+  })
+
+  it('lets go of the geometry of the boxes and plates, on new data and on leaving', () => {
+    const data = map(true)
+    const scene = open(data)
+    const watch = () => {
+      const all = new Set(meshes().map((m) => m.geometry).filter((g) => g.type !== 'RingGeometry' && g.type !== 'CylinderGeometry'))
+      const let_go = new Set<THREE.BufferGeometry>()
+      for (const g of all) g.addEventListener('dispose', () => let_go.add(g))
+      return { all, let_go }
+    }
+    const first = watch()
+    expect(first.all.size).toBeGreaterThan(0)
+    scene.setData(data)
+    step()
+    expect(first.let_go.size).toBe(first.all.size)
+    const second = watch()
+    scene.dispose()
+    expect(second.let_go.size).toBe(second.all.size)
+  })
+
   it('greys the healthy of every namespace alike', () => {
     const model = buildInfraMap(reads({ pods: podMap([{ ns: 'a' }, { ns: 'b' }, { ns: 'c' }]) }))
     const data: SceneData = { ...map(true), model, layout: layoutInfraMap(model), lines: [] }

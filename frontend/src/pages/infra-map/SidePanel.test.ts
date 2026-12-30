@@ -84,6 +84,30 @@ describe('the list beside the map', () => {
     expect(out).not.toContain('--color-series')
   })
 
+  it('badges an unknown state as unknown, never as OK', () => {
+    const out = render(buildInfraMap(reads({ services: { items: [svc('kubernetes', null, 'default')] } })), { kind: 'services', index: 0 })
+    expect(out).toContain('badge badge-neutral">Unknown')
+    expect(out).not.toContain('>OK<')
+  })
+
+  it('tells a namespace with only unknowns from a healthy one, under an error and a warning', () => {
+    const section = (of: typeof model) => render(of).split('data-testid="infra-map-namespaces"')[1].split('</ul>')[0]
+    const only = buildInfraMap(reads({ pods: podMap([{ ns: 'fine' }]), services: { items: [svc('away', null, 'unread')] } }))
+    const [fine, unread] = section(only).split('<li').slice(1)
+    expect(unread).toContain('border-stroke-neutral-contrast')
+    expect(unread).toContain('<span class="sr-only">Unknown</span>')
+    expect(fine).not.toContain('border-stroke-neutral-contrast')
+    expect(fine).not.toContain('Unknown')
+    const worse = buildInfraMap(reads({ pods: podMap([{ ns: 'a', health: 2 }, { ns: 'b', health: 1 }]), services: { items: [svc('x', null, 'a'), svc('y', null, 'b')] } }))
+    const [a, b] = section(worse).split('<li').slice(1)
+    expect([a.includes('✕'), a.includes('Unknown'), b.includes('▲'), b.includes('Unknown')]).toEqual([true, false, true, false])
+  })
+
+  it('says which row is the selected one', () => {
+    expect(render(model, { kind: 'services', index: 0 })).toContain('aria-current="true"')
+    expect(markup).not.toContain('aria-current')
+  })
+
   it('offers the rest of a long list and says how many lines are not drawn', () => {
     expect(markup).toContain('Show more (40 left)')
     expect(markup).toContain('lines not drawn: 3')
