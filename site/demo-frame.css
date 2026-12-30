@@ -80,3 +80,6 @@
   .tour-phone .tour-chat .flex-1.justify-center:has(h2) .grid { gap: 6px; }
   .tour-phone .tour-chat .flex-1.justify-center:has(h2) .grid button { padding-block: 8px; }
 }
+
+/* Infra Map: the map takes the height left in the frame (the console keeps 270px for its header and sidebar rows). */
+.tour-resources [class*="h-[min(60vh"] { height: calc(100vh - 206px) !important; }

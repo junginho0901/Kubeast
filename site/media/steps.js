@@ -21,11 +21,6 @@ window.KUBEAST_STEPS = {
     "traffic": 8.7,
     "why": 13.5
   },
-  "chat-to-panel": {
-    "ask": 0,
-    "panel": 12.5,
-    "save": 8.4
-  },
   "dashboard-ai-draft": {
     "editor": 11.5,
     "plan": 6,
@@ -46,6 +41,12 @@ window.KUBEAST_STEPS = {
     "diff": 6.8,
     "history": 0,
     "rollback": 12.5
+  },
+  "infra-map": {
+    "details": 7.2,
+    "map": 0,
+    "pod": 4.1,
+    "turn": 2
   },
   "logs": {
     "crash": 12.3,

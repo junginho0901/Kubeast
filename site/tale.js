@@ -42,7 +42,7 @@
     return s + '</svg>'
   }
   var panel = function (x, y, w, h, title, inner) { return '<div class="k-panel" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px"><b>' + title + '</b>' + inner + '</div>' }
-  var groups = [['Core', ['Overview', 'Cluster View', 'Alerts', 'AI Chat', 'Change History']], ['Observability', ['Dashboards', 'Explore', 'Logs']], ['Workloads', ['Pods', 'Deployments']]]
+  var groups = [['Core', ['Overview', 'Cluster View', 'Infra Map', 'Alerts', 'AI Chat', 'Change History']], ['Observability', ['Dashboards', 'Explore', 'Logs']], ['Workloads', ['Pods', 'Deployments']]]
   var side = function (on, cluster) { return '<div class="k-side"><div class="k-brand"><img src="icon.svg" alt="">Kubeast</div><div class="k-pick">' + (cluster || '<i></i>prod-seoul') + '</div>' + groups.map(function (g) { return '<small>' + g[0] + '</small>' + (g[1].indexOf(on) < 0 && g[0] !== 'Core' ? '' : g[1].map(function (n) { return '<span class="n' + (n === on ? ' on' : '') + '">' + n + '</span>' }).join('')) }).join('') + '<small>Network</small><small>Security</small><small>Helm</small></div>' }
   var head = function (title, sub, tools) { return '<h5>' + title + '</h5><div class="k-sub">' + sub + '</div><div class="k-tools">' + (tools || '') + '</div>' }
   var bars = function (rows, cls) { return '<div class="bars ' + (cls || '') + '">' + rows.map(function (r) { return '<div>' + r[0] + '<i style="--v:' + r[2] + '%;--c:' + (r[3] || B) + '"></i><u>' + r[1] + '</u></div>' }).join('') + '</div>' }
@@ -57,7 +57,40 @@
   var ITEMS = [['크게 보기', 'View larger'], ['질의 보기', 'Show queries'], ['값을 표로 보기', 'Show values as a table'], ['Explore에서 열기', 'Open in Explore'], ['링크 복사', 'Copy link'], 0, ['이 패널 설명', 'Explain this panel'], ['이 패널을 AI에게 묻기', 'Ask AI about this panel']]
   var words = function (ko, en) { var w = function (t) { return t.split(' ').map(function (x) { return '<span data-c>' + x + ' </span>' }).join('') }; return '<div class="say"><span lang="ko">' + w(ko) + '</span><span lang="en">' + w(en) + '</span></div>' }
   var tool = function (n) { return '<div class="k-tool">' + n + '</div>' }
-  var pod = function (ns, name, ready, status, c, restarts, age, on) { return '<div class="k-row' + (on || '') + '"><span>' + ns + '</span><b>' + name + '</b><span>' + ready + '</span><span><span class="tag ' + c + '">' + status + '</span></span><span>' + restarts + '</span><span>' + age + '</span></div>' }
+  // the cluster as Infra Map draws it: nodes by zone below, Services above them, the Ingress on top
+  function map() {
+    var P = function (x, y, z) { return [(478 + (x - y) * .866).toFixed(1), (250 + (x + y) * .5 - z).toFixed(1)] }
+    var face = function (pts, fill, o) { return '<path d="M' + pts.join('L') + 'Z" fill="' + fill + '"' + (o ? ' opacity="' + o + '"' : '') + '/>' }
+    var cube = function (x, y, z, w, d, h, c) { return face([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)], c[1]) + face([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)], c[2]) + face([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)], c[0]) }
+    var slab = function (x, y, z, w, d) { return face([P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z)], '#ffffff', .05) }
+    var text = function (x, y, z, t, c, a) { var q = P(x, y, z); return '<text x="' + q[0] + '" y="' + q[1] + '" fill="' + (c || '#98a4b5') + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>' }
+    var label = function (x, y, z, t) { var q = P(x, y, z), w = t.length * 7.4 + 30; return '<g transform="translate(' + q[0] + ' ' + q[1] + ')"><rect x="' + -w / 2 + '" y="-36" width="' + w + '" height="24" rx="6" fill="#3b1d24"/><text x="0" y="-20" fill="#f87171" text-anchor="middle" style="font-size:12.5px;font-weight:600">✕ ' + t + '</text><path d="M0 -12V0" stroke="#f87171"/></g>' }
+    var ring = function (x, y, z) { var q = P(x, y, z); return '<ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="30" ry="16" fill="none" stroke="#f87171" stroke-width="3"/><ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="40" ry="22" fill="none" stroke="#f87171" opacity=".35" stroke-width="3"/>' }
+    var grey = ['#5b6676', '#3b4453', '#4a5464'], dark = ['#3f4857', '#2a313d', '#343c4a'], red = ['#f87171', '#a83d3d', '#c94f4f'], amber = ['#fbbf24', '#a87c12', '#c99616'], out = ''
+    var z2 = 140, z3 = 250
+    out += slab(-60, -60, z3, 420, 46) + slab(-40, 20, z2, 120, 150) + slab(100, 20, z2, 120, 150) + slab(240, 20, z2, 120, 150)
+    ;['seoul-1a', 'seoul-1b', 'seoul-1c'].forEach(function (zone, n) {
+      var x = -40 + n * 140
+      out = out + slab(x, 200, 0, 120, 190) + text(x + 60, 420, 0, zone)
+      for (var i = 0; i < 3; i++) {
+        var y = 214 + i * 58
+        out += cube(x + 16, y, 0, 88, 40, 10, grey)
+        for (var k = 0; k < 10; k++) out += cube(x + 24 + (k % 5) * 15, y + 6 + (k > 4 ? 17 : 0), 10, 10, 11, 9, n === 1 && i === 1 && k === 7 ? amber : dark)
+      }
+    })
+    ;['commerce', 'observability', 'kube-system'].forEach(function (ns, n) {
+      var x = -40 + n * 140
+      out += text(x + 60, 196, z2, ns)
+      for (var k = 0; k < 6; k++) out += cube(x + 22 + (k % 3) * 30, 45 + Math.floor(k / 3) * 40, z2, 16, 16, 14, n === 0 && !k ? red : grey)
+    })
+    out += cube(20, -50, z3, 60, 26, 12, red) + cube(110, -50, z3, 60, 26, 12, grey)
+    var a = P(50, -37, z3 + 12), b = P(-10, 53, z2 + 14), c = P(52, 225, 24)
+    out += '<path d="M' + a + 'L' + b + 'L' + c + '" fill="none" stroke="#cbd5e1" stroke-width="1.6" opacity=".7"/>'
+    out += ring(52, 225, 20) + cube(40, 214, 10, 24, 22, 20, red) + ring(-10, 53, z2 + 4) + cube(-18, 45, z2, 16, 16, 14, red)
+    out += text(-95, -30, z3, 'Ingresses', '#cbd5e1', 'end') + text(-62, 110, z2, 'Services', '#cbd5e1', 'end') + text(-62, 330, 0, 'Nodes, Pods', '#cbd5e1', 'end')
+    out += label(50, -37, z3 + 16, 'storefront') + label(-10, 53, z2 + 22, 'checkout-api') + label(52, 225, 36, 'checkout-api-6f5d4c8b7-q9wnr')
+    return '<svg class="k-map" width="956" height="580" style="left:0;top:0"><g transform="translate(62 68) scale(.87)">' + out + '</g></svg><div class="k-legend"><span class="bad">✕ Error</span><span class="warn">▲ Warning</span><span><i></i>OK</span></div><div class="k-views"><span class="on">3D</span><span>Front</span><span>Top</span></div>'
+  }
   var issue = function (c, sev, name, ns, msg, cls) { return '<div class="k-issue ' + (cls || '') + '"><span class="tag ' + c + '">' + sev + '</span><b>' + name + '</b>ns: ' + ns + '<p>' + msg + '</p></div>' }
 
   function draw(box, small) {
@@ -73,13 +106,11 @@
       // issues over the overview
       + '<div class="k-dim d1"></div><div class="k-dialog k-issues"><h6>' + L('이슈', 'Issues') + '</h6><div class="k-chips"><span class="tag">' + L('합계', 'Total') + ' 3</span><span class="tag r">' + L('심각', 'Critical') + ' 1</span><span class="tag y">' + L('경고', 'Warning') + ' 2</span></div>'
       + issue('r', crit, 'checkout-api', 'commerce', 'Unavailable · available 0/1', 'hit') + issue('y', warn, 'orders-db', 'commerce', 'Unhealthy · Readiness probe failed') + issue('y', warn, 'log-shipper', 'observability', 'FailedScheduling · 1 node(s) had untolerated taint') + '</div>'
-      // pods, the drawer and the chat over them
-      + '<div class="k-screen s-pods">' + side('Pods') + '<div class="k-main">' + head('Pods', L('Namespace 전반의 Pod 상태와 배치를 확인합니다.', 'Inspect pod health and placement across namespaces.'), refresh)
-      + [['전체', 'Total', 128, '#fff'], ['준비됨', 'Ready', 120, '#fff'], ['준비 안 됨', 'Not ready', 1, '#fff'], ['대기', 'Pending', 0, '#fff'], ['오류', 'Error', 1, R], ['완료', 'Completed', 7, '#fff']].map(function (c, n) { return panel(24 + n * 160, 102, 150, 84, '<span style="font-size:12.5px;color:#98a4b5">' + L(c[0], c[1]) + '</span>', '<em class="s" style="color:' + c[3] + '">' + c[2] + '</em>') }).join('')
-      + '<div class="k-panel" style="left:24px;top:206px;width:956px;height:520px;overflow:hidden"><div class="k-row h"><span>Namespace</span><span>' + L('이름', 'Name') + '</span><span>' + L('준비됨', 'Ready') + '</span><span>' + L('상태', 'Status') + '</span><span>' + L('재시작', 'Restarts') + '</span><span>' + L('경과 시간', 'Age') + '</span></div>'
-      + pod('commerce', 'checkout-api-6f5d4c8b7-q9wnr', '0/1', 'CrashLoopBackOff', 'r', 6, '25m', ' on') + [['commerce', 'cart-api-7c9f8d6b5-x2kqp'], ['commerce', 'orders-db-0'], ['commerce', 'payments-api-84b6c7d9f-zzk41'], ['commerce', 'search-api-7f4c6d9b8-k2v5p'], ['commerce', 'storefront-5d8b7c9f4-lm8zt'], ['kube-system', 'coredns-6d8f9b7c5-4hj2m'], ['kube-system', 'metrics-server-59c8d-9xkqv'], ['observability', 'log-shipper-7k2fd'], ['observability', 'prometheus-0']].map(function (p) { return pod(p[0], p[1], '1/1', 'Running', 'g', 0, '12d') }).join('') + '</div></div>'
+      // Infra Map, the drawer and the chat over them
+      + '<div class="k-screen s-pods">' + side('Infra Map') + '<div class="k-main">' + head('Infra Map', L('클러스터의 Ingress, Service, 노드, Pod를 3D로 봅니다.', 'Ingresses, Services, nodes and pods of the cluster in 3D.'), refresh)
+      + '<div class="k-panel k-infra" style="left:24px;top:102px;width:956px;height:624px;overflow:hidden">' + map() + '</div></div>'
       + '<div class="k-drawer"><div class="kind">Pod · commerce</div><h6>checkout-api-6f5d4c8b7-q9wnr</h6><div class="k-tabs"><b>' + L('정보', 'Info') + '</b><span>' + L('관련 패널', 'Related panels') + '</span><span>YAML</span></div><div class="k-note"><b>' + L('컨테이너가 기다리는 중 · CrashLoopBackOff', 'Container waiting · CrashLoopBackOff') + '</b>' + L('종료 코드 1', 'Exit code 1') + '<br>' + L('다시 시작 6번', 'Restarts: 6') + '<br><span class="k-link">Logs</span></div><div class="k-kv"><span>' + L('상태', 'Status') + '</span><span><span class="tag r">CrashLoopBackOff</span></span><span>' + L('준비됨', 'Ready') + '</span><span>0/1</span><span>Node</span><span>prod-seoul-worker-a</span><span>Pod IP</span><span>10.20.4.37</span><span>' + L('경과 시간', 'Age') + '</span><span>25m</span></div></div></div>'
-      + '<div class="k-chat"><header>AI Chat<small>' + L('현재 화면: Pods', 'Current page: Pods') + '</small></header><div class="k-talk talk1"><div class="k-ask q1">' + L('이 Pod은 왜 계속 재시작해?', 'Why does this pod keep restarting?') + '</div>' + tool('k8s_describe_resource') + tool('k8s_get_pod_logs')
+      + '<div class="k-chat"><header>AI Chat<small>' + L('현재 화면: Infra Map', 'Current page: Infra Map') + '</small></header><div class="k-talk talk1"><div class="k-ask q1">' + L('이 Pod은 왜 계속 재시작해?', 'Why does this pod keep restarting?') + '</div>' + tool('k8s_describe_resource') + tool('k8s_get_pod_logs')
       + words('컨테이너가 시작하자마자 종료 코드 1로 끝납니다. 직전 로그에 답이 있습니다. PAYMENT_GATEWAY_URL is not set. 결제 주소를 담은 환경 변수가 비어 있어서 앱이 켜지지 못합니다. 25분 전 배포부터 시작됐으니 그 변경을 먼저 확인하세요.', 'The container exits with code 1 as soon as it starts. The previous log says why: PAYMENT_GATEWAY_URL is not set. The environment variable with the payment address is empty, so the app cannot start. It began with the rollout 25 minutes ago, so check that change first.')
       + '</div><div class="k-talk talk2"><div class="k-ask q3">' + L('checkout-config에 그 값이 있어?', 'Is that value in checkout-config?') + '</div>' + tool('k8s_get_resource_yaml') + '<pre class="yaml">data:\n  LOG_LEVEL: info\n  DATABASE_URL: postgres://checkout:<u>&lt;REDACTED:password&gt;</u>@orders-db:5432/orders\n  PAYMENT_API_KEY: <u>&lt;REDACTED:PAYMENT_API_KEY&gt;</u>\n  SESSION_SECRET: <u>&lt;REDACTED:SESSION_SECRET&gt;</u></pre>' + words('없습니다. PAYMENT_GATEWAY_URL 줄이 빠져 있습니다. 비밀번호와 키 세 개는 가려져 있어 값은 알 수 없습니다.', 'No. The PAYMENT_GATEWAY_URL line is missing. The password and two keys are masked, so I cannot see their values.')
       + '</div><div class="in"><span class="hint">' + L('이 화면에 대해 질문하세요…', 'Ask about this page…') + '</span><span class="type"></span></div></div>'
@@ -199,7 +230,7 @@
     chips.forEach(function (c, n) { var t = ease(Math.min(part(u, 11.74 + n % 6 * .025, 11.92 + n % 6 * .025), gone)); c.style.opacity = t; c.style.transform = 'translateX(' + (n < 6 ? 1 : -1) * 170 * (1 - t) + 'px) scale(' + mix(.8, 1, t) + ')' })
   }
 
-  var FLAT = [[1.46, [0, 0, 760], 1.3], [2.98, [672, 0, 528], 1.15], [4.05, [716, 118, 472], .76], [4.94, [716, 118, 472], .76], [5.8, [208, 142, 632], 1.12], [at(5.3), [404, 110, 472], .95], [at(5.9), [232, 100, 596], 1.12], [8.75, [208, 214, 624], 1.22], [9.74, [208, 90, 632], .93], [10.6, [208, 90, 664], 1.12], [11.56, [404, 88, 472], 1.05]]
+  var FLAT = [[1.46, [0, 0, 760], 1.3], [2.98, [430, 0, 770], 1.15], [4.05, [716, 118, 472], .76], [4.94, [716, 118, 472], .76], [5.8, [208, 142, 632], 1.12], [at(5.3), [404, 110, 472], .95], [at(5.9), [232, 100, 596], 1.12], [8.75, [208, 214, 624], 1.22], [9.74, [208, 90, 632], .93], [10.6, [208, 90, 664], 1.12], [11.56, [404, 88, 472], 1.05]]
   var main = draw(win), flats = [], shown = -1, target = 0, frame = 0, before = 0
   var flat = function () { return still.matches || narrow.matches }
   var room = function () { return tale.offsetHeight - stage.offsetHeight }

@@ -38,6 +38,7 @@ if (!/Mac|iP(hone|ad|od)/.test(navigator.platform)) {
 const Pods = lazy(() => import('@/pages/workloads/Pods'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const ClusterView = lazy(() => import('@/pages/ClusterView'))
+const InfraMap = lazy(() => import('@/pages/InfraMap'))
 const Monitoring = lazy(() => import('@/pages/Monitoring'))
 const Cost = lazy(() => import('@/pages/Cost'))
 const Releases = lazy(() => import('@/pages/helm/Releases'))
@@ -188,6 +189,7 @@ function Tour() {
         <nav className="tour-nav" aria-label="Demo features">
           <Link to="/overview?cluster=default">Overview</Link>
           <Link to="/cluster-view?cluster=default">Cluster View</Link>
+          <Link to="/infra-map?cluster=default">Infra Map</Link>
           <Link to="/workloads/pods?cluster=default">Pods</Link>
           <Link to={samplePod}>{ko ? '상세·로그' : 'Details & logs'}</Link>
           <Link to="/ai-chat?cluster=default">AI Chat</Link>
@@ -199,6 +201,7 @@ function Tour() {
           <Routes>
             <Route path="/overview" element={<Dashboard />} />
             <Route path="/cluster-view" element={<ClusterView />} />
+            <Route path="/infra-map" element={<InfraMap />} />
             <Route path="/monitoring" element={<Monitoring />} />
             <Route path="/cost" element={<Cost />} />
             <Route path="/helm/releases" element={<Releases />} />
