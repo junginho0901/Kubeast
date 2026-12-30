@@ -1,4 +1,5 @@
 import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
+import { eventsReadBefore } from '@/utils/keptEvents'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { getPodHealth } from './podHealth'
 import type { DetailTab, PodDetail } from './types'
@@ -46,6 +47,7 @@ export function podWindowLayer(pod: PodDetail, tab: DetailTab, { describe, manif
       init_containers,
       containers_loading: reading || undefined,
       describe: answer,
+      ...eventsReadBefore((answer as { events?: unknown } | undefined)?.events, (answer as { events_error?: unknown } | undefined)?.events_error),
       manifest: tab === 'manifest' && manifest ? manifest.slice(0, 4096) : undefined,
     },
   })
