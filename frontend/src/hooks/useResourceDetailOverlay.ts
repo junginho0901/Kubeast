@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import { useAIContext } from './useAIContext'
+import { eventsReadBefore } from '@/utils/keptEvents'
 import { buildResourceLink } from '@/utils/resourceLink'
 
 /**
@@ -37,18 +38,15 @@ export function useResourceDetailOverlay(params: {
       : undefined)
     const link = buildResourceLink(kind, namespace, name, apiVersion)
     const summary = customSummary ?? `${kind} ${name}${namespace ? ` (${namespace})` : ''} detail`
-    return {
-      source: `${kind}Info`,
-      summary,
-      data: {
-        kind,
-        name,
-        namespace,
-        ...(link ? { _link: link } : {}),
-        ...(desc ?? {}),
-        ...(extras ?? {}),
-      },
+    const data: Record<string, unknown> = {
+      kind,
+      name,
+      namespace,
+      ...(link ? { _link: link } : {}),
+      ...(desc ?? {}),
+      ...(extras ?? {}),
     }
+    return { source: `${kind}Info`, summary, data: { ...data, ...eventsReadBefore(data.events, data.events_error) } }
   }, [kind, name, namespace, apiVersion, describe, extras, customSummary])
 
   useAIContext(snapshot, [snapshot])

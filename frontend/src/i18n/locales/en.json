@@ -3425,7 +3425,8 @@
       "conditionsLastTransition": "Last transition",
       "events": "Events",
       "eventsUnread": "Could not load the events.",
-      "eventsError": "Could not load the events: {{error}}"
+      "eventsError": "Could not load the events: {{error}}",
+      "eventsReadBefore": "Could not read the events again: {{error}}. Showing the events read before."
     },
     "manifest": {
       "loading": "Loading…"
@@ -6738,6 +6739,7 @@
     "title": "What is wrong",
     "omitted": "{{n}} more not shown.",
     "eventsFailed": "Could not read the events: {{reason}}",
+    "eventsNotReadAgain": "Could not read the events again: {{reason}}",
     "severity": {
       "critical": "Critical",
       "warning": "Warning",

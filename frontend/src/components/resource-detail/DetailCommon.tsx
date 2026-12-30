@@ -251,7 +251,13 @@ export function EventsSection({ events, error, loading, title = 'Events' }: { ev
   const dl = useDetailLabel()
   const reason = typeof error === 'string' ? error.trim() : ''
   let body: ReactNode
-  if (Array.isArray(events)) body = <EventsTable events={events} />
+  // events beside a reason are the ones read before (keepEvents)
+  if (Array.isArray(events)) body = (
+    <>
+      {reason && <Callout tone="warning" role="alert" data-testid="events-read-before" className="mb-2">{dl('Could not read the events again: {{error}}. Showing the events read before.', { error: reason })}</Callout>}
+      <EventsTable events={events} />
+    </>
+  )
   else if (loading) body = <SectionLoading />
   else body = <SectionFailed>{reason ? dl('Could not load the events: {{error}}', { error: reason }) : dl('Could not load the events.')}</SectionFailed>
   return <InfoSection title={title}>{body}</InfoSection>
