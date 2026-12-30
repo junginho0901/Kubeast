@@ -16,6 +16,8 @@ interface ChipLook {
   some?: boolean
   /** critical: a line in the state's colour, and words that wrap */
   tone?: 'critical'
+  /** SEED's outlineWeak: a chosen chip is a soft fill and a line, for filters of which several are on */
+  look?: 'outlineWeak'
 }
 
 type PressChip = ChipLook & ComponentProps<'button'> & {
@@ -49,7 +51,7 @@ type StaticChip = ChipLook & HTMLAttributes<HTMLElement> & {
 export type ChipProps = PressChip | RemovableChip | StaticChip
 
 export function Chip(props: ChipProps) {
-  const { size = 'small', count, prefixIcon, some, tone, className, children } = props
+  const { size = 'small', count, prefixIcon, some, tone, look, className, children } = props
   const classes = [SIZE[size], className].filter(Boolean).join(' ')
   const words = (
     <>
@@ -59,9 +61,9 @@ export function Chip(props: ChipProps) {
   )
 
   if (props.onRemove) {
-    const { size: _s, count: _n, prefixIcon: _p, some: _m, className: _c, children: _ch, tone: _t, as: Tag = 'span', onRemove, removeLabel, removeTitle, removeTestId, disabled, ...rest } = props
+    const { size: _s, count: _n, prefixIcon: _p, some: _m, className: _c, children: _ch, tone: _t, look: _l, as: Tag = 'span', onRemove, removeLabel, removeTitle, removeTestId, disabled, ...rest } = props
     return (
-      <Tag data-some={some || undefined} data-tone={tone} {...rest} className={classes}>
+      <Tag data-some={some || undefined} data-tone={tone} data-look={look} {...rest} className={classes}>
         {words}
         <button type="button" aria-label={removeLabel} title={removeTitle} data-testid={removeTestId} disabled={disabled} onClick={onRemove} className="chip-remove">
           <X className="h-3.5 w-3.5" />
@@ -70,10 +72,10 @@ export function Chip(props: ChipProps) {
     )
   }
   if (props.as) {
-    const { size: _s, count: _n, prefixIcon: _p, some: _m, className: _c, children: _ch, tone: _t, as: Tag, ...rest } = props
-    return <Tag data-static data-tone={tone} {...rest} className={classes}>{words}</Tag>
+    const { size: _s, count: _n, prefixIcon: _p, some: _m, className: _c, children: _ch, tone: _t, look: _l, as: Tag, ...rest } = props
+    return <Tag data-static data-tone={tone} data-look={look} {...rest} className={classes}>{words}</Tag>
   }
-  const { size: _s, count: _n, prefixIcon: _p, some: _m, className: _c, children: _ch, tone: _t, as: _a, selected, selection = 'pressed', loading, onClick, type = 'button', ...rest } = props
+  const { size: _s, count: _n, prefixIcon: _p, some: _m, className: _c, children: _ch, tone: _t, look: _l, as: _a, selected, selection = 'pressed', loading, onClick, type = 'button', ...rest } = props
   const role = selection === 'pressed' ? undefined : selection
   return (
     <button
@@ -82,6 +84,7 @@ export function Chip(props: ChipProps) {
       aria-pressed={role ? undefined : selected}
       aria-checked={role ? (role === 'checkbox' && some ? 'mixed' : !!selected) : undefined}
       data-some={some || undefined}
+      data-look={look}
       {...rest}
       aria-busy={loading || undefined}
       onClick={loading ? swallow : onClick}
