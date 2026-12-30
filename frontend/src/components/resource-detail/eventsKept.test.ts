@@ -15,6 +15,7 @@ import { PageContextProvider } from '@/components/PageContextProvider'
 import { appQueryClient } from '@/services/refusedDown'
 import { dropClusterQueries } from '@/utils/clusterQueryScope'
 import { EventsSection } from '@/components/resource-detail/DetailCommon'
+import GenericInfo from '@/components/resource-detail/GenericInfo'
 import LeaseInfo from '@/components/resource-detail/LeaseInfo'
 import NamespaceInfo from '@/components/resource-detail/NamespaceInfo'
 import NodeInfo from '@/components/resource-detail/NodeInfo'
@@ -206,6 +207,14 @@ describe('the drawer with events kept', () => {
     const lines = (d: object) => diagnosisLayer(diagnosePod(d, { now }))
     expect(JSON.stringify(lines({ events: [ev], events_error: why }))).toContain(`${note}: ${why}`)
     expect(JSON.stringify(lines({ events_error: why }))).toContain(`Could not read the events: ${why}`)
+  })
+
+  it('the drawer of another kind says nothing of its events for a later read that failed as a whole', async () => {
+    const qc = appQueryClient()
+    const key = ['generic-describe', 'Widget', 'ns', 'w', 'example.com']
+    await read(qc, { name: 'w', events: [ev] }, key)
+    await read(qc, http(502, 'bad gateway'), key)
+    expect(draw(qc, createElement(GenericInfo, { name: 'w', namespace: 'ns', kind: 'Widget', apiVersion: 'example.com/v1' }))).not.toContain(note)
   })
 
   it('the Cluster View pod window says why beside the events it keeps', () => {
