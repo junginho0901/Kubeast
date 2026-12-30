@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { node, podMap, reads, svc } from './fixtures.test-util'
-import { fitDistance, FOV, towardCamera, VIEWS } from './camera'
+import { fitView, FOV, towardCamera, VIEWS } from './camera'
 import { MAX_LABELS, placeLabels, type Label } from './labels'
 import { buildInfraMap } from './model'
-import { mix, readPalette, type Rgb } from './palette'
+import { mix, readPalette, tones, type Rgb } from './palette'
 import { findSelected, linesOf, MAX_ENTRY_LINES, MAX_POD_LINES, relatedTo } from './view'
 
 const range = <T,>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
@@ -70,17 +70,34 @@ describe('placeLabels', () => {
 })
 
 describe('the camera', () => {
-  it.each(Object.entries(VIEWS))('holds every corner in the %s view', (_, [azimuth, polar]) => {
-    const half: [number, number, number] = [30, 12, 8]
-    const aspect = 1.6
-    const distance = fitDistance(half, azimuth, polar, aspect)
+  const margin = { left: 170, right: 40, top: 34, bottom: 30 }
+  const half = [30, 12, 8]
+  const points = Array.from({ length: 8 }, (_, corner) => [0, 1, 2].map((k) => (corner & (1 << k) ? half[k] : -half[k])) as [number, number, number])
+
+  // where the canvas puts each point, in pixels
+  const on = (view: ReturnType<typeof fitView>, azimuth: number, polar: number, width: number, height: number) => {
     const back = towardCamera(azimuth, polar)
     const right = [Math.cos(azimuth), 0, -Math.sin(azimuth)]
-    for (let corner = 0; corner < 8; corner++) {
-      const c = [0, 1, 2].map((k) => (corner & (1 << k) ? half[k] : -half[k]))
-      const depth = distance - c.reduce((s, v, k) => s + v * back[k], 0)
-      const across = Math.abs(c.reduce((s, v, k) => s + v * right[k], 0))
-      expect(across).toBeLessThanOrEqual(depth * Math.tan((FOV * Math.PI) / 360) * aspect + 1e-6)
+    const up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]]
+    const dot = (a: number[], b: number[]) => a.reduce((s, v, k) => s + v * b[k], 0)
+    const tan = Math.tan((FOV * Math.PI) / 360)
+    return points.map((p) => {
+      const from = p.map((v, k) => v - view.target[k])
+      const depth = view.distance - dot(from, back)
+      return { x: (dot(from, right) / (depth * tan * (width / height)) + 1) * (width / 2), y: (1 - dot(from, up) / (depth * tan)) * (height / 2) }
+    })
+  }
+
+  it.each(Object.entries(VIEWS))('fills the canvas inside its margins in the %s view', (_, [azimuth, polar]) => {
+    for (const [width, height] of [[900, 600], [500, 900]]) {
+      const at = on(fitView(points, azimuth, polar, width, height, margin), azimuth, polar, width, height)
+      const [x0, x1, y0, y1] = [Math.min(...at.map((p) => p.x)), Math.max(...at.map((p) => p.x)), Math.min(...at.map((p) => p.y)), Math.max(...at.map((p) => p.y))]
+      expect(x0).toBeGreaterThanOrEqual(margin.left - 0.5)
+      expect(x1).toBeLessThanOrEqual(width - margin.right + 0.5)
+      expect(y0).toBeGreaterThanOrEqual(margin.top - 0.5)
+      expect(y1).toBeLessThanOrEqual(height - margin.bottom + 0.5)
+      // one pair of sides is reached: the map is as large as it can be
+      expect(Math.max((x1 - x0) / (width - margin.left - margin.right), (y1 - y0) / (height - margin.top - margin.bottom))).toBeGreaterThan(0.99)
     }
   })
 })
@@ -90,11 +107,18 @@ describe('the palette', () => {
 
   it('fails on an empty or unreadable variable instead of drawing black', () => {
     expect(() => readPalette(() => '', parse, false)).toThrow('--color-bg-layer-default')
-    expect(() => readPalette((n) => (n === '--color-series-8' ? 'nonsense' : '#fff'), parse, false)).toThrow('--color-series-8')
+    expect(() => readPalette((n) => (n === '--color-mark-warning' ? 'nonsense' : '#fff'), parse, false)).toThrow('--color-mark-warning')
   })
 
   it('reads every colour and blends between two', () => {
-    expect(readPalette(() => '#fff', parse, true).series[10]).toEqual([1, 2, 3])
+    expect(readPalette(() => '#fff', parse, true).warn).toEqual([1, 2, 3])
     expect(mix([0, 0, 0], [200, 100, 50], 0.5)).toEqual([100, 50, 25])
+  })
+
+  it('greys what is healthy, its node and an unknown apart from each other', () => {
+    for (const dark of [false, true]) {
+      const t = tones({ ...readPalette(() => '#fff', parse, dark), bg: dark ? [0, 0, 0] : [255, 255, 255], subtle: [128, 128, 128] })
+      expect(new Set([t.ok, t.node, t.plate, t.unknown].map(String)).size).toBe(4)
+    }
   })
 })

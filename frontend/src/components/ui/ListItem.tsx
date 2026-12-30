@@ -15,16 +15,18 @@ type Props = Omit<HTMLAttributes<HTMLElement>, 'prefix'> & {
   replace?: boolean
   disabled?: boolean
   align?: 'center' | 'top'
+  /** SEED's own title, 16/22px, for a list that is what the screen is read by */
+  size?: 'large'
   /** A row that is new since last looked at; the caller's words say so too */
   highlighted?: boolean
 }
 
-export function ListItem({ prefix, suffix, detail, selected, onPress, to, replace, disabled, align = 'center', highlighted, className = '', children, ...rest }: Props) {
+export function ListItem({ prefix, suffix, detail, selected, onPress, to, replace, disabled, align = 'center', size, highlighted, className = '', children, ...rest }: Props) {
   const shared = {
     ...rest,
     'data-align': align === 'top' ? 'top' : undefined,
     'data-new': highlighted || undefined,
-    className: `list-row ${className}`,
+    className: `list-row${size === 'large' ? ' list-row-large' : ''} ${className}`,
   }
   const body = (
     <>
