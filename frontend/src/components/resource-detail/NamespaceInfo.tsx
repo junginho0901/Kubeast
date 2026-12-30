@@ -25,6 +25,7 @@ import type { Tone } from '@/components/ui/badgeTone'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Divider } from '@/components/ui/Divider'
+import { eventsReadBefore } from '@/utils/keptEvents'
 
 interface Props { name: string }
 
@@ -86,7 +87,7 @@ export default function NamespaceInfo({ name }: Props) {
     // events not read (on the way, or events_error) are no "0 events"
     const events = Array.isArray(desc?.events) ? desc.events : undefined
     const prefix = notRunning > 0 || (desc?.status && !/active/i.test(desc.status)) ? '⚠️ ' : ''
-    const summary = `${prefix}Namespace ${name} — Pod: ${Array.isArray(nsPods) ? podsArr.length : '?'}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${Array.isArray(resourceQuotas) ? rqArr.length : '?'}, LR ${Array.isArray(limitRanges) ? lrArr.length : '?'}, events ${events ? events.length : '?'}`
+    const summary = `${prefix}Namespace ${name} — Pod: ${Array.isArray(nsPods) ? podsArr.length : '?'}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${Array.isArray(resourceQuotas) ? rqArr.length : '?'}, LR ${Array.isArray(limitRanges) ? lrArr.length : '?'}, events ${events ? events.length : '?'}${events && desc?.events_error ? ' (read before)' : ''}`
 
     return {
       source: 'NamespaceInfo' as const,
@@ -113,6 +114,7 @@ export default function NamespaceInfo({ name }: Props) {
         ...(limitRangesError ? { limit_ranges_error: failureText(limitRangesError) } : {}),
         ...(events ? { recent_events: events.slice(0, 10) } : {}),
         ...(desc?.events_error !== undefined ? { events_error: desc.events_error } : {}),
+        ...eventsReadBefore(events, desc?.events_error),
       },
     }
   }, [name, nsDescribe, nsPods, resourceQuotas, limitRanges, podsError, quotasError, limitRangesError])

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepEvents } from '@/utils/keptEvents'
 
 import { isForbiddenError, type Member } from '@/services/api'
 import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
@@ -111,6 +112,7 @@ export function readTimedOnReturn(
 export const queryDefaults = {
   refetchOnWindowFocus: askRefusedOnReturn,
   retry: retryUnlessRefused(1),
+  structuralSharing: keepEvents,
 }
 
 /**

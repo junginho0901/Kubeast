@@ -177,6 +177,11 @@ export function PodDescribeTab({ data, emptyValue, tr }: Props) {
         <h3 className="text-section-title text-fg-neutral mb-3">
           {tr('clusterView.describe.events', 'Events')}
         </h3>
+        {Array.isArray(data.events) && data.events_error && (
+          <p role="alert" className="text-fg-warning-contrast text-sm mb-2">
+            {tr('clusterView.describe.eventsReadBefore', 'Could not read the events again: {{error}}. Showing the events read before.', { error: data.events_error })}
+          </p>
+        )}
         {!Array.isArray(data.events) ? (
           <p className="text-fg-critical text-sm">
             {data.events_error
