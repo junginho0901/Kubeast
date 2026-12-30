@@ -2,10 +2,19 @@ import { expect, test } from '@playwright/test'
 
 import { beat, clip } from './clip'
 
+// The map asks for a graphics chip: the headless shell draws 3D on the processor, and the screen then offers a button
+// instead of the map.
+test.use({
+  channel: 'chromium',
+  launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] },
+})
+
 // The cluster as a 3D map: turn it, press the shop's failing pod and open its details. Run with the shop up.
 test('infra-map', async ({ page }) => {
   const c = await clip(page, 'infra-map')
-  await page.goto('/infra-map?cluster=default')
+  // The shop's namespace alone, so the other test objects of the cluster stay off the screen. E2E_DEMO_CLUSTER names the
+  // cluster the shop is on when it is not the second one.
+  await page.goto(`/infra-map?cluster=${process.env.E2E_DEMO_CLUSTER || 'default'}&namespace=shop`)
   const canvas = page.getByTestId('infra-map-canvas')
   await expect(canvas).toBeVisible({ timeout: 30_000 })
   const pod = page.locator('[data-testid="infra-map-problems"] button').filter({ hasText: 'Pod ·' }).filter({ hasText: 'checkout-api' }).first()

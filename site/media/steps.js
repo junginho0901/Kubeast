@@ -42,6 +42,12 @@ window.KUBEAST_STEPS = {
     "history": 0,
     "rollback": 12.5
   },
+  "infra-map": {
+    "details": 7,
+    "map": 0,
+    "pod": 4,
+    "turn": 2
+  },
   "logs": {
     "crash": 12.3,
     "stream": 0

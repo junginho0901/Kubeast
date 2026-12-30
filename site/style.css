@@ -317,7 +317,7 @@ html[lang="ko"] .hero h1 { letter-spacing: -0.02em; line-height: 1.18; }
 .card[data-clip="dashboard-ai-draft"] { --crop-x: 236; --crop-y: 40; --crop-w: 1044; }
 .card[data-clip="dashboard-explain"] { --crop-x: 236; --crop-y: 22; --crop-w: 1044; }
 /* the map and its side panel */
-.card[data-clip="infra-map"] { --crop-x: 236; --crop-y: 40; --crop-w: 1044; }
+.card[data-clip="infra-map"] { --crop-x: 236; --crop-y: 16; --crop-w: 1044; }
 .card[data-clip="helm"] { --crop-x: 236; --crop-y: 22; --crop-w: 1024; }
 .card[data-clip="access-audit"] { --crop-x: 228; --crop-y: 28; --crop-w: 1052; }
 /* from the search box of the list to the drawer */
