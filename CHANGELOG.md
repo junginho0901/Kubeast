@@ -82,7 +82,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A describe answer says in `events_refused` whether its events were refused, and the console goes by that rather than by the words of the error.
 - A Timeline answered from a list kept from just before ends its `summary.time_range` at the time that list was read, and the AI is told what `summary.read_at` means.
 - AI help in the panel editor: on a metrics store that is slow to list a namespace's names, asking the same question again no longer reads the names from the store each time, which leaves more reads for other questions, and names already read are still used when reading them again fails for a reason other than your permissions.
-- Pod logs and log stores as AI and MCP read them: where a read starts inside a private key's block, lines shaped like the key's body are now masked without the BEGIN line. Other long base64 lines, such as a certificate's body, can be masked too, so such a line reads `<REDACTED:pem>` rather than naming a private key. The masking goes by the shape of a line and does not catch every form.
 
 ### Security
 
@@ -91,6 +90,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - An AI or MCP delete that named a group of types, such as `all`, could remove objects of types the approval card did not name, some of them outside its namespace. A type written with its API group, as `<name>.<group>`, could also reach another type than the one on the card, a cluster-wide one included. Writes (delete, patch, scale, label, annotate, rollout) now name each type in full, such as `pods.v1.` or `deployments.apps`, so the change reaches the type that was meant. A category, or a word the cluster lists as no type, is refused with or without a namespace; call again with the types named (`<plural>.<group>` for a custom one). A type named with its group is taken only as the cluster's list of kinds holds it (plural, kind or short name, with the whole group; the start of a group's name such as `clusterroles.rbac` is refused), and kubectl gets the listed `<plural>.<version>.<group>`. The result of a write of a custom type says which type it ran on and whether it is cluster-wide, and a delete of every object of a type decides this from a list read for that call.
 - The gateway no longer passes cookies to the frontend's static files.
 - With `auth.cookieSecure` on, the `__Host-` cookie cannot be set or replaced by another host of the same site.
+- Pod logs and log stores as AI and MCP read them: where a read starts inside a private key's block, lines shaped like the key's body are now masked without the BEGIN line. Other long base64 lines, such as a certificate's body, can be masked too, so such a line reads `<REDACTED:pem>` rather than naming a private key. The masking goes by the shape of a line and does not catch every form.
 
 ## [0.9.2] - 2026-12-30
 

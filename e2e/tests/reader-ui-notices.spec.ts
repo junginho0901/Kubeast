@@ -69,8 +69,8 @@ test.describe('non-admin UI notices', () => {
       // the Kubernetes kind name (re-QA #42), not "secrets"
       await expect(banner).toContainText('Secret')
       await expect(banner).not.toContainText('secrets')
-      // a built-in role acts as a group the chart binds: no custom-role hint
-      await expect(page.getByTestId('forbidden-custom-role-hint')).toHaveCount(0)
+      // the notice names no cluster group and no chart value
+      await expect(banner).not.toContainText(/kubeast:role:|auth\.impersonation/)
       // another page resets the banner; a page the viewer may read shows none
       await page.goto('/workloads/pods?cluster=self')
       await expect(page.getByRole('heading', { level: 1, name: /^(Pods|파드)$/ })).toBeVisible()

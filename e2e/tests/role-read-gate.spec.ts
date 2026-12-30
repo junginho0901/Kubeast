@@ -274,7 +274,7 @@ test.describe('the role screen decides who reads a list', () => {
       const refused = await userPage(browser, (await ctx.person('scr-none', none)).email)
       await refused.page.goto(url)
       await expect(refused.page.getByTestId('forbidden-read-permission-hint')).toContainText(KEY, { timeout: 20_000 })
-      await expect(refused.page.getByTestId('forbidden-custom-role-hint')).toHaveCount(0)
+      await expect(refused.page.getByTestId('forbidden-banner')).not.toContainText(/kubeast:role:|auth\.impersonation/)
       await expect(refused.page.getByText('gate-cm', { exact: true })).toHaveCount(0)
       await refused.ctx.close()
 

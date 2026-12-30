@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { runKind } from './kind-names'
+import { stubDefaultModel } from './stub-default-model'
 
 // Number check of two of Kubeast's own screens against the API and the database:
 // - AI Usage: for each grouping (user, model, cluster) the rows on every page are the answer's, the answer's group
@@ -93,6 +94,54 @@ const usageRowsOnScreen = (page: Page, badge: string) =>
   }), badge)
 
 test.describe('number check: AI usage and investigations', () => {
+  // the audit rows the usage screen counts are made here: one floating chat and one alert investigation
+  const alertName = `E2eUsage${Date.now().toString(36)}`
+  let removeModel: Awaited<ReturnType<typeof stubDefaultModel>> | undefined
+  let sessionId = ''
+
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(300_000)
+    removeModel = await stubDefaultModel(request)
+    const admin = bearer(await login(request))
+    const session = await request.post('/api/v1/sessions', { headers: admin, data: { title: alertName } })
+    expect(session.ok(), `session: ${session.status()}`).toBeTruthy()
+    sessionId = (await session.json()).id as string
+    const chat = await request.post(`/api/v1/ai/sessions/${sessionId}/floating-chat`, {
+      headers: { ...admin, Accept: 'text/event-stream', 'X-Cluster-Name': 'self' },
+      data: { message: 'ok라고만 답해.' },
+      timeout: 180_000,
+    })
+    expect(chat.ok(), `floating chat: ${chat.status()}`).toBeTruthy()
+    await chat.text()
+
+    const token = execFileSync('kubectl', ['--kubeconfig', kcPath, '-n', 'kubeast', 'get', 'secret', 'kubeast-secrets', '-o', 'jsonpath={.data.ALERT_WEBHOOK_TOKEN}'], { encoding: 'utf8' })
+    const sent = await request.post('/api/v1/alerts/webhook?cluster=self', {
+      headers: { Authorization: `Bearer ${Buffer.from(token.trim(), 'base64').toString()}` },
+      data: {
+        version: '4', status: 'firing', externalURL: 'http://alertmanager.e2e:9093',
+        alerts: [{
+          status: 'firing', labels: { alertname: alertName, severity: 'warning', namespace: 'default' }, annotations: {},
+          startsAt: new Date(Date.now() - 60_000).toISOString(), generatorURL: 'http://prometheus.e2e/graph', fingerprint: alertName,
+        }],
+      },
+    })
+    expect(await sent.json()).toMatchObject({ accepted: 1 })
+    // done or failed: the screen's counts are compared, not the report
+    await expect.poll(() => psql(`SELECT status FROM alert_investigations WHERE alertname = '${alertName}'`), { timeout: 240_000, intervals: [3_000] })
+      .toMatch(/^(done|failed)$/)
+    // an audit row can be written after the answer it records
+    for (const s of SOURCES) {
+      await expect.poll(() => Number(psql(`SELECT count(*) FROM auth_audit_logs WHERE action = '${ACTION[s]}'`)), { message: `${s} audit rows`, timeout: 60_000 })
+        .toBeGreaterThan(0)
+    }
+  })
+
+  test.afterAll(async ({ request }) => {
+    if (sessionId) await request.delete(`/api/v1/sessions/${sessionId}`, { headers: bearer(await login(request)), failOnStatusCode: false })
+    psql(`DELETE FROM alert_investigations WHERE alertname = '${alertName}'`)
+    await removeModel?.(request)
+  })
+
   test('AI Usage: every row is the answer\'s, totals and group counts are the audit rows\', alert investigations in rows of their own', async ({ page }) => {
     test.setTimeout(240_000)
     expect(LIMIT, 'AIUsageLimit read from the auth-service source').toBeGreaterThan(0)
@@ -197,7 +246,7 @@ test.describe('number check: AI usage and investigations', () => {
     await test.step('grouped by user', async () => {
       await expect(page.getByTestId('ai-usage-table').locator('tbody tr').first()).toBeVisible({ timeout: 15_000 })
       const { answer, db } = await settled('user', () => refresh.click())
-      expect(db.chat.requests + db.investigation.requests, 'the period has audit rows to compare').toBeGreaterThan(0)
+      for (const s of SOURCES) expect(db[s].requests, `the period has ${s} audit rows to compare`).toBeGreaterThan(0)
       userAnswer = answer
       await checkGroup('user', answer, db)
     })
