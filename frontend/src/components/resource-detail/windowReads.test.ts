@@ -20,6 +20,7 @@ import NodeInfo from '@/components/resource-detail/NodeInfo'
 import { useDrainStatusRead } from '@/components/resource-detail/node-info/useDrainStatusRead'
 import { failureText } from '@/utils/failureText'
 import NamespaceInfo from '@/components/resource-detail/NamespaceInfo'
+import PodInfo from '@/components/resource-detail/PodInfo'
 import NetworkPolicies from '@/components/resource-detail/NetworkPolicies'
 import VolumeAttachmentDetail from '@/components/resource-detail/config-storage-info/VolumeAttachmentDetail'
 import StorageClassDetail from '@/components/resource-detail/config-storage-info/StorageClassDetail'
@@ -230,6 +231,67 @@ describe('other windows', () => {
     const failed = client()
     await put(failed, ['cluster', 'networkpolicies', 'effective', 'ns', 'Pod', 'web-1'], 502)
     expect(drawHtml(failed, createElement(NetworkPolicies, { kind: 'Pod', namespace: 'ns', name: 'web-1' }))).not.toMatch(/disabled=""/)
+  })
+})
+
+// Events a describe could not read (events_error, or the node events' 503) are told to the floating chat as not read, with
+// why, and never as none.
+describe('events that were not read', () => {
+  const why = 'reading the events took too long; open this again in a moment'
+  const layerOf = (source: string) => ai.layers.filter((l) => l.source === source).pop()
+  const unread = (layer: any, counted = true) => {
+    if (counted) {
+      expect(layer.summary).toContain('events ?')
+      expect(layer.summary).not.toContain('events 0')
+    }
+    expect(layer.data).not.toHaveProperty('recent_events')
+    expect(layer.data.events_error).toContain(why)
+  }
+  const none = (layer: any) => {
+    expect(layer.summary).toContain('events 0')
+    expect(layer.data.recent_events).toEqual([])
+    expect(layer.data).not.toHaveProperty('events_error')
+  }
+
+  it.each([
+    ['NamespaceInfo', ['namespace-describe', 'ns'], () => createElement(NamespaceInfo as any, { name: 'ns' })],
+    ['PodInfo', ['pod-describe', 'ns', 'p'], () => createElement(PodInfo as any, { name: 'p', namespace: 'ns' })],
+  ])('%s: unread is not 0, and 0 is 0', async (source, key, el) => {
+    const qc = client()
+    await put(qc, key, { name: 'x', events_error: why })
+    draw(qc, el())
+    unread(layerOf(source))
+    const quiet = client()
+    await put(quiet, key, { name: 'x', events: [] })
+    draw(quiet, el())
+    none(layerOf(source))
+  })
+
+  it('NodeInfo: unread is not 0, and 0 is 0', async () => {
+    const qc = client()
+    await qc.fetchQuery({ queryKey: ['cluster', 'nodes', 'events', 'n1'], retry: false, queryFn: async () => { throw Object.assign(new Error('HTTP 503'), { response: { status: 503, data: { detail: why } } }) } }).catch(() => null)
+    draw(qc, createElement(NodeInfo as any, { name: 'n1' }))
+    unread(layerOf('NodeInfo'))
+    const quiet = client()
+    await put(quiet, ['cluster', 'nodes', 'events', 'n1'], [])
+    draw(quiet, createElement(NodeInfo as any, { name: 'n1' }))
+    none(layerOf('NodeInfo'))
+  })
+
+  it('WorkloadInfo: unread is no empty list', async () => {
+    const qc = client()
+    await put(qc, ['workload-describe', 'StatefulSet', 'ns', 'web'], { ...describeOf([]), events: undefined, events_error: why })
+    draw(qc, createElement(WorkloadInfo as any, { kind: 'StatefulSet', name: 'web', namespace: 'ns', rawJson: raw('StatefulSet') }))
+    unread(layerOf('WorkloadInfo'), false)
+  })
+
+  it('NodeInfo: a 503 of the events is not asked again by itself, another failure once more', () => {
+    const qc = client()
+    draw(qc, createElement(NodeInfo as any, { name: 'n1' }))
+    const retry = qc.getQueryCache().find({ queryKey: ['cluster', 'nodes', 'events', 'n1'] })!.options.retry as (n: number, e: unknown) => boolean
+    expect(retry(0, http(503))).toBe(false)
+    expect(retry(0, http(502))).toBe(true)
+    expect(retry(1, http(502))).toBe(false)
   })
 })
 

@@ -77,15 +77,16 @@ export default function NamespaceInfo({ name }: Props) {
   const aiSnapshot = useMemo(() => {
     if (!name) return null
     const desc = nsDescribe as
-      | { status?: string; events?: Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }>; conditions?: Array<{ type?: string; status?: string }> }
+      | { status?: string; events?: Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }>; events_error?: string; conditions?: Array<{ type?: string; status?: string }> }
       | undefined
     const podsArr = Array.isArray(nsPods) ? nsPods : []
     const rqArr = Array.isArray(resourceQuotas) ? resourceQuotas : []
     const lrArr = Array.isArray(limitRanges) ? limitRanges : []
     const { notRunning, byPhase, byStatus, items: podItems } = namespacePodsLayer(podsArr, name)
-    const events = desc?.events ?? []
+    // events not read (on the way, or events_error) are no "0 events"
+    const events = Array.isArray(desc?.events) ? desc.events : undefined
     const prefix = notRunning > 0 || (desc?.status && !/active/i.test(desc.status)) ? '⚠️ ' : ''
-    const summary = `${prefix}Namespace ${name} — Pod: ${Array.isArray(nsPods) ? podsArr.length : '?'}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${Array.isArray(resourceQuotas) ? rqArr.length : '?'}, LR ${Array.isArray(limitRanges) ? lrArr.length : '?'}, events ${events.length}`
+    const summary = `${prefix}Namespace ${name} — Pod: ${Array.isArray(nsPods) ? podsArr.length : '?'}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${Array.isArray(resourceQuotas) ? rqArr.length : '?'}, LR ${Array.isArray(limitRanges) ? lrArr.length : '?'}, events ${events ? events.length : '?'}`
 
     return {
       source: 'NamespaceInfo' as const,
@@ -110,7 +111,8 @@ export default function NamespaceInfo({ name }: Props) {
         ...(podsError ? { pods_error: failureText(podsError) } : {}),
         ...(quotasError ? { resource_quotas_error: failureText(quotasError) } : {}),
         ...(limitRangesError ? { limit_ranges_error: failureText(limitRangesError) } : {}),
-        recent_events: events.slice(0, 10),
+        ...(events ? { recent_events: events.slice(0, 10) } : {}),
+        ...(desc?.events_error !== undefined ? { events_error: desc.events_error } : {}),
       },
     }
   }, [name, nsDescribe, nsPods, resourceQuotas, limitRanges, podsError, quotasError, limitRangesError])

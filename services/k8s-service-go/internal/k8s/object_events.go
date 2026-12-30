@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
 // defaultEventLists: priority and fairness counts a list of many events as 10 seats and a default API server's global-default level has about 49, so four leave the rest to others.
@@ -21,6 +23,29 @@ const defaultEventLists = 4
 
 // eventListPlaces bound the lists of one object's events on each cluster at once (EVENT_LIST_CONCURRENCY); the others wait their turn.
 var eventListPlaces = newClusterPlaces("event list", eventListConcurrency(), clientWait.forPlaces(placesEventList))
+
+// eventPlaceWait is how long a list of one object's events waits for a place; past it the list is not sent.
+var eventPlaceWait = 4 * time.Second
+
+// eventsWait bounds what one answer spends on an object's events: the access check, the wait and the list together.
+var eventsWait = 8 * time.Second
+
+// ErrEventsNotRead is the events of an object left unread as one of those two ran out, not the request's own time.
+var ErrEventsNotRead = errors.New("reading the events took too long; open this again in a moment")
+
+// takeEventPlace is take of eventListPlaces for at most eventPlaceWait; past it the error is ErrEventsNotRead.
+func takeEventPlace(ctx context.Context, id cluster.ID) (func(), error) {
+	waiting, cancel := context.WithTimeout(ctx, eventPlaceWait)
+	defer cancel()
+	release, err := eventListPlaces.take(waiting, id)
+	switch {
+	case err == nil:
+		return release, nil
+	case ctx.Err() == nil:
+		return nil, ErrEventsNotRead
+	}
+	return nil, fmt.Errorf("events not listed: %w", err)
+}
 
 func eventListConcurrency() int {
 	if n, err := strconv.Atoi(os.Getenv("EVENT_LIST_CONCURRENCY")); err == nil && n > 0 {
@@ -36,6 +61,18 @@ func (s *Service) objectEvents(ctx context.Context, namespace, kind, name string
 		return nil, errNotLoaded
 	}
 	selector := fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=%s", name, kind)
+	limited, cancel := context.WithTimeout(ctx, eventsWait)
+	defer cancel()
+	list, err := s.listObjectEvents(limited, b, namespace, selector)
+	// a request that has ended itself keeps the words of its own end
+	if err != nil && ctx.Err() == nil && limited.Err() != nil {
+		return nil, ErrEventsNotRead
+	}
+	return list, err
+}
+
+// listObjectEvents is objectEvents' list within ctx.
+func (s *Service) listObjectEvents(ctx context.Context, b *clientBundle, namespace, selector string) (*corev1.EventList, error) {
 	if b.cacheClient != nil && !eventsRefusedTo(b, namespace) {
 		// a review the cluster did not answer says nothing of the caller's rights: its own list answers, as before the review
 		if ok, err := s.mayList(ctx, b, "events", namespace); err == nil && ok {
@@ -46,9 +83,9 @@ func (s *Service) objectEvents(ctx context.Context, namespace, kind, name string
 			b.eventsRefused.Store(namespace, time.Now().Add(accessCheckTTL()))
 		}
 	}
-	release, err := eventListPlaces.take(ctx, b.id)
+	release, err := takeEventPlace(ctx, b.id)
 	if err != nil {
-		return nil, fmt.Errorf("events not listed: %w", err)
+		return nil, err
 	}
 	defer release()
 	return b.clientset.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{FieldSelector: selector})
@@ -63,9 +100,9 @@ func eventsRefusedTo(b *clientBundle, namespace string) bool {
 // sharedObjectEvents is one list of the events selector picks as kubeast:cache for everyone asking at that moment, in its turn; each caller sorts its own copy.
 func (s *Service) sharedObjectEvents(ctx context.Context, b *clientBundle, namespace, selector string) (*corev1.EventList, error) {
 	list, _, err := b.events.Do(ctx, namespace+"\x00"+selector, func(ctx context.Context) (*corev1.EventList, error) {
-		release, err := eventListPlaces.take(ctx, b.id)
+		release, err := takeEventPlace(ctx, b.id)
 		if err != nil {
-			return nil, fmt.Errorf("events not listed: %w", err)
+			return nil, err
 		}
 		defer release()
 		return readEvents(ctx, b.cacheClient, namespace, selector)
