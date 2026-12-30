@@ -21,11 +21,6 @@ window.KUBEAST_STEPS = {
     "traffic": 8.7,
     "why": 13.5
   },
-  "chat-to-panel": {
-    "ask": 0,
-    "panel": 12.5,
-    "save": 8.4
-  },
   "dashboard-ai-draft": {
     "editor": 11.5,
     "plan": 6,
