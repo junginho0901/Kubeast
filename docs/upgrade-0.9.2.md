@@ -152,6 +152,7 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 
 - A read that names a log or trace store the cluster does not have is a `404`, or a `503` while the cluster's stores cannot be read. The install's store no longer answers it.
 - A large answer of a log, trace, profile or metrics store can be a `503` that says to narrow the read, when k8s-service finds no memory for it within 10 seconds (`kubeast_store_read_refusals_total` counts them).
+- On a cluster with very many events, an object's details answer without `events` and with the reason in `events_error` when its events cannot be read within 8 seconds, and a node's events (`GET /api/v1/nodes/{name}/events`) are then a `503`. A timeline answer made from a large list that was kept says when it was read in `summary.read_at`. Only a request with the new `late_ok=true` can get the list before it, with `summary.newer_not_ready`.
 - Reads and custom resource routes answer `400` to a name Kubernetes cannot have.
 - Saving a shared or team dashboard, or a shared library panel, is a `400` that names the field when it newly names a cluster the person saving may not read, or a store that the cluster does not have or the person may not read. Sharing it with more people checks every name in it.
 - Cluster Hygiene: a count from lists that could not be read shows `N+` or "Not read" instead of 0. Sign-offs saved before 0.9.2 carry no such mark and keep their 0.
