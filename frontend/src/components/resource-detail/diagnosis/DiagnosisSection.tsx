@@ -84,7 +84,9 @@ export default function DiagnosisSection({ diagnosis, namespace }: { diagnosis: 
         )}
         {diagnosis.eventsError && (
           <li role="alert" className="text-xs text-fg-warning-contrast break-words" data-testid="diagnosis-events-error">
-            {t('diagnosis.eventsFailed', { defaultValue: 'Could not read the events: {{reason}}', reason: diagnosis.eventsError })}
+            {diagnosis.eventsReadBefore
+              ? t('diagnosis.eventsNotReadAgain', { defaultValue: 'Could not read the events again: {{reason}}', reason: diagnosis.eventsError })
+              : t('diagnosis.eventsFailed', { defaultValue: 'Could not read the events: {{reason}}', reason: diagnosis.eventsError })}
           </li>
         )}
       </ul>

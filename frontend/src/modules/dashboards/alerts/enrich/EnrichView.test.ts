@@ -168,10 +168,27 @@ describe('the alert window\'s context', () => {
     expect(draw('KubePodCrashLooping', labels, { allowed: false })).not.toContain('enrich-other-cluster')
   })
 
+  it('says why a Pod or Job holds no events that were not read, and "none" only when there are none', () => {
+    const why = 'reading the events took too long; open this again in a moment'
+    const none = moduleEn.dashboards.alertEnrich.eventsNone
+    const job = { namespace: 'batch', job_name: 'nightly-1' }
+    for (const [alert, at, reads] of [
+      ['KubePodCrashLooping', labels, (extra: object) => ({ pod: ok(podFact({ name: 'api-1', containers: [{ name: 'app', restart_count: 1, state: { waiting: { reason: 'CrashLoopBackOff' } } }], ...extra })) })],
+      ['KubeJobFailed', job, (extra: object) => ({ job: ok(jobFact({ name: 'nightly-1', failed: 1, ...extra })) })],
+    ] as const) {
+      const unread = draw(alert, at, reads({ events_error: why }))
+      expect(unread, alert).toContain(`The events could not be read: ${why}`)
+      expect(unread, alert).not.toContain(none)
+      const quiet = draw(alert, at, reads({ events: [] }))
+      expect(quiet, alert).toContain(none)
+      expect(quiet, alert).not.toContain('enrich-unreadable')
+    }
+  })
+
   it('has a catalog name for every part a read can fail in', () => {
     for (const lng of [moduleEn, moduleKo]) {
       const parts = lng.dashboards.alertEnrich.parts
-      expect(Object.keys(parts).sort()).toEqual(['job', 'jobPods', 'logs', 'node', 'nodeEvents', 'nodeUsage', 'pod', 'usage'])
+      expect(Object.keys(parts).sort()).toEqual(['events', 'job', 'jobPods', 'logs', 'node', 'nodeEvents', 'nodeUsage', 'pod', 'usage'])
     }
   })
 })

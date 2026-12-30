@@ -20,6 +20,7 @@ import { nodeAllocatedView, readyChangedAt } from './nodeAllocated'
 import { changesAllocated } from './nodePodsChange'
 import { drainLayer, drainView, type DrainState } from './drainState'
 import { useDrainStatusRead } from './useDrainStatusRead'
+import { eventsAreOf, eventsReadBefore } from '@/utils/keptEvents'
 
 // Byte-valued node resources shown in binary units ("977896124416" → "910.7Gi").
 export function formatCapacity(key: string, value: string | undefined): string {
@@ -88,11 +89,16 @@ export function useNodeData(name: string) {
     },
   })
 
-  const { data: nodeEvents, isLoading: eventsLoading, error: eventsError } = useQuery({
+  const { data: heldEvents, isLoading: eventsLoading, error: eventsError } = useQuery({
     queryKey: ['cluster', 'nodes', 'events', name],
     queryFn: () => api.getNodeEvents(name),
     enabled: !!name,
+    // a 503 says the cluster's events were not read in time: asking again by itself would add to the line
+    retry: (failures: number, error: Error) => (error as Error & { response?: { status?: number } })?.response?.status !== 503 && retryUnlessRefused(1)(failures, error),
   })
+
+  // events a failed read left behind are not those of a Node made again under this name
+  const nodeEvents = eventsAreOf(heldEvents, (nodeDescribe as { uid?: string } | undefined)?.uid) || !eventsError ? heldEvents : undefined
 
   const { data: drainStatusData, readError: drainStatusError } = useDrainStatusRead(name, drainId)
   // a drain status read that failed is said where the drain's own failure is, not left as a drain still going
@@ -107,7 +113,8 @@ export function useNodeData(name: string) {
     const podsArr = Array.isArray(nodePods) ? nodePods : []
     // pods that were not read (on the way, failed or refused) are no "0 pods"
     const podsUnread = !Array.isArray(nodePods)
-    const eventsArr = Array.isArray(nodeEvents) ? nodeEvents : []
+    // events not read (on the way, or failed) are no "0 events"
+    const eventsArr = Array.isArray(nodeEvents) ? nodeEvents : undefined
     const nodeMetric = Array.isArray(metrics)
       ? metrics.find((m: { name: string }) => m.name === name)
       : undefined
@@ -142,7 +149,7 @@ export function useNodeData(name: string) {
       : `${visibleStart + 1}-${Math.min(visibleEnd, filteredForView.length)} / ${filteredForView.length}`
 
     const podSummary = podsUnread ? '' : `Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, `
-    const summary = `${prefix}Node ${name} — ${podSummary}on screen ${visibleSummary}, events ${eventsArr.length}${unschedulable ? ', cordoned' : ''}`
+    const summary = `${prefix}Node ${name} — ${podSummary}on screen ${visibleSummary}, events ${eventsArr ? eventsArr.length : '?'}${eventsArr && eventsError ? ' (read before)' : ''}${unschedulable ? ', cordoned' : ''}`
 
     return {
       source: 'NodeInfo' as const,
@@ -187,17 +194,23 @@ export function useNodeData(name: string) {
           restart_count: p.restart_count,
           _link: buildResourceLink('Pod', p.namespace, p.name),
         })),
-        recent_events: (eventsArr as Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }>)
-          .slice(0, 10)
-          .map((e) => ({
-            type: e.type,
-            reason: e.reason,
-            message: e.message,
-            last_timestamp: e.last_timestamp,
-          })),
+        ...(eventsArr
+          ? {
+              recent_events: (eventsArr as Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }>)
+                .slice(0, 10)
+                .map((e) => ({
+                  type: e.type,
+                  reason: e.reason,
+                  message: e.message,
+                  last_timestamp: e.last_timestamp,
+                })),
+            }
+          : {}),
+        ...(eventsError ? { events_error: failureText(eventsError) } : {}),
+        ...eventsReadBefore(eventsArr, eventsError),
       },
     }
-  }, [name, nodePods, nodePodsError, nodeEvents, metrics, nodeDescribe, podFilter, podPage, drainStatus, drainError, drainReadError, drainCordoned, drainPods])
+  }, [name, nodePods, nodePodsError, nodeEvents, eventsError, metrics, nodeDescribe, podFilter, podPage, drainStatus, drainError, drainReadError, drainCordoned, drainPods])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,6 +46,7 @@ type windowCluster struct {
 	onNextPage      func(r *http.Request) // as kubeast:cache asks a page after the first
 	reviewsTogether int
 	events          []corev1.Event
+	cacheFails      atomic.Int32 // the status kubeast:cache's reads are answered with while set
 
 	mu          sync.Mutex
 	pages       map[string]int // every page of events asked, by user
@@ -171,6 +173,11 @@ func (a *windowCluster) serve(w http.ResponseWriter, r *http.Request) {
 		a.firstPages[user]++
 	}
 	a.mu.Unlock()
+	if code := int(a.cacheFails.Load()); code != 0 && user == overviewCacheUser {
+		reason := map[int]string{http.StatusUnauthorized: "Unauthorized", http.StatusForbidden: "Forbidden", http.StatusServiceUnavailable: "ServiceUnavailable"}[code]
+		writeStatus(w, code, reason, "no list now")
+		return
+	}
 	if user == overviewCacheUser && first && a.onCacheRead != nil {
 		a.onCacheRead(namespace)
 	}

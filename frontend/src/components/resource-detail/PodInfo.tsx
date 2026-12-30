@@ -44,6 +44,7 @@ import { ValueChip } from '@/components/ui/ValueChip'
 import type { Tone } from '@/components/ui/badgeTone'
 import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
 import { Divider } from '@/components/ui/Divider'
+import { eventsReadBefore } from '@/utils/keptEvents'
 
 interface Props {
   name: string
@@ -103,6 +104,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           containers?: Array<Record<string, unknown>>
           init_containers?: Array<Record<string, unknown>>
           events?: Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }>
+          events_error?: string
           volumes?: Array<Record<string, unknown>>
           qos_class?: string
           node_name?: string
@@ -110,12 +112,13 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           host_ip?: string
         }
       | undefined
-    const events = desc?.events ?? []
+    // events not read (on the way, or events_error) are no "0 events"
+    const events = Array.isArray(desc?.events) ? desc.events : undefined
     const containers = desc?.containers ?? []
     const restarts = containers.reduce((s, c) => s + Number((c.restart_count ?? 0) as number), 0)
     const notReady = containers.filter((c) => c.ready === false).length
     const prefix = notReady > 0 || restarts > 5 ? '⚠️ ' : ''
-    const summary = `${prefix}Pod ${name} (${namespace}) — status ${desc?.status ?? 'Unknown'}, phase ${desc?.phase ?? 'Unknown'}, containers: ${containers.length}${notReady ? ` (NotReady ${notReady})` : ''}, restart ${restarts}, events ${events.length}`
+    const summary = `${prefix}Pod ${name} (${namespace}) — status ${desc?.status ?? 'Unknown'}, phase ${desc?.phase ?? 'Unknown'}, containers: ${containers.length}${notReady ? ` (NotReady ${notReady})` : ''}, restart ${restarts}, events ${events ? events.length : '?'}${events && desc?.events_error ? ' (read before)' : ''}`
 
     return {
       source: 'PodInfo' as const,
@@ -144,12 +147,18 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         })),
         init_containers: desc?.init_containers?.slice(0, 5),
         volume_count: desc?.volumes?.length,
-        recent_events: events.slice(0, 10).map((e) => ({
-          type: e.type,
-          reason: e.reason,
-          message: e.message,
-          last_timestamp: e.last_timestamp,
-        })),
+        ...(events
+          ? {
+              recent_events: events.slice(0, 10).map((e) => ({
+                type: e.type,
+                reason: e.reason,
+                message: e.message,
+                last_timestamp: e.last_timestamp,
+              })),
+            }
+          : {}),
+        ...(desc?.events_error !== undefined ? { events_error: desc.events_error } : {}),
+        ...eventsReadBefore(events, desc?.events_error),
         ...diagnosisLayer(diagnosis),
         ...podLogTail(logRead),
       },

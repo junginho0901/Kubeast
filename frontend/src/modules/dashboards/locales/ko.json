@@ -259,7 +259,8 @@
         "node": "Node",
         "nodeEvents": "Node 이벤트",
         "job": "Job",
-        "jobPods": "Job의 Pod"
+        "jobPods": "Job의 Pod",
+        "events": "이벤트"
       }
     },
     "guided": {

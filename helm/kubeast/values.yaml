@@ -2766,8 +2766,9 @@ multicluster:
   # most half of them, rounded up; the only cluster takes them all.
   bigReadConcurrency: 2
   # How many lists of one object's events (the drawers' Events) one cluster gets
-  # at once; the rest wait. Priority and fairness counts such a list as up to 8
-  # of the about 49 seats of the API server's global-default level by default.
+  # at once; the rest wait up to 4 s, and past that the drawer opens without its
+  # events. Priority and fairness counts such a list as up to 8 of the about 49
+  # seats of the API server's global-default level by default.
   eventListConcurrency: 4
   # Where each registered cluster's API server places Kubeast's requests among
   # its other users' (API Priority and Fairness). Kubeast sends a cluster's

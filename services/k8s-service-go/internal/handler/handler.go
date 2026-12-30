@@ -365,7 +365,7 @@ func statusForError(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, k8s.ErrBadSelector), errors.Is(err, k8s.ErrBadQuery):
 		return http.StatusBadRequest
-	case errors.Is(err, k8s.ErrReadRoom):
+	case errors.Is(err, k8s.ErrReadRoom), errors.Is(err, k8s.ErrEventsNotRead):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, k8s.ErrTooManySamples), errors.Is(err, k8s.ErrQueryLimit):
 		return http.StatusUnprocessableEntity

@@ -27,6 +27,11 @@ describe('Chip', () => {
     expect(keys(true)).toEqual(keys(false))
   })
 
+  it('may show its choice as a soft fill and a line', () => {
+    expect(html(createElement(Chip, { selected: true, look: 'outlineWeak' }, 'a'))).toContain('data-look="outlineWeak"')
+    expect(html(createElement(Chip, { selected: true }, 'a'))).not.toContain('data-look')
+  })
+
   it('takes no press while loading', () => {
     const onClick = vi.fn()
     const el = Chip({ loading: true, onClick, children: 'a' })

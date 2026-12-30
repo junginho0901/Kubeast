@@ -133,7 +133,7 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
         </InfoSection>
       )}
 
-      <EventsSection events={describe?.events} error={describe?.events_error ?? refused} loading={isLoading || !groupKnown} />
+      <EventsSection events={describe?.events} error={describe?.events_error ?? (describe ? undefined : refused)} loading={isLoading || !groupKnown} />
     </>
   )
 }

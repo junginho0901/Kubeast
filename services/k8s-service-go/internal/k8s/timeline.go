@@ -29,7 +29,8 @@ type TimelineResult struct {
 	Events         []map[string]interface{} `json:"events"`
 	RolloutHistory []map[string]interface{} `json:"rollout_history"`
 	Summary        map[string]interface{}   `json:"summary"`
-	// FreshUntil is when the oldest kept read in it stops answering (timeline_kept.go); zero with none.
+	// FreshUntil is when the first of the kept reads in it stops answering (timeline_kept.go), for one past its time
+	// when it stops answering late readers; zero with none.
 	FreshUntil time.Time `json:"-"`
 	// ReadAnew says it also holds a read that is not kept, made again at the next asking.
 	ReadAnew bool `json:"-"`
@@ -81,6 +82,9 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	if !readAt.IsZero() {
 		res.Summary["read_at"] = readAt.UTC().Format(time.RFC3339)
 		res.FreshUntil, res.ReadAnew = until, anew
+		if age.usedOlder() {
+			res.Summary["newer_not_ready"] = true
+		}
 	}
 	return res, nil
 }
