@@ -507,6 +507,27 @@ func TestThePlacesAllComeBackWhileClustersAreRegisteredAndDeleted(t *testing.T) 
 	}
 }
 
+func TestATryWithNoPlaceOfAllLeftGivesItsClustersPlaceBack(t *testing.T) {
+	share := newClusterShare("t try", limits.NewSlots("t try", 1))
+	share.registered(2)
+	give, err := share.take(context.Background(), "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := share.tryTake("a"); ok || share.own.on("a").InUse() != 0 {
+		t.Errorf("taken %v, %d places of the cluster held", ok, share.own.on("a").InUse())
+	}
+	give()
+	give, ok := share.tryTake("a")
+	if !ok {
+		t.Fatal("a free place was not taken")
+	}
+	give()
+	if share.all.InUse() != 0 || share.own.on("a").InUse() != 0 {
+		t.Error("a place was not given back")
+	}
+}
+
 // What holds for the reads of the only cluster holds for those of one of several: they take turns, every object is
 // read, a place comes back from a read that fails, a read waiting for either place holds no page, and each take is
 // observed once.
