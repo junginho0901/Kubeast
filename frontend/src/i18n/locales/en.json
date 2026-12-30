@@ -5447,6 +5447,7 @@
       "usersError": "Could not read the users: {{reason}}",
       "changeError": "Not changed: {{reason}}",
       "grantGone": "The user no longer has a role on this cluster, so nothing was saved.",
+      "grantExists": "The user already has a role on this cluster, so nothing was saved. Change it in the list.",
       "roleSet": "Set {{user}}: {{role}}",
       "removed": "Removed {{user}}."
     },
@@ -5615,6 +5616,7 @@
       "adminUnknown": "Could not read the roles, so whether this user reaches every cluster is not known: {{reason}}",
       "changeError": "Not changed: {{reason}}",
       "grantGone": "The user no longer has a role on this cluster, so nothing was saved.",
+      "grantExists": "The user already has a role on this cluster, so nothing was saved. Change it in the list.",
       "chartBound": "a global admin or this cluster's Admin grants it",
       "roleSet": "Set {{cluster}}: {{role}}",
       "removed": "Removed access to {{cluster}}."

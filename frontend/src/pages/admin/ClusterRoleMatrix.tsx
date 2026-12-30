@@ -97,11 +97,16 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   const setMutation = useMutation({
     mutationFn: async (v: { clusterId: string; role: string; namespaces?: string[]; add?: boolean }) => {
       // A row that showed a role changes that grant as it is now: one removed since is not made again, and a change of
-      // the namespaces alone sends the role the grant has by now.
+      // the namespaces alone sends the role the grant has by now. A row that showed no role does not replace one the list
+      // did not show.
       const grant = await readGrant(v.clusterId)
       if (!v.add && !grant) {
         invalidate()
         throw new Error(tr('admin.userClusterRoles.grantGone', 'The user no longer has a role on this cluster, so nothing was saved.'))
+      }
+      if (v.add && grant) {
+        invalidate()
+        throw new Error(tr('admin.userClusterRoles.grantExists', 'The user already has a role on this cluster, so nothing was saved. Change it in the list.'))
       }
       if (v.namespaces && grant) v.role = grant.role // the done line names what was sent
       return api.setUserClusterRole(userID, v.clusterId, v.role, v.namespaces ?? grant?.namespaces)
@@ -144,7 +149,8 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
     } finally {
       setChecking(false)
     }
-    const ok = await askBeforeGrantSave(confirm, tr, grant, v.namespaces ?? grant?.namespaces)
+    // a grant the row did not show is refused: nothing to ask about
+    const ok = (add && !!grant) || await askBeforeGrantSave(confirm, tr, grant, v.namespaces ?? grant?.namespaces)
     if (ok) setMutation.mutate({ ...v, add })
     return ok
   }

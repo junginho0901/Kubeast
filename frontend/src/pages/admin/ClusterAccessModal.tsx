@@ -97,11 +97,16 @@ export default function ClusterAccessModal({
   const setMutation = useMutation({
     mutationFn: async (v: { userId: string; role: string; namespaces?: string[]; add?: boolean }) => {
       // A row changes its grant as it is now: one removed since is not made again, and a change of the namespaces alone
-      // sends the role the grant has by now.
+      // sends the role the grant has by now. Add does not replace a grant the list did not show: its empty namespaces box
+      // would lift that grant's limit.
       const grant = await readGrant(v.userId)
       if (!v.add && !grant) {
         invalidate()
         throw new Error(tr('cluster.access.grantGone', 'The user no longer has a role on this cluster, so nothing was saved.'))
+      }
+      if (v.add && grant) {
+        invalidate()
+        throw new Error(tr('cluster.access.grantExists', 'The user already has a role on this cluster, so nothing was saved. Change it in the list.'))
       }
       if (!v.add && v.namespaces && grant) v.role = grant.role // the done line names what was sent
       return api.setUserClusterRole(v.userId, cluster.id, v.role, v.namespaces ?? grant?.namespaces)

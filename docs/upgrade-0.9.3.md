@@ -10,11 +10,12 @@
 
 ## Check grants limited to namespaces
 
-From 0.7.0 to 0.9.2, a role change in the "Cluster access" screens could save the grant for the whole cluster, when it was made while the person's grants were still being read or just after their namespaces were set. The upgrade does not change stored grants, so check them once if you limit people to namespaces:
+From 0.7.0 to 0.9.2, a role change in the "Cluster access" screens could save the grant for the whole cluster, when it was made before the screen had read the person's grants, or while it still showed older ones, for example after another administrator set the namespaces. **Add** in a cluster's access window could do the same to a person who already had a role there. In the same way, a change of the namespaces could save an earlier role again. The upgrade does not change stored grants, so check them once if you limit people to namespaces:
 
-1. In Admin → Access Review, open **Cluster roles** and look at the **Namespaces** column. A person you meant to limit whose row says "whole cluster" is not limited. In the CSV the `namespaces` column is empty.
-2. The audit log helps to find them: a `user.cluster_role.set` row whose `after` has no `namespaces`, for a person and cluster that had them before, is such a change.
-3. Set the namespaces again in the person's "Cluster access".
+1. When the upgrade has finished and every frontend pod runs 0.9.3, have every administrator reload the Kubeast pages they had open, since a page from before the upgrade can still remove a limit.
+2. In Admin → Access Review, open **Cluster roles** and look at the **Namespaces** column. A person you meant to limit whose row says "whole cluster" is not limited. In the CSV the `namespaces` column is empty.
+3. The audit log helps to find them. Compare each `user.cluster_role.set` row with the one before it for the same person and cluster, which can also be an `access.request.approve` row. If `namespaces` in `after` is gone or changed where only the role was to change, or `role` went back to an earlier one, check whether that was meant. Rows with `via: oidc` come from single sign-on groups, which always give the whole cluster.
+4. Set the namespaces again in the person's "Cluster access".
 
 ## New values
 

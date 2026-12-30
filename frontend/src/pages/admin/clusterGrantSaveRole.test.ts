@@ -55,6 +55,11 @@ const row = (testId: string) => {
   const page = (pages.props.children as (items: unknown, nav: unknown) => unknown)(pages.props.items, null)
   return elementsOf(page, (p) => p.testId === testId)[0]
 }
+const addInWindow = (userId: string) => {
+  ;(one(modal(), 'cluster-access-add-user').props.onChange as (v: string) => void)(userId)
+  const [add] = elementsOf(modal(), (p) => p['data-testid'] === 'cluster-access-add-btn')
+  ;(add.props.onClick as () => void)()
+}
 const one = (tree: unknown, testId: string) => elementsOf(tree, (p) => p.testId === testId)[0]
 const refusal = (tree: unknown, testId: string) => textsOf(elementsOf(tree, (p) => p['data-testid'] === testId)).join('')
 
@@ -111,10 +116,47 @@ describe('a new grant', () => {
 
   it('is saved by the window\'s Add', async () => {
     t.shown = ''
-    ;(one(modal(), 'cluster-access-add-user').props.onChange as (v: string) => void)('u2')
-    const [add] = elementsOf(modal(), (p) => p['data-testid'] === 'cluster-access-add-btn')
-    ;(add.props.onClick as () => void)()
+    addInWindow('u2')
     await settle()
     expect(t.put).toEqual([['u2', 'c1', 'Read', []]])
+  })
+})
+
+describe('a row without a role over a grant the screen does not show', () => {
+  it.each([['limited', ['a']], ['for the whole cluster', undefined]])('sends nothing when the grant is %s, and says why', async (_, namespaces) => {
+    t.shown = ''
+    t.answered = [{ cluster_id: 'c1', role: 'Read', namespaces }]
+    ;(one(matrix(), 'cluster-role-c1').props.onChange as (v: string) => void)('Admin')
+    await settle()
+    expect(t.put).toEqual([])
+    expect(refusal(matrix(), 'cluster-role-matrix-refusal')).toContain('already has a role on this cluster')
+  })
+})
+
+describe("the window's Add for a person the list does not show", () => {
+  it.each([['is not read yet', ''], ['is older than the grant', 'Write']])('sends nothing over a limited grant when the list %s', async (_, shown) => {
+    t.shown = shown
+    t.answered = [{ user_id: 'u2', role: 'Read', namespaces: ['a'] }]
+    addInWindow('u2')
+    await settle()
+    expect(t.put).toEqual([])
+    expect(refusal(modal(), 'cluster-access-refusal')).toContain('already has a role on this cluster')
+  })
+
+  it('sends nothing over a grant for the whole cluster', async () => {
+    t.shown = ''
+    t.answered = [{ user_id: 'u2', role: 'Admin' }]
+    addInWindow('u2')
+    await settle()
+    expect(t.put).toEqual([])
+  })
+
+  it('sends nothing when the grants cannot be read, and says why', async () => {
+    t.shown = ''
+    t.offline = true
+    addInWindow('u2')
+    await settle()
+    expect(t.put).toEqual([])
+    expect(refusal(modal(), 'cluster-access-refusal')).toContain('Network Error')
   })
 })
