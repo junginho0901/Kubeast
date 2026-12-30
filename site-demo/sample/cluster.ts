@@ -1168,6 +1168,30 @@ export function podNodes(params: URLSearchParams) {
   return { nodes: [...byNode.values()].sort((a, b) => (a.node < b.node ? -1 : 1)), total: found.length, all: scoped.length, revision: now, source: 'index' }
 }
 // A box's card: no containers, so the Pod's window reads the Pod until the box's watch has sent its full row.
+// The Infra Map's pods (pods_map.go): one row each, [name, namespace, node, owner, labels, health, reason, restarts,
+// ended], the middle four places in the lists beside them.
+function podMap(namespace: string) {
+  const list = all('Pod', namespace || undefined).sort((x, y) => (x.metadata.namespace + '/' + x.metadata.name).localeCompare(y.metadata.namespace + '/' + y.metadata.name, 'en'))
+  const nodeNames: string[] = [], namespaces: string[] = [], reasons: string[] = [], owners: Obj[] = [], labelSets: Obj[] = []
+  const ownerKeys: string[] = [], labelKeys: string[] = []
+  const place = (keys: string[], key: string) => { const i = keys.indexOf(key); return i >= 0 ? i : keys.push(key) - 1 }
+  const rows = list.map((p) => {
+    const card = cardHealth(p)
+    const controller = (p.metadata.ownerReferences || []).find((r: Obj) => r.controller)
+    let owner = -1, labels = -1
+    if (controller) {
+      owner = place(ownerKeys, controller.kind + '/' + controller.name)
+      owners[owner] = { kind: controller.kind, name: controller.name }
+    }
+    const pairs = Object.entries(p.metadata.labels || {}).sort()
+    if (pairs.length) {
+      labels = place(labelKeys, JSON.stringify(pairs))
+      labelSets[labels] = p.metadata.labels
+    }
+    return [p.metadata.name, place(namespaces, p.metadata.namespace), place(nodeNames, p.spec.nodeName || ''), owner, labels, ({ ok: 0, warn: 1, error: 2 })[card.level], place(reasons, card.reason), restartsOf(p), p.status.phase === 'Succeeded' || p.status.phase === 'Failed' ? 1 : 0]
+  })
+  return { nodes: nodeNames, namespaces, owners, labels: labelSets, reasons, pods: rows, total: rows.length, over: false, limit: 3000, read_namespaces: null, revision: String(revision), source: 'index' }
+}
 function boxPod(p: Obj): Obj {
   const { level, reason } = cardHealth(p)
   return { name: p.metadata.name, namespace: p.metadata.namespace, node_name: p.spec.nodeName || '', pod_ip: p.status.podIP || '', status: podStatusText(p), phase: p.status.phase, restart_count: restartsOf(p), created_at: p.metadata.creationTimestamp, labels: p.metadata.labels ?? null, health: level, health_reason: reason }
@@ -1699,6 +1723,7 @@ export function clusterRead(route: string, params: URLSearchParams): Answer | nu
   if (a === 'networkpolicies' && b === 'check') return netpolCheck(params)
   if (a === 'pods' && b === 'page') return ok(podPage(params))
   if (a === 'pods' && b === 'nodes') return ok(podNodes(params))
+  if (a === 'pods' && b === 'map') return ok(podMap(params.get('namespace') || ''))
   if (a === 'pods' && b === 'on-node') return ok(onNode(params.get('node') || '', params.get('namespace') || undefined).map(boxPod))
   if (a === 'metrics' && b === 'nodes') return ok(nodeMetrics())
   if (a === 'metrics' && b === 'pods') return ok(podMetrics().filter((m) => !params.get('namespace') || m.namespace === params.get('namespace')).map((m) => (params.get('with_limits') ? m : { ...m, cpu_limit_millicores: undefined, memory_limit_bytes: undefined })))

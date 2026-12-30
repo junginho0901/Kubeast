@@ -99,7 +99,7 @@
   document.getElementById('trace-reset').addEventListener('click',()=>{state.trace='0';renderTrace();});
   new MutationObserver(renderAll).observe(root,{attributes:true,attributeFilter:['lang']});
 
-  // The demo: nine screens of the released console (demo/, built by site-demo/build.sh) on sample data answered in the
+  // The demo: ten screens of the released console (demo/, built by site-demo/build.sh) on sample data answered in the
   // page, never by a server. The script in the page's head gives the frame its address (KubeastDemo) while the
   // reader is on the way to it, or a press on a screen's button does before that; this takes it over from there. A picture of AI Chat
   // (KubeastDemo.picture) stands over the frame until the demo has drawn its first screen.
@@ -107,8 +107,8 @@
   (()=>{
     const demo=window.KubeastDemo,shell=document.getElementById('demo-shell'),frame=document.getElementById('product-demo'),viewport=document.getElementById('demo-viewport'),canvas=viewport.querySelector('.demo-canvas'),poster=document.getElementById('demo-poster'),video=poster.querySelector('video'),posterText=poster.querySelector('.demo-poster-text'),caption=poster.querySelector('figcaption p'),line=document.getElementById('demo-state'),snapshot=document.getElementById('demo-snapshot');
     const narrow=matchMedia('(max-width: 760px)'),still=matchMedia('(prefers-reduced-motion: reduce)');
-    const routes={dashboards:'/dashboards/service-overview',overview:'/overview',cluster:'/cluster-view',pods:'/workloads/pods',monitoring:'/monitoring',cost:'/cost',helm:'/helm/releases',audit:'/admin/audit',chat:'/ai-chat'};
-    const clips={dashboards:'dashboard-explain',overview:'overview',pods:'resource-drawer',helm:'helm',audit:'access-audit'};
+    const routes={dashboards:'/dashboards/service-overview',overview:'/overview',cluster:'/cluster-view',infra:'/infra-map',pods:'/workloads/pods',monitoring:'/monitoring',cost:'/cost',helm:'/helm/releases',audit:'/admin/audit',chat:'/ai-chat'};
+    const clips={dashboards:'dashboard-explain',overview:'overview',infra:'infra-map',pods:'resource-drawer',helm:'helm',audit:'access-audit'};
     const notes={cluster:['Cluster View','지도와 카드에서 Node별 Pod 배치를 보고 Pod를 열어 실시간 로그를 확인하세요.','See each node’s Pods on a map and as cards. Open a Pod to follow logs.'],monitoring:['Monitoring','Node와 Pod의 CPU와 메모리 사용량을 표에서 Namespace별로 봅니다.','Node and Pod CPU and memory usage in tables, narrowed by namespace.'],cost:['Cost','기간을 골라 Namespace와 워크로드별 OpenCost 비용을 비교하세요.','OpenCost allocations by namespace and workload, over the window you choose.']};
     let route='chat',mode='',loaded=false,chosen=false,fitted=null,ready=false,waited=false,late=0,leave=0;
     const shown=()=>mode==='phone'?'chat':route,started=()=>!!frame.getAttribute('src');
@@ -130,7 +130,7 @@
     }
     function hint(){
       if(mode==='phone')return shown()===route?t('준비된 질문을 누르거나 같은 질문을 입력해 보세요.','Pick a prepared question or type it.'):'';
-      return route==='chat'?t('예시 질문을 보내고 도구 결과와 대화 기록을 확인하세요.','Send a sample question and explore tool results and history.'):route==='cluster'?t('예시 데이터 · Pod 카드를 누르면 로그가 열리고 새 줄이 이어서 나옵니다.','Sample data · click a Pod card to open its log, which follows new lines.'):route==='pods'||route==='helm'?t('지우기·적용 같은 버튼은 이 페이지의 예시 데이터만 바꿉니다.','Buttons such as delete and apply change only this page’s sample data.'):t('예시 데이터 · 필터와 항목을 눌러 살펴보세요.','Sample data · explore the filters and items.');
+      return route==='chat'?t('예시 질문을 보내고 도구 결과와 대화 기록을 확인하세요.','Send a sample question and explore tool results and history.'):route==='cluster'?t('예시 데이터 · Pod 카드를 누르면 로그가 열리고 새 줄이 이어서 나옵니다.','Sample data · click a Pod card to open its log, which follows new lines.'):route==='infra'?t('예시 데이터 · 끌어서 돌리고 Pod를 눌러 보세요.','Sample data · drag to turn the map, click a Pod.'):route==='pods'||route==='helm'?t('지우기·적용 같은 버튼은 이 페이지의 예시 데이터만 바꿉니다.','Buttons such as delete and apply change only this page’s sample data.'):t('예시 데이터 · 필터와 항목을 눌러 살펴보세요.','Sample data · explore the filters and items.');
     }
     function show(first){
       press('data-demo-route',route);
