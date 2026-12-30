@@ -39,6 +39,11 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
+	// the screen says when the list was read, so it may be given one past its time while the next takes long
+	if queryParamBool(r, "late_ok", false) {
+		ctx = k8s.WithLateReads(ctx)
+	}
+
 	// read as the caller, so kept per identity: another user's answer is never served
 	cacheKey := h.svc.IdentityCacheKey(ctx, "timeline|ns|"+namespace+"|"+r.URL.RawQuery)
 
@@ -67,9 +72,12 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 // timelineKeepFor is how long a person's timeline answer is kept (0: not at all): 30 s with no kept read in it
 // (FreshUntil zero). An answer of kept reads alone is made from their rows each time, which checks the person again; one
 // that costs reads of its own to make again (ended marks, a read that is not kept) is kept, and no longer than the kept
-// reads answer.
+// reads answer. One that says a newer list is not ready is kept 5 s at most, so Refresh soon asks for it.
 func timelineKeepFor(result *k8s.TimelineResult, withEnded bool, now time.Time) time.Duration {
 	keep := 30 * time.Second
+	if result.Summary["newer_not_ready"] == true {
+		keep = 5 * time.Second
+	}
 	switch {
 	case result.FreshUntil.IsZero():
 		return keep

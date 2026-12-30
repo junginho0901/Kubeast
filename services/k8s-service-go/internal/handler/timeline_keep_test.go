@@ -29,3 +29,23 @@ func TestTimelineKeepForEndsWithTheKeptRead(t *testing.T) {
 		}
 	}
 }
+
+// An answer that says a newer list is not ready is kept 5 s at most.
+func TestTimelineKeepForIsFiveSecondsWithAListPastItsTime(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		left                time.Duration
+		withEnded, readAnew bool
+		want                time.Duration
+	}{
+		{time.Minute, false, true, 5 * time.Second},
+		{time.Minute, true, false, 5 * time.Second},
+		{2 * time.Second, false, true, 2 * time.Second},
+		{time.Minute, false, false, 0},
+	} {
+		result := &k8s.TimelineResult{FreshUntil: now.Add(c.left), ReadAnew: c.readAnew, Summary: map[string]interface{}{"newer_not_ready": true}}
+		if got := timelineKeepFor(result, c.withEnded, now); got != c.want {
+			t.Errorf("%v left, with ended %v, read anew %v: %v, want %v", c.left, c.withEnded, c.readAnew, got, c.want)
+		}
+	}
+}

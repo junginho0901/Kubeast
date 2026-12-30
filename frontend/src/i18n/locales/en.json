@@ -4639,7 +4639,8 @@
     "eventsCappedType": "The newest {{shown}} of the {{total}} {{type}} events in this range are listed.",
     "rolloutsError": "The rollouts could not be read, so none are listed.",
     "notReadIn": "Some namespaces are not counted here: {{parts}}",
-    "readAt": "Read at {{time}}. A list this large is read once in 30 seconds."
+    "readAt": "Read at {{time}}. A list this large is read once in 30 seconds.",
+    "readAtLate": "Read at {{time}}. A newer list is not ready yet. Press Refresh in a moment."
   },
   "adminOrg": {
     "title": "Teams",

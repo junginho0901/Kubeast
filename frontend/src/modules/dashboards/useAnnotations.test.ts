@@ -3,11 +3,14 @@ import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
+import { client } from '@/services/api/client'
 import { queryApi } from './api'
 import { drawMarks, type AnnotationMark, type MarkColours } from './annotations'
 import { notesKey, notesRange, type HandAnnotation, type HandAnnotationList } from './handAnnotations'
 import { marksLive, refreshedOnPress } from './timeRange'
 import { queryStepFor, useAnnotations } from './useAnnotations'
+
+vi.mock('@/services/api/client', async (original) => ({ ...(await original<object>()), client: { get: vi.fn() } }))
 
 const ID = '00000000-0000-4000-8000-000000000007'
 const FROM = Date.parse('2026-12-01T00:00:00Z')
@@ -123,6 +126,25 @@ describe('reading again', () => {
 
   it('is read again on a press of Refresh', () => {
     for (const part of ['annotations', 'annotation-queries', 'notes', 'alert-lane']) expect(refreshedOnPress(['dashboards', part])).toBe(true)
+  })
+})
+
+// The annotations say no read time, so they do not ask for a list past its time (late_ok).
+describe('the timeline read of the annotations', () => {
+  it.each(['', 'shop'])('does not ask with late_ok (namespace "%s")', async (namespace) => {
+    const get = vi.mocked(client.get)
+    get.mockReset().mockResolvedValue({ data: {} })
+    const qc = new QueryClient()
+    const Marks = () => {
+      useAnnotations({ namespace, rollouts: true, events: 'all', queries: [] }, true, Date.now() - 3_600_000, Date.now(), Date.now())
+      return null
+    }
+    renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(Marks)))
+    const query = qc.getQueryCache().find({ queryKey: ['dashboards', 'annotations', namespace, 1, ''], exact: true })
+    await (query!.options.queryFn as (context: object) => Promise<unknown>)({ signal: new AbortController().signal })
+    const config = get.mock.calls[get.mock.calls.length - 1]?.[1]
+    expect(config?.params).toMatchObject({ shared: true })
+    expect(config?.params).not.toHaveProperty('late_ok', true)
   })
 })
 

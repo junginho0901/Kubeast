@@ -79,7 +79,7 @@ export default function Timeline() {
   const eventType = eventFilter === 'all' ? undefined : eventFilter
   const { data: timeline, isLoading, isFetching, error, errorUpdatedAt, refetch } = useQuery({
     queryKey: ['timeline', allNamespaces ? '*' : namespace, hours, eventFilter],
-    queryFn: () => (allNamespaces ? api.getClusterTimeline(hours, 500, eventType) : api.getNamespaceTimeline(namespace, hours, 500, eventType)),
+    queryFn: () => (allNamespaces ? api.getClusterTimeline(hours, 500, eventType, undefined, true) : api.getNamespaceTimeline(namespace, hours, 500, eventType, undefined, true)),
     staleTime: 15000,
     // past the limit the Refresh button asks again
     retry: retryUnlessTimedOut(1),
@@ -146,6 +146,7 @@ export default function Timeline() {
           listed_events: timeline.events?.length ?? 0, events_matching: timeline.summary.events_matching,
           rollouts_error: timeline.summary.rollouts_error,
           read_at: timeline.summary.read_at,
+          newer_not_ready: timeline.summary.newer_not_ready,
           not_read_in: timeline.summary.not_read_in,
         },
         // the line about old events, where the screen draws it
@@ -289,7 +290,9 @@ export default function Timeline() {
       )}
       {held?.summary.read_at && (
         <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-read-at" title={absoluteTitle(held.summary.read_at)}>
-          {t('timeline.readAt', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A list this large is read once in 30 seconds.' })}
+          {held.summary.newer_not_ready
+            ? t('timeline.readAtLate', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A newer list is not ready yet. Press Refresh in a moment.' })
+            : t('timeline.readAt', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A list this large is read once in 30 seconds.' })}
         </p>
       )}
       {held?.summary.not_read_in && (
