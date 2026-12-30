@@ -162,11 +162,54 @@ describe('placeLabels and the lines to the names', () => {
     expect(placeLabels([plate([[88, 150]])], { width: 600, height: 400 })).toEqual([])
   })
 
-  it('puts the name of a failing Ingress and Service before that of a failing pod', () => {
-    const model = buildInfraMap(reads({ pods: podMap([{ app: 'web', health: 2 }]), services: { items: [svc('web', 'web')] }, ingresses: { items: [{ name: 'front', namespace: 'shop', hosts: [], backends: ['web'] }] } }))
+  // pods of one health behind the Service `web`, the Service `empty` with no pod, and an Ingress in front of each
+  const problemsOf = (pods: number, health: 1 | 2) => {
+    const model = buildInfraMap(
+      reads({
+        pods: podMap(Array.from({ length: pods }, () => ({ app: 'web', health }))),
+        services: { items: [svc('web', 'web'), svc('empty', 'gone')] },
+        ingresses: { items: [{ name: 'front', namespace: 'shop', hosts: [], backends: ['web'] }, { name: 'away', namespace: 'shop', hosts: [], backends: ['empty'] }] },
+      }),
+    )
     const data = { model, layout: layoutInfraMap(model), shown: { services: true, entries: true } }
-    const of = Object.fromEntries(labelsOf(at, data, names, null, null).labels.map((l) => [l.text, l.priority]))
+    return labelsOf(at, data, names, null, null).labels.filter((l) => l.tone === 'error' || l.tone === 'warn')
+  }
+  const priorities = (labels: Label[]) => Object.fromEntries(labels.map((l) => [l.text, l.priority]))
+  // each with a box of its own, far from the others, so that only the order decides which are written
+  const written = (labels: Label[]) =>
+    placeLabels(
+      labels.map((l, i) => {
+        const x = 100 + (i % 6) * 200
+        const y = 100 + Math.floor(i / 6) * 80
+        return { ...l, x, y, own: { l: x - 10, t: y, r: x + 10, b: y + 20 } }
+      }),
+      { width: 1400, height: 1000 },
+    ).map((l) => l.text)
+
+  it('puts the name of a failing Ingress and Service before that of a failing pod', () => {
+    const labels = problemsOf(40, 2)
+    const of = priorities(labels)
     expect(of['✕ front']).toBeLessThan(of['✕ pod-0000'])
     expect(of['✕ web']).toBeLessThan(of['✕ pod-0000'])
+    expect(written(labels)).toEqual(expect.arrayContaining(['✕ front', '✕ web']))
+  })
+
+  it('does the same among warnings', () => {
+    const labels = problemsOf(40, 1)
+    expect([priorities(labels)['▲ empty'], priorities(labels)['▲ away']].every((p) => p !== undefined)).toBe(true)
+    expect(written(labels)).toEqual(expect.arrayContaining(['▲ empty', '▲ away']))
+  })
+
+  it('never puts a warning before an error', () => {
+    const of = priorities(problemsOf(40, 2))
+    expect(of['✕ pod-0000']).toBeLessThan(of['▲ empty'])
+  })
+
+  it('does not rank by kind where there are no more problems than names', () => {
+    for (const [health, mark] of [[1, '▲'], [2, '✕']] as const) {
+      const labels = problemsOf(2, health)
+      expect(labels.length).toBeLessThanOrEqual(MAX_PROBLEM_NAMES)
+      expect(new Set(labels.filter((l) => l.text.startsWith(mark)).map((l) => l.priority)).size).toBe(1)
+    }
   })
 })

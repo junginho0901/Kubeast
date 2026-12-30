@@ -293,6 +293,7 @@ export function labelsOf(project: Project, data: LabelData, names: LayerNames, s
   const narrow = !!options.narrow
   const is = (found: Found | null, kind: Found['kind'], i: number) => found?.kind === kind && found.index === i
   const related = selected ? relatedTo(model, selected) : null
+  const podProblems: Label[] = []
   for (const kind of ['nodes', 'pods', 'services', 'entries'] as const) {
     if ((kind === 'services' && !shown.services) || (kind === 'entries' && !shown.entries)) continue
     model[kind].forEach((object, i) => {
@@ -309,16 +310,22 @@ export function labelsOf(project: Project, data: LabelData, names: LayerNames, s
       const near = !!related && kind !== 'pods' && related[kind].has(i)
       // of what a selection does not light, only the pointer writes a name
       if (!chosen && !pointed && !near && !(problem && (!related || related[kind].has(i)))) return
-      // a failing node, Ingress or Service is named before a failing pod: there are far more pods
-      const priority = pointed ? 0 : chosen ? 1 : problem ? (object.state === 'error' ? (kind === 'pods' ? 2.05 : 2) : 2.1) : 4
+      const priority = pointed ? 0 : chosen ? 1 : problem ? (object.state === 'error' ? 2 : 2.1) : 4
       const notRead = kind === 'nodes' && object.state === 'unknown' ? ` (${names.nodeNotRead})` : ''
       const mark = MARK[object.state]
       const text = narrow && problem && !chosen && !pointed ? mark.trim() : `${mark}${middle(object.name, 28)}${notRead}`
       const at = project([box.p[0], box.p[1] + box.s[1] / 2, box.p[2]])
       if (!at) return
       const tone = chosen ? 'selected' : object.state === 'error' ? 'error' : object.state === 'warn' ? 'warn' : 'plain'
-      labels.push({ key: object.id, text, x: at.x, y: at.y, priority, tone, own, hovered: pointed || undefined })
+      const made: Label = { key: object.id, text, x: at.x, y: at.y, priority, tone, own, hovered: pointed || undefined }
+      labels.push(made)
+      if (kind === 'pods' && problem && !chosen && !pointed) podProblems.push(made)
     })
+  }
+  // where not every problem gets a name, a node, Ingress or Service goes before a pod of the same state: pods are far
+  // more; an error still goes before a warning
+  if (labels.filter((l) => l.tone === 'error' || l.tone === 'warn').length > MAX_PROBLEM_NAMES) {
+    for (const l of podProblems) l.priority += 0.05
   }
 
   const add = (key: string, text: string, p: Vec3, priority: number, tone: Label['tone'], spots: (at: { x: number; y: number }) => Array<[number, number]>, more?: Pick<Label, 'within' | 'keepOff'>) => {

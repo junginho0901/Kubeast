@@ -238,6 +238,39 @@ describe('the scene', () => {
     expect(second.let_go.size).toBe(second.all.size)
   })
 
+  // a scene whose rings may move
+  const moving = (data: SceneData) => {
+    const scene = createScene({} as HTMLCanvasElement, { strict: false, still: false, onFrame: () => {} })!
+    scene.setSize(1200, 800)
+    scene.setData(data)
+    step()
+    return scene
+  }
+
+  it('moves no ring out from a problem the selection does not light', () => {
+    const data = map(true)
+    const moved = () => meshes().filter((m) => m.renderOrder === 3).reduce((n, m) => n + m.count, 0)
+    moving(data)
+    const errors = (['nodes', 'pods', 'services', 'entries'] as const).reduce((n, k) => n + data.model[k].filter((o) => o.state === 'error').length, 0)
+    expect(moved()).toBe(errors)
+    moving({ ...data, related: { nodes: new Set(), pods: new Set(), services: new Set(), entries: new Set() } })
+    expect(moved()).toBe(0)
+  })
+
+  it('lets go of every material on leaving, those of the marks too', () => {
+    const scene = moving(map(false))
+    const all = new Set<THREE.Material>()
+    drawn.scene!.traverse((o) => {
+      const material = (o as THREE.Mesh).material as THREE.Material | undefined
+      if (material) all.add(material)
+    })
+    expect(all.size).toBeGreaterThan(5)
+    const let_go = new Set<THREE.Material>()
+    for (const m of all) m.addEventListener('dispose', () => let_go.add(m))
+    scene.dispose()
+    expect(let_go.size).toBe(all.size)
+  })
+
   it('greys the healthy of every namespace alike', () => {
     const model = buildInfraMap(reads({ pods: podMap([{ ns: 'a' }, { ns: 'b' }, { ns: 'c' }]) }))
     const data: SceneData = { ...map(true), model, layout: layoutInfraMap(model), lines: [] }
