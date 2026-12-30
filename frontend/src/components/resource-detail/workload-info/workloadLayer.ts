@@ -5,6 +5,7 @@ import { replicaSetOwnerRow } from '../netstoreDetail'
 import { boolText, formatToleration, toPorts } from './workloadInfoFormatters'
 import { workloadPodsLayer } from './workloadPodsLayer'
 import { diagnosisLayer, type Diagnosis } from '../diagnosis/diagnose'
+import { eventsReadBefore } from '@/utils/keptEvents'
 
 type Fields = Record<string, any>
 
@@ -286,6 +287,7 @@ export function workloadLayer({
       ...(pods.pageOnly ? { pods_total: pods.total, pods_not_running: pods.notRunning, pods_page_only: true } : {}),
       ...(events ? { recent_events: events.slice(0, 10) } : {}),
       ...(desc?.events_error !== undefined ? { events_error: desc.events_error } : {}),
+      ...eventsReadBefore(events, desc?.events_error),
       ...jobsLayer,
     } as Fields,
   }

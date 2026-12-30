@@ -3369,7 +3369,8 @@
       "conditionsLastTransition": "Last transition",
       "events": "이벤트",
       "eventsUnread": "이벤트를 불러오지 못했습니다.",
-      "eventsError": "이벤트를 불러오지 못했습니다: {{error}}"
+      "eventsError": "이벤트를 불러오지 못했습니다: {{error}}",
+      "eventsReadBefore": "이벤트를 새로 읽지 못했습니다: {{error}}. 전에 읽은 이벤트를 보여 드립니다."
     },
     "manifest": {
       "loading": "불러오는 중…"
@@ -6111,6 +6112,7 @@
     "Events": "이벤트",
     "Could not load the events.": "이벤트를 불러오지 못했습니다.",
     "Could not load the events: {{error}}": "이벤트를 불러오지 못했습니다: {{error}}",
+    "Could not read the events again: {{error}}. Showing the events read before.": "이벤트를 새로 읽지 못했습니다: {{error}}. 전에 읽은 이벤트를 보여 드립니다.",
     "Logs": "로그",
     "Labels": "레이블",
     "Annotations": "어노테이션",
@@ -7477,6 +7479,7 @@
     "title": "What is wrong",
     "omitted": "{{n}}개는 보이지 않습니다.",
     "eventsFailed": "이벤트를 읽지 못했습니다: {{reason}}",
+    "eventsNotReadAgain": "이벤트를 새로 읽지 못했습니다: {{reason}}",
     "severity": {
       "critical": "심각",
       "warning": "경고",

@@ -38,6 +38,8 @@ export interface Diagnosis {
   omitted: number
   /** why the events could not be listed */
   eventsError?: string
+  // the events the findings were made from were read before the read that failed
+  eventsReadBefore?: boolean
   /** why the pods of an unavailable workload could not be listed */
   podsError?: string
 }
@@ -122,7 +124,7 @@ function warningEvents(events: unknown, used: Set<unknown>): DiagnosisItem[] {
 function finish(items: DiagnosisItem[], d: Fields | undefined, extra: Partial<Diagnosis> = {}): Diagnosis {
   const sorted = items.map((item, i) => ({ item, i })).sort((a, b) => RANK[a.item.severity] - RANK[b.item.severity] || a.i - b.i).map((x) => x.item)
   const eventsError = str(d?.events_error) || undefined
-  return { items: sorted.slice(0, MAX_ITEMS), omitted: Math.max(0, sorted.length - MAX_ITEMS), ...(eventsError ? { eventsError } : {}), ...extra }
+  return { items: sorted.slice(0, MAX_ITEMS), omitted: Math.max(0, sorted.length - MAX_ITEMS), ...(eventsError ? { eventsError } : {}), ...(eventsError && Array.isArray(d?.events) ? { eventsReadBefore: true } : {}), ...extra }
 }
 
 const claimNames = (d: Fields): string[] => {
@@ -318,7 +320,7 @@ export function diagnosisLayer(diagnosis: Diagnosis | undefined) {
     text: [CODE_EN[item.code], item.reason, item.message, ...item.facts.map(fillFact)].filter(Boolean).join(' | '),
   }))
   const notes = [
-    ...(diagnosis.eventsError ? [`Could not read the events: ${diagnosis.eventsError}`] : []),
+    ...(diagnosis.eventsError ? [`Could not read the events${diagnosis.eventsReadBefore ? ' again' : ''}: ${diagnosis.eventsError}`] : []),
     ...(diagnosis.podsError ? [`Could not list the Pods: ${diagnosis.podsError}`] : []),
     ...(diagnosis.omitted > 0 ? [`${diagnosis.omitted} more findings not listed`] : []),
   ]
