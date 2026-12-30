@@ -2,7 +2,9 @@ package k8s
 
 import (
 	"context"
+	"math/rand/v2"
 	"net/http"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +15,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
@@ -100,6 +103,71 @@ func TestAReadThatGaveItsPlaceUpGoesOnWhereItWas(t *testing.T) {
 	// the cluster's events are the same: the read that gave its place up counts each once
 	if got, want := b.again.Summary["events_matching"], b.first.Summary["events_matching"]; got != want {
 		t.Errorf("%v events read again, %v read first", got, want)
+	}
+}
+
+// Reads of several clusters, some that yield and some that leave, give back every place, their cluster's share too.
+func TestYieldingReadsOfSeveralClustersGiveEveryPlaceBack(t *testing.T) {
+	turns(t, 3)
+	share := newClusterShare("t clusters", limits.NewSlots("t clusters", 2))
+	bigReadShare = share
+	share.registered(2)
+	var now, most atomic.Int32
+	var wg sync.WaitGroup
+	ids := []cluster.ID{"a", "b", "c"}
+	for i := range 24 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 20 {
+				ctx, cancel := context.WithCancel(context.Background())
+				ctx, _ = WithClusterCalls(ctx, ids[i%3], func() {})
+				if i%2 == 0 {
+					ctx = yielding(ctx)
+				}
+				if rand.IntN(4) == 0 {
+					time.AfterFunc(time.Duration(rand.IntN(400))*time.Microsecond, cancel)
+				}
+				func() {
+					var read pagedRead
+					defer read.done()
+					for range 11 {
+						if read.nextPage(ctx) != nil {
+							return
+						}
+						n := now.Add(1)
+						for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+						}
+						if own := share.own.on(ids[i%3]).InUse(); own > 1 {
+							t.Errorf("%d places of one cluster", own)
+						}
+						for range rand.IntN(30) {
+							runtime.Gosched()
+						}
+						now.Add(-1)
+					}
+				}()
+				cancel()
+			}
+		}()
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(60 * time.Second):
+		t.Fatal("stuck: a place was not given back")
+	}
+	if most.Load() > 2 {
+		t.Errorf("%d pages at once with two places", most.Load())
+	}
+	for _, id := range ids {
+		if n := share.own.on(id).InUse(); n != 0 {
+			t.Errorf("%s: %d places left", id, n)
+		}
+	}
+	if n := share.all.InUse(); n != 0 {
+		t.Errorf("%d places left of all", n)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -409,6 +410,57 @@ func TestARefusalOfTheReadAgainForgetsWhatWasKept(t *testing.T) {
 	}
 	if n := l.room.places.InUse(); n != 0 {
 		t.Errorf("%d places taken after the refusal", n)
+	}
+}
+
+// A 401 of kubeast:cache on the read made again is the caller's answer, and what was kept is forgotten.
+func TestAnUnauthorizedReadAgainIsReturnedAndEndsWhatWasKept(t *testing.T) {
+	l := lateReads(t, bulkEvents(), nil)
+	timelineOf(t, l.s, wideCaller("first@example.com"), "bulk")
+	l.api.cacheFails.Store(http.StatusUnauthorized)
+	l.clock.advance(31 * time.Second)
+	a := <-ask(l.s, lateCaller("a@example.com"), "bulk")
+	if !apierrors.IsUnauthorized(a.err) || l.room.places.InUse() != 0 {
+		t.Errorf("err %v, %d places", a.err, l.room.places.InUse())
+	}
+}
+
+// A read made again ends at three minutes with no one waiting for it, and goes on for one who waits.
+func TestAReadMadeAgainEndsAtThreeMinutesWithNoOneWaiting(t *testing.T) {
+	for name, waits := range map[string]bool{"no one waits": false, "one waits": true} {
+		t.Run(name, func(t *testing.T) {
+			l := lateReads(t, bulkEvents(), nil)
+			first := l.aged(t, "bulk")
+			again := l.clock.read()
+			one := ask(l.s, lateCaller("a@example.com"), "bulk")
+			l.waitFor(t, 1)
+			if !eventually(t, 5*time.Second, func() bool { return l.gate.arrived.Load() == 1 }) {
+				t.Fatal("no second page asked")
+			}
+			l.clock.advance(15 * time.Second)
+			saidRead(t, answered(t, one), first, true)
+			var other <-chan timelineAnswer
+			if waits {
+				other = ask(l.s, wideCaller("b@example.com"), "bulk")
+				unanswered(t, other, "one who takes no late read")
+			}
+			l.clock.advance(164 * time.Second)
+			if n := l.gate.left.Load(); n != 0 {
+				t.Fatalf("cut before three minutes: %d", n)
+			}
+			l.clock.advance(2 * time.Second)
+			if cut := eventually(t, 2*time.Second, func() bool { return l.gate.left.Load() == 1 }); cut == waits {
+				t.Fatalf("cut %v with one waiting %v", cut, waits)
+			}
+			l.gate.free()
+			if waits {
+				saidRead(t, answered(t, other), again, false)
+			}
+			settle(t, l.s)
+			if n := bigReadShare.all.InUse(); n != 0 {
+				t.Errorf("%d big read places left", n)
+			}
+		})
 	}
 }
 

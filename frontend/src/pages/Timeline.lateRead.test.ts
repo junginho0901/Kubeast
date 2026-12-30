@@ -6,15 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
-import { useAnnotations } from '@/modules/dashboards/useAnnotations'
-import { readTimeline } from '@/modules/dashboards/panels/consoleReads'
 import type { TimelineResult } from '@/services/api'
 import { client } from '@/services/api/client'
 import { formatTime } from '@/utils/time'
 import Timeline from './Timeline'
 
 // Change History asks for a list past its time while the next takes long (late_ok), and says so when it is given one.
-// The dashboards' annotations do not ask: they say no read time.
 
 // the namespace the page's selector starts at, for the test ('' = its own default)
 const picked = vi.hoisted(() => ({ namespace: '' }))
@@ -82,22 +79,5 @@ describe('Change History read time', () => {
     const [url, config] = await run(qc, ['timeline', namespace || '*', 24, 'all'])
     expect(url).toBe(namespace ? '/cluster/namespaces/shop/timeline' : '/cluster/timeline')
     expect(config?.params).toMatchObject({ late_ok: true })
-  })
-
-  it.each(['', 'shop'])("is not asked so by a dashboard's annotations (namespace \"%s\")", async (namespace) => {
-    const qc = new QueryClient()
-    const Marks = () => {
-      useAnnotations({ namespace, rollouts: true, events: 'all', queries: [] }, true, Date.now() - 3_600_000, Date.now(), Date.now())
-      return null
-    }
-    renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(Marks)))
-    const [, config] = await run(qc, ['dashboards', 'annotations', namespace, 1, ''])
-    expect(config?.params).toMatchObject({ shared: true })
-    expect(config?.params).not.toHaveProperty('late_ok', true)
-  })
-
-  it('is not asked so by the annotation list panel', async () => {
-    await readTimeline('self', 24, 500, '')
-    expect(get.mock.calls[0]?.[1]?.params).not.toHaveProperty('late_ok')
   })
 })

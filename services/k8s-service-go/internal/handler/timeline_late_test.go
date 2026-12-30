@@ -6,11 +6,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 
@@ -72,6 +75,58 @@ func (a *pagedEventsAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, _ = io.WriteString(w, `{"apiVersion":"v1","kind":"EventList","metadata":{"resourceVersion":"1"`+next+`},"items":[]}`)
+}
+
+// An answer that says a newer list is not ready is kept for its person 5 s, so Refresh soon asks again. The events here
+// are the list past its time, and each kind of the rollouts is one page, read for this answer.
+func TestAnAnswerWithAListPastItsTimeIsKeptFiveSeconds(t *testing.T) {
+	restore := k8s.SetKeptTimesForTest(time.Nanosecond, 0)
+	t.Cleanup(restore)
+	api := &pagedEventsAPI{}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	blob := strings.Replace(middlewareKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)
+	mr := miniredis.RunT(t)
+	port, err := strconv.Atoi(mr.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := k8s.NewService(context.Background(), canIRegistry{blob: blob}, false, cache.New(mr.Host(), port, 0, ""), k8s.ServiceOptions{Impersonation: true, NoInformers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{svc: svc}
+	ask := func(query string) (older bool) {
+		rec := askAs(h.GetClusterTimeline, "/api/v1/timeline?hours=24&limit=500&late_ok=true"+query, person("a"))
+		var out struct {
+			Summary map[string]interface{} `json:"summary"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %v", query, rec.Code, err)
+		}
+		return out.Summary["newer_not_ready"] == true
+	}
+	if ask("") {
+		t.Fatal("the first answer is of a list past its time")
+	}
+	before := mr.Keys()
+	t.Cleanup(api.hold()) // before restore, which waits for the read made again
+	if !ask("&type=Normal") {
+		t.Fatal("no list past its time")
+	}
+	var stored []string
+	for _, key := range mr.Keys() {
+		if !slices.Contains(before, key) {
+			stored = append(stored, key)
+		}
+	}
+	if len(stored) != 1 || mr.TTL(stored[0]) != 5*time.Second {
+		t.Fatalf("stored %v for %v, want one for 5 s", stored, mr.TTL(strings.Join(stored, "")))
+	}
+	mr.FastForward(5 * time.Second)
+	if mr.Exists(stored[0]) {
+		t.Error("the answer is still stored after 5 s")
+	}
 }
 
 // Only a request with late_ok=true is given a list past its time, and what one was given is not the answer of the same

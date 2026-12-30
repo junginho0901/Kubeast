@@ -77,6 +77,37 @@ func TestAReadMadeAgainKeepsNothingOfTheRequestsRecord(t *testing.T) {
 	}
 }
 
+// Of two reads past their time the one longest past gives its room first.
+func TestTheReadLongestPastItsTimeGivesItsRoomFirst(t *testing.T) {
+	room := keptSettings(t, 2, 1<<30, 30*time.Second)
+	keptLateAge = 2 * time.Minute
+	clock := newKeptClock()
+	var k keptWindows[int]
+	for _, key := range []string{"b", "a"} {
+		k.put(key, 1, clock.read(), 1)
+		clock.advance(5 * time.Second)
+	}
+	clock.advance(31 * time.Second)
+	k.put("new", 1, clock.read(), 1)
+	if k.holds("b") || !k.holds("a") || room.places.InUse() != 2 {
+		t.Errorf("b %v, a %v, %d places", k.holds("b"), k.holds("a"), room.places.InUse())
+	}
+	clock.advance(time.Hour)
+}
+
+// With no room for the new read of a key, the one before is gone.
+func TestANewReadWithNoRoomEndsTheOldOne(t *testing.T) {
+	keptSettings(t, 32, 20, 30*time.Second)
+	keptLateAge = 2 * time.Minute
+	clock := newKeptClock()
+	var k keptWindows[int]
+	k.put("k", 1, clock.read(), 10)
+	if r := k.put("k", 2, clock.read(), 21); !r.readAt.IsZero() || k.holds("k") {
+		t.Errorf("read at %v, held %v", r.readAt, k.holds("k"))
+	}
+	clock.advance(time.Hour)
+}
+
 // K18: a drop that comes after another read took the key leaves that read.
 func TestALateDropLeavesTheReadThatTookItsKey(t *testing.T) {
 	room := keptSettings(t, 32, 1<<30, 30*time.Second)
