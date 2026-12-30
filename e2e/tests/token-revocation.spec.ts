@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { stubDefaultModel } from './stub-default-model'
 
 // H11: bumping a user's token_version (cluster grant change, role change,
 // password reset) revokes every token issued so far on every service, not
@@ -24,6 +25,11 @@ async function login(request: APIRequestContext, email: string, password: string
 }
 
 test.describe('token revocation (H11)', () => {
+  // the ai-service config probe answers 200 only with a default model
+  let removeModel: Awaited<ReturnType<typeof stubDefaultModel>> | undefined
+  test.beforeAll(async ({ request }) => { removeModel = await stubDefaultModel(request) })
+  test.afterAll(async ({ request }) => { await removeModel?.(request) })
+
   test('a cluster-grant change revokes the tokens already issued, on every service', async ({ request }) => {
     test.setTimeout(REVOKE_WITHIN_MS * 2 + 30_000)
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)

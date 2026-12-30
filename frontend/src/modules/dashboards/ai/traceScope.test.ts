@@ -4,10 +4,11 @@ import { fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 const post = vi.hoisted(() => vi.fn())
 const get = vi.hoisted(() => vi.fn(async () => ({ data: [{ name: 'ledger-batch' }, { name: 'quote-desk' }] })))
 const tags = vi.hoisted(() => vi.fn())
+const me = vi.hoisted(() => ({ grant: undefined as Record<string, string[]> | undefined }))
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: { permissions_matrix: { c1: ['ai.tool.dashboards_assist', 'resource.dashboard.read', 'resource.dashboard.write'] } } }),
+  useQuery: () => ({ data: { permissions_matrix: { c1: ['ai.tool.dashboards_assist', 'resource.dashboard.read', 'resource.dashboard.write'] }, cluster_namespaces: me.grant } }),
   useQueryClient: () => ({ getQueryData: () => undefined, fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
 }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => 'on' }))
@@ -40,6 +41,7 @@ beforeEach(() => {
   fakeUnmount()
   post.mockReset()
   tags.mockReset()
+  me.grant = undefined
 })
 
 describe('the namespace of a trace query', () => {
@@ -80,6 +82,12 @@ describe('the namespace of a trace query', () => {
     for (const words of ['slow in quote-desk', 'quote-desk 느린 요청', 'errors in the default namespace', 'the quote-desk service in quote-desk', 'pods in quote-desk', 'errors of quote-desk pods', 'quote-desk 파드 오류', 'quote-desk의 앱 오류']) expect(left(words), words).toHaveLength(1)
   })
 
+  it('is not told of the one namespace a grant is limited to', () => {
+    const left = (grant: string[]) => traceNamespaceLeft('slow in quote-desk', ['quote-desk', 'ledger-batch'], '{ status = error }', ATTRIBUTE, grant)
+    expect(left(['quote-desk'])).toEqual([])
+    expect(left(['quote-desk', 'ledger-batch'])).toEqual(['quote-desk'])
+  })
+
   it('is not told where the words name none', () => {
     expect(traceNamespaceLeft('느린 요청', ['quote-desk'], '{ }')).toEqual([])
     expect(traceNamespaceLeft('slow requests in quote-desk', undefined, '{ }')).toEqual([])
@@ -99,5 +107,14 @@ describe('the namespace of a trace query', () => {
     expect(sent.namespace_label).toBe(ATTRIBUTE)
     expect(sent.labels).toContain(ATTRIBUTE)
     expect(hook().notices).toContainEqual({ key: 'traceNamespaceLeft', params: { name: 'quote-desk' } })
+    // the grant arrives after the press's callback was made: it is the one read
+    const { run } = hook()
+    me.grant = { c1: ['quote-desk'] }
+    hook()
+    post.mockResolvedValue({ data: { say: 'set', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: '{ status = error }' } }], ask: [], dropped: [], tries: 1 } })
+    await run('write_query', 'quote-desk에서 느린 요청')
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(draft.form.queries[0].expr).toBe('{ status = error }')
+    expect(hook().notices.map((n) => n.key)).not.toContain('traceNamespaceLeft')
   })
 })

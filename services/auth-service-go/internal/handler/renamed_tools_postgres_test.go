@@ -112,10 +112,11 @@ func TestRenamedToolKeysThroughTheRoutes(t *testing.T) {
 		t.Fatalf("remove: %v", err)
 	}
 	expect("grant the emptied role", grant(), http.StatusOK, "")
-	matrix, err := ah.buildPermissionMatrix(ctx, "u1", nil)
+	set, err := repo.ListUserClusterGrantSet(ctx, "u1")
 	if err != nil {
-		t.Fatalf("matrix: %v", err)
+		t.Fatalf("grants: %v", err)
 	}
+	matrix := permissionMatrixOf(nil, set.Perms)
 	if (auth.TokenPayload{Perms: matrix}).ReachesCluster("c1") {
 		t.Fatalf("the emptied role opens c1: %v", matrix)
 	}

@@ -40,7 +40,7 @@ func TestANameListFullBeforeTheNextNamespaceSaysItIsCut(t *testing.T) {
 func TestAWordTheClusterDoesNotHoldDoesNotReadTheKindsTwice(t *testing.T) {
 	calls := fakeKubectl(t, func([]string) (string, error) { return "NAME   SHORTNAMES   APIVERSION   NAMESPACED   KIND\n", nil })
 	ctx := ctxFor("once-" + time.Now().String())
-	if _, err := writeNamesOneKind(ctx, bearer(), "nothings", "shop"); err != nil || len(*calls) != 1 {
+	if _, err := writeNamesOneKind(ctx, bearer(), "nothings", false); err == nil || len(*calls) != 1 {
 		t.Fatalf("%d reads %v", len(*calls), err)
 	}
 	withKindNote(ctx, bearer(), "nothings", "x")

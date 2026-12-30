@@ -20,7 +20,8 @@ const LABEL: Record<BulkAction, string> = { delete: 'Delete', restart: 'Restart'
 export const workloadTarget = (row: { namespace: string; name: string; created_at?: string | null }): BulkTarget => ({ namespace: row.namespace, name: row.name, createdAt: row.created_at ?? undefined })
 
 /** The scope of a list's choice: the text searched, the namespaces chosen and what else cuts the rows (the state). */
-export const bulkScope = (search: string, namespaces: readonly string[], state: string | null = null): string => [search, [...namespaces].sort().join(','), state ?? ''].join('|')
+export const bulkScope = (search: string, namespaces: readonly string[], state: string | null = null, app = ''): string =>
+  [search, [...namespaces].sort().join(','), state ?? '', ...(app ? [app] : [])].join('|')
 
 /** A list that holds a live watch needs no read after a run: the watch brings what changed. */
 export const noReread = () => {}

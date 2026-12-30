@@ -17,7 +17,7 @@ import (
 )
 
 // Team sharing: a dashboard of visibility "team" is read and written by its owner and by the people of the teams it
-// names (organizations.id), on the same cluster permissions as a shared one. A person's teams are read from the core
+// names (organizations.id), on the same cluster permissions as a shared one (a view-only one: access.go). A person's teams are read from the core
 // (store.TeamStore), once for a request and only when a row asks for them. Any doubt is a refusal: teams that cannot be
 // read are no teams, and a dashboard shared with teams none of which a person is in is the owner's alone.
 
@@ -64,19 +64,6 @@ func (a *API) viewerTeams(ctx context.Context, p auth.TokenPayload) []int {
 	}
 	m.once.Do(func() { m.teams, m.failed = read() })
 	return m.teams
-}
-
-// seen says whether p sees a dashboard row by its visibility: its owner, anyone of a shared one, a person of a team a
-// team one names.
-func (a *API) seen(ctx context.Context, p auth.TokenPayload, owner, visibility string, teams []store.TeamRef) bool {
-	switch {
-	case owner == p.UserID, visibility == store.Shared:
-		return true
-	case visibility == store.Team && a.Teams != nil:
-		mine := a.viewerTeams(ctx, p)
-		return slices.ContainsFunc(teams, func(t store.TeamRef) bool { return slices.Contains(mine, t.ID) })
-	}
-	return false
 }
 
 // teamIDs is what a request names as teams, without repeats, in ID order.

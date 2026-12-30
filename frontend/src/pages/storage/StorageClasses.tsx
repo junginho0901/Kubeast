@@ -11,6 +11,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -46,7 +47,9 @@ export default function StorageClasses() {
     queryKey: ['storage', 'storageclasses'],
     queryFn: rowsFirst(() => api.getStorageClasses(false)),
   })
-  const storageClasses = useMemo(() => markEffectiveDefault(listed), [listed])
+  const marked = useMemo(() => markEffectiveDefault(listed), [listed])
+  const appFilter = useAppFilter('storageclasses', { namespace: 'all', rows: marked, listKey: ['storage', 'storageclasses'] })
+  const storageClasses = appFilter.rows
   const canCreate = useCanCreate('resource.storageclass.create', { group: 'storage.k8s.io', resource: 'storageclasses' })
 
   useKubeWatchList({
@@ -144,7 +147,7 @@ export default function StorageClasses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -163,7 +166,8 @@ export default function StorageClasses() {
       source: 'base' as const,
       summary: `StorageClass: ${total}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedStorageClasses as unknown as Record<string, unknown>[], {
           total: sortedStorageClasses.length,
@@ -178,12 +182,12 @@ export default function StorageClasses() {
         }),
       },
     }
-  }, [storageClasses, pagedStorageClasses, sortedStorageClasses.length, currentPage, rowsPerPage, searchQuery])
+  }, [storageClasses, pagedStorageClasses, sortedStorageClasses.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['storage', 'storageclasses'], () => api.getStorageClasses(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['storage', 'storageclasses'], () => api.getStorageClasses(true))))
 
   const createStorageClassYamlTemplate = useMemo(() => {
     return `apiVersion: storage.k8s.io/v1
@@ -227,7 +231,10 @@ allowVolumeExpansion: true
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         searchPlaceholder={tr('storageclasses.searchPlaceholder', 'Search StorageClasses by name, provisioner, reclaim policy, binding mode, parameter or mount option…')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         <Stat className="whitespace-nowrap" label={tr('storageclasses.stats.total', 'Total')} value={cards.total} />
@@ -246,26 +253,28 @@ allowVolumeExpansion: true
         </p>
       )}
 
-      <StorageClassTable
-        pagedStorageClasses={pagedStorageClasses}
-        sortedStorageClassesLength={sortedStorageClasses.length}
-        isLoading={isLoading}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <StorageClassTable
+          pagedStorageClasses={pagedStorageClasses}
+          sortedStorageClassesLength={sortedStorageClasses.length}
+          isLoading={isLoading || appFilter.reading}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

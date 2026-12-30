@@ -1,13 +1,15 @@
 import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Card } from '@/components/ui/Card'
 import { TextField } from '@/components/ui/TextField'
 import { useConfirm } from '@/services/confirm'
+import { libraryClosed } from '../access'
 import { libraryPanelsApi, contentOf, refOf, saveToLibrary, type LibraryVisibility } from '../libraryPanels'
 import type { LibraryRef, Panel } from '../model'
-import { reasonOf } from '../writes'
+import { reasonOf, refusedViewOnlyBy } from '../writes'
 import { FieldSelect } from './controls'
 import { Field } from './fields'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
@@ -40,6 +42,12 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
+  // a library panel that is "view only" for this person takes no save: asked only when there is a change to save
+  const queryClient = useQueryClient()
+  const keptKey = ['dashboards', 'library', 'one', link?.id]
+  const kept = useQuery({ queryKey: keptKey, queryFn: () => libraryPanelsApi.get(link!.id), enabled: !!link && !link.missing && !link.tooLarge && changed, retry: false, staleTime: 15_000 })
+  const closed = libraryClosed(kept.data)
+
   const run = async (fn: () => Promise<string>, told?: (err: unknown) => string | null) => {
     setBusy(true)
     setMessage(null)
@@ -67,7 +75,14 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
       onSaved(refOf(saved))
       tell({ message: t('dashboards.library.saved', { version: saved.version }), testId: 'library-saved' })
       return ''
-    }, (err) => ((err as { response?: { status?: number } })?.response?.status === 409 ? t('dashboards.library.conflict') : null))
+    }, (err) => {
+      // "view only" turned on since it was read: said in the console's words, and the library panel is read again
+      if (refusedViewOnlyBy(err)) {
+        void queryClient.invalidateQueries({ queryKey: keptKey })
+        return t('dashboards.viewOnly.libraryAsk')
+      }
+      return (err as { response?: { status?: number } })?.response?.status === 409 ? t('dashboards.library.conflict') : null
+    })
   }
 
   return (
@@ -81,9 +96,9 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
               : link.tooLarge ? t('dashboards.library.tooLarge')
               : (link.uses ?? 0) > 0 ? t('dashboards.library.linked', { name: link.name ?? '', version: link.version ?? 1, count: link.uses ?? 0 }) : t('dashboards.library.linkedNew', { name: link.name ?? '' })}
           </p>
-          {changed && !link.missing && !link.tooLarge && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="library-changed">{t('dashboards.library.changed', { count: link.uses ?? 0 })}</p>}
+          {changed && !link.missing && !link.tooLarge && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="library-changed">{closed ? t(`dashboards.viewOnly.${closed}`) : t('dashboards.library.changed', { count: link.uses ?? 0 })}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            {changed && !link.missing && !link.tooLarge && (
+            {changed && !closed && !link.missing && !link.tooLarge && (
               <ActionButton size="xsmall" onClick={() => void saveChanges()} loading={busy} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</ActionButton>
             )}
             {!link.missing && <ActionButton size="xsmall" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</ActionButton>}

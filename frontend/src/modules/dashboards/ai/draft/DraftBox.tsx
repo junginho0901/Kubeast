@@ -38,9 +38,11 @@ export interface DraftBoxProps {
   // the editor's document, and whether it has panels the words change
   doc?: Dashboard
   fix?: boolean
+  // the draft changes a saved dashboard: who may change it stays as saved, so the plan and the preview say nothing of it
+  saved?: boolean
 }
 
-export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, doc, fix = false }: DraftBoxProps) {
+export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, doc, fix = false, saved = false }: DraftBoxProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
@@ -181,7 +183,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
       {draft.card && (
         <div data-testid="ai-draft-picture">
           <Suspense fallback={<LoadingSection size={24} label={t('dashboards.view.loading')} />}>
-            <DraftPreviewPane key={draft.card.id} envelope={draft.card.envelope} />
+            <DraftPreviewPane key={draft.card.id} envelope={saved ? { ...draft.card.envelope, edit_access: undefined } : draft.card.envelope} />
           </Suspense>
         </div>
       )}
@@ -191,8 +193,11 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
           {draft.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-draft-say">{draft.say}</p>}
           {draft.plan && (
             <Accordion title={t('dashboards.ai.draft.plan')} open={!draft.card} data-testid="ai-draft-plan">
-              <DashboardPlanTable plan={draft.plan} cardless />
+              <DashboardPlanTable plan={saved ? { ...draft.plan, fields: draft.plan.fields.filter((f) => f.field !== 'edit_access') } : draft.plan} cardless />
             </Accordion>
+          )}
+          {saved && draft.plan?.fields.some((f) => f.field === 'edit_access') && (
+            <p className="text-xs text-fg-warning-contrast" data-testid="ai-draft-access-in-settings">{t('dashboards.viewOnly.inSettings', { tab: t('dashboards.edit.tabSettings') })}</p>
           )}
           {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}
           {draft.hiddenRefused.length > 0 && (

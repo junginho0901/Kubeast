@@ -12,9 +12,9 @@ import { DRAWN_CUSTOM_KEYS, DRAWN_OVERRIDE_KEYS } from './common'
 const SUMMARY = resolve(process.cwd(), '../services/dashboards-service-go/internal/importer/grafana/testdata/corpus/SUMMARY.txt')
 
 // the table's keys belong to the table panel (cell type, width, align, hidden columns), the axis ones to the axis work
-const OVERRIDE_NOT_DRAWN = ['custom.align', 'custom.cellOptions', 'custom.displayMode', 'custom.hidden', 'custom.width', 'mappings']
+const OVERRIDE_NOT_DRAWN = ['custom.align', 'custom.cellOptions', 'custom.displayMode', 'custom.hidden', 'custom.width']
 const CUSTOM_NOT_DRAWN = [
-  'align', 'cellOptions', 'displayMode', 'filterable', 'footer', 'gradientMode', 'hideFrom', 'insertNulls', 'inspect', 'minWidth', 'wrapText',
+  'align', 'cellOptions', 'displayMode', 'filterable', 'footer', 'hideFrom', 'inspect', 'minWidth', 'wrapText',
 ]
 
 function corpusKeys(kind: 'override' | 'custom'): string[] {

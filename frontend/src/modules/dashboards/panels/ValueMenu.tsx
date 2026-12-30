@@ -44,7 +44,7 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
   // what it was opened from: its button, else the drawing under the point the menu hangs from (read before the menu is drawn)
   const [from] = useState<Element | null>(() => trigger?.current ?? document.elementFromPoint?.(anchor.left, anchor.top) ?? document.activeElement)
   const close = (restoreFocus?: boolean) => onClose(!!restoreFocus)
-  const hasLinks = items.links.length > 0
+  const hasLinks = items.links.length > 0 || !!items.unfilled?.length
   const hasChips = items.chips.length > 0
   const filters = items.filters ?? []
   const variables = items.variables ?? []
@@ -79,6 +79,7 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
       {items.links.map((l, i) => (l.target.kind === 'external'
         ? externalItem(l.target.href, l.title, `l${i}`, linkTestId, () => onClose(false))
         : <MenuItem key={`l${i}`} href={l.target.path} newTab={l.newTab} className={VALUE_ROW} title={l.title} testId={linkTestId}>{l.title}</MenuItem>))}
+      {items.unfilled?.map((l, i) => <MenuItem key={`u${i}`} disabled className={VALUE_ROW} title={l.name} testId="address-as-text">{l.title}</MenuItem>)}
       {nav.length > 0 && (hasChips || hasLinks || entries.length > 0) && <MenuDivider />}
       {nav.map((n) => {
         const text = t(`dashboards.valueMenu.nav.${n.id}`, { field: n.field ?? '', interpolation: { escapeValue: false } })

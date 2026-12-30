@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -52,6 +53,18 @@ type Config struct {
 	// Default users
 	DefaultAdminEmail    string
 	DefaultAdminPassword string
+	// DefaultAdminEnabled is DEFAULT_ADMIN_ENABLED, "true" (default) or "false": false turns the account
+	// DefaultAdminEmail names off for every way in (AdminTurnedOff).
+	DefaultAdminEnabled string
+	// DefaultAdminChangeAtFirstSignIn is DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN, "true" (default) or "false": the
+	// password the first start and reset-admin give is temporary (ChangeAtFirstSignIn).
+	DefaultAdminChangeAtFirstSignIn string
+	// TempPasswordHours (TEMP_PASSWORD_HOURS, default 72, 0-720) is how long a temporary password signs in; 0 is no
+	// end. The chart's admin account's has none.
+	TempPasswordHours int
+	// RecentSignInMinutes (RECENT_SIGN_IN_MINUTES, default 15, 0-1440) is how old a person's last proof of who they
+	// are may be where it is asked for again; 0 asks nothing.
+	RecentSignInMinutes  int
 	DefaultReadEmail     string
 	DefaultReadPassword  string
 	DefaultWriteEmail    string
@@ -166,6 +179,10 @@ type OIDCConfig struct {
 	IssuerURL    string
 	ClientID     string
 	ClientSecret string
+	// ReauthPrompt (OIDC_REAUTH_PROMPT: unset is "auto" ("login", "select_account" with Google), "login",
+	// "select_account", or set empty for none) is the prompt
+	// parameter of the sign-in that asks a signed-in person again who they are.
+	ReauthPrompt string
 	RedirectURL  string   // public callback URL, must match the provider registration exactly
 	Scopes       []string // "openid" is always added
 	EmailClaim   string
@@ -188,9 +205,17 @@ type OIDCConfig struct {
 	// follow ClusterGroupPrefix (a Google group email, an Entra group ID):
 	// group → "<cluster-id>:<Read|Write|Admin>".
 	ClusterGroupMapping map[string]string
-	DisplayName         string
-	GoogleGroups        GoogleGroupsConfig
-	EntraGroups         EntraGroupsConfig
+	// ClusterAddonGroupPrefix: groups "<prefix><cluster-id>:<addon>" put an addon (model.AddonKeys) on the grant the
+	// person holds on that cluster. ClusterAddonGroupMapping does the same for other group names: group → each
+	// "<cluster-id>:<addon>" it gives. With either set, a role sync makes every grant's addons what the groups say;
+	// with both empty it leaves them alone.
+	ClusterAddonGroupPrefix  string
+	ClusterAddonGroupMapping map[string][]string
+	// BadAddonMapping is the entries of that setting that are not "<group>=<value>" (Validate refuses them).
+	BadAddonMapping []string
+	DisplayName     string
+	GoogleGroups    GoogleGroupsConfig
+	EntraGroups     EntraGroupsConfig
 	// TeamSync turns the groups a sign-in brings into Teams (docs/oidc.md, "Teams from groups").
 	TeamSync TeamSyncConfig
 }
@@ -353,14 +378,39 @@ func parseMappingChecked(s string) (out map[string]string, bad []string) {
 	return out, bad
 }
 
+// parseMappingLists is parseMappingChecked for a setting where one group may be written again with another value.
+func parseMappingLists(s string) (out map[string][]string, bad []string) {
+	out = map[string][]string{}
+	for _, pair := range strings.Split(s, ",") {
+		one, dropped := parseMappingChecked(pair)
+		bad = append(bad, dropped...)
+		for group, value := range one {
+			out[group] = append(out[group], value)
+		}
+	}
+	return out, bad
+}
+
 // teamGroupMapping reads OIDC_TEAM_GROUP_MAPPING.
 func teamGroupMapping() (map[string]string, []string) {
 	return parseMappingChecked(pkgconfig.GetEnv("OIDC_TEAM_GROUP_MAPPING", ""))
 }
 
+// ReauthPromptAuto leaves the prompt to the provider's address: nobody chose one.
+const ReauthPromptAuto = "auto"
+
+// reauthPromptEnv reads OIDC_REAUTH_PROMPT, where a variable set empty means no prompt parameter.
+func reauthPromptEnv() string {
+	if v, ok := os.LookupEnv("OIDC_REAUTH_PROMPT"); ok {
+		return v
+	}
+	return ReauthPromptAuto
+}
+
 func Load() Config {
 	debug := pkgconfig.GetEnvBool("DEBUG", false)
 	teamMapping, teamMappingBad := teamGroupMapping()
+	addonMapping, addonMappingBad := parseMappingLists(pkgconfig.GetEnv("OIDC_CLUSTER_ADDON_GROUP_MAPPING", ""))
 	return Config{
 		PasswordLogin:    pkgconfig.GetEnv("PASSWORD_LOGIN", "on"),
 		LogSearchBackend: pkgconfig.GetEnv("LOG_SEARCH_BACKEND", "loki"),
@@ -370,6 +420,7 @@ func Load() Config {
 			ClientID:            pkgconfig.GetEnv("OIDC_CLIENT_ID", ""),
 			ClientSecret:        pkgconfig.GetEnv("OIDC_CLIENT_SECRET", ""),
 			RedirectURL:         pkgconfig.GetEnv("OIDC_REDIRECT_URL", ""),
+			ReauthPrompt:        reauthPromptEnv(),
 			Scopes:              pkgconfig.GetEnvList("OIDC_SCOPES", "openid,email,profile"),
 			EmailClaim:          pkgconfig.GetEnv("OIDC_EMAIL_CLAIM", "email"),
 			NameClaim:           pkgconfig.GetEnv("OIDC_NAME_CLAIM", "name"),
@@ -381,6 +432,10 @@ func Load() Config {
 			ClusterGroupPrefix:  pkgconfig.GetEnv("OIDC_CLUSTER_GROUP_PREFIX", "kubeast:cluster:"),
 			ClusterGroupMapping: parseRoleMapping(pkgconfig.GetEnv("OIDC_CLUSTER_GROUP_MAPPING", "")),
 			DisplayName:         pkgconfig.GetEnv("OIDC_DISPLAY_NAME", "SSO"),
+
+			ClusterAddonGroupPrefix:  pkgconfig.GetEnv("OIDC_CLUSTER_ADDON_GROUP_PREFIX", ""),
+			ClusterAddonGroupMapping: addonMapping,
+			BadAddonMapping:          addonMappingBad,
 			GoogleGroups: GoogleGroupsConfig{
 				Enabled:         pkgconfig.GetEnvBool("OIDC_GOOGLE_GROUPS_ENABLED", false),
 				CredentialsFile: pkgconfig.GetEnv("OIDC_GOOGLE_GROUPS_CREDENTIALS", ""),
@@ -472,11 +527,15 @@ func Load() Config {
 		DefaultAdminEmail: pkgconfig.GetEnv("DEFAULT_ADMIN_EMAIL", "admin"),
 		// 프로덕션에서는 반드시 DEFAULT_ADMIN_PASSWORD 환경변수로 강한 값을 주입하세요.
 		// helm chart 는 자동으로 랜덤 생성합니다 (templates/secret.yaml 참고).
-		DefaultAdminPassword: pkgconfig.GetEnv("DEFAULT_ADMIN_PASSWORD", "change-me-do-not-use-in-prod"),
-		DefaultReadEmail:     pkgconfig.GetEnv("DEFAULT_READ_EMAIL", "read"),
-		DefaultReadPassword:  pkgconfig.GetEnv("DEFAULT_READ_PASSWORD", "read"),
-		DefaultWriteEmail:    pkgconfig.GetEnv("DEFAULT_WRITE_EMAIL", "write"),
-		DefaultWritePassword: pkgconfig.GetEnv("DEFAULT_WRITE_PASSWORD", "write"),
+		DefaultAdminPassword:            pkgconfig.GetEnv("DEFAULT_ADMIN_PASSWORD", "change-me-do-not-use-in-prod"),
+		DefaultAdminEnabled:             pkgconfig.GetEnv("DEFAULT_ADMIN_ENABLED", "true"),
+		DefaultAdminChangeAtFirstSignIn: pkgconfig.GetEnv("DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN", "true"),
+		TempPasswordHours:               pkgconfig.GetEnvInt("TEMP_PASSWORD_HOURS", 72),
+		RecentSignInMinutes:             pkgconfig.GetEnvInt("RECENT_SIGN_IN_MINUTES", 15),
+		DefaultReadEmail:                pkgconfig.GetEnv("DEFAULT_READ_EMAIL", "read"),
+		DefaultReadPassword:             pkgconfig.GetEnv("DEFAULT_READ_PASSWORD", "read"),
+		DefaultWriteEmail:               pkgconfig.GetEnv("DEFAULT_WRITE_EMAIL", "write"),
+		DefaultWritePassword:            pkgconfig.GetEnv("DEFAULT_WRITE_PASSWORD", "write"),
 
 		AuthCookieName: pkgconfig.GetEnv("AUTH_COOKIE_NAME", "kubeast.token"),
 		CookieSecure:   pkgconfig.GetEnvBool("COOKIE_SECURE", !debug),
@@ -512,6 +571,12 @@ func Load() Config {
 		KubeconfigDir: pkgconfig.GetEnv("KUBECONFIG_DIR", "/var/kubeast/kubeconfigs"),
 	}
 }
+
+// AdminTurnedOff says whether DEFAULT_ADMIN_ENABLED is "false". Unset is on.
+func (c Config) AdminTurnedOff() bool { return c.DefaultAdminEnabled == "false" }
+
+// ChangeAtFirstSignIn says whether DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN is not "false". Unset is on.
+func (c Config) ChangeAtFirstSignIn() bool { return c.DefaultAdminChangeAtFirstSignIn != "false" }
 
 // DatabaseURLForPgx converts SQLAlchemy-style URL to pgx-compatible URL.
 func (c Config) DatabaseURLForPgx() string {

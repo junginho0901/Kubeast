@@ -849,6 +849,13 @@ def test_the_key_offers_the_lists_and_nothing_a_screen_asks_more_for():
     assert offered & WRITE_TOOL_NAMES == {"k8s_rollout"}
 
 
+def test_the_applications_tool_asks_what_the_applications_screen_asks():
+    assert "applications" in _offered(_token(("ai.tool.*", LISTS_AND_DETAILS)))
+    without = _token(("ai.tool.*",))
+    assert "applications" not in _offered(without)
+    assert not permissions.token_may_call(without, CLUSTER, "applications", {})
+
+
 def test_the_investigators_token_keeps_its_reads_and_no_more():
     token = _token([*(f"ai.tool.{n}" for n in READONLY_TOOL_NAMES), "resource.pod.read", LISTS_AND_DETAILS])
     refused = {"policy_reports", "helm_read", "cost", "logfiles", "network_policy_check", "network_policy_effective",
@@ -972,6 +979,9 @@ async def test_a_refused_write_in_the_chat_gets_no_card_and_a_failure_row(rows, 
 @pytest.mark.parametrize("name,args,perms", WRITE_CALLS)
 async def test_the_same_write_in_the_chat_gets_its_card_with_the_permission(rows, name, args, perms):
     got = await _chat_call(_token(("ai.tool.*", *perms)), name, args)
+    if args.get("resource_type") == "all":  # a write names no category, with whatever permission
+        assert got.db.approvals == [] and "is a kubectl category" in json.loads(got.llm_text)["message"]
+        return
     assert len(got.db.approvals) == 1
 
 

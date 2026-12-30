@@ -302,3 +302,17 @@ describe('the line above the put button past forty names', () => {
     expect(said).not.toContain('P40')
   })
 })
+
+describe('the plan of a draft that changes a saved dashboard', () => {
+  it('says nothing of "Others can", which stays as saved', () => {
+    const plan = { panels: [], variables: [], fields: [{ field: 'visibility' }, { field: 'edit_access' }] }
+    h.state = { ...h.state, phase: 'done', plan }
+    const fields = (saved: boolean) => {
+      fakeUnmount()
+      const tree = fakeRender(() => DraftBox({ cluster: 'c1', scopeCluster: '*', names: ALL_NAMES, onUse: vi.fn(), saved }))
+      return (elementsOf(tree, (p) => !!p.plan) as El[])[0].props.plan as typeof plan
+    }
+    expect(fields(false).fields.map((f) => f.field)).toEqual(['visibility', 'edit_access'])
+    expect(fields(true).fields.map((f) => f.field)).toEqual(['visibility'])
+  })
+})

@@ -126,8 +126,8 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
             <span className="text-xs font-semibold"><Tx text="Drain: {{status}}" values={{ status: drainMeta.label }} /></span>
             {drainStatus === 'draining' && drainPods && (
               <div className="mt-1 space-y-1 text-xs text-fg-neutral-muted">
-                <div>{tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', drainPods)}</div>
-                <ProgressBar aria-label={tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', drainPods)} value={drainPods.done} max={drainPods.total} />
+                <div>{tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', { ...drainPods, count: drainPods.total })}</div>
+                <ProgressBar aria-label={tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', { ...drainPods, count: drainPods.total })} value={drainPods.done} max={drainPods.total} />
               </div>
             )}
             {drainStatus === 'interrupted' && (

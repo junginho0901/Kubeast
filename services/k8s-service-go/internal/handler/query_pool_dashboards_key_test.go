@@ -82,7 +82,7 @@ func TestADashboardReadIsKeptForOneGrantAndNeverAnswersAnother(t *testing.T) {
 // Every field of the token is in the key of a kept answer but those that decide no answer of dashboards-service; a
 // field added to auth.TokenPayload fails here until it is put in the key or named as deciding none.
 func TestEveryTokenFieldThatDecidesADashboardReadIsInItsKey(t *testing.T) {
-	decideNone := map[string]bool{"Email": true, "TokenVersion": true, "AuthTime": true, "ExpiresAt": true}
+	decideNone := map[string]bool{"Email": true, "TokenVersion": true, "AuthTime": true, "ExpiresAt": true, "ProvedAt": true}
 	base := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"self": {"resource.dashboard.read"}}}
 	baseKey, ok := dashboardReadKey(base, "d1", "self")
 	if !ok {

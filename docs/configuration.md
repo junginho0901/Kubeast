@@ -14,6 +14,7 @@ global:
 admin:
   email: admin
   password: ""          # generated automatically when empty (look it up in the secret)
+  enabled: true         # false turns this account off ("Turning off the built-in admin" below)
 
 # JWT signing key. When empty, it is generated at install, kept in a Secret (kubeast-auth-keys) and reused on upgrade.
 # Set this if you manage your own Secret (key name jwt_private.pem).
@@ -27,8 +28,18 @@ auth:
   allowRegistration: false
   bootstrapDemoUsers: false
   passwordMinLength: 12
+  # Hours a temporary password signs in (0 = no limit).
+  tempPasswordHours: 72
+  # Minutes a sign-in counts where Kubeast asks again who you are (0 asks nothing).
+  recentSignInMinutes: 15
+  # Single sign-on (oidc.md). Groups that give an addon on top of a person's role on a cluster (oidc.md "Addons from groups").
+  # A group named <prefix><cluster id>:<addon>, or listed as <group>=<cluster id>:<addon>. With both empty, single sign-on leaves addons alone.
+  oidc:
+    clusterAddonGroupPrefix: ""  # "kubeast:addon:"
+    clusterAddonGroupMapping: []  # [dev=alpha:dashboard-write]
   # Session cookie Secure flag (the cookie is sent only over HTTPS). Keep true behind TLS (Ingress or Gateway API).
   # Set false only when you use a non-localhost address over plain http; otherwise the login cookie is dropped.
+  # With true the sign-in cookie is named __Host-kubeast.token, with false kubeast.token (security-audit.md).
   cookieSecure: true
   # Impersonates the logged-in user (email) on the cluster. The cluster RBAC makes
   # the final decision, and the user shows up in the K8s audit log.
@@ -309,7 +320,7 @@ ai:
     numbered: false        # (alpha) with redaction.pii: every personal-data kind as its kind and a number per chat answer or investigation (<PHONE_1>),
                            # writes holding those refused, the asker's chat answer shows the values in their place;
                            # off: <EMAIL_n> within one text, <REDACTED:phone>, <REDACTED:rrn>, <REDACTED:card>, no value shown
-    disable: []            # rules left out: key_name, private_key, url_credentials, authorization, jwt, aws_key, provider_key, email, phone, rrn, card.
+    disable: []            # rules left out: key_name, private_key, url_credentials, authorization, jwt, aws_key, provider_key, email, phone, rrn, card. private_key also covers the <REDACTED:pem> lines of a log (base64 lines shaped like a key body with no BEGIN mark, counted as pem).
                            # Error messages on screen and in the audit log, and the debugDump lines, get every credential rule whatever
                            # enabled and disable say
   timelineChanges: true   # (alpha) offer the AI tool timeline's changes view (what changed in a window, no value read) and the chat's instruction to read it first
@@ -836,7 +847,7 @@ serviceKnowledge:
 # Multi-cluster load/failure isolation tuning
 multicluster:
   maxClusters: 20
-  maxClustersPerPanel: 10   # dashboards module: the most clusters one panel of a `*` dashboard is asked of; a limit of the screens, not of permissions
+  maxClustersPerPanel: 10   # the most clusters one panel of a `*` dashboard (dashboards module) reads at a time, and Fleet's Resources tab where there is one, each counted on its own; Fleet's overview reads every cluster the person can reach; sent with the module off too; not a limit of permissions
   healthcheckIntervalSec: 60   # 0 = no health check; a cluster then reads "unknown", not "healthy"
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # requests in a row that could not reach the API server (no response to any call) that open a cluster's breaker; 0 = off, no request fails fast
@@ -924,6 +935,65 @@ Examples, all off until saved: `{"reasons":["BackOff"]}` with a threshold of 5, 
 
 - Changing the mode changes the ConfigMap, so every Deployment that carries its checksum restarts its pods.
 
+## Turning off the built-in admin
+
+`admin.enabled: false` (auth-service `DEFAULT_ADMIN_ENABLED`, the same name in Docker Compose) turns off one account, the one whose address equals `admin.email` character for character. The default is `true`, and a value other than `true` or `false` stops the render and auth-service. The account row stays.
+
+While it is off, a password sign-in is answered as a wrong password, token refresh and API key exchange are refused, MCP apps get no token, single sign-on with that address is refused (`oidc_account_off`), an admin's password reset of it is refused, `reset-admin` without `--email` refuses, and an alert rule it owns reports a locked owner. auth-service ends the tokens the account already holds when it starts and every 10 minutes after that. An MCP app that was connected before may have to be connected again after the account is turned back on.
+
+A usable admin is another account whose account level gives every permission (`*`, as the Admin role does), that is not locked as dormant, and that can get in: with a password that is not [temporary](#temporary-passwords) while `auth.passwordLogin` is `on`, or through single sign-on if it has signed in through the current provider (or the provider made it and no sign-in of it is recorded). Kubeast cannot tell that a provider has removed or blocked a person, or that the next group sync will take the admin role away: people who get the admin role from a group should check the group first. While the built-in admin is off:
+
+- The render and auth-service stop with `auth.passwordLogin: admin-only`, and with `auth.passwordLogin: off` without `auth.oidc.enabled`.
+- A change that would leave no usable admin, or no account that can get in with `admin.users.update` at all, is refused (409 `last_admin`): deleting the account, changing its account level (one or in bulk), editing a role's permissions and resetting a password (your own or another's). Changing your own password on the Account page is not held back.
+- A role that `auth.oidc.roleMapping` or `auth.oidc.defaultRole` names cannot be renamed or deleted (409 `sso_role_name`). Change the value first.
+- auth-service logs a warning when no admin is usable. It still starts. Dormant locking and single sign-on role sync are not held back.
+
+Turn it off in this order: make another admin, sign in as that account and check that User Management opens, move the API keys and alert rules of the built-in admin to someone else, then set the value. Where people sign in through single sign-on only, keeping the account on with `auth.passwordLogin: admin-only` is the first choice. Before turning it off, check that someone can run the commands below.
+
+| Situation | Way back |
+| --- | --- |
+| Single sign-on is broken and another admin has a password | Sign in with that account (`auth.passwordLogin: on`) |
+| Single sign-on is broken and no other admin has a password | `helm upgrade <release> <chart> -f <values file> --set admin.enabled=true --set auth.passwordLogin=admin-only`. Without a values file use `--reuse-values` instead of `-f`. If the password is lost, run `reset-admin` |
+| GitOps manages the values | Change the value in the repository. In an emergency stop automated sync first, then run the command above, or it is reverted at once |
+| The values cannot be applied | `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED=true PASSWORD_LOGIN=admin-only`. After the values are applied, remove them with `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED- PASSWORD_LOGIN-`. A deployment does not remove them, and while they stay the account is open even with `admin.enabled: false` |
+| No one holds the admin role and single sign-on works | `reset-admin --email <single sign-on account>` gives the role only. With `auth.oidc.syncRoles` (the default), if the provider sends groups, that person's next sign-in sets the role the groups give again: fix the group or `auth.oidc.roleMapping`, or turn the built-in admin on |
+| No one holds the admin role and `auth.passwordLogin` is `on` | `reset-admin --email <password account>` |
+
+Changing `admin.email` leaves the old account as an ordinary account and makes a new one at the new address. A release older than 0.9.3 does not know this value: rolling back to it opens the built-in admin again.
+
+## Temporary passwords
+
+A password someone else set is temporary: an admin's password reset, an account created with `must_change_password` (ticked by default in the Users screen, off by default in the API), and the built-in admin's first password, made by the first start or by `reset-admin`. A temporary password opens no session. `POST /api/v1/auth/login` answers 403 `password_change_required`, and the same request with `new_password` stores the person's own password and signs in. The sign-in page asks for it in a second step. Accounts that existed before 0.9.3 are not temporary, and a password written by an older release after a rollback is not temporary either.
+
+| Value | auth-service variable (Docker Compose too) | Default | Meaning |
+| --- | --- | --- | --- |
+| `auth.tempPasswordHours` | `TEMP_PASSWORD_HOURS` | 72 | Hours a temporary password signs in, 0 to 720. `0` gives no limit. The account at `admin.email` has no limit, whoever set the password |
+| `admin.changeAtFirstSignIn` | `DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN` | true | The built-in admin's first password, and `reset-admin`'s, are temporary. Set `false` for installs that sign in with the Secret's password from a script |
+
+| Answer of `POST /api/v1/auth/login` | Meaning |
+| --- | --- |
+| 403 `password_change_required` | The temporary password is right. The answer has `min_length` and, with a limit, `expires_at` |
+| 403 `temporary_password_expired` | The temporary password is right and past its limit. An admin resets it again. A wrong password gets the usual 401, so the answer tells nothing about an account |
+| 400 `password_unchanged` | `new_password` is the temporary password |
+| 400 `password_*` | The [password rules](security-audit.md) refuse `new_password` |
+| 400 `new_password_not_expected` | `new_password` was sent for a password that is not temporary |
+| 500 `password_not_stored` | The new password was not stored. Try again |
+
+Automation that creates an account through the API or resets one and then signs in with that password must send `new_password` on its first sign-in when the password is temporary. A reset does not end API keys. A temporary password does not restrict single sign-on.
+
+## Asking again who you are
+
+Creating an API key and allowing an MCP client ask for a recent proof of who you are: a password or single sign-on sign-in, or a confirmation, no older than `auth.recentSignInMinutes`. A refresh, a password change and a reset of one's own password keep the time of the last proof. A sign-in from before 0.9.3 holds no time, so the first such request asks. API keys and MCP clients that exist already go on working.
+
+Some administration asks too. Where the account can sign in with a password: creating it (one or a file), resetting its password, approving it while it is `Pending`, and unlocking it. Always: creating or resetting the password of an account with an admin permission (`*` or `admin.*`), raising an account to a role with one, creating or renaming such a role, and adding one to a role. A file of accounts or a bulk role change is asked once, before anything is written. Demoting, taking permissions out, deleting, cluster grants and access requests are not asked. API keys and MCP tokens carry no admin permission, so none of these routes takes them.
+
+| Value | auth-service variable (Docker Compose too) | Default | Meaning |
+| --- | --- | --- | --- |
+| `auth.recentSignInMinutes` | `RECENT_SIGN_IN_MINUTES` | 15 | Minutes a proof counts, 0 to 1440. `0` asks nothing |
+| `auth.oidc.reauthPrompt` | `OIDC_REAUTH_PROMPT` | `auto` | The `prompt` sent when a signed-in person is sent to the provider to prove who they are again: `auto` (`login`; `select_account` for Google), `login`, `select_account` or empty (`max_age=60` alone; only with a provider that always sends `auth_time`). Another value stops the start and the render. See [single sign-on](oidc.md) |
+
+A refused request is answered 403 `recent_sign_in_required` with `proved_at` (null when not known), `max_age_minutes`, `ways` (`password`, `oidc`) and `needs_new_sign_in`.
+
 ## Stages of new values
 
 Starting with 0.7.8, each release assigns a stage to every new value and every value whose meaning changes. The stages appear here and in the `values.yaml` comments.
@@ -945,6 +1015,10 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `streams.*` | off | alpha | Any run on the kind dev install |
 | `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | A test install with the provider on |
 | `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 25 behind an AWS ALB that sends to pod IPs, with a 20 s deregistration delay on the Ingress | beta | Tested on EKS 1.35 (2026-11-25) with the chart's 25 s and 20 s defaults and only `alb.ingress.kubernetes.io/target-type: ip` set. No request through the load balancer failed during 18 gateway pod replacements with one or two gateway pods, a node drain with two pods of each service, or HPA scaling to three gateway pods and back. |
+| `admin.enabled` | true | alpha | A test install with it off |
+| `admin.changeAtFirstSignIn`, `auth.tempPasswordHours` | true, 72 | alpha | A test install with a temporary password |
+| `auth.recentSignInMinutes` | 15 | alpha | A test install with the default |
+| `auth.oidc.reauthPrompt` | `auto` | alpha | A real provider with each value |
 | `gateway.accessLog.upstreamTimes` | false | alpha | Tested on kind with the setting enabled (2026-11-17). When 100 people opened the screens simultaneously, every access log line contained all six fields. |
 | `multicluster.breakerConsecutiveFails` (`0` turns the breaker off from 0.7.8), `multicluster.breakerOpenSec` (read from 0.7.8) | 5, 30 | beta | A cluster cut off on the kind dev install |
 | `multicluster.clusterHeaderWaitSec` | 20 | beta | A cluster cut off on the kind dev install, and a shorter wait on a large cluster, whose biggest lists may take longer to start |
@@ -1008,7 +1082,7 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `ai.windowValuesGaugeAverage` | true | alpha | Tested: without `ai.windowValuesScoped`, or with it and this off, the prompt is the bytes it was, on only the trend line changes (a ranking by the average, the highest point only when asked for, a value for now is the value now), the new words hold no number, fixed window or metric name, the tool descriptions do not change and the cause question mode's prompt carries them (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.causeDefectNamed` | true | alpha | Tested: off the rules are the bytes they were, on one line is added after the one on naming a cause with its call, and nothing without `ai.causeMode` (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.alertWhyOrder` | true | alpha | Tested: off the prompt is the bytes it was, on one line is added right after the Prometheus line, apart from the words `ai.windowValues` adds to that line, with or without `ai.causeMode`, and the cause question mode's prompt carries it (unit tests). Not yet: the AI evaluation with it off and on |
-| `ai.issuesEndedByObject` | true | alpha | Tested: off the issue check's rows, JSON and query are the bytes they were; on, with `ai.causeDiscovery`, a row only an event made about an object its list does not hold is `gone` with timing.still no and background stopped, a ReplicaSet row is `superseded` (a newer revision holds and it is not short of its pods) or `scaled_to_zero`, a pod the list holds, a new pod failing for the same reason or an object an event less than a minute old names reads as before, and a ReplicaSet list the caller may not read changes nothing (unit tests). Not yet: the AI evaluation with it off and on |
+| `ai.issuesEndedByObject` | true | alpha | Tested: off the issue check's rows, JSON and query are the bytes they were; on, with `ai.causeDiscovery`, a row only an event made about an object its list does not hold is `gone` with timing.still no and background stopped, a ReplicaSet row is `superseded` (a newer revision holds and it is not short of its pods) or `scaled_to_zero`, a pod the list holds, a new pod failing for the same reason or an object an event less than a minute old names reads as before, a ReplicaSet list the caller may not read changes nothing, and the lists, read by namespace name, stop after 5 seconds with the namespaces not read named on a `Collector` row (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.silenceScopeAll` | true | alpha | Tested: off the silences answer and the tool's words are the bytes they were; on, a silence of scope all or pattern counts in `this_cluster` (k8s-service lists a pattern only when this cluster's label value meets it), each row has `applies_here`, and the tool's description says a silence scoped all or pattern applies here too (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.alertWhyTiming` | true | alpha | Tested: without `ai.alertWhyOrder`, or with it and this off, the prompt is the bytes it was; on, one sentence is added at the end of that line (no new line), the sentence holds no number and the cause question mode's prompt carries it (unit tests). Not yet: the AI evaluation with it off and on |
 | `ai.latencySourceFind` | false | alpha | Tested: without `ai.windowValuesScoped`, or with it and this off, the prompt is the bytes it was; on, one sentence is added after the trend words, it holds no number, metric name or fixed window, the tool descriptions do not change and the cause question mode's prompt carries it (unit tests). Not yet: the AI evaluation with it off and on |

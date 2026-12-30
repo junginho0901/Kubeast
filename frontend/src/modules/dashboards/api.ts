@@ -176,8 +176,9 @@ export const dashboardsApi = {
 
   // The writes ask resource.dashboard.write on the dashboard's cluster and each leave an audit row, a failure too; a
   // check of the document first (validate, a read with no row) keeps a refused save out of the audit log.
-  validate: async (dashboard: Dashboard): Promise<ValidateAnswer> => {
-    const { data } = await client.post('/dashboards/validate', dashboard)
+  // with visibility: what a save as that visibility would refuse for the folder (refusals)
+  validate: async (dashboard: Dashboard, visibility?: string): Promise<ValidateAnswer> => {
+    const { data } = await client.post('/dashboards/validate', dashboard, visibility ? { params: { visibility } } : undefined)
     return data
   },
 

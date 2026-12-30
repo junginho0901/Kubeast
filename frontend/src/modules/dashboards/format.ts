@@ -5,7 +5,7 @@
 import type { FieldConfig, Thresholds } from './model'
 import { stringToJsRegex, testRe } from './transforms/pattern'
 import { calc, isReducer } from './transforms/reducers'
-import { formatValue } from '@/utils/valueFormat'
+import { formatValue, type Formatted } from '@/utils/valueFormat'
 
 // ---- colours ----
 
@@ -90,7 +90,12 @@ function byHue(r0: number, g0: number, b0: number): string {
 
 // ---- numbers: utils/valueFormat, which the console's own screens read too ----
 
-export { formattedText, formatValue, toFixed, type Formatted } from '@/utils/valueFormat'
+export { formattedText, toFixed, type Formatted } from '@/utils/valueFormat'
+
+/** A value in its field's unit and decimals, a date by the field's zone. */
+export function formatField(value: number | null | undefined, field: Pick<FieldConfig, 'unit' | 'decimals' | 'zone' | 'nowMs'> | undefined): Formatted {
+  return formatValue(value, field?.unit, field?.decimals, field)
+}
 
 // ---- colour schemes that run along the value ----
 
@@ -198,7 +203,7 @@ export function displayParts(value: number | null | undefined, field: FieldConfi
   const mapped = mapValue(value, field?.mappings)
   if (mapped?.text !== undefined) return { prefix: '', text: mapped.text, suffix: '', token: mapped.token }
   if (value === null || value === undefined || Number.isNaN(value)) return { prefix: '', text: field?.noValue || noValue, suffix: '', token: mapped?.token }
-  const f = formatValue(value, field?.unit, field?.decimals)
+  const f = formatField(value, field)
   return { prefix: f.prefix ?? '', text: f.text, suffix: f.suffix ?? '', token: mapped?.token }
 }
 

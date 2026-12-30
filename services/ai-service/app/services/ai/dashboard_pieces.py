@@ -8,6 +8,7 @@ nothing is called "error" there.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
@@ -32,6 +33,10 @@ WORDS_NOTE = "Lines that write an error level: the log lines read have no level 
 
 _LOG_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.\-/]*")
+# the number side of a joined level filter (k8s-service level_scale.go), and the numbers it lists
+# the number side of a joined level filter, as the levels read writes it or as this code writes it, with its words in front
+_NUMBER_SIDE = re.compile(r'\sor\s+(?:\((?:_msg:i\("(?:\\.|[^"\\])*"\) )?\(_msg:\d+(?: or _msg:\d+)*\) )?_msg:~("(?:\\.|[^"\\])*")\)')
+_NUMBERS = re.compile(r"\(\?:\d+(?:\|\d+)*\)")
 _DURATION = re.compile(r"[0-9]+(\.[0-9]+)?(ms|s|m)")
 _BOUND = ("query", "custom", "textbox", "constant")  # the variables a where value may be written as
 
@@ -137,6 +142,38 @@ def _filter(levels: Mapping[str, Any], key: str) -> str:
     return text if isinstance(text, str) and len(text) <= MAX_FILTER_CHARS and "\n" not in text else ""
 
 
+def _either_format(found: str, name: str) -> str:
+    """A LogsQL level filter whose number side reads the number in a JSON line and in a logfmt line, and reads only the
+    lines that hold one of the numbers as a word. The level read writes it for the format of the cluster's newest lines,
+    and an app may write the other: that one is added, looking only at lines of its own format (one starts with "{", the
+    other does not). The words go first: the store skips by them what the patterns would read line by line."""
+    side = _NUMBER_SIDE.search(found)
+    group = _NUMBERS.search(side[1]) if side else None
+    if not group or not name:
+        return found
+    read = pattern = json.loads(side[1])
+    key, numbers, listed = re.escape(name), group[0], re.findall(r"\d+", group[0])
+    for line, added in ((f'{{"{name}":{listed[0]}', rf'(?is:^\s*\{{.*"{key}"\s*:\s*"?{numbers}\b)'),
+                        (f"{name}={listed[0]}", rf'(?is:^(?:[^{{\s].*\s)?{key}="?{numbers}\b)')):
+        if not re.search(read, line):
+            pattern += "|" + added
+    return f"{found[:side.start()]} or {_text_of(listed, json.dumps(pattern, ensure_ascii=False), name)}){found[side.end():]}"
+
+
+def _text_of(numbers: Sequence[str], pattern: str, name: str) -> str:
+    """A LogsQL search of the text by pattern (quoted), of the lines that hold one of numbers as a word and, on the 0 to 7
+    scale, whose digits any line may hold, the field's name in any capitals, as the pattern reads it."""
+    named = f"_msg:i({json.dumps(name, ensure_ascii=False)}) " if all(len(n) == 1 for n in numbers) else ""
+    return f'({named}({" or ".join(f"_msg:{n}" for n in numbers)}) _msg:~{pattern})'
+
+
+def _scale_of(numbers: str) -> Tuple[str, List[str]]:
+    """(a pattern of any number, the numbers) of the scale that a filter's numbers are of: 10 to 60 in tens, or 0 to 7."""
+    if re.search(r"\d\d", numbers):
+        return "(?:[1-6]0)", [str(n) for n in range(10, 61, 10)]
+    return "[0-7]", [str(n) for n in range(8)]
+
+
 def _panel(title: str, kind: str, store: str, expr: str, legend: str = "") -> Dict[str, Any]:
     query = {"refId": "A", "store": store, "expr": expr, **({"legend": legend} if legend else {})}
     return {"kind": kind, "title": title, "queries": [query], **({"fieldDefaults": {"unit": "short", "min": 0}} if kind == "timeseries" else {})}
@@ -160,6 +197,8 @@ def _log_panel(ref: str, sources: Sources, selector: str) -> Tuple[Optional[Dict
         return _panel("Log lines by level (per 5 minutes)", "timeseries", sources.backend,
                       f"sum by ({name}) (count_over_time({selector} [5m]))", "{{" + name + "}}"), "", False
     found = _filter(levels, "filters") if name else ""
+    if found and vl:
+        found = _either_format(found, str((levels.get("numbered") or {}).get("name") or ""))
     if found:
         return _panel("Error log lines", "logs", sources.backend, f"{selector} {found}"), "", False
     words = _filter(levels, "text_filters")
@@ -299,6 +338,13 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
                     # the level read drops filters of names it does not know, so the check reads these lines themselves
                     level = str((sources.levels or {}).get("name") or "")
                     has = f' {level if _LOG_NAME.fullmatch(level) else chr(34) + level + chr(34)}:*' if level and not by_words else ""
+                    # a filter that also finds numbers reads lines without the field too: a number of its scale, so written,
+                    # is there. One of another scale (an HTTP-like 400) does not show that an error would be found
+                    numbers = _NUMBER_SIDE.search(panel["queries"][0]["expr"]) if has else None
+                    if numbers:
+                        scale, listed = _scale_of(_NUMBERS.search(numbers[1])[0])
+                        written = str((sources.levels.get("numbered") or {}).get("name") or "")
+                        has = f' ({has.strip()} or {_text_of(listed, _NUMBERS.sub(scale, numbers[1]), written)})'
                     sources.selections[pid] = selector + has
             elif latency:
                 panel = _latency_panel(sources, bound)

@@ -48,7 +48,10 @@ const (
 	// a profile's top list (7.8), each rounded up.
 	queryPoolHeapPerFlameByte  = 6
 	queryPoolHeapPerMetricByte = 7
-	queryPoolHeapPerTopByte    = 8
+	// A log read with sources=true keeps each line's labels (6.5 to 7.3 with lines at 60 names, under
+	// TestWhatEachAnswerCostsAgainstWhatTheGateCounts).
+	queryPoolHeapPerSourcesByte = 7
+	queryPoolHeapPerTopByte     = 8
 	// A byte of a flame chart's read, the body and what the Arrow reader makes of it (measured: 0.3 to 1.3, under
 	// TestWhatEachAnswerCostsAgainstWhatTheGateCounts), rounded up with room.
 	queryPoolHeapPerChartByte = 3
@@ -556,6 +559,9 @@ func poolHeapPerByte(r *http.Request) int64 {
 	case strings.HasSuffix(path, "/logsearch/labels"):
 		return queryPoolHeapPerLabelByte
 	case strings.Contains(path, "/logsearch/"):
+		if queryParamBool(r, "sources", false) {
+			return queryPoolHeapPerSourcesByte
+		}
 		// a LogQL query that does not start at a stream selector answers numbers
 		if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" && !strings.HasPrefix(q, "{") {
 			return queryPoolHeapPerMetricByte

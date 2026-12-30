@@ -59,7 +59,7 @@ type Beyond = { resource: string; named: string; unavailable?: string }
 type Limited =
   | { rule: 'narrowed'; beyond?: Beyond[]; may?: string[]; shows?: string }
   | { rule: 'closed'; why: string; named: string[]; may?: string[] }
-type SummaryScreen = { type: 'summary'; reads: string[]; limited: Limited; forbiddenId?: string; cards?: true; menuRead?: string; crRows?: true; inNamespace?: GraphRead[] }
+type SummaryScreen = { type: 'summary'; reads: string[]; limited: Limited; forbiddenId?: string; cards?: true; menuRead?: string; crRows?: true; inNamespace?: GraphRead[]; kindLines?: string; mayName?: GraphRead[] }
 // what the Resource Graph lists for its chosen namespaces (k8s-service internal/k8s/resource_graph_fetch.go: fetch,
 // fetchCluster), each kind it may not list named in forbidden_kinds
 const GRAPH_READS: GraphRead[] = [
@@ -73,6 +73,13 @@ const GRAPH_READS: GraphRead[] = [
   { kind: 'PersistentVolume', resource: 'persistentvolumes', namespaced: false },
   { kind: 'StorageClass', resource: 'storageclasses.storage.k8s.io', namespaced: false },
 ]
+// what the Applications list reads in a namespace (k8s-service internal/k8s/applications_read.go). ReplicaSets are
+// apart (mayName): they are read only where a pod's owner asks for it, so a refusal of them is not always named.
+const APPLICATION_READS: GraphRead[] = ([
+  ['Deployment', 'deployments.apps'], ['StatefulSet', 'statefulsets.apps'], ['DaemonSet', 'daemonsets.apps'], ['CronJob', 'cronjobs.batch'],
+  ['Job', 'jobs.batch'], ['Service', 'services'], ['Ingress', 'ingresses.networking.k8s.io'],
+  ['PersistentVolumeClaim', 'persistentvolumeclaims'], ['Pod', 'pods'],
+] as const).map(([kind, resource]) => ({ kind, resource, namespaced: true }))
 // wholeCluster: the page reads the whole cluster, so the cluster's own key opens it only on a grant with no namespace
 // limit. globalOnly: what its all-cluster keys add, an element of the page and the API that answers with the key.
 type AdminScreen = {
@@ -96,6 +103,7 @@ const SCREENS: Record<string, Screen> = {
   '/ai-chat': { type: 'skip', why: 'a chat: opening it reads no cluster list; what the AI tools may read is the AI symmetry test (2-2)' },
   // limited: compared in one namespace like any other grant (inNamespace)
   '/cluster/resource-graph': { type: 'summary', reads: [], forbiddenId: 'resource-graph-forbidden', inNamespace: GRAPH_READS, limited: { rule: 'narrowed' } },
+  '/applications': { type: 'summary', reads: [], forbiddenId: 'applications-refused', kindLines: 'applications-kind-not-read', inNamespace: APPLICATION_READS, mayName: [{ kind: 'ReplicaSet', resource: 'replicasets.apps', namespaced: true }], limited: { rule: 'narrowed' } },
   '/cluster/network-path': { type: 'skip', why: 'the address is NotFound unless the chart has features.networkPath on, and it reads nothing until Trace is pressed; what a role may read through it is k8s-service\'s network_path tests (a refused object shows as not visible)' },
   '/timeline': { type: 'summary', reads: ['events'], forbiddenId: 'timeline-forbidden', limited: { rule: 'narrowed', shows: `guard event in ${NS_A}` } },
   '/cluster/search': { type: 'skip', why: 'reads nothing until a search is typed; search results per grant are number-check-search and ns-scope-api' },
@@ -705,7 +713,9 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
       const main = page.locator('main')
       const text = await main.innerText()
       const banner = await page.getByTestId('forbidden-banner').count()
-      const own = s.forbiddenId ? await page.getByTestId(s.forbiddenId).count() : 0
+      // a screen that answers with what it could read names each refused kind on a line of its own
+      const refusedLines = 'kindLines' in s && s.kindLines ? await page.getByTestId(s.kindLines).evaluateAll((els) => els.map((e) => e.getAttribute('data-kind') ?? '')) : []
+      const own = (s.forbiddenId ? await page.getByTestId(s.forbiddenId).count() : 0) + refusedLines.length
       const kubeast = banner > 0 || own > 0 || text.includes(FORBIDDEN_PHRASE) ? 'forbidden' : 'allowed'
       const detail = { banner: banner > 0 ? await page.getByTestId('forbidden-banner').innerText() : null, own: own > 0, phrase: text.includes(FORBIDDEN_PHRASE) }
       if (s.inNamespace) {
@@ -713,10 +723,15 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
         const reads = s.inNamespace.map((r) => ({ kind: r.kind, c: canI(who, 'list', r.resource, r.namespaced ? NS_A : null) }))
         const denied = reads.filter((r) => !r.c.ok).map((r) => r.kind).sort()
         const basis = `opened on ${NS_A}: ${reads.map((r) => r.c.basis).join('; ')}`
-        add({ screen: p, view: 'namespace under test', check: 'notice', kubeast, cluster: denied.length ? 'forbidden' : 'allowed', basis, detail })
         // the kinds its notice names (common.forbiddenEmpty with the kinds joined by ", ") are the ones refused
-        const said = own > 0 ? await page.getByTestId(s.forbiddenId!).innerText() : ''
-        const named = (said.match(FORBIDDEN_EMPTY)?.[1] ?? '').split(', ').filter(Boolean).sort()
+        const said = s.kindLines ? refusedLines.join(', ') : own > 0 ? await page.getByTestId(s.forbiddenId!).innerText() : ''
+        const named = (s.kindLines ? [...refusedLines] : (said.match(FORBIDDEN_EMPTY)?.[1] ?? '').split(', ').filter(Boolean)).sort()
+        // a kind the screen may name counts only where it is named and the cluster does refuse it
+        for (const r of 'mayName' in s ? s.mayName ?? [] : []) {
+          if (named.includes(r.kind) && !canI(who, 'list', r.resource, NS_A).ok) denied.push(r.kind)
+        }
+        denied.sort()
+        add({ screen: p, view: 'namespace under test', check: 'notice', kubeast, cluster: denied.length ? 'forbidden' : 'allowed', basis, detail })
         add({ screen: p, view: 'namespace under test', check: 'kinds the notice names', kubeast: named.join(', ') || 'none', cluster: denied.join(', ') || 'none', basis, detail: { said } })
       } else if (role.scoped) {
         // the screen's rule for a grant limited to namespaces, each list it reads beyond them asked of the cluster

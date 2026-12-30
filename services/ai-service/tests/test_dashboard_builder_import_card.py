@@ -92,3 +92,31 @@ async def test_with_the_grafana_com_switch_on_a_number_makes_a_card_without_a_re
         assert body == {"gnet_id": 1860, "cluster": "c1"} and "grafana" not in body
     finally:
         forget()
+
+
+async def test_a_preview_that_refuses_the_folder_gives_no_card(modules_on, gateway):
+    _preview(gateway, body={"valid": True, "problems": [], "dashboard": CONVERTED, "visibility": "shared", "report": REPORT,
+                            "refusals": [{"code": "dashboard_folder", "path": "metadata.folder", "message": "x"}]})
+    made = await _card()
+    answer = json.loads(made.answer)
+    assert made.plan is None and answer["status"] == "invalid"
+    assert answer["problems"] == [{"path": "metadata.folder", "message": dashboard_builder.FOLDER_SAYS["dashboard_folder"]}]
+
+
+async def test_the_check_sends_a_creates_visibility_and_counts_a_folder_refusal_as_a_problem(modules_on, gateway):
+    gateway.answers[("POST", dashboard_builder.VALIDATE_PATH)] = (200, {"valid": True, "problems": [],
+        "refusals": [{"code": "dashboard_widens", "path": "metadata.folder", "message": "x"}]})
+    from app.services.http_shared import ScopedClient
+
+    client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers={})
+    problems, refused = await dashboard_builder._schema(client, CONVERTED, "shared")
+    assert refused is None and problems == [{"path": "metadata.folder", "message": dashboard_builder.FOLDER_SAYS["dashboard_widens"]}]
+    await dashboard_builder._schema(client, CONVERTED)
+    asked = [r.url.params.get("visibility") for r in gateway.seen if r.url.path == dashboard_builder.VALIDATE_PATH]
+    assert asked == ["shared", None]
+
+
+def test_the_report_counts_the_defaults_the_import_writes():
+    report = dashboard_builder.report_of({**REPORT, "filled": [{"path": "panels.p1.options.showControls", "reason": "false"}] * 3})
+    assert report["counts"]["filled"] == 3
+    assert "filled" not in dashboard_builder.report_of(REPORT)["counts"]

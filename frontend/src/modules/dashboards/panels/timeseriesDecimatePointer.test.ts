@@ -56,7 +56,8 @@ import type { Panel } from '../model'
 import { byTestId, walk, type FakeNode } from './fakeDom'
 import TimeseriesPanel from './TimeseriesPanel'
 import { TOOLTIP_EXT_KEY } from './timeseries'
-import { formatValue, formattedText } from '../format'
+import { formattedText } from '../format'
+import { formatValue } from '@/utils/valueFormat'
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {

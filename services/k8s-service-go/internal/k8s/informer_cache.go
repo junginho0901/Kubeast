@@ -52,6 +52,7 @@ type clusterInformers struct {
 	stopped sync.Once
 	lastUse atomic.Int64 // unix nanoseconds
 	waiting atomic.Int32 // callers in waitSynced: the set is in use while they wait, however long the sync takes
+	waits   atomic.Int64 // waits for the sync that began, counted for tests
 
 	pods                                                cache.Indexer
 	namespaces, services, deployments, pvcs, pvs, nodes cache.Store
@@ -66,7 +67,7 @@ type clusterInformers struct {
 
 	// boxes holds the Cluster View box answers of whole nodes (nodeBoxJSON)
 	boxes nodeBoxes
-	// answers builds a pods/page, pods/nodes or pods/map answer once for everyone asking the same at one moment (pods_share.go)
+	// answers builds a pods/page, pods/nodes, pods/map or pods/labels answer once for everyone asking the same at one moment (pods_share.go)
 	answers podAnswers
 
 	// nodeRev counts changes to what the node list shows; the list is built
@@ -238,6 +239,10 @@ func (ci *clusterInformers) waitSynced(ctx context.Context, d time.Duration) boo
 	if ci.isSynced() {
 		return !ci.isStopped()
 	}
+	if d <= 0 {
+		return false
+	}
+	ci.waits.Add(1)
 	ci.waiting.Add(1)
 	defer ci.touch()
 	defer ci.waiting.Add(-1)

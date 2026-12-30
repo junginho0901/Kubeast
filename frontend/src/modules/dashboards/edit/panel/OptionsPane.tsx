@@ -59,6 +59,8 @@ interface Props {
   // what the blank fields stand for
   autoTitle: string
   autoUnit: UnitSuggestion | null
+  // the preview's last value reads as seconds under a date unit
+  secondsAsDate?: boolean
   autoRange: AutoRange | null
   // the panel's place (none for a new panel, which takes its kind's size in the first free place)
   place: PlaceForm
@@ -75,6 +77,8 @@ interface Props {
   displayNames?: string[]
   // the dashboard's variable names, offered as a node graph's namespace
   variableNames?: string[]
+  // the units the dashboard's panels already write, listed first in the unit lists
+  usedUnits?: readonly string[]
 }
 
 interface Group {
@@ -97,7 +101,7 @@ const GROUP_FIELDS: Record<string, RegExp> = {
 // the kinds whose rows, slices or bars a click can read a variable's value from
 const ROW_SELECT_KINDS = ['table', 'piechart', 'barchart']
 
-export default function OptionsPane({ sources, form, update, problem: p, problemFields = [], autoTitle, autoUnit, autoRange, place, setPlace, placeNumbers, sections, extra, aiChanged = NO_AI_CHANGES, seriesNames = [], displayNames = [], variableNames = [] }: Props) {
+export default function OptionsPane({ sources, form, update, problem: p, problemFields = [], autoTitle, autoUnit, secondsAsDate, autoRange, place, setPlace, placeNumbers, sections, extra, aiChanged = NO_AI_CHANGES, seriesNames = [], displayNames = [], variableNames = [], usedUnits }: Props) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [changedOnly, setChangedOnly] = useState(false)
@@ -200,8 +204,8 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       id: 'values', title: t('dashboards.edit.panel.values'), words: `unit minimum maximum decimals no value ${said('dashboards.edit.panel.unit', 'dashboards.edit.panel.min', 'dashboards.edit.panel.max', 'dashboards.edit.panel.decimals', 'dashboards.edit.panel.noValue')}`,
       body: (
         <div className="flex flex-col gap-3">
-          <Field label={t('dashboards.edit.panel.unit')} hint={form.unit || !autoUnit ? undefined : t(`dashboards.unit.reason.${autoUnit.reason}`)}>
-            {() => <UnitPicker value={form.unit} onChange={(unit) => update({ unit })} auto={autoUnit} testId="panel-unit" />}
+          <Field label={t('dashboards.edit.panel.unit')} hint={secondsAsDate ? t('dashboards.unit.looksLikeSeconds') : form.unit || !autoUnit ? undefined : t(`dashboards.unit.reason.${autoUnit.reason}`)}>
+            {() => <UnitPicker value={form.unit} onChange={(unit) => update({ unit })} auto={autoUnit} used={usedUnits} testId="panel-unit" />}
           </Field>
           <Field label={t('dashboards.edit.panel.displayName')} hint={t('dashboards.edit.panel.displayNameHint')}>
             {(ids) => <TextField size="small" {...ids} type="text" value={form.displayName} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ displayName: e.target.value })} className="w-full min-w-0" data-testid="panel-display-name" />}
@@ -364,7 +368,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
     }
     groups.push({
       id: 'overrides', title: t('dashboards.edit.ov.title'), words: `overrides series unit colour name ${said('dashboards.edit.ov.unit', 'dashboards.edit.ov.color', 'dashboards.edit.ov.displayName')}`,
-      body: <OverridesEditor form={form} update={update} problem={p} seriesNames={displayNames} />,
+      body: <OverridesEditor form={form} update={update} problem={p} seriesNames={displayNames} usedUnits={usedUnits} />,
     })
     const setLink = (i: number, change: Partial<LinkRow>) => update({ links: form.links.map((l, j) => (j === i ? { ...l, ...change } : change.oneClick ? { ...l, oneClick: false } : l)) })
     const oneClickKind = ONE_CLICK_KINDS.includes(form.kind)

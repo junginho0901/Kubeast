@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -588,13 +589,16 @@ func TestPodDebugEndsAShellThatCameUpAfterTheStartLimit(t *testing.T) {
 	shellHangupPause = 10 * time.Millisecond
 	t.Cleanup(func() { waitDebugHandlers(); podDebugStartSec, shellHangupPause = origSec, origPause })
 	withHangupGrace(t, 50*time.Millisecond)
-	api := &debugAPI{pod: debugPod(nil), runAfterGets: 150} // up during the second second, not the first
+	api := &debugAPI{pod: debugPod(nil), runAfterGets: math.MaxInt} // waiting until the window has been told
 	_, _, srv := debugHandler(t, api, nil)
 	fake := &fakeExecutor{endOnEOT: true}
 	orig := newShellExecutor
 	newShellExecutor = func(*rest.Config, *url.URL) (remotecommand.Executor, error) { return fake, nil }
 	t.Cleanup(func() { waitDebugHandlers(); newShellExecutor = orig })
 	statusFrames(t, dialDebug(t, srv, "target=app"), shellTimeout)
+	api.mu.Lock()
+	api.runAfterGets = 0 // the container comes up only now, however fast or slow the pod reads were
+	api.mu.Unlock()
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) && !bytes.Contains(fake.gotStdin(), []byte{0x04}) {
 		time.Sleep(20 * time.Millisecond)

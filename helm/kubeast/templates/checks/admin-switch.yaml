@@ -1,0 +1,15 @@
+{{- /*
+admin.enabled: false leaves the accounts other than admin.email's. Two settings would leave no one who can sign in:
+auth.passwordLogin admin-only (the form opens to that account alone), and "off" without single sign-on. auth-service
+refuses to start on the same two.
+*/}}
+{{- if eq (toString (dig "enabled" true (.Values.admin | default dict))) "false" }}
+{{- $auth := .Values.auth | default dict }}
+{{- $login := toString (dig "passwordLogin" "on" $auth) }}
+{{- if eq $login "admin-only" }}
+{{- fail "admin.enabled: false with auth.passwordLogin: admin-only leaves no one who can sign in with a password: turn the account on, or set auth.passwordLogin to on or off" }}
+{{- end }}
+{{- if and (eq $login "off") (ne (toString (dig "oidc" "enabled" false $auth)) "true") }}
+{{- fail "admin.enabled: false with auth.passwordLogin: off and auth.oidc.enabled: false leaves no way to sign in" }}
+{{- end }}
+{{- end }}

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
@@ -52,6 +52,10 @@ const withAnswer = (a: AppMapAnswer) => {
   qc.setQueryData(keyOf(qc), a)
   return qc
 }
+
+// the screen holds its read window from Date.now() cut to the minute: the time stands still, so two draws of one test share a key
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('/app-map', () => {
   it('reads nothing and says so until an app is named', () => {

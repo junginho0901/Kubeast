@@ -12,6 +12,7 @@ import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
 import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -19,6 +20,7 @@ import { Plus, RefreshCw } from '@/components/ui/icons'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { NamespacePicker } from '@/components/NamespacePicker'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { applyRoleWatchEvent } from './roles/roleWatchNormalize'
 import { countsOf } from '@/utils/listCounts'
@@ -55,7 +57,7 @@ export default function Roles() {
     staleTime: 30000,
   })
 
-  const { data: roles, isLoading } = useQuery({
+  const { data: listedRoles, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['security', 'roles', selectedNamespace],
     queryFn: rowsFirst(() =>
@@ -63,6 +65,8 @@ export default function Roles() {
         ? api.getAllRoles(false)
         : api.getRoles(selectedNamespace, false)),
   })
+  const appFilter = useAppFilter('roles', { namespace: selectedNamespace, rows: listedRoles, listKey: ['security', 'roles', selectedNamespace] })
+  const roles = appFilter.rows
   const canCreate = useCanCreate('resource.role.create', { group: 'rbac.authorization.k8s.io', resource: 'roles', namespace: selectedNamespace })
 
   useKubeWatchList({
@@ -142,7 +146,7 @@ export default function Roles() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -159,7 +163,8 @@ export default function Roles() {
       source: 'base' as const,
       summary: `${nsLabel} Role: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -174,14 +179,14 @@ export default function Roles() {
         }),
       },
     }
-  }, [roles, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [roles, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['security', 'roles', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['security', 'roles', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllRoles(true)
-      : api.getRoles(selectedNamespace, true)))
+      : api.getRoles(selectedNamespace, true))))
 
   const createYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -229,8 +234,8 @@ rules:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="lg:col-span-2">
+      <ListFilterRow
+        search={
           <SearchInput size="small"
             aria-label={tr('rolesPage.searchPlaceholder', 'Search by name or namespace…')}
             placeholder={tr('rolesPage.searchPlaceholder', 'Search by name or namespace…')}
@@ -238,14 +243,19 @@ rules:
             onValueChange={setSearchQuery}
             className="w-full"
           />
-        </div>
-        <NamespacePicker
-          namespaces={namespaces}
-          selected={selectedNamespaces}
-          onChange={setSelectedNamespace}
-          allLabel={tr('rolesPage.allNamespaces', 'All namespaces')}
-        />
-      </div>
+        }
+        namespace={
+          <NamespacePicker
+            namespaces={namespaces}
+            selected={selectedNamespaces}
+            onChange={setSelectedNamespace}
+            allLabel={tr('rolesPage.allNamespaces', 'All namespaces')}
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         {summaryCards.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
@@ -257,41 +267,43 @@ rules:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={700}>
-            <TableHead ref={theadRef}>
-              <tr>
-                {showNamespaceColumn && (
-                  <Th low width={200} sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')} data-col="namespace">{tr('rolesPage.table.namespace', 'Namespace')}</Th>
-                )}
-                <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('rolesPage.table.name', 'Name')}</Th>
-                <Th width={120} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{tr('rolesPage.table.rules', 'Rules')}</Th>
-                <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('rolesPage.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedItems.map((role, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={`${role.namespace}/${role.name}`} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'Role', name: role.name, namespace: role.namespace }))}>
-                  {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={role.namespace}>{role.namespace}</td>}
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{role.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{role.rules_count}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(role.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={700}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  {showNamespaceColumn && (
+                    <Th low width={200} sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')} data-col="namespace">{tr('rolesPage.table.namespace', 'Namespace')}</Th>
+                  )}
+                  <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('rolesPage.table.name', 'Name')}</Th>
+                  <Th width={120} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{tr('rolesPage.table.rules', 'Rules')}</Th>
+                  <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('rolesPage.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 4 : 3} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedItems.map((role, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined} key={`${role.namespace}/${role.name}`} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'Role', name: role.name, namespace: role.namespace }))}>
+                    {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={role.namespace}>{role.namespace}</td>}
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{role.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{role.rules_count}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(role.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={showNamespaceColumn ? 4 : 3} label={t('common.loading')} />}
 
-              {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={showNamespaceColumn ? 4 : 3} resource="roles" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3 + (showNamespaceColumn ? 1 : 0)} />
-          </Table>
-        </div>
+                {sortedItems.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={showNamespaceColumn ? 4 : 3} resource="roles" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3 + (showNamespaceColumn ? 1 : 0)} />
+            </Table>
+          </div>
 
-        <ListPager columnsId="security/roles" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+          <ListPager columnsId="security/roles" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

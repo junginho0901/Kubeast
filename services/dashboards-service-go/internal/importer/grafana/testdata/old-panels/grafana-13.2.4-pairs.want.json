@@ -1,0 +1,145 @@
+{
+ "graph | bars": {
+  "/ext/fieldConfig.defaults.custom/drawStyle": "bars",
+  "/ext/fieldConfig.defaults.custom/fillOpacity": 100,
+  "/ext/fieldConfig.defaults.custom/showPoints": "never"
+ },
+ "graph | dashes": {
+  "/ext/fieldConfig.defaults.custom/lineStyle/dash": [
+   4,
+   6
+  ],
+  "/ext/fieldConfig.defaults.custom/lineStyle/fill": "dash"
+ },
+ "graph | fill": {
+  "/ext/fieldConfig.defaults.custom/fillOpacity": 70
+ },
+ "graph | fillGradient": {
+  "/ext/fieldConfig.defaults.custom/fillOpacity": 50
+ },
+ "graph | legend calcs": {
+  "/options/legend/calcs": [
+   "mean",
+   "lastNotNull",
+   "max",
+   "min",
+   "sum"
+  ]
+ },
+ "graph | legend show": {
+  "/options/legend/showLegend": false
+ },
+ "graph | legend sort": {
+  "/options/legend/calcs": [
+   "max"
+  ],
+  "/options/legend/displayMode": "table"
+ },
+ "graph | legend table": {
+  "/options/legend/displayMode": "table",
+  "/options/legend/placement": "right",
+  "/options/legend/width": 250
+ },
+ "graph | lines true": {
+  "/ext/fieldConfig.defaults.custom/drawStyle": "line",
+  "/ext/fieldConfig.defaults.custom/fillOpacity": 10,
+  "/ext/fieldConfig.defaults.custom/showPoints": "never"
+ },
+ "graph | linewidth": {
+  "/ext/fieldConfig.defaults.custom/lineWidth": 4
+ },
+ "graph | null connected": {
+  "/ext/fieldConfig.defaults.custom/spanNulls": true
+ },
+ "graph | percentage": {
+  "/ext/fieldConfig.defaults.custom/stacking/mode": "percent"
+ },
+ "graph | pointradius": {
+  "/ext/fieldConfig.defaults.custom/pointSize": 12,
+  "/ext/fieldConfig.defaults.custom/showPoints": "always"
+ },
+ "graph | points": {
+  "/ext/fieldConfig.defaults.custom/showPoints": "always"
+ },
+ "graph | stack": {
+  "/ext/fieldConfig.defaults.custom/stacking/mode": "normal"
+ },
+ "graph | steppedLine": {
+  "/ext/fieldConfig.defaults.custom/lineInterpolation": "stepAfter"
+ },
+ "graph | yaxes0 decimals": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden",
+  "/fieldDefaults/decimals": 3
+ },
+ "graph | yaxes0 format": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden",
+  "/fieldDefaults/unit": "bytes"
+ },
+ "graph | yaxes0 label": {
+  "/ext/fieldConfig.defaults.custom/axisLabel": "made up",
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden"
+ },
+ "graph | yaxes0 logBase": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden",
+  "/ext/fieldConfig.defaults.custom/scaleDistribution/log": 10,
+  "/ext/fieldConfig.defaults.custom/scaleDistribution/type": "log"
+ },
+ "graph | yaxes0 max": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden",
+  "/fieldDefaults/max": 500
+ },
+ "graph | yaxes0 min": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden",
+  "/fieldDefaults/min": 5
+ },
+ "graph | yaxes0 show": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden"
+ },
+ "graph | yaxes1": {
+  "/ext/fieldConfig.defaults.custom/axisPlacement": "hidden"
+ },
+ "singlestat | decimals": {
+  "/fieldDefaults/decimals": 3
+ },
+ "singlestat | format": {
+  "/fieldDefaults/unit": "bytes"
+ },
+ "singlestat | gauge": {
+  "/fieldDefaults/max": 500,
+  "/fieldDefaults/min": 5
+ },
+ "singlestat | nullText": {
+  "/fieldDefaults/noValue": "none here"
+ },
+ "singlestat | sparkline": {
+  "/options/graphMode": "area"
+ },
+ "singlestat | sparkline look": {
+  "/options/graphMode": "area"
+ },
+ "singlestat | valueName current": {
+  "/options/reduceOptions/calcs": [
+   "lastNotNull"
+  ]
+ },
+ "singlestat | valueName first": {
+  "/options/reduceOptions/calcs": [
+   "first"
+  ]
+ },
+ "singlestat | valueName max": {
+  "/options/reduceOptions/calcs": [
+   "max"
+  ]
+ },
+ "singlestat | valueName min": {
+  "/options/reduceOptions/calcs": [
+   "min"
+  ]
+ },
+ "singlestat | valueName total": {
+  "/options/reduceOptions/calcs": [
+   "sum"
+  ]
+ }
+}

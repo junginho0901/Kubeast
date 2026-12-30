@@ -234,6 +234,10 @@
         "description": "Create, change, delete and restore the dashboards of the cluster (the dashboards module)"
       },
       {
+        "key": "resource.dashboard.manage",
+        "description": "Change the view-only dashboards of the cluster, see its view-only team dashboards, and choose who else may edit (the dashboards module)"
+      },
+      {
         "key": "ai.tool.dashboards_search",
         "description": "Read tool: find dashboards (also needs viewing the dashboards)"
       },
@@ -457,6 +461,10 @@
       {
         "key": "ai.tool.resource_graph",
         "description": "Read tool: a namespace's resource graph"
+      },
+      {
+        "key": "ai.tool.applications",
+        "description": "Read tool: applications and their status"
       },
       {
         "key": "ai.tool.timeline",

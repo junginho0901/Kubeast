@@ -120,6 +120,8 @@ func profileReadStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, profiles.ErrNotConfigured), errors.Is(err, profiles.ErrNotServed):
 		return http.StatusNotFound
+	case errors.Is(err, profiles.ErrFlameMoment):
+		return http.StatusUnprocessableEntity
 	case errors.Is(err, profiles.ErrNamesUnreadable):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, profiles.ErrTimeout):

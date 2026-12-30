@@ -11,6 +11,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -43,10 +44,12 @@ export default function IngressClasses() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: ingressClasses, isLoading } = useQuery({
+  const { data: listedIngressClasses, isLoading } = useQuery({
     queryKey: ['network', 'ingressclasses'],
     queryFn: rowsFirst(() => api.getIngressClasses(false)),
   })
+  const appFilter = useAppFilter('ingressclasses', { namespace: 'all', rows: listedIngressClasses, listKey: ['network', 'ingressclasses'] })
+  const ingressClasses = appFilter.rows
   const canCreate = useCanCreate('resource.ingressclass.create', { group: 'networking.k8s.io', resource: 'ingressclasses' })
 
   useKubeWatchList({
@@ -134,7 +137,7 @@ export default function IngressClasses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -154,7 +157,8 @@ export default function IngressClasses() {
       source: 'base' as const,
       summary: `IngressClass: ${total} (default: ${defaults})`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, defaults },
         ...summarizeList(pagedIngressClasses as unknown as Record<string, unknown>[], {
           total: sortedIngressClasses.length,
@@ -169,12 +173,12 @@ export default function IngressClasses() {
         }),
       },
     }
-  }, [ingressClasses, pagedIngressClasses, sortedIngressClasses.length, currentPage, rowsPerPage, searchQuery])
+  }, [ingressClasses, pagedIngressClasses, sortedIngressClasses.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['network', 'ingressclasses'], () => api.getIngressClasses(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['network', 'ingressclasses'], () => api.getIngressClasses(true))))
 
   const createIngressClassYamlTemplate = useMemo(() => {
     return `apiVersion: networking.k8s.io/v1
@@ -220,7 +224,10 @@ spec:
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         searchPlaceholder={tr('ingressClassesPage.searchPlaceholder', 'Search ingress classes by name, controller or parameters…')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('ingressClassesPage.stats.total', 'Total')} value={cards.total} />
@@ -238,26 +245,28 @@ spec:
         </p>
       )}
 
-      <IngressClassTable
-        pagedIngressClasses={pagedIngressClasses}
-        sortedIngressClassesLength={sortedIngressClasses.length}
-        isLoading={isLoading}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <IngressClassTable
+          pagedIngressClasses={pagedIngressClasses}
+          sortedIngressClassesLength={sortedIngressClasses.length}
+          isLoading={isLoading || appFilter.reading}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

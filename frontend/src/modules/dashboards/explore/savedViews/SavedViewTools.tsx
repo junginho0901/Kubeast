@@ -135,7 +135,7 @@ export default function SavedViewTools({ store, source, value }: Props) {
                   <li key={v.id} className="flex items-center gap-2 text-xs" data-testid="explore-saved-row">
                     <ListItem className="min-w-0 flex-1" title={v.title} onPress={() => void openView(v.id, v.cluster)}><span className="block truncate text-xs">{v.title}</span></ListItem>
                     <span className="shrink-0 text-fg-neutral-muted">{t(`dashboards.explore.tools.views.${v.visibility}`)}</span>
-                    {me?.id === v.owner_user_id && gate.save && (
+                    {(v.can_delete ?? me?.id === v.owner_user_id) && gate.save && (
                       confirming === v.id
                         ? <ActionButton size="xsmall" className="shrink-0" onClick={() => void remove(v.id)} data-testid="explore-saved-remove-confirm">{t('dashboards.explore.tools.views.removeConfirm')}</ActionButton>
                         : <ActionButton size="xsmall" className="shrink-0" onClick={() => setConfirming(v.id)} data-testid="explore-saved-remove">{t('dashboards.explore.tools.views.remove')}</ActionButton>

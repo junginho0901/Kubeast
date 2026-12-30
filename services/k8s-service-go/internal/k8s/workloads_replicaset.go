@@ -39,12 +39,17 @@ func (s *Service) DescribeReplicaSet(ctx context.Context, namespace, name string
 	var wg sync.WaitGroup
 	var rs *appsv1.ReplicaSet
 	var events *corev1.EventList
-	var rsErr, eventsErr error
+	var ownedPods []map[string]interface{}
+	var rsErr, eventsErr, ownedErr error
 
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
 		rs, rsErr = s.clientsetCtx(ctx).AppsV1().ReplicaSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		// the pods follow the object, beside the events: neither waits for the other
+		if rsErr == nil {
+			ownedPods, ownedErr = s.listOwnedPods(ctx, namespace, "ReplicaSet", name, rs.Spec.Selector)
+		}
 	}()
 	go func() {
 		defer wg.Done()
@@ -111,7 +116,7 @@ func (s *Service) DescribeReplicaSet(ctx context.Context, namespace, name string
 	result["conditions"] = conditions
 
 	// Owned pods (Pods whose ownerReferences include this ReplicaSet)
-	if ownedPods, err := s.listOwnedPods(ctx, namespace, "ReplicaSet", name, rs.Spec.Selector); err == nil {
+	if ownedErr == nil {
 		result["owned_pods"] = ownedPods
 	}
 

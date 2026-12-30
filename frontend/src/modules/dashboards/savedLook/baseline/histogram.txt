@@ -1,0 +1,2236 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-bins="30" data-testid="histogram-panel">
+  <div class="@fe1918ff">
+   <div class="@6a0532c2">
+    <svg aria-label="Histogram of 30 bins from -12.5 to 9422." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+     <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.55" height="100" style="fill:var(--color-series-1)" width="9" x="0.5" y="0">
+      <title>
+       "web-a · -12.5 - 302 · 8"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.55" height="12.5" style="fill:var(--color-series-2)" width="9" x="0.5" y="87.5">
+      <title>
+       "web-b · -12.5 - 302 · 1"
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.55" height="50" style="fill:var(--color-series-2)" width="9" x="10.5" y="50">
+      <title>
+       "web-b · 302 - 616 · 4"
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.55" height="37.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="62.5">
+      <title>
+       "web-b · 616 - 931 · 3"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.55" height="25" style="fill:var(--color-series-3)" width="9" x="0.5" y="75">
+      <title>
+       "canary-c · -12.5 - 302 · 2"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.55" height="12.5" style="fill:var(--color-series-3)" width="9" x="60.5" y="87.5">
+      <title>
+       "canary-c · 1874 - 2189 · 1"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.55" height="12.5" style="fill:var(--color-series-3)" width="9" x="130.5" y="87.5">
+      <title>
+       "canary-c · 4076 - 4390 · 1"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.55" height="25" style="fill:var(--color-series-3)" width="9" x="190.5" y="75">
+      <title>
+       "canary-c · 5963 - 6277 · 2"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.55" height="25" style="fill:var(--color-series-3)" width="9" x="290.5" y="75">
+      <title>
+       "canary-c · 9107 - 9422 · 2"
+    <div aria-hidden="true" class="@f353fdda">
+     <span>
+      "-12.5"
+     <span>
+      "9422"
+   <div class="@980361f4" data-legend-side="below" data-testid="histogram-legend-box">
+    <ul class="@62108c23" data-testid="histogram-legend">
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-b" type="button">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="min-w-0 truncate">
+         "web-b"
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="min-w-0 truncate">
+         "canary-c"
+  <span class="sr-only" data-testid="histogram-summary">
+   "30 bins of 3 series, the tallest holds 8 values."
+== onMouseEnter on LI histogram-legend-row onMouseEnter
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="12.5" style="fill:var(--color-series-2)" width="9" x="0.5" y="87.5">
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.165" height="50" style="fill:var(--color-series-2)" width="9" x="10.5" y="50">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.165" height="37.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="62.5">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="25" style="fill:var(--color-series-3)" width="9" x="0.5" y="75">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="12.5" style="fill:var(--color-series-3)" width="9" x="60.5" y="87.5">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="12.5" style="fill:var(--color-series-3)" width="9" x="130.5" y="87.5">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="25" style="fill:var(--color-series-3)" width="9" x="190.5" y="75">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="25" style="fill:var(--color-series-3)" width="9" x="290.5" y="75">
+== onMouseEnter on DIV  onMouseEnter
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="12.5" style="fill:var(--color-series-2)" width="9" x="0.5" y="87.5">
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.165" height="50" style="fill:var(--color-series-2)" width="9" x="10.5" y="50">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.165" height="37.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="62.5">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="25" style="fill:var(--color-series-3)" width="9" x="0.5" y="75">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="12.5" style="fill:var(--color-series-3)" width="9" x="60.5" y="87.5">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="12.5" style="fill:var(--color-series-3)" width="9" x="130.5" y="87.5">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="25" style="fill:var(--color-series-3)" width="9" x="190.5" y="75">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="25" style="fill:var(--color-series-3)" width="9" x="290.5" y="75">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-bins="30" data-testid="histogram-panel">
+  <div class="@fe1918ff">
+   <div class="@6a0532c2">
+    <svg aria-label="Histogram of 30 bins from 0.0 B to 1.0 B." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.55" height="60" style="fill:var(--color-series-1)" width="9" x="0.5" y="40">
+      <title>
+       "web-a · 0.0 B - 0.0 B · 3"
+     <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.55" height="100" style="fill:var(--color-series-1)" width="9" x="290.5" y="0">
+      <title>
+       "web-a · 1.0 B - 1.0 B · 5"
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.55" height="80" style="fill:var(--color-series-2)" width="9" x="0.5" y="20">
+      <title>
+       "web-b · 0.0 B - 0.0 B · 4"
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.55" height="80" style="fill:var(--color-series-2)" width="9" x="290.5" y="20">
+      <title>
+       "web-b · 1.0 B - 1.0 B · 4"
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.55" height="60" style="fill:var(--color-series-3)" width="9" x="0.5" y="40">
+      <title>
+       "canary-c · 0.0 B - 0.0 B · 3"
+     <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.55" height="100" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+      <title>
+       "canary-c · 1.0 B - 1.0 B · 5"
+    <div aria-hidden="true" class="@f353fdda">
+     <span>
+      "0.0 B"
+     <span>
+      "1.0 B"
+   <div class="@980361f4" data-legend-side="below" data-testid="histogram-legend-box">
+    <ul class="@62108c23" data-testid="histogram-legend">
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-b" type="button">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="min-w-0 truncate">
+         "web-b"
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="min-w-0 truncate">
+         "canary-c"
+  <span class="sr-only" data-testid="histogram-summary">
+   "30 bins of 3 series, the tallest holds 5 values."
+== onMouseEnter on LI histogram-legend-row onMouseEnter
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.165" height="80" style="fill:var(--color-series-2)" width="9" x="0.5" y="20">
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.165" height="80" style="fill:var(--color-series-2)" width="9" x="290.5" y="20">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.165" height="60" style="fill:var(--color-series-3)" width="9" x="0.5" y="40">
+     <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.165" height="100" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+== onMouseEnter on DIV  onMouseEnter
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.165" height="80" style="fill:var(--color-series-2)" width="9" x="0.5" y="20">
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.165" height="80" style="fill:var(--color-series-2)" width="9" x="290.5" y="20">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.165" height="60" style="fill:var(--color-series-3)" width="9" x="0.5" y="40">
+     <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.165" height="100" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-bins="30" data-testid="histogram-panel">
+  <div class="@a3a97dc5">
+   <div class="@6a0532c2">
+    <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+     <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+      <title>
+       "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+      <title>
+       "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+      <title>
+       "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+      <title>
+       "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+      <title>
+       "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
+      <title>
+       "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+      <title>
+       "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+      <title>
+       "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+      <title>
+       "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+    <div aria-hidden="true" class="@f353fdda">
+     <span>
+      "-12.5 B"
+     <span>
+      "9.2 KiB"
+   <div class="@d77744a2" data-legend-side="right" data-testid="histogram-legend-box" style="width:40%">
+    <div class="@c5d711a3">
+     <table class="@39a2e0c8" data-testid="histogram-legend">
+      <thead>
+       <tr>
+        <th class="px-1 py-0.5 font-medium" scope="col">
+         "Series"
+        <th aria-sort="descending" class="@dd3fe637" scope="col">
+         <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+          <span class="truncate">
+           "Max"
+          <span aria-hidden="true">
+           "▼"
+        <th aria-sort="none" class="@dd3fe637" scope="col">
+         <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+          <span class="truncate">
+           "Mean"
+          <span aria-hidden="true">
+      <tbody>
+       <tr class="@cdcf4747" data-testid="histogram-legend-row">
+        <td class="@8faacb8d">
+         <div class="@8232644d">
+          <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+           <span class="@9babac18" style="background:var(--color-series-3)">
+          <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+           <span class="@828514a7">
+            "canary-c"
+        <td class="@2bade620" data-testid="histogram-legend-value">
+         "9.2 KiB"
+        <td class="@2bade620" data-testid="histogram-legend-value">
+         "4.5 KiB"
+       <tr class="@cdcf4747" data-testid="histogram-legend-row">
+        <td class="@8faacb8d">
+         <div class="@8232644d">
+          <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide second" type="button">
+           <span class="@9babac18" style="background:var(--color-series-2)">
+          <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+           <span class="@828514a7">
+            "second"
+        <td class="@2bade620" data-testid="histogram-legend-value">
+         "778.4 B"
+        <td class="@2bade620" data-testid="histogram-legend-value">
+         "526.6 B"
+    <button aria-expanded="false" class="@771083e0" data-testid="histogram-legend-more" type="button">
+     "Show all (1 more)"
+  <span class="sr-only" data-testid="histogram-summary">
+   "30 bins of 3 series, the tallest holds 8 values."
+== onMouseEnter on TR histogram-legend-row onMouseEnter
+     <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+== onMouseEnter on DIV  onMouseEnter
+     <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+     <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+     <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### legend.show=false (against full)
+@@ 4
+-   <div class="@a3a97dc5">
++   <div class="@fe1918ff">
+@@ 39
+-    <div class="@d77744a2" data-legend-side="right" data-testid="histogram-legend-box" style="width:40%">
+-     <div class="@c5d711a3">
+-      <table class="@39a2e0c8" data-testid="histogram-legend">
+-       <thead>
+-        <tr>
+-         <th class="px-1 py-0.5 font-medium" scope="col">
+-          "Series"
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+-         <th aria-sort="none" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Mean"
+-           <span aria-hidden="true">
+-       <tbody>
+-        <tr class="@cdcf4747" data-testid="histogram-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+-            <span class="@828514a7">
+-             "canary-c"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "9.2 KiB"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
+-        <tr class="@cdcf4747" data-testid="histogram-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide second" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-2)">
+-           <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-            <span class="@828514a7">
+-             "second"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
+-     <button aria-expanded="false" class="@771083e0" data-testid="histogram-legend-more" type="button">
+-      "Show all (1 more)"
+@@ 86
+- == onMouseEnter on TR histogram-legend-row onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+- == onMouseEnter on DIV  onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+### without legend.mode (against full)
+### without legend.placement (against full)
+@@ 4
+-   <div class="@a3a97dc5">
++   <div class="@fe1918ff">
+@@ 39
+-    <div class="@d77744a2" data-legend-side="right" data-testid="histogram-legend-box" style="width:40%">
++    <div class="@980361f4" data-legend-side="below" data-testid="histogram-legend-box">
+### legend.calcs=["last"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 53
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Last (descending, ascending, then the answer's order)" type="button">
+-            "Mean"
++            "Last"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
++          "16.4 B"
+@@ 79
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
++          "494.9 B"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### legend.calcs=["min"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 53
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Min (descending, ascending, then the answer's order)" type="button">
+-            "Mean"
++            "Min"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
++          "16.4 B"
+@@ 79
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
++          "216.8 B"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### legend.calcs=["max"] (against full)
+@@ 52
+-         <th aria-sort="none" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Mean"
+-           <span aria-hidden="true">
+@@ 68
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
+@@ 80
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
+### legend.calcs=["mean"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
++          "54.4 B"
+@@ 79
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### legend.calcs=["sum"] (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+@@ 53
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Sum (descending, ascending, then the answer's order)" type="button">
+-            "Mean"
++            "Sum"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
++          "434.9 B"
+@@ 79
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
++          "4.1 KiB"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### without legend.calcs (against full)
+@@ 40
+-     <div class="@c5d711a3">
+-      <table class="@39a2e0c8" data-testid="histogram-legend">
+-       <thead>
+-        <tr>
+-         <th class="px-1 py-0.5 font-medium" scope="col">
+-          "Series"
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Max"
+-           <span aria-hidden="true">
+-            "▼"
+-         <th aria-sort="none" class="@dd3fe637" scope="col">
+-          <button class="@0c514dcc" data-testid="histogram-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-           <span class="truncate">
+-            "Mean"
+-           <span aria-hidden="true">
+-       <tbody>
+-        <tr class="@cdcf4747" data-testid="histogram-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+-            <span class="@828514a7">
+-             "canary-c"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "9.2 KiB"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "4.5 KiB"
+-        <tr class="@cdcf4747" data-testid="histogram-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide second" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-2)">
+-           <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-            <span class="@828514a7">
+-             "second"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
++     <ul class="@3b363563" data-testid="histogram-legend">
++      <li class="@eefebce1" data-testid="histogram-legend-row">
++       <div class="@8232644d">
++        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++         <span class="@9babac18" style="background:var(--color-series-1)">
++        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++         <span class="@828514a7">
++          "web-a"
++      <li class="@eefebce1" data-testid="histogram-legend-row">
++       <div class="@8232644d">
++        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide second" type="button">
++         <span class="@9babac18" style="background:var(--color-series-2)">
++        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++         <span class="@828514a7">
++          "second"
+@@ 86
+- == onMouseEnter on TR histogram-legend-row onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++ == onMouseEnter on LI histogram-legend-row onMouseEnter
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### without legend.sortBy (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
++         <th aria-sort="none" class="@dd3fe637" scope="col">
+@@ 51
+-            "▼"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
++          "97.7 B"
+-          "4.5 KiB"
++          "54.4 B"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### without legend.sortDesc (against full)
+@@ 46
+-         <th aria-sort="descending" class="@dd3fe637" scope="col">
++         <th aria-sort="ascending" class="@dd3fe637" scope="col">
+@@ 51
+-            "▼"
++            "▲"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
++          "97.7 B"
+-          "4.5 KiB"
++          "54.4 B"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 91
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 96
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+### without legend.width (against full)
+@@ 39
+-    <div class="@d77744a2" data-legend-side="right" data-testid="histogram-legend-box" style="width:40%">
++    <div class="@d77744a2" data-legend-side="right" data-testid="histogram-legend-box" style="maxWidth:40%">
+### legend.limit=1000 (against full)
+@@ 82
+-     <button aria-expanded="false" class="@771083e0" data-testid="histogram-legend-more" type="button">
+-      "Show all (1 more)"
++        <tr class="@cdcf4747" data-testid="histogram-legend-row">
++         <td class="@8faacb8d">
++          <div class="@8232644d">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++            <span class="@828514a7">
++             "web-a"
++         <td class="@2bade620" data-testid="histogram-legend-value">
++          "97.7 B"
++         <td class="@2bade620" data-testid="histogram-legend-value">
++          "54.4 B"
+### without legend.limit (against full)
+@@ 82
+-     <button aria-expanded="false" class="@771083e0" data-testid="histogram-legend-more" type="button">
+-      "Show all (1 more)"
++        <tr class="@cdcf4747" data-testid="histogram-legend-row">
++         <td class="@8faacb8d">
++          <div class="@8232644d">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++            <span class="@828514a7">
++             "web-a"
++         <td class="@2bade620" data-testid="histogram-legend-value">
++          "97.7 B"
++         <td class="@2bade620" data-testid="histogram-legend-value">
++          "54.4 B"
+### without legend.overflow (against full)
+@@ 64
+-            <span class="@828514a7">
++            <span class="min-w-0 truncate">
+@@ 76
+-            <span class="@828514a7">
++            <span class="min-w-0 truncate">
+### hist.stack="percent" (against full)
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-2)" width="9" x="10.5" y="0">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-2)" width="9" x="20.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-3)" width="9" x="60.5" y="0">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-3)" width="9" x="130.5" y="0">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-3)" width="9" x="190.5" y="0">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+@@ 89
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-2)" width="9" x="10.5" y="0">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-2)" width="9" x="20.5" y="0">
+@@ 94
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-2)" width="9" x="10.5" y="0">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-2)" width="9" x="20.5" y="0">
+### without hist.stack (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-1)" width="9" x="0.5" y="0">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-2)" width="9" x="0.5" y="87.5">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="50" style="fill:var(--color-series-2)" width="9" x="10.5" y="50">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="37.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="62.5">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="0.5" y="75">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-3)" width="9" x="60.5" y="87.5">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-3)" width="9" x="130.5" y="87.5">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="190.5" y="75">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="290.5" y="75">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-1)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="12.5" style="fill:var(--color-series-2)" width="9" x="0.5" y="87.5">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="50" style="fill:var(--color-series-2)" width="9" x="10.5" y="50">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="37.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="62.5">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-1)" width="9" x="0.5" y="0">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="12.5" style="fill:var(--color-series-2)" width="9" x="0.5" y="87.5">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="50" style="fill:var(--color-series-2)" width="9" x="10.5" y="50">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="37.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="62.5">
+### dist.tooltipMode="none" (against full)
+@@ 8
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 11
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 14
+-       <title>
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 17
+-       <title>
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 20
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 23
+-       <title>
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 26
+-       <title>
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 29
+-       <title>
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 32
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+### without dist.tooltipMode (against full)
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "web-a · -12.5 B - 302.0 B · 8"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "second · -12.5 B - 302.0 B · 1"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "second · 302.0 B - 616.5 B · 4"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "second · 616.5 B - 930.9 B · 3"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "canary-c · -12.5 B - 302.0 B · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "canary-c · 1.8 KiB - 2.1 KiB · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "canary-c · 4.0 KiB - 4.3 KiB · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "canary-c · 5.8 KiB - 6.1 KiB · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "canary-c · 8.9 KiB - 9.2 KiB · 2"
+### hist.fill=0 (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+@@ 86
+- == onMouseEnter on TR histogram-legend-row onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+- == onMouseEnter on DIV  onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+### hist.fill=100 (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="1" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="1" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="1" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="1" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="1" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="1" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="1" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="1" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="1" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.3" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.3" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.3" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.3" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.3" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.3" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.3" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.3" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+### without hist.fill (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.9" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.9" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.9" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.9" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.9" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.9" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.9" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.9" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.9" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.27" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.27" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.27" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.27" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.27" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.27" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.27" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.27" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+### bucketCount=10 (against full)
+@@ 3
+-  <div class="@fb9b870a" data-bins="30" data-testid="histogram-panel">
++  <div class="@fb9b870a" data-bins="10" data-testid="histogram-panel">
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++     <svg aria-label="Histogram of 10 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 100 100">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="44.444444" style="fill:var(--color-series-1)" width="9" x="0.5" y="55.555556">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "-12.5 B - 930.9 B\nweb-a · 8\nsecond · 8\ncanary-c · 2"
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="44.444444" style="fill:var(--color-series-2)" width="9" x="0.5" y="11.111111">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "-12.5 B - 930.9 B\nweb-a · 8\nsecond · 8\ncanary-c · 2"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="11.111111" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++        "-12.5 B - 930.9 B\nweb-a · 8\nsecond · 8\ncanary-c · 2"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="5.555556" style="fill:var(--color-series-3)" width="9" x="20.5" y="94.444444">
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++        "1.8 KiB - 2.8 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="5.555556" style="fill:var(--color-series-3)" width="9" x="40.5" y="94.444444">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++        "3.7 KiB - 4.6 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="11.111111" style="fill:var(--color-series-3)" width="9" x="60.5" y="88.888889">
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++        "5.5 KiB - 6.4 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="11.111111" style="fill:var(--color-series-3)" width="9" x="90.5" y="88.888889">
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+-       <title>
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "8.3 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 85
+-    "30 bins of 3 series, the tallest holds 8 values."
++    "10 bins of 3 series, the tallest holds 8 values."
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="44.444444" style="fill:var(--color-series-1)" width="9" x="0.5" y="55.555556">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="44.444444" style="fill:var(--color-series-2)" width="9" x="0.5" y="11.111111">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="44.444444" style="fill:var(--color-series-1)" width="9" x="0.5" y="55.555556">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="44.444444" style="fill:var(--color-series-2)" width="9" x="0.5" y="11.111111">
+### bucketCount=100 (against full)
+@@ 3
+-  <div class="@fb9b870a" data-bins="30" data-testid="histogram-panel">
++  <div class="@fb9b870a" data-bins="100" data-testid="histogram-panel">
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++     <svg aria-label="Histogram of 100 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 1000 100">
++      <rect data-count="6" data-testid="histogram-bar" fill-opacity="0.03" height="75" style="fill:var(--color-series-1)" width="9" x="0.5" y="25">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "-12.5 B - 81.8 B\nweb-a · 6\nsecond · 0\ncanary-c · 2"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-1)" width="9" x="10.5" y="75">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "81.8 B - 176.2 B\nweb-a · 2\nsecond · 0\ncanary-c · 0"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="87.5">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++        "176.2 B - 270.5 B\nweb-a · 0\nsecond · 1\ncanary-c · 0"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-2)" width="9" x="40.5" y="75">
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++        "364.9 B - 459.2 B\nweb-a · 0\nsecond · 2\ncanary-c · 0"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-2)" width="9" x="50.5" y="75">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++        "459.2 B - 553.6 B\nweb-a · 0\nsecond · 2\ncanary-c · 0"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-2)" width="9" x="70.5" y="87.5">
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++        "647.9 B - 742.2 B\nweb-a · 0\nsecond · 1\ncanary-c · 0"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-2)" width="9" x="80.5" y="75">
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++        "742.2 B - 836.6 B\nweb-a · 0\nsecond · 2\ncanary-c · 0"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++        "-12.5 B - 81.8 B\nweb-a · 6\nsecond · 0\ncanary-c · 2"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-3)" width="9" x="220.5" y="87.5">
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "2.0 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-3)" width="9" x="430.5" y="87.5">
++       <title>
++        "3.9 KiB - 4.0 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="640.5" y="75">
++       <title>
++        "5.9 KiB - 6.0 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-3)" width="9" x="970.5" y="87.5">
++       <title>
++        "8.9 KiB - 9.0 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="12.5" style="fill:var(--color-series-3)" width="9" x="990.5" y="87.5">
++       <title>
++        "9.1 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 85
+-    "30 bins of 3 series, the tallest holds 8 values."
++    "100 bins of 3 series, the tallest holds 6 values."
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="6" data-testid="histogram-bar" fill-opacity="0.009" height="75" style="fill:var(--color-series-1)" width="9" x="0.5" y="25">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-1)" width="9" x="10.5" y="75">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="12.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="87.5">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="40.5" y="75">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="50.5" y="75">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="12.5" style="fill:var(--color-series-2)" width="9" x="70.5" y="87.5">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="80.5" y="75">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="6" data-testid="histogram-bar" fill-opacity="0.009" height="75" style="fill:var(--color-series-1)" width="9" x="0.5" y="25">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-1)" width="9" x="10.5" y="75">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="12.5" style="fill:var(--color-series-2)" width="9" x="20.5" y="87.5">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="40.5" y="75">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="50.5" y="75">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="12.5" style="fill:var(--color-series-2)" width="9" x="70.5" y="87.5">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="80.5" y="75">
+### combine=true (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="11" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-1)" width="9" x="0.5" y="0">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "-12.5 B - 302.0 B\nweb-a · 11"
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-1)" width="9" x="10.5" y="63.636364">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "302.0 B - 616.5 B\nweb-a · 4"
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-1)" width="9" x="20.5" y="72.727273">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++        "616.5 B - 930.9 B\nweb-a · 3"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-1)" width="9" x="60.5" y="90.909091">
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++        "1.8 KiB - 2.1 KiB\nweb-a · 1"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-1)" width="9" x="130.5" y="90.909091">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++        "4.0 KiB - 4.3 KiB\nweb-a · 1"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-1)" width="9" x="190.5" y="81.818182">
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++        "5.8 KiB - 6.1 KiB\nweb-a · 2"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-1)" width="9" x="290.5" y="81.818182">
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+-       <title>
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "8.9 KiB - 9.2 KiB\nweb-a · 2"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+@@ 69
+-          "4.5 KiB"
+-        <tr class="@cdcf4747" data-testid="histogram-legend-row">
+-         <td class="@8faacb8d">
+-          <div class="@8232644d">
+-           <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide second" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-2)">
+-           <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-            <span class="@828514a7">
+-             "second"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "778.4 B"
+-         <td class="@2bade620" data-testid="histogram-legend-value">
+-          "526.6 B"
+-     <button aria-expanded="false" class="@771083e0" data-testid="histogram-legend-more" type="button">
+-      "Show all (1 more)"
++          "1.7 KiB"
+-    "30 bins of 3 series, the tallest holds 8 values."
+- == onMouseEnter on TR histogram-legend-row onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+- == onMouseEnter on DIV  onMouseEnter
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++    "30 bins of 1 series, the tallest holds 11 values."
+### field displayName (against full)
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 B - 302.0 B\nweb-a x · 8\nsecond · 1\ncanary-c x · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 B - 302.0 B\nweb-a x · 8\nsecond · 1\ncanary-c x · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "302.0 B - 616.5 B\nweb-a x · 0\nsecond · 4\ncanary-c x · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "616.5 B - 930.9 B\nweb-a x · 0\nsecond · 3\ncanary-c x · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 B - 302.0 B\nweb-a x · 8\nsecond · 1\ncanary-c x · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1.8 KiB - 2.1 KiB\nweb-a x · 0\nsecond · 0\ncanary-c x · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "4.0 KiB - 4.3 KiB\nweb-a x · 0\nsecond · 0\ncanary-c x · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "5.8 KiB - 6.1 KiB\nweb-a x · 0\nsecond · 0\ncanary-c x · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "8.9 KiB - 9.2 KiB\nweb-a x · 0\nsecond · 0\ncanary-c x · 2"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
++           <button aria-label="Show or hide canary-c x" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c x" type="button">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show only canary-c x (again: show all). Ctrl or Cmd: show or hide canary-c x" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c x (again: show all). Ctrl or Cmd: show or hide canary-c x" type="button">
+-             "canary-c"
++             "canary-c x"
+### field mappings (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++     <svg aria-label="Histogram of 30 bins from 0.0 B to 1.0 B." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="21.428571" style="fill:var(--color-series-1)" width="9" x="0.5" y="78.571429">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "0.0 B - 0.0 B\nweb-a · 3\nsecond · 4\ncanary-c · 3"
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.03" height="35.714286" style="fill:var(--color-series-1)" width="9" x="290.5" y="64.285714">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "1.0 B - 1.0 B\nweb-a · 5\nsecond · 4\ncanary-c · 5"
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="28.571429" style="fill:var(--color-series-2)" width="9" x="0.5" y="50">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++        "0.0 B - 0.0 B\nweb-a · 3\nsecond · 4\ncanary-c · 3"
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="28.571429" style="fill:var(--color-series-2)" width="9" x="290.5" y="35.714286">
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++        "1.0 B - 1.0 B\nweb-a · 5\nsecond · 4\ncanary-c · 5"
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="21.428571" style="fill:var(--color-series-3)" width="9" x="0.5" y="28.571429">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++        "0.0 B - 0.0 B\nweb-a · 3\nsecond · 4\ncanary-c · 3"
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.03" height="35.714286" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+-       <title>
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+-       <title>
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "1.0 B - 1.0 B\nweb-a · 5\nsecond · 4\ncanary-c · 5"
+@@ 36
+-       "-12.5 B"
++       "0.0 B"
+-       "9.2 KiB"
++       "1.0 B"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
++          "1.0 B"
+-          "4.5 KiB"
++          "0.6 B"
+@@ 79
+-          "778.4 B"
++          "1.0 B"
+-          "526.6 B"
++          "0.5 B"
+@@ 85
+-    "30 bins of 3 series, the tallest holds 8 values."
++    "30 bins of 3 series, the tallest holds 5 values."
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="0.5" y="50">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="290.5" y="35.714286">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="21.428571" style="fill:var(--color-series-3)" width="9" x="0.5" y="28.571429">
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.009" height="35.714286" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="0.5" y="50">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="290.5" y="35.714286">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="21.428571" style="fill:var(--color-series-3)" width="9" x="0.5" y="28.571429">
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.009" height="35.714286" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+@@ 98
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-state-info)" width="9" x="0.5" y="27.272727">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-state-info)" width="9" x="0.5" y="18.181818">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-state-info)" width="9" x="10.5" y="63.636364">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-state-info)" width="9" x="20.5" y="72.727273">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-state-info)" width="9" x="0.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-state-info)" width="9" x="60.5" y="90.909091">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-state-info)" width="9" x="130.5" y="90.909091">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-state-info)" width="9" x="190.5" y="81.818182">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-state-info)" width="9" x="290.5" y="81.818182">
+@@ 62
+-            <span class="@9babac18" style="background:var(--color-series-3)">
++            <span class="@9babac18" style="background:var(--color-state-info)">
+@@ 74
+-            <span class="@9babac18" style="background:var(--color-series-2)">
++            <span class="@9babac18" style="background:var(--color-state-info)">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-state-info)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-state-info)" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-state-info)" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-state-info)" width="9" x="20.5" y="72.727273">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-state-info)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-state-info)" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-state-info)" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-state-info)" width="9" x="20.5" y="72.727273">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++     <svg aria-label="Histogram of 30 bins from -1250.0% to 942182.5%." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-1250.0% - 30197.8%\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-1250.0% - 30197.8%\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "30197.8% - 61645.5%\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "61645.5% - 93093.3%\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-1250.0% - 30197.8%\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "187436.5% - 218884.3%\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "407570.8% - 439018.5%\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "596257.3% - 627705.0%\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "910734.8% - 942182.5%\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 36
+-       "-12.5 B"
++       "-1250.0%"
+-       "9.2 KiB"
++       "942182.5%"
+@@ 67
+-          "9.2 KiB"
++          "942182.5%"
+-          "4.5 KiB"
++          "460138.7%"
+@@ 79
+-          "778.4 B"
++          "77837.6%"
+-          "526.6 B"
++          "52655.2%"
+### field unit-seconds (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++     <svg aria-label="Histogram of 30 bins from -12.5 s to 2.6 hour." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 s - 5.0 min\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 s - 5.0 min\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "5.0 min - 10.3 min\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "10.3 min - 15.5 min\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 s - 5.0 min\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "31.2 min - 36.5 min\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1.1 hour - 1.2 hour\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "1.7 hour - 1.7 hour\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "2.5 hour - 2.6 hour\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 36
+-       "-12.5 B"
++       "-12.5 s"
+-       "9.2 KiB"
++       "2.6 hour"
+@@ 67
+-          "9.2 KiB"
++          "2.6 hour"
+-          "4.5 KiB"
++          "1.3 hour"
+@@ 79
+-          "778.4 B"
++          "13.0 min"
+-          "526.6 B"
++          "8.8 min"
+### field unit-text (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++     <svg aria-label="Histogram of 30 bins from -12.5 widgets to 9421.8 widgets." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 widgets - 302.0 widgets\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 widgets - 302.0 widgets\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "302.0 widgets - 616.5 widgets\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "616.5 widgets - 930.9 widgets\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 widgets - 302.0 widgets\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1874.4 widgets - 2188.8 widgets\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "4075.7 widgets - 4390.2 widgets\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "5962.6 widgets - 6277.1 widgets\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "9107.3 widgets - 9421.8 widgets\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 36
+-       "-12.5 B"
++       "-12.5 widgets"
+-       "9.2 KiB"
++       "9421.8 widgets"
+@@ 67
+-          "9.2 KiB"
++          "9421.8 widgets"
+-          "4.5 KiB"
++          "4601.4 widgets"
+@@ 79
+-          "778.4 B"
++          "778.4 widgets"
+-          "526.6 B"
++          "526.6 widgets"
+### field unit-si (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++     <svg aria-label="Histogram of 30 bins from -12.5 W to 9.4 kW." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 W - 302.0 W\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 W - 302.0 W\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "302.0 W - 616.5 W\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "616.5 W - 930.9 W\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 W - 302.0 W\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1.9 kW - 2.2 kW\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "4.1 kW - 4.4 kW\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "6.0 kW - 6.3 kW\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "9.1 kW - 9.4 kW\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 36
+-       "-12.5 B"
++       "-12.5 W"
+-       "9.2 KiB"
++       "9.4 kW"
+@@ 67
+-          "9.2 KiB"
++          "9.4 kW"
+-          "4.5 KiB"
++          "4.6 kW"
+@@ 79
+-          "778.4 B"
++          "778.4 W"
+-          "526.6 B"
++          "526.6 W"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++     <svg aria-label="Histogram of 30 bins from -12.5 s to 2.6 hour." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 s - 5.0 min\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 s - 5.0 min\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "5.0 min - 10.3 min\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "10.3 min - 15.5 min\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 s - 5.0 min\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "31.2 min - 36.5 min\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1.1 hour - 1.2 hour\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "1.7 hour - 1.7 hour\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "2.5 hour - 2.6 hour\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 36
+-       "-12.5 B"
++       "-12.5 s"
+-       "9.2 KiB"
++       "2.6 hour"
+@@ 67
+-          "9.2 KiB"
++          "2.6 hour"
+-          "4.5 KiB"
++          "1.3 hour"
+@@ 79
+-          "778.4 B"
++          "13.0 min"
+-          "526.6 B"
++          "8.8 min"
+### override decimals (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++     <svg aria-label="Histogram of 30 bins from -12.500 B to 9.201 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.500 B - 301.978 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.500 B - 301.978 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "301.978 B - 616.455 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "616.455 B - 930.933 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.500 B - 301.978 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1.830 KiB - 2.138 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "3.980 KiB - 4.287 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "5.823 KiB - 6.130 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "8.894 KiB - 9.201 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+@@ 36
+-       "-12.5 B"
++       "-12.500 B"
+-       "9.2 KiB"
++       "9.201 KiB"
+@@ 67
+-          "9.2 KiB"
++          "9.201 KiB"
+-          "4.5 KiB"
++          "4.494 KiB"
+@@ 79
+-          "778.4 B"
++          "778.376 B"
+-          "526.6 B"
++          "526.552 B"
+### override displayName (against full)
+@@ 9
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 B - 302.0 B\nrenamed · 8\nsecond · 1\ncanary-c · 2"
+@@ 12
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 B - 302.0 B\nrenamed · 8\nsecond · 1\ncanary-c · 2"
+@@ 15
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++        "302.0 B - 616.5 B\nrenamed · 0\nsecond · 4\ncanary-c · 0"
+@@ 18
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++        "616.5 B - 930.9 B\nrenamed · 0\nsecond · 3\ncanary-c · 0"
+@@ 21
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++        "-12.5 B - 302.0 B\nrenamed · 8\nsecond · 1\ncanary-c · 2"
+@@ 24
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "1.8 KiB - 2.1 KiB\nrenamed · 0\nsecond · 0\ncanary-c · 1"
+@@ 27
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++        "4.0 KiB - 4.3 KiB\nrenamed · 0\nsecond · 0\ncanary-c · 1"
+@@ 30
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "5.8 KiB - 6.1 KiB\nrenamed · 0\nsecond · 0\ncanary-c · 2"
+@@ 33
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "8.9 KiB - 9.2 KiB\nrenamed · 0\nsecond · 0\ncanary-c · 2"
+### override min (against full)
+### override max (against full)
+### override color (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-state-crit)" width="9" x="0.5" y="27.272727">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-state-crit)" width="9" x="0.5" y="27.272727">
+@@ 92
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-state-crit)" width="9" x="0.5" y="27.272727">
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-2)" width="9" x="0.5" y="75">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "-12.5 B - 302.0 B\nsecond · 1\ncanary-c · 2"
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="100" style="fill:var(--color-series-2)" width="9" x="10.5" y="0">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "302.0 B - 616.5 B\nsecond · 4\ncanary-c · 0"
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="75" style="fill:var(--color-series-2)" width="9" x="20.5" y="25">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++        "616.5 B - 930.9 B\nsecond · 3\ncanary-c · 0"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="50" style="fill:var(--color-series-3)" width="9" x="0.5" y="25">
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++        "-12.5 B - 302.0 B\nsecond · 1\ncanary-c · 2"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="60.5" y="75">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++        "1.8 KiB - 2.1 KiB\nsecond · 0\ncanary-c · 1"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="25" style="fill:var(--color-series-3)" width="9" x="130.5" y="75">
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++        "4.0 KiB - 4.3 KiB\nsecond · 0\ncanary-c · 1"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="50" style="fill:var(--color-series-3)" width="9" x="190.5" y="50">
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++        "5.8 KiB - 6.1 KiB\nsecond · 0\ncanary-c · 2"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="50" style="fill:var(--color-series-3)" width="9" x="290.5" y="50">
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "8.9 KiB - 9.2 KiB\nsecond · 0\ncanary-c · 2"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="0.5" y="75">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-2)" width="9" x="10.5" y="0">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="75" style="fill:var(--color-series-2)" width="9" x="20.5" y="25">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="25" style="fill:var(--color-series-2)" width="9" x="0.5" y="75">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="100" style="fill:var(--color-series-2)" width="9" x="10.5" y="0">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="75" style="fill:var(--color-series-2)" width="9" x="20.5" y="25">
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++     <svg aria-label="Histogram of 30 bins from 0.0 B to 1.0 B." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="21.428571" style="fill:var(--color-series-1)" width="9" x="0.5" y="78.571429">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "0.0 B - 0.0 B\nweb-a · 3\nsecond · 4\ncanary-c · 3"
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.03" height="35.714286" style="fill:var(--color-series-1)" width="9" x="290.5" y="64.285714">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "1.0 B - 1.0 B\nweb-a · 5\nsecond · 4\ncanary-c · 5"
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="28.571429" style="fill:var(--color-series-2)" width="9" x="0.5" y="50">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++        "0.0 B - 0.0 B\nweb-a · 3\nsecond · 4\ncanary-c · 3"
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="28.571429" style="fill:var(--color-series-2)" width="9" x="290.5" y="35.714286">
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++        "1.0 B - 1.0 B\nweb-a · 5\nsecond · 4\ncanary-c · 5"
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="21.428571" style="fill:var(--color-series-3)" width="9" x="0.5" y="28.571429">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++        "0.0 B - 0.0 B\nweb-a · 3\nsecond · 4\ncanary-c · 3"
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.03" height="35.714286" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+-       <title>
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+-       <title>
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++        "1.0 B - 1.0 B\nweb-a · 5\nsecond · 4\ncanary-c · 5"
+@@ 36
+-       "-12.5 B"
++       "0.0 B"
+-       "9.2 KiB"
++       "1.0 B"
+@@ 61
+-           <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-3)">
+-           <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "canary-c"
++             "web-a"
+-          "9.2 KiB"
++          "1.0 B"
+-          "4.5 KiB"
++          "0.6 B"
+@@ 79
+-          "778.4 B"
++          "1.0 B"
+-          "526.6 B"
++          "0.5 B"
+@@ 85
+-    "30 bins of 3 series, the tallest holds 8 values."
++    "30 bins of 3 series, the tallest holds 5 values."
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="0.5" y="50">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="290.5" y="35.714286">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="21.428571" style="fill:var(--color-series-3)" width="9" x="0.5" y="28.571429">
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.009" height="35.714286" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="0.5" y="50">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="28.571429" style="fill:var(--color-series-2)" width="9" x="290.5" y="35.714286">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="21.428571" style="fill:var(--color-series-3)" width="9" x="0.5" y="28.571429">
++      <rect data-count="5" data-testid="histogram-bar" fill-opacity="0.009" height="35.714286" style="fill:var(--color-series-3)" width="9" x="290.5" y="0">
+@@ 98
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-bins="30" data-testid="histogram-panel">
+  <div class="@fe1918ff">
+   <div class="@6a0532c2">
+    <svg aria-label="Histogram of 30 bins from -12.5 to 9422." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+     <rect data-count="7" data-testid="histogram-bar" fill-opacity="0.55" height="100" style="fill:var(--color-series-1)" width="9" x="0.5" y="0">
+      <title>
+       "web-a · -12.5 - 302 · 7"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.55" height="28.571429" style="fill:var(--color-series-3)" width="9" x="0.5" y="71.428571">
+      <title>
+       "canary-c · -12.5 - 302 · 2"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.55" height="14.285714" style="fill:var(--color-series-3)" width="9" x="60.5" y="85.714286">
+      <title>
+       "canary-c · 1874 - 2189 · 1"
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.55" height="14.285714" style="fill:var(--color-series-3)" width="9" x="130.5" y="85.714286">
+      <title>
+       "canary-c · 4076 - 4390 · 1"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.55" height="28.571429" style="fill:var(--color-series-3)" width="9" x="190.5" y="71.428571">
+      <title>
+       "canary-c · 5963 - 6277 · 2"
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.55" height="28.571429" style="fill:var(--color-series-3)" width="9" x="290.5" y="71.428571">
+      <title>
+       "canary-c · 9107 - 9422 · 2"
+    <div aria-hidden="true" class="@f353fdda">
+     <span>
+      "-12.5"
+     <span>
+      "9422"
+   <div class="@980361f4" data-legend-side="below" data-testid="histogram-legend-box">
+    <ul class="@62108c23" data-testid="histogram-legend">
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-b" type="button">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="min-w-0 truncate">
+         "web-b"
+     <li class="@eefebce1" data-testid="histogram-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide canary-c" type="button">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="min-w-0 truncate">
+         "canary-c"
+  <span class="sr-only" data-testid="histogram-summary">
+   "30 bins of 3 series, the tallest holds 7 values."
+== onMouseEnter on LI histogram-legend-row onMouseEnter
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="28.571429" style="fill:var(--color-series-3)" width="9" x="0.5" y="71.428571">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="14.285714" style="fill:var(--color-series-3)" width="9" x="60.5" y="85.714286">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="14.285714" style="fill:var(--color-series-3)" width="9" x="130.5" y="85.714286">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="28.571429" style="fill:var(--color-series-3)" width="9" x="190.5" y="71.428571">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="28.571429" style="fill:var(--color-series-3)" width="9" x="290.5" y="71.428571">
+== onMouseEnter on DIV  onMouseEnter
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="28.571429" style="fill:var(--color-series-3)" width="9" x="0.5" y="71.428571">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="14.285714" style="fill:var(--color-series-3)" width="9" x="60.5" y="85.714286">
+     <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.165" height="14.285714" style="fill:var(--color-series-3)" width="9" x="130.5" y="85.714286">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="28.571429" style="fill:var(--color-series-3)" width="9" x="190.5" y="71.428571">
+     <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.165" height="28.571429" style="fill:var(--color-series-3)" width="9" x="290.5" y="71.428571">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="7" data-testid="histogram-bar" fill-opacity="0.03" height="77.777778" style="fill:var(--color-series-1)" width="9" x="0.5" y="22.222222">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++        "-12.5 B - 302.0 B\nweb-a · 7\nsecond · 0\ncanary-c · 2"
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="22.222222" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++        "-12.5 B - 302.0 B\nweb-a · 7\nsecond · 0\ncanary-c · 2"
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="11.111111" style="fill:var(--color-series-3)" width="9" x="60.5" y="88.888889">
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+-       <title>
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
+-       <title>
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="11.111111" style="fill:var(--color-series-3)" width="9" x="130.5" y="88.888889">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="22.222222" style="fill:var(--color-series-3)" width="9" x="190.5" y="77.777778">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="22.222222" style="fill:var(--color-series-3)" width="9" x="290.5" y="77.777778">
+@@ 73
+-           <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide second" type="button">
+-            <span class="@9babac18" style="background:var(--color-series-2)">
+-           <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++           <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="histogram-legend-dot" title="Show or hide web-a" type="button">
++            <span class="@9babac18" style="background:var(--color-series-1)">
++           <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="histogram-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-             "second"
++             "web-a"
+-          "778.4 B"
++          "97.7 B"
+-          "526.6 B"
++          "59.8 B"
+@@ 85
+-    "30 bins of 3 series, the tallest holds 8 values."
++    "30 bins of 3 series, the tallest holds 7 values."
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="7" data-testid="histogram-bar" fill-opacity="0.009" height="77.777778" style="fill:var(--color-series-1)" width="9" x="0.5" y="22.222222">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="7" data-testid="histogram-bar" fill-opacity="0.009" height="77.777778" style="fill:var(--color-series-1)" width="9" x="0.5" y="22.222222">
+@@ 98
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### hist.lineWidth=3 (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" stroke="var(--color-series-1)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-1)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="27.272727">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" stroke="var(--color-series-2)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="18.181818">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" stroke="var(--color-series-2)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="10.5" y="63.636364">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" stroke="var(--color-series-2)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="20.5" y="72.727273">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="60.5" y="90.909091">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="130.5" y="90.909091">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="190.5" y="81.818182">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="3" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="290.5" y="81.818182">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" stroke="var(--color-series-1)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-1)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="20.5" y="72.727273">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" stroke="var(--color-series-1)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-1)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="3" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="20.5" y="72.727273">
+### hist.lineWidth=0 (against full)
+### hist.lineWidth=10 (against full)
+@@ 7
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" stroke="var(--color-series-1)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-1)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="27.272727">
+@@ 10
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" stroke="var(--color-series-2)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="18.181818">
+@@ 13
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" stroke="var(--color-series-2)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="10.5" y="63.636364">
+@@ 16
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" stroke="var(--color-series-2)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="20.5" y="72.727273">
+@@ 19
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="0">
+@@ 22
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="60.5" y="90.909091">
+@@ 25
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="130.5" y="90.909091">
+@@ 28
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="190.5" y="81.818182">
+@@ 31
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
++      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" stroke="var(--color-series-3)" stroke-opacity="1" stroke-width="10" style="fill:var(--color-series-3)" vector-effect="non-scaling-stroke" width="9" x="290.5" y="81.818182">
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" stroke="var(--color-series-1)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-1)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="20.5" y="72.727273">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" stroke="var(--color-series-1)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-1)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="27.272727">
++      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="0.5" y="18.181818">
++      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="10.5" y="63.636364">
++      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" stroke="var(--color-series-2)" stroke-opacity="0.3" stroke-width="10" style="fill:var(--color-series-2)" vector-effect="non-scaling-stroke" width="9" x="20.5" y="72.727273">
+### draw.axes=true (against full)
+@@ 6
+-     <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="min-h-0 flex-1" preserveAspectRatio="none" role="img" viewBox="0 0 300 100">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-       <title>
+-        "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
+-       <title>
+-        "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="0.5" y="0">
+-       <title>
+-        "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="60.5" y="90.909091">
+-       <title>
+-        "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="9" x="130.5" y="90.909091">
+-       <title>
+-        "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="190.5" y="81.818182">
+-       <title>
+-        "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-      <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="9" x="290.5" y="81.818182">
+-       <title>
+-        "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
+-     <div aria-hidden="true" class="@f353fdda">
+-      <span>
+-       "-12.5 B"
+-      <span>
+-       "9.2 KiB"
++     <div class="@9a602e03" data-testid="histogram-axes" style="gridTemplateColumns:auto 1fr">
++      <div aria-hidden="true" class="@b4b8644f" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
++       <div class="@4b7f7182" data-testid="xy-ticks">
++        <span class="@041a8e67">
++         "0"
++        <span class="@0a5f2889" style="top:100%">
++         "0"
++        <span class="@b1646a56" style="top:72.727273%">
++         "3"
++        <span class="@b1646a56" style="top:45.454545%">
++         "6"
++        <span class="@b1646a56" style="top:18.181818%">
++         "9"
++      <svg aria-label="Histogram of 30 bins from -12.5 B to 9.2 KiB." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="72.727273" y2="72.727273">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="45.454545" y2="45.454545">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="18.181818" y2="18.181818">
++       <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.03" height="72.727273" style="fill:var(--color-series-1)" width="3" x="0.166667" y="27.272727">
++        <title>
++         "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++       <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-2)" width="3" x="0.166667" y="18.181818">
++        <title>
++         "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++       <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.03" height="36.363636" style="fill:var(--color-series-2)" width="3" x="3.5" y="63.636364">
++        <title>
++         "302.0 B - 616.5 B\nweb-a · 0\nsecond · 4\ncanary-c · 0"
++       <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.03" height="27.272727" style="fill:var(--color-series-2)" width="3" x="6.833333" y="72.727273">
++        <title>
++         "616.5 B - 930.9 B\nweb-a · 0\nsecond · 3\ncanary-c · 0"
++       <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="3" x="0.166667" y="0">
++        <title>
++         "-12.5 B - 302.0 B\nweb-a · 8\nsecond · 1\ncanary-c · 2"
++       <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="3" x="20.166667" y="90.909091">
++        <title>
++         "1.8 KiB - 2.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++       <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.03" height="9.090909" style="fill:var(--color-series-3)" width="3" x="43.5" y="90.909091">
++        <title>
++         "4.0 KiB - 4.3 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 1"
++       <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="3" x="63.5" y="81.818182">
++        <title>
++         "5.8 KiB - 6.1 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++       <rect data-count="2" data-testid="histogram-bar" fill-opacity="0.03" height="18.181818" style="fill:var(--color-series-3)" width="3" x="96.833333" y="81.818182">
++        <title>
++         "8.9 KiB - 9.2 KiB\nweb-a · 0\nsecond · 0\ncanary-c · 2"
++      <div aria-hidden="true" class="relative h-4 font-mono" data-testid="xy-x-ticks" style="gridColumn:2;gridRow:2">
++       <span class="@41f24b67" style="left:0%">
++        "-12.5 B"
++       <span class="@09adcda6" style="left:40%">
++        "3.7 KiB"
++       <span class="@09adcda6" style="left:80%">
++        "7.4 KiB"
+@@ 87
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++       <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="3" x="0.166667" y="27.272727">
++       <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="3" x="0.166667" y="18.181818">
++       <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="3" x="3.5" y="63.636364">
++       <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="3" x="6.833333" y="72.727273">
+-      <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="9" x="0.5" y="27.272727">
+-      <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="9" x="0.5" y="18.181818">
+-      <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="9" x="10.5" y="63.636364">
+-      <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="9" x="20.5" y="72.727273">
++       <rect data-count="8" data-testid="histogram-bar" fill-opacity="0.009" height="72.727273" style="fill:var(--color-series-1)" width="3" x="0.166667" y="27.272727">
++       <rect data-count="1" data-testid="histogram-bar" fill-opacity="0.009" height="9.090909" style="fill:var(--color-series-2)" width="3" x="0.166667" y="18.181818">
++       <rect data-count="4" data-testid="histogram-bar" fill-opacity="0.009" height="36.363636" style="fill:var(--color-series-2)" width="3" x="3.5" y="63.636364">
++       <rect data-count="3" data-testid="histogram-bar" fill-opacity="0.009" height="27.272727" style="fill:var(--color-series-2)" width="3" x="6.833333" y="72.727273">
+### axes.label="web-a" (against full)
+### axes.width=3 (against full)
+### axes.width=1000 (against full)
+### axes.gridShow=false (against full)
+### classes
+@041a8e67 invisible whitespace-nowrap
+@09adcda6 absolute top-0 whitespace-nowrap -translate-x-1/2
+@0a5f2889 absolute whitespace-nowrap right-0 -translate-y-full
+@0c514dcc -my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@2bade620 whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral
+@39a2e0c8 w-full text-xs text-left
+@3b363563 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-col max-h-[4.5rem] shrink-0 overflow-y-auto py-1
+@41f24b67 absolute top-0 whitespace-nowrap 
+@4b7f7182 relative min-h-0 font-mono text-right
+@62108c23 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-wrap max-h-[4.5rem] shrink-0 overflow-y-auto py-1
+@6a0532c2 flex min-h-0 min-w-0 flex-1 flex-col gap-1
+@73e650b6 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@771083e0 link-button text-xs self-start px-1
+@8232644d flex min-w-0 max-w-full items-center
+@828514a7 whitespace-normal [overflow-wrap:anywhere] text-left
+@8faacb8d w-full min-w-[8ch] max-w-0 px-1
+@980361f4 flex flex-col gap-1 min-h-0
+@9a602e03 grid min-h-0 min-w-0 flex-1 grid-rows-[1fr_auto] gap-x-2 gap-y-1 text-xs text-fg-neutral-muted
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a3a97dc5 flex min-h-0 flex-1 gap-1 flex-row
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@b1646a56 absolute whitespace-nowrap right-0 -translate-y-1/2
+@b25e0240 stroke-stroke-neutral-muted
+@b4b8644f flex min-w-0 gap-1 justify-end border-r pr-1 border-transparent
+@c5d711a3 overflow-auto text-xs text-fg-neutral-muted max-h-[4.5rem] shrink-0 overflow-y-auto py-1
+@cdcf4747 group/vrow border-t border-stroke-neutral-muted
+@d2fd7155 h-full min-h-0 w-full overflow-visible
+@d77744a2 flex flex-col gap-1 max-h-full min-h-0 min-w-0 shrink-0
+@dd3fe637 whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium
+@eefebce1 group/vrow flex min-w-0 items-center gap-1
+@f353fdda flex justify-between text-xs text-fg-neutral-muted tabular-nums
+@fb9b870a flex h-full min-h-0 flex-col gap-1
+@fe1918ff flex min-h-0 flex-1 gap-1 flex-col

@@ -16,7 +16,7 @@ func TestMiddlewareRefusalsAreJSON(t *testing.T) {
 	tok := sign(t, s.key, "kid-a")
 	pending := signClaims(t, s.key, "kid-a", jwt.MapClaims{"role": "Pending", "permissions": map[string][]string{}})
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	mw := v.MiddlewareWithCookie("kubeast.token", ok)
+	mw := v.Middleware(ok)
 
 	for _, c := range []struct {
 		name    string

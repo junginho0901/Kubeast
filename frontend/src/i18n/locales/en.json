@@ -1,4 +1,26 @@
 {
+  "clusterAddon": {
+    "about": "{{addon}} lets the user create, change and delete a cluster's dashboards without changing the role. It also opens writing saved views, playlists, library panels and variables, and the Grafana import.",
+    "added": "{{addon}} added on {{cluster}}. The user signs in again.",
+    "confirmLimit": "Saving a grant limited to namespaces removes {{addon}}. Lifting the limit later does not bring it back.",
+    "confirmPermanent": "Saving also makes this temporary grant permanent.",
+    "confirmSave": "Save",
+    "confirmTemporary": "Saving makes this temporary grant permanent. {{addon}} may be removed with it.",
+    "confirmTitle": "Save this grant?",
+    "gone": "{{addon}} was removed from the grant.",
+    "limitedNew": "Not given while the grant is limited to namespaces.",
+    "limitedStored": "No effect while the grant is limited to namespaces.",
+    "noEffect": "no effect: limited to namespaces",
+    "noRead": "The role cannot read dashboards, so this does nothing.",
+    "removeUnknown": "Remove {{names}}",
+    "removed": "{{addon}} removed on {{cluster}}. The user signs in again.",
+    "roleHolds": "The role already has it. It stays if the role is lowered.",
+    "roleHoldsUnticked": "The role already has it. Tick this to keep it when the role is lowered.",
+    "roleNeeded": "Give a role first.",
+    "sso": "If this user signs in with single sign-on, its groups decide {{addon}} at that sign-in.",
+    "stays": "{{addon}} stays on the grant.",
+    "unknown": "Also stored, unknown to this release: {{names}}"
+  },
   "configMapInfo": {
     "hiddenNote": "Some values of this ConfigMap are hidden (notification receiver addresses and tokens, passwords in URLs). This does not mean the rest holds no secret. Keep secrets in a Secret and have them read through the *_file fields.",
     "partlyHidden": "Partly hidden"
@@ -33,6 +55,34 @@
       "revoke": "Revoke",
       "confirmRevoke": "Revoke now",
       "cancel": "Cancel"
+    }
+  },
+  "identityConfirm": {
+    "title": "Confirm it is you",
+    "body": "You signed in a while ago. Confirm it is you to go on.",
+    "password": "Password",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "sso": "Continue with single sign-on",
+    "ssoNote": "You leave this page and come back. Open terminals and logs are cut.",
+    "ssoAgain": "After you come back, do this again.",
+    "signInAgain": "Log out and sign in again, then do this.",
+    "askAdmin": "Ask an administrator.",
+    "wrong": "Wrong password.",
+    "mismatch": "Wrong password. Tries left for this sign-in: {{left}}",
+    "closed": "Too many wrong passwords. Your password is not checked until {{time}}.",
+    "reopen": "To open it now, log out and sign in with your password. Finish your work before logging out.",
+    "unavailable": "This account cannot confirm with a password.",
+    "upgrading": "Kubeast is being upgraded. Try again in a moment.",
+    "ended": "This sign-in has ended. Sign in again.",
+    "failed": "Not confirmed: {{reason}}",
+    "noAnswer": "Not confirmed. Try again in a moment.",
+    "back": "Go back",
+    "reauthTitle": "Not confirmed",
+    "reauthErrors": {
+      "otherAccount": "The identity provider signed in another account. Your session is unchanged.",
+      "notRecent": "The identity provider did not ask you again. Sign out at the provider, then try again.",
+      "notStored": "The earlier sign-in could not be ended, so you are still signed in as before. Try again."
     }
   },
   "apiKeys": {
@@ -186,7 +236,7 @@
           "crd": "CRD storedVersions no longer served"
         },
         "deprecated-api": {
-          "requests": "Clients still calling deprecated APIs (as one API server counted them)"
+          "requests": "Clients still calling deprecated APIs"
         },
         "webhook": {
           "fail-closed": "Fail-closed webhooks without a backend or matching everything"
@@ -226,8 +276,10 @@
     "message": {
       "networkPolicyCRDsPodsUnread": "no Kubernetes NetworkPolicy (pods and CRDs not read)",
       "networkPolicyCRDsUnread": "no Kubernetes NetworkPolicy ({{pods}} pods); CRDs were not read, so other plugins' policy kinds are unknown",
+      "networkPolicyCRDsUnread_one": "no Kubernetes NetworkPolicy ({{pods}} pod); CRDs were not read, so other plugins' policy kinds are unknown",
       "networkPolicyOtherPodsUnread": "no Kubernetes NetworkPolicy (pods not read); policies of {{kinds}} are not read",
       "networkPolicyOther": "no Kubernetes NetworkPolicy ({{pods}} pods); policies of {{kinds}} are not read",
+      "networkPolicyOther_one": "no Kubernetes NetworkPolicy ({{pods}} pod); policies of {{kinds}} are not read",
       "networkPolicyPodsUnread": "no NetworkPolicy (pods not read)",
       "privileged": "privileged: {{containers}}",
       "hostNamespaces": "{{fields}}",
@@ -244,6 +296,7 @@
       "pssLabel": "no pod-security.kubernetes.io/enforce label",
       "pssLabelWarn": "no pod-security.kubernetes.io/enforce label (warn={{warn}})",
       "networkPolicy": "no NetworkPolicy ({{pods}} pods)",
+      "networkPolicy_one": "no NetworkPolicy ({{pods}} pod)",
       "clusterAdmin": "binds cluster-admin to {{subjects}}",
       "clusterAdminNoSubjects": "binds cluster-admin to no subjects",
       "clusterAdminInNamespace": "binds cluster-admin in the namespace to {{subjects}}",
@@ -252,15 +305,17 @@
       "tlsUnreadable": "tls.crt is not a readable certificate",
       "tlsExpired": "expired {{date}}{{suffix}}",
       "tlsExpires": "expires {{date}} ({{days}} days){{suffix}}",
+      "tlsExpires_one": "expires {{date}} ({{days}} day){{suffix}}",
       "helmRemovedAPI": "Helm release {{release}} renders {{kind}} {{object}} as {{apiVersion}}, removed in {{removed}} (use {{replacement}}): the next helm upgrade fails",
       "crdStoredVersion": "stored version {{versions}} is no longer served: migrate the stored objects before the version is dropped",
-      "deprecatedAPIRemoved": "clients still request {{api}}, removed in {{removed}}: they break after the upgrade",
-      "deprecatedAPIRequested": "clients still request deprecated {{api}} (removed in {{removed}})",
+      "deprecatedAPIRemoved": "clients still request {{api}}, removed in {{removed}}: they break after the upgrade (as one API server counted them)",
+      "deprecatedAPIRequested": "clients still request deprecated {{api}} (removed in {{removed}}; as one API server counted them)",
       "webhookNoService": "Fail-closed webhook with no backend (Service {{service}} does not exist): API writes it matches are refused",
       "webhookNoEndpoints": "Fail-closed webhook with no ready endpoint behind Service {{service}}: API writes it matches are refused",
       "webhookCatchAll": "fail-closed webhook matching every resource: an outage of its backend stops all API writes during the upgrade",
       "webhookNoCA": "fail-closed webhook without a caBundle: the API server cannot trust its backend",
       "pdbBlocksDrain": "allows 0 disruptions ({{expected}} pods, {{healthy}} healthy): a node drain waits on it",
+      "pdbBlocksDrain_one": "allows 0 disruptions ({{expected}} pod, {{healthy}} healthy): a node drain waits on it",
       "nodeKubeletNewer": "kubelet {{kubelet}} is newer than the API server {{server}} (never supported)",
       "nodeKubeletBehind": "kubelet {{kubelet}} would be more than three minors behind {{target}}: upgrade the node before the control plane",
       "kubeProxyIPVS": "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
@@ -330,6 +385,7 @@
       "apiKeysExpiring": "Keys expiring ≤30d"
     },
     "col": {
+      "addons": "Addons",
       "email": "Email",
       "name": "Name",
       "team": "Team",
@@ -501,9 +557,52 @@
     "notReadNote": "Alert counts are read for {{shown}} clusters at once.",
     "alertsLast": "From the alerts received before it stopped answering",
     "loading": "Loading…",
-    "unreadable": "Could not read the cluster list: {{reason}}"
+    "unreadable": "Could not read the cluster list: {{reason}}",
+    "tab": {
+      "overview": "Overview",
+      "resources": "Resources"
+    },
+    "resources": {
+      "subtitle": "{{kind}} of the chosen clusters in one table. Read when you open the tab, change a condition or press Refresh.",
+      "chosen": "{{chosen}} of {{count}} clusters chosen",
+      "chosen_one": "{{chosen}} of {{count}} cluster chosen",
+      "namespace": "Namespace (Enter)",
+      "search": "Search {{kind}} (Enter)",
+      "anyState": "Any state",
+      "busy": "Busy",
+      "busyGaveUp": "Busy, press Refresh to read it again",
+      "notFound": "Cluster not found",
+      "credentialsRefusedNote": "Clusters {{clusters}} refused Kubeast's credentials. An administrator has to replace their kubeconfigs or tokens (Admin → Clusters).",
+      "credentialsRefusedNote_one": "Cluster {{clusters}} refused Kubeast's credentials. An administrator has to replace its kubeconfig or token (Admin → Clusters).",
+      "namesMore": "{{names}} and {{count}} more",
+      "update": "Update needed",
+      "tooMany": "Too many {{kind}} (more than {{max}}). Choose a namespace.",
+      "tooManyAbout": "Too many {{kind}} (about {{about}}). Choose a namespace.",
+      "some": "{{shown}} of {{total}}",
+      "inNamespaces": "{{rows}} in {{count}} namespaces",
+      "inNamespaces_one": "{{rows}} in {{count}} namespace",
+      "notRead": "{{count}} namespaces not read",
+      "notRead_one": "{{count}} namespace not read",
+      "open": "Open in {{kind}}",
+      "clipped": "The address names {{total}} clusters. Only the first {{count}} are read.",
+      "clipped_one": "The address names {{total}} clusters. Only the first {{count}} is read.",
+      "stale": "Unreachable at the last check, rows may be old",
+      "missing": "{{count}} of {{total}} clusters are not in this table",
+      "missing_one": "{{count}} of {{total}} clusters is not in this table",
+      "line": "Below this line, rows from {{clusters}} are missing",
+      "emptyPartly": "No rows. Some clusters were unreachable at the last check or not read in full, so there may be {{kind}}.",
+      "unchecked": "The namespace name is not checked.",
+      "emptyChosen": "No rows in the chosen clusters. The other clusters were not read.",
+      "noun": {
+        "pods": "pods",
+        "deployments": "deployments",
+        "statefulsets": "StatefulSets",
+        "daemonsets": "DaemonSets"
+      }
+    }
   },
   "nav": {
+    "applications": "Applications",
     "fleet": "Fleet",
     "relatedPanels": "Related panels",
     "appMap": "App map",
@@ -627,7 +726,6 @@
     "forbidden": {
       "title": "No permission",
       "body": "You do not have permission to view {{resources}} in this cluster. Ask an administrator for a role that includes it.",
-      "customRole": "Your role \"{{role}}\" acts on this cluster as the Kubernetes group {{group}}. If every page shows this notice, the cluster has not allowed and bound that group yet (chart auth.impersonation.customRoles).",
       "builtinName": "Your role \"{{role}}\" has a built-in role's name in other capitals or with spaces. So on this cluster it acts as no role group, and the cluster refuses what it reads. Ask an administrator for a built-in role here, or to rename this one.",
       "readPermission": "Your role on this cluster has no permission to read lists, so Kubeast reads none for it. Ask an administrator to add resource.objects.read (lists and details) or resource.*.read (All resources: read).",
       "namespaces": "Your access to this cluster is limited to the namespaces {{namespaces}}; cluster-wide pages and other namespaces are not shown."
@@ -654,11 +752,42 @@
   },
   "pods": {
     "noSeveralNamespaces": "This server does not filter by several namespaces.",
-    "labelSelector": "Label selector",
+    "noAppFilter": "This server does not filter by application.",
+    "labels": {
+      "button": "Filter by label",
+      "chosen": "{{count}} label filters",
+      "chosen_one": "{{count}} label filter",
+      "panel": "Labels",
+      "searchNames": "Search label names",
+      "searchValues": "Search values",
+      "valuesOver": "{{max}}+ values",
+      "values": "{{count}} values",
+      "values_one": "{{count}} value",
+      "pods": "{{count}} pods",
+      "pods_one": "{{count}} pod",
+      "emptyValue": "Empty value",
+      "back": "Back to label names",
+      "typed": "Type a condition",
+      "add": "Add",
+      "examples": "Examples: tier!=db, env in (prod, qa), !canary",
+      "all": "Only pods that match every condition are shown.",
+      "clear": "Clear all conditions",
+      "reading": "Reading labels…",
+      "notReady": "The label list is not ready yet. Type a condition instead.",
+      "failed": "Could not read the labels: {{reason}}",
+      "none": "These pods have no labels.",
+      "noMatch": "No matches.",
+      "more": "{{shown}} of {{total}} shown. Search to narrow.",
+      "badForm": "This condition cannot be read.",
+      "badParen": "Close the parenthesis.",
+      "badName": "Not a valid label name: {{text}}",
+      "badValue": "Not a valid label value: {{text}}",
+      "badAddress": "The label condition in the address cannot be read: {{text}}"
+    },
     "title": "Pods",
     "subtitle": "Inspect pod health and placement across namespaces.",
     "topStatusReasons": "Top status reasons",
-    "searchPlaceholder": "Search pods by name, namespace, node or IP…",
+    "searchPlaceholder": "Search name, namespace, node or IP…",
     "refresh": "Refresh",
     "forceRefreshTitle": "Force refresh",
     "allNamespaces": "All namespaces",
@@ -1804,7 +1933,8 @@
         "stillCordoned": "Still cordoned: {{nodes}}",
         "notCordoned": "No node is left cordoned.",
         "startAgain": "Start again",
-        "pods": "{{done}} of {{total}} pods evicted"
+        "pods": "{{done}} of {{total}} pods evicted",
+        "pods_one": "{{done}} of {{total}} pod evicted"
       }
     },
     "detail": {
@@ -2072,7 +2202,8 @@
         "preserved": "Kept as they are",
         "dropped": "Dropped",
         "adjusted": "Adjusted",
-        "unsupported": "Kept without being drawn"
+        "unsupported": "Kept without being drawn",
+        "filled": "Grafana defaults written"
       },
       "passed_one": "Checked: {{count}} panel, {{queries}} queries ran as you. Approve the card to save it.",
       "held": "Not saved: the check found {{count}} problems, so no card was made. The AI is told what to fix.",
@@ -2110,7 +2241,9 @@
       "cut_one": "and {{count}} more character",
       "moreFields": "{{count}} more fields are not shown",
       "moreFields_one": "{{count}} more field is not shown",
+      "editAccess": { "owner": "View only", "inherit": "Edit" },
       "fields": {
+        "edit_access": "Others can",
         "visibility": "Visibility",
         "title": "Title",
         "name": "Name",
@@ -2483,6 +2616,7 @@
       "routes_unreadable": "You cannot list {{kind}} objects, so routes of that kind are missing.",
       "no_routes_attached": "No route you can read is attached to this Gateway and sends traffic to a backend.",
       "route_refs_unresolved": "Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.",
+      "routes_list_unfinished": "The {{kind}} list could not be read to the end, so routes of that kind are missing.",
       "routes_list_capped": "More {{kind}} objects exist than were read; some routes may be missing.",
       "listener_skipped": "Gateway {{gateway}}: listener {{listener}} was skipped ({{reason}}); another listener takes the route.",
       "listener_skipped_unreported": "Gateway {{gateway}}: listener {{listener}} was skipped (the controller has not reported on it); another listener takes the route.",
@@ -2553,7 +2687,8 @@
       "samePod": "A pod can always reach itself.",
       "hostNetwork": "A host-network pod: the network plugin decides.",
       "targetPortMissing": "These pods do not declare the target port of the Service.",
-      "dnsEgressDenied": "The source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system, UDP 53), so the Service name may not resolve; its IP still works. This does not apply where the DNS pods carry other labels."
+      "dnsEgressDenied": "The source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system, UDP 53), so the Service name may not resolve; its IP still works. This does not apply where the DNS pods carry other labels.",
+      "dnsEgressUnknown": "Whether the source may reach cluster DNS could not be checked, because the labels of kube-system could not be read."
     },
     "sideNotIsolated": "not isolated: allowed",
     "sideAllowedBy": "allowed by {{rules}}",
@@ -2996,6 +3131,7 @@
     "memory": "Memory",
     "metricMissing": "No {{what}} data from Prometheus.",
     "prometheusMore": "{{n}} more series are not shown.",
+    "prometheusMore_one": "{{n}} more series is not shown.",
     "prometheusNotAnswering": "Prometheus did not answer: {{reason}}",
     "podsSource": "Pods on nodes and not finished, of the pods the nodes can take (allocatable). The cluster's Prometheus counts the first number (kube-state-metrics, each namespace/pod once). The Pods card above counts every pod from the Kubernetes API.",
     "topNodes": {
@@ -3584,6 +3720,9 @@
     }
   },
   "adminUsers": {
+    "offBadgeTitle": "The built-in admin account is turned off (admin.enabled: false)",
+    "offBadge": "Off",
+    "lastAdmin": "The built-in admin account is off and this would leave no admin with every permission who can sign in. Give another account the Admin role first.",
     "dormantBadge": "Dormant lock",
     "lockedBadge": "Locked",
     "lastLogin": "Last login {{when}}",
@@ -3619,12 +3758,16 @@
     "resetResult": {
       "title": "Password reset",
       "target": "Target: {{target}}",
-      "warning": "Copy this temporary password now. It will not be shown again. Ask the user to change it after signing in.",
+      "warning": "Copy this temporary password now. It will not be shown again.",
       "copy": "Copy",
       "copied": "Copied",
       "close": "Close",
       "self": "This is your own account: closing this window signs you out. Sign in again with this password.",
-      "signIn": "Sign in again"
+      "signIn": "Sign in again",
+      "mustChangeUntil": "Signing in with this password asks for a new one. It signs in until {{time}}.",
+      "mustChangeNoLimit": "Signing in with this password asks for a new one. It has no time limit.",
+      "adminsLeft": "Admins with every permission who can still sign in: {{n}}.",
+      "latestSSO": "Latest single sign-on by one of them: {{time}}."
     },
     "reset": "Reset password",
     "resetPasswordSso": "This account signs in with single sign-on and has no password to reset.",
@@ -3665,6 +3808,7 @@
       "empty": "No pending users."
     },
     "bulk": {
+      "reasonLastAdmin": "no admin with every permission could sign in while the built-in admin is off",
       "selected": "{{count}} selected",
       "approveMember": "Approve as Member",
       "approveAdmin": "Approve as Admin",
@@ -3697,7 +3841,8 @@
       "role": "Role",
       "cancel": "Cancel",
       "creating": "Adding…",
-      "create": "Add"
+      "create": "Add",
+      "mustChange": "Ask for a new password at the first sign-in"
     },
     "reauth": {
       "title": "Role updated",
@@ -3717,7 +3862,15 @@
     },
     "searchPlaceholder": "Search by name, email or team…",
     "selfAccount": "Your account",
-    "bulkRoleChanged": "Role changed to {{role}}, accounts: {{count}}"
+    "bulkRoleChanged": "Role changed to {{role}}, accounts: {{count}}",
+    "tempPassword": {
+      "badge": "Temporary password",
+      "expired": "Temporary password expired",
+      "until": "Signs in until {{time}}, then an administrator resets it again.",
+      "noLimit": "No time limit."
+    },
+    "lastAdminReset": "The built-in admin account is off and this reset would leave no admin who can sign in. Have the remaining admin change their password first, or make one more admin.",
+    "lastAdminOwnReset": "The built-in admin account is off and resetting your own password would leave no admin who can sign in. Change it on the Account page instead."
   },
   "account": {
     "timeZone": {
@@ -3762,7 +3915,12 @@
       "confirm": "Confirm new password",
       "confirmPlaceholder": "Type again",
       "submit": "Update password",
-      "wrongCurrent": "The current password is wrong."
+      "wrongCurrent": "The current password is wrong.",
+      "changedMeanwhile": "The account changed in the meantime, so nothing was saved. Try again.",
+      "unchanged": "Choose a password other than the temporary one.",
+      "confirmClosed": "Too many wrong passwords. The current password is not checked until {{time}}.",
+      "confirmReopen": "To open it now, log out and sign in with your password.",
+      "triesLeft": "Tries left before you are signed out: {{left}}."
     },
     "passwordRule": {
       "password_too_short": "password must be at least {{min_length}} characters",
@@ -3862,6 +4020,7 @@
   "login": {
     "sessionEnded": "Your session ended: your account or access may have changed, or the session timed out. Sign in again.",
     "errors": {
+      "ssoAccountOff": "This account is the built-in admin, which is turned off. Sign in as another person.",
       "passwordMismatch": "The passwords differ. Type the same one twice.",
       "badCredentials": "Could not sign in. Check your email and password.",
       "loginFailed": "Could not sign in. Try again in a moment.",
@@ -3877,7 +4036,9 @@
       "ssoGroupsOverage": "The identity provider did not put your groups in the sign-in token, as it does for a member of very many groups. Ask an administrator: the server log says what to change.",
       "ssoNoEmail": "The identity provider did not return an email address.",
       "ssoRoleMissing": "The role this sign-in gives (auth.oidc.roleMapping or auth.oidc.defaultRole) does not exist. Ask an administrator: the server log names the role.",
-      "tokenTooLarge": "Your roles differ across too many clusters to fit in a sign-in token. Ask an administrator to align them."
+      "tokenTooLarge": "Your roles differ across too many clusters to fit in a sign-in token. Ask an administrator to align them.",
+      "temporaryExpired": "This temporary password has expired. Ask an administrator for a new one.",
+      "maybeSaved": "The new password may have been saved. Try signing in with it."
     },
     "sso": {
       "button": "Continue with {{name}}",
@@ -3907,6 +4068,20 @@
       "title": "Account created",
       "description": "Your account has been created. An administrator needs to approve your account before you can sign in.",
       "backToLogin": "Back to sign in"
+    },
+    "newPassword": {
+      "intro": "This is a temporary password. Choose your own to finish signing in.",
+      "until": "The temporary password signs in until {{time}}.",
+      "noLimit": "The temporary password has no time limit.",
+      "new": "New password",
+      "hint": "At least {{n}} characters.",
+      "confirm": "Confirm new password",
+      "submit": "Sign in with the new password",
+      "back": "Back",
+      "mismatch": "The two new passwords differ.",
+      "same": "Choose a password other than the temporary one.",
+      "rolling": "Kubeast is being upgraded. Try again in a few minutes.",
+      "notSaved": "The new password was not saved. Try again."
     }
   },
   "setup": {
@@ -4025,7 +4200,7 @@
     "emptyDesc2": "Deployment → ReplicaSet → Pod, Service → Pod, Ingress → Service,",
     "emptyDesc3": "PVC → PV → StorageClass, and more. See all relationships at a glance.",
     "featureGroupingTitle": "Grouping",
-    "featureGroupingDesc": "Group by Namespace /\nNode / Instance",
+    "featureGroupingDesc": "Group by Namespace, Node,\nApplication or label",
     "featureFilteringTitle": "Filtering",
     "featureFilteringDesc": "Filter by resource type,\nstatus, and edge type",
     "featureInteractionTitle": "Interaction",
@@ -4036,7 +4211,20 @@
       "none": "No grouping",
       "namespace": "Namespace",
       "node": "Node",
-      "instance": "Instance"
+      "app": "Application",
+      "part-of": "part-of",
+      "instance": "instance",
+      "name": "name",
+      "labels": "app.kubernetes.io/ labels",
+      "labelHint": "label"
+    },
+    "appGroup": {
+      "noApplication": "No application",
+      "noLabel": "No label",
+      "notRead": "Not read",
+      "notReadHint": "The object that would say which application this belongs to was not read: a kind the graph does not list, one you may not list, or another namespace.",
+      "noApplicationHint": "No Argo CD or Helm mark, and no app.kubernetes.io/part-of, instance or name label that names an application, on it or on what it belongs to.",
+      "notReadLabelHint": "The object this one belongs to, whose label it would take, was not read: a kind the graph does not list, one you may not list, or another namespace."
     },
     "flowFilter": {
       "label": "Filter lines",
@@ -4410,7 +4598,8 @@
     "ownerReferences": "Owner references",
     "maskedHint": "Values are hidden without the resource.secret.reveal permission.",
     "yamlMaskedNote": "A value shown as *** stays as it is when you save, as long as its line is there. To change one, write the new value over it. To remove one, delete its line.",
-    "appliedKeptMasked": "Applied. Hidden values left as they were: {{count}}"
+    "appliedKeptMasked": "Applied. Hidden values left as they were: {{count}}",
+    "notText": "This value is not UTF-8 text, so it is not shown here. The YAML tab has it as base64."
   },
   "crdPage": {
     "title": "CustomResourceDefinitions",
@@ -4677,6 +4866,8 @@
     }
   },
   "adminRoles": {
+    "ssoRoleName": "Single sign-on gives this role by name ({{setting}}) and the built-in admin account is off. Change the chart value first, then rename or delete the role.",
+    "lastAdmin": "The built-in admin account is off and this would leave no admin with every permission who can sign in. Give another account the Admin role first.",
     "deleteInUse": "Role \"{{name}}\" is still in use (accounts {{accounts}}, cluster grants {{grants}}, access requests {{requests}}). Give them another role first.",
     "nameTakenBuiltinSame": "Role \"{{role}}\" already exists: it is a built-in role.",
     "nameTakenSame": "Role \"{{role}}\" already exists. Choose another name.",
@@ -4759,6 +4950,7 @@
         "resource_helm_test": "Run release tests",
         "resource_dashboard_read": "View the dashboards of the cluster (the dashboards module)",
         "resource_dashboard_write": "Create, change, delete and restore the dashboards of the cluster (the dashboards module)",
+        "resource_dashboard_manage": "Change the view-only dashboards of the cluster, see its view-only team dashboards, and choose who else may edit (the dashboards module)",
         "ai_tool_dashboards_search": "Read tool: find dashboards (also needs viewing the dashboards)",
         "ai_tool_dashboards_get": "Read tool: one dashboard's panels, queries and variables (also needs viewing the dashboards)",
         "ai_tool_dashboards_signal_links": "Read tool: a span's logs, metrics and pod, and a pod's traces, as the trace view links them (also needs viewing pods)",
@@ -4814,6 +5006,7 @@
         "ai_tool_network_drops": "Read tool: network drops by reason and peer (Hubble metrics)",
         "ai_tool_network_top_flows": "Read tool: top talkers from AWS Network Flow Monitor",
         "ai_tool_resource_graph": "Read tool: a namespace's resource graph",
+        "ai_tool_applications": "Read tool: applications and their status",
         "ai_tool_timeline": "Read tool: change history (events and rollouts)",
         "ai_tool_gpu": "Read tool: GPU and DRA summary",
         "ai_tool_anomaly_rank": "Read tool: what differs from the window before, ranked",
@@ -5253,6 +5446,7 @@
       "rolesError": "Could not read the roles: {{reason}}",
       "usersError": "Could not read the users: {{reason}}",
       "changeError": "Not changed: {{reason}}",
+      "grantGone": "The user no longer has a role on this cluster, so nothing was saved.",
       "roleSet": "Set {{user}}: {{role}}",
       "removed": "Removed {{user}}."
     },
@@ -5420,6 +5614,7 @@
       "rolesError": "Could not read the roles, so none can be chosen: {{reason}}",
       "adminUnknown": "Could not read the roles, so whether this user reaches every cluster is not known: {{reason}}",
       "changeError": "Not changed: {{reason}}",
+      "grantGone": "The user no longer has a role on this cluster, so nothing was saved.",
       "chartBound": "a global admin or this cluster's Admin grants it",
       "roleSet": "Set {{cluster}}: {{role}}",
       "removed": "Removed access to {{cluster}}."
@@ -6632,6 +6827,7 @@
     "resume": "Resume (+{{count}} lines)",
     "resume_one": "Resume (+{{count}} line)",
     "noMatch": "No line here matches. {{hidden}} lines are hidden by the level filter.",
+    "noMatch_one": "No line here matches. {{hidden}} line is hidden by the level filter.",
     "podsCut": "Following {{shown}} of {{total}} pods. Choose which ones.",
     "order": "Lines of several pods come in the order they arrive.",
     "follow": "Follow",
@@ -7263,5 +7459,124 @@
   "storeWarnings": {
     "mixed": "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': set it in Admin → Clusters.",
     "service": "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
+  },
+  "applications": {
+    "refresh": "Refresh",
+    "objectsRefused": "You do not have permission to view this application: {{reason}}",
+    "objectsFailed": "Could not read the application: {{reason}}",
+    "col": {
+      "source": "Source",
+      "status": "Status",
+      "kind": "Kind",
+      "name": "Name",
+      "age": "Age"
+    },
+    "objects": "Objects: {{count}}",
+    "searched": "Searched in: {{namespaces}}. The status is of these namespaces.",
+    "searchAll": "Search all namespaces",
+    "helmRelease": "Helm release",
+    "openInArgo": "Open in Argo CD",
+    "notTold": "Objects that could not be told apart and may belong here: {{count}}.",
+    "noClusterScoped": "Cluster-scoped kinds were not read.",
+    "noObjects": "No objects of this application in the namespaces read.",
+    "podsShown": "{{shown}} of {{total}} Pods shown.",
+    "kindShown": "{{kind}}: {{shown}} of {{total}} shown.",
+    "help": {
+      "podReason": "Pod reason: {{why}}.",
+      "unknownPlain": "Status not known.",
+      "suspended": "{{kind}} {{name}} is suspended.",
+      "noNodes": "{{kind}} {{name}} matches no node.",
+      "scaled": "{{kind}} {{name}} is scaled to 0.",
+      "resultNotKept": "The result of the last run of CronJob {{name}} may not have been kept.",
+      "previousNotKept": "The result of the run of CronJob {{name}} before this one may not have been kept.",
+      "ownerNotRead": "The {{owner}} that owns {{kind}} {{name}} was not read.",
+      "noKnownStatus": "{{kind}} {{name}} does not say a status that is known.",
+      "unknown": "Status not known: {{why}}",
+      "reason": "{{kind}} {{name}}: {{why}}.",
+      "stoppedAll": "Stopped.",
+      "nothing": "Nothing here has a status.",
+      "moreStopped": "Stopped objects not named here: {{count}}."
+    },
+    "notCollected": "ReplicaSets, EndpointSlices and custom resources other than Rollouts and the Gateway API are not listed here.",
+    "readAt": "Read at {{time}}.",
+    "status": {
+      "error": "Error",
+      "warning": "Warning",
+      "healthy": "Healthy"
+    },
+    "notRead": {
+      "in": "{{kind}} was not read in {{namespaces}}.",
+      "anywhere": "{{kind}} was not read.",
+      "kindsIn": "Not read in {{namespaces}}: {{kinds}}.",
+      "kinds": "Not read: {{kinds}}.",
+      "otherCount": "Other kinds not fully read: {{count}}",
+      "count": "Kinds not fully read: {{count}}"
+    },
+    "openPods": "Open in Pods",
+    "openIn": "Open in {{list}}",
+    "filter": {
+      "all": "All applications",
+      "label": "Application",
+      "search": "Search applications",
+      "reading": "Reading applications…",
+      "clear": "Clear the application filter",
+      "unread": "Objects whose application could not be read: {{count}}. Use Refresh.",
+      "noMark": "No application mark was found on these objects. They may still be in use.",
+      "notTold": "The application of {{count}} objects could not be told. They are not in this list.",
+      "slow": "Reading applications is taking too long. Use Refresh.",
+      "more": "{{shown}} of {{total}} shown. Search to narrow.",
+      "busy": "The application filter is busy. Try again in a minute.",
+      "tooMany": "There are too many objects to filter by application.",
+      "refused": "You do not have permission to filter by application: {{reason}}",
+      "failed": "Could not read the applications: {{reason}}"
+    },
+    "cronjob": {
+      "lastScheduled": "Last scheduled: {{time}}",
+      "lastSuccess": "Last success: {{time}}",
+      "stuckJob": "Stuck Job: {{name}}",
+      "noSuccess": "No success recorded",
+      "lastFailed": "Last failed Job kept: {{name}}, failed {{time}} ({{age}} ago)",
+      "lastFailedNoTime": "Last failed Job kept: {{name}}, time not known"
+    },
+    "reason": {
+      "lastRun": "its last run did not succeed",
+      "podsNotReady": "its pods are not ready",
+      "podsNotRead": "its pods were not read",
+      "lastRunNotKept": "the result of its last run may not have been kept",
+      "previousRunNotKept": "the result of its run before this one may not have been kept",
+      "notRead": "{{kind}} was not read"
+    },
+    "stopped": {
+      "suspended": "Suspended",
+      "noNodes": "No matching node",
+      "scaled": "Scaled to 0"
+    },
+    "pastFailed": "Past failed Pods not counted: {{count}}.",
+    "podErrors": "{{count}} in error",
+    "subtitle": "What runs in the cluster, one row for each application.",
+    "search": "Search by application or namespace…",
+    "allNamespaces": "All namespaces",
+    "card": {
+      "total": "Total",
+      "noStatus": "No status",
+      "noStatusHelp": "No status: not known, stopped, or nothing with a status."
+    },
+    "limited": "Only the namespaces you may open are read.",
+    "chooseOthers": "Choose other namespaces to see the status of applications there.",
+    "notLive": "This list does not update by itself past {{max}} objects. Use Refresh.",
+    "refused": "You do not have permission to view this list: {{reason}}",
+    "readFailed": "Could not read the list: {{reason}}",
+    "none": "No application (objects: {{count}})",
+    "notReadObjects": "Not read (objects: {{count}})",
+    "notReadHelp": "The application of these objects could not be told: you may not read what owns them, there were too many to read, or the owner was made after this was read.",
+    "listed": "Applications with no workload, Pod, Service, Ingress or PVC are not listed.",
+    "dash": {
+      "unknown": "Not known",
+      "stopped": "Stopped"
+    },
+    "releaseNamespace": "{{source}}, release namespace {{namespace}}",
+    "sourceNamespace": "{{source}}, namespace {{namespace}}",
+    "nothingRead": "Not read.",
+    "noneInRead": "No applications found in what was read."
   }
 }

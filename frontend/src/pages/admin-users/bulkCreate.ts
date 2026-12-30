@@ -12,6 +12,7 @@ export interface BulkCsvUser {
   password: string
   role_id: number
   team?: string
+  must_change_password?: boolean
 }
 
 export interface ParsedBulkCsv {

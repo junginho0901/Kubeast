@@ -37,7 +37,7 @@ describe('the editor page', () => {
   })
 
   it('writes an applied text through the draft history and the settings form', () => {
-    expect(page).toMatch(/const applyJson = \(next: Dashboard\) => \{\s*setDoc\(next\)\s*setSettings\(\(s\) => settingsForm\(next, s\.visibility, s\.teams\)\)/)
+    expect(page).toMatch(/const applyJson = \(next: Dashboard\) => \{\s*setDoc\(next\)\s*setSettings\(\(s\) => settingsForm\(next, s\.visibility, s\.teams, s\.editAccess\)\)/)
   })
 })
 

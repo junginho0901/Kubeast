@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { consistentToken, displayValue, formatValue, formattedText, mapValue, reduce, seriesName, seriesToken, thresholdToken, toFixed, tokenColor, tokenOfGrafanaColor } from './format'
+import { consistentToken, displayValue, formattedText, mapValue, reduce, seriesName, seriesToken, thresholdToken, toFixed, tokenColor, tokenOfGrafanaColor } from './format'
+import { formatValue } from '@/utils/valueFormat'
 
 // How a panel writes a value and picks its colour: Grafana's unit IDs (bytes, percentunit and reqps the most), its
 // decimals, thresholds, mappings and reducers, and the theme tokens.
@@ -70,7 +71,7 @@ describe('values', () => {
     expect(formattedText(formatValue(2, 'gbytes'))).toBe('2 GiB')
     expect(formattedText(formatValue(1.5, 'deckbytes'))).toBe('1.50 kB')
     expect([formatValue(0, 'bool_yes_no').text, formatValue(1, 'bool_on_off').text]).toEqual(['No', 'On'])
-    expect(formattedText(formatValue(3, 'velocityms'))).toBe('3 velocityms')
+    expect(formattedText(formatValue(3, 'furlongs'))).toBe('3 furlongs')
   })
 })
 

@@ -55,6 +55,7 @@ export function reasonText(reason: string, tr: Tr): string {
     case 'host_network': return tr('netpolCheck.note.hostNetwork', 'A host-network pod: the network plugin decides.')
     case 'target_port_not_on_pod': return tr('netpolCheck.note.targetPortMissing', 'These pods do not declare the target port of the Service.')
     case 'dns_egress_denied': return tr('netpolCheck.note.dnsEgressDenied', 'The source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system, UDP 53), so the Service name may not resolve; its IP still works. This does not apply where the DNS pods carry other labels.')
+    case 'dns_egress_unknown': return tr('netpolCheck.note.dnsEgressUnknown', 'Whether the source may reach cluster DNS could not be checked, because the labels of kube-system could not be read.')
     default: return reason
   }
 }

@@ -4,6 +4,7 @@
 
 import type { LogFieldSource, LogFieldSources, LogSearchLine } from '@/services/api/types'
 import type { LogLevel } from '../panels/logLines'
+import type { LineLevel } from './levels'
 import { prettyLine } from '../panels/logLines'
 import type { Field } from './facets'
 
@@ -23,7 +24,7 @@ const MAX_DEPTH = 3
 const clip = (s: string): string => (s.length > MAX_FIELD_TEXT ? `${s.slice(0, MAX_FIELD_TEXT)}…` : s)
 
 /** The labels a line came with, then its level. Only what the line has. */
-export function labelFields(line: LogSearchLine, level: LogLevel): LineField[] {
+export function labelFields(line: LogSearchLine, level: LineLevel | LogLevel): LineField[] {
   const out: LineField[] = []
   const add = (field: Field, name: string, value: string | undefined) => {
     if (value) out.push({ field, name, value })
@@ -78,6 +79,40 @@ export function tagSources(lines: LogSearchLine[], table: LogFieldSources | unde
 }
 
 export const sourcesOf = (line: LogSearchLine): LogFieldSources | undefined => tables.get(line)
+
+/** Gives the lines of one answer their stream's labels (one object for a stream): the place in `streams` is the answer's own. */
+export function attachLabels(lines: LogSearchLine[], streams: Record<string, string>[] | undefined, cut: boolean | undefined): void {
+  for (const l of lines) {
+    if (l.stream !== undefined) {
+      const set = streams?.[l.stream]
+      if (set) l.streamLabels = set
+      delete l.stream
+    }
+    if (cut) l.labelsCut = true
+  }
+}
+
+export interface LabelGroup {
+  name: 'streamLabels' | 'metadata' | 'parsed' | 'fields'
+  rows: { name: string; value: string; cut: boolean }[]
+}
+
+const rowsOf = (entries: [string, string][]): LabelGroup['rows'] =>
+  // a value the server cut ends in the mark: it is shown, not copied
+  entries.map(([name, value]) => ({ name, value, cut: value.length > MAX_FIELD_TEXT && value.endsWith('…') }))
+
+/** The stream labels and the other fields of a line, the latter split by what the read's source table says of them. */
+export function labelGroups(line: LogSearchLine, sources: LogFieldSources | undefined): LabelGroup[] {
+  const fields = Object.entries(line.fields ?? {})
+  const parsed = new Set(sources?.parsed ?? [])
+  const groups: LabelGroup[] = [
+    { name: 'streamLabels', rows: rowsOf(Object.entries(line.streamLabels ?? {})) },
+    ...(sources
+      ? [{ name: 'metadata' as const, rows: rowsOf(fields.filter(([k]) => !parsed.has(k))) }, { name: 'parsed' as const, rows: rowsOf(fields.filter(([k]) => parsed.has(k))) }]
+      : [{ name: 'fields' as const, rows: rowsOf(fields) }]),
+  ]
+  return groups.filter((g) => g.rows.length > 0)
+}
 
 /** The keys of a line that is one JSON object, nested ones by a dotted path (to three levels, at most MAX_FIELDS keys); [] for any other line. */
 export function jsonFields(line: string): LineField[] {

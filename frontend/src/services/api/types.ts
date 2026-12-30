@@ -263,6 +263,7 @@ export interface ServiceInfo {
 
 export interface IngressInfo {
   name: string
+  uid?: string
   namespace: string
   hosts: string[]
   class?: string | null
@@ -381,6 +382,7 @@ export interface EndpointSliceInfo {
 
 export interface NetworkPolicyInfo {
   name: string
+  uid?: string
   namespace: string
   pod_selector: {
     match_labels?: Record<string, string>
@@ -897,8 +899,9 @@ export interface ClusterFeatures {
   profileStore?: { enabled: boolean; clusters: string[]; clustersUnread?: boolean; stores?: StoreFeature[] }
   // Chart features.callGraph: a node graph can be drawn from the cluster's traces.
   callGraph?: { enabled: boolean }
-  // Dashboards module: the most clusters one panel is asked of, and a person's metrics reads a minute on a query pod
-  // (absent with the pool off, which limits nothing); the key is absent with the module off.
+  // The most clusters one dashboard panel reads at a time, and Fleet's Resources tab where there is one, each counted
+  // on its own (not Fleet's overview), sent with the module off too, and, with the module and its query pool on, a
+  // person's metrics reads a minute on a query pod.
   multiCluster?: { maxClustersPerPanel: number; perPersonPerMinute?: number }
   // Trace links: URL templates with {{traceId}} {{cluster}} {{namespace}} {{pod}} {{container}} {{service}}.
   tracing?: { enabled: boolean; traceUrl?: string; searchUrl?: string }
@@ -1366,6 +1369,14 @@ export interface LogSearchLine {
   // OpenTelemetry service name and trace ID, when the store has them (trace ID only with features.tracing).
   service?: string
   traceId?: string
+  // only where the read asked for sources. level: the level the store's labels name, as written. stream: the line's place
+  // in that answer's streams, which the screen turns into streamLabels as the answer comes. fields: what is not a stream label.
+  level?: string
+  stream?: number
+  fields?: Record<string, string>
+  streamLabels?: Record<string, string>
+  // the answer the line came in left some labels out
+  labelsCut?: boolean
 }
 
 // Where Loki got the console's fixed rows (namespace, pod, container, service, traceId) and which keys the query's parser
@@ -1386,6 +1397,8 @@ export interface LogSearchResult {
   // A LogQL query as sent: the one written with the cluster and namespace matchers added.
   effectiveQuery?: string
   fieldSources?: LogFieldSources
+  streams?: Record<string, string>[]
+  labelsCut?: boolean
   // what the store said about its answer (a part of it left out)
   warnings?: string[]
 }
@@ -1900,6 +1913,47 @@ export interface PodListRow {
   created_at: string
   deletion_timestamp?: string
   service_account_name?: string
+  /** the card colour, in a passive page only */
+  health?: 'ok' | 'warn' | 'error'
+}
+
+/** One row of deployments/page, statefulsets/page and daemonsets/page. */
+export interface WorkloadListRow {
+  name: string
+  namespace: string
+  status: string
+  /** why a Deployment's rollout stopped */
+  reason?: string
+  desired: number
+  ready: number
+  updated: number
+  available: number
+  /** the first container's, with how many containers more */
+  image: string
+  images_more?: number
+  /** the later image the search matched, when nothing else of the row did */
+  image_match?: string
+  created_at: string
+  health: 'ok' | 'warn' | 'error'
+}
+
+export interface WorkloadPage {
+  items: WorkloadListRow[]
+  /** rows the search and the state matched, of which items are the first */
+  total: number
+  passive: boolean
+  namespaces_read?: number
+  namespaces_refused?: string[]
+}
+
+export interface WorkloadPageParams {
+  cluster?: string
+  namespace?: string
+  q?: string
+  state?: string
+  sort?: string
+  dir?: 'asc' | 'desc'
+  limit: number
 }
 
 /** The Pods list's summary cards, over the namespaces, the search and the label selector, before the state a pressed card keeps. */
@@ -1929,10 +1983,17 @@ export interface PodPage {
   /** the revision sent is current: no rows came */
   unchanged?: boolean
   source: 'index' | 'list'
+  /** the server understood `passive=1`; a server from before it sends none */
+  passive?: boolean
+  /** a passive page of every namespace for a grant limited to namespaces: how many were read, and which the cluster refused */
+  namespaces_read?: number
+  namespaces_refused?: string[]
   /** with `groups`: the matched pods per namespace, largest first, the rest as "(other)" */
   by_namespace?: { name: string; count: number }[]
   /** a drawer table's conditions as the server applied them; a server from before them sends none */
-  filters?: { namespace?: string; namespaces?: string[]; state?: string; config_map?: string; secret?: string; service_account?: string; label_selector?: string; owner?: string }
+  filters?: { namespace?: string; namespaces?: string[]; state?: string; config_map?: string; secret?: string; service_account?: string; label_selector?: string; owner?: string; app?: string }
+  /** 202 while the application filter's table is read: ask again; the rows beside it are the ones held, if any */
+  reading?: boolean
 }
 
 /** One node on the Cluster View node map: its pods by the cards' colour (getPodHealth); node "" = not scheduled. */
@@ -1999,6 +2060,10 @@ export interface PodMap {
 }
 
 export interface PodPageParams {
+  /** one application's pods: its key, "(none)" or "(not read)" */
+  app?: string
+  /** '1' on the request of a pressed Refresh with app=, and on no other */
+  refresh?: '1'
   namespace?: string
   q?: string
   sort?: string
@@ -2027,6 +2092,10 @@ export interface PodPageParams {
   namespaces?: string
   /** one of the card states: ready, not_ready, pending, completed, terminating, error, restarted */
   state?: string
+  /** the cluster to read, in place of the selected one */
+  cluster?: string
+  /** 1: a read that starts no watch (the table of several clusters) */
+  passive?: 1
 }
 
 export interface PodRbacRule {
@@ -2317,6 +2386,10 @@ export interface ResourceGraphNode {
   nodeName?: string
   ownerKind?: string
   instanceLabel?: string
+  // with group_by app, part-of, instance or name: the box's application or label value; neither of the two says it has
+  // none, groupNotRead that what would say was not read
+  groupKey?: string
+  groupNotRead?: boolean
   // a group of pods (or their per-pod PVCs and PVs) drawn as one box, asked with group_pods: the kind stays
   // the members' kind, members are their names
   group?: boolean
@@ -2338,13 +2411,22 @@ export interface ResourceGraphEdge {
 
 export interface ResourceGraphOptions {
   groupPods?: boolean
-  groupBy?: 'none' | 'namespace' | 'node' | 'instance'
+  groupBy?: 'none' | 'node' | 'app' | 'part-of' | 'instance' | 'name'
   expand?: string[]
+}
+
+export interface ResourceGraphGroupName {
+  name: string
+  source: 'argocd' | 'helm' | 'part-of' | 'instance' | 'name'
+  namespace?: string
+  installation?: string
 }
 
 export interface ResourceGraphResponse {
   nodes: ResourceGraphNode[]
   edges: ResourceGraphEdge[]
+  // with group_by=app: what each groupKey stands for
+  group_names?: Record<string, ResourceGraphGroupName>
   // kinds the user may not list in this cluster, left out of the graph
   forbidden_kinds?: string[]
 }
@@ -2410,6 +2492,8 @@ export interface Member {
   cluster_roles?: Record<string, string>
   // Namespace-scoped grants: cluster id → the namespaces the grant there is limited to (absent = whole cluster).
   cluster_namespaces?: Record<string, string[]>
+  // GET /auth/me only: cluster id → the grant's stored addons; absent for an API key's token and on older servers.
+  cluster_addons?: Record<string, string[] | null>
   token_ttl_minutes?: number
   // How the account was created: 'password' (form/admin) or 'oidc' (single
   // sign-on, no password).
@@ -2419,6 +2503,12 @@ export interface Member {
   last_login_at?: string | null
   locked_until?: string
   dormant_locked_at?: string
+  // the chart's admin account while admin.enabled is false
+  builtin_admin_off?: boolean
+  // a temporary password: the next sign-in asks for a new one; its end (absent = none) and whether it has passed
+  must_change_password?: boolean
+  temp_password_expires_at?: string
+  temp_password_expired?: boolean
 }
 
 // GET /auth/dormant-accounts/config — whether the dormant-account sweeper is
@@ -2485,13 +2575,15 @@ export interface OIDCLoginConfig {
   registration?: boolean
   /** each sign-in takes the role from the provider's groups (syncRoles): an admin's role in Kubeast does not last */
   roles_from_groups?: boolean
+  /** single sign-on groups also decide the cluster addons at each sign-in */
+  addons_from_groups?: boolean
 }
 
 // One account a bulk role change left as it was.
 export interface BulkRoleFailure {
   user_id: string
   email?: string
-  reason: 'failed' | 'not_found' | 'self'
+  reason: 'failed' | 'not_found' | 'self' | 'last_admin'
 }
 
 export interface BulkRoleAnswer {
@@ -2502,6 +2594,9 @@ export interface BulkRoleAnswer {
 // AdminResetPassword 응답: Member 필드 + 1회용 평문 비밀번호
 export interface AdminResetPasswordResponse extends Member {
   temporary_password: string
+  // while the built-in admin is off: the admins who can still get in and the newest single sign-on among them
+  remaining_admins?: number
+  latest_admin_sso_login_at?: string
 }
 
 // One account a bulk creation left out; detail is what the reason's words cannot say.
@@ -2766,4 +2861,18 @@ export interface NetworkPathResult {
   notes: { code: string; params?: Record<string, string> }[]
   truncated?: boolean
   unevaluated?: NetpolUnevaluated[]
+}
+
+/** GET /cluster/pods/labels: `ready` false while the server has no pod rows to count, and then nothing else. */
+export interface PodLabelNames {
+  ready: boolean
+  names?: { key: string; pods: number; values: number }[]
+  total?: number
+}
+
+export interface PodLabelValues {
+  ready: boolean
+  key?: string
+  values?: { value: string; pods: number }[]
+  total?: number
 }

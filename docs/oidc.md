@@ -89,6 +89,29 @@ auth:
     This message applies when `syncRoles` is enabled and the provider sends a group claim, or when Google uses `googleGroups`. Check `roles_from_groups` in `GET /api/v1/auth/oidc/config`.
   - Otherwise it says "Once an administrator assigns your role, sign out and sign in again."
 
+### Addons from groups
+
+An addon is added on top of a person's role on one cluster and leaves the role as it is ([Features](features.md) "Addons"). `dashboard-write` is the only one. Groups can give it, so that someone who is Read on a cluster writes its dashboards. Both settings are empty by default.
+
+Whoever can get into a group these settings name can write the dashboards of that cluster, if they hold a grant there. Name only groups that an administrator alone creates and fills, never one that people can create or join themselves.
+
+```yaml
+auth:
+  oidc:
+    clusterAddonGroupPrefix: "kubeast:addon:"  # a group named <prefix><cluster id>:<addon> gives that addon
+    clusterAddonGroupMapping:                  # other group names; a group may be listed once per cluster
+      - dev=alpha:dashboard-write
+      - dev=beta:dashboard-write
+```
+
+- **With both empty**, single sign-on leaves addons alone: roles come from groups and an admin gives addons by hand. An addon still goes when single sign-on removes the grant it is on.
+- **With either set and `syncRoles: true`**, the groups are what counts. Every sign-in that brings groups makes the addons of every grant of the person what the groups say, after the roles. An addon an admin gave by hand goes at the next sign-in unless a group gives it too.
+- **Leaving a group takes effect at the next sign-in that brings groups**, as with roles. That sign-in ends the person's other sessions. Until then the person keeps what they had; to take it away now, an admin removes it by hand.
+- A group gives nothing on a cluster where the person has no grant, on a grant limited to namespaces, or on a temporary grant past its end; auth-service logs a warning and the sign-in goes on. A temporary grant keeps its role and follows the groups for its addons.
+- The chart refuses to render, and auth-service to start, with an entry that is not `<group>=<cluster id>:<addon>`, an unknown addon, a prefix that overlaps `clusterGroupPrefix` or `teamSync.prefix`, or a `teamSync.mapping` group under the prefix. A cluster id that is not registered is not refused: auth-service warns at start and skips it at sign-in.
+- A group of the addon prefix is not a team. A group named in the mapping is a team or not as it would be without it.
+- Each change is a `user.cluster_addon.set` audit row with the lists before and after and `via: oidc`. `addons_from_groups` in `GET /api/v1/auth/oidc/config` says whether groups are what counts, and `GET /api/v1/auth/admin/oidc/groups?email=` lists the addons a person's groups give, grant or not.
+
 ### Teams from groups
 
 With `auth.oidc.teamSync.enabled` (off by default), every sign-in makes the person's groups their Teams. A team made this way is an SSO team: the Teams screen marks it, its members are the people the provider puts in the group, and it is used to share a dashboard with a team ([dashboards](dashboards.md)). Teams decide who sees a dashboard shared with them and nothing else: roles, cluster grants and tokens are not changed.
@@ -114,6 +137,18 @@ auth:
 ```
 
 ## 4. By provider
+
+### Asking again who someone is
+
+Before an API key is made or an MCP client is allowed, Kubeast asks a person who proved who they are more than `auth.recentSignInMinutes` ago ([Configuration](configuration.md)) to prove it again. With single sign-on, that is a round trip to the provider with `max_age=60` and the `prompt` of `auth.oidc.reauthPrompt`. If the provider sends `auth_time` through a client scope (Keycloak: `basic`), keep that scope.
+
+| Provider | `auth.oidc.reauthPrompt` | What to know |
+|---|---|---|
+| Keycloak | `auto` (default: sends `login`) | Keep the client's `basic` scope: it sends `auth_time`. With Keycloak in front of another provider, set that identity provider's **Prompt** to `select_account`. With **Pass max_age** on, the sign-in fails when the upstream provider sends no `auth_time`. |
+| Microsoft Entra ID | `auto` (default: sends `login`) | `auth_time` is an optional claim; add it in Token configuration. |
+| Google | `auto` (default: sends `select_account`) | Google does not take `prompt=login` and sends no `auth_time`: choosing the account is the whole confirmation. |
+
+As a last resort, `auth.recentSignInMinutes: 0` asks nothing.
 
 ### Keycloak
 
@@ -150,7 +185,7 @@ auth:
 - A token holds up to 200 groups. For a person in more, Entra ID leaves the groups out and sends `_claim_names` and `_claim_sources` in their place (groups overage). Kubeast then refuses the sign-in with `oidc_groups_overage` (§6), whatever `syncRoles` says: without the groups, a first sign-in would get `defaultRole` and a stored account would keep the role and cluster grants its groups gave it before. With `auth.oidc.entraGroups.enabled` (off by default) Kubeast reads them from Microsoft Graph instead (below). Otherwise, where people are in many groups, use one of these:
   - Send only the groups assigned to the application: in the groups claim, choose **Groups assigned to the application** (`groupMembershipClaims: ApplicationGroup` in the manifest), and assign the groups you map to the enterprise application. Nested groups are not counted.
   - Use app roles instead of groups: define app roles on the app registration, assign them to users or groups, and set `auth.oidc.claims.groups: roles`. `roleMapping` and `clusterGroupMapping` then take the app roles' values.
-- With `auth.oidc.entraGroups`, auth-service requests groups from Microsoft Graph when the ID token refers to them in `_claim_names`. It calls `POST https://graph.microsoft.com/v1.0/me/getMemberGroups` with the access token from that sign-in and uses the returned groups for `roleMapping`, `clusterGroupMapping` and `clusterGroupPrefix`. If the token contains its groups, auth-service skips the Graph request.
+- With `auth.oidc.entraGroups`, auth-service requests groups from Microsoft Graph when the ID token refers to them in `_claim_names`. It calls `POST https://graph.microsoft.com/v1.0/me/getMemberGroups` with the access token from that sign-in and uses the returned groups for `roleMapping`, `clusterGroupMapping`, `clusterGroupPrefix`, `clusterAddonGroupMapping` and `clusterAddonGroupPrefix`. If the token contains its groups, auth-service skips the Graph request.
   - The access token needs Microsoft Graph's delegated `User.Read`: add it to the scopes (`auth.oidc.scopes: [openid, email, profile, User.Read]`).
   - `securityGroupsOnly: true` (the default) asks for security groups only, as the groups claim's **Security groups** does; `false` asks for every group the person is in.
   - `graphUrl` is Microsoft Graph's address, another one for a national cloud. auth-service follows no redirect from it, so the token goes there only.
@@ -181,6 +216,7 @@ For the cluster-side bindings, see [cluster-requirements §1](cluster-requiremen
 | `oidc_exchange` | The code → token exchange failed | Client secret, redirect URI match |
 | `oidc_token` | No ID token, or verification failed (signature, audience, expiry, nonce) | `clientId`, clock, the auth-service log for a provider key under 2048 bits (§1) |
 | `oidc_account_conflict` | The provider's name is not an address and matches an account made with a password | Rename the person at the provider, or set `claims.email` to a claim that holds an address. That account keeps its password sign-in |
+| `oidc_account_off` | The address is the built-in admin (`admin.email`) and it is turned off (`admin.enabled: false`). No account is made or changed | Sign in as another person, or turn the account on ([Configuration](configuration.md#turning-off-the-built-in-admin)) |
 | `oidc_no_email` | No email claim | Scope `email`, `claims.email` |
 | `oidc_email_unverified` | `email_verified=false` | Email verification at the provider |
 | `oidc_domain` | Outside `allowedDomains` | The value |

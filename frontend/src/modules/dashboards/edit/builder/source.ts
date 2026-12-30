@@ -5,6 +5,7 @@
 // selector is the metric with the `=` filters already chosen, written by selectorText with its values quoted.
 
 import type { TFunction } from 'i18next'
+import { dropsHeldOnRefusal } from '@/services/refusedDown'
 import { queryApi, type MetricInfo } from '../../api'
 import { dashboardQueries } from '../../queries'
 import { LABEL_NAME, METRIC_NAME, seriesSelector } from '../../explore/completion'
@@ -111,7 +112,7 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
 
   // the answered reads with namespaces put first, so a press of the same question spends none of the reads
   const firsts = new Map<string, MetricsAnswer>()
-  // of them, those without the namespaces' names (their read ran out of time): read again while reads remain
+  // of them, those without the namespaces' names (their read ran out of time): read from the store once more
   const unordered = new WeakSet<MetricsAnswer>()
 
   async function metricsFirst(pattern: string, first: string[]): Promise<MetricsAnswer> {
@@ -121,19 +122,31 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
     const key = `${first.join(',')}\n${pattern}`
     const before = firsts.get(key)
     if (before && !unordered.has(before)) return before
+    // a kept read may answer in the store's place: that is not the one more read
+    let again = false
     try {
-      const answer = await counted(['dashboards', 'explore', 'metrics', cluster, 'first', first.join(','), pattern, ...named], () => api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store, first))
+      const answer = await counted(['dashboards', 'explore', 'metrics', cluster, 'first', first.join(','), pattern, ...named], () => {
+        if (before) {
+          again = true
+          unordered.delete(before)
+        }
+        return api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store, first)
+      })
       const got: MetricsAnswer = {
         items: answer.available === false ? [] : (answer.metrics ?? []).map(nameOf), truncated: !!answer.truncated, warnings: answer.warnings,
         missing: answer.available === false ? true : undefined, namespaces: answer.namespaces, inside: answer.namespace_names ?? 0,
       }
-      if (first.length > 0 && !got.missing && answer.namespace_names === undefined) unordered.add(got)
+      if (!again && first.length > 0 && !got.missing && answer.namespace_names === undefined) unordered.add(got)
       // the oldest goes first once it holds this many
       if (firsts.size >= FIRSTS_KEPT) firsts.delete(firsts.keys().next().value!)
       firsts.set(key, got)
       return got
     } catch (err) {
       if (before && err instanceof OverBudget) return before
+      // what is held stays the answer, with why the read again failed; a refusal takes it down
+      const held = before && dropsHeldOnRefusal(err, before)
+      if (held) return { ...held, failed: reason(err) }
+      firsts.delete(key)
       return { items: [], truncated: false, failed: reason(err) }
     }
   }

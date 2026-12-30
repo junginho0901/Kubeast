@@ -1,0 +1,155 @@
+### absent
+== dom
+<div>
+ <div class="@646cd34c" data-testid="dashlist-panel">
+  <ul class="@d205bdf2">
+   <li data-testid="dashlist-row">
+    <a class="@61a16c82" data-discover="true" href="/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@1e68a12c">
+        <span class="@dc380e6f">
+         "Overview"
+        <span class="@8f491b60" data-testid="dashlist-description" title="All of it">
+         <svg aria-hidden="true" class="h-3.5 w-3.5" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <g>
+           <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+        <span class="@8f491b60">
+         "team-a"
+        <span class="flex-1">
+        <span class="@f195a109">
+         "shop, kubernetes"
+   <li data-testid="dashlist-row">
+    <a class="@61a16c82" data-discover="true" href="/dashboards/1b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@1e68a12c">
+        <span class="@dc380e6f">
+         "Database"
+        <span class="flex-1">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@646cd34c" data-testid="dashlist-panel">
+  <ul class="@d205bdf2">
+   <li data-testid="dashlist-row">
+    <a class="@61a16c82" data-discover="true" href="/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@1e68a12c">
+        <span class="@dc380e6f">
+         "Overview"
+        <span class="@8f491b60" data-testid="dashlist-description" title="All of it">
+         <svg aria-hidden="true" class="h-3.5 w-3.5" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <g>
+           <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+        <span class="@8f491b60">
+         "team-a"
+        <span class="flex-1">
+        <span class="@f195a109">
+         "shop, kubernetes"
+   <li data-testid="dashlist-row">
+    <a class="@61a16c82" data-discover="true" href="/dashboards/1b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@1e68a12c">
+        <span class="@dc380e6f">
+         "Database"
+        <span class="flex-1">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@646cd34c" data-testid="dashlist-panel">
+  <ul class="@d205bdf2">
+   <li data-testid="dashlist-row">
+    <a class="@61a16c82" data-discover="true" href="/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@1e68a12c">
+        <span class="@dc380e6f">
+         "Overview"
+        <span class="@8f491b60" data-testid="dashlist-description" title="All of it">
+         <svg aria-hidden="true" class="h-3.5 w-3.5" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+          <g>
+           <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+        <span class="@8f491b60">
+         "team-a"
+        <span class="flex-1">
+        <span class="@f195a109">
+         "shop, kubernetes"
+   <li data-testid="dashlist-row">
+    <a class="@61a16c82" data-discover="true" href="/dashboards/1b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@1e68a12c">
+        <span class="@dc380e6f">
+         "Database"
+        <span class="flex-1">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### maxItems=1 (against full)
+@@ 21
+-    <li data-testid="dashlist-row">
+-     <a class="@61a16c82" data-discover="true" href="/dashboards/1b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
+-      <span class="min-w-0 flex-1">
+-       <span class="block">
+-        <span class="@1e68a12c">
+-         <span class="@dc380e6f">
+-          "Database"
+-         <span class="flex-1">
++   <p class="@189ea1a1" data-testid="dashlist-more">
++    "The first 1 are shown. Narrow the search to list others."
+### query="Over" (against full)
+### tags=["shop"] (against full)
+### folder="team-a" (against full)
+### includeVars=true (against full)
+### keepTime=true (against full)
+@@ 6
+-     <a class="@61a16c82" data-discover="true" href="/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
++     <a class="@61a16c82" data-discover="true" href="/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b?from=1768435200000&to=1768438800000">
+@@ 22
+-     <a class="@61a16c82" data-discover="true" href="/dashboards/1b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b">
++     <a class="@61a16c82" data-discover="true" href="/dashboards/1b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b?from=1768435200000&to=1768438800000">
+### classes
+@189ea1a1 pt-1 text-xs text-fg-neutral-muted
+@1e68a12c flex min-w-0 items-center gap-2
+@61a16c82 list-row min-h-8 min-w-0 px-2 py-1 text-xs
+@646cd34c flex h-full min-h-0 flex-col
+@8f491b60 shrink-0 text-fg-neutral-muted
+@d205bdf2 min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs
+@dc380e6f min-w-0 truncate text-fg-neutral
+@f195a109 min-w-0 truncate text-fg-neutral-muted

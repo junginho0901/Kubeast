@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { displayValue, tokenColor } from '../format'
@@ -8,11 +8,12 @@ import { followRowLink, oneClickOf } from './oneClick'
 import { ValueMenu, type Anchor } from './ValueMenu'
 import WithValueLinks from './WithValueLinks'
 import { itemCount, NO_VALUE_LINKS, type ItemsFor } from './valueItems'
-import { PIE_LABEL_MIN_TURN, pieLabelFont, pieLabelPlan, pieLabelsFit, lazyLines, pieLabelsKept,pieLabelsOf, pieLegendValuesOf, pieTotalOf, slicesOf, slicesWithout, tipModeOf, tipText, type Slice } from './distribution'
+import { PIE_LABEL_MIN_TURN, pieLabelFont, pieLabelPlan, pieLabelsFit, lazyLines, pieCutOf, pieLabelsKept,pieLabelsOf, pieLegendValuesOf, pieTotalOf, slicesOf, slicesWithout, tipModeOf, tipRows, tipText, type Slice } from './distribution'
 import LegendList from './LegendList'
 import { legendDrawn, legendLayoutOf } from './legendLayout'
 import { hiddenFrom } from './seriesDraw'
 import { useXYLegend } from './useXYLegend'
+import ValuesCut from './ValuesCut'
 
 const R = 40
 const HOLE = R * 0.55
@@ -46,7 +47,7 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
   // the menu a click on a slice opens (where a click does not set a variable)
   const [sliceMenu, setSliceMenu] = useState<{ slice: number; anchor: Anchor } | null>(null)
   const o = optionsOf(panel)
-  const drawing = useRef<SVGSVGElement>(null)
+  const [drawing, setDrawing] = useState<SVGSVGElement | null>(null)
   const [px, setPx] = useState(0)
   const allSlices = useMemo(() => slicesOf(panel, result.frames), [panel, result.frames])
   // the legend: a click on a name hides the other slices from the drawing, and the shares are of the slices left
@@ -65,16 +66,16 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
   const sliceItems = shownAt.map((k) => allItems[k])
   const hasFrames = allSlices.length > 0
   useEffect(() => {
-    const el = drawing.current
+    const el = drawing
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(([entry]) => setPx(Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height))))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [hasFrames])
+  }, [drawing, hasFrames])
   const donut = o.pieType === 'donut'
   const tipMode = tipModeOf(panel)
   // an "all" tooltip lists every slice: made for that mode only, once
-  const sliceLines = lazyLines(tipMode, () => slices.map((o) => `${o.name} · ${displayValue(o.value, o.field).text} · ${o.percent.toFixed(1)}%`))
+  const sliceLines = lazyLines(tipMode, () => tipRows(panel, slices, (s) => s.value).map((s) => `${s.name} · ${displayValue(s.value, s.field).text} · ${s.percent.toFixed(1)}%`))
   const labels = pieLabelsOf(panel)
   const legendValues = pieLegendValuesOf(panel)
   const showLegend = legendDrawn(layout, allSlices.length - legendOff.size)
@@ -105,9 +106,10 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
   // a slice an override leaves out of the legend is named there by no one: a narrow one is written under the pie as the legend's absence asks
   const narrow = written ? [...wide, ...slices.filter((s, i) => legendOff.has(shownAt[i]) && s.to - s.from < PIE_LABEL_MIN_TURN && !onSlice.includes(s) && !wide.includes(s))] : wide
   return (
+    <ValuesCut shown={allSlices.length} cut={pieCutOf(panel, result.frames)}>
     <div className="flex h-full min-h-0 flex-col gap-1" data-testid="piechart-panel" data-slices={slices.length}>
       <div className={`flex min-h-0 flex-1 gap-3 ${showLegend && !layout.right ? 'flex-col' : 'items-center'}`}>
-        <svg ref={drawing} viewBox="0 0 100 100" className="h-full max-h-full min-h-0 min-w-0 flex-1" role="img" aria-label={t('dashboards.chart.pie', { count: slices.length })}>
+        <svg ref={setDrawing} viewBox="0 0 100 100" className="h-full max-h-full min-h-0 min-w-0 flex-1" role="img" aria-label={t('dashboards.chart.pie', { count: slices.length })}>
           {slices.map((s, i) => (
             <path key={`${s.name}-${i}`} d={arc(s.from, s.to, donut ? HOLE : 0)} fillRule="evenodd" strokeWidth={0.6} opacity={legend.opacityOf(shownAt[i])} style={{ fill: tokenColor(s.token), stroke: 'var(--color-slate-800)' }} data-testid="piechart-slice" data-token={s.token} data-percent={s.percent.toFixed(1)}
               {...(rowEnv?.choose && select && valueOf(s) ? { onClick: () => rowEnv.choose?.(select.variable, [valueOf(s) as string]), style: { fill: tokenColor(s.token), stroke: 'var(--color-slate-800)', cursor: 'pointer' } }
@@ -172,5 +174,6 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
         <p className="text-xs text-fg-neutral-muted" data-testid="piechart-narrow">{narrow.map((s) => parts(s).join(' ')).join(' · ')}</p>
       )}
     </div>
+    </ValuesCut>
   )
 }

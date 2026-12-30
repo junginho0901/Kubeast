@@ -10,7 +10,7 @@ vi.mock('../api', () => ({ queryApi: {}, QUERY_BASE: '/obs', dashboardsApi: {} }
 
 import en from '@/i18n/locales/en.json'
 import { addDashboardsStrings } from '../strings'
-import { formatValue } from '../format'
+import { formatValue } from '@/utils/valueFormat'
 import type { Panel } from '../model'
 import type { PanelProps } from './common'
 import StatPanel from './StatPanel'

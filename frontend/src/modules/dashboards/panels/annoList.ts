@@ -2,17 +2,20 @@
 // no annotation store of its own yet, so the list is what the cluster's timeline says happened.
 
 import type { TimelineResult } from '@/services/api/types'
+import type { HandAnnotation } from '../handAnnotations'
 import type { AnnoListOptions } from './listKinds'
 
 export interface AnnoRow {
   key: string
   atMs: number
-  kind: 'event' | 'rollout'
+  kind: 'event' | 'rollout' | 'note'
   // Warning or Normal for an event
   tone: 'warning' | 'normal'
   title: string
   about: string
   message: string
+  // a note's panel, where it was made for one
+  panel?: string
 }
 
 const ms = (s: string | undefined): number => {
@@ -35,3 +38,16 @@ export function annoRows(answer: TimelineResult | undefined, opts: AnnoListOptio
   const inRange = opts.onlyInTimeRange ? rows.filter((r) => r.atMs >= fromMs && r.atMs <= toMs) : rows
   return inRange.sort((a, b) => b.atMs - a.atMs).slice(0, opts.limit)
 }
+
+/** The notes as rows of the list: every tag asked for, inside the range with onlyInTimeRange; about says what the options show of a note. */
+export function noteRows(notes: readonly HandAnnotation[], opts: AnnoListOptions, show: { tags: string[]; showTags: boolean; showUser: boolean }, fromMs: number, toMs: number, by: (author: string) => string): AnnoRow[] {
+  return notes.flatMap((n) => {
+    const atMs = ms(n.time)
+    if (!show.tags.every((t) => n.tags.includes(t)) || (opts.onlyInTimeRange && (atMs > toMs || ms(n.time_end ?? n.time) < fromMs))) return []
+    const about = [show.showTags ? n.tags.join(', ') : '', show.showUser ? by(n.author_user_id) : ''].filter(Boolean).join(' · ')
+    return [{ key: `n${n.id}`, atMs, kind: 'note' as const, tone: 'normal' as const, title: n.text, about, message: n.text, ...(n.panel ? { panel: n.panel } : {}) }]
+  })
+}
+
+/** The events' rows and the notes' rows in one list, newest first, at most `limit`. */
+export const withNotes = (rows: AnnoRow[], notes: AnnoRow[], limit: number): AnnoRow[] => [...rows, ...notes].sort((a, b) => b.atMs - a.atMs).slice(0, limit)

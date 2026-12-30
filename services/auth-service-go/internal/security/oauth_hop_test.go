@@ -10,7 +10,7 @@ import (
 
 // A token made for an OAuth grant is taken from the Authorization header only together with the services' internal token.
 func TestAnOAuthTokenInTheHeaderNeedsTheInternalToken(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

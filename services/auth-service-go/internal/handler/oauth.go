@@ -333,6 +333,12 @@ func (h *AuthHandler) OAuthRevoke(w http.ResponseWriter, r *http.Request) {
 
 var errOAuthOwnerGone = errors.New("oauth: the grant's person cannot sign in")
 
+// oauthOwnerOff is errOAuthOwnerGone for the built-in admin turned off: the same answer, its own reason in the row.
+type oauthOwnerOff struct{}
+
+func (oauthOwnerOff) Error() string { return builtinAdminOffReason }
+func (oauthOwnerOff) Unwrap() error { return errOAuthOwnerGone }
+
 // oauthMintCeiling is the role ceiling a token is made at: a Write grant made while the write tools were on is Read
 // while they are off.
 func oauthMintCeiling(grantCeiling string, writeTools bool) string {
@@ -359,6 +365,9 @@ func (h *AuthHandler) mintOAuthToken(ctx context.Context, g *oauth.Grant, ceilin
 	}
 	if user == nil || user.RoleName == "Pending" || user.DormantLockedAt != nil {
 		return "", 0, errOAuthOwnerGone
+	}
+	if BuiltinAdminOff(h.cfg, user.Email) {
+		return "", 0, oauthOwnerOff{}
 	}
 	narrowed, narrowedRoles, namespaces, err := h.keyTokenGrants(ctx, user, g.ClusterIDs, ceilingName, "oauth grant")
 	if err != nil {
@@ -573,6 +582,10 @@ func (h *AuthHandler) OAuthConsent(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusForbidden, "role_ceiling is above the role you hold on those clusters")
 		return
 	}
+	if h.askRecentSignIn(w, r, payload, user) {
+		h.auditOAuth(r, auditOAuthConsent, payload, "oauth_client", client.ID, map[string]any{"client_id": client.ID, "redirect_host": host, "cluster_ids": clusters, "role_ceiling": ceiling}, errors.New(recentSignInRequired))
+		return
+	}
 	expires := time.Now().Add(time.Duration(req.ExpiresInDays) * 24 * time.Hour)
 	grantID, to, err := h.oauth.Approve(r.Context(), oauth.Approval{UserID: user.ID, Client: client, RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge,
 		State: req.State, Resource: resource, ClusterIDs: clusters, RoleCeiling: ceiling, ExpiresAt: expires})
@@ -580,10 +593,10 @@ func (h *AuthHandler) OAuthConsent(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 		return
 	}
-	h.auditOAuth(r, auditOAuthConsent, payload, "oauth_grant", grantID, map[string]any{
+	h.auditOAuth(r, auditOAuthConsent, payload, "oauth_grant", grantID, provedAfter(payload, map[string]any{
 		"client_id": client.ID, "client_name": client.Name, "redirect_host": host,
 		"cluster_ids": clusters, "role_ceiling": ceiling, "expires_at": expires.UTC().Format(time.RFC3339),
-	}, nil)
+	}), nil)
 	response.JSON(w, http.StatusOK, consentAnswer{RedirectTo: to})
 }
 

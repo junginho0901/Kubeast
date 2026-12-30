@@ -14,11 +14,11 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 export const configRefIdOf = (o: Record<string, unknown>): string => (typeof o.configRefId === 'string' && o.configRefId ? o.configRefId : 'config')
 
 // the setting each handler key writes; threshold1 is every row of a field as one step
-const KEYS = ['min', 'max', 'unit', 'decimals', 'noValue', 'threshold1'] as const
-type Key = (typeof KEYS)[number]
-const isKey = (k: string): k is Key => (KEYS as readonly string[]).includes(k)
+export const CONFIG_KEYS = ['min', 'max', 'unit', 'decimals', 'noValue', 'threshold1'] as const
+type Key = (typeof CONFIG_KEYS)[number]
+export const isConfigKey = (k: string): k is Key => (CONFIG_KEYS as readonly string[]).includes(k)
 
-interface Mapping { field: string; key: Key; reducer: string; color: string }
+export interface Mapping { field: string; key: Key; reducer: string; color: string }
 
 // every table the config query gave (a series-format query gives one table a series): a field's values run through all of them
 const valuesOf = (configs: Table[], name: string): unknown[] => configs.flatMap((t) => t.fields.filter((f) => namedBy(f, name)).flatMap((f) => pointValues(f)))
@@ -33,19 +33,19 @@ function mappingsOf(configs: Table[], o: Record<string, unknown>): Mapping[] {
     const field = typeof r.fieldName === 'string' ? r.fieldName : ''
     const reducer = typeof r.reducerId === 'string' && isReducer(r.reducerId) ? r.reducerId : 'lastNotNull'
     const color = rec(rec(r.handlerArguments).threshold).color
-    if (isKey(key) && field && hasField(configs, field)) out.push({ field, key, reducer, color: typeof color === 'string' && color ? color : 'red' })
+    if (isConfigKey(key) && field && hasField(configs, field)) out.push({ field, key, reducer, color: typeof color === 'string' && color ? color : 'red' })
   }
   if (out.length > 0 || given.length > 0) return out
   // no mapping given: a field named min, max, unit or decimals (any case) is used as that
   const names = [...new Set(configs.flatMap((t) => t.fields.map(fieldName)))]
   for (const n of names) {
     const key = n.toLowerCase()
-    if (isKey(key) && key !== 'threshold1') out.push({ field: n, key, reducer: 'lastNotNull', color: 'red' })
+    if (isConfigKey(key) && key !== 'threshold1') out.push({ field: n, key, reducer: 'lastNotNull', color: 'red' })
   }
   return out
 }
 
-function settingsOf(configs: Table[], maps: Mapping[]): FieldSettings {
+export function settingsOf(configs: Table[], maps: Mapping[]): FieldSettings {
   const s: FieldSettings = {}
   const steps: { value: number; color: string }[] = []
   for (const m of maps) {

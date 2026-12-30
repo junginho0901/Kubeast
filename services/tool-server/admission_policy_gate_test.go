@@ -102,8 +102,8 @@ func TestAdmissionPolicyToolsRefuseAListAndAQuotedManifest(t *testing.T) {
 		tool string
 		args map[string]interface{}
 	}{
-		{"k8s_delete_resource", map[string]interface{}{"resource_type": "pods,validatingadmissionpolicies", "resource_name": "p", "namespace": "shop"}},
-		{"k8s_label_resource", map[string]interface{}{"resource_type": "pods,validatingadmissionpolicies", "resource_name": "p", "namespace": "shop", "labels": map[string]interface{}{"a": "b"}}},
+		{"k8s_delete_resource", map[string]interface{}{"resource_type": "pods,validatingadmissionpolicies.admissionregistration.k8s.io", "resource_name": "p", "namespace": "shop"}},
+		{"k8s_label_resource", map[string]interface{}{"resource_type": "pods,validatingadmissionpolicies.admissionregistration.k8s.io", "resource_name": "p", "namespace": "shop", "labels": map[string]interface{}{"a": "b"}}},
 		{"k8s_apply_manifest", map[string]interface{}{"yaml_content": quoted}},
 		{"k8s_create_resource", map[string]interface{}{"yaml_content": quoted}},
 	}
@@ -118,7 +118,8 @@ func TestAdmissionPolicyToolsRefuseAListAndAQuotedManifest(t *testing.T) {
 		}
 		admissionPoliciesReadOnly = false
 		ran = fakeKubectl(t, func([]string) (string, error) { return "done", nil })
-		if out, err := registry[c.tool].Handler(writerCtx(t), c.args, bearer()); err != nil || strings.TrimSuffix(out, "\n(namespace: shop)") != "done" {
+		listKinds(t, c.args["resource_type"])
+		if out, err := registry[c.tool].Handler(writerCtx(t), c.args, bearer()); err != nil || strings.Split(out, "\n(")[0] != "done" {
 			t.Errorf("%s off: %q %v", c.tool, out, err)
 		}
 		if len(*ran) != 1 {

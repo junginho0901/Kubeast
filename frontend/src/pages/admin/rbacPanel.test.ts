@@ -31,6 +31,15 @@ describe('the commands of the panel', () => {
     expect(text.split('\n')[0]).toBe('umask 077')
     expect(text).not.toContain('echo $TOKEN')
   })
+
+  it('write no kubeconfig while the token is not filled in', () => {
+    const lines = credentialCommands('prod-seoul').split('\n')
+    const test = lines.findIndex((l) => l.startsWith('if TOKEN=$(') && l.endsWith('&& [ -n "$TOKEN" ]; then'))
+    const write = lines.findIndex((l) => l.includes('> kubeast-kubeconfig.yaml'))
+    expect(test).toBeGreaterThan(-1)
+    expect(write).toBe(test + 1)
+    expect(lines[write + 1]).toMatch(/^else echo .*>&2; fi$/)
+  })
 })
 
 describe('the access entry of an EKS cluster', () => {

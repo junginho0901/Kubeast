@@ -53,6 +53,7 @@ LIST_PAGES = {
 CLUSTER_SCOPED = frozenset({"Node", "Namespace"})
 ALERTS_PAGE = "/alerts"
 GRAPH_PAGE = "/cluster/resource-graph"
+APPLICATIONS_PAGE = "/applications"
 
 # resource_type as the model writes it (kubectl's names) → kind
 _ALIASES = {
@@ -129,6 +130,8 @@ def _from_args(cluster: str, function_name: str, args: dict) -> Iterable[Optiona
     alert = _text(str(args.get("alert_id"))) if args.get("alert_id") is not None else ""
     if alert and _ALERT_ID.match(alert) and _CLUSTER.match(cluster):
         yield {"for": f"alert {alert}", "path": f"{ALERTS_PAGE}?{urlencode({'cluster': cluster, 'alert': alert})}"}
+    if function_name == "applications" and _CLUSTER.match(cluster):
+        yield {"for": "Applications", "path": f"{APPLICATIONS_PAGE}?{urlencode({'cluster': cluster})}"}
     if function_name == "resource_graph" and ns and _LABEL.match(ns) and _CLUSTER.match(cluster):
         yield {"for": f"Resource Graph of {ns}", "path": f"{GRAPH_PAGE}?{urlencode({'cluster': cluster, 'namespace': ns})}"}
 

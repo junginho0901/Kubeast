@@ -163,6 +163,7 @@ def build_context_prompt(
     JSON 직렬화는 compact(`separators`) 로 토큰 절약. numbers = the answer's personal-data table (redact.Numbers), so
     the page and the answer's tool results number one value alike; without it each string numbers from 1.
     """
+    from app.services.audit_text import storable_text
     from app.services.redact import redact_object, redact_text
 
     def said(text: Any) -> str:
@@ -230,7 +231,8 @@ def build_context_prompt(
                 f"link: {said(r['link'])}"
             )
 
-    return "\n".join(lines)
+    # a browser's cut can leave half of a pair of surrogates, which the request to the model cannot be written with
+    return storable_text("\n".join(lines))
 
 
 def build_floating_system_prompt() -> str:

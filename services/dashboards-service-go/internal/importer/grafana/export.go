@@ -71,6 +71,10 @@ type exporter struct {
 
 // Export writes d; see the comment above.
 func Export(d *model.Dashboard) ([]byte, *ExportReport, error) {
+	d, err := bare(d)
+	if err != nil {
+		return nil, nil, err
+	}
 	return exportClassic(d, false)
 }
 

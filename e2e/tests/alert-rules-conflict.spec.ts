@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import { bearer, login } from './dashboards-ui-support'
 import { runKind } from './kind-names'
+import { skipUnlessKit } from './kit-flag'
 
 // Alerts > Rules with chart alerting.mode b, what alert-rules-edit.spec.ts leaves out: a save over a rule object someone
 // else changed (keep mine or take theirs), and one deleted while its window was open. Skipped on an install in another
@@ -47,7 +48,7 @@ test.describe('a rule object changed while its window is open', () => {
   })
 
   test.beforeEach(() => {
-    test.skip(!!skip, skip)
+    skipUnlessKit('E2E_ALERTING_B', skip)
   })
 
   test.afterAll(async ({ request }) => {

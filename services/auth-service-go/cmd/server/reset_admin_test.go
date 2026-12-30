@@ -19,6 +19,7 @@ type fakeRecovery struct {
 	roles, unlocked, bumped []string
 	failPassword            error
 	created                 *model.User
+	temporary               bool // what the last UpdateUserPassword was asked for
 }
 
 func (f *fakeRecovery) GetUserByEmail(_ context.Context, email string) (*model.User, error) {
@@ -28,10 +29,11 @@ func (f *fakeRecovery) GetRoleByName(_ context.Context, name string) (*model.Rol
 	return &model.RoleWithPermissions{Role: model.Role{ID: 1, Name: name}}, nil
 }
 func (f *fakeRecovery) CreateUser(_ context.Context, u *model.User) error { f.created = u; return nil }
-func (f *fakeRecovery) UpdateUserPassword(_ context.Context, id, hash string) error {
+func (f *fakeRecovery) UpdateUserPassword(_ context.Context, id, hash string, temporary bool) error {
 	if f.failPassword != nil {
 		return f.failPassword
 	}
+	f.temporary = temporary
 	for _, u := range f.users {
 		if u.ID == id {
 			u.PasswordHash = hash
@@ -129,7 +131,8 @@ func TestResetAdminTellsAnAccountTheProviderMadeToSignInThroughIt(t *testing.T) 
 		{"a password account", "ops@example.com", "bob@example.com", model.AuthSourcePassword, true, ", then change it."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			cfg := config.Config{DefaultAdminEmail: c.admin, DefaultAdminPassword: "the-secret-value", PasswordHashIterations: 1000}
+			cfg := config.Config{DefaultAdminEmail: c.admin, DefaultAdminPassword: "the-secret-value", PasswordHashIterations: 1000,
+				DefaultAdminChangeAtFirstSignIn: "false"} // a temporary password's line: temp_password_test.go
 			store := &fakeRecovery{users: map[string]*model.User{c.email: {ID: "u1", Email: c.email, RoleID: 2, RoleName: "Member", AuthSource: c.source}}}
 			rows := &fakeAudit{}
 			user, created, err := recoverAccount(context.Background(), store, rows, cfg, c.email)
@@ -162,7 +165,8 @@ func TestResetAdminTellsAnAccountTheProviderMadeToSignInThroughIt(t *testing.T) 
 		})
 	}
 	t.Run("an account it created", func(t *testing.T) {
-		cfg := config.Config{DefaultAdminEmail: "ops@example.com", DefaultAdminPassword: "the-secret-value", PasswordHashIterations: 1000}
+		cfg := config.Config{DefaultAdminEmail: "ops@example.com", DefaultAdminPassword: "the-secret-value", PasswordHashIterations: 1000,
+			DefaultAdminChangeAtFirstSignIn: "false"}
 		store := &fakeRecovery{users: map[string]*model.User{}}
 		user, created, err := recoverAccount(context.Background(), store, &fakeAudit{}, cfg, "carol@example.com")
 		if err != nil || !created || user == nil {

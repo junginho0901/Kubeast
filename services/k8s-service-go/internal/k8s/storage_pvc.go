@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
@@ -57,8 +58,15 @@ func (s *Service) DescribePVC(ctx context.Context, namespace, name string) (map[
 	var events *corev1.EventList
 	var pvErr, podsErr, eventsErr error
 
+	// the usage is of the claim's name alone: read beside the rest, not after it
+	usage := map[string]interface{}{"namespace": namespace, "name": name}
+
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(4)
+	go func() {
+		defer wg.Done()
+		s.addPVCUsage(ctx, []map[string]interface{}{usage})
+	}()
 	go func() {
 		defer wg.Done()
 		if pvc.Spec.VolumeName != "" {
@@ -196,7 +204,7 @@ func (s *Service) DescribePVC(ctx context.Context, namespace, name string) (map[
 	// Events
 	setEvents(result, events, eventsErr, about(pvc.UID))
 
-	s.addPVCUsage(ctx, []map[string]interface{}{result})
+	maps.Copy(result, usage)
 	return result, nil
 }
 

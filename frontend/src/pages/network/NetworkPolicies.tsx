@@ -26,6 +26,7 @@ import { NetworkPolicyFilters } from './networkpolicies/NetworkPolicyFilters'
 import { NetworkPolicyTable } from './networkpolicies/NetworkPolicyTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -56,7 +57,7 @@ export default function NetworkPolicies() {
     staleTime: 30000,
   })
 
-  const { data: policies, isLoading } = useQuery({
+  const { data: listedPolicies, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'networkpolicies', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -65,6 +66,8 @@ export default function NetworkPolicies() {
         : api.getNetworkPolicies(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('networkpolicies', { namespace: selectedNamespace, rows: listedPolicies, listKey: ['network', 'networkpolicies', selectedNamespace] })
+  const policies = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.networkpolicy.create') && !writesRefused(selectedNamespace)
@@ -177,7 +180,7 @@ export default function NetworkPolicies() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -198,7 +201,8 @@ export default function NetworkPolicies() {
       source: 'base' as const,
       summary: `${nsLabel} NetworkPolicy: ${total}${denyAll ? ` (default-deny ${denyAll})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, default_deny: denyAll },
         ...summarizeList(pagedPolicies as unknown as Record<string, unknown>[], {
           total: sortedPolicies.length,
@@ -213,14 +217,14 @@ export default function NetworkPolicies() {
         }),
       },
     }
-  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['network', 'networkpolicies', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['network', 'networkpolicies', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllNetworkPolicies(true)
-      : api.getNetworkPolicies(selectedNamespace, true)))
+      : api.getNetworkPolicies(selectedNamespace, true))))
 
   const createNetworkPolicyYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -282,7 +286,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('networkPoliciesPage.searchPlaceholder', 'Search network policies by name, namespace, pod selector, policy type, rule count or default deny…')}
         allNamespacesLabel={tr('networkPoliciesPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         {summaryCards.map(([label, value, tone]) => (
@@ -299,27 +306,29 @@ spec:
         </p>
       )}
 
-      <NetworkPolicyTable
-        pagedPolicies={pagedPolicies}
-        sortedPoliciesLength={sortedPolicies.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <NetworkPolicyTable
+          pagedPolicies={pagedPolicies}
+          sortedPoliciesLength={sortedPolicies.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

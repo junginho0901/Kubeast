@@ -446,17 +446,21 @@ func TestOtherChecksAreAskedAsThePersonWhileTheGroupsAllowIsKept(t *testing.T) {
 }
 
 // The shared checks and their transport are used only from the screens served from kubeast:cache — the overview's
-// counts, the namespace list and a grant's namespaces, the node list, the pod rows and the pods of a node — and from
+// counts, the namespace list and a grant's namespaces, the node list, the pod rows (and the labels counted from them)
+// and the pods of a node, and the applications' answers cut from the bundles read as kubeast:cache (appView.mayAll, asked again by unchanged) — and from
 // their own code: every use of their names in the package (calls, method values, package-level values), counted per
 // function, and the shared name written nowhere else in the module or the services beside it.
 func TestOnlyTheChecksOfScreensServedFromKubeastCacheAreShared(t *testing.T) {
 	want := map[string]map[string]int{
-		"mayDoShown":          {"mayGetNamespace": 1, "mayListShown": 1},
-		"mayListShown":        {"cachedNamespaces": 1, "cachedNodes": 1, "mayListAll": 1, "mayListPods": 1, "overviewIdentityAllowed": 1},
-		"mayListAll":          {"countFromInformers": 1, "keepListable": 1, "keepListableIn": 1, "podListAccess": 1, "podListAccessIn": 1},
+		"mayDoShown":   {"mayGetNamespace": 1, "mayListShown": 1},
+		"mayListShown": {"cachedNamespaces": 1, "cachedNodes": 1, "mayListAll": 1, "mayListPods": 1, "overviewIdentityAllowed": 1},
+		"mayListAll": {"countFromInformers": 1, "keepListable": 1, "keepListableIn": 1, "podListAccess": 1, "podListAccessIn": 1,
+			"appView.mayAll": 1, "appView.unchanged": 1},
 		"mayListPods":         {"podListAccess": 1, "podListAccessIn": 1},
 		"mayGetNamespace":     {"cachedScopedNamespaces": 1},
-		"podListAccess":       {"GetPodsOnNodeJSON": 1, "callerPodRowsIn": 1, "podsOnNodeOf": 1},
+		"podListAccess":       {"GetPodsOnNodeJSON": 1, "podAccessOfChosen": 2, "podsOnNodeOf": 1},
+		"podListAccessIn":     {"podAccessOfChosen": 1},
+		"podAccessOfChosen":   {"GetPodLabelsJSON": 1, "callerPodRowsWithin": 1, "passiveInformerPage": 1},
 		"askAsGroups":         {"mayDoShown": 1},
 		"groupCheckCtx":       {"askAsGroups": 1, "groupCheckTransport.RoundTrip": 1},
 		"groupCheckTransport": {"wrapPerson": 1},

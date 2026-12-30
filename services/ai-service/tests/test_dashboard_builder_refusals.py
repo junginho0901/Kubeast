@@ -108,6 +108,19 @@ async def test_a_rename_or_a_move_to_another_folder_by_someone_not_the_owner_get
         assert made.answer is None, f"owner {owner}: the owner renames, and an answer naming no owner is the route's to decide"
 
 
+async def test_who_manages_a_shared_dashboard_renames_it_and_no_other_kind(modules_on, gateway):
+    rename = [{"op": "replace", "path": "/metadata/name", "value": "web-blue"}]
+    for visibility, can_manage, card in (("shared", True, True), ("shared", False, False), ("team", True, False),
+                                         ("private", True, False)):
+        gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (
+            200, {"dashboard": SAVED, "visibility": visibility, "owner_user_id": "u2", "can_manage": can_manage})
+        made = await _patch(rename)
+        if card:
+            assert made.answer is None, (visibility, can_manage)
+        else:
+            _refused(made, "forbidden", dashboard_builder.OWNER_ONLY)
+
+
 def test_the_operations_a_patch_takes_are_the_routes():
     source = Path(__file__).resolve().parents[2] / "dashboards-service-go" / "internal" / "jsonpatch" / "jsonpatch.go"
     found = re.search(r"^const MaxOperations = (\d+)$", source.read_text(encoding="utf-8"), re.M)

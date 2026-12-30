@@ -25,6 +25,7 @@ import { ServiceFilters } from './services/ServiceFilters'
 import { ServiceTable } from './services/ServiceTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -53,7 +54,7 @@ export default function Services() {
     staleTime: 30000,
   })
 
-  const { data: services, isLoading } = useQuery({
+  const { data: listedServices, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'services', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -62,6 +63,8 @@ export default function Services() {
         : api.getServices(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('services', { namespace: selectedNamespace, rows: listedServices, listKey: ['network', 'services', selectedNamespace] })
+  const services = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.service.create') && !writesRefused(selectedNamespace)
@@ -163,7 +166,7 @@ export default function Services() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -189,7 +192,8 @@ export default function Services() {
       source: 'base' as const,
       summary: `${nsLabel} Service: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, by_type: byType },
         ...summarizeList(pagedServices as unknown as Record<string, unknown>[], {
           total: sortedServices.length,
@@ -204,14 +208,14 @@ export default function Services() {
         }),
       },
     }
-  }, [services, pagedServices, sortedServices.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [services, pagedServices, sortedServices.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['network', 'services', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['network', 'services', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllServices(true)
-      : api.getServices(selectedNamespace, true)))
+      : api.getServices(selectedNamespace, true))))
 
   const createServiceYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -273,7 +277,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('servicesPage.searchPlaceholder', 'Search services by name, namespace, type, IP, port or selector…')}
         allNamespacesLabel={tr('servicesPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('servicesPage.stats.total', 'Total')} value={cards.total} />
@@ -291,27 +298,29 @@ spec:
         </p>
       )}
 
-      <ServiceTable
-        pagedServices={pagedServices}
-        sortedServicesLength={sortedServices.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <ServiceTable
+          pagedServices={pagedServices}
+          sortedServicesLength={sortedServices.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

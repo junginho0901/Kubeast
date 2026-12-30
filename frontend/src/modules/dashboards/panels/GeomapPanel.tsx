@@ -4,9 +4,9 @@ import { answeredAt, loadPlaces, placesVersion,subscribePlaces, tableOf } from '
 import { useTranslation } from 'react-i18next'
 
 import { displayValue, tokenColor } from '../format'
-import { fieldFor, type PanelProps } from './common'
+import { fieldFor, optionsOf, type PanelProps } from './common'
 import { frameItems } from './chartMenus'
-import { dragView, geoLegend, geoPoints, GEO_LINE_MAX, GEO_SPAN_MIN,HEIGHT, landPath, linePath, project, scaleBar, viewOf, wheelView, WIDTH, zoomView, type GeoPoint, type GeoView } from './geomap/geomap'
+import { asDots, dragView, geoLayers, geoLegend, layersLeft, viewPlace, GEO_LINE_MAX, GEO_SPAN_MIN,HEIGHT, landPath, linePath, project, scaleBar, viewOf, wheelView, WIDTH, zoomView, type GeoPoint, type GeoView } from './geomap/geomap'
 import { startsDrag, wheelZoomDir } from './pointerMath'
 import { SelfNote } from './selfRead'
 import { useClickMenu } from './useClickMenu'
@@ -28,13 +28,21 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
   const click = useClickMenu('geomap-marker-menu')
   const places = useSyncExternalStore(subscribePlaces, placesVersion, placesVersion)
   const { points, lines, frames, noPlace, left, hidden, linesCut, need, stopped } = useMemo(
-    () => geoPoints(panel, result.frames, result.tables, (kind) => tableOf(kind, answeredAt(result.readKey))),
+    () => geoLayers(panel, result.frames, result.tables, (kind) => tableOf(kind, answeredAt(result.readKey))),
     // `places` changes when a table the layer waits for has arrived
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [panel, result.frames, result.tables, result.readKey, places],
   )
   useEffect(() => { if (need) void loadPlaces([need]) }, [need])
-  const { lat, lon, span } = viewOf(panel)
+  // a view named by a country waits for the country table, and draws the world until then
+  const named = viewPlace(panel)
+  useEffect(() => { if (named) void loadPlaces(['countries']) }, [named])
+  const { lat, lon, span } = viewOf(panel, points, (kind) => tableOf(kind))
+  const options = optionsOf(panel)
+  const controls = (options.controls ?? {}) as { showZoom?: unknown; showScale?: unknown }
+  const zoomButtons = controls.showZoom !== false
+  const titled = (options.tooltip as { mode?: unknown } | undefined)?.mode !== 'none'
+  const notDrawn = layersLeft(panel)
   const base = useMemo(() => ({ lat, lon, span }), [lat, lon, span])
   // the view the buttons, the wheel or a drag chose; the panel's own option is where "Reset view" goes back to (never saved)
   const [moved, setMoved] = useState<GeoView | null>(null)
@@ -105,8 +113,8 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
   return (
     <div className="flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]" data-testid="geomap-panel" data-points={points.length}>
       <div className="flex shrink-0 items-center gap-1 [@container(max-height:7.5rem)]:hidden" data-testid="geomap-controls">
-        <ActionButton size="xsmall" onClick={() => setMoved(zoomView(view, 'out'))} disabled={view.span >= 360} aria-label={t('dashboards.geomap.zoomOut')} data-testid="geomap-zoom-out">-</ActionButton>
-        <ActionButton size="xsmall" onClick={() => setMoved(zoomView(view, 'in'))} disabled={view.span <= GEO_SPAN_MIN} aria-label={t('dashboards.geomap.zoomIn')} data-testid="geomap-zoom-in">+</ActionButton>
+        {zoomButtons && <><ActionButton size="xsmall" onClick={() => setMoved(zoomView(view, 'out'))} disabled={view.span >= 360} aria-label={t('dashboards.geomap.zoomOut')} data-testid="geomap-zoom-out">-</ActionButton>
+        <ActionButton size="xsmall" onClick={() => setMoved(zoomView(view, 'in'))} disabled={view.span <= GEO_SPAN_MIN} aria-label={t('dashboards.geomap.zoomIn')} data-testid="geomap-zoom-in">+</ActionButton></>}
         <ActionButton size="xsmall" onClick={() => setMoved(null)} disabled={moved === null} data-testid="geomap-reset">{t('dashboards.geomap.reset')}</ActionButton>
       </div>
       <div ref={box} className="relative min-h-0 flex-1 touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp} data-testid="geomap-box">
@@ -120,23 +128,28 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
           {points.map((p, i) => {
             const at = project(view, p.lat, p.lon)
             return (
-              <circle key={`${p.name}-${i}`} cx={at.x} cy={at.y} r={p.radius} fill={tokenColor(p.token)} fillOpacity={0.75} data-testid="geomap-marker"
+              <circle key={`${p.name}-${i}`} cx={at.x} cy={at.y} r={p.radius} fill={tokenColor(p.token)} fillOpacity={p.opacity ?? 0.75} data-testid="geomap-marker"
                 {...(listed[i] ? { ref: roving.ref(i), role: 'button', tabIndex: roving.tabIndex(i), 'aria-haspopup': 'menu' as const, 'aria-label': t('dashboards.links.menuFor', { name: p.name }), style: { cursor: 'pointer' }, 'data-menu': 'point', onClick: (e: { clientX: number; clientY: number; currentTarget?: unknown }) => open(p, e), onFocus: roving.onFocus(i), onKeyDown: roving.onKey(i, openByKey(p)) } : {})}>
-                <title>{`${p.name}: ${text(p)}`}</title>
+                {titled && <title>{`${p.name}: ${text(p)}`}</title>}
               </circle>
             )
           })}
-          <g transform={`translate(20,${HEIGHT - 16})`} data-testid="geomap-scale" data-km={bar.km} pointerEvents="none">
+          {points.map((p, i) => {
+            if (!p.label) return null
+            const at = project(view, p.lat, p.lon)
+            return <text key={`label-${i}`} x={at.x} y={at.y - p.radius - 3 * unit} textAnchor="middle" fontSize={12 * unit} pointerEvents="none" className="fill-fg-neutral" data-testid="geomap-label">{p.label}</text>
+          })}
+          {controls.showScale !== false && <g transform={`translate(20,${HEIGHT - 16})`} data-testid="geomap-scale" data-km={bar.km} pointerEvents="none">
             <path d={`M0,${-4 * unit} V0 H${bar.width} V${-4 * unit}`} fill="none" stroke="currentColor" strokeWidth={1.5 * unit} className="text-fg-neutral-muted" />
             <text x={bar.width + 6 * unit} y={0} fontSize={12 * unit} strokeWidth={3 * unit} strokeLinejoin="round" style={{ stroke: 'var(--color-slate-800)', paintOrder: 'stroke' }} className="fill-fg-neutral-muted">{t('dashboards.geomap.scale', { km: bar.km })}</text>
-          </g>
+          </g>}
         </svg>
       </div>
       <ul className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-neutral-muted [@container(max-height:7.5rem)]:hidden" aria-label={t('dashboards.geomap.legend')} data-testid="geomap-legend">
         {legend.map((l) => (
-          <li key={l.token} className="flex items-center gap-1" data-testid="geomap-legend-item" data-token={l.token}>
+          <li key={`${l.token}${l.fixed ? '-fixed' : ''}`} className="flex items-center gap-1" data-testid="geomap-legend-item" data-token={l.token}>
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tokenColor(l.token) }} />
-            {l.from === null ? t('dashboards.geomap.legendBase', { count: l.count }) : t('dashboards.geomap.legendFrom', { from: l.from, count: l.count })}
+            {l.fixed ? t('dashboards.geomap.legendFixed', { count: l.count }) : l.from === null ? t('dashboards.geomap.legendBase', { count: l.count }) : t('dashboards.geomap.legendFrom', { from: l.from, count: l.count })}
           </li>
         ))}
       </ul>
@@ -144,6 +157,8 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
         {points.map((p, i) => <li key={`${p.name}-${i}`}>{t('dashboards.geomap.row', { name: p.name, lat: p.lat, lon: p.lon, value: text(p) })}</li>)}
         {lines.length > 0 && <li>{t('dashboards.geomap.lines', { count: lines.length })}</li>}
       </ul>
+      {notDrawn.length > 0 && <p className="text-xs text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="geomap-layers-left">{t('dashboards.geomap.layersLeft', { names: notDrawn.join(', '), interpolation: { escapeValue: false } })}</p>}
+      {asDots(panel) && <p className="text-xs text-fg-neutral-muted" data-testid="geomap-as-dots">{t('dashboards.geomap.asDots')}</p>}
       {noLand && <p className="text-xs text-fg-neutral-muted" data-testid="geomap-no-land">{t('dashboards.geomap.noLand')}</p>}
       {(left > 0 || noPlace > 0) &&<p className="text-xs text-fg-neutral-muted" data-testid="geomap-more">{t('dashboards.geomap.more', { count: left + noPlace })}</p>}
       {hidden > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="geomap-hidden">{t('dashboards.geomap.hidden', { count: hidden })}</p>}

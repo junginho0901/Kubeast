@@ -2,6 +2,9 @@ package k8s
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -9,6 +12,8 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
 )
 
 // Whether the object a Warning event is about is still there (IssuesOptions.EndedByObject, which the AI tools ask with
@@ -30,6 +35,9 @@ const revisionAnnotation = "deployment.kubernetes.io/revision"
 
 // newObjectGrace: an event this close to the start of the check may be about an object made after its lists were read.
 const newObjectGrace = time.Minute
+
+// endedReadTime bounds the ReplicaSet lists, one per namespace in name order: a namespace not read by then is named on a Collector row.
+var endedReadTime = 5 * time.Second
 
 // listedObjects keeps the IDs of the objects the check's lists held.
 type listedObjects struct {
@@ -62,8 +70,9 @@ func (l *listedObjects) list(kind string, items []map[string]interface{}) {
 	}
 }
 
-// markEnded sets EndedBecause on the rows only an event made (own: the check's own rows, before the events').
-func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]bool, listed *listedObjects, now time.Time) {
+// markEnded sets EndedBecause on the rows only an event made (own: the check's own rows, before the events') and returns
+// the row of what it had no time to read, if any.
+func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]bool, listed *listedObjects, now time.Time) []Issue {
 	unread := map[string]bool{}
 	for _, is := range issues {
 		if is.Kind == "Collector" {
@@ -89,21 +98,33 @@ func (s *Service) markEnded(ctx context.Context, issues []Issue, own map[string]
 			is.EndedBecause = EndedGone
 		}
 	}
-	for namespace, byName := range rows {
-		s.replicaSetsEnded(ctx, namespace, byName)
+	ctx, cancel := context.WithTimeout(ctx, endedReadTime)
+	defer cancel()
+	var late []string
+	for _, namespace := range slices.Sorted(maps.Keys(rows)) {
+		if !s.replicaSetsEnded(ctx, namespace, rows[namespace]) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			late = append(late, namespace)
+		}
 	}
+	if len(late) == 0 {
+		return nil
+	}
+	return []Issue{{ID: "Collector/replicasets", Kind: "Collector", Name: "replicasets", Severity: severityInfo, Reason: anomaly.ReasonEndedNotChecked,
+		Message:    "whether ReplicaSet rows are over was not checked, " + notReadIn(late, "the time limit of "+endedReadTime.String()+" passed"),
+		Namespaces: late}}
 }
 
 // replicaSetsEnded reads the ReplicaSets of one namespace and marks the rows of those that are gone, replaced or scaled
-// to zero. A list that cannot be read leaves the rows as they are.
-func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows []*Issue) {
+// to zero. A list that cannot be read leaves the rows as they are and returns false.
+func (s *Service) replicaSetsEnded(ctx context.Context, namespace string, rows []*Issue) bool {
 	verdict, ok := s.replicaSetVerdicts(ctx, namespace)
 	if !ok {
-		return
+		return false
 	}
 	for _, is := range rows {
 		is.EndedBecause = verdict(is.Name)
 	}
+	return true
 }
 
 // replicaSetVerdicts reads the ReplicaSets of one namespace once and gives the ended_because of a ReplicaSet by name

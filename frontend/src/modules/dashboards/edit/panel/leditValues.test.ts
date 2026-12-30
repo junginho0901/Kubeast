@@ -46,7 +46,7 @@ describe('distribution and value options: changed in the editor, written in the 
   it('offers each option to the kinds that read it and to no other', () => {
     for (const c of CASES) notOffered(c.id, c.kinds)
     notOffered('value.values', ['stat', 'gauge', 'bargauge'])
-    notOffered('value.fields', ['stat', 'gauge', 'bargauge'])
+    notOffered('value.fields', ['stat', 'gauge', 'bargauge', 'piechart'])
     notOffered('gauge.sizing', ['gauge'])
     notOffered('bargauge.sizing', ['bargauge'])
     notOffered('pie.values', ['piechart'])

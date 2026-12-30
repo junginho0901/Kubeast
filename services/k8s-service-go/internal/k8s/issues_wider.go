@@ -630,7 +630,8 @@ func operatorPages(ctx context.Context, k operatorKind, now time.Time, list func
 			cut = true
 			return nil, errWiderEnough
 		}
-		return list(o)
+		page, err := list(o)
+		return page, laterPageFailed(err, o.Continue)
 	}, func(l *unstructured.UnstructuredList) {
 		for i := range l.Items {
 			if seen++; seen > widerMaxObjects {

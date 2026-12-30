@@ -3,7 +3,7 @@ import { sessionToken } from './session-token'
 
 // User Management → reset password. Another user's new password shows in a window. An admin resetting their own
 // sees the same window — the server keeps that session, as a password change does — and closing it signs out to the
-// login page, where the new password signs in. A throwaway global admin does it, so the dev admin keeps its password.
+// login page, where the temporary password asks for a new one. A throwaway global admin does it, so the dev admin keeps its password.
 
 const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
@@ -48,7 +48,22 @@ test('an admin resetting their own password sees it, and signs in again with it'
     await result.getByTestId('reset-password-done').click()
     await expect(page).toHaveURL(/\/login/, { timeout: 15000 })
     expect((await login(request, email, first)).status(), 'the old password').toBe(401)
-    expect((await login(request, email, temp)).status(), 'the new password').toBe(200)
+    const refused = await login(request, email, temp)
+    expect(refused.status(), 'the temporary password alone').toBe(403)
+    expect((await refused.json()).code).toBe('password_change_required')
+
+    // the sign-in page asks for a password of one's own, and signs in with it
+    const own = 'e2e-selfreset-own-phrase-9'
+    await page.locator('input[autocomplete="email"]').first().fill(email)
+    await page.locator('input[type="password"]').first().fill(temp)
+    await page.locator('button[type="submit"]').first().click()
+    await expect(page.getByTestId('login-new-password-step')).toBeVisible({ timeout: 15000 })
+    await page.getByTestId('login-new-password').fill(own)
+    await page.getByTestId('login-new-password-confirm').fill(own)
+    await page.getByTestId('login-new-password-submit').click()
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 20000 })
+    expect((await login(request, email, temp)).status(), 'the temporary password afterwards').toBe(401)
+    expect((await login(request, email, own)).status(), 'the password of one\'s own').toBe(200)
   } finally {
     await request.delete(`/api/v1/auth/admin/users/${id}`, { headers: admin, failOnStatusCode: false })
   }

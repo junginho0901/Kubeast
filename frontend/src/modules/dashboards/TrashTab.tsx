@@ -13,6 +13,7 @@ import { formatTime, utcTitle } from '@/utils/time'
 import './strings'
 import { daysLeft, trashApi, trashNotServed } from './trash'
 import { errorText } from './variableState'
+import { refusedViewOnlyBy } from './writes'
 import { useSnackbar } from '@/components/ui/snackbarContext'
 
 const COLUMNS = 6
@@ -47,7 +48,7 @@ export default function TrashTab() {
       void queryClient.invalidateQueries({ queryKey: ['dashboards', 'library'] })
     },
     onError: (err) => {
-      setFailure(t('dashboards.trash.restoreFailed', { reason: errorText(err) }))
+      setFailure(t('dashboards.trash.restoreFailed', { reason: refusedViewOnlyBy(err) ? t('dashboards.viewOnly.ask') : errorText(err) }))
       void queryClient.invalidateQueries({ queryKey: ['dashboards', 'trash'] })
     },
   })
@@ -76,6 +77,7 @@ export default function TrashTab() {
                 <tr key={d.id} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="trash-row">
                   <td className="px-4 py-3 font-medium">
                     {d.title}
+                    {d.edit_access === 'owner' && <Badge className="ml-2" title={t('dashboards.viewOnly.hint')} data-testid="trash-row-view-only">{t('dashboards.viewOnly.mark')}</Badge>}
                     {d.provisioned && <Badge className="ml-2" title={t('dashboards.provisioning.managedBy', { source: d.provisioned.source })} data-testid="trash-row-provisioned">{t('dashboards.provisioning.rowMark')}</Badge>}
                   </td>
                   <td className="px-4 py-3 text-fg-neutral-muted">{d.folder || '-'}</td>

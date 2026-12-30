@@ -14,6 +14,8 @@ The frontend uses these packages under the Apache License, Version 2.0 (https://
 
 The two Grafana packages do not carry their LICENSE file in the npm package; their repositories (github.com/grafana/lezer-logql and github.com/grafana/lezer-traceql) do, and it is the Apache License, Version 2.0.
 
+The unit IDs and unit names in `frontend/src/utils/units.json` are those of `@grafana/data` 13.2.4 (Copyright Grafana Labs, Apache License, Version 2.0), so that a dashboard written with them reads the same. No code of the package is copied and the package is not a dependency.
+
 The interface font `frontend/public/fonts/pretendard/` is Pretendard 1.3.9 (dynamic subset woff2), under the SIL Open Font License, Version 1.1; its licence is `LICENSE.txt` in that folder. Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard), with Reserved Font Name Pretendard.
 
 NOTICE of `@karrotmarket/react-monochrome-icon`:

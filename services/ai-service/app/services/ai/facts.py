@@ -84,7 +84,8 @@ _STATES = ("ok", "failed", "loading", "none")
 _FILTER_OPS = ("=", "!=", "=~", "!~", "=|", "!=|")
 _LIST_OF = re.compile(r"metrics|labels|metadata|variable:[\w.:-]{1,100}")
 MAX_LIST_NAMES = 200
-MAX_FILTER_TEXT = 300
+# above the longest filter k8s-service makes (tests/fixtures/level_filters.json: under 400 characters with 32-character names)
+MAX_FILTER_TEXT = 1000
 # the fields that can pass FACTS_MAX, and what a line calls one that was left out for it
 _LONG = {"levels": "log levels", "filters": "filters now on", "variables": "variables", "lists": "lists of names",
          "metric_kinds": "metric kinds", "metric_help": "metric descriptions", "made_from": "words the query was written from",
@@ -196,6 +197,19 @@ def _level_text(value: Any) -> str:
     return value if _str(value, MAX_FILTER_TEXT) and "\n" not in value and "\r" not in value else ""
 
 
+def _level_number(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9]{1,3}", value) is not None
+
+
+def _numbers(raw: Any) -> Dict[str, List[str]]:
+    """The numbers the server read as errors, as warnings, or as either by the logger (level_scale.go)."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {key: [v for v in raw.get(key)[:10] if _level_number(v)]
+           for key in ("errors", "warnings", "unsure") if isinstance(raw.get(key), list)}
+    return out if out.get("errors") else {}
+
+
 _SHAPE_KINDS = ("number", "duration", "bytes", "text")
 _SHAPE_IN = ("json", "logfmt", "field")
 
@@ -225,19 +239,29 @@ def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
               if _plain(v.get("value")) and _count(v.get("lines"))]
     if values:
         out["values"] = values
-    for key in ("metadata_names", "unclassified"):
+    for key in ("metadata_names", "unclassified", "no_level_names"):
         if names := _plain_names(raw.get(key), 30):
             out[key] = names
     for key in ("filters", "text_filters"):
         found = raw.get(key) if isinstance(raw.get(key), dict) else {}
         if kept := {k: _level_text(found.get(k)) for k in ("error", "warning", "warning_or_worse") if _level_text(found.get(k))}:
             out[key] = kept
+        if dropped := [k for k in ("error", "warning", "warning_or_worse") if found.get(k) and k not in kept]:
+            log.warning("screen assist: %s of %s too long or not one line, not given", key, ", ".join(dropped))
+            out["filters_left_out"] = sorted(set(out.get("filters_left_out", []) + dropped))
     if shapes := _shapes(raw.get("shapes")):
         out["shapes"] = shapes
     numbered = raw.get("numbered")
     if (isinstance(numbered, dict) and _plain(numbered.get("name")) and numbered.get("in") in ("json", "logfmt")
             and _count(numbered.get("lines"))):
         out["numbered"] = {k: numbered[k] for k in ("name", "in", "lines")}
+        if seen := [{"value": v["value"], "lines": v["lines"]} for v in _rows(numbered.get("values"), 10)
+                    if _level_number(v.get("value")) and _count(v.get("lines"))]:
+            out["numbered"]["values"] = seen
+        if found := _numbers(numbered.get("numbers")):
+            out["numbered"]["numbers"] = found
+    if found := _numbers(raw.get("stored_numbers")):
+        out["stored_numbers"] = found
     if _str(raw.get("failed"), 600):
         out["failed"] = True
     if ref := _ref(raw.get("ref"), refs):
@@ -375,6 +399,24 @@ def _shape_lines(levels: Dict[str, Any], of: str) -> List[str]:
     return [line]
 
 
+def _counted(values: List[Dict[str, Any]]) -> str:
+    return _fenced(", ".join(f"{v['value']} {v['lines']}" for v in values))
+
+
+def _numbers_said(found: Dict[str, List[str]]) -> str:
+    said = f"errors: {', '.join(found['errors'])}"
+    return said + (f"; as warnings: {', '.join(found['warnings'])}" if found.get("warnings") else "")
+
+
+def _scale_notes(found: Dict[str, List[str]]) -> str:
+    out = ""
+    if unsure := found.get("unsure"):
+        out += f" {', '.join(unsure)} is a warning for some loggers and an error for others: say so."
+    if not found.get("warnings"):
+        out += " The warning filter finds level words only."
+    return out
+
+
 def _level_lines(levels: Dict[str, Any], metadata_said: bool = False) -> List[str]:
     of = f" of query {ref_words(levels['ref'])}" if levels.get("ref") else ""
     if levels.get("failed"):
@@ -388,28 +430,62 @@ def _level_lines(levels: Dict[str, Any], metadata_said: bool = False) -> List[st
     lines: List[str] = []
     seen, carried = levels.get("lines"), levels.get("with_level")
     filters = levels.get("filters") or {}
-    if carried and filters and levels.get("name"):
-        counts = ", ".join(f"{v['value']} {v['lines']}" for v in levels.get("values") or [])
-        lines.append(f"- Log levels{of}: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
-                     + (f" ({_fenced(counts)})" if counts else "") + ". For errors or warnings copy one of these exactly after the "
-                     "stream selector and never search the line for the word: "
-                     + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
     numbered = levels.get("numbered")
-    if carried == 0 and (text := levels.get("text_filters")) and not (numbered and numbered["lines"] >= (seen or 0)):
+    known = (numbered or {}).get("numbers")
+    stored = levels.get("stored_numbers")
+    unclassified = levels.get("unclassified") or []
+    values = levels.get("values") or []
+    # no value kept is a level word and what the numbers mean is not known: a filter for words finds none of them
+    none_found = bool(values) and not stored and not known and all(v["value"] in unclassified for v in values)
+    if carried and filters and levels.get("name"):
+        counts = ", ".join(f"{v['value']} {v['lines']}" for v in values)
+        line = (f"- Log levels{of}: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
+                + (f" ({_fenced(counts)})" if counts else "") + ".")
+        if none_found:
+            line += (" No value is a level word and which of them are errors is not known: do not guess; list them in your "
+                     "answer so the person picks.")
+        else:
+            line += (" For errors or warnings copy one of these exactly after the stream selector and never search the line "
+                     "for the word: " + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
+        if stored:
+            line += (f" The filters also find the numbers: {_numbers_said(stored).replace('as warnings', 'warnings')}."
+                     + _scale_notes(stored) + " Say the number in your answer.")
+        lines.append(line)
+    if numbered:
+        parser = "| unpack_" if any(v.startswith("_msg:") for v in (levels.get("text_filters") or {}).values()) else "| "
+        head = (f"- {numbered['lines']} of the newest {seen} lines{of} write their level as a number in "
+                f"{_fenced(numbered['name'])}")
+        if known:
+            line = f"{head} ({_counted(numbered.get('values') or [])}). Read as {_numbers_said(known)}." + _scale_notes(known)
+            if levels.get("name"):
+                line += " The filters above find these numbers too."
+            elif text := levels.get("text_filters"):
+                line += (" For errors or warnings copy one of these exactly after the stream selector: "
+                         + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
+            lines.append(line + " Say the number in your answer.")
+        elif numbered.get("values"):
+            lines.append(f"{head} ({_counted(numbered['values'])}). Which of these numbers are errors is not known: do not "
+                         "guess; list them in your answer so the person picks. To filter on a number, write it after "
+                         f"{parser}{numbered['in']}.")
+        else:
+            lines.append(f"{head}. Which number is an error is not given here (too many different numbers, or one too long): "
+                         "do not guess one; say so in your answer.")
+    if carried == 0 and not known and (text := levels.get("text_filters")) and not (numbered and numbered["lines"] >= (seen or 0)):
         head = "For the other lines, for" if numbered else f"None of the newest {seen} lines{of} carries a level. For"
         lines.append(f"- {head} errors or warnings copy one of these exactly: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
     # lines beside the ones that carry a level are found by their words only
-    if carried and filters and isinstance(seen, int) and carried < seen and (text := levels.get("text_filters")):
-        lines.append(f"- The other {seen - carried} lines carry none. When those matter too, a text search finds them: "
+    others = seen - carried - (numbered["lines"] if numbered else 0) if isinstance(seen, int) and carried else 0
+    if filters and others > 0 and (text := levels.get("text_filters")):
+        lines.append(f"- The other {others} lines carry none. When those matter too, a text search finds them: "
                      + "; ".join(f"{k}: {_fenced(text[k])}" for k in ("error", "warning") if k in text) + ".")
-    if numbered:
-        parser = "| unpack_" if any(v.startswith("_msg:") for v in (levels.get("text_filters") or {}).values()) else "| "
-        lines.append(f"- {numbered['lines']} of the newest {seen} lines{of} write their level as a number in "
-                     f"{_fenced(numbered['name'])}: filter on that number after {parser}{numbered['in']}. A level word or a "
-                     "text filter does not find a numbered level.")
-    if levels.get("unclassified"):
-        lines.append(f"- Level values of unknown meaning: {_named(levels['unclassified'])}.")
+    if unclassified and not none_found:
+        lines.append(f"- Level values of unknown meaning: {_named(unclassified)}."
+                     + (" The error and warning filters do not find them: do not guess which are errors." if filters else ""))
+    for kind in levels.get("filters_left_out") or []:
+        lines.append(f"- The {kind.replace('_', ' ')} filter is not given here (too long): do not write one in its place.")
+    for name in levels.get("no_level_names") or []:
+        lines.append(f"- {_fenced(name)} gives these lines no level: do not filter by it.")
     if levels.get("metadata_names") and not metadata_said:
         lines.append(f"- Structured metadata names{of}: {_named(levels['metadata_names'])}. Never write one inside the stream "
                      'selector {}; write it after the selector as | name="value".')

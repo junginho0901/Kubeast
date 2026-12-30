@@ -2,7 +2,7 @@
 // the browser for the person to paste and save it there. Nothing here saves: the target's own editor does that (paste panel,
 // then the person's save, which asks resource.dashboard.write and leaves its audit row).
 
-import { changesOn, type Grants } from '../access'
+import { changesDashboard, type Grants } from '../access'
 import type { DashboardSummary, Panel } from '../model'
 import { writePanelClip, type KV } from './panelClip'
 
@@ -13,7 +13,7 @@ export const COPY_TARGETS_MAX = 200
 export function copyTargets(items: readonly DashboardSummary[], me: Grants | undefined, fromId: string): DashboardSummary[] {
   if (!me) return []
   return items
-    .filter((d) => d.id !== fromId && !d.provisioned && changesOn(me, d.scope.cluster))
+    .filter((d) => d.id !== fromId && !d.provisioned && changesDashboard(me, d, d.scope.cluster))
     .sort((a, b) => a.title.localeCompare(b.title))
 }
 

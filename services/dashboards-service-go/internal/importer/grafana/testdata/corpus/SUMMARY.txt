@@ -4,7 +4,7 @@ dotdc/k8s-system-api-server.json	panels 12	preserved 35	adjusted 2	unsupported 1
 dotdc/k8s-system-coredns.json	panels 14	preserved 55	adjusted 2	unsupported 1
 dotdc/k8s-views-global.json	panels 26	preserved 144	adjusted 6	unsupported 1
 dotdc/k8s-views-namespaces.json	panels 25	preserved 135	adjusted 4	unsupported 1
-dotdc/k8s-views-nodes.json	panels 35	preserved 141	adjusted 7	unsupported 4
+dotdc/k8s-views-nodes.json	panels 35	preserved 141	adjusted 10	unsupported 1
 dotdc/k8s-views-pods.json	panels 25	preserved 121	adjusted 15	unsupported 1
 grafana-13.3.0-v1-resource/dotdc__k8s-views-global.json	panels 26	preserved 141	adjusted 6	unsupported 1
 grafana-13.3.0-v1-resource/edge-cases.json	panels 10	preserved 27	adjusted 6	unsupported 4
@@ -33,8 +33,8 @@ kube-prometheus/k8s-windows-node-rsrc-use.json	panels 10	preserved 31	adjusted 1
 kube-prometheus/kubelet.json	panels 24	preserved 67	adjusted 31	unsupported 0
 kube-prometheus/namespace-by-pod.json	panels 9	preserved 30	adjusted 20	unsupported 0
 kube-prometheus/namespace-by-workload.json	panels 11	preserved 38	adjusted 20	unsupported 0
-kube-prometheus/node-cluster-rsrc-use.json	panels 9	preserved 23	adjusted 13	unsupported 1
-kube-prometheus/node-rsrc-use.json	panels 9	preserved 23	adjusted 13	unsupported 1
+kube-prometheus/node-cluster-rsrc-use.json	panels 9	preserved 23	adjusted 14	unsupported 0
+kube-prometheus/node-rsrc-use.json	panels 9	preserved 23	adjusted 14	unsupported 0
 kube-prometheus/nodes-aix.json	panels 8	preserved 26	adjusted 21	unsupported 0
 kube-prometheus/nodes-darwin.json	panels 8	preserved 26	adjusted 24	unsupported 0
 kube-prometheus/nodes.json	panels 8	preserved 26	adjusted 23	unsupported 0
@@ -55,16 +55,11 @@ kubernetes-mixin/k8s-resources-workloads-namespace.json	panels 13	preserved 52	a
 kubernetes-mixin/kubelet.json	panels 24	preserved 67	adjusted 31	unsupported 0
 kubernetes-mixin/persistentvolumesusage.json	panels 4	preserved 11	adjusted 8	unsupported 0
 kubernetes-mixin/workload-total.json	panels 10	preserved 27	adjusted 12	unsupported 0
-node-exporter-full/node-exporter-full.json	panels 124	preserved 1428	adjusted 8	unsupported 2
+node-exporter-full/node-exporter-full.json	panels 124	preserved 1428	adjusted 9	unsupported 1
 unsupported	1	Grafana plugin panel "grafana-clock-panel" is kept but not drawn
 unsupported	16	Grafana's built-in annotations and alerts are kept but not shown
 unsupported	1	data source the console has no store for; the query is kept but not run
 unsupported	1	library panel whose definition is not in this file: Grafana adds it under __elements when it exports the dashboard for sharing externally
-unsupported	1	unit "io/s" is not converted: the number is shown with its name after it
-unsupported	2	unit "rds" is not converted: the number is shown with its name after it
-unsupported	1	unit "read/s" is not converted: the number is shown with its name after it
-unsupported	1	unit "rotrpm" is not converted: the number is shown with its name after it
-unsupported	1	unit "write/s" is not converted: the number is shown with its name after it
 setting	custom	align	8
 setting	custom	axisBorderShow	217
 setting	custom	axisCenteredZero	257

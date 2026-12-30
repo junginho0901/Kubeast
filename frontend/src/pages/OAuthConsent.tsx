@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck } from '@/components/ui/icons'
@@ -6,6 +6,9 @@ import { ShieldCheck } from '@/components/ui/icons'
 import { ActionFailure } from '@/components/ActionFailure'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Card } from '@/components/ui/Card'
+import { IdentityConfirm } from '@/components/IdentityConfirm'
+import { afterRefusal, keepForReauth, keepReauthReturn, takeKept, type RecentSignInRefusal } from '@/services/identityConfirm'
+import { heldPerson } from '@/services/personStorage'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Field } from '@/components/ui/Field'
 import { ProgressCircle } from '@/components/ui/ProgressCircle'
@@ -39,13 +42,22 @@ export default function OAuthConsent() {
   const [ceiling, setCeiling] = useState(READ)
   const [daysText, setDaysText] = useState('30')
   const [leaving, setLeaving] = useState(false)
+  const [asking, setAsking] = useState<RecentSignInRefusal | null>(null)
+  // back from the identity provider: what was chosen for this same request
+  useEffect(() => {
+    const kept = takeKept(heldPerson(), `consent:${req.client_id}`)
+    if (!kept) return
+    setSelected(Array.isArray(kept.selected) ? kept.selected.map(String) : [])
+    setCeiling(kept.ceiling === 'Write' ? 'Write' : READ)
+    setDaysText(String(kept.daysText ?? '30'))
+  }, [req])
 
   const days = /^\d+$/.test(daysText.trim()) ? Number(daysText.trim()) : NaN
   const maxDays = info.data?.max_days ?? 30
   const daysOk = Number.isInteger(days) && days >= 1 && days <= maxDays
 
   const decide = useMutation({
-    mutationFn: async (decision: 'allow' | 'deny') => {
+    mutationFn: async ({ decision }: { decision: 'allow' | 'deny'; sentAgain?: boolean }) => {
       const to = await api.sendOAuthConsent(
         req,
         decision === 'allow' ? { decision, cluster_ids: selected, role_ceiling: ceiling, expires_in_days: days } : { decision },
@@ -58,6 +70,7 @@ export default function OAuthConsent() {
       setLeaving(true)
       window.location.assign(address)
     },
+    onError: (err, { sentAgain }) => setAsking(afterRefusal(err, !!sentAgain)),
   })
 
   if (mcp.isPending) return <Shell><ProgressCircle size={24} label={tr('common.loading', 'Loading…')} /></Shell>
@@ -140,13 +153,25 @@ export default function OAuthConsent() {
         </Field>
       </div>
 
-      <ActionFailure error={decide.error} action="change" testId="oauth-consent-error" className="mt-3 text-xs" />
+      {asking && (
+        <IdentityConfirm
+          refusal={asking}
+          onClose={() => setAsking(null)}
+          onConfirmed={() => { setAsking(null); decide.mutate({ decision: 'allow', sentAgain: true }) }}
+          onLeave={() => {
+            keepForReauth(heldPerson(), `consent:${req.client_id}`, { selected, ceiling, daysText })
+            keepReauthReturn(window.location.pathname + window.location.search)
+          }}
+        />
+      )}
+
+      <ActionFailure error={asking ? null : decide.error} action="change" testId="oauth-consent-error" className="mt-3 text-xs" />
 
       <div className="mt-5 flex justify-end gap-2">
-        <ActionButton disabled={busy} onClick={() => decide.mutate('deny')} data-testid="oauth-consent-deny">
+        <ActionButton disabled={busy} onClick={() => decide.mutate({ decision: 'deny' })} data-testid="oauth-consent-deny">
           {tr('oauth.consent.deny', 'Deny')}
         </ActionButton>
-        <ActionButton variant="brandSolid" loading={busy} disabled={busy || selected.length === 0 || !daysOk} onClick={() => decide.mutate('allow')} data-testid="oauth-consent-allow">
+        <ActionButton variant="brandSolid" loading={busy} disabled={busy || selected.length === 0 || !daysOk} onClick={() => decide.mutate({ decision: 'allow' })} data-testid="oauth-consent-allow">
           {tr('oauth.consent.allow', 'Allow')}
         </ActionButton>
       </div>

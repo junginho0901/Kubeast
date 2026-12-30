@@ -6,7 +6,7 @@
 // group's other pods: an edge of a group stands for that edge of every member. A pod that is not healthy, or
 // whose edges differ, stays a box of its own. A PVC whose name ends in "-<pod name>" (what a StatefulSet's
 // volumeClaimTemplates make) counts as the same edge for every pod of the template, and those PVCs and their PVs
-// are grouped with the pods. The page's grouping (node, instance) is part of the group, so a group never
+// are grouped with the pods. The page's grouping is part of the group, so a group never
 // crosses it. Expand names groups drawn pod by pod.
 
 package k8s
@@ -17,6 +17,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/junginho0901/kubeast/services/pkg/gitops"
 )
 
 // podGroupMin: an owner's pods are grouped when it has more than this many in the graph (Headlamp collapses a
@@ -28,6 +30,8 @@ type rgGroup struct {
 	ownerKind, owner   string
 	status, groupValue string   // the members' Pods list Status
 	members            []string // pod IDs
+	groupKey           string
+	groupNotRead       bool
 	pvcTemplates       []string // the per-pod PVC templates of the members' edges
 }
 
@@ -87,7 +91,7 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 			if tmpl, ok := perPodClaim(e, p); ok {
 				status := nodeMap[e.Target].Status
 				templates = append(templates, tmpl)
-				parts = append(parts, "out|"+e.Type+"|claim-template:"+tmpl+":"+status)
+				parts = append(parts, "out|"+e.Type+"|claim-template:"+tmpl+":"+status+groupPart(nodeMap[e.Target]))
 				continue
 			}
 			parts = append(parts, "out|"+e.Type+"|"+e.Target)
@@ -97,12 +101,10 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 		}
 		sort.Strings(parts)
 		parts = slices.Compact(parts)
-		value := ""
-		switch opts.GroupBy {
-		case "node":
+		// read from the box, so a group holds what its members are drawn under
+		value := nodeMap[podID].GroupKey + groupNotReadPart(nodeMap[podID])
+		if opts.GroupBy == "node" {
 			value = p.node
-		case "instance":
-			value = p.labels["app.kubernetes.io/instance"]
 		}
 		key := strings.Join(append([]string{info.ownerID, p.status, value}, parts...), "\n")
 		id := groupID("Pod", p.namespace, key)
@@ -111,7 +113,7 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 		}
 		g := groups[id]
 		if g == nil {
-			g = &rgGroup{id: id, namespace: p.namespace, ownerKind: p.owners[0].Kind, owner: p.owners[0].Name, status: p.status, groupValue: value}
+			g = &rgGroup{id: id, namespace: p.namespace, ownerKind: p.owners[0].Kind, owner: p.owners[0].Name, status: p.status, groupValue: value, groupKey: nodeMap[podID].GroupKey, groupNotRead: nodeMap[podID].GroupNotRead}
 			sort.Strings(templates)
 			g.pvcTemplates = slices.Compact(templates)
 			groups[id] = g
@@ -131,13 +133,20 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 		node := rgNode{
 			ID: g.id, Kind: "Pod", Name: g.owner, Namespace: g.namespace, Status: g.status, Health: "ok",
 			Group: true, Count: len(g.members), OwnerKind: g.ownerKind, OwnerName: g.owner,
-			HostNetwork: byID[g.members[0]].pod.hostNetwork,
+			HostNetwork:  byID[g.members[0]].pod.hostNetwork,
+			GroupKey:     g.groupKey,
+			GroupNotRead: g.groupNotRead,
 		}
 		switch opts.GroupBy {
 		case "node":
 			node.NodeName = g.groupValue
 		case "instance":
-			node.InstanceLabel = g.groupValue
+			node.InstanceLabel = sharedInstanceLabel(byID, g.members)
+		case "app":
+			// the source of the earliest step among the members
+			for _, podID := range g.members {
+				node.app = earlierApp(node.app, nodeMap[podID].app)
+			}
 		}
 		for _, podID := range g.members {
 			p := byID[podID].pod
@@ -178,6 +187,32 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 		out = append(out, e)
 	}
 	return out
+}
+
+// groupPart is what a box's grouping adds to a group's key: nothing without one.
+func groupPart(n rgNode) string {
+	if n.GroupKey != "" {
+		return ":" + n.GroupKey
+	}
+	return groupNotReadPart(n)
+}
+
+func groupNotReadPart(n rgNode) string {
+	if n.GroupNotRead {
+		return "\x00not-read"
+	}
+	return ""
+}
+
+// sharedInstanceLabel is the instance label every member has, or nothing: a value taken from an owner is not a label.
+func sharedInstanceLabel(byID map[string]rgPodInfo, members []string) string {
+	v := byID[members[0]].pod.labels["app.kubernetes.io/instance"]
+	for _, id := range members[1:] {
+		if byID[id].pod.labels["app.kubernetes.io/instance"] != v {
+			return ""
+		}
+	}
+	return v
 }
 
 type rgPodInfo struct {
@@ -229,13 +264,16 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 	var claims []string
 	claimSet := map[string]bool{}
 	status := ""
+	var grouping rgNode // the members' claims share it: it is part of the pods' key
+	var app *gitops.App
 	for _, p := range pods {
 		id := rgNodeID("PersistentVolumeClaim", p.namespace, claimName(tmpl, p.name))
 		n, listed := nodeMap[id]
 		if !listed {
 			continue
 		}
-		status = n.Status
+		status, grouping = n.Status, n
+		app = earlierApp(app, n.app)
 		claims = append(claims, n.Name)
 		claimSet[id] = true
 		delete(nodeMap, id)
@@ -248,10 +286,12 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 	nodeMap[claimGroup] = rgNode{
 		ID: claimGroup, Kind: "PersistentVolumeClaim", Name: claimName(tmpl, g.owner+"-*"), Namespace: g.namespace,
 		Status: status, Group: true, Count: len(claims), Members: claims, OwnerKind: g.ownerKind, OwnerName: g.owner,
+		GroupKey: grouping.GroupKey, GroupNotRead: grouping.GroupNotRead, app: app,
 	}
 
 	var volumes []string
 	volumeStatus := map[string]bool{}
+	volumeGrouping := map[string]bool{}
 	for _, e := range edges {
 		if e.Type != RGEdgeBoundTo || !claimSet[e.Source] {
 			continue
@@ -259,9 +299,10 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 		if n, listed := nodeMap[e.Target]; listed {
 			volumes = append(volumes, e.Target)
 			volumeStatus[n.Status] = true
+			volumeGrouping[n.GroupKey+groupNotReadPart(n)] = true
 		}
 	}
-	if len(volumes) < 2 || len(volumeStatus) != 1 {
+	if len(volumes) < 2 || len(volumeStatus) != 1 || len(volumeGrouping) != 1 {
 		return
 	}
 	volumeGroup := groupID("PersistentVolume", "", claimGroup)
@@ -270,6 +311,7 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 	for _, id := range volumes {
 		n := nodeMap[id]
 		node.Status = n.Status
+		node.GroupKey, node.GroupNotRead, node.app = n.GroupKey, n.GroupNotRead, earlierApp(node.app, n.app)
 		node.Members = append(node.Members, n.Name)
 		delete(nodeMap, id)
 		moved[id] = volumeGroup

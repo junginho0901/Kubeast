@@ -2,6 +2,7 @@
 // AI help applied, so Undo takes back the newest of either. Pure functions over a value; the editor keeps one in state.
 // The same module keeps the draft of an edit in the tab's sessionStorage, so a reload or a crash does not lose it.
 
+import type { EditAccess } from '../access'
 import type { TeamRef, Visibility } from '../model'
 
 export type ChangeBy = 'person' | 'ai'
@@ -66,6 +67,8 @@ export interface StoredDraft<T> {
   doc: T
   visibility: Visibility
   teams?: TeamRef[]
+  // "view only" as chosen in Settings, kept only where it differs from the saved one
+  editAccess?: EditAccess
   // the id of the AI draft card whose document this is, so a restored draft still names it in the save dialog
   ai?: string
   // the id of the person who made it: a tab outlives a sign-out, and another person's draft is never offered
@@ -140,7 +143,8 @@ export function loadDraft<T>(store: Storage | undefined, key: string, base: numb
       // teams kept by name (before they were ids) are not teams: the draft stays, without them
       const teams = Array.isArray(d.teams) && d.teams.every((x) => x && typeof x.id === 'number' && typeof x.name === 'string') ? d.teams : undefined
       const ai = typeof d.ai === 'string' && d.ai !== '' && d.ai.length <= 64 ? d.ai : undefined
-      return { ...d, teams, ai } as StoredDraft<T>
+      const editAccess = d.editAccess === 'owner' || d.editAccess === 'inherit' ? d.editAccess : undefined
+      return { ...d, teams, ai, editAccess } as StoredDraft<T>
     }
   } catch {
     // a broken value is no draft

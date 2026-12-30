@@ -249,6 +249,8 @@ func TestSelectingPart(t *testing.T) {
 		`k8s.pod.name:in(secret | fields k8s.pod.name)`:                 `*`,
 		`{k8s.pod.name in (secret | fields k8s.pod.name)} {app="web"}`:  `{app="web"}`,
 		`k8s.pod.name:(secret)`:                                         `*`,
+		// a code panel's error filter, its words in front of the pattern
+		`k8s.pod.name:="web-0" (severity:~"error" or (_msg:i("severity") (_msg:0 or _msg:3) _msg:~"x"))`: `k8s.pod.name:="web-0"`,
 	} {
 		if got, err := vl.SelectingPart(q); err != nil || got != want {
 			t.Errorf("%s: %q %v, want %q", q, got, err, want)

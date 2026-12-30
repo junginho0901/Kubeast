@@ -6063,7 +6063,8 @@
      ],
      "secret_name": "web-tls"
     }
-   ]
+   ],
+   "uid": ""
   },
   "event": {
    "addresses": [],
@@ -6082,7 +6083,8 @@
    "name": "web",
    "namespace": "demo",
    "rules": [],
-   "tls": []
+   "tls": [],
+   "uid": ""
   },
   "after": {
    "addresses": [],
@@ -6101,7 +6103,8 @@
    "name": "web",
    "namespace": "demo",
    "rules": [],
-   "tls": []
+   "tls": [],
+   "uid": ""
   },
   "shows": {
    "addresses": "-",
@@ -6136,7 +6139,8 @@
      "host": "example.test"
     }
    ],
-   "tls": []
+   "tls": [],
+   "uid": ""
   },
   "event": {
    "addresses": [],
@@ -6157,7 +6161,8 @@
      "host": "example.test"
     }
    ],
-   "tls": []
+   "tls": [],
+   "uid": ""
   },
   "after": {
    "addresses": [],
@@ -6178,7 +6183,8 @@
      "host": "example.test"
     }
    ],
-   "tls": []
+   "tls": [],
+   "uid": ""
   },
   "shows": {
    "addresses": "-",
@@ -6205,7 +6211,8 @@
    "name": "web",
    "namespace": "demo",
    "rules": [],
-   "tls": []
+   "tls": [],
+   "uid": ""
   },
   "event": {
    "addresses": [
@@ -6268,7 +6275,8 @@
      "hosts": null,
      "secret_name": "no-hosts"
     }
-   ]
+   ],
+   "uid": ""
   },
   "after": {
    "addresses": [
@@ -6331,7 +6339,8 @@
      "hosts": null,
      "secret_name": "no-hosts"
     }
-   ]
+   ],
+   "uid": ""
   },
   "shows": {
    "addresses": "lb.example.test",
@@ -7828,7 +7837,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": false
+   "selects_all_pods": false,
+   "uid": ""
   },
   "event": {
    "annotations": {
@@ -7854,7 +7864,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": true
+   "selects_all_pods": true,
+   "uid": ""
   },
   "after": {
    "annotations": {
@@ -7880,7 +7891,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": true
+   "selects_all_pods": true,
+   "uid": ""
   },
   "shows": {
    "annotations": {
@@ -7928,7 +7940,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": true
+   "selects_all_pods": true,
+   "uid": ""
   },
   "event": {
    "annotations": {
@@ -8034,7 +8047,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": false
+   "selects_all_pods": false,
+   "uid": ""
   },
   "after": {
    "annotations": {
@@ -8140,7 +8154,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": false
+   "selects_all_pods": false,
+   "uid": ""
   },
   "shows": {
    "annotations": {
@@ -8272,7 +8287,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": false
+   "selects_all_pods": false,
+   "uid": ""
   },
   "event": {
    "annotations": null,
@@ -8372,7 +8388,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": false
+   "selects_all_pods": false,
+   "uid": ""
   },
   "after": {
    "annotations": null,
@@ -8472,7 +8489,8 @@
     "Ingress",
     "Egress"
    ],
-   "selects_all_pods": false
+   "selects_all_pods": false,
+   "uid": ""
   },
   "shows": {
    "annotations": {},

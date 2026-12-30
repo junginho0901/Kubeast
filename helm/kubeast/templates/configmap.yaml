@@ -43,6 +43,10 @@ data:
   OIDC_ISSUER_URL: {{ required "auth.oidc.issuerUrl is required when auth.oidc.enabled" .issuerUrl | quote }}
   OIDC_CLIENT_ID: {{ required "auth.oidc.clientId is required when auth.oidc.enabled" .clientId | quote }}
   OIDC_REDIRECT_URL: {{ required "auth.oidc.redirectUrl is required when auth.oidc.enabled" .redirectUrl | quote }}
+  {{- if not (has (toString .reauthPrompt) (list "auto" "login" "select_account" "")) }}
+  {{- fail (printf "auth.oidc.reauthPrompt must be auto, login, select_account or empty (got %q)" (toString .reauthPrompt)) }}
+  {{- end }}
+  OIDC_REAUTH_PROMPT: {{ .reauthPrompt | quote }}
   OIDC_SCOPES: {{ join "," .scopes | quote }}
   OIDC_EMAIL_CLAIM: {{ .claims.email | quote }}
   OIDC_NAME_CLAIM: {{ .claims.name | quote }}
@@ -53,6 +57,10 @@ data:
   OIDC_SYNC_ROLES: {{ .syncRoles | quote }}
   OIDC_CLUSTER_GROUP_PREFIX: {{ .clusterGroupPrefix | quote }}
   OIDC_CLUSTER_GROUP_MAPPING: {{ join "," .clusterGroupMapping | quote }}
+  {{- if include "kubeast.clusterAddonGroups" $ }}
+  OIDC_CLUSTER_ADDON_GROUP_PREFIX: {{ .clusterAddonGroupPrefix | default "" | quote }}
+  OIDC_CLUSTER_ADDON_GROUP_MAPPING: {{ join "," (default (list) .clusterAddonGroupMapping) | quote }}
+  {{- end }}
   {{- if .googleGroups.enabled }}
   OIDC_GOOGLE_GROUPS_ENABLED: "true"
   OIDC_GOOGLE_GROUPS_CREDENTIALS: /etc/kubeast/google/credentials.json
@@ -101,6 +109,10 @@ data:
   {{- end }}
   {{- end }}
   DEFAULT_ADMIN_EMAIL: {{ .Values.admin.email | quote }}
+  DEFAULT_ADMIN_ENABLED: {{ .Values.admin.enabled | quote }}
+  DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN: {{ .Values.admin.changeAtFirstSignIn | quote }}
+  TEMP_PASSWORD_HOURS: {{ include "kubeast.quoteNumber" .Values.auth.tempPasswordHours }}
+  RECENT_SIGN_IN_MINUTES: {{ include "kubeast.quoteNumber" .Values.auth.recentSignInMinutes }}
   KEY_DIR: "/app/.keys"
   POSTGRES_USER: {{ .Values.postgresql.user | quote }}
   POSTGRES_DB: {{ .Values.postgresql.database | quote }}

@@ -1,5 +1,118 @@
 {
   "dashboards": {
+    "permissions": {
+      "title": "Permissions",
+      "owner": "Owner",
+      "everyone": "Everyone",
+      "add": "Give access",
+      "kind": "Who",
+      "person": "Person",
+      "team": "Team",
+      "search": "Search",
+      "searchPeople": "Search by name or email",
+      "searchTeams": "Search teams by name",
+      "searchShort": "Type at least two characters.",
+      "searchFailed": "The search failed: {{reason}}",
+      "noneFound": "Nobody matches.",
+      "found": "Matches",
+      "level": "Level",
+      "levels": {
+        "view": "View",
+        "edit": "Edit",
+        "manage": "Manage"
+      },
+      "levelOf": "Level of {{name}}",
+      "addButton": "Add",
+      "remove": "Remove",
+      "removeOf": "Remove {{name}}",
+      "loading": "Reading the permissions…",
+      "unread": "Who has access could not be read: {{reason}}",
+      "writeFailed": "Not changed: {{reason}}",
+      "given": "Given directly",
+      "notGiven": "Not given to anyone directly.",
+      "formerOwner": "former owner",
+      "deletedUser": "Deleted user",
+      "deletedTeam": "Deleted team",
+      "folderList": "Folder list: {{path}}",
+      "cannotRead": "Someone who cannot read the cluster cannot open a dashboard, even when listed here.",
+      "provisioned": "A dashboard kept from files is given in its file, not here.",
+      "everyCluster": "A dashboard of every cluster is not given to people.",
+      "giveTitle": "Give access?",
+      "giveMessage": "{{name}} will get {{level}} on \"{{title}}\".",
+      "giveConfirm": "Give access",
+      "sharedWithYou": "Shared with you",
+      "adminMayOpen": "An administrator of this cluster can open it for 24 hours, and that is shown over the title.",
+      "stillGiven": "Given directly and still able to see it: {{count}}."
+    },
+    "folders": {
+      "title": "Folder permissions",
+      "narrows": "This list narrows only Shared dashboards. Ones shared with a team and private ones do not follow it.",
+      "ownWay": "This list goes its own way from the list above: a person removed there stays here.",
+      "count": "Shared dashboards under this list: {{count}}",
+      "lines": "Who the list names",
+      "noLines": "The list names no one: only owners, those given a dashboard and administrators see them.",
+      "noList": "This folder has no permission list.",
+      "unseen": "You can no longer see a permission list for this folder.",
+      "noListAbove": "This folder has no list of its own: the list of a folder above it holds.",
+      "made": "The list starts as what held before, so nothing changed yet.",
+      "make": "Make a list",
+      "delete": "Delete the list",
+      "unread": "The folder permissions could not be read: {{reason}}",
+      "stale": "Someone else changed this while it was open. Nothing was changed: it is read again, check it and try once more.",
+      "hasList": "Has a permission list",
+      "decides": "This folder has a permission list: it decides who sees a Shared dashboard here, and those who keep the folder can change it.",
+      "ownerOnlyOut": "Where this folder's list does not let everyone in, only the owner can take the dashboard out again.",
+      "onlyList": "This folder's permission list does not let everyone in: besides its owner, those given it and administrators, only those on the list see a Shared dashboard here.",
+      "ownerOnlyOutNarrowed": "Only the owner can take the dashboard out of this folder again.",
+      "checkFailed": "Whether this folder takes it could not be checked: {{reason}}",
+      "hidden": "Now only those given it directly and administrators see it. Its owner has to share it again for others to see it.",
+      "shareAgain": "Share again",
+      "shareFailed": "Not shared: {{reason}}",
+      "widenTitle": "Show it to more people?",
+      "widenConfirm": "Show to more people",
+      "widenEveryone": "Everyone who reads the cluster will get {{level}} on the shared dashboards of this folder.",
+      "widenOne": "{{name}} will get {{level}} on the shared dashboards of this folder.",
+      "widenManage": "{{name}} will see and edit the shared dashboards of this folder, and can add and remove others in this list.",
+      "removeToAbove": "Without this list, the list of the folder above holds: the people it names will see these dashboards.",
+      "removeToEveryone": "Without this list, everyone who reads a dashboard's cluster will see the shared dashboards of this folder.",
+      "widenToNarrowed": "The people in the folder's permission list will see it, not everyone who reads the cluster.",
+      "widenToList": "The people in the folder's permission list will see it (everyone who reads the cluster, where the list lets everyone edit).",
+      "widenToCluster": "Everyone who reads the cluster {{cluster}} will see it.",
+      "widenToAnyCluster": "Everyone who reads the cluster they choose on it will see it.",
+      "widenUnknown": "More people than see it now will see it. The folder lists could not be read to say who."
+    },
+    "viewOnly": {
+      "mark": "View only",
+      "edit": "Edit",
+      "others": "Others can",
+      "hint": "Only the owner and administrators can change this dashboard.",
+      "whoChanges": "Only the owner or an administrator can change this.",
+      "everyCluster": "A dashboard of every cluster is changed only by administrators.",
+      "teamAdmins": "Administrators of this cluster can see and change it too.",
+      "ask": "This dashboard is view only. Ask its owner or an administrator to change it.",
+      "refused": "Not saved: this dashboard is now view only. Your changes are still here: save them as a copy, or ask its owner or an administrator.",
+      "editorDraft": "Unsaved changes are kept in this tab. Open them and save them as a copy: {{button}} here does not include them.",
+      "openChanges": "Open changes",
+      "inSettings": "Others can is not changed here: change it in {{tab}}.",
+      "libraryHint": "Only its owner and administrators can change this.",
+      "playlistHint": "Only its owner and administrators can change or delete this playlist.",
+      "libraryAsk": "This library item is view only. Ask its owner or an administrator to change it, or unlink it to change only this dashboard.",
+      "othersNamed": "Others can: {{name}}",
+      "linksOpen": "Others can still change what this dashboard draws through these:",
+      "linkPanel": "Panel \"{{at}}\": library panel \"{{name}}\"",
+      "linkVariable": "Variable {{at}}: library variable \"{{name}}\"",
+      "linkUnknown": "one you cannot read",
+      "libraryNoWrite": "You may not change this library item: you hold no write access to its cluster. Unlink it to change only this dashboard.",
+      "libraryDelete": "This library item is view only: only its owner or an administrator deletes it.",
+      "libraryMoved": "Someone else changed this item just now, so nothing was changed. The list is read again: try once more.",
+      "linksUnlinkOwn": "To stop that, set them to View only on their Library tab, or unlink them: open the panel and press Unlink, or press Unlink on the variable's row in Variables.",
+      "linksOthers": "Another person made these library items and can always change them:",
+      "linksUnlinkOthers": "Only unlinking stops that: open the panel and press Unlink, or press Unlink on the variable's row in Variables.",
+      "linksUnknown": "Could not check who can change these:",
+      "linksUnread": "Could not check which linked library items others can change.",
+      "loseTitle": "Turn off View only?",
+      "loseMessage": "You are not in a team this dashboard is shared with. After this save you can no longer see it."
+    },
     "aiFacts": {
       "notice": {
         "thresholds_far": "The thresholds {{from}} are far above the values drawn (up to {{max}}). As fractions they are {{to}}.",
@@ -706,6 +819,49 @@
       "startAi": "Make one with AI",
       "startImport": "Import Grafana JSON"
     },
+    "manage": {
+      "about": "Every dashboard of the clusters you administer: names, not contents. Each reading of this list is written to the audit log.",
+      "ownerDeleted": "Owner deleted",
+      "byOwner": "Filter by owner",
+      "byOwnerNamed": "Owner: {{name}}",
+      "readAgain": "Read again",
+      "transferPicked": "Transfer selected ({{count}})",
+      "unread": "The list could not be read: {{reason}}",
+      "none": "No dashboard matches.",
+      "select": "Select",
+      "selectOf": "Select {{title}}",
+      "colName": "Name",
+      "colActions": "Actions",
+      "team": "Team",
+      "getAccess": "Get access",
+      "openUntil": "Open to you until {{until}}.",
+      "open": "Open",
+      "seenAlready": "You see this dashboard already.",
+      "more": "Load more"
+    },
+    "access": {
+      "unreadName": "Name could not be read",
+      "viewing": "You are viewing another's dashboard as an administrator. {{hours}} h {{minutes}} min left.",
+      "end": "End access",
+      "openedBy": "Administrator {{name}} opened it at {{at}}, until {{until}}.",
+      "transferredBy": "Transferred by {{name}} at {{at}}.",
+      "history": "Opened by administrators"
+    },
+    "transfer": {
+      "open": "Transfer",
+      "title": "Transfer ownership",
+      "many": "{{count}} selected",
+      "newOwner": "New owner",
+      "confirm": "Transfer",
+      "keeps": "The new owner takes it at once. The former owner keeps Edit, which the new owner can remove.",
+      "keepsItem": "The new owner takes it at once. The former owner keeps no right of their own to it.",
+      "done": "\"{{title}}\" now belongs to {{name}}.",
+      "failed": "\"{{title}}\" was not transferred: {{reason}}",
+      "unknown": "It is not known whether \"{{title}}\" was transferred ({{reason}}). Check its owner before trying again.",
+      "renamed": "Renamed from {{from}} to {{to}}: the new owner already had that name.",
+      "unlinked": "Links to the former owner's private library items filled into the dashboard: {{count}}.",
+      "privatePanels": "These panels stay linked to private library panels the new owner does not see: {{panels}}"
+    },
     "tabs": {
       "label": "Dashboards sections",
       "dashboards": "Dashboards",
@@ -715,7 +871,8 @@
       "playlists": "Playlists",
       "trash": "Recently deleted",
       "libraryVariables": "Library variables",
-      "provisioned": "Provisioned files"
+      "provisioned": "Provisioned files",
+      "manage": "Manage"
     },
     "provisioning": {
       "managedBy": "Managed by files of {{source}}",
@@ -975,6 +1132,12 @@
       "removeTitle": "Remove this note?",
       "removeMessage": "The note is removed for everyone who reads this dashboard.",
       "removeConfirm": "Remove note",
+      "edit": "Edit",
+      "editLabel": "Edit the note \"{{text}}\"",
+      "editSave": "Save",
+      "editCancel": "Cancel",
+      "editFailed": "The note was not changed: {{reason}}",
+      "edited": "edited by {{author}}, {{time}}",
       "by": "by {{author}}",
       "addFailed": "The note was not added: {{reason}}",
       "removeFailed": "The note was not removed: {{reason}}",
@@ -1410,7 +1573,7 @@
       "tableNext": "Next",
       "tablePage": "Page {{page}} of {{pages}}",
       "logsKeys": "Log lines. J moves to the next line and K to the previous one.",
-      "logLevel": { "error": "ERROR", "warn": "WARN" },
+      "logLevel": { "error": "ERROR", "warn": "WARN", "critical": "CRITICAL", "info": "INFO", "debug": "DEBUG", "trace": "TRACE" },
       "logRepeat": "×{{count}}",
       "logCopyLink": "Copy the link to this line",
       "htmlAsText": "HTML is shown as text: text panels draw Markdown only.",
@@ -1420,8 +1583,15 @@
       "seriesEnded_one": "1 series has no value at the end of the range: what is shown is its last one, from {{time}}.",
       "scoped": "Your namespaces only",
       "scopedHint": "Your access is limited to namespaces, so these numbers are of their series only, not of the whole cluster.",
+      "otherData": {
+        "nodeGraph": "This panel shows Kubeast's service call map, not the query stored in Grafana.",
+        "alertlist": "This panel shows Kubeast's alert inbox, not Grafana's alert rules.",
+        "annolist": "This panel shows cluster events, rollouts and this dashboard's notes, not Grafana annotations."
+      },
       "xMissing": "No series is named {{name}}, so the x axis uses {{used}}.",
+      "yMissing": "No series is named {{name}}, so every other series is drawn.",
       "xClustersLeft": "Not drawn, having no x series: {{clusters}}",
+      "candleLinesCut": "{{shown}} of {{count}} other series are drawn.",
       "candleOneSeries": "Only {{name}} is drawn as candles; {{count}} other series are not drawn.",
       "candleOneSeries_one": "Only {{name}} is drawn as candles; 1 other series is not drawn.",
       "xMissingTime": "No series is named {{name}}, so it is drawn along time.",
@@ -1476,6 +1646,7 @@
         "logPositive": "A log scale has no row for a value of 0 or less: those values are left out."
       },
       "barNote": {
+        "logLength": "Bar lengths are on a {{option}} scale.",
         "ignored": "Not drawn: the option {{option}}.",
         "joined": "{{option}} moments are averaged into each bar."
       },
@@ -1490,7 +1661,7 @@
       "spanTitle": "{{name}}: {{text}} ({{from}} - {{to}})",
       "candleTitle": "{{time}}: open {{open}}, high {{high}}, low {{low}}, close {{close}}",
       "candleTitleVolume": "{{time}}: open {{open}}, high {{high}}, low {{low}}, close {{close}}, volume {{volume}}",
-      "pointRead": "{{name}}: {{value}} ({{at}})",
+      "cellsFolded": "Neighbouring samples share a cell: each shows the worst state in it", "rowsLeftOut": "{{count}} rows are not shown", "rowsLeftOut_one": "{{count}} row is not shown", "rowsLeftOut_other": "{{count}} rows are not shown", "pointRead": "{{name}}: {{value}} ({{at}})",
       "historyRow_one": "{{name}}: {{count}} cell, the last state {{now}}.",
       "historyRow": "{{name}}: {{count}} cells, the last state {{now}}.",
       "trend": "Trend of {{count}} series along {{x}}.",
@@ -2180,14 +2351,13 @@
       "label": "Unit",
       "empty": "No unit matches.",
       "clear": "Clear",
+      "looksLikeSeconds": "These look like seconds. A date unit reads milliseconds: multiply by 1000 in the query (* 1000).",
+      "back": "Back to all units",
+      "custom": "Custom",
       "group": {
         "auto": "Suggested for this query",
-        "misc": "Numbers",
-        "time": "Time",
-        "data": "Data",
-        "dataRate": "Data rate",
-        "throughput": "Throughput",
-        "other": "Other"
+        "used": "Used in this dashboard",
+        "all": "All units"
       },
       "reason": {
         "count": "The query counts things",
@@ -2629,6 +2799,28 @@
       "cut": "Only the latest {{count}} events were read, so marks before {{time}} may be missing.",
       "cut_one": "Only the latest event was read, so marks before {{time}} may be missing."
     },
+    "grafanaAnnotations": {
+      "settingsHint": "Annotations kept from Grafana. Each one that is on is read when the dashboard opens, and again when the range moves (a refresh, another range or variable value) or on Refresh. At most 5 are read and each draws at most 20 lines.",
+      "name": "Name",
+      "store": "Data source",
+      "expr": "Query",
+      "colour": "Color",
+      "startsOn": "On when the dashboard opens",
+      "add": "Add annotation",
+      "newName": "New annotation",
+      "remove": "Remove annotation {{name}}",
+      "noPanel": "No time series panel draws it.",
+      "grafanaOwn": "Grafana's own annotations (not read)",
+      "byValueTime": "Annotations that take the time from a value or a field are not drawn yet.",
+      "over": "Not read: only the first {{max}} that are on are read.",
+      "failed": "Not read: {{reason}}",
+      "noStore": "Not read: the cluster has no Prometheus.",
+      "wholeRange": "Covers the whole range.",
+      "cut": "Only the newest {{max}} are drawn.",
+      "panelCut": "A panel draws at most {{max}} marks, so older annotation lines are left out.",
+      "more_one": "{{count}} more annotation",
+      "more": "{{count}} more annotations"
+    },
     "edit": {
       "json": {
         "open": "Edit the whole document as JSON",
@@ -2697,40 +2889,47 @@
           "color": { "scale": { "exponential": "Exponential", "linear": "Linear" } }
         },
         "legend": { "show": "Show legend", "mode": "Legend as", "placement": "Legend placement", "calcs": "Legend values", "sortBy": "Legend sorted by", "sortDesc": "Legend sorted descending", "width": "Legend width", "limit": "Legend rows listed first", "overflow": "Long legend names" },
-        "pie": { "legendPlacement": "Legend placement", "values": "Limit the number of slices", "limit": "Most slices drawn", "showTotal": "Show the total in the middle" },
+        "pie": {"sort": "Slice order",  "legendPlacement": "Legend placement", "values": "Limit the number of slices", "limit": "Most slices drawn", "showTotal": "Show the total in the middle" },
         "bargauge": {
+          "legendValues": "Legend values",
           "legendShow": "Show legend", "legendPlacement": "Legend placement", "sizing": "Size", "minWidth": "Min width (px)", "minHeight": "Min height (px)", "namePlacement": "Name placement", "showUnfilled": "Show unfilled area", "valueMode": "Value display"
         },
         "value": { "values": "Show every value, not one tile a series", "limit": "Limit", "fields": "Fields (a name or /expression/)", "orientation": "Orientation" },
         "tooltip": { "mode": "Tooltip shows", "sort": "Tooltip order", "hideZeros": "Hide zero values in the tooltip", "maxWidth": "Tooltip max width (px)", "maxHeight": "Tooltip max height (px)", "showTotal": "Show the total in the tooltip", "showPercent": "Show each share in the tooltip", "sharedMode": "Shared tooltip shows" },
         "draw": {
+          "axes": "Ticks and grid lines on the axes",
+          "marks": "Mark notes, rollouts and events",
+          "eachValue": "One per value, not one per series",
           "barAlign": "Bar alignment", "showValues": "Show values on bars", "fillBelowTo": "Fill down to series", "centerZero": "Centre the axis on zero",
           "style": "Draw as", "interpolation": "Line shape", "lineWidth": "Line width", "fill": "Fill opacity (%)", "points": "Points", "pointSize": "Point size", "lineStyle": "Line style", "partial": "Shade the unfinished last interval", "stack": "Stack series",
-          "nulls": "Join across missing values", "nullsHint": "Within gap joins only a hole shorter than the gap you give, so a real outage stays a break.", "nullsGap": "Largest hole to join (ms)", "thresholds": "Show thresholds as",
+          "thresholdLine": "Threshold line", "axisText": "Axis words", "nulls": "Join across missing values", "nullsHint": "Within gap joins only a hole shorter than the gap you give, so a real outage stays a break.", "nullsGap": "Largest hole to join (ms)", "thresholds": "Show thresholds as",
           "barWidth": "Bar width factor (0 to 1)", "stackGroup": "Stacking group"
         },
         "axis": {
           "label": "Axis label", "scale": "Scale", "softMin": "Soft minimum", "softMax": "Soft maximum", "placement": "Axis placement",
           "logBase": "Log base", "linearThreshold": "Linear threshold", "width": "Axis width (px)", "gridShow": "Show grid lines", "borderShow": "Show border", "colorMode": "Axis colour"
         },
-        "dist": { "tooltipMode": "Tooltip" },
+        "size": {"title": "Title text size (px)", "value": "Value text size (px)", "percent": "Percent text size (px)"}, "dist": {"tooltipSort": "Tooltip order", "hideZeros": "Hide zeros in the tooltip",  "tooltipMode": "Tooltip" },
         "heat": {
+          "colorMode": "Cell colour", "scheme": "Colour scheme", "yPlacement": "Y axis placement", "yWidth": "Y axis width (px)", "yLabel": "Y axis title", "tooltipWidth": "Tooltip max width (px)", "tooltipHeight": "Tooltip max height (px)",
           "tooltipHistogram": "Show histogram (Y axis) in the tooltip", "tooltipScale": "Show colour scale in the tooltip",
           "yMin": "Y axis min value", "yMax": "Y axis max value", "scale": "Y bucket scale", "logBase": "Log base", "calcScale": "Y bucket scale (counted bins)", "calcLogBase": "Log base (counted bins)",
           "hideLE": "Hide cells with values at or below", "hideGE": "Hide cells with values at or above", "legendPlacement": "Legend placement", "legendWidth": "Legend width (px)"
         },
         "xy": { "show": "Show", "pointShape": "Point shape", "pointSize": "Point size", "pointStrokeWidth": "Point stroke width", "lineWidth": "Line width", "fill": "Fill opacity (%)" },
-        "state": { "fill": "Fill opacity (%)", "lineWidth": "Line width", "perPage": "Page size" },
-        "hist": { "fill": "Fill opacity (%)", "stack": "Stack series" },
+        "state": { "fill": "Fill opacity (%)", "lineWidth": "Line width", "cells": "Cells", "perPage": "Page size" },
+        "axes": { "label": "Y axis title", "width": "Y axis width (px)", "gridShow": "Show grid lines" },
+        "hist": { "lineWidth": "Outline width (px)", "fill": "Fill opacity (%)", "stack": "Stack series" },
         "stat": {
           "calcs": "Calculation", "colorMode": "Colour applies to", "graphMode": "Graph behind the value", "textMode": "Text shown",
           "justify": "Text alignment", "wide": "Wide layout", "percentChange": "Show percent change", "percentChangeColor": "Percent change colour"
         },
         "gauge": {
+          "gradient": "Gradient along the arc",
           "markers": "Show threshold bands", "shape": "Style", "barWidth": "Bar width (0.1 to 1)",
           "barShape": "Bar style", "segments": "Segments", "segmentSpacing": "Segment spacing (0 to 1)", "neutral": "Neutral value", "thresholdLabels": "Show threshold labels", "sparkline": "Show sparkline", "sizing": "Size", "minWidth": "Min width (px)", "minHeight": "Min height (px)"
         },
-        "bar": { "mode": "Bar style", "lineWidth": "Line width", "fill": "Fill opacity (%)", "transform": "Transform", "tickMax": "X-axis tick label max length", "tickSpacing": "X-axis labels minimum spacing (px)", "fullHighlight": "Highlight the whole group on hover", "tickRotation": "Label rotation (degrees)" },
+        "bar": {"limit": "Most bars drawn", "autoValues": "\"Auto\" writes values", "radius": "Corner radius (0 to 0.5)", "colorByField": "Colour bars by series (name or query letter)", "gridShow": "Show grid lines",  "mode": "Bar style", "lineWidth": "Line width", "fill": "Fill opacity (%)", "transform": "Transform", "tickMax": "X-axis tick label max length", "tickSpacing": "X-axis labels minimum spacing (px)", "fullHighlight": "Highlight the whole group on hover", "tickRotation": "Label rotation (degrees)" },
         "table": { "header": "Show header", "footer": "Show footer", "footerCalc": "Footer calculation", "cell": "Value cell", "filter": "Column filter", "page": "Rows per page",
           "footerFields": "Footer columns", "footerFieldsHint": "Column names separated by commas. Empty gives every column a footer.", "countRows": "Count the rows in the footer", "pagination": "Enable pagination",
           "cellMode": "Cell display mode", "cellValue": "Value display", "cellRow": "Colour the whole row"
@@ -2739,7 +2938,7 @@
           "columns": "Columns shown", "columnsHint": "Column names in the order to show them, separated by commas. Empty shows every column.", "align": "Cell alignment", "wrap": "Wrap cell text", "cellHeight": "Cell height", "minWidth": "Column minimum width (px)", "width": "Column width (px)",
           "rowNumbers": "Row numbers", "zebra": "Striped rows", "typeIcons": "Column type icons", "hoverOverflow": "Long cells on one line, full text on hover"
         },
-        "logs": { "time": "Show time", "labels": "Show labels", "wrap": "Wrap lines", "prettify": "Format JSON lines", "dedup": "Remove duplicates", "order": "Order",
+        "logs": { "controls": "Show log controls", "streamLabels": "Labels on lines", "fieldsOnly": "Show only the chosen fields", "dedupRule": "Duplicate rule", "time": "Show time", "labels": "Show labels", "wrap": "Wrap lines", "prettify": "Format JSON lines", "dedup": "Remove duplicates", "order": "Order",
           "resolution": "Timestamp resolution", "level": "Show log level", "fontSize": "Font size", "labelRule": "Labels column", "fields": "Fields shown as columns", "fieldsHint": "Field names separated by commas, at most six. Empty shows the line only.", "fieldsEmpty": "the line only",
           "highlight": "Highlight syntax", "details": "Enable log details", "detailsMode": "Log details panel mode"
         },
@@ -2859,6 +3058,10 @@
         "rowHeight": "Row height",
         "colWidth": "Cell width",
         "xField": "Series along the bottom",
+        "sizeField": "Series for the point size",
+        "colorField": "Series for the point colour",
+        "includeAllFields": "Draw the other series",
+        "includeAllFieldsHint": "The series that make no candle are drawn as lines.",
         "mode": "Draw",
         "candleStyle": "Look",
         "colorStrategy": "Compare the close with",
@@ -2868,6 +3071,8 @@
         "close": "Series for the close",
         "volume": "Series for the volume",
         "seriesAuto": {
+          "sizeField": "Auto: every point one size",
+          "colorField": "Auto: the colour of the series",
           "xField": "Auto: the first series, or time when there is one",
           "other": "Auto: the series called {{role}}, else the first series cut into spans"
         },
@@ -2900,13 +3105,15 @@
         "value": "Value calculation", "display": "Display", "columns": "Columns and rows", "lines": "Lines"
       },
       "optv": {
+        "background_solid": "Solid background", "scheme": "By scheme", "opacity": "Opacity", "bar_autoValues_count": "Up to 12 bars", "bar_autoValues_width": "Where they fit",
+        "fixed": "Fixed", "console": "As the console compares", "grafana": "As Grafana documents", "logs_streamLabels_fixed": "Namespace, pod and container", "logs_streamLabels_unique": "Stream labels the lines do not share", "logs_dedupRule_console": "Whole line or shape", "logs_dedupRule_grafana": "Lines in a row, as Grafana",
         "before": "Before", "center": "Centre", "after": "After", "sm": "Small", "md": "Medium", "lg": "Large", "allColumns": "every column",
         "lastNotNull": "Last (not null)", "last": "Last", "first": "First", "min": "Min", "max": "Max", "mean": "Mean", "sum": "Sum", "count": "Count",
         "none": "None", "list": "List", "table": "Table", "bottom": "Bottom", "right": "Right", "left": "Left", "hidden": "Hidden", "multi": "All series", "single": "One series",
         "desc": "Descending", "asc": "Ascending", "line": "Line", "bars": "Bars", "points": "Points", "linear": "Straight", "smooth": "Smooth", "stepBefore": "Step before", "stepAfter": "Step after",
         "auto": "Auto", "always": "Always", "never": "Never", "normal": "Normal", "percent": "Percent (100%)", "gap": "Within gap", "area": "Area", "off": "Off", "line+area": "Line and area",
         "log": "Logarithmic", "value": "Value", "background": "Background", "value_and_name": "Value and name", "name": "Name", "basic": "Basic", "lcd": "LCD",
-        "color-background": "Coloured background", "gauge": "Gauge", "circle": "Circle", "gauge_shape_gauge": "Arc", "gauge_shape_circle": "Circle", "solid": "Solid", "dash": "Dashed", "dot": "Dotted", "exact": "Exact", "numbers": "Ignoring numbers", "signature": "By shape", "Descending": "Newest first", "Ascending": "Oldest first", "truncate": "Cut with …", "wrap": "Wrap over lines", "lines": "Lines", "points+lines": "Points and lines", "square": "Square", "symlog": "Symlogarithmic", "10": "10", "2": "2", "text": "Text", "series": "Series colour", "all": "All series", "filtered": "Only the filtered series", "negative-Y": "Negative Y", "constant": "Constant", "ms": "Milliseconds", "ns": "Nanoseconds", "default": "Default", "small": "Small", "unique": "Unshared labels", "common": "Shared labels too", "logs_resolution_none": "Seconds", "logs_labelRule_all": "All labels on every line", "logs_labelRule_unique": "Only the labels the lines do not share", "logs_labelRule_common": "Shared labels above, the rest on the lines", "sidebar": "Side panel", "inline": "Inline", "color-text": "Coloured text", "pill": "Pill", "json-view": "JSON view", "gradient": "Gradient", "rollout": "Rollouts", "warning": "Warnings", "event": "Events", "query": "Queries", "note": "Notes", "horizontal": "Horizontal", "vertical": "Vertical", "standard": "Standard", "inverted": "Inverted", "same_as_value": "Same as the value", "rounded": "Rounded", "flat": "Flat", "manual": "Manual", "color": "Value colour", "top": "Top"
+        "color-background": "Coloured background", "gauge": "Gauge", "circle": "Circle", "gauge_shape_gauge": "Arc", "gauge_shape_circle": "Circle", "solid": "Solid", "dash": "Dashed", "dot": "Dotted", "exact": "Exact", "numbers": "Ignoring numbers", "signature": "By shape", "Descending": "Newest first", "Ascending": "Oldest first", "truncate": "Cut with …", "wrap": "Wrap over lines", "lines": "Lines", "points+lines": "Points and lines", "square": "Square", "symlog": "Symlogarithmic", "10": "10", "2": "2", "text": "Text", "series": "Series colour", "all": "All series", "filtered": "Only the filtered series", "negative-Y": "Negative Y", "constant": "Constant", "ms": "Milliseconds", "ns": "Nanoseconds", "default": "Default", "small": "Small", "unique": "Unshared labels", "common": "Shared labels too", "logs_resolution_none": "Seconds", "logs_labelRule_all": "All labels on every line", "logs_labelRule_unique": "Only the labels the lines do not share", "logs_labelRule_common": "Shared labels above, the rest on the lines", "sidebar": "Side panel", "inline": "Inline", "color-text": "Coloured text", "pill": "Pill", "json-view": "JSON view", "gradient": "Gradient", "rollout": "Rollouts", "warning": "Warnings", "event": "Events", "query": "Queries", "note": "Notes", "horizontal": "Horizontal", "vertical": "Vertical", "standard": "Standard", "inverted": "Inverted", "same_as_value": "Same as the value", "dashed": "Dashed", "number": "Numbers", "mapped": "Value mappings", "capped": "Up to 120", "width": "By panel width", "rounded": "Rounded", "flat": "Flat", "manual": "Manual", "color": "Value colour", "top": "Top"
       },
       "qcard": {
         "reading": "Reading…", "series": "{{count}} series", "lines": "{{count}} lines", "series_one": "{{count}} series", "series_other": "{{count}} series", "lines_one": "{{count}} line", "lines_other": "{{count}} lines", "step": "step {{step}}",
@@ -3364,7 +3571,7 @@
         "removeStep": "Remove step {{n}}",
         "addStep": "Add step",
         "options": "Options (JSON)",
-        "optionsHint": "The kind's options as Grafana writes them, such as legend or reduceOptions.",
+        "optionsHint": "The kind's options as Grafana writes them, such as legend or reduceOptions. A value the import wrote and you delete here is saved as its default.",
         "place": "Place on the grid",
         "section": "Row",
         "x": "Column (from 0)",
@@ -3399,6 +3606,7 @@
             "rowTitle": "Row {{row}}: the title",
             "rowRepeat": "Row {{row}}: repeats by it",
             "rowShow": "Row {{row}}: a show rule reads it.",
+            "annotation": "Annotation {{name}}: the expression",
             "rowSelect": "Panel {{panel}}: a click on a row or a slice sets it.",
             "sectionVariable": { "expr": "Variable {{name}} of row {{row}}: the selector", "regex": "Variable {{name}} of row {{row}}: the pattern", "allValue": "Variable {{name}} of row {{row}}: the value of All" },
             "link": { "title": "Dashboard link {{link}}: the title", "url": "Dashboard link {{link}}: the address" },
@@ -3998,6 +4206,11 @@
       "pillOut": "Not {{group}}"
     },
     "canvas": {
+      "linksLeft_one": "{{count}} connection with an end that is not drawn is left out.",
+      "linksLeft": "{{count}} connections with an end that is not drawn are left out.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "reset": "Reset view",
       "none": "No elements to draw.",
       "summary_one": "Canvas of {{count}} element",
       "summary": "Canvas of {{count}} elements",
@@ -4006,6 +4219,8 @@
       "more": "{{count}} elements of a type that is not drawn are left out."
     },
     "geomap": {
+      "layersLeft": "Layers not drawn: {{names}}",
+      "asDots": "Icons and turns are drawn as dots.",
       "none": "No series or rows that name a place (lat and lon, or the layer's location).",
       "lines": "{{count}} lines",
       "lines_one": "{{count}} line",
@@ -4021,6 +4236,8 @@
       "legend": "Marker colours",
       "legendBase_one": "Base colour: {{count}} marker",
       "legendBase": "Base colour: {{count}} markers",
+      "legendFixed_one": "Fixed colour: {{count}} marker",
+      "legendFixed": "Fixed colour: {{count}} markers",
       "legendFrom_one": "From {{from}}: {{count}} marker",
       "legendFrom": "From {{from}}: {{count}} markers",
       "hidden": "{{count}} rows are at the same place as another and are hidden under its marker.",
@@ -4050,7 +4267,10 @@
       },
       "dashboards": {
         "none": "No dashboard you may list matches.",
-        "more": "The first {{shown}} are shown. Narrow the search to list others."
+        "more": "The first {{shown}} are shown. Narrow the search to list others.",
+        "starred": "Starred",
+        "recent": "Recently viewed",
+        "search": "Search"
       },
       "issues": {
         "none": "No issue found.",
@@ -4065,6 +4285,10 @@
         "warning": "Warning",
         "normal": "Normal",
         "source": "Source: the cluster's events and rollouts. Annotation tags are not used.",
+        "sourceNotes": "Source: the cluster's events and rollouts, and this dashboard's notes. Tags narrow the notes alone.",
+        "note": "Note",
+        "notesUnread": "The notes could not be read, so none are listed.",
+        "notesMore": "Some notes were left out: the server answered with its limit.",
         "cut": "Newest {{shown}} of {{total}} events since the range began were read; older ones in the range may be missing."
       },
       "graph": {
@@ -4216,6 +4440,7 @@
       "restoreTitle": "Restore version {{version}}?",
       "restoreMessage": "Version {{version}} is saved again as version {{next}}. The versions in between stay in the list.",
       "restoreKeeps": "Its name, folder and visibility stay as they are now: only its owner changes them.",
+      "restoreKeepsFolder": "The folder stays as it is now.",
       "defaultNote": "Restored version {{version}}",
       "restored": "Version {{from}} restored as version {{version}}.",
       "missing": "Not restored: {{reason}}",
@@ -4288,6 +4513,8 @@
       "droppedHint": "Keys of the Grafana instance that a dashboard here does not need, such as its id and version.",
       "preserved": "Kept for export",
       "preservedHint": "Keys the screens do not read, kept as they came.",
+      "filled": "Grafana defaults written",
+      "filledHint": "Keys the file did not have, written so that the panel looks as it did in Grafana. An export leaves out the ones you do not change.",
       "byNumber": "Or a grafana.com dashboard number",
       "byNumberHint": "The service reads {{host}} once, when you press the button, and stores the dashboard as it does an imported file. Where it goes is set above.",
       "byNumberInvalid": "A grafana.com dashboard number is a whole number, such as 1860, not a link or a name.",
@@ -4334,6 +4561,7 @@
       "download": "Download"
     }    ,
     "logView": {
+      "download": "Download", "downloadFolded_one": "{{count}} folded repeat is not in the file.", "downloadFolded": "{{count}} folded repeats are not in the file.", "pinnedGroup": {"error": "error + critical", "other": "not error or warn"}, "labelsCut": "Some labels of this read were left out: there were too many.", "labelGroup": {"streamLabels": "Stream labels", "metadata": "Structured metadata", "parsed": "Parsed fields", "fields": "Fields"},
       "pinned": "Pinned",
       "pinMine": "Pin for me",
       "pinShared": "Pin for everyone on this cluster",
@@ -4351,6 +4579,7 @@
       "volumeBasis_one": "Bars count the newest {{count}} line read; the hatched spans were not read.",
       "dragHint": "Drag across the bars to narrow the time range to that span.",
       "density": {
+        "critical_one": "{{count}} critical", "critical": "{{count}} critical", "info_one": "{{count}} info", "info": "{{count}} info", "debug_one": "{{count}} debug", "debug": "{{count}} debug", "trace_one": "{{count}} trace", "trace": "{{count}} trace",
         "error_one": "{{count}} error",
         "error": "{{count}} errors",
         "warn_one": "{{count}} warning",

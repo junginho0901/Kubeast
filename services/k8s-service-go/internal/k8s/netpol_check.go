@@ -140,6 +140,21 @@ type netpolResolved struct {
 type netpolReader struct {
 	cs          kubernetes.Interface
 	unevaluated func(ctx context.Context, namespace string) []NetpolUnevaluated
+	sources     map[NetpolRef]*netpolResolved // one request's: a trace checks the same sender leg after leg
+}
+
+func (r *netpolReader) source(ctx context.Context, ref NetpolRef, nsLabels map[string]map[string]string) (*netpolResolved, error) {
+	if got, ok := r.sources[ref]; ok {
+		return got, nil
+	}
+	got, err := r.resolve(ctx, ref, nsLabels)
+	if err == nil {
+		if r.sources == nil {
+			r.sources = map[NetpolRef]*netpolResolved{}
+		}
+		r.sources[ref] = got
+	}
+	return got, err
 }
 
 func (s *Service) netpolReader(ctx context.Context) (*netpolReader, error) {
@@ -199,7 +214,7 @@ func (r *netpolReader) check(ctx context.Context, src, dst NetpolRef, portSpec s
 		return nil, apierrors.NewBadRequest("a Service is not a source: name the pods or the workload")
 	}
 	nsLabels := map[string]map[string]string{}
-	from, err := r.resolve(ctx, src, nsLabels)
+	from, err := r.source(ctx, src, nsLabels)
 	if err != nil {
 		return nil, err
 	}
@@ -249,8 +264,13 @@ func (r *netpolReader) check(ctx context.Context, src, dst NetpolRef, portSpec s
 	res.Result = res.Checks[0].Result
 	if dst.Kind == "service" {
 		dnsLabels, _ := r.namespaceLabels(ctx, "kube-system", nsLabels)
-		if dnsEgressDenied(policies, srcEP, dnsLabels) {
+		switch dnsEgress(policies, srcEP, dnsLabels) {
+		case npeval.Denied:
 			res.Notes = append(res.Notes, noteDNSEgressDenied)
+		case npeval.Unknown:
+			if dnsLabels == nil {
+				res.Notes = append(res.Notes, noteDNSEgressUnknown)
+			}
 		}
 	}
 	for _, c := range res.Checks[1:] {
@@ -292,18 +312,22 @@ type netpolTarget struct {
 const (
 	noteTargetPortMissing = "target_port_not_on_pod"
 	noteDNSEgressDenied   = "dns_egress_denied"
+	noteDNSEgressUnknown  = "dns_egress_unknown"
 )
 
-// dnsEgressDenied: a Service is usually reached by its name, which needs
+// dnsEgress: a Service is usually reached by its name, which needs
 // cluster DNS (pods k8s-app=kube-dns in kube-system, UDP 53). The source's own
 // egress policies decide whether it can ask; the Service IP works without.
-func dnsEgressDenied(policies []networkingv1.NetworkPolicy, src npeval.Endpoint, dnsNamespaceLabels map[string]string) bool {
+func dnsEgress(policies []networkingv1.NetworkPolicy, src npeval.Endpoint, dnsNamespaceLabels map[string]string) string {
 	dns := npeval.Endpoint{
 		Namespace: "kube-system", NamespaceLabels: dnsNamespaceLabels, Labels: map[string]string{"k8s-app": "kube-dns"},
 		Ports: []corev1.ContainerPort{{Name: "dns", ContainerPort: 53, Protocol: corev1.ProtocolUDP}, {Name: "dns-tcp", ContainerPort: 53, Protocol: corev1.ProtocolTCP}},
 	}
 	v := npeval.Check(policies, src, dns, corev1.ProtocolUDP, 53)
-	return v.Egress != nil && v.Egress.Result == npeval.Denied
+	if v.Egress == nil {
+		return ""
+	}
+	return v.Egress.Result
 }
 
 func netpolTargets(ep npeval.Endpoint, dst NetpolRef, svc *corev1.Service, portSpec string, protocol corev1.Protocol) ([]netpolTarget, error) {

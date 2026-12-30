@@ -219,6 +219,25 @@ func carryClusterCalls(plain, from context.Context) context.Context {
 	return plain
 }
 
+// carryOutcome notes in ctx's record what a read made apart from the request got, of a read the caller is answered
+// with: that the API server answered, or that the cluster was not reached.
+func carryOutcome(ctx context.Context, id cluster.ID, answered, unreached bool) {
+	calls, ok := ctx.Value(clusterCallsKey{}).(*ClusterCalls)
+	if !ok || calls.id != id {
+		return
+	}
+	if answered {
+		calls.began.Store(true)
+		calls.responded.Store(true)
+		calls.gotAnswer.Store(true)
+		calls.once.Do(calls.answered)
+	}
+	if unreached {
+		calls.began.Store(true)
+		calls.unreached.Store(true)
+	}
+}
+
 // Unreached says a call could not reach the cluster and none got a response, of whatever status.
 func (c *ClusterCalls) Unreached() bool { return c.unreached.Load() && !c.responded.Load() }
 

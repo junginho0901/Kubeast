@@ -1,0 +1,1471 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="candlestick-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "185"
+       <span>
+        "98"
+     <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:00:00: open 125, high 152, low 98, close 129, volume 935"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="28.827586" y2="76">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="48.91954">
+      <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:05:00: open 140, high 170, low 110, close 145, volume 1040"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="13.103448" y2="65.517241">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="34.942529">
+      <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:10:00: open 139, high 166, low 112, close 143, volume 949"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="16.597701" y2="63.770115">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="36.689655">
+      <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:15:00: open 143, high 173, low 113, close 148, volume 1043"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="10.482759" y2="62.896552">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="32.321839">
+      <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:20:00: open 134, high 161, low 107, close 139, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="20.965517" y2="68.137931">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="40.183908">
+      <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:25:00: open 149, high 179, low 119, close 154, volume 1049"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="5.241379" y2="57.655172">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="27.08046">
+      <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:30:00: open 134, high 161, low 107, close 138, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="20.965517" y2="68.137931">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="41.057471">
+      <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:35:00: open 155, high 185, low 125, close 160, volume 1055"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="0" y2="52.413793">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="21.83908">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "2026-01-15 00:00:00"
+      <span>
+       "2026-01-15 01:00:00"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+          <span class="@9babac18" style="background:var(--color-series-4)">
+         <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+          <span class="min-w-0 truncate">
+           "close"
+== csv
+time,open,high,low,close,volume
+2026-01-15T00:00:00.000Z,125,152,98,129,935
+2026-01-15T00:05:00.000Z,140,170,110,145,1040
+2026-01-15T00:10:00.000Z,139,166,112,143,949
+2026-01-15T00:15:00.000Z,143,173,113,148,1043
+2026-01-15T00:20:00.000Z,134,161,107,139,944
+2026-01-15T00:25:00.000Z,149,179,119,154,1049
+2026-01-15T00:30:00.000Z,134,161,107,138,944
+2026-01-15T00:35:00.000Z,155,185,125,160,1055
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="candlestick-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "1000.0 B"
+       <span>
+        "0.0 B"
+     <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+      <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+      <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+      <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+      <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+      <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+      <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+      <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "2026-01-15 00:00:00"
+      <span>
+       "2026-01-15 01:00:00"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+          <span class="@9babac18" style="background:var(--color-series-4)">
+         <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+          <span class="min-w-0 truncate">
+           "close"
+== csv
+time,open,high,low,close,volume
+2026-01-15T00:00:00.000Z,125,152,98,129,935
+2026-01-15T00:05:00.000Z,140,170,110,145,1040
+2026-01-15T00:10:00.000Z,139,166,112,143,949
+2026-01-15T00:15:00.000Z,143,173,113,148,1043
+2026-01-15T00:20:00.000Z,134,161,107,139,944
+2026-01-15T00:25:00.000Z,149,179,119,154,1049
+2026-01-15T00:30:00.000Z,134,161,107,138,944
+2026-01-15T00:35:00.000Z,155,185,125,160,1055
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@a99abeb3">
+    <div class="@9a602e03" data-testid="candlestick-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "1000.0 B"
+       <span>
+        "0.0 B"
+     <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+      <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+      <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+      <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+      <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+      <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+      <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+      <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+       <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "2026-01-15 00:00:00"
+      <span>
+       "2026-01-15 01:00:00"
+    <div class="flex min-h-0 shrink-0">
+     <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
+      <div class="@b5a806a1">
+       <table class="@39a2e0c8" data-testid="xy-legend">
+        <thead>
+         <tr>
+          <th class="px-1 py-0.5 font-medium" scope="col">
+           "Series"
+          <th aria-sort="descending" class="@dd3fe637" scope="col">
+           <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+            <span class="truncate">
+             "Max"
+            <span aria-hidden="true">
+             "▼"
+          <th aria-sort="none" class="@dd3fe637" scope="col">
+           <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+            <span class="truncate">
+             "Mean"
+            <span aria-hidden="true">
+        <tbody>
+         <tr class="@cdcf4747" data-testid="xy-legend-row">
+          <td class="@8faacb8d">
+           <div class="@8232644d">
+            <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+             <span class="@9babac18" style="background:var(--color-series-4)">
+            <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+             <span class="@828514a7">
+              "close"
+          <td class="@2bade620" data-testid="xy-legend-value">
+           "160.0 B"
+          <td class="@2bade620" data-testid="xy-legend-value">
+           "144.5 B"
+== csv
+time,open,high,low,close,volume
+2026-01-15T00:00:00.000Z,125,152,98,129,935
+2026-01-15T00:05:00.000Z,140,170,110,145,1040
+2026-01-15T00:10:00.000Z,139,166,112,143,949
+2026-01-15T00:15:00.000Z,143,173,113,148,1043
+2026-01-15T00:20:00.000Z,134,161,107,139,944
+2026-01-15T00:25:00.000Z,149,179,119,154,1049
+2026-01-15T00:30:00.000Z,134,161,107,138,944
+2026-01-15T00:35:00.000Z,155,185,125,160,1055
+
+
+### legend.show=false (against full)
+@@ 70
+-     <div class="flex min-h-0 shrink-0">
+-      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
+-       <div class="@b5a806a1">
+-        <table class="@39a2e0c8" data-testid="xy-legend">
+-         <thead>
+-          <tr>
+-           <th class="px-1 py-0.5 font-medium" scope="col">
+-            "Series"
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+-           <th aria-sort="none" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Mean"
+-             <span aria-hidden="true">
+-         <tbody>
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-4)">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+-              <span class="@828514a7">
+-               "close"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "160.0 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "144.5 B"
+### without legend.mode (against full)
+### without legend.placement (against full)
+@@ 5
+-    <div class="@a99abeb3">
++    <div class="@058e6439">
+@@ 70
+-     <div class="flex min-h-0 shrink-0">
+-      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
++     <div class="@65cf1586">
++      <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+### legend.calcs=["last"] (against full)
+@@ 78
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 85
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Last (descending, ascending, then the answer's order)" type="button">
+-              "Mean"
++              "Last"
+@@ 100
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "144.5 B"
+### legend.calcs=["min"] (against full)
+@@ 78
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 85
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Min (descending, ascending, then the answer's order)" type="button">
+-              "Mean"
++              "Min"
+@@ 99
+-            "160.0 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "144.5 B"
++            "129.0 B"
+### legend.calcs=["max"] (against full)
+@@ 84
+-           <th aria-sort="none" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Mean"
+-             <span aria-hidden="true">
+@@ 100
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "144.5 B"
+### legend.calcs=["mean"] (against full)
+@@ 78
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 98
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "160.0 B"
+### legend.calcs=["sum"] (against full)
+@@ 78
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 85
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Sum (descending, ascending, then the answer's order)" type="button">
+-              "Mean"
++              "Sum"
+@@ 99
+-            "160.0 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "144.5 B"
++            "1.1 KiB"
+### without legend.calcs (against full)
+@@ 72
+-       <div class="@b5a806a1">
+-        <table class="@39a2e0c8" data-testid="xy-legend">
+-         <thead>
+-          <tr>
+-           <th class="px-1 py-0.5 font-medium" scope="col">
+-            "Series"
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+-           <th aria-sort="none" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Mean"
+-             <span aria-hidden="true">
+-         <tbody>
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-4)">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+-              <span class="@828514a7">
+-               "close"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "160.0 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "144.5 B"
++       <ul class="@70110c61" data-testid="xy-legend">
++        <li class="@eefebce1" data-testid="xy-legend-row">
++         <div class="@8232644d">
++          <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
++           <span class="@9babac18" style="background:var(--color-series-4)">
++          <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
++           <span class="@828514a7">
++            "close"
+### without legend.sortBy (against full)
+@@ 78
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
++           <th aria-sort="none" class="@dd3fe637" scope="col">
+@@ 83
+-              "▼"
+### without legend.sortDesc (against full)
+@@ 78
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
++           <th aria-sort="ascending" class="@dd3fe637" scope="col">
+@@ 83
+-              "▼"
++              "▲"
+### without legend.width (against full)
+@@ 71
+-      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
++      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="maxWidth:40%">
+### legend.limit=1000 (against full)
+### without legend.limit (against full)
+### without legend.overflow (against full)
+@@ 96
+-              <span class="@828514a7">
++              <span class="min-w-0 truncate">
+### mode="candles" (against full)
+@@ 20
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="84.8" y2="90.2">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="87.1">
+@@ 26
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="83" y2="89">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="85.5">
+@@ 32
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="83.4" y2="88.8">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="85.7">
+@@ 38
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="82.7" y2="88.7">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="85.2">
+@@ 44
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="83.9" y2="89.3">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="86.1">
+@@ 50
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="82.1" y2="88.1">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="84.6">
+@@ 56
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="83.9" y2="89.3">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="86.2">
+@@ 62
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="81.5" y2="87.5">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="84">
+### mode="volume" (against full)
+@@ 10
+-         "1000.0 B"
+@@ 12
+-         "0.0 B"
+@@ 21
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+@@ 27
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+@@ 33
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+@@ 39
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+@@ 45
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+@@ 51
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+@@ 57
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+@@ 63
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
+### candleStyle="ohlcbars" (against full)
+@@ 21
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
++        <path class="@731909f3" d="M0 64.448V68.552M-2.5 66.5H0M0 66.196H2.5" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 27
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
++        <path class="@731909f3" d="M8.333333 63.08V67.64M5.833333 65.36H8.333333M8.333333 64.98H10.833333" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 33
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
++        <path class="@731909f3" d="M16.666667 63.384V67.488M14.166667 65.436H16.666667M16.666667 65.132H19.166667" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 39
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
++        <path class="@731909f3" d="M25 62.852V67.412M22.5 65.132H25M25 64.752H27.5" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 45
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
++        <path class="@731909f3" d="M33.333333 63.764V67.868M30.833333 65.816H33.333333M33.333333 65.436H35.833333" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 51
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
++        <path class="@731909f3" d="M41.666667 62.396V66.956M39.166667 64.676H41.666667M41.666667 64.296H44.166667" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 57
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
++        <path class="@731909f3" d="M50 63.764V67.868M47.5 65.816H50M50 65.512H52.5" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+@@ 63
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++        <path class="@731909f3" d="M58.333333 61.94V66.5M55.833333 64.22H58.333333M58.333333 63.84H60.833333" fill="none" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke">
+### colorStrategy="close-close" (against full)
+@@ 13
+-      <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++      <svg aria-label="8 candles: 5 closed at or above where they opened, 3 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 29
+-       <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
++       <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="false">
+@@ 41
+-       <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
++       <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="false">
+@@ 53
+-       <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
++       <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="false">
+### open="web-a" (against full)
+@@ 13
+-      <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++      <svg aria-label="2 candles: 2 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
++       <g data-close="149" data-high="149" data-hollow="true" data-low="125" data-open="125" data-testid="candle" data-up="true">
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+-       <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
++         "2026-01-15 00:00:00: open 125.0 B, high 149.0 B, low 125.0 B, close 149.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="85.1" y2="87.5">
++        <rect class="@731909f3" fill="none" height="2.4" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="10" y="85.1">
++       <g data-close="155" data-high="155" data-hollow="true" data-low="134" data-open="134" data-testid="candle" data-up="true">
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+-       <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+-       <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+-       <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+-       <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+-       <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+-       <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++         "2026-01-15 00:30:00: open 134.0 B, high 155.0 B, low 134.0 B, close 155.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="75" x2="75" y1="84.5" y2="86.6">
++        <rect class="@731909f3" fill="none" height="2.1" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="60" y="84.5">
+@@ 93
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-4)">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
++             <button aria-label="Show or hide open" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide open" type="button">
++              <span class="@9babac18" style="background:var(--color-series-1)">
++             <button aria-label="Show only open (again: show all). Ctrl or Cmd: show or hide open" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only open (again: show all). Ctrl or Cmd: show or hide open" type="button">
+-               "close"
++               "open"
+-            "160.0 B"
++            "155.0 B"
+-            "144.5 B"
++            "139.9 B"
++   <p class="@9abe3993" data-testid="candlestick-one-series">
++    "Only open is drawn as candles; 4 other series are not drawn."
+### high="web-a" (against full)
+@@ 13
+-      <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++      <svg aria-label="2 candles: 2 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
++       <g data-close="149" data-high="149" data-hollow="true" data-low="125" data-open="125" data-testid="candle" data-up="true">
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+-       <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
++         "2026-01-15 00:00:00: open 125.0 B, high 149.0 B, low 125.0 B, close 149.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="85.1" y2="87.5">
++        <rect class="@731909f3" fill="none" height="2.4" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="10" y="85.1">
++       <g data-close="155" data-high="155" data-hollow="true" data-low="134" data-open="134" data-testid="candle" data-up="true">
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+-       <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+-       <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+-       <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+-       <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+-       <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+-       <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++         "2026-01-15 00:30:00: open 134.0 B, high 155.0 B, low 134.0 B, close 155.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="75" x2="75" y1="84.5" y2="86.6">
++        <rect class="@731909f3" fill="none" height="2.1" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="60" y="84.5">
+@@ 93
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-4)">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
++             <button aria-label="Show or hide open" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide open" type="button">
++              <span class="@9babac18" style="background:var(--color-series-1)">
++             <button aria-label="Show only open (again: show all). Ctrl or Cmd: show or hide open" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only open (again: show all). Ctrl or Cmd: show or hide open" type="button">
+-               "close"
++               "open"
+-            "160.0 B"
++            "155.0 B"
+-            "144.5 B"
++            "139.9 B"
++   <p class="@9abe3993" data-testid="candlestick-one-series">
++    "Only open is drawn as candles; 4 other series are not drawn."
+### low="web-a" (against full)
+@@ 13
+-      <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++      <svg aria-label="2 candles: 2 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
++       <g data-close="149" data-high="149" data-hollow="true" data-low="125" data-open="125" data-testid="candle" data-up="true">
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+-       <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
++         "2026-01-15 00:00:00: open 125.0 B, high 149.0 B, low 125.0 B, close 149.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="85.1" y2="87.5">
++        <rect class="@731909f3" fill="none" height="2.4" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="10" y="85.1">
++       <g data-close="155" data-high="155" data-hollow="true" data-low="134" data-open="134" data-testid="candle" data-up="true">
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+-       <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+-       <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+-       <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+-       <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+-       <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+-       <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++         "2026-01-15 00:30:00: open 134.0 B, high 155.0 B, low 134.0 B, close 155.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="75" x2="75" y1="84.5" y2="86.6">
++        <rect class="@731909f3" fill="none" height="2.1" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="60" y="84.5">
+@@ 93
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-4)">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
++             <button aria-label="Show or hide open" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide open" type="button">
++              <span class="@9babac18" style="background:var(--color-series-1)">
++             <button aria-label="Show only open (again: show all). Ctrl or Cmd: show or hide open" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only open (again: show all). Ctrl or Cmd: show or hide open" type="button">
+-               "close"
++               "open"
+-            "160.0 B"
++            "155.0 B"
+-            "144.5 B"
++            "139.9 B"
++   <p class="@9abe3993" data-testid="candlestick-one-series">
++    "Only open is drawn as candles; 4 other series are not drawn."
+### close="web-a" (against full)
+@@ 13
+-      <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++      <svg aria-label="2 candles: 2 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
++       <g data-close="149" data-high="149" data-hollow="true" data-low="125" data-open="125" data-testid="candle" data-up="true">
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+-       <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
++         "2026-01-15 00:00:00: open 125.0 B, high 149.0 B, low 125.0 B, close 149.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="85.1" y2="87.5">
++        <rect class="@731909f3" fill="none" height="2.4" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="10" y="85.1">
++       <g data-close="155" data-high="155" data-hollow="true" data-low="134" data-open="134" data-testid="candle" data-up="true">
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+-       <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+-       <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+-       <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+-       <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+-       <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+-       <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+-        <title>
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++         "2026-01-15 00:30:00: open 134.0 B, high 155.0 B, low 134.0 B, close 155.0 B"
++        <line class="@731909f3" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="75" x2="75" y1="84.5" y2="86.6">
++        <rect class="@731909f3" fill="none" height="2.1" stroke="var(--color-series-1)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="30" x="60" y="84.5">
+@@ 93
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-4)">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
++             <button aria-label="Show or hide open" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide open" type="button">
++              <span class="@9babac18" style="background:var(--color-series-1)">
++             <button aria-label="Show only open (again: show all). Ctrl or Cmd: show or hide open" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only open (again: show all). Ctrl or Cmd: show or hide open" type="button">
+-               "close"
++               "open"
+-            "160.0 B"
++            "155.0 B"
+-            "144.5 B"
++            "139.9 B"
++   <p class="@9abe3993" data-testid="candlestick-one-series">
++    "Only open is drawn as candles; 4 other series are not drawn."
+### volume="web-a" (against full)
+@@ 19
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
++         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="84.8" y2="90.2">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="87.1">
+@@ 25
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
++         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="83" y2="89">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="85.5">
+@@ 31
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
++         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="83.4" y2="88.8">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="85.7">
+@@ 37
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
++         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="82.7" y2="88.7">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="85.2">
+@@ 43
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
++         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="83.9" y2="89.3">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="86.1">
+@@ 49
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
++         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="82.1" y2="88.1">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="84.6">
+@@ 55
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
++         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="83.9" y2="89.3">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="86.2">
+@@ 61
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B"
++        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="81.5" y2="87.5">
++        <rect class="@731909f3" fill="none" height="0.5" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="84">
+### field displayName (against full)
+@@ 93
+-             <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
++             <button aria-label="Show or hide  x" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide  x" type="button">
+-             <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
++             <button aria-label="Show only  x (again: show all). Ctrl or Cmd: show or hide  x" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only  x (again: show all). Ctrl or Cmd: show or hide  x" type="button">
+-               "close"
++               " x"
+### field mappings (against full)
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 20
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="64.448" y2="68.552">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="66.196">
+@@ 26
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="63.08" y2="67.64">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="64.98">
+@@ 32
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="63.384" y2="67.488">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="65.132">
+@@ 38
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="62.852" y2="67.412">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="64.752">
+@@ 44
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="63.764" y2="67.868">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="65.436">
+@@ 50
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="62.396" y2="66.956">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="64.296">
+@@ 56
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="63.764" y2="67.868">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="65.512">
+@@ 62
+-        <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+-        <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
+-        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
++        <rect class="@731909f3" fill="var(--color-state-info)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
++        <line class="@731909f3" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="61.94" y2="66.5">
++        <rect class="@731909f3" fill="none" height="0.4" stroke="var(--color-state-info)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="63.84">
+@@ 94
+-              <span class="@9babac18" style="background:var(--color-series-4)">
++              <span class="@9babac18" style="background:var(--color-state-info)">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 10
+-         "1000.0 B"
++         "100000.0%"
+-         "0.0 B"
++         "0.0%"
+@@ 19
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
++         "2026-01-15 00:00:00: open 12500.0%, high 15200.0%, low 9800.0%, close 12900.0%, volume 935"
+@@ 25
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
++         "2026-01-15 00:05:00: open 14000.0%, high 17000.0%, low 11000.0%, close 14500.0%, volume 1040"
+@@ 31
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
++         "2026-01-15 00:10:00: open 13900.0%, high 16600.0%, low 11200.0%, close 14300.0%, volume 949"
+@@ 37
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
++         "2026-01-15 00:15:00: open 14300.0%, high 17300.0%, low 11300.0%, close 14800.0%, volume 1043"
+@@ 43
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
++         "2026-01-15 00:20:00: open 13400.0%, high 16100.0%, low 10700.0%, close 13900.0%, volume 944"
+@@ 49
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
++         "2026-01-15 00:25:00: open 14900.0%, high 17900.0%, low 11900.0%, close 15400.0%, volume 1049"
+@@ 55
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
++         "2026-01-15 00:30:00: open 13400.0%, high 16100.0%, low 10700.0%, close 13800.0%, volume 944"
+@@ 61
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
++         "2026-01-15 00:35:00: open 15500.0%, high 18500.0%, low 12500.0%, close 16000.0%, volume 1055"
+@@ 99
+-            "160.0 B"
++            "16000.0%"
+-            "144.5 B"
++            "14450.0%"
+### field unit-seconds (against full)
+@@ 10
+-         "1000.0 B"
++         "16.7 min"
+-         "0.0 B"
++         "0 s"
+@@ 19
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
++         "2026-01-15 00:00:00: open 2.1 min, high 2.5 min, low 1.6 min, close 2.2 min, volume 935"
+@@ 25
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
++         "2026-01-15 00:05:00: open 2.3 min, high 2.8 min, low 1.8 min, close 2.4 min, volume 1040"
+@@ 31
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
++         "2026-01-15 00:10:00: open 2.3 min, high 2.8 min, low 1.9 min, close 2.4 min, volume 949"
+@@ 37
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
++         "2026-01-15 00:15:00: open 2.4 min, high 2.9 min, low 1.9 min, close 2.5 min, volume 1043"
+@@ 43
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
++         "2026-01-15 00:20:00: open 2.2 min, high 2.7 min, low 1.8 min, close 2.3 min, volume 944"
+@@ 49
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
++         "2026-01-15 00:25:00: open 2.5 min, high 3.0 min, low 2.0 min, close 2.6 min, volume 1049"
+@@ 55
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
++         "2026-01-15 00:30:00: open 2.2 min, high 2.7 min, low 1.8 min, close 2.3 min, volume 944"
+@@ 61
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
++         "2026-01-15 00:35:00: open 2.6 min, high 3.1 min, low 2.1 min, close 2.7 min, volume 1055"
+@@ 99
+-            "160.0 B"
++            "2.7 min"
+-            "144.5 B"
++            "2.4 min"
+### field unit-text (against full)
+@@ 10
+-         "1000.0 B"
++         "1000.0 widgets"
+-         "0.0 B"
++         "0.0 widgets"
+@@ 19
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
++         "2026-01-15 00:00:00: open 125.0 widgets, high 152.0 widgets, low 98.0 widgets, close 129.0 widgets, volume 935"
+@@ 25
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
++         "2026-01-15 00:05:00: open 140.0 widgets, high 170.0 widgets, low 110.0 widgets, close 145.0 widgets, volume 1040"
+@@ 31
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
++         "2026-01-15 00:10:00: open 139.0 widgets, high 166.0 widgets, low 112.0 widgets, close 143.0 widgets, volume 949"
+@@ 37
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
++         "2026-01-15 00:15:00: open 143.0 widgets, high 173.0 widgets, low 113.0 widgets, close 148.0 widgets, volume 1043"
+@@ 43
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
++         "2026-01-15 00:20:00: open 134.0 widgets, high 161.0 widgets, low 107.0 widgets, close 139.0 widgets, volume 944"
+@@ 49
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
++         "2026-01-15 00:25:00: open 149.0 widgets, high 179.0 widgets, low 119.0 widgets, close 154.0 widgets, volume 1049"
+@@ 55
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
++         "2026-01-15 00:30:00: open 134.0 widgets, high 161.0 widgets, low 107.0 widgets, close 138.0 widgets, volume 944"
+@@ 61
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
++         "2026-01-15 00:35:00: open 155.0 widgets, high 185.0 widgets, low 125.0 widgets, close 160.0 widgets, volume 1055"
+@@ 99
+-            "160.0 B"
++            "160.0 widgets"
+-            "144.5 B"
++            "144.5 widgets"
+### field unit-si (against full)
+@@ 10
+-         "1000.0 B"
++         "1.0 kW"
+-         "0.0 B"
++         "0.0 W"
+@@ 19
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
++         "2026-01-15 00:00:00: open 125.0 W, high 152.0 W, low 98.0 W, close 129.0 W, volume 935"
+@@ 25
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
++         "2026-01-15 00:05:00: open 140.0 W, high 170.0 W, low 110.0 W, close 145.0 W, volume 1040"
+@@ 31
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
++         "2026-01-15 00:10:00: open 139.0 W, high 166.0 W, low 112.0 W, close 143.0 W, volume 949"
+@@ 37
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
++         "2026-01-15 00:15:00: open 143.0 W, high 173.0 W, low 113.0 W, close 148.0 W, volume 1043"
+@@ 43
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
++         "2026-01-15 00:20:00: open 134.0 W, high 161.0 W, low 107.0 W, close 139.0 W, volume 944"
+@@ 49
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
++         "2026-01-15 00:25:00: open 149.0 W, high 179.0 W, low 119.0 W, close 154.0 W, volume 1049"
+@@ 55
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
++         "2026-01-15 00:30:00: open 134.0 W, high 161.0 W, low 107.0 W, close 138.0 W, volume 944"
+@@ 61
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
++         "2026-01-15 00:35:00: open 155.0 W, high 185.0 W, low 125.0 W, close 160.0 W, volume 1055"
+@@ 99
+-            "160.0 B"
++            "160.0 W"
+-            "144.5 B"
++            "144.5 W"
+### field thresholds-percentage (against full)
+### override unit (against full)
+### override decimals (against full)
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="candlestick-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "185"
+       <span>
+        "98"
+     <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:00:00: open 125, high 152, low 98, close 129, volume 935"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="28.827586" y2="76">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="48.91954">
+      <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:05:00: open 140, high 170, low 110, close 145, volume 1040"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="13.103448" y2="65.517241">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="34.942529">
+      <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:10:00: open 139, high 166, low 112, close 143, volume 949"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="16.597701" y2="63.770115">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="36.689655">
+      <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:15:00: open 143, high 173, low 113, close 148, volume 1043"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="10.482759" y2="62.896552">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="32.321839">
+      <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:20:00: open 134, high 161, low 107, close 139, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="20.965517" y2="68.137931">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="40.183908">
+      <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:25:00: open 149, high 179, low 119, close 154, volume 1049"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="5.241379" y2="57.655172">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="27.08046">
+      <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:30:00: open 134, high 161, low 107, close 138, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="20.965517" y2="68.137931">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="41.057471">
+      <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:35:00: open 155, high 185, low 125, close 160, volume 1055"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="0" y2="52.413793">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="21.83908">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "2026-01-15 00:00:00"
+      <span>
+       "2026-01-15 01:00:00"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+          <span class="@9babac18" style="background:var(--color-series-4)">
+         <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+          <span class="min-w-0 truncate">
+           "close"
+== csv
+time,open,high,low,close,volume
+2026-01-15T00:00:00.000Z,125,152,98,129,935
+2026-01-15T00:05:00.000Z,140,170,110,145,1040
+2026-01-15T00:10:00.000Z,139,166,112,143,949
+2026-01-15T00:15:00.000Z,143,173,113,148,1043
+2026-01-15T00:20:00.000Z,134,161,107,139,944
+2026-01-15T00:25:00.000Z,149,179,119,154,1049
+2026-01-15T00:30:00.000Z,134,161,107,138,944
+2026-01-15T00:35:00.000Z,155,185,125,160,1055
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+### annotations
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="candlestick-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "185"
+       <span>
+        "98"
+     <svg aria-label="8 candles: 8 closed at or above where they opened, 0 lower." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-close="129" data-high="152" data-hollow="true" data-low="98" data-open="125" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:00:00: open 125, high 152, low 98, close 129, volume 935"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.49763" width="5" x="-2.5" y="80.50237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="0" x2="0" y1="28.827586" y2="76">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="-2.5" y="48.91954">
+      <g data-close="145" data-high="170" data-hollow="true" data-low="110" data-open="140" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:05:00: open 140, high 170, low 110, close 145, volume 1040"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.687204" width="5" x="5.833333" y="78.312796">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="8.333333" x2="8.333333" y1="13.103448" y2="65.517241">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="5.833333" y="34.942529">
+      <g data-close="143" data-high="166" data-hollow="true" data-low="112" data-open="139" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:10:00: open 139, high 166, low 112, close 143, volume 949"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.789573" width="5" x="14.166667" y="80.210427">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="16.666667" x2="16.666667" y1="16.597701" y2="63.770115">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="14.166667" y="36.689655">
+      <g data-close="148" data-high="173" data-hollow="true" data-low="113" data-open="143" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:15:00: open 143, high 173, low 113, close 148, volume 1043"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.749763" width="5" x="22.5" y="78.250237">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="25" x2="25" y1="10.482759" y2="62.896552">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="22.5" y="32.321839">
+      <g data-close="139" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:20:00: open 134, high 161, low 107, close 139, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="30.833333" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="33.333333" x2="33.333333" y1="20.965517" y2="68.137931">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="30.833333" y="40.183908">
+      <g data-close="154" data-high="179" data-hollow="true" data-low="119" data-open="149" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:25:00: open 149, high 179, low 119, close 154, volume 1049"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="21.874882" width="5" x="39.166667" y="78.125118">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="41.666667" x2="41.666667" y1="5.241379" y2="57.655172">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="39.166667" y="27.08046">
+      <g data-close="138" data-high="161" data-hollow="true" data-low="107" data-open="134" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:30:00: open 134, high 161, low 107, close 138, volume 944"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="19.685308" width="5" x="47.5" y="80.314692">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="50" x2="50" y1="20.965517" y2="68.137931">
+       <rect class="@731909f3" fill="none" height="3.494253" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="47.5" y="41.057471">
+      <g data-close="160" data-high="185" data-hollow="true" data-low="125" data-open="155" data-testid="candle" data-up="true">
+       <title>
+        "2026-01-15 00:35:00: open 155, high 185, low 125, close 160, volume 1055"
+       <rect class="@731909f3" fill="var(--color-series-4)" fill-opacity="0.35" height="22" width="5" x="55.833333" y="78">
+       <line class="@731909f3" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" x1="58.333333" x2="58.333333" y1="0" y2="52.413793">
+       <rect class="@731909f3" fill="none" height="4.367816" stroke="var(--color-series-4)" stroke-width="1.5" vector-effect="non-scaling-stroke" width="5" x="55.833333" y="21.83908">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "2026-01-15 00:00:00"
+      <span>
+       "2026-01-15 01:00:00"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide close" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide close" type="button">
+          <span class="@9babac18" style="background:var(--color-series-4)">
+         <button aria-label="Show only close (again: show all). Ctrl or Cmd: show or hide close" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only close (again: show all). Ctrl or Cmd: show or hide close" type="button">
+          <span class="min-w-0 truncate">
+           "close"
+== csv
+time,open,high,low,close,volume
+2026-01-15T00:00:00.000Z,125,152,98,129,935
+2026-01-15T00:05:00.000Z,140,170,110,145,1040
+2026-01-15T00:10:00.000Z,139,166,112,143,949
+2026-01-15T00:15:00.000Z,143,173,113,148,1043
+2026-01-15T00:20:00.000Z,134,161,107,139,944
+2026-01-15T00:25:00.000Z,149,179,119,154,1049
+2026-01-15T00:30:00.000Z,134,161,107,138,944
+2026-01-15T00:35:00.000Z,155,185,125,160,1055
+
+
+### dist.tooltipMode="multi" (against full)
+### dist.tooltipMode="none" (against full)
+@@ 18
+-        <title>
+-         "2026-01-15 00:00:00: open 125.0 B, high 152.0 B, low 98.0 B, close 129.0 B, volume 935"
+@@ 24
+-        <title>
+-         "2026-01-15 00:05:00: open 140.0 B, high 170.0 B, low 110.0 B, close 145.0 B, volume 1040"
+@@ 30
+-        <title>
+-         "2026-01-15 00:10:00: open 139.0 B, high 166.0 B, low 112.0 B, close 143.0 B, volume 949"
+@@ 36
+-        <title>
+-         "2026-01-15 00:15:00: open 143.0 B, high 173.0 B, low 113.0 B, close 148.0 B, volume 1043"
+@@ 42
+-        <title>
+-         "2026-01-15 00:20:00: open 134.0 B, high 161.0 B, low 107.0 B, close 139.0 B, volume 944"
+@@ 48
+-        <title>
+-         "2026-01-15 00:25:00: open 149.0 B, high 179.0 B, low 119.0 B, close 154.0 B, volume 1049"
+@@ 54
+-        <title>
+-         "2026-01-15 00:30:00: open 134.0 B, high 161.0 B, low 107.0 B, close 138.0 B, volume 944"
+@@ 60
+-        <title>
+-         "2026-01-15 00:35:00: open 155.0 B, high 185.0 B, low 125.0 B, close 160.0 B, volume 1055"
+### draw.axes=true (against full)
+@@ 7
+-      <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+-       <div class="@d0fa9fdc">
+-        <span>
++      <div aria-hidden="true" class="@b4b8644f" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
++       <div class="@4b7f7182" data-testid="xy-ticks">
++        <span class="@041a8e67">
+-        <span>
++        <span class="@b1646a56" style="top:76%">
++        <span class="@b1646a56" style="top:60.8%">
++         "200.0 B"
++        <span class="@b1646a56" style="top:45.6%">
++         "400.0 B"
++        <span class="@b1646a56" style="top:30.4%">
++         "600.0 B"
++        <span class="@b1646a56" style="top:15.2%">
++         "800.0 B"
++        <span class="@1e79c4e4" style="top:0%">
++         "1000.0 B"
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="76" y2="76">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="60.8" y2="60.8">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="45.6" y2="45.6">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="30.4" y2="30.4">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="15.2" y2="15.2">
+-       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+-       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+### draw.marks=true (against full)
+### axes.label="web-a" (against full)
+### without axes.label (against full)
+### axes.width=3 (against full)
+### axes.width=1000 (against full)
+### without axes.width (against full)
+### axes.gridShow=false (against full)
+### without axes.gridShow (against full)
+### includeAllFields=true (against full)
+### classes
+@041a8e67 invisible whitespace-nowrap
+@058e6439 flex h-full min-h-0 gap-1.5 flex-col
+@0c514dcc -my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@1e79c4e4 absolute whitespace-nowrap right-0 
+@2bade620 whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral
+@39a2e0c8 w-full text-xs text-left
+@4b7f7182 relative min-h-0 font-mono text-right
+@65cf1586 flex max-h-[30%] min-h-0 flex-col gap-1
+@70110c61 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-col 
+@731909f3 forced-color-adjust-none
+@73e650b6 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@8232644d flex min-w-0 max-w-full items-center
+@828514a7 whitespace-normal [overflow-wrap:anywhere] text-left
+@8d85c921 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-wrap 
+@8faacb8d w-full min-w-[8ch] max-w-0 px-1
+@980361f4 flex flex-col gap-1 min-h-0
+@9a602e03 grid min-h-0 min-w-0 flex-1 grid-rows-[1fr_auto] gap-x-2 gap-y-1 text-xs text-fg-neutral-muted
+@9abe3993 shrink-0 text-xs text-fg-neutral-muted
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a99abeb3 flex h-full min-h-0 gap-1.5 flex-row
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@b1646a56 absolute whitespace-nowrap right-0 -translate-y-1/2
+@b25e0240 stroke-stroke-neutral-muted
+@b4b8644f flex min-w-0 gap-1 justify-end border-r pr-1 border-transparent
+@b5a806a1 overflow-auto text-xs text-fg-neutral-muted 
+@cdcf4747 group/vrow border-t border-stroke-neutral-muted
+@d0fa9fdc flex flex-col justify-between font-mono text-right
+@d2fd7155 h-full min-h-0 w-full overflow-visible
+@d620fadc flex justify-between font-mono
+@d77744a2 flex flex-col gap-1 max-h-full min-h-0 min-w-0 shrink-0
+@dd3fe637 whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium
+@eefebce1 group/vrow flex min-w-0 items-center gap-1
+@fb9b870a flex h-full min-h-0 flex-col gap-1

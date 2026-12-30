@@ -18,7 +18,7 @@ func TestMiddleware_ASessionThatCannotBeReadIsRefusedWith503NotSignedOut(t *test
 	tv := newTVServer(t, 3)
 	v := newTVValidator(j, tv, time.Millisecond, 5*time.Minute)
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mw := v.MiddlewareWithCookie("kubeast.token", ok)
+	mw := v.Middleware(ok)
 	call := func(token string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/namespaces", nil)
 		req.AddCookie(&http.Cookie{Name: "kubeast.token", Value: token})
@@ -146,7 +146,7 @@ func TestMiddleware_A404OfAnAuthServiceBefore078IsAReadThatFailed(t *testing.T) 
 	tv := newTVServer(t, 3)
 	v := newTVValidator(j, tv, time.Millisecond, 5*time.Minute)
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mw := v.MiddlewareWithCookie("kubeast.token", ok)
+	mw := v.Middleware(ok)
 	call := func(tvClaim int) int {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/namespaces", nil)
 		req.AddCookie(&http.Cookie{Name: "kubeast.token", Value: signWithTV(t, j.key, "k1", tvClaim)})

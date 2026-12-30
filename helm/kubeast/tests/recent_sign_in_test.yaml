@@ -1,0 +1,70 @@
+suite: asking who you are again — auth.recentSignInMinutes
+templates:
+  - configmap.yaml
+tests:
+  - it: hands auth-service 15 minutes by default
+    asserts:
+      - equal:
+          path: data.RECENT_SIGN_IN_MINUTES
+          value: "15"
+
+  - it: hands over 0, which asks nothing
+    set:
+      auth.recentSignInMinutes: 0
+    asserts:
+      - equal:
+          path: data.RECENT_SIGN_IN_MINUTES
+          value: "0"
+
+  - it: hands over a day
+    set:
+      auth.recentSignInMinutes: 1440
+    asserts:
+      - equal:
+          path: data.RECENT_SIGN_IN_MINUTES
+          value: "1440"
+
+  - it: asks the kind dev values no sooner than their token ends, which the e2e signs in with once
+    values:
+      - ../../../deploy/kind/values.yaml
+    asserts:
+      - equal:
+          path: data.RECENT_SIGN_IN_MINUTES
+          value: "480"
+        documentSelector:
+          path: metadata.name
+          value: kubeast-config
+
+  - it: hands over the provider prompt, auto by default
+    set:
+      auth.oidc.enabled: true
+      auth.oidc.issuerUrl: https://id.example.com
+      auth.oidc.clientId: kubeast
+      auth.oidc.redirectUrl: https://kubeast.example.com/api/v1/auth/oidc/callback
+    asserts:
+      - equal:
+          path: data.OIDC_REAUTH_PROMPT
+          value: auto
+
+  - it: hands over an empty prompt as empty
+    set:
+      auth.oidc.enabled: true
+      auth.oidc.issuerUrl: https://id.example.com
+      auth.oidc.clientId: kubeast
+      auth.oidc.redirectUrl: https://kubeast.example.com/api/v1/auth/oidc/callback
+      auth.oidc.reauthPrompt: ""
+    asserts:
+      - equal:
+          path: data.OIDC_REAUTH_PROMPT
+          value: ""
+
+  - it: refuses another prompt
+    set:
+      auth.oidc.enabled: true
+      auth.oidc.issuerUrl: https://id.example.com
+      auth.oidc.clientId: kubeast
+      auth.oidc.redirectUrl: https://kubeast.example.com/api/v1/auth/oidc/callback
+      auth.oidc.reauthPrompt: none
+    asserts:
+      - failedTemplate:
+          errorPattern: auth.oidc.reauthPrompt must be auto, login, select_account or empty

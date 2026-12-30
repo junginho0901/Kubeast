@@ -20,6 +20,7 @@ type Config struct {
 	AuthTokenVersionURL string
 	JWTIssuer           string
 	JWTAudience         string
+	AuthCookieName      string
 
 	// CORS
 	AllowedOrigins []string
@@ -41,6 +42,7 @@ func Load() Config {
 		AuthTokenVersionURL: pkgconfig.GetEnv("AUTH_TOKEN_VERSION_URL", "http://auth-service:8004/api/v1/auth/internal/token-version"),
 		JWTIssuer:           pkgconfig.GetEnv("JWT_ISSUER", "kubeast-auth"),
 		JWTAudience:         pkgconfig.GetEnv("JWT_AUDIENCE", "kubeast"),
+		AuthCookieName:      pkgconfig.GetEnv("AUTH_COOKIE_NAME", "kubeast.token"),
 
 		AllowedOrigins: pkgconfig.LookupEnvList("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173"),
 

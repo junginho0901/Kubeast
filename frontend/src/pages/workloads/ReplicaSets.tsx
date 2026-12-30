@@ -23,6 +23,7 @@ import { ReplicaSetFilters } from './replicasets/ReplicaSetFilters'
 import { ReplicaSetTable } from './replicasets/ReplicaSetTable'
 import { workloadStatusText } from '@/utils/workloadStatus'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -53,7 +54,7 @@ export default function ReplicaSets() {
     staleTime: 30000,
   })
 
-  const { data: replicasets, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'replicasets', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -62,6 +63,8 @@ export default function ReplicaSets() {
         : api.getReplicaSets(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('replicasets', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'replicasets', selectedNamespace] })
+  const replicasets = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.replicaset.create') && !writesRefused(selectedNamespace)
@@ -157,7 +160,7 @@ export default function ReplicaSets() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -179,7 +182,8 @@ export default function ReplicaSets() {
       source: 'base' as const,
       summary: `${nsLabel} ReplicaSet: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters, state: stateFilter ?? undefined },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedReplicaSets as unknown as Record<string, unknown>[], {
           total: sortedReplicaSets.length,
@@ -194,14 +198,14 @@ export default function ReplicaSets() {
         }),
       },
     }
-  }, [replicasets, pagedReplicaSets, sortedReplicaSets.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter])
+  }, [replicasets, pagedReplicaSets, sortedReplicaSets.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'replicasets', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'replicasets', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllReplicaSets(true)
-      : api.getReplicaSets(selectedNamespace, true)))
+      : api.getReplicaSets(selectedNamespace, true))))
 
   const createReplicaSetYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -267,7 +271,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('replicasets.searchPlaceholder', 'Search replicasets by name, namespace, owner, status, image, container or selector…')}
         allNamespacesLabel={tr('replicasets.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <StatCards
         cards={[
@@ -292,27 +299,29 @@ spec:
         </p>
       )}
 
-      <ReplicaSetTable
-        pagedReplicaSets={pagedReplicaSets}
-        sortedReplicaSetsLength={sortedReplicaSets.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <ReplicaSetTable
+          pagedReplicaSets={pagedReplicaSets}
+          sortedReplicaSetsLength={sortedReplicaSets.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

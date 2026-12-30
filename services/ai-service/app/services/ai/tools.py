@@ -1192,6 +1192,15 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "type": "object",
                 "properties": {
                     "namespace": {"type": "string", "description": "The namespace to map"},
+                    "group_by": {
+                        "type": "string",
+                        "enum": ["app"],
+                        "description": (
+                            "app adds each object's application and a summary per application: what was deployed together (an Argo CD app, "
+                            "a Helm release, or app.kubernetes.io/ labels). Read from marks on the objects, not proof of who deployed them. "
+                            "An object with no application has no such mark, unless it says application_unknown: then it could not be told"
+                        ),
+                    },
                     CALLS_PARAM: {
                         "type": "array",
                         "items": {"type": "string", "enum": ["calls"]},
@@ -1213,6 +1222,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "Change history, as the Timeline screen shows it: events and rollout revisions (each Deployment's ReplicaSets, each StatefulSet's and DaemonSet's "
                 "ControllerRevisions) of one namespace, one object or every namespace the user reads. Use it for \"what changed before this broke?\", then read one object with k8s_describe_resource. "
                 "summary counts every event of the window; events holds the newest (events_shown of events_matching, said in events_note when cut), so do not count from the rows. "
+                "summary.read_at, when there, is when it was read (a list read shortly before may answer), and time_range ends there. "
                 "rollouts_total is null with rollouts_note when the rollouts could not be read: not counted, not zero. With until_time or a kind without a name, narrowed.events_matching is null when the "
                 "list stopped before reaching them: not counted, not zero. Events typically live about an hour in the cluster."
                 + TIMELINE_CHANGES_DESCRIPTION
@@ -1349,6 +1359,29 @@ K8S_READONLY_TOOLS: List[Dict] = [
                     "destination_namespace": {"type": "string", "description": "Only applications deploying into this namespace"},
                     "only_problems": {"type": "boolean", "description": "Skip applications that are Synced and Healthy"},
                     "limit": {"type": "integer", "description": "Applications to return (default 50, max 100)"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "applications",
+            "description": (
+                "The applications of this cluster with each one's status, read as the user. An application is what was deployed together "
+                "(an Argo CD app, a Helm release, or app.kubernetes.io/ labels), read from marks on the objects, not proof of who deployed them. "
+                "status is that of its objects now; Argo CD's own sync and health are in gitops_status. "
+                "Without application: counts and at most 50 applications that have a workload, Pod, Service, Ingress or PersistentVolumeClaim, "
+                "problems first. With application: that one's objects, at most 200. "
+                "status unknown is one that could not be read; none is one that is stopped (see stopped) or has nothing with a status; "
+                "neither means healthy. application_not_read counts objects whose application could not be told, and kinds_not_read "
+                "were not read, so more may exist than is listed."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "application": {"type": "string", "description": "One application's name or key; a name that fits several is answered with the candidates"},
+                    "namespace": {"type": "string", "description": "Only this namespace (default every namespace the user may read)"},
                 },
             },
         },

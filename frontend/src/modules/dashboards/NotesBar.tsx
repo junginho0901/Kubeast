@@ -10,11 +10,14 @@ import { useTranslation } from 'react-i18next'
 import { DateTextInput } from '@/components/ui/DateTextInput'
 import { ConfirmContext } from '@/services/confirm'
 import AskNote from './ai/AskNote'
+import NoteEdit from './NoteEdit'
 import { annotationNote } from './ai/notes'
 import type { AnnotationMark } from './annotations'
 import { formatTime, zoneLabel } from './zoneTime'
 import { handAnnotationsApi, isoOfLocalInput, localInputValue, noteProblem, notesKey, notesRange, NOTE_MAX_CHARS } from './handAnnotations'
 import { errorText } from './variableState'
+import { keepSameRead } from '@/utils/keepSameRead'
+import { refusedViewOnlyBy } from './writes'
 import { failedNotice, useScreenNotice } from './screenNotices'
 import { Avatar } from '@/components/ui/Avatar'
 import { headClass } from './toolbarSizes'
@@ -27,7 +30,7 @@ const statusOf = (err: unknown): number | undefined => (err as { response?: { st
  * remove one for a person who may change the dashboard. It draws nothing where the service serves no notes (404) or
  * refuses the read (403), and nothing for a person who cannot add a note when there is none to read.
  */
-export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultOpen = false, marks = [], live = true, onTyping, timezone = '' }: { dashboardId: string; fromMs: number; toMs: number; mayWrite: boolean; defaultOpen?: boolean; marks?: AnnotationMark[]; live?: boolean; onTyping?: (typed: boolean) => void; timezone?: string }) {
+export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, mayEdit = false, defaultOpen = false, marks = [], live = true, onTyping, timezone = '' }: { dashboardId: string; fromMs: number; toMs: number; mayWrite: boolean; mayEdit?: boolean; defaultOpen?: boolean; marks?: AnnotationMark[]; live?: boolean; onTyping?: (typed: boolean) => void; timezone?: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const confirm = useContext(ConfirmContext) ?? (() => Promise.resolve(false))
@@ -40,19 +43,15 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
   // an optional end: a note with one is a range, drawn as a band
   const [end, setEnd] = useState('')
   const [failure, setFailure] = useState('')
-  // while a note is typed the page keeps the version it has, so a save read meanwhile does not take the text;
-  // a closed note box holds nothing
-  const typed = open && text !== ''
-  useEffect(() => {
-    onTyping?.(typed)
-    return () => onTyping?.(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- told when the text starts and ends
-  }, [typed])
+  // the id of the note being edited in its own line
+  const [editing, setEditing] = useState('')
   // the range is read in whole minutes, so the page's clock ticking does not ask again each second
   const { from, to } = notesRange(fromMs, toMs)
   const key = notesKey(dashboardId, from, to)
   const read = useQuery({
     queryKey: key,
+    // the range moving keeps the lines drawn, so a note being edited keeps what was typed
+    placeholderData: keepSameRead(key, [3, 4]),
     queryFn: ({ signal }) => handAnnotationsApi.list(dashboardId, from, to, signal),
     enabled: from > 0 && to > from,
     staleTime: 30_000,
@@ -60,9 +59,23 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
     refetchIntervalInBackground: false,
     retry: false,
   })
+  // while a note is typed the page keeps the version it has, so a save read meanwhile does not take the text;
+  // a closed note box holds nothing, and neither does an edit whose note is listed no more
+  const typed = open && (text !== '' || (editing !== '' && (read.data?.annotations.some((n) => n.id === editing) ?? false)))
+  useEffect(() => {
+    onTyping?.(typed)
+    return () => onTyping?.(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- told when the text starts and ends
+  }, [typed])
   const reload = () => queryClient.invalidateQueries({ queryKey: ['dashboards', 'notes', dashboardId] })
   // an untouched field sends the moment it was filled with: its text can name two moments where the clocks go back
   const timeIso = typedTime === null ? new Date(Math.floor(madeAt / 60_000) * 60_000).toISOString() : isoOfLocalInput(typedTime, timezone)
+  // "view only" turned on while the screen was open: said in the console's words, and the dashboard is read again
+  const refusal = (err: unknown) => {
+    if (!refusedViewOnlyBy(err)) return errorText(err)
+    void queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', dashboardId] })
+    return t('dashboards.viewOnly.ask')
+  }
   const add = useMutation({
     mutationFn: () => handAnnotationsApi.create(dashboardId, { text: text.trim(), time: timeIso, ...(end.trim() !== '' ? { time_end: isoOfLocalInput(end, timezone) } : {}) }),
     onSuccess: () => {
@@ -71,7 +84,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
       setFailure('')
       void reload()
     },
-    onError: (err) => setFailure(t('dashboards.notes.addFailed', { reason: errorText(err) })),
+    onError: (err) => setFailure(t('dashboards.notes.addFailed', { reason: refusal(err) })),
   })
   const remove = useMutation({
     mutationFn: (id: string) => handAnnotationsApi.remove(dashboardId, id),
@@ -79,7 +92,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
       setFailure('')
       void reload()
     },
-    onError: (err) => setFailure(t('dashboards.notes.removeFailed', { reason: errorText(err) })),
+    onError: (err) => setFailure(t('dashboards.notes.removeFailed', { reason: refusal(err) })),
   })
 
   const status = statusOf(read.error)
@@ -87,7 +100,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
   useScreenNotice('notes', read.isError && status !== 404 && status !== 403 ? { read: failedNotice(read.error) } : failure ? { action_failed: failure } : null)
   if (read.isError && (status === 404 || status === 403)) return null
   const notes = read.data?.annotations ?? []
-  if (!read.isError && read.data && notes.length === 0 && !mayWrite) return null
+  if (!read.isError && read.data && notes.length === 0 && !mayWrite && !failure) return null
   if (!read.isError && !read.data) return null
 
   // an end typed but naming no time is an invalid end, never no end
@@ -133,9 +146,24 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
             <ul className="flex flex-col gap-1" data-testid="dashboard-notes-list">
               {notes.map((n) => (
                 <li key={n.id} className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral" data-testid="dashboard-note">
+                  {mayEdit && editing === n.id ? (
+                    <NoteEdit dashboardId={dashboardId} note={n} timezone={timezone} onDone={() => { setEditing(''); void reload() }} onCancel={() => setEditing('')} />
+                  ) : <>
                   <time dateTime={n.time} className="text-fg-neutral-muted">{formatTime(Date.parse(n.time), timezone)}{n.time_end ? ` – ${formatTime(Date.parse(n.time_end), timezone)}` : ''}</time>
                   <span className="min-w-0 break-words">{n.text}</span>
                   <span className="inline-flex items-center gap-1 text-fg-neutral-muted"><Avatar size={20} />{t('dashboards.notes.by', { author: n.author_user_id })}</span>
+                  {n.updated_by_user_id && n.updated_at && <span className="text-fg-neutral-muted" data-testid="dashboard-note-edited">{t('dashboards.notes.edited', { author: n.updated_by_user_id, time: formatTime(Date.parse(n.updated_at), timezone) })}</span>}
+                  {mayEdit && (
+                    <ActionButton
+                      size="xsmall"
+                      aria-label={t('dashboards.notes.editLabel', { text: n.text })}
+                      disabled={remove.isPending}
+                      onClick={() => setEditing(n.id)}
+                      data-testid="dashboard-note-edit"
+                    >
+                      {t('dashboards.notes.edit')}
+                    </ActionButton>
+                  )}
                   {mayWrite && (
                     <ActionButton
                       size="xsmall"
@@ -148,6 +176,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
                       {t('dashboards.notes.remove')}
                     </ActionButton>
                   )}
+                  </>}
                 </li>
               ))}
             </ul>

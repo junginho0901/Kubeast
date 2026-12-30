@@ -1,0 +1,49 @@
+{
+  "classic": {
+    "inputs": [
+      "DS_LOKI"
+    ],
+    "adjusted": [
+      {
+        "path": "panels.latency.fieldDefaults.color.token",
+        "reason": "series-4 has no Grafana colour name: written as #EAB839"
+      }
+    ]
+  },
+  "classic-shared": {
+    "inputs": [
+      "DS_LOKI",
+      "DS_PROMETHEUS"
+    ],
+    "adjusted": [
+      {
+        "path": "panels.latency.fieldDefaults.color.token",
+        "reason": "series-4 has no Grafana colour name: written as #EAB839"
+      }
+    ]
+  },
+  "v2": {
+    "adjusted": [
+      {
+        "path": "panels.latency.fieldDefaults.color.token",
+        "reason": "series-4 has no Grafana colour name: written as #EAB839"
+      },
+      {
+        "path": "spec",
+        "reason": "1 references to an input (${DS_LOKI}) written without a data source: Grafana uses its default one of the query's type"
+      }
+    ]
+  },
+  "v2-shared": {
+    "adjusted": [
+      {
+        "path": "panels.latency.fieldDefaults.color.token",
+        "reason": "series-4 has no Grafana colour name: written as #EAB839"
+      },
+      {
+        "path": "spec",
+        "reason": "16 data source references labelled for the importing Grafana to choose its own (grafana.app/export-label)"
+      }
+    ]
+  }
+}

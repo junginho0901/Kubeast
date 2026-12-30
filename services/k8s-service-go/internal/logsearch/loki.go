@@ -31,6 +31,13 @@ type Line struct {
 	// structured metadata with them) or, for the trace ID, the line text.
 	Service string `json:"service,omitempty"`
 	TraceID string `json:"traceId,omitempty"`
+	// Level, Stream (an index into this answer's Result.Streams) and Fields (structured metadata and parsed fields) are
+	// written only for a read that asked for sources (addLineLabels).
+	Level  string            `json:"level,omitempty"`
+	Stream *int              `json:"stream,omitempty"`
+	Fields map[string]string `json:"fields,omitempty"`
+	// src is what the reader keeps for them until the lines are sorted and cut.
+	src *lineSrc
 }
 
 // FieldSources says, for a read that asked for sources (Request.Sources) and was answered with categorized labels, where
@@ -280,7 +287,11 @@ type Result struct {
 	Series     []Series `json:"series,omitempty"`
 	// FieldSources: see the type; only on a read of Loki that asked for sources and was answered with categorized labels.
 	FieldSources *FieldSources `json:"fieldSources,omitempty"`
-	StepSeconds  int64         `json:"stepSeconds,omitempty"`
+	// Streams are the stream label sets Line.Stream points into, and LabelsCut says a cap left labels out; both only
+	// for a read that asked for sources.
+	Streams     []map[string]string `json:"streams,omitempty"`
+	LabelsCut   bool                `json:"labelsCut,omitempty"`
+	StepSeconds int64               `json:"stepSeconds,omitempty"`
 	// EstimatedBytes is what the store's index put the query's streams at before it ran (Config.QueryMaxBytes set).
 	EstimatedBytes *int64 `json:"estimatedBytes,omitempty"`
 	// SeriesTotal is how many series the store answered a metric query with, Series' length or more when Truncated.
@@ -573,6 +584,9 @@ func (l *loki) rangeQuery(ctx context.Context, store Store, query string, start,
 		res.Lines = res.Lines[:limit]
 	}
 	res.Truncated = len(res.Lines) == limit
+	if sources && !metric {
+		addLineLabels(&res)
+	}
 	if n := len(res.Lines); n > 0 {
 		first, last := res.Lines[0].TS, res.Lines[n-1].TS
 		if forward {
@@ -712,6 +726,7 @@ func (l *loki) readCategorized(res *Result, lr lokiAnswer[lokiValue]) {
 		if categorized {
 			note(labelKeys, s.Stream)
 		}
+		set := keptSet(s.Stream)
 		for _, x := range s.Values {
 			ns, err := strconv.ParseInt(x.TS, 10, 64)
 			if err != nil {
@@ -739,6 +754,12 @@ func (l *loki) readCategorized(res *Result, lr lokiAnswer[lokiValue]) {
 				}
 				traceSeen, traceSource = true, src
 			}
+			// without the flag the stream's set is all there is
+			kept := levelLine{label: s.Stream}
+			if categorized {
+				kept.meta, kept.field = meta, parsed
+			}
+			line.src = keptLine(kept, set)
 			res.Lines = append(res.Lines, line)
 		}
 	}

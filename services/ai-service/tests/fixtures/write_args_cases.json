@@ -93,6 +93,12 @@
   }
  },
  "cases": [
+  {"name": "every object of the category all", "tool": "k8s_delete_resource", "args": {"resource_type": "all", "namespace": "shop", "all": true}, "refused": "is a kubectl category"},
+  {"name": "the category all, given no namespace", "tool": "k8s_delete_resource", "args": {"resource_type": "ALL", "namespace": "", "all": true}, "refused": "is a kubectl category"},
+  {"name": "api-extensions is no word for CustomResourceDefinitions", "tool": "k8s_delete_resource", "args": {"resource_type": "api-extensions", "namespace": "", "all": true}, "refused": "is a kubectl category"},
+  {"name": "gateway-api by name", "tool": "k8s_delete_resource", "args": {"resource_type": "gateway-api", "namespace": "shop", "resource_name": "x"}, "refused": "is a kubectl category"},
+  {"name": "a category in a list", "tool": "k8s_delete_resource", "args": {"resource_type": "pods,all", "namespace": "shop", "all": true}, "refused": "is a kubectl category"},
+  {"name": "a scale of all", "tool": "k8s_scale", "args": {"resource_type": "all", "namespace": "shop", "resource_name": "x", "replicas": 0}, "refused": "is a kubectl category"},
   {
    "name": "delete by label",
    "tool": "k8s_delete_resource",
@@ -567,7 +573,6 @@
   "customresourcedefinition": "apiextensions.k8s.io",
   "crds": "apiextensions.k8s.io",
   "crd": "apiextensions.k8s.io",
-  "api-extensions": "apiextensions.k8s.io",
   "apiservices": "apiregistration.k8s.io",
   "apiservice": "apiregistration.k8s.io",
   "priorityclasses": "scheduling.k8s.io",

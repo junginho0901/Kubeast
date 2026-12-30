@@ -6,16 +6,52 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
 )
 
 // Validate rejects settings the service would otherwise mishandle silently.
 // Called once at startup; an error is fatal.
 func (c Config) Validate() error {
+	if !c.CookieSecure && auth.HasCookiePrefix(c.AuthCookieName) {
+		return fmt.Errorf("AUTH_COOKIE_NAME=%s needs COOKIE_SECURE=true: a browser drops a __Host- or __Secure- cookie that is not Secure, so nobody could sign in", c.AuthCookieName)
+	}
 	switch c.PasswordLogin {
 	case "on", "admin-only", "off":
 	default:
 		return fmt.Errorf("PASSWORD_LOGIN must be on, admin-only or off (got %q)", c.PasswordLogin)
+	}
+	switch c.DefaultAdminEnabled {
+	case "", "true", "false":
+	default:
+		return fmt.Errorf("DEFAULT_ADMIN_ENABLED must be true or false (got %q)", c.DefaultAdminEnabled)
+	}
+	switch c.DefaultAdminChangeAtFirstSignIn {
+	case "", "true", "false":
+	default:
+		return fmt.Errorf("DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN must be true or false (got %q)", c.DefaultAdminChangeAtFirstSignIn)
+	}
+	if c.TempPasswordHours < 0 || c.TempPasswordHours > 720 {
+		return fmt.Errorf("TEMP_PASSWORD_HOURS must be from 0 to 720 (got %d)", c.TempPasswordHours)
+	}
+	if c.RecentSignInMinutes < 0 || c.RecentSignInMinutes > 1440 {
+		return fmt.Errorf("RECENT_SIGN_IN_MINUTES must be from 0 to 1440 (got %d)", c.RecentSignInMinutes)
+	}
+	if c.OIDC.Enabled {
+		switch c.OIDC.ReauthPrompt {
+		case "", "login", "select_account", ReauthPromptAuto:
+		default:
+			return fmt.Errorf("OIDC_REAUTH_PROMPT must be auto, login, select_account or empty (got %q)", c.OIDC.ReauthPrompt)
+		}
+	}
+	if c.AdminTurnedOff() {
+		if c.PasswordLogin == "admin-only" {
+			return fmt.Errorf("DEFAULT_ADMIN_ENABLED=false with PASSWORD_LOGIN=admin-only leaves no one who can sign in with a password; turn the account on or choose on or off")
+		}
+		if c.PasswordLogin == "off" && !c.OIDC.Enabled {
+			return fmt.Errorf("DEFAULT_ADMIN_ENABLED=false with PASSWORD_LOGIN=off and OIDC_ENABLED=false leaves no way to sign in")
+		}
 	}
 	switch c.LogSearchBackend {
 	case "", "loki", "victorialogs":
@@ -88,6 +124,9 @@ func (c Config) Validate() error {
 			return fmt.Errorf("OIDC_CLUSTER_GROUP_MAPPING %s=%s: want <group>=<cluster-id>:<role>", group, grant)
 		}
 	}
+	if err := c.validateClusterAddonGroups(); err != nil {
+		return err
+	}
 	if c.OIDC.GoogleGroups.Enabled && c.OIDC.GoogleGroups.CredentialsFile == "" {
 		return fmt.Errorf("OIDC_GOOGLE_GROUPS_CREDENTIALS is required when OIDC_GOOGLE_GROUPS_ENABLED=true")
 	}
@@ -95,6 +134,54 @@ func (c Config) Validate() error {
 	if eg := c.OIDC.EntraGroups; eg.Enabled {
 		if u, err := url.Parse(strings.TrimSpace(eg.GraphURL)); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" {
 			return fmt.Errorf("OIDC_ENTRA_GRAPH_URL %q: the https address of Microsoft Graph, such as https://graph.microsoft.com", eg.GraphURL)
+		}
+	}
+	return nil
+}
+
+// validateClusterAddonGroups refuses what cannot work: turned off instead, the addon of a person taken out of a group
+// would stay with only a log line to say so. A cluster is not checked here (clusters are registered while the service
+// runs); a start warns about one that is not.
+func (c Config) validateClusterAddonGroups() error {
+	o := c.OIDC
+	if len(o.BadAddonMapping) > 0 {
+		return fmt.Errorf("OIDC_CLUSTER_ADDON_GROUP_MAPPING %q: want <group>=<cluster-id>:<addon>", strings.Join(o.BadAddonMapping, ","))
+	}
+	groups := make([]string, 0, len(o.ClusterAddonGroupMapping))
+	for group := range o.ClusterAddonGroupMapping {
+		groups = append(groups, group)
+	}
+	sort.Strings(groups)
+	for _, group := range groups {
+		for _, grant := range o.ClusterAddonGroupMapping[group] {
+			id, name, ok := strings.Cut(grant, ":")
+			if !ok || id == "" || name == "" {
+				return fmt.Errorf("OIDC_CLUSTER_ADDON_GROUP_MAPPING %s=%s: want <group>=<cluster-id>:<addon>", group, grant)
+			}
+			if _, known := model.AddonKeys(name); !known {
+				return fmt.Errorf("OIDC_CLUSTER_ADDON_GROUP_MAPPING %s=%s: unknown addon %q", group, grant, name)
+			}
+		}
+	}
+	p := o.ClusterAddonGroupPrefix
+	if p == "" {
+		return nil
+	}
+	overlaps := func(other string) bool {
+		return other != "" && (strings.HasPrefix(p, other) || strings.HasPrefix(other, p))
+	}
+	if overlaps(o.ClusterGroupPrefix) {
+		return fmt.Errorf("OIDC_CLUSTER_ADDON_GROUP_PREFIX %q overlaps OIDC_CLUSTER_GROUP_PREFIX %q", p, o.ClusterGroupPrefix)
+	}
+	if !o.TeamSync.Enabled {
+		return nil
+	}
+	if overlaps(o.TeamSync.Prefix) {
+		return fmt.Errorf("OIDC_CLUSTER_ADDON_GROUP_PREFIX %q overlaps OIDC_TEAM_GROUP_PREFIX %q", p, o.TeamSync.Prefix)
+	}
+	for group := range o.TeamSync.Mapping {
+		if strings.HasPrefix(group, p) {
+			return fmt.Errorf("OIDC_TEAM_GROUP_MAPPING group %q starts with OIDC_CLUSTER_ADDON_GROUP_PREFIX %q", group, p)
 		}
 	}
 	return nil

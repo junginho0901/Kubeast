@@ -1,4 +1,26 @@
 {
+  "clusterAddon": {
+    "about": "{{addon}}는 역할을 바꾸지 않고 클러스터의 대시보드를 만들고 고치고 지울 수 있게 합니다. 저장된 보기, 재생 목록, 라이브러리 패널과 변수의 쓰기와 Grafana 가져오기도 엽니다.",
+    "added": "{{cluster}}에 {{addon}}를 얹었습니다. 사용자는 다시 로그인해야 합니다.",
+    "confirmLimit": "Namespace로 한정된 부여로 저장하면 {{addon}}가 지워집니다. 나중에 한정을 풀어도 돌아오지 않습니다.",
+    "confirmPermanent": "저장하면 이 임시 부여는 영구 부여가 됩니다.",
+    "confirmSave": "저장",
+    "confirmTemporary": "저장하면 이 임시 부여가 영구 부여가 됩니다. 이때 {{addon}}가 지워질 수 있습니다.",
+    "confirmTitle": "이 부여를 저장할까요?",
+    "gone": "{{addon}}는 부여에서 지워졌습니다.",
+    "limitedNew": "Namespace로 한정된 부여에는 얹을 수 없습니다.",
+    "limitedStored": "부여가 Namespace로 한정된 동안에는 효력이 없습니다.",
+    "noEffect": "효력 없음: Namespace 한정",
+    "noRead": "역할에 대시보드 보기 권한이 없어 효과가 없습니다.",
+    "removeUnknown": "{{names}} 빼기",
+    "removed": "{{cluster}}에서 {{addon}}를 뺐습니다. 사용자는 다시 로그인해야 합니다.",
+    "roleHolds": "역할이 이미 갖고 있습니다. 역할을 낮춰도 이것은 남습니다.",
+    "roleHoldsUnticked": "역할이 이미 갖고 있습니다. 역할을 낮춘 뒤에도 남기려면 켜 두세요.",
+    "roleNeeded": "먼저 역할을 주세요.",
+    "sso": "이 사용자가 SSO로 로그인하면 그때 {{addon}}는 SSO 그룹대로 바뀝니다.",
+    "stays": "{{addon}}는 부여에 남아 있습니다.",
+    "unknown": "이 판이 모르는 이름도 저장돼 있습니다: {{names}}"
+  },
   "configMapInfo": {
     "hiddenNote": "이 ConfigMap의 값 일부를 숨겼습니다(알림 받는 곳의 주소와 토큰, URL의 비밀번호). 나머지 값이 비밀이 아니라는 뜻은 아닙니다. 비밀은 Secret에 두고 *_file 칸으로 읽게 하세요.",
     "partlyHidden": "일부 숨김"
@@ -33,6 +55,34 @@
       "revoke": "회수",
       "confirmRevoke": "지금 회수",
       "cancel": "취소"
+    }
+  },
+  "identityConfirm": {
+    "title": "본인 확인",
+    "body": "로그인한 지 오래됐습니다. 계속하려면 본인임을 확인하세요.",
+    "password": "비밀번호",
+    "confirm": "확인",
+    "cancel": "취소",
+    "sso": "SSO로 확인",
+    "ssoNote": "이 페이지를 떠났다가 돌아옵니다. 열린 터미널과 로그가 끊깁니다.",
+    "ssoAgain": "돌아온 뒤 이 일을 다시 하세요.",
+    "signInAgain": "로그아웃하고 다시 로그인한 뒤 하세요.",
+    "askAdmin": "관리자에게 문의하세요.",
+    "wrong": "비밀번호가 틀립니다.",
+    "mismatch": "비밀번호가 틀립니다. 이 로그인에서 남은 시도: {{left}}",
+    "closed": "비밀번호를 너무 많이 틀렸습니다. {{time}}까지 비밀번호를 확인하지 않습니다.",
+    "reopen": "지금 열려면 로그아웃하고 비밀번호로 다시 로그인하세요. 로그아웃하기 전에 하던 일을 끝내세요.",
+    "unavailable": "이 계정은 비밀번호로 확인할 수 없습니다.",
+    "upgrading": "올리는 중입니다. 잠시 뒤 다시 해 보세요.",
+    "ended": "로그인이 끝났습니다. 다시 로그인하세요.",
+    "failed": "확인하지 못했습니다: {{reason}}",
+    "noAnswer": "확인하지 못했습니다. 잠시 뒤 다시 해 보세요.",
+    "back": "돌아가기",
+    "reauthTitle": "확인되지 않았습니다",
+    "reauthErrors": {
+      "otherAccount": "공급자가 다른 계정으로 로그인했습니다. 지금 세션은 그대로입니다.",
+      "notRecent": "공급자가 다시 묻지 않았습니다. 공급자에서 로그아웃한 뒤 다시 하세요.",
+      "notStored": "앞선 로그인을 끝내지 못했습니다. 지금 로그인은 그대로입니다. 다시 해 보세요."
     }
   },
   "apiKeys": {
@@ -185,7 +235,7 @@
           "crd": "CRD의 served 아닌 storedVersions"
         },
         "deprecated-api": {
-          "requests": "폐기 API를 아직 부르는 클라이언트(API 서버 한 대가 센 것)"
+          "requests": "폐기 API를 아직 부르는 클라이언트"
         },
         "webhook": {
           "fail-closed": "백엔드 없는·전부 매치하는 fail-closed 웹훅"
@@ -253,8 +303,8 @@
       "tlsExpires": "{{date}} 만료({{days}}일 남음){{suffix}}",
       "helmRemovedAPI": "Helm 릴리스 {{release}}의 {{kind}} {{object}}: apiVersion {{apiVersion}}, 제거 버전 {{removed}}(대신 {{replacement}} 사용). 다음 helm upgrade가 실패합니다",
       "crdStoredVersion": "served 아닌 storedVersions {{versions}}: 버전이 빠지기 전에 저장된 객체를 옮기세요",
-      "deprecatedAPIRemoved": "{{api}} 요청이 아직 들어옴({{removed}}에서 제거): 업그레이드 뒤 그 클라이언트가 깨집니다",
-      "deprecatedAPIRequested": "폐기 API {{api}} 요청이 아직 들어옴({{removed}} 제거)",
+      "deprecatedAPIRemoved": "{{api}} 요청이 아직 들어옴({{removed}}에서 제거): 업그레이드 뒤 그 클라이언트가 깨집니다(API 서버 한 대가 센 것)",
+      "deprecatedAPIRequested": "폐기 API {{api}} 요청이 아직 들어옴({{removed}} 제거, API 서버 한 대가 센 것)",
       "webhookNoService": "fail-closed 웹훅의 백엔드 Service {{service}}가 없음: 매치되는 API 쓰기가 거부됩니다",
       "webhookNoEndpoints": "fail-closed 웹훅의 Service {{service}} 뒤에 준비된 엔드포인트가 없음: 매치되는 API 쓰기가 거부됩니다",
       "webhookCatchAll": "모든 리소스에 매치되는 fail-closed 웹훅: 백엔드가 멈추면 업그레이드 중 모든 API 쓰기가 멈춥니다",
@@ -327,6 +377,7 @@
       "apiKeysExpiring": "30일 내 만료 키"
     },
     "col": {
+      "addons": "얹는 묶음",
       "email": "이메일",
       "name": "이름",
       "team": "팀",
@@ -498,9 +549,46 @@
     "notReadNote": "알림 수는 한 번에 클러스터 {{shown}}개까지 읽습니다.",
     "alertsLast": "답이 끊기기 전에 받은 알림의 수입니다",
     "loading": "불러오는 중…",
-    "unreadable": "클러스터 목록을 읽지 못했습니다: {{reason}}"
+    "unreadable": "클러스터 목록을 읽지 못했습니다: {{reason}}",
+    "tab": {
+      "overview": "Overview",
+      "resources": "Resources"
+    },
+    "resources": {
+      "subtitle": "고른 클러스터의 {{kind}} 목록을 표 하나에 보여 줍니다. 탭을 열거나 조건을 바꾸거나 새로고침을 누를 때 읽습니다.",
+      "chosen": "클러스터 {{count}}개 중 {{chosen}}개 선택",
+      "namespace": "Namespace (Enter)",
+      "search": "{{kind}} 검색 (Enter)",
+      "anyState": "모든 상태",
+      "busy": "사용 중",
+      "busyGaveUp": "읽는 사람이 많아 읽지 못했습니다. 새로고침을 누르면 다시 읽습니다.",
+      "notFound": "클러스터 없음",
+      "credentialsRefusedNote": "{{clusters}} 클러스터가 Kubeast의 자격 증명을 거절했습니다. 관리자가 Admin → Clusters에서 kubeconfig나 토큰을 바꿔야 합니다.",
+      "namesMore": "{{names}} 외 {{count}}개",
+      "update": "업데이트 필요",
+      "tooMany": "{{kind}} 수가 너무 많습니다({{max}}개 초과). Namespace를 고르면 읽습니다.",
+      "tooManyAbout": "{{kind}} 수가 너무 많습니다(약 {{about}}개). Namespace를 고르면 읽습니다.",
+      "some": "{{total}}개 중 {{shown}}개",
+      "inNamespaces": "{{rows}}, Namespace {{count}}개",
+      "notRead": "Namespace {{count}}개는 읽지 못했습니다.",
+      "open": "{{kind}}에서 열기",
+      "clipped": "주소에 클러스터가 {{total}}개 있습니다. 앞 {{count}}개만 읽습니다.",
+      "stale": "마지막 확인 때 연결되지 않아 행이 지금과 다를 수 있습니다.",
+      "missing": "클러스터 {{total}}개 중 {{count}}개는 이 표에 없습니다.",
+      "line": "이 줄 아래에는 {{clusters}}의 행이 빠져 있습니다.",
+      "emptyPartly": "행이 없습니다. 마지막 확인 때 연결되지 않았거나 다 읽지 못한 클러스터가 있어 {{kind}} 항목이 있을 수 있습니다.",
+      "unchecked": "Namespace 이름은 확인하지 않습니다.",
+      "emptyChosen": "고른 클러스터에는 행이 없습니다. 나머지 클러스터는 읽지 않았습니다.",
+      "noun": {
+        "pods": "Pod",
+        "deployments": "Deployment",
+        "statefulsets": "StatefulSet",
+        "daemonsets": "DaemonSet"
+      }
+    }
   },
   "nav": {
+    "applications": "Applications",
     "fleet": "Fleet",
     "relatedPanels": "관련 패널",
     "appMap": "App map",
@@ -624,7 +712,6 @@
     "forbidden": {
       "title": "No permission",
       "body": "{{resources}}: 이 클러스터에서 볼 권한이 없습니다. 관리자에게 그 권한이 포함된 역할을 요청하세요.",
-      "customRole": "역할 '{{role}}'의 Kubernetes 그룹: {{group}}. 모든 페이지에 이 안내가 뜨면 클러스터가 아직 이 그룹을 허용·바인딩하지 않았습니다. 차트 값: auth.impersonation.customRoles",
       "builtinName": "역할 '{{role}}'의 이름이 기본 역할과 같습니다(대소문자나 공백만 다름). 그래서 이 클러스터에서 어떤 역할 그룹으로도 동작하지 않고, 클러스터가 읽기를 거부합니다. 관리자에게 이 클러스터의 기본 역할을 요청하세요. 또는 이 역할의 이름을 바꿔 달라고 하세요.",
       "readPermission": "이 클러스터에서 받은 역할에는 목록을 읽는 권한이 없어 Kubeast가 목록을 읽지 않습니다. 관리자에게 resource.objects.read(목록·상세)나 resource.*.read(All resources: read)를 더해 달라고 요청하세요.",
       "namespaces": "이 클러스터에서는 Namespace {{namespaces}}만 볼 수 있습니다. 클러스터 범위 화면과 다른 Namespace는 보이지 않습니다."
@@ -651,7 +738,35 @@
   },
   "pods": {
     "noSeveralNamespaces": "이 서버는 Namespace 여러 개로 거르지 않습니다.",
-    "labelSelector": "레이블 셀렉터",
+    "noAppFilter": "이 서버는 앱으로 거르지 않습니다.",
+    "labels": {
+      "button": "레이블로 거르기",
+      "chosen": "레이블 조건 {{count}}개",
+      "panel": "레이블",
+      "searchNames": "레이블 이름 검색",
+      "searchValues": "값 검색",
+      "valuesOver": "값 {{max}}개 이상",
+      "values": "값 {{count}}개",
+      "pods": "Pod {{count}}개",
+      "emptyValue": "빈 값",
+      "back": "레이블 이름으로 돌아가기",
+      "typed": "직접 입력",
+      "add": "추가",
+      "examples": "예: tier!=db, env in (prod, qa), !canary",
+      "all": "조건에 모두 맞는 Pod만 보입니다.",
+      "clear": "조건 모두 지우기",
+      "reading": "레이블을 읽는 중…",
+      "notReady": "레이블 목록을 아직 읽지 못했습니다. 조건을 직접 입력하세요.",
+      "failed": "레이블 목록을 읽지 못했습니다: {{reason}}",
+      "none": "이 Pod들에는 레이블이 없습니다.",
+      "noMatch": "맞는 것이 없습니다.",
+      "more": "{{total}}개 가운데 {{shown}}개를 보입니다. 검색해서 좁힐 수 있습니다.",
+      "badForm": "조건을 읽을 수 없습니다.",
+      "badParen": "괄호를 닫으세요.",
+      "badName": "레이블 이름으로 쓸 수 없습니다: {{text}}",
+      "badValue": "레이블 값으로 쓸 수 없습니다: {{text}}",
+      "badAddress": "주소에 있는 레이블 조건을 읽을 수 없습니다: {{text}}"
+    },
     "title": "Pods",
     "subtitle": "Namespace 전반의 Pod 상태와 배치를 확인합니다.",
     "topStatusReasons": "주요 상태 사유",
@@ -2035,7 +2150,8 @@
         "preserved": "그대로 보관",
         "dropped": "버림",
         "adjusted": "고침",
-        "unsupported": "그리지 않고 보관"
+        "unsupported": "그리지 않고 보관",
+        "filled": "Grafana 기본값을 적음"
       },
       "held": "저장하지 않았습니다. 확인에서 문제 {{count}}개를 찾아 카드를 만들지 않았습니다. AI에 고칠 곳을 알렸습니다.",
       "schema": "스키마 문제",
@@ -2064,7 +2180,9 @@
       "moreItems": "외 {{count}}개",
       "cut": "외 {{count}}자",
       "moreFields": "항목 {{count}}개는 보이지 않음",
+      "editAccess": { "owner": "View only", "inherit": "Edit" },
       "fields": {
+        "edit_access": "Others can",
         "visibility": "공개 범위",
         "title": "제목",
         "name": "이름",
@@ -2429,6 +2547,7 @@
       "routes_unreadable": "{{kind}} 목록을 읽을 권한이 없어 그 종류의 라우트가 빠집니다.",
       "no_routes_attached": "읽을 수 있는 라우트 중 이 Gateway에 붙어 백엔드로 트래픽을 보내는 것이 없습니다.",
       "route_refs_unresolved": "라우트 {{route}}에 해석되지 않은 참조가 있습니다({{reason}}). 참조가 없거나 거부된 백엔드만 막힙니다.",
+      "routes_list_unfinished": "{{kind}} 목록을 끝까지 읽지 못해 그 종류의 라우트가 빠집니다.",
       "routes_list_capped": "{{kind}} 객체가 읽은 것보다 더 있어 일부 라우트가 빠졌을 수 있습니다.",
       "listener_skipped": "Gateway {{gateway}}: 리스너 {{listener}}는 건너뛰었습니다({{reason}}). 다른 리스너가 라우트를 받습니다.",
       "listener_skipped_unreported": "Gateway {{gateway}}: 리스너 {{listener}}는 건너뛰었습니다(컨트롤러가 아직 보고하지 않음). 다른 리스너가 라우트를 받습니다.",
@@ -2498,7 +2617,8 @@
       "samePod": "Pod는 자기 자신에게 늘 연결됩니다.",
       "hostNetwork": "호스트 네트워크 Pod입니다. 네트워크 플러그인이 정합니다.",
       "targetPortMissing": "이 Pod들은 Service의 대상 포트를 선언하지 않았습니다.",
-      "dnsEgressDenied": "출발 쪽이 클러스터 DNS로 나가지 못해 Service 이름이 풀리지 않을 수 있습니다. DNS는 kube-system의 k8s-app=kube-dns Pod(UDP 53)로 봤고, DNS Pod의 레이블이 다르면 해당하지 않습니다. Service IP로는 됩니다."
+      "dnsEgressDenied": "출발 쪽이 클러스터 DNS로 나가지 못해 Service 이름이 풀리지 않을 수 있습니다. DNS는 kube-system의 k8s-app=kube-dns Pod(UDP 53)로 봤고, DNS Pod의 레이블이 다르면 해당하지 않습니다. Service IP로는 됩니다.",
+      "dnsEgressUnknown": "kube-system의 레이블을 읽지 못해 출발 쪽이 클러스터 DNS로 나갈 수 있는지 확인하지 못했습니다."
     },
     "sideNotIsolated": "격리 안 됨: 허용",
     "sideAllowedBy": "허용한 규칙: {{rules}}",
@@ -3685,12 +3805,16 @@
       "rolesError": "역할을 읽지 못해 고를 수 없습니다: {{reason}}",
       "adminUnknown": "역할을 읽지 못해 이 사용자가 모든 클러스터에 접근하는지 알 수 없습니다: {{reason}}",
       "changeError": "바꾸지 못했습니다: {{reason}}",
+      "grantGone": "그 사이 이 클러스터의 역할이 빠져서 저장하지 않았습니다.",
       "chartBound": "전역 관리자나 이 클러스터의 Admin이 부여",
       "roleSet": "{{cluster}} 역할: {{role}}",
       "removed": "{{cluster}} 접근을 뺐습니다."
     }
   },
   "adminUsers": {
+    "offBadgeTitle": "기본 admin 계정이 꺼져 있습니다(admin.enabled: false).",
+    "offBadge": "꺼짐",
+    "lastAdmin": "기본 admin 계정이 꺼져 있어, 이렇게 바꾸면 로그인할 수 있는 전체 권한(*) 관리자가 없어집니다. 다른 계정에 Admin 역할을 먼저 주세요.",
     "dormantBadge": "휴면 잠김",
     "lockedBadge": "잠김",
     "lastLogin": "마지막 로그인 {{when}}",
@@ -3726,12 +3850,16 @@
     "resetResult": {
       "title": "비밀번호를 재발급했습니다",
       "target": "대상: {{target}}",
-      "warning": "지금 복사하세요. 이 화면을 닫으면 다시 볼 수 없습니다. 사용자에게 전달하고 바로 바꾸게 하세요.",
+      "warning": "지금 복사하세요. 이 화면을 닫으면 다시 볼 수 없습니다.",
       "copy": "복사",
       "copied": "복사됨",
       "close": "닫기",
       "self": "내 계정입니다. 이 창을 닫으면 로그아웃됩니다. 이 비밀번호로 다시 로그인하세요.",
-      "signIn": "다시 로그인"
+      "signIn": "다시 로그인",
+      "mustChangeUntil": "이 비밀번호로 로그인하면 새 비밀번호를 정해야 합니다. {{time}}까지 쓸 수 있습니다.",
+      "mustChangeNoLimit": "이 비밀번호로 로그인하면 새 비밀번호를 정해야 합니다. 기한은 없습니다.",
+      "adminsLeft": "아직 로그인할 수 있는 전체 권한(*) 관리자: {{n}}명.",
+      "latestSSO": "그중 가장 최근 SSO 로그인: {{time}}."
     },
     "reset": "비밀번호 초기화",
     "resetPasswordSso": "SSO로 로그인하는 계정이라 초기화할 비밀번호가 없습니다.",
@@ -3771,6 +3899,7 @@
       "empty": "대기 중인 사용자가 없습니다."
     },
     "bulk": {
+      "reasonLastAdmin": "기본 admin이 꺼져 있어, 바꾸면 로그인할 수 있는 전체 권한 관리자가 없어집니다",
       "selected": "{{count}}명 선택됨",
       "approveMember": "Member로 승인",
       "approveAdmin": "Admin으로 승인",
@@ -3802,7 +3931,8 @@
       "cancel": "취소",
       "creating": "추가 중…",
       "create": "추가",
-      "selectRole": "역할 선택"
+      "selectRole": "역할 선택",
+      "mustChange": "처음 로그인할 때 비밀번호를 바꾸게 합니다"
     },
     "reauth": {
       "title": "권한을 바꿨습니다",
@@ -3822,7 +3952,15 @@
     },
     "searchPlaceholder": "이름, 이메일 또는 팀으로 검색…",
     "selfAccount": "본인 계정",
-    "bulkRoleChanged": "계정 {{count}}개 역할: {{role}}"
+    "bulkRoleChanged": "계정 {{count}}개 역할: {{role}}",
+    "tempPassword": {
+      "badge": "임시 비밀번호",
+      "expired": "임시 비밀번호 기한 지남",
+      "until": "{{time}}까지 쓸 수 있고, 지나면 관리자가 다시 발급합니다.",
+      "noLimit": "기한 없음."
+    },
+    "lastAdminReset": "기본 admin 계정이 꺼져 있어, 이 비밀번호를 재발급하면 로그인할 수 있는 관리자가 없어집니다. 남은 관리자가 먼저 비밀번호를 바꾸게 하거나 관리자를 한 명 더 만드세요.",
+    "lastAdminOwnReset": "기본 admin 계정이 꺼져 있어, 내 비밀번호를 재발급하면 로그인할 수 있는 관리자가 없어집니다. 대신 계정 화면에서 바꾸세요."
   },
   "account": {
     "timeZone": {
@@ -3867,7 +4005,12 @@
       "confirm": "새 비밀번호 확인",
       "confirmPlaceholder": "다시 입력",
       "submit": "비밀번호 변경",
-      "wrongCurrent": "현재 비밀번호가 틀립니다."
+      "wrongCurrent": "현재 비밀번호가 틀립니다.",
+      "changedMeanwhile": "그 사이에 계정이 바뀌어 저장하지 않았습니다. 다시 해 보세요.",
+      "unchanged": "임시 비밀번호와 다른 비밀번호를 정하세요.",
+      "confirmClosed": "비밀번호를 너무 많이 틀렸습니다. {{time}}까지 현재 비밀번호를 확인하지 않습니다.",
+      "confirmReopen": "지금 열려면 로그아웃하고 비밀번호로 다시 로그인하세요.",
+      "triesLeft": "로그아웃되기까지 남은 횟수: {{left}}"
     },
     "passwordRule": {
       "password_too_short": "비밀번호는 {{min_length}}자 이상이어야 합니다",
@@ -3968,6 +4111,7 @@
   "login": {
     "sessionEnded": "세션이 끝났습니다. 계정이나 권한이 바뀌었거나 오래 사용하지 않아 로그아웃되었을 수 있습니다. 다시 로그인하세요.",
     "errors": {
+      "ssoAccountOff": "이 계정은 꺼져 있는 기본 admin입니다. 다른 사람으로 로그인하세요.",
       "passwordMismatch": "비밀번호 두 칸이 다릅니다. 같게 입력하세요.",
       "badCredentials": "로그인하지 못했습니다. 이메일과 비밀번호를 확인하세요.",
       "loginFailed": "로그인하지 못했습니다. 잠시 뒤 다시 시도하세요.",
@@ -3983,7 +4127,9 @@
       "ssoGroupsOverage": "그룹이 아주 많은 사람이라 인증 제공자가 로그인 토큰에 그룹을 넣지 않았습니다. 관리자에게 문의하세요. 바꿀 설정은 서버 로그에 있습니다.",
       "ssoNoEmail": "인증 제공자가 이메일 주소를 돌려주지 않았습니다.",
       "ssoRoleMissing": "이 로그인에 주어지는 역할(auth.oidc.roleMapping 또는 auth.oidc.defaultRole)이 없습니다. 관리자에게 문의하세요. 서버 로그에 그 역할 이름이 있습니다.",
-      "tokenTooLarge": "클러스터마다 다른 역할이 너무 많아 로그인 토큰에 담을 수 없습니다. 관리자에게 역할 정리를 요청하세요."
+      "tokenTooLarge": "클러스터마다 다른 역할이 너무 많아 로그인 토큰에 담을 수 없습니다. 관리자에게 역할 정리를 요청하세요.",
+      "temporaryExpired": "임시 비밀번호의 기한이 지났습니다. 관리자에게 새로 받으세요.",
+      "maybeSaved": "새 비밀번호가 저장됐을 수 있습니다. 새 비밀번호로 로그인해 보세요."
     },
     "sso": {
       "button": "{{name}} 계정으로 계속",
@@ -4013,6 +4159,20 @@
       "title": "계정을 만들었습니다",
       "description": "계정을 만들었습니다. 관리자가 승인하면 로그인할 수 있습니다.",
       "backToLogin": "로그인으로 돌아가기"
+    },
+    "newPassword": {
+      "intro": "임시 비밀번호입니다. 로그인을 마치려면 내 비밀번호를 정하세요.",
+      "until": "임시 비밀번호는 {{time}}까지 쓸 수 있습니다.",
+      "noLimit": "임시 비밀번호에 기한이 없습니다.",
+      "new": "새 비밀번호",
+      "hint": "최소 {{n}}자.",
+      "confirm": "새 비밀번호 확인",
+      "submit": "새 비밀번호로 로그인",
+      "back": "뒤로",
+      "mismatch": "새 비밀번호 두 칸이 다릅니다.",
+      "same": "임시 비밀번호와 다른 비밀번호를 정하세요.",
+      "rolling": "Kubeast를 올리는 중입니다. 몇 분 뒤 다시 해 주세요.",
+      "notSaved": "새 비밀번호를 저장하지 못했습니다. 다시 해 주세요."
     }
   },
   "setup": {
@@ -4130,7 +4290,7 @@
     "emptyDesc2": "Deployment → ReplicaSet → Pod, Service → Pod, Ingress → Service,",
     "emptyDesc3": "PVC → PV → StorageClass 등 다양한 관계를 한눈에 파악할 수 있습니다.",
     "featureGroupingTitle": "그룹핑",
-    "featureGroupingDesc": "Namespace / Node /\nInstance 별 묶기",
+    "featureGroupingDesc": "Namespace / Node /\nApplication / 레이블 별 묶기",
     "featureFilteringTitle": "필터링",
     "featureFilteringDesc": "리소스 종류, 상태,\n연결선 종류별 필터",
     "featureInteractionTitle": "인터랙션",
@@ -4138,7 +4298,7 @@
     "selectNamespaceHint": "왼쪽 위 드롭다운에서 Namespace를 선택하세요.",
     "namespacesNotKept": "이 링크를 만든 화면은 Namespace {{chosen}}개를 골랐는데, 주소에는 {{max}}개까지만 담깁니다. 다시 고르세요.",
     "legendRunning": "실행 중 / 활성",
-    "legendPending": "대기 중",
+    "legendPending": "대기 중 / 경고",
     "legendFailed": "실패 / 오류",
     "glance": {
       "status": "상태",
@@ -4146,7 +4306,7 @@
       "namespace": "Namespace",
       "node": "Node",
       "owner": "소유자",
-      "instance": "인스턴스",
+      "instance": "instance",
       "members": "이 상자에",
       "restarted": "재시작한 Pod"
     },
@@ -4161,7 +4321,20 @@
       "none": "묶지 않음",
       "namespace": "Namespace",
       "node": "Node",
-      "instance": "인스턴스"
+      "app": "Application",
+      "part-of": "part-of",
+      "instance": "instance",
+      "name": "name",
+      "labels": "app.kubernetes.io/ labels",
+      "labelHint": "레이블"
+    },
+    "appGroup": {
+      "noApplication": "No application",
+      "noLabel": "No label",
+      "notRead": "Not read",
+      "notReadHint": "이 객체가 어느 앱에 속하는지 알려 줄 객체를 읽지 않았습니다. 그래프가 목록을 읽지 않는 종류이거나, 목록을 볼 권한이 없는 종류이거나, 다른 Namespace에 있습니다.",
+      "noApplicationHint": "Argo CD나 Helm 표시가 없고, 이 객체와 이 객체가 속한 것에 app.kubernetes.io/part-of, instance, name 레이블에 앱 이름으로 읽을 값이 없습니다.",
+      "notReadLabelHint": "레이블을 따를, 이 객체가 속한 객체를 읽지 않았습니다. 그래프가 목록을 읽지 않는 종류이거나, 목록을 볼 권한이 없는 종류이거나, 다른 Namespace에 있습니다."
     },
     "flowFilter": {
       "label": "선 거르기",
@@ -4527,7 +4700,8 @@
     "registries": "레지스트리",
     "tlsCertInfo": "TLS 인증서 정보",
     "tlsHint": "전체 인증서 정보는 `openssl x509 -in tls.crt -text -noout`로 확인하세요.",
-    "user": "사용자"
+    "user": "사용자",
+    "notText": "UTF-8 글이 아닌 값이라 여기에는 보이지 않습니다. YAML 탭에서 base64로 볼 수 있습니다."
   },
   "crdPage": {
     "title": "CustomResourceDefinitions",
@@ -4793,6 +4967,8 @@
     }
   },
   "adminRoles": {
+    "ssoRoleName": "SSO가 이 역할을 이름으로 주고 있고({{setting}}) 기본 admin 계정이 꺼져 있습니다. 차트 값을 먼저 고친 뒤 이름을 바꾸거나 지우세요.",
+    "lastAdmin": "기본 admin 계정이 꺼져 있어, 이렇게 바꾸면 로그인할 수 있는 전체 권한(*) 관리자가 없어집니다. 다른 계정에 Admin 역할을 먼저 주세요.",
     "systemRoles": {
       "pending": "승인 대기",
       "member": "일반 사용자(클러스터별 권한으로 접근)",
@@ -4862,6 +5038,7 @@
         "resource_helm_test": "Release 테스트 실행",
         "resource_dashboard_read": "클러스터의 대시보드 보기(대시보드 모듈)",
         "resource_dashboard_write": "클러스터의 대시보드 만들기·바꾸기·삭제·되돌리기(대시보드 모듈)",
+        "resource_dashboard_manage": "클러스터의 보기만 대시보드 고치기, 보기만 팀 대시보드 보기, 남이 고칠 수 있는지 정하기(대시보드 모듈)",
         "ai_tool_dashboards_search": "읽기 도구: 대시보드 찾기(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_get": "읽기 도구: 대시보드 하나의 패널·쿼리·변수(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_signal_links": "읽기 도구: 트레이스 화면이 잇는 대로 스팬의 로그·지표·Pod와 Pod의 트레이스(Pod 보기 권한도 필요)",
@@ -4917,6 +5094,7 @@
         "ai_tool_network_drops": "읽기 도구: 사유·상대별 네트워크 차단(Hubble 지표)",
         "ai_tool_network_top_flows": "읽기 도구: AWS Network Flow Monitor의 상위 통신",
         "ai_tool_resource_graph": "읽기 도구: Namespace 리소스 그래프",
+        "ai_tool_applications": "읽기 도구: 애플리케이션과 그 상태",
         "ai_tool_timeline": "읽기 도구: 변경 이력(이벤트·롤아웃)",
         "ai_tool_gpu": "읽기 도구: GPU·DRA 요약",
         "ai_tool_anomaly_rank": "읽기 도구: 앞 구간과 달라진 것 순위",
@@ -5624,6 +5802,7 @@
       "rolesError": "역할을 읽지 못했습니다: {{reason}}",
       "usersError": "사용자 목록을 읽지 못했습니다: {{reason}}",
       "changeError": "바꾸지 못했습니다: {{reason}}",
+      "grantGone": "그 사이 이 클러스터의 역할이 빠져서 저장하지 않았습니다.",
       "roleSet": "{{user}} 역할: {{role}}",
       "removed": "{{user}} 접근을 뺐습니다."
     },
@@ -8002,5 +8181,124 @@
   "storeWarnings": {
     "mixed": "이 저장소에는 여러 클러스터가 들어 있는데 이 클러스터의 cluster 값이 없어, 숫자에 다른 클러스터의 것이 섞일 수 있습니다. Admin → Clusters에서 설정하십시오.",
     "service": "이 metrics 저장소는 Service라서 등록에 적은 cluster 값과 tenant가 조회에 적용되지 않습니다. 답에 다른 클러스터의 series가 섞일 수 있습니다. 적용하려면 저장소를 URL로 적으십시오."
+  },
+  "applications": {
+    "refresh": "새로고침",
+    "objectsRefused": "이 앱을 볼 권한이 없습니다: {{reason}}",
+    "objectsFailed": "앱을 읽지 못했습니다: {{reason}}",
+    "col": {
+      "source": "출처",
+      "status": "상태",
+      "kind": "종류",
+      "name": "이름",
+      "age": "나이"
+    },
+    "objects": "객체: {{count}}개",
+    "searched": "찾은 곳: {{namespaces}}. 상태는 이 Namespace의 것입니다.",
+    "searchAll": "전체 Namespace에서 찾기",
+    "helmRelease": "Helm 릴리스",
+    "openInArgo": "Argo CD에서 열기",
+    "notTold": "어느 앱인지 알 수 없어 여기에 속할 수도 있는 객체: {{count}}개.",
+    "noClusterScoped": "클러스터 범위 종류는 읽지 않았습니다.",
+    "noObjects": "읽은 Namespace에 이 앱의 객체가 없습니다.",
+    "podsShown": "Pod {{total}}개 중 {{shown}}개를 보입니다.",
+    "kindShown": "{{kind}}: {{total}}개 중 {{shown}}개 표시.",
+    "help": {
+      "podReason": "Pod 오류: {{why}}.",
+      "unknownPlain": "상태를 알 수 없습니다.",
+      "suspended": "{{kind}} {{name}}: 일시 중지되어 있습니다.",
+      "noNodes": "{{kind}} {{name}}: 맞는 Node가 없습니다.",
+      "scaled": "{{kind}} {{name}}: 0개로 줄였습니다.",
+      "resultNotKept": "CronJob {{name}}의 마지막 실행 결과가 남아 있지 않을 수 있습니다.",
+      "previousNotKept": "CronJob {{name}}에서 이번 실행 앞의 실행 결과가 남아 있지 않을 수 있습니다.",
+      "ownerNotRead": "{{kind}} {{name}}의 소유자({{owner}})를 읽지 못했습니다.",
+      "noKnownStatus": "{{kind}} {{name}}의 상태를 알 수 없습니다.",
+      "unknown": "상태를 알 수 없음: {{why}}",
+      "reason": "{{kind}} {{name}}: {{why}}.",
+      "stoppedAll": "멈춰 있습니다.",
+      "nothing": "상태가 있는 객체가 없습니다.",
+      "moreStopped": "여기에 적지 않은 멈춘 객체: {{count}}개."
+    },
+    "notCollected": "ReplicaSet, EndpointSlice, 그리고 Rollout과 Gateway API가 아닌 커스텀 리소스는 여기에 넣지 않습니다.",
+    "readAt": "읽은 때: {{time}}.",
+    "status": {
+      "error": "오류",
+      "warning": "주의",
+      "healthy": "정상"
+    },
+    "notRead": {
+      "in": "{{namespaces}}에서 {{kind}} 종류를 읽지 못했습니다.",
+      "anywhere": "{{kind}} 종류를 읽지 못했습니다.",
+      "kindsIn": "{{namespaces}}에서 읽지 못한 종류: {{kinds}}",
+      "kinds": "읽지 못한 종류: {{kinds}}",
+      "otherCount": "그 밖에 {{count}}종류를 다 읽지 못했습니다",
+      "count": "{{count}}종류를 다 읽지 못했습니다"
+    },
+    "openPods": "Pods에서 열기",
+    "openIn": "{{list}}에서 열기",
+    "filter": {
+      "all": "모든 앱",
+      "label": "앱",
+      "search": "앱 검색",
+      "reading": "앱을 읽는 중…",
+      "clear": "앱 필터 풀기",
+      "unread": "앱을 읽지 못한 객체: {{count}}개. 새로고침을 누르십시오.",
+      "noMark": "앱 표시를 찾지 못한 객체입니다. 쓰고 있는 것일 수 있습니다.",
+      "notTold": "객체 {{count}}개는 어느 앱인지 알 수 없습니다. 이 목록에는 없습니다.",
+      "slow": "앱을 읽는 데 너무 오래 걸립니다. 새로고침을 누르십시오.",
+      "more": "{{total}}개 가운데 {{shown}}개를 보입니다. 검색해서 좁힐 수 있습니다.",
+      "busy": "앱 필터가 바쁩니다. 1분 뒤에 다시 시도하십시오.",
+      "tooMany": "객체가 너무 많아 앱으로 거를 수 없습니다.",
+      "refused": "앱으로 거를 권한이 없습니다: {{reason}}",
+      "failed": "앱을 읽지 못했습니다: {{reason}}"
+    },
+    "cronjob": {
+      "lastScheduled": "마지막 예약: {{time}}",
+      "lastSuccess": "마지막 성공: {{time}}",
+      "stuckJob": "멈춘 Job: {{name}}",
+      "noSuccess": "성공 기록 없음",
+      "lastFailed": "남아 있는 마지막 실패 Job: {{name}}, {{time}} 실패({{age}} 전)",
+      "lastFailedNoTime": "남아 있는 마지막 실패 Job: {{name}}, 때를 모름"
+    },
+    "reason": {
+      "lastRun": "마지막 실행이 성공하지 않았습니다",
+      "podsNotReady": "Pod가 준비되지 않았습니다",
+      "podsNotRead": "Pod를 읽지 못했습니다",
+      "lastRunNotKept": "마지막 실행 결과가 남아 있지 않을 수 있습니다",
+      "previousRunNotKept": "이번 실행 앞의 실행 결과가 남아 있지 않을 수 있습니다",
+      "notRead": "읽지 못한 종류가 있습니다: {{kind}}"
+    },
+    "stopped": {
+      "suspended": "일시 중지",
+      "noNodes": "맞는 Node 없음",
+      "scaled": "0개로 줄임"
+    },
+    "pastFailed": "세지 않은 지난 실패 Pod: {{count}}개.",
+    "podErrors": "오류 {{count}}개",
+    "subtitle": "클러스터에서 돌고 있는 것을 앱마다 한 줄로 보입니다.",
+    "search": "앱 이름이나 Namespace로 찾기…",
+    "allNamespaces": "전체 Namespace",
+    "card": {
+      "total": "전체",
+      "noStatus": "상태 없음",
+      "noStatusHelp": "상태 없음: 알 수 없거나, 멈췄거나, 상태가 있는 객체가 없습니다."
+    },
+    "limited": "열 수 있는 Namespace만 읽습니다.",
+    "chooseOthers": "그곳의 앱 상태를 보려면 다른 Namespace를 고르세요.",
+    "notLive": "객체가 {{max}}개를 넘으면 이 목록은 저절로 바뀌지 않습니다. 새로고침을 누르세요.",
+    "refused": "이 목록을 볼 권한이 없습니다: {{reason}}",
+    "readFailed": "목록을 읽지 못했습니다: {{reason}}",
+    "none": "앱 없음 (객체 {{count}}개)",
+    "notReadObjects": "읽지 못함 (객체 {{count}}개)",
+    "notReadHelp": "이 객체가 어느 앱인지 알 수 없습니다. 소유한 객체를 읽을 권한이 없거나, 읽기에 너무 많거나, 소유한 객체가 읽은 뒤에 생겼습니다.",
+    "listed": "워크로드, Pod, Service, Ingress, PVC가 하나도 없는 앱은 목록에 없습니다.",
+    "dash": {
+      "unknown": "알 수 없음",
+      "stopped": "멈춤"
+    },
+    "releaseNamespace": "{{source}}, 릴리스 Namespace {{namespace}}",
+    "sourceNamespace": "{{source}}, Namespace {{namespace}}",
+    "nothingRead": "읽지 못했습니다.",
+    "noneInRead": "읽은 곳에서는 앱을 찾지 못했습니다."
   }
 }

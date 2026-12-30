@@ -47,7 +47,7 @@ func TestAWriteNamesTheOneKindByItsGroup(t *testing.T) {
 			map[string]interface{}{"resource_type": "widget", "all": true, "namespace": namespace}, http.Header{}); err != nil {
 			t.Fatal(err)
 		}
-		if last := (*calls)[len(*calls)-1]; !slices.Contains(last, "widgets.example.com") || slices.Contains(last, "widget") {
+		if last := (*calls)[len(*calls)-1]; !slices.Contains(last, "widgets.v1.example.com") || slices.Contains(last, "widget") {
 			t.Fatalf("kubectl %v", last)
 		}
 	}

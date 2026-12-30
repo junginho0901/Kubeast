@@ -185,7 +185,7 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
                 value={v.value}
                 multi={v.multi}
                 max={v.kind === 'cluster' && v.multi ? maxClusters : undefined}
-                allowCustom={v.allowCustom}
+                allowCustom={v.allowCustom || v.typing}
                 required={v.required}
                 onChange={(values) => onChange(v.name, values)}
                 testId={`dashboard-variable-${v.name}`}

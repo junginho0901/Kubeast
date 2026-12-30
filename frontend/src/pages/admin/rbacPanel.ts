@@ -41,8 +41,10 @@ export function credentialCommands(context: string): string {
     'umask 077',
     `SERVER=$(kubectl --context ${ctx} config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}')`,
     `CA=$(kubectl --context ${ctx} config view --raw --minify --flatten -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')`,
-    `TOKEN=$(kubectl --context ${ctx} -n kube-system get secret kubeast-token -o go-template='{{.data.token|base64decode}}')`,
+    // the token may not be filled in yet, and kubectl then writes its error text to stdout: no file from that
+    `if TOKEN=$(kubectl --context ${ctx} -n kube-system get secret kubeast-token -o go-template='{{.data.token|base64decode}}') && [ -n "$TOKEN" ]; then`,
     `printf '%s\\n' 'apiVersion: v1' 'kind: Config' 'current-context: kubeast' 'clusters:' '- name: kubeast' '  cluster:' "    server: $SERVER" "    certificate-authority-data: $CA" 'users:' '- name: kubeast' '  user:' "    token: $TOKEN" 'contexts:' '- name: kubeast' '  context:' '    cluster: kubeast' '    user: kubeast' > ${KUBECONFIG_FILE}`,
+    "else echo 'No token was read from the Secret kubeast-token, so no file was written. See any error above, or run these commands again.' >&2; fi",
   ].join('\n')
 }
 

@@ -126,6 +126,11 @@ func writeArgsGate(tool string, args map[string]interface{}) error {
 			return refused("%s say the same thing and only one would be used: give one", strings.Join(given, " and "))
 		}
 	}
+	if takes["resource_type"] != "" {
+		if said := categoryRefusal(argString(args, "resource_type", "")); said != "" {
+			return refused("%s", said)
+		}
+	}
 	if namespace := argString(args, "namespace", ""); namespace != "" && takes["resource_type"] != "" {
 		if one := clusterWideType(argString(args, "resource_type", "")); one != "" {
 			return refused("%s is cluster-wide, so namespace %s would not limit the call to it: leave namespace out, or name a type that lives in %s", one, namespace, namespace)

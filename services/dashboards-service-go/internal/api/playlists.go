@@ -38,6 +38,7 @@ const (
 	// defaultPlaylistInterval is the interval a playlist made with none gets, in seconds.
 	defaultPlaylistInterval = 60
 	playlistNotFoundDetail  = "No playlist has this id"
+	playlistViewOnlyDetail  = "It is view only for others: only its owner or an administrator changes or deletes it. Ask one of them"
 )
 
 func (a *API) playlistRoutes(r chi.Router, writable func(http.Handler) http.Handler) {
@@ -67,25 +68,29 @@ type playlistEnvelope struct {
 	Items           []playlistItemEnvelope `json:"items"`
 	Hidden          int                    `json:"hidden"`
 	Gone            int                    `json:"gone"`
-	CreatedAt       time.Time              `json:"created_at"`
-	UpdatedAt       time.Time              `json:"updated_at"`
+	// EditAccess and CanEdit are a dashboard's (envelope).
+	EditAccess string    `json:"edit_access"`
+	CanEdit    bool      `json:"can_edit"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // mayPlay says whether p may read a playlist's dashboard, as a read of the dashboard itself decides it.
 func (a *API) mayPlay(ctx context.Context, p auth.TokenPayload, it store.PlaylistItem) bool {
-	return a.seen(ctx, p, it.Owner, it.Visibility, it.Teams) && may(p, PermRead, it.Cluster) && !limitedToNone(p, it.Cluster)
+	return a.seen(ctx, p, itemFacts(it)) && may(p, PermRead, it.Cluster) && !limitedToNone(p, it.Cluster)
 }
 
 func (a *API) playlistEnvelopeOf(ctx context.Context, p auth.TokenPayload, l store.Playlist) playlistEnvelope {
 	e := playlistEnvelope{ID: l.ID, Name: l.Name, Cluster: l.Cluster, Visibility: l.Visibility, Owner: l.Owner,
 		IntervalSeconds: l.IntervalSeconds, Version: l.Version, Items: []playlistItemEnvelope{}, Gone: l.Gone,
+		EditAccess: l.EditAccess, CanEdit: a.canEdit(ctx, p, playlistRowFacts(l.Owner, l.Visibility, l.EditAccess, l.Cluster)),
 		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
 	for _, it := range l.Items {
 		if !a.mayPlay(ctx, p, it) {
 			e.Hidden++
 			continue
 		}
-		e.Items = append(e.Items, playlistItemEnvelope{DashboardID: it.DashboardID, Title: it.Title, Folder: it.Folder})
+		e.Items = append(e.Items, playlistItemEnvelope{DashboardID: it.DashboardID, Title: it.Title, Folder: *it.Folder})
 	}
 	return e
 }
@@ -99,7 +104,17 @@ type playlistSummary struct {
 	IntervalSeconds int       `json:"interval_seconds"`
 	Items           int       `json:"items"`
 	Version         int       `json:"version"`
+	EditAccess      string    `json:"edit_access"`
+	CanEdit         bool      `json:"can_edit"`
 	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// playlistRowFacts is the facts of a playlist, which is private or shared and in no folder.
+func playlistRowFacts(owner, visibility, editAccess, cluster string) rowFacts {
+	folder := ""
+	f := newRowFacts(owner, visibility, editAccess, cluster, &folder, nil, nil)
+	f.Lists = []store.Folder{}
+	return f
 }
 
 // playlistFacts is what an audit row holds of a playlist: its settings and the ids of its dashboards, never a title.
@@ -112,7 +127,7 @@ func playlistFacts(l store.Playlist) map[string]any {
 		}
 	}
 	return map[string]any{"name": l.Name, "cluster": l.Cluster, "visibility": l.Visibility, "interval_seconds": l.IntervalSeconds,
-		"version": l.Version, "items": len(ids), "dashboard_ids": ids}
+		"version": l.Version, "items": len(ids), "dashboard_ids": ids, "edit_access": l.EditAccess}
 }
 
 func (a *API) playlistsOff(w http.ResponseWriter) bool {
@@ -160,7 +175,8 @@ func (a *API) playlistList(w http.ResponseWriter, r *http.Request) {
 			continue // the store's filter is the rule's; this is the rule itself
 		}
 		items = append(items, playlistSummary{ID: l.ID, Name: l.Name, Cluster: l.Cluster, Visibility: l.Visibility, Owner: l.Owner,
-			IntervalSeconds: l.IntervalSeconds, Items: l.Items, Version: l.Version, UpdatedAt: l.UpdatedAt})
+			IntervalSeconds: l.IntervalSeconds, Items: l.Items, Version: l.Version, UpdatedAt: l.UpdatedAt,
+			EditAccess: l.EditAccess, CanEdit: a.canEdit(r.Context(), p, playlistRowFacts(l.Owner, l.Visibility, l.EditAccess, l.Cluster))})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "more": more})
 }
@@ -212,6 +228,8 @@ type playlistBody struct {
 	Dashboards      []string `json:"dashboards"`
 	// Version is the version an update was read at.
 	Version int `json:"version,omitempty"`
+	// EditAccess is a dashboard's; an update that leaves it out keeps it.
+	EditAccess *string `json:"edit_access,omitempty"`
 }
 
 // playlistProblems checks a body as a save would: the lengths of what a person types, the interval and the list of ids.
@@ -324,7 +342,7 @@ func (a *API) playlistCreate(w http.ResponseWriter, r *http.Request) {
 	if body.Visibility == "" {
 		body.Visibility = store.Private
 	}
-	problems := playlistProblems(&body)
+	problems := append(playlistProblems(&body), editAccessProblems(body.EditAccess)...)
 	if len(problems) > 0 {
 		row.playlistInvalid(w, problems)
 		return
@@ -345,7 +363,7 @@ func (a *API) playlistCreate(w http.ResponseWriter, r *http.Request) {
 	id := a.NewID()
 	row.target(id, body.Cluster)
 	stored, err := a.Playlists.PlaylistCreate(r.Context(), store.Playlist{ID: id, Name: body.Name, Cluster: body.Cluster, Owner: p.UserID,
-		Visibility: body.Visibility, IntervalSeconds: body.IntervalSeconds, ItemIDs: body.Dashboards})
+		Visibility: body.Visibility, IntervalSeconds: body.IntervalSeconds, ItemIDs: body.Dashboards, EditAccess: valueOr(body.EditAccess)})
 	switch {
 	case errors.Is(err, store.ErrPlaylistNameTaken):
 		row.fail(w, http.StatusConflict, errNameTaken, fmt.Sprintf("Another of your playlists is named %q", body.Name), nil)
@@ -364,9 +382,26 @@ func (a *API) playlistCreate(w http.ResponseWriter, r *http.Request) {
 // playlistStillWritable is a write's check of the playlist row it holds (store.Check), as stillWritable is for a
 // dashboard: still one p sees, still writable on its cluster.
 func (a *API) playlistStillWritable(ctx context.Context, p auth.TokenPayload, h store.Held) *refusal {
+	h.Lists = []store.Folder{} // a playlist is in no folder
 	e := a.stillWritable(ctx, p, h)
-	if e != nil && e.code == errNotFound {
+	switch {
+	case e == nil:
+	case e.code == errNotFound:
 		e.detail = playlistNotFoundDetail
+	case e.code == errViewOnly:
+		e.detail = playlistViewOnlyDetail
+	}
+	return e
+}
+
+// playlistAccessRefusal is editAccessRefusal of a playlist; to is nil for an update that names none.
+func playlistAccessRefusal(p auth.TokenPayload, owner, cluster, from string, to *string) *refusal {
+	if to == nil {
+		return nil
+	}
+	e := editAccessRefusal(p, owner, cluster, from, *to)
+	if e != nil {
+		e.detail = "Only its owner or an administrator of its cluster changes whether others may edit a playlist"
 	}
 	return e
 }
@@ -436,7 +471,7 @@ func (a *API) playlistUpdate(w http.ResponseWriter, r *http.Request) {
 	if body.Visibility == "" {
 		body.Visibility = current.Visibility
 	}
-	problems := playlistProblems(&body)
+	problems := append(playlistProblems(&body), editAccessProblems(body.EditAccess)...)
 	if body.Version < 1 {
 		problems = append(problems, model.Problem{Path: "version", Message: "is required: the version the playlist was read at"})
 	}
@@ -477,10 +512,13 @@ func (a *API) playlistUpdate(w http.ResponseWriter, r *http.Request) {
 		if e := playlistOwnerOnly(p, h.Owner, h, body); e != nil {
 			return e
 		}
+		if e := playlistAccessRefusal(p, h.Owner, h.Cluster, h.EditAccess, body.EditAccess); e != nil {
+			return e
+		}
 		return nil
 	}
 	stored, err := a.Playlists.PlaylistUpdate(r.Context(), current.ID, asked, store.Playlist{Name: body.Name, Cluster: body.Cluster,
-		Visibility: body.Visibility, IntervalSeconds: body.IntervalSeconds, ItemIDs: body.Dashboards}, check)
+		Visibility: body.Visibility, IntervalSeconds: body.IntervalSeconds, ItemIDs: body.Dashboards, EditAccess: valueOr(body.EditAccess)}, check)
 	var conflict *store.VersionConflict
 	var refused *refusal
 	switch {
@@ -491,7 +529,7 @@ func (a *API) playlistUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, fmt.Sprintf("The playlist is at version %d, not %d: read it again", conflict.Current, conflict.Asked))
 	case errors.Is(err, store.ErrPlaylistNameTaken):
 		row.store(before, nil, errNameTaken)
-		writeError(w, http.StatusConflict, fmt.Sprintf("Another of your playlists is named %q", body.Name))
+		answerNameTaken(w, fmt.Sprintf("Another of your playlists is named %q", body.Name))
 	case errors.Is(err, store.ErrPlaylistItemGone):
 		row.playlistInvalid(w, []model.Problem{{Path: "dashboards", Message: "names a dashboard that is no longer there"}})
 	case errors.Is(err, store.ErrNotFound):

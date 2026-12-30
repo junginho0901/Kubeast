@@ -2,6 +2,7 @@
 // reducer of its options and the colour each series is drawn in.
 
 import { bareName } from '../transforms/types'
+import { labelsText } from './dataLinks'
 import type { FieldConfig, Link, Panel, Thresholds } from '../model'
 import type { Custom } from './timeseries'
 import type { AnnotationMark } from '../annotations'
@@ -9,7 +10,7 @@ import type { AnalysisBand } from '../ai/analysis/bands'
 import type { Frame } from '../queries'
 import type { HeldText } from '../variables'
 import type { PanelExemplars } from '../exemplars'
-import { BY_NAME_MODE, consistentToken, isPositionMode, positionToken, reduce, seriesToken, thresholdToken, tokenOfGrafanaColor } from '../format'
+import { BY_NAME_MODE, consistentToken, formatField, formattedText, isPositionMode, mapValue, positionToken, reduce, seriesToken, thresholdToken, tokenOfGrafanaColor } from '../format'
 import type { LogSearchLine } from '@/services/api/types'
 import type { FoundTrace, TraceSearchRead } from '../api'
 import type { TraceAnswer } from '../traces/traceModel'
@@ -83,6 +84,8 @@ export interface RowEnv {
 
 export interface PanelProps {
   panel: Panel
+  // the stored dashboard's id, for a panel that reads what is kept with it (an annotations list's notes)
+  dashboardId?: string
   rowEnv?: RowEnv
   // the dashboard's annotations a time series panel marks on its time axis (none when the dashboard asked for none)
   annotations?: AnnotationMark[]
@@ -140,6 +143,26 @@ export interface PanelProps {
 
 export const optionsOf = (panel: Panel) => (panel.options ?? {}) as Record<string, unknown>
 
+/** Kubeast's drawing switches of a panel (options["kubeast.draw"]): a panel without one draws as it did before the switch. */
+export const drawOf = (panel: Panel) => (optionsOf(panel)['kubeast.draw'] ?? {}) as { thresholdLine?: unknown; axisText?: unknown; cells?: unknown; eachValue?: unknown; autoValues?: unknown; axes?: unknown; marks?: unknown }
+
+/** A series' value in words where a mapping or the no-value text says them, else its number: what a legend and a tooltip write. */
+export function seriesText(v: number | null, f: Pick<SeriesField, 'unit' | 'decimals' | 'mappings' | 'noValue' | 'zone' | 'nowMs'> | undefined): string {
+  const mapped = mapValue(v, f?.mappings)?.text
+  if (mapped !== undefined) return mapped
+  if (v === null && f?.noValue) return f.noValue
+  return formattedText(formatField(v, f))
+}
+
+/** The words a value axis writes at a tick a "value" mapping names exactly (switch axisText); undefined for the number. */
+export const axisWord = (v: number, mappings: unknown[] | undefined): string | undefined => mapValue(v, mappings?.filter((m) => (m as { type?: unknown }).type === 'value'))?.text
+
+/** The kind of a panel from Grafana (it names the plugin version) that shows other data than Grafana's panel does. */
+export function otherDataOf(panel: Panel): 'nodeGraph' | 'alertlist' | 'annolist' | undefined {
+  const k = panel.kind
+  return panel.ext?.pluginVersion && (k === 'nodeGraph' || k === 'alertlist' || k === 'annolist') ? k : undefined
+}
+
 /** The language a text panel in code mode colours its words as (options.code.language, lower case); plaintext colours none. */
 export function codeLanguageOf(o: Record<string, unknown>): string {
   const code = o.code && typeof o.code === 'object' ? (o.code as Record<string, unknown>) : {}
@@ -167,6 +190,10 @@ export interface SeriesField extends FieldConfig {
   over?: Partial<Custom>
   // an override set a fixed colour on this series: it stays over a colour scheme that runs along the value (seriesBy)
   pinned?: true
+  // the colour mode an override set for this series (thresholds, continuous-*, shades): its values take that and not the panel's
+  colouring?: string
+  // defaults.fieldMinMax: a range with no min or max written runs from this series' lowest value to its highest
+  ownRange?: true
 }
 
 /** The panel's draw settings with the ones an override set for one series on top (a whole value replaces: a stacking object, a line style). */
@@ -233,7 +260,11 @@ function linksOf(raw: unknown[]): Link[] {
 /** A display name with Grafana's ${__field.labels.x} and ${__series.name} written in. */
 export function displayNameOf(template: string | undefined, frame: Frame): string {
   const name = !template ? frame.name : template
-    .replace(/\$\{__field\.labels(?:\.(\w+)|\["([^"]+)"\])\}/g, (_, a?: string, b?: string) => frame.labels[(a ?? b) as string] ?? '')
+    .replace(/\$\{__field\.labels(?:\.(\w+)|\["([^"]+)"\])?\}/g, (_, a?: string, b?: string) => {
+      const key = a ?? b
+      if (key === undefined) return labelsText(frame.labels)
+      return key === '__values' ? labelsText(frame.labels, true) : frame.labels[key] ?? ''
+    })
     .replace(/\$\{__series\.name\}|\$\{__field\.name\}/g, frame.name)
   return withCluster(name, template, frame)
 }
@@ -258,11 +289,12 @@ export const DRAWN_OVERRIDE_KEYS: readonly string[] = [
   'unit', 'decimals', 'displayName', 'min', 'max', 'noValue', 'thresholds', 'color', 'links',
   'custom.fillBelowTo', 'custom.lineWidth', 'custom.fillOpacity', 'custom.lineStyle', 'custom.showPoints', 'custom.pointSize', 'custom.drawStyle',
   'custom.lineInterpolation', 'custom.spanNulls', 'custom.stacking', 'custom.hideFrom', 'custom.transform', 'custom.axisPlacement', 'custom.axisSoftMin',
+  'mappings', 'custom.thresholdsStyle', 'custom.axisLabel', 'custom.axisSoftMax', 'custom.scaleDistribution', 'custom.barAlignment', 'custom.insertNulls',
 ]
 export const DRAWN_CUSTOM_KEYS: readonly string[] = [
   'drawStyle', 'lineWidth', 'fillOpacity', 'showPoints', 'spanNulls', 'lineInterpolation', 'stacking', 'axisSoftMin', 'axisSoftMax', 'axisPlacement',
   'scaleDistribution', 'thresholdsStyle', 'pointSize', 'lineStyle', 'axisLabel', 'barAlignment', 'axisCenteredZero', 'showValues', 'fillBelowTo',
-  'axisWidth', 'axisGridShow', 'axisBorderShow', 'axisColorMode', 'barWidthFactor',
+  'axisWidth', 'axisGridShow', 'axisBorderShow', 'axisColorMode', 'barWidthFactor', 'insertNulls', 'gradientMode',
 ]
 
 /** A series' field: the panel's defaults with the overrides that match it, and its colour. */
@@ -275,6 +307,7 @@ export function fieldFor(panel: Panel, frame: Frame, index: number, settings?: F
   const name0 = displayNameOf(field.displayName, frame)
   const over: Record<string, unknown> = {}
   let pinned = false
+  let colouring: string | undefined
   for (const o of panel.overrides ?? []) {
     if (!matches(o.matcher, frame, name0)) continue
     for (const [key, value] of Object.entries(o.set ?? {})) {
@@ -287,11 +320,17 @@ export function fieldFor(panel: Panel, frame: Frame, index: number, settings?: F
       else if (key === 'max' && typeof value === 'number') field.max = value
       else if (key === 'noValue' && typeof value === 'string') field.noValue = value
       else if (key === 'custom.fillBelowTo' && typeof value === 'string') below = value
+      else if (key === 'mappings' && Array.isArray(value)) field.mappings = value
       else if (key === 'thresholds') field.thresholds = grafanaThresholds(value) ?? field.thresholds
       else if (key === 'color') {
         const c = value as { mode?: string; fixedColor?: string } | undefined
         if (c?.mode === 'fixed' && c.fixedColor) {
           fixed = tokenOfGrafanaColor(c.fixedColor)
+          colouring = undefined
+          pinned = true
+        } else if (c?.mode === 'thresholds' || isPositionMode(c?.mode)) {
+          colouring = c?.mode
+          fixed = undefined
           pinned = true
         }
       }
@@ -313,11 +352,17 @@ export function fieldFor(panel: Panel, frame: Frame, index: number, settings?: F
     }
   }
   const byName = panel.fieldDefaults?.color?.mode === BY_NAME_MODE
-  return { ...field, ...(pinned ? { pinned: true as const } : {}), ...(below ? { fillBelowTo: below } : {}), ...(Object.keys(over).length > 0 ? { over: over as Partial<Custom> } : {}), name: displayNameOf(field.displayName, frame), ...(frame.of ? { cluster: frame.of.name } : {}), token: fixed ?? (byName ? consistentToken(frame.name) : seriesToken(index)) }
+  const ownRange = (panel.ext ?? {})['fieldConfig.defaults.fieldMinMax'] === true
+  const out: SeriesField = { ...field, ...(ownRange ? { ownRange: true as const } : {}), ...(pinned ? { pinned: true as const } : {}), ...(below ? { fillBelowTo: below } : {}), ...(Object.keys(over).length > 0 ? { over: over as Partial<Custom> } : {}), name: displayNameOf(field.displayName, frame), ...(frame.of ? { cluster: frame.of.name } : {}), token: fixed ?? (byName ? consistentToken(frame.name) : seriesToken(index)) }
+  if (!colouring) return out
+  // a series an override colours by its value: the line takes the colour of its last one
+  const { min, max } = rangeOf(out, frame.values)
+  return { ...out, colouring, token: valueToken(out, reduce(frame.values, 'lastNotNull'), min, max, colouring) }
 }
 
 /** The colour of a value: its threshold step's when the panel colours by thresholds or has steps, else the series'. */
-export function valueToken(field: SeriesField, value: number | null, min: number, max: number, colouring: string | false): string {
+export function valueToken(field: SeriesField, value: number | null, min: number, max: number, panelColouring: string | false): string {
+  const colouring = field.colouring ?? panelColouring
   if (colouring === 'thresholds') return thresholdToken(value, field.thresholds, min, max) ?? field.token
   if (typeof colouring === 'string' && isPositionMode(colouring)) return positionToken(colouring, positionOf(value, min, max)) ?? field.token
   return field.token
@@ -364,17 +409,18 @@ export function reduced(panel: Panel, frame: Frame): number | null {
 }
 
 /** The range a gauge or bar is drawn over: the field's min and max, else 0 to 100 for percent, 0 to 1 for percentunit, else the values'. */
-export function rangeOf(field: FieldConfig, values: (number | null)[]): { min: number; max: number } {
+export function rangeOf(field: FieldConfig & { ownRange?: true }, values: (number | null)[]): { min: number; max: number } {
   // loops, not Math.min(...values): a spread of 150,000 values overflows the stack
-  let lo = 0
+  let lo = field.ownRange ? Infinity : 0
   let hi = -Infinity
   for (const v of values) {
     if (v === null || !Number.isFinite(v)) continue
     if (v < lo) lo = v
     if (v > hi) hi = v
   }
-  const fallbackMax = field.unit === 'percent' ? 100 : field.unit === 'percentunit' ? 1 : hi > -Infinity ? hi : 100
-  const min = field.min ?? lo
+  const percent = field.ownRange && hi > -Infinity ? undefined : field.unit === 'percent' ? 100 : field.unit === 'percentunit' ? 1 : undefined
+  const fallbackMax = percent ?? (hi > -Infinity ? hi : 100)
+  const min = field.min ?? (lo === Infinity ? 0 : lo)
   let max = field.max ?? fallbackMax
   if (max <= min) max = min + 1
   return { min, max }

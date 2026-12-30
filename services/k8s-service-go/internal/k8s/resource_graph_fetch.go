@@ -15,6 +15,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/gitops"
 )
 
 // fetchResourceGraphData fetches all Kubernetes resources used in the resource
@@ -27,7 +29,7 @@ func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []strin
 		targets = []string{""}
 	}
 
-	var res rgResources
+	res := rgResources{gitops: s.gitops}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	var firstErr error
@@ -85,7 +87,11 @@ func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []strin
 		// podListChunk at a time, each page cut to rgPod, so a large cluster is never held whole
 		var pods []rgPod
 		err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), ns, metav1.ListOptions{}, func(p *corev1.Pod) {
-			pods = append(pods, toRGPod(p))
+			pod := toRGPod(p)
+			if s.gitops.TrackingAnnotation != gitops.DefaultTrackingAnnotation {
+				pod.marks = podMarks(p.Annotations, s.gitops.TrackingAnnotation)
+			}
+			pods = append(pods, pod)
 		})
 		if err != nil {
 			return err

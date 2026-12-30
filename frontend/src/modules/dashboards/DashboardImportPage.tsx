@@ -262,11 +262,13 @@ export function PreviewResult({ check, missing }: { check: PreviewOutcome | null
   if (check.kind !== 'preview') return <p role="alert" className="text-sm text-fg-critical" data-testid="import-check-failed">{t('dashboards.import.checkFailed', { reason: check.reason })}</p>
   const p = check.preview
   const d = p.dashboard
+  const refused = p.refusals ?? []
+  const stores = p.valid && refused.length === 0
   return (
     <div className="flex flex-col gap-3" data-testid="import-preview">
-      {p.valid
+      {stores
         ? <p role="status" className="text-sm text-fg-positive-contrast" data-testid="import-preview-valid">{t('dashboards.import.wouldStore', { title: d?.metadata.title ?? '', name: d?.metadata.name ?? '', panels: Object.keys(d?.spec.panels ?? {}).length, variables: (d?.spec.variables ?? []).length })}</p>
-        : <ServiceProblems problems={p.problems} title={t('dashboards.import.wouldRefuse')} testId="import-preview-problems" />}
+        : <ServiceProblems problems={p.valid ? refused : p.problems} title={t('dashboards.import.wouldRefuse')} testId="import-preview-problems" />}
       {p.valid && missing?.unknown && <p role="status" className="text-sm text-fg-neutral-muted" data-testid="import-missing-unknown">{t('dashboards.import.missingUnknown')}</p>}
       {p.valid && missing && !missing.unknown && missing.missing.length > 0 && (
         <p role="status" className="text-sm text-fg-warning-contrast" data-testid="import-missing">

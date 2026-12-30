@@ -31,11 +31,13 @@ import PanelMenu, { type PanelActions } from './PanelMenu'
 import { exploreTarget } from './exploreTarget'
 import { csvName, csvOf } from './panels/csv'
 import { errorText } from './variableState'
+import { skippedNotes } from './skippedNotes'
 import { isTraceNotFound } from './traces/traceReadView'
 import { useCommonReason, useCountdown } from './readIssuesState'
 import { formatTime, humanDuration } from '@/utils/time'
 import { formatTime as dataTime, usePublishedZone } from './zoneTime'
-import { calcOf, subtitleOn, type PanelResult } from './panels/common'
+import { useDrawnPanel } from './drawnPanel'
+import { calcOf, otherDataOf, subtitleOn, type PanelResult } from './panels/common'
 import { footerSpecOf, tableOptionsOf } from './panels/table'
 import { legendOf } from './panels/timeseries'
 import { worksOut } from './format'
@@ -78,6 +80,7 @@ import { HealthStrip } from './ai/analysis/AnalysisLayer'
 import { healthBands, healthOffered, healthSegments } from './ai/analysis/health'
 import { customOf, thresholdsShownOf } from './panels/timeseries'
 import HelpBubble from '@/components/ui/HelpBubble'
+import PanelLinks from './panelLinks'
 import { storeWarningText } from '@/utils/storeWarningText'
 
 // The kinds a drawing stands for, whose values the panel menu can show as a table instead (the drawing's text).
@@ -139,7 +142,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const zone = timezone ?? (published || undefined)
   const ctx = ownContext(panel, dashCtx, zone)
   // said in the header: without it a number of yesterday reads as the dashboard's time
-  const ownTime = ownTimeWritten(panel, dashCtx.fromMs, dashCtx.toMs, zone)
+  const ownTime = (panel.ext as { hideTimeOverride?: unknown } | undefined)?.hideTimeOverride === true ? null : ownTimeWritten(panel, dashCtx.fromMs, dashCtx.toMs, zone)
   const ownTimeText = ownTime ? [
     ownTime.from && t(ownTime.from.startsWith('now') ? 'dashboards.panel.timeSince' : 'dashboards.panel.timeLast', { span: ownTime.from }),
     ownTime.shift && t('dashboards.panel.timeShifted', { span: ownTime.shift }),
@@ -294,6 +297,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const healthOffer = canAnalyse && healthOffered(panel.fieldDefaults?.thresholds, held, thresholdsShownOf(customOf(panel)) !== 'off')
   const healthSegs = useMemo(() => (healthOffer && healthOn ? healthSegments(held, panel.fieldDefaults?.thresholds) : []), [healthOffer, healthOn, held, panel.fieldDefaults?.thresholds])
   const bands = useMemo(() => (canAnalyse && (bandsOn || healthOn) ? [...(bandsOn ? bandsOf(held, baseline) : []), ...(healthOffer && healthOn ? healthBands(healthSegs) : [])] : NO_BANDS), [canAnalyse, bandsOn, healthOn, healthOffer, healthSegs, held, baseline])
+  // the panel its body draws: the zone and the moment its date units are written with
+  const dated = useDrawnPanel(panel, zone, transformed?.result.frames, near && shown, readAt)
   const menuActions: PanelActions = canAnalyse && analysisAsk
     ? { ...actions, analysis: { ask: analysisAsk, compare: () => setAnalysisCard('compare'), bands: { on: bandsOn, toggle: () => setBandsOn((v) => !v) }, trend: () => setAnalysisCard('trend'), versus: () => setAnalysisCard('versus'),...(healthOffer ? { health: { on: healthOn, toggle: () => setHealthOn((v) => !v) } } : {}) } }
     : { ...actions, analysis: undefined }
@@ -338,6 +343,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const marked = scoped || !!ownTimeText || !!shiftUnread || !!fromUnread || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
+  const otherData = otherDataOf(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
   const storeWarnings = drawn && !noRead ? (read.result?.warnings ?? []).map((w) => storeWarningText(t, w)) : []
   // what it remarked about the query (its infos, which "may or may not be false positives" and come with every read of the query)
@@ -377,10 +383,10 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // none of the clusters is picked for the person
     body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-one-cluster">{t('dashboards.panel.selectOneCluster')}</p>
   } else if (selfRead) {
-    body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} writeText={writeText} cluster={ctx.cluster} active={near && shown} live={ctx.live} nowMs={ctx.nowMs} onSelf={setSelf} rowEnv={rowEnv} onZoom={actions?.zoom} />
+    body = <Body panel={dated} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} writeText={writeText} cluster={ctx.cluster} active={near && shown} live={ctx.live} nowMs={ctx.nowMs} onSelf={setSelf} rowEnv={rowEnv} onZoom={actions?.zoom} dashboardId={ctx.dashboard} />
   } else if (fixedCanvas) {
     // a canvas of fixed shapes and texts has no query to wait for (none, or only the empty one Grafana leaves): it draws its elements, not "No data"
-    body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} cluster={ctx.cluster} rowEnv={rowEnv} />
+    body = <Body panel={dated} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} cluster={ctx.cluster} rowEnv={rowEnv} />
   } else if (!drawable || width === 0 || waitingStores) {
     body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{filterNames.waiting ? t('dashboards.panel.loading') : ''}</p>
   } else if (far && !near && !dirty && visible === undefined) {
@@ -396,7 +402,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     body = (
       <PanelBoundary resetKey={result}>
         {onResult && <FanReport result={drawnResult} onResult={onResult} />}
-        {tableView && framesTableOf(panel.kind) ? <FramesTable panel={panel} title={title} result={result} /> : <Body panel={panel} title={title} result={result} key={zone ?? ''} fromMs={ctx.fromMs} toMs={ctx.toMs} timezone={zone} syncKey={syncKey} tableView={tableView} writeText={writeText} cluster={ctx.cluster} variablesKey={variablesKey(ctx.scope?.variables)} exemplars={exemplars} openTrace={openTrace} onZoom={actions?.zoom} lineLink={actions?.lineLink} focusLine={actions?.focusLine} logExpr={logExprOf(requests)} readOlder={olderReader(requests)} area={actions?.area} logStore={logStore === 'victorialogs' ? 'victorialogs' : undefined} rowEnv={rowEnv} annotations={actions?.annotations} analysisBands={bands} onVisible={setVisible} onDirty={setDirty} csvRef={csvRef} onViewer={setViewer} />}
+        {tableView && framesTableOf(panel.kind) ? <FramesTable panel={dated} title={title} result={result} /> : <Body panel={dated} title={title} result={result} key={zone ?? ''} fromMs={ctx.fromMs} toMs={ctx.toMs} timezone={zone} syncKey={syncKey} tableView={tableView} writeText={writeText} cluster={ctx.cluster} variablesKey={variablesKey(ctx.scope?.variables)} exemplars={exemplars} openTrace={openTrace} onZoom={actions?.zoom} lineLink={actions?.lineLink} focusLine={actions?.focusLine} logExpr={logExprOf(requests)} readOlder={olderReader(requests)} area={actions?.area} logStore={logStore === 'victorialogs' ? 'victorialogs' : undefined} rowEnv={rowEnv} annotations={actions?.annotations} analysisBands={bands} onVisible={setVisible} onDirty={setDirty} csvRef={csvRef} onViewer={setViewer} />}
       </PanelBoundary>
     )
 
@@ -426,7 +432,9 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
       <header className={headless ? `absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1${marked ? '' : ' opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none'} [@media(hover:none)]:opacity-100` : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
         <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-fg-neutral'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
         {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
+        {actions?.links && <PanelLinks links={actions.links.list} cluster={actions.links.cluster} label={t('dashboards.view.links')} />}
         <span className="flex-1" />
+        {otherData && <HelpBubble aria-label={t(`dashboards.panel.otherData.${otherData}`)} title={title || name} description={t(`dashboards.panel.otherData.${otherData}`)} trigger={<CircleAlert aria-hidden className="h-3.5 w-3.5" />} testId="panel-other-data" />}
         {scoped && <span className="shrink-0 text-xs text-fg-neutral-muted" title={t('dashboards.panel.scopedHint')} data-testid="panel-scoped">{t('dashboards.panel.scoped')}</span>}
         {ownTimeText && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-neutral-muted" title={t('dashboards.panel.ownTime', { time: ownTimeText })} data-testid="panel-own-time">{ownTimeText}</span>}
         {fromUnread && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-warning" title={t('dashboards.panel.timeFromNotApplied', { span: fromUnread })} data-testid="panel-from-unread">{t('dashboards.panel.timeFromNotApplied', { span: fromUnread })}</span>}
@@ -701,37 +709,6 @@ function ClusterLine({ text, since }: { text: string; since?: number }) {
     return () => window.clearInterval(timer)
   }, [since])
   return <p data-testid="panel-cluster-note">{since === undefined ? text : t('dashboards.panel.clusterOld', { note: text, age: humanDuration(Math.max(0, now - since) / 1000) })}</p>
-}
-
-/** The lines for the requests not sent: each reason, the store or the variable named where it says them. */
-function skippedNotes(t: TFunction, requests: PanelRequest[]): string[] {
-  const notes: string[] = []
-  const SKIPPED: Record<string, string> = {
-    store: 'dashboards.panel.skippedStore',
-    logqlMetric: 'dashboards.panel.skippedLogqlMetric',
-    logQuery: 'dashboards.panel.skippedLogQuery',
-    logsqlStats: 'dashboards.panel.skippedLogsqlStats',
-    logsqlLines: 'dashboards.panel.skippedLogsqlLines',
-    logStore: 'dashboards.panel.skippedLogStore',
-    storeUnreadable: 'dashboards.panel.skippedStoreUnreadable',
-    storeOff: 'dashboards.panel.skippedStoreOff',
-    traceStore: 'dashboards.panel.skippedTraceStore',
-    traceSearch: 'dashboards.panel.skippedTraceSearch',
-    traceMetric: 'dashboards.panel.skippedTraceMetric',
-    traceId: 'dashboards.panel.skippedTraceId',
-    textboxValue: 'dashboards.panel.skippedTextbox',
-    variableUnread: 'dashboards.panel.skippedVariableUnread',
-    variableUnchosen: 'dashboards.panel.skippedVariableUnchosen',
-    variableNoOptions: 'dashboards.panel.skippedVariableNoOptions',
-    empty: 'dashboards.panel.skippedEmpty',
-    sourceMissing: 'dashboards.panel.skippedSourceMissing',
-    multiCluster: 'dashboards.panel.skippedMultiCluster',
-  }
-  for (const r of requests) {
-    if (r.kind !== 'skipped') continue
-    notes.push(t(SKIPPED[r.reason] ?? SKIPPED.empty, { refId: r.refId, store: r.store, variable: r.variable, installed: r.installed }))
-  }
-  return notes
 }
 
 // a panel whose every query was not sent says why in its middle (ReadNote), not again under it

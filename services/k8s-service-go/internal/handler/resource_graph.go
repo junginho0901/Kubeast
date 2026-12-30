@@ -12,7 +12,7 @@ import (
 
 // GetResourceGraph handles GET /api/v1/resource-graph?namespaces=ns1,ns2
 // If no namespaces query param, returns graph for all namespaces. group_pods=1 folds the healthy pods of an
-// owner with many pods into groups, inside the page's grouping (group_by: node, instance); expand lists groups
+// owner with many pods into groups, inside the page's grouping (group_by: node, app, part-of, instance, name); expand lists groups
 // drawn pod by pod.
 func (h *Handler) GetResourceGraph(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -34,10 +34,10 @@ func resourceGraphOptions(w http.ResponseWriter, q url.Values) (k8s.ResourceGrap
 	opts := k8s.ResourceGraphOptions{GroupPods: q.Get("group_pods") == "1" || q.Get("group_pods") == "true"}
 	switch g := q.Get("group_by"); g {
 	case "", "none", "namespace":
-	case "node", "instance":
+	case "node", "app", "part-of", "instance", "name":
 		opts.GroupBy = g
 	default:
-		response.Error(w, http.StatusBadRequest, "group_by must be none, namespace, node or instance")
+		response.Error(w, http.StatusBadRequest, "group_by must be none, namespace, node, app, part-of, instance or name")
 		return opts, false
 	}
 	opts.Expand = splitList(q.Get("expand"))

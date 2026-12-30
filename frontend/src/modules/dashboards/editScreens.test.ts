@@ -179,6 +179,9 @@ describe('the import report', () => {
     const refused = draw(createElement(PreviewResult, { check: { kind: 'preview', preview: { valid: false, problems: [{ path: 'metadata.title', message: 'must be at most 100 characters' }], dashboard: doc, visibility: 'private', report } } }))
     expect(refused).toContain('The import would be refused:')
     expect(refused).toContain('<code class="font-mono text-fg-neutral">metadata.title</code>: must be at most 100 characters')
+    const barred = draw(createElement(PreviewResult, { check: { kind: 'preview', preview: { valid: true, problems: [], refusals: [{ code: 'dashboard_folder', path: 'metadata.folder', message: 'You may not put a dashboard into this folder' }], dashboard: doc, visibility: 'shared', report } } }))
+    expect(barred).toContain('You may not put a dashboard into this folder')
+    expect(barred).not.toContain('import-preview-valid')
     expect(draw(createElement(PreviewResult, { check: { kind: 'noPreview' } }))).toContain('This service does not check an import before storing it: the report comes after the import.')
     expect(draw(createElement(PreviewResult, { check: null }))).toBe('')
   })
@@ -210,12 +213,27 @@ describe('the settings tab', () => {
     expect(html).not.toContain('data-testid="settings-cluster"')
   })
 
+  it('puts the note of the linked library items under "View only" alone', () => {
+    const notice = createElement('p', { 'data-testid': 'link-notice' }, 'linked')
+    const html = (editAccess: 'inherit' | 'owner') => draw(createElement(SettingsEditor, { form: { ...settingsForm({ ...envelope.dashboard }, 'shared'), cluster: 'c1', editAccess }, problems: [], onChange: () => {}, isNew: false, ownsIt: true, mayLock: true, accessOffered: true, clusters: [], linkNotice: notice }))
+    expect(html('owner')).toContain('data-testid="link-notice"')
+    expect(html('inherit')).not.toContain('data-testid="link-notice"')
+  })
+
   it('says a problem next to its field and marks the field', () => {
     const html = draw(createElement(SettingsEditor, { form: { ...settingsForm(blankDashboard(), 'private'), name: 'Bad' }, problems: [{ field: 'name', code: 'slug' }], onChange: () => {}, isNew: true, ownsIt: true, clusters: [] }))
     const input = /<input[^>]*data-testid="settings-name"[^>]*>/.exec(html)?.[0] ?? ''
     expect(input).toContain('aria-invalid="true"')
     const describedBy = /aria-describedby="([^"]+)"/.exec(input)?.[1].split(' ') ?? []
     expect(describedBy.some((id) => html.includes(`id="${id}" class="text-xs text-fg-critical" data-testid="field-problem">Lower-case letters, digits and dashes, at most 63.`))).toBe(true)
+  })
+})
+
+describe('a folder that is shut', () => {
+  it('says that its owner or an administrator changes it', () => {
+    const html = draw(createElement(SettingsEditor, { form: settingsForm({ ...envelope.dashboard }, 'private'), problems: [], onChange: () => {}, isNew: false, ownsIt: true, mayLock: true, clusters: [], folderOpen: false }))
+    expect(html).toContain('data-testid="settings-folder"')
+    expect(html).toContain('Only the owner or an administrator can change this.')
   })
 })
 
@@ -229,5 +247,10 @@ describe("the restore's window", () => {
   it('says nothing of them to the owner, whose restore brings back the version as it was', () => {
     expect(dialog(false)).toContain('Version 1 is saved again as version 4. The versions in between stay in the list.</p>')
     expect(dialog(false)).not.toContain('only its owner changes them')
+  })
+
+  it('tells the owner that the folder stays, where the server keeps folders apart', () => {
+    const html = draw(createElement(RestoreNote, { id: 'note', version: 1, next: 4, keeps: false, keepsFolder: true }), writer).replaceAll('<!-- -->', '')
+    expect(html).toContain('The versions in between stay in the list. The folder stays as it is now.')
   })
 })

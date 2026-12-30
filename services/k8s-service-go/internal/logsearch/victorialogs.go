@@ -123,11 +123,11 @@ func vlEffective(scope []Matcher, query string) string {
 
 func (v *vlogs) search(ctx context.Context, req Request, store Store, value string) (Result, error) {
 	sel := v.cfg.Selection(req, value)
-	return v.lines(ctx, store, sel.LogsQL(), sel.Stream, req.Start, req.End, req.Limit, req.Forward)
+	return v.lines(ctx, store, sel.LogsQL(), sel.Stream, req.Start, req.End, req.Limit, req.Forward, false)
 }
 
-// lines reads query's lines as a Result, newest first unless forward, at most limit.
-func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Matcher, start, end time.Time, limit int, forward bool) (Result, error) {
+// lines reads query's lines as a Result, newest first unless forward, at most limit; with sources, with their labels.
+func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Matcher, start, end time.Time, limit int, forward, sources bool) (Result, error) {
 	params := url.Values{}
 	params.Set("query", query)
 	params.Set("limit", strconv.Itoa(limit))
@@ -147,6 +147,10 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 	lr := &io.LimitedReader{R: readroom.Body(ctx, resp.Body), N: vlBodyMax}
 	br := bufio.NewReaderSize(lr, 64<<10)
 	unshown := 0
+	var sets map[string]*labelSet
+	if sources {
+		sets = map[string]*labelSet{}
+	}
 	for {
 		raw, err := br.ReadBytes('\n')
 		if err != nil && err != io.EOF {
@@ -157,7 +161,7 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 			res.Truncated = true
 			break
 		}
-		if line, ok := v.lineOf(raw); ok {
+		if line, ok := v.lineOf(raw, sets); ok {
 			res.Lines = append(res.Lines, line)
 		} else if len(bytes.TrimSpace(raw)) > 0 {
 			unshown++
@@ -186,6 +190,9 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 	if len(res.Lines) == limit {
 		res.Truncated = true
 	}
+	if sources {
+		addLineLabels(&res)
+	}
 	if n := len(res.Lines); n > 0 {
 		first, last := res.Lines[0].TS, res.Lines[n-1].TS
 		if forward {
@@ -211,7 +218,7 @@ func vlPartial(resp *http.Response) []string {
 }
 
 // lineOf reads one answer line (one JSON object, its fields strings).
-func (v *vlogs) lineOf(raw []byte) (Line, bool) {
+func (v *vlogs) lineOf(raw []byte, sets map[string]*labelSet) (Line, bool) {
 	raw = []byte(strings.TrimSpace(string(raw)))
 	if len(raw) == 0 {
 		return Line{}, false
@@ -230,6 +237,10 @@ func (v *vlogs) lineOf(raw []byte) (Line, bool) {
 	}
 	if v.cfg.TraceID != nil {
 		line.TraceID = v.cfg.TraceID(f, f["_msg"])
+	}
+	// sets is nil for a read that did not ask for sources: nothing of the fields is kept then
+	if sets != nil {
+		line.src = vlLineLabels(f, sets)
 	}
 	return line, true
 }
@@ -254,7 +265,7 @@ func (v *vlogs) query(ctx context.Context, req QueryRequest, store Store, value 
 	case req.Metric && req.Instant:
 		err = fmt.Errorf("%w (with VictoriaLogs a read at one time takes a stats query, one ending in | stats …)", ErrNotMetricQuery)
 	default:
-		res, err = v.lines(ctx, store, req.Query, scope, req.Start, req.End, req.Limit, req.Forward)
+		res, err = v.lines(ctx, store, req.Query, scope, req.Start, req.End, req.Limit, req.Forward, req.Sources && !req.Metric)
 		if req.Metric && err == nil {
 			res.ResultType = "streams"
 		}

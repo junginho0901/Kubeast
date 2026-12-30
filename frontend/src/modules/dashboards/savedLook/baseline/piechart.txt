@@ -1,0 +1,828 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-slices="3" data-testid="piechart-panel">
+  <div class="@e0c4d61b">
+   <svg aria-label="Pie chart of 3 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+    <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 50.629 10.005 Z" data-percent="0.3" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+     <title>
+      "web-a · 16.4 · 0.3%"
+    <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+     <title>
+      "web-b · 495 · 7.5%"
+    <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+     <title>
+      "canary-c · 6051 · 92.2%"
+   <div class="@d77744a2" data-legend-side="right" data-testid="piechart-legend-box" style="maxWidth:40%">
+    <ul class="@9990d095" data-testid="piechart-legend">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+         <span class="@9babac18" style="background:var(--color-series-1)">
+        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+         <span class="min-w-0 truncate">
+          "web-a"
+      <span class="ml-auto">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-b" type="button">
+         <span class="@9babac18" style="background:var(--color-series-2)">
+        <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+         <span class="min-w-0 truncate">
+          "web-b"
+      <span class="ml-auto">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
+         <span class="@9babac18" style="background:var(--color-series-3)">
+        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+         <span class="min-w-0 truncate">
+          "canary-c"
+      <span class="ml-auto">
+== onMouseEnter on LI piechart-legend-row onMouseEnter
+    <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+    <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+== onMouseEnter on DIV  onMouseEnter
+    <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+    <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-slices="1" data-testid="piechart-panel">
+  <div class="@e0c4d61b">
+   <svg aria-label="Pie chart of 1 slice." class="@706a818c" role="img" viewBox="0 0 100 100">
+    <path d="M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10 Z" data-percent="100.0" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+     <title>
+      "canary-c · Ready · 100.0%"
+   <div class="@d77744a2" data-legend-side="right" data-testid="piechart-legend-box" style="maxWidth:40%">
+    <ul class="@9990d095" data-testid="piechart-legend">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
+         <span class="@9babac18" style="background:var(--color-series-3)">
+        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+         <span class="min-w-0 truncate">
+          "canary-c"
+      <span class="ml-auto">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
+  <div class="@556d0f19">
+   <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+    <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+     <title>
+      "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+    <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+     <title>
+      "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+   <div class="@980361f4" data-legend-side="below" data-testid="piechart-legend-box">
+    <ul class="@7f8761b9" data-testid="piechart-legend">
+     <li class="@eefebce1" data-testid="piechart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="@828514a7">
+         "web-a"
+     <li class="@eefebce1" data-testid="piechart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+        <span class="@828514a7">
+         "second"
+== onMouseEnter on LI piechart-legend-row onMouseEnter
+    <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+== onMouseEnter on DIV  onMouseEnter
+    <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### without legend.mode (against full)
+@@ 14
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-1)">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-         <span class="@828514a7">
+-          "web-a"
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-         <span class="@828514a7">
+-          "second"
++      <li class="@dbf392b5" data-testid="piechart-legend-row">
++       <span class="@a35b6d75">
++        <div class="@8232644d">
++         <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
++          <span class="@9babac18" style="background:var(--color-series-1)">
++         <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++          <span class="@828514a7">
++           "web-a"
++       <span class="ml-auto">
++      <li class="@dbf392b5" data-testid="piechart-legend-row">
++       <span class="@a35b6d75">
++        <div class="@8232644d">
++         <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
++          <span class="@9babac18" style="background:var(--color-series-2)">
++         <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++          <span class="@828514a7">
++           "second"
++       <span class="ml-auto">
+### without pie.legendPlacement (against full)
+@@ 4
+-   <div class="@556d0f19">
++   <div class="@e0c4d61b">
+@@ 12
+-    <div class="@980361f4" data-legend-side="below" data-testid="piechart-legend-box">
+-     <ul class="@7f8761b9" data-testid="piechart-legend">
++    <div class="@d77744a2" data-legend-side="right" data-testid="piechart-legend-box" style="width:40%">
++     <ul class="@9990d095" data-testid="piechart-legend">
+### without legend.width (against full)
+### legend.limit=1000 (against full)
+### without legend.limit (against full)
+### without legend.overflow (against full)
+@@ 19
+-         <span class="@828514a7">
++         <span class="min-w-0 truncate">
+@@ 26
+-         <span class="@828514a7">
++         <span class="min-w-0 truncate">
+### dist.tooltipMode="none" (against full)
+@@ 7
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 10
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+### without dist.tooltipMode (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 B · 3.2%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "second · 8.25 min · 96.8%"
+### without pie.values (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="3" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 3 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 50.629 10.005 Z" data-percent="0.3" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
++      <title>
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
+@@ 28
++     <button aria-expanded="false" class="@771083e0" data-testid="piechart-legend-more" type="button">
++      "Show all (1 more)"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+### pie.limit=1000 (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="3" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 3 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 50.629 10.005 Z" data-percent="0.3" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
++      <title>
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
+@@ 28
++     <button aria-expanded="false" class="@771083e0" data-testid="piechart-legend-more" type="button">
++      "Show all (1 more)"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+### without pie.limit (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="3" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 3 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 50.629 10.005 Z" data-percent="0.3" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
++      <title>
++       "web-a · 16.4 B · 0.3%\nsecond · 8.25 min · 7.5%\ncanary-c · 5.9 KiB · 92.2%"
+@@ 28
++     <button aria-expanded="false" class="@771083e0" data-testid="piechart-legend-more" type="button">
++      "Show all (1 more)"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.629 10.005 A 40 40 0 0 1 68.811 14.699 Z" data-percent="7.5" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 68.811 14.699 A 40 40 0 1 1 50.000 10.000 Z" data-percent="92.2" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+### without pie.showTotal (against full)
+### pieType="donut" (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50.000 10.000 A 40 40 0 0 1 58.018 10.812 L 54.410 28.446 A 22 22 0 0 0 50.000 28.000 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+@@ 9
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 58.018 10.812 A 40 40 0 1 1 50.000 10.000 L 50.000 28.000 A 22 22 0 1 0 54.410 28.446 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+@@ 12
++     <text data-testid="piechart-total" dominant-baseline="central" font-size="6.3" style="fill:var(--color-ink)" text-anchor="middle" x="50" y="50">
++      "511.4 B"
+@@ 29
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 58.018 10.812 A 40 40 0 1 1 50.000 10.000 L 50.000 28.000 A 22 22 0 1 0 54.410 28.446 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 58.018 10.812 A 40 40 0 1 1 50.000 10.000 L 50.000 28.000 A 22 22 0 1 0 54.410 28.446 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### legend.showLegend=false (against full)
+@@ 4
+-   <div class="@556d0f19">
++   <div class="@e0c4d61b">
+@@ 12
+-    <div class="@980361f4" data-legend-side="below" data-testid="piechart-legend-box">
+-     <ul class="@7f8761b9" data-testid="piechart-legend">
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-1)">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-         <span class="@828514a7">
+-          "web-a"
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-         <span class="@828514a7">
+-          "second"
+- == onMouseEnter on LI piechart-legend-row onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+- == onMouseEnter on DIV  onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++   <p class="@dcd71659" data-testid="piechart-narrow">
++    "web-a 3.2% · second 96.8%"
+### displayLabels=["value"] (against full)
+@@ 28
++   <p class="@dcd71659" data-testid="piechart-narrow">
++    "16.4 B · 8.25 min"
+### displayLabels=["percent"] (against full)
+@@ 28
++   <p class="@dcd71659" data-testid="piechart-narrow">
++    "3.2% · 96.8%"
+### displayLabels=["value","percent"] (against full)
+@@ 28
++   <p class="@dcd71659" data-testid="piechart-narrow">
++    "16.4 B 3.2% · 8.25 min 96.8%"
+### reduceOptions.calcs=["max"] (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 75.794 19.428 Z" data-percent="11.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "web-a · 97.7 B · 11.2%\nsecond · 12.97 min · 88.8%"
++     <path d="M 50 50 L 75.794 19.428 A 40 40 0 1 1 50.000 10.000 Z" data-percent="88.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 97.7 B · 11.2%\nsecond · 12.97 min · 88.8%"
+@@ 29
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 75.794 19.428 A 40 40 0 1 1 50.000 10.000 Z" data-percent="88.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 75.794 19.428 A 40 40 0 1 1 50.000 10.000 Z" data-percent="88.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### reduceOptions.calcs=["sum"] (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 72.189 16.718 Z" data-percent="9.4" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "web-a · 434.9 B · 9.4%\nsecond · 1.17 hour · 90.6%"
++     <path d="M 50 50 L 72.189 16.718 A 40 40 0 1 1 50.000 10.000 Z" data-percent="90.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 434.9 B · 9.4%\nsecond · 1.17 hour · 90.6%"
+@@ 29
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 72.189 16.718 A 40 40 0 1 1 50.000 10.000 Z" data-percent="90.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 72.189 16.718 A 40 40 0 1 1 50.000 10.000 Z" data-percent="90.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### field displayName (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a x · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a x · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 16
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
++        <button aria-label="Show or hide web-a x" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a x" type="button">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++        <button aria-label="Show only web-a x (again: show all). Ctrl or Cmd: show or hide web-a x" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a x (again: show all). Ctrl or Cmd: show or hide web-a x" type="button">
+-          "web-a"
++          "web-a x"
+### field mappings (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="1" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 1 slice." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10 Z" data-percent="100.0" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "canary-c · Ready · 100.0%"
+@@ 16
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-1)">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
++         <span class="@9babac18" style="background:var(--color-series-3)">
++        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+-          "web-a"
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-         <span class="@828514a7">
+-          "second"
+- == onMouseEnter on LI piechart-legend-row onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+- == onMouseEnter on DIV  onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++          "canary-c"
+@@ 34
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="state-info" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-state-info);stroke:var(--color-slate-800)">
+@@ 9
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="state-info" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-state-info);stroke:var(--color-slate-800)">
+@@ 17
+-         <span class="@9babac18" style="background:var(--color-series-1)">
++         <span class="@9babac18" style="background:var(--color-state-info)">
+@@ 24
+-         <span class="@9babac18" style="background:var(--color-series-2)">
++         <span class="@9babac18" style="background:var(--color-state-info)">
+@@ 29
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="state-info" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-state-info);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="state-info" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-state-info);stroke:var(--color-slate-800)">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 1642.4% · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 1642.4% · 3.2%\nsecond · 8.25 min · 96.8%"
+### field unit-seconds (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 s · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 s · 3.2%\nsecond · 8.25 min · 96.8%"
+### field unit-text (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 widgets · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 widgets · 3.2%\nsecond · 8.25 min · 96.8%"
+### field unit-si (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 W · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 W · 3.2%\nsecond · 8.25 min · 96.8%"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 s · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 s · 3.2%\nsecond · 8.25 min · 96.8%"
+### override decimals (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.424 B · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.424 B · 3.2%\nsecond · 8.25 min · 96.8%"
+### override displayName (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "renamed · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "renamed · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+@@ 16
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
++        <button aria-label="Show or hide renamed" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide renamed" type="button">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++        <button aria-label="Show only renamed (again: show all). Ctrl or Cmd: show or hide renamed" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only renamed (again: show all). Ctrl or Cmd: show or hide renamed" type="button">
+-          "web-a"
++          "renamed"
+### override min (against full)
+### override max (against full)
+### override color (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="state-crit" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-state-crit);stroke:var(--color-slate-800)">
+@@ 17
+-         <span class="@9babac18" style="background:var(--color-series-1)">
++         <span class="@9babac18" style="background:var(--color-state-crit)">
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="1" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 1 slice." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10 Z" data-percent="100.0" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "second · 8.25 min · 100.0%"
+@@ 16
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
++        <button aria-disabled="true" aria-label="web-a: hidden in the panel settings" aria-pressed="false" class="@efefceb7" data-testid="piechart-legend-dot" title="web-a: hidden in the panel settings" type="button">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++        <button aria-disabled="true" aria-label="web-a: hidden in the panel settings" aria-pressed="false" class="@b07cc66f" data-testid="piechart-legend-name" title="web-a: hidden in the panel settings" type="button">
+@@ 28
+- == onMouseEnter on LI piechart-legend-row onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+- == onMouseEnter on DIV  onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="1" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 1 slice." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10 Z" data-percent="100.0" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "canary-c · 1.0 B · 100.0%"
+@@ 16
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-1)">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
++         <span class="@9babac18" style="background:var(--color-series-3)">
++        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+-          "web-a"
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-         <span class="@828514a7">
+-          "second"
+- == onMouseEnter on LI piechart-legend-row onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+- == onMouseEnter on DIV  onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++          "canary-c"
+@@ 34
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
+  <div class="@e0c4d61b">
+   <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+    <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 53.196 10.128 Z" data-percent="1.3" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+     <title>
+      "web-a · 78.0 · 1.3%"
+    <path d="M 50 50 L 53.196 10.128 A 40 40 0 1 1 50.000 10.000 Z" data-percent="98.7" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+     <title>
+      "canary-c · 6051 · 98.7%"
+   <div class="@d77744a2" data-legend-side="right" data-testid="piechart-legend-box" style="maxWidth:40%">
+    <ul class="@9990d095" data-testid="piechart-legend">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+         <span class="@9babac18" style="background:var(--color-series-1)">
+        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+         <span class="min-w-0 truncate">
+          "web-a"
+      <span class="ml-auto">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
+         <span class="@9babac18" style="background:var(--color-series-3)">
+        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+         <span class="min-w-0 truncate">
+          "canary-c"
+      <span class="ml-auto">
+== onMouseEnter on LI piechart-legend-row onMouseEnter
+    <path d="M 50 50 L 53.196 10.128 A 40 40 0 1 1 50.000 10.000 Z" data-percent="98.7" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+== onMouseEnter on DIV  onMouseEnter
+    <path d="M 50 50 L 53.196 10.128 A 40 40 0 1 1 50.000 10.000 Z" data-percent="98.7" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 53.196 10.128 Z" data-percent="1.3" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "web-a · 78.0 B · 1.3%\ncanary-c · 5.9 KiB · 98.7%"
++     <path d="M 50 50 L 53.196 10.128 A 40 40 0 1 1 50.000 10.000 Z" data-percent="98.7" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 78.0 B · 1.3%\ncanary-c · 5.9 KiB · 98.7%"
+@@ 23
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
++         <span class="@9babac18" style="background:var(--color-series-3)">
++        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+-          "second"
++          "canary-c"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 53.196 10.128 A 40 40 0 1 1 50.000 10.000 Z" data-percent="98.7" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 53.196 10.128 A 40 40 0 1 1 50.000 10.000 Z" data-percent="98.7" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+@@ 34
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### dist.tooltipSort="desc" (against full)
+@@ 8
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "second · 8.25 min · 96.8%\nweb-a · 16.4 B · 3.2%"
+@@ 11
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "second · 8.25 min · 96.8%\nweb-a · 16.4 B · 3.2%"
+### dist.tooltipSort="asc" (against full)
+### dist.hideZeros=true (against full)
+### pie.sort="desc" (against full)
+@@ 6
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 50.000 10.000 A 40 40 0 1 1 31.705 14.429 Z" data-percent="92.4" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       "canary-c · 5.9 KiB · 92.4%\nsecond · 8.25 min · 7.6%"
++     <path d="M 50 50 L 31.705 14.429 A 40 40 0 0 1 50.000 10.000 Z" data-percent="7.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "canary-c · 5.9 KiB · 92.4%\nsecond · 8.25 min · 7.6%"
+@@ 16
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-1)">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
++         <span class="@9babac18" style="background:var(--color-series-3)">
++        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+-          "web-a"
++          "canary-c"
+@@ 29
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 31.705 14.429 A 40 40 0 0 1 50.000 10.000 Z" data-percent="7.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++     <path d="M 50 50 L 31.705 14.429 A 40 40 0 0 1 50.000 10.000 Z" data-percent="7.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### pie.sort="asc" (against full)
+### draw.eachValue=true (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
+-   <div class="@556d0f19">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-    <div class="@980361f4" data-legend-side="below" data-testid="piechart-legend-box">
+-     <ul class="@7f8761b9" data-testid="piechart-legend">
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-1)">
+-        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-         <span class="@828514a7">
+-          "web-a"
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-         <span class="@828514a7">
+-          "second"
++  <div class="@fb9b870a" data-testid="values-cut-frame">
++   <div class="min-h-0 flex-1">
++    <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++     <div class="@556d0f19">
++      <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
++       <path d="M 50 50 L 50.000 10.000 A 40 40 0 1 1 18.620 74.805 Z" data-percent="64.4" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++        <title>
++         "web-a · 2026-01-15 00:00:00 · 97.7 B · 64.4%\nweb-a · 2026-01-15 00:05:00 · 54.1 B · 35.6%"
++       <path d="M 50 50 L 18.620 74.805 A 40 40 0 0 1 50.000 10.000 Z" data-percent="35.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++        <title>
++         "web-a · 2026-01-15 00:00:00 · 97.7 B · 64.4%\nweb-a · 2026-01-15 00:05:00 · 54.1 B · 35.6%"
++      <div class="@980361f4" data-legend-side="below" data-testid="piechart-legend-box">
++       <ul class="@7f8761b9" data-testid="piechart-legend">
++        <li class="@eefebce1" data-testid="piechart-legend-row">
++         <div class="@8232644d">
++          <button aria-label="Show or hide web-a · 2026-01-15 00:00:00" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a · 2026-01-15 00:00:00" type="button">
++           <span class="@9babac18" style="background:var(--color-series-1)">
++          <button aria-label="Show only web-a · 2026-01-15 00:00:00 (again: show all). Ctrl or Cmd: show or hide web-a · 2026-01-15 00:00:00" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a · 2026-01-15 00:00:00 (again: show all). Ctrl or Cmd: show or hide web-a · 2026-01-15 00:00:00" type="button">
++           <span class="@828514a7">
++            "web-a · 2026-01-15 00:00:00"
++        <li class="@eefebce1" data-testid="piechart-legend-row">
++         <div class="@8232644d">
++          <button aria-label="Show or hide web-a · 2026-01-15 00:05:00" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a · 2026-01-15 00:05:00" type="button">
++           <span class="@9babac18" style="background:var(--color-series-2)">
++          <button aria-label="Show only web-a · 2026-01-15 00:05:00 (again: show all). Ctrl or Cmd: show or hide web-a · 2026-01-15 00:05:00" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a · 2026-01-15 00:05:00 (again: show all). Ctrl or Cmd: show or hide web-a · 2026-01-15 00:05:00" type="button">
++           <span class="@828514a7">
++            "web-a · 2026-01-15 00:05:00"
++   <span class="@9abe3993" data-testid="values-cut">
++    "Showing 2 of 24 values."
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       <path d="M 50 50 L 18.620 74.805 A 40 40 0 0 1 50.000 10.000 Z" data-percent="35.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
++       <path d="M 50 50 L 18.620 74.805 A 40 40 0 0 1 50.000 10.000 Z" data-percent="35.6" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### value.fields="web-a" (against full)
+@@ 3
+-  <div class="@fb9b870a" data-slices="2" data-testid="piechart-panel">
++  <div class="@fb9b870a" data-slices="1" data-testid="piechart-panel">
+-    <svg aria-label="Pie chart of 2 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+-     <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 58.018 10.812 Z" data-percent="3.2" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
++    <svg aria-label="Pie chart of 1 slice." class="@706a818c" role="img" viewBox="0 0 100 100">
++     <path d="M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10 Z" data-percent="100.0" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+-      <title>
+-       "web-a · 16.4 B · 3.2%\nsecond · 8.25 min · 96.8%"
++       "web-a · 16.4 B · 100.0%"
+@@ 21
+-      <li class="@eefebce1" data-testid="piechart-legend-row">
+-       <div class="@8232644d">
+-        <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide second" type="button">
+-         <span class="@9babac18" style="background:var(--color-series-2)">
+-        <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-         <span class="@828514a7">
+-          "second"
+- == onMouseEnter on LI piechart-legend-row onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+- == onMouseEnter on DIV  onMouseEnter
+-     <path d="M 50 50 L 58.018 10.812 A 40 40 0 1 1 50.000 10.000 Z" data-percent="96.8" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+### classes
+@556d0f19 flex min-h-0 flex-1 gap-3 flex-col
+@706a818c h-full max-h-full min-h-0 min-w-0 flex-1
+@73e650b6 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@74762368 group/vrow flex min-w-0 items-center gap-x-1.5 flex-nowrap
+@771083e0 link-button text-xs self-start px-1
+@7f8761b9 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-wrap max-h-[30%]
+@8232644d flex min-w-0 max-w-full items-center
+@828514a7 whitespace-normal [overflow-wrap:anywhere] text-left
+@980361f4 flex flex-col gap-1 min-h-0
+@9990d095 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-col max-w-full
+@9abe3993 shrink-0 text-xs text-fg-neutral-muted
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a35b6d75 flex max-w-full flex-1 items-center gap-1.5 min-w-[2rem]
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@c0f7c029 flex max-w-full flex-1 items-center gap-1.5 min-w-0
+@d77744a2 flex flex-col gap-1 max-h-full min-h-0 min-w-0 shrink-0
+@dbf392b5 group/vrow flex min-w-0 items-center gap-x-1.5 flex-wrap gap-y-0.5
+@dcd71659 text-xs text-fg-neutral-muted
+@e0c4d61b flex min-h-0 flex-1 gap-3 items-center
+@eefebce1 group/vrow flex min-w-0 items-center gap-1
+@efefceb7 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) opacity-50
+@fb9b870a flex h-full min-h-0 flex-col gap-1

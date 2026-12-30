@@ -359,14 +359,14 @@ func upgradeFindings(in HygieneInput, target int, excluded map[string]bool, nsAn
 			f := HygieneFinding{Check: "upgrade.deprecated-api.requests", Kind: "API", Name: groupVersionResource(d)}
 			if d.RemovedIn > 0 && d.RemovedIn <= target {
 				f.Severity = HygieneCritical
-				f.Message = fmt.Sprintf("clients still request %s, removed in v1.%d: they break after the upgrade", f.Name, d.RemovedIn)
+				f.Message = fmt.Sprintf("clients still request %s, removed in v1.%d: they break after the upgrade (as one API server counted them)", f.Name, d.RemovedIn)
 				f.MessageKey, f.MessageArgs = "deprecatedAPIRemoved", msgArgs("api", f.Name, "removed", "v1."+strconv.Itoa(d.RemovedIn))
 			} else {
 				removed := "a later release"
 				if d.RemovedIn > 0 {
 					removed = "v1." + strconv.Itoa(d.RemovedIn)
 				}
-				f.Message = fmt.Sprintf("clients still request deprecated %s (removed in %s)", f.Name, removed)
+				f.Message = fmt.Sprintf("clients still request deprecated %s (removed in %s; as one API server counted them)", f.Name, removed)
 				f.MessageKey, f.MessageArgs = "deprecatedAPIRequested", msgArgs("api", f.Name, "removed", removed)
 			}
 			b.add(f, hygieneExemption{})

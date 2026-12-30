@@ -246,10 +246,12 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const objectType = target ? objectResourceType(target) : ''
   const objectKey = useMemo(() => ['resource-json', kind, ns, name, objectType], [kind, ns, name, objectType])
   const objectRead = useMemo(() => (followsForChat ? { key: objectKey, setWatchAnswers: setObjectWatchAnswers } : null), [followsForChat, objectKey])
+  // Node, Namespace and a custom resource are loaded by their own views: the object is read here for Argo CD's marks
+  const argoRead = !!argoCfg?.enabled && !!name && !resolving && (SELF_LOADING_KINDS.has(kind) || UNRESOLVABLE_KINDS.has(kind))
   const { data: fetchedRawJson, dataUpdatedAt: rawJsonReadAt, isFetching: rawJsonFetching, error: rawJsonError } = useQuery({
     queryKey: objectKey,
     queryFn: () => api.getResourceJson(objectType, name, ns || undefined),
-    enabled: needsRawJsonFetch || followsForChat,
+    enabled: needsRawJsonFetch || followsForChat || argoRead,
     staleTime: 30_000,
     refetchInterval: (query) => objectReadInterval(followsForChat, query.state.error, objectWatchAnswers),
     // 403 and 404 are answers: the notice comes now, not a second later after asking again
@@ -268,7 +270,9 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const linkPending = needsRawJsonFetch && !target?.rawJson && fetchedRawJson === undefined && !rawJsonError
   // Argo CD guard: an object an Application manages is badged; in block mode
   // the console's write buttons are off (k8s-service refuses them anyway).
-  const argoManaged = detectArgoApp((fetchedRawJson ?? effectiveRawJson) as Record<string, unknown> | undefined, kind, argoCfg)
+  const argoObject = (fetchedRawJson ?? effectiveRawJson) as Record<string, unknown> | undefined
+  // the marks name the object's own Kind, not the drawer's word for a custom resource
+  const argoManaged = detectArgoApp(argoObject, kind === 'CustomResourceInstance' ? String(argoObject?.kind ?? '') : kind, argoCfg)
   const argoBlocked = !!argoManaged && argoCfg?.mode === 'block'
   const argo = argoCfg?.enabled ? { managed: argoManaged, url: argoManaged ? argoAppUrl(argoCfg, argoManaged.app) : null, blocked: argoBlocked } : undefined
   const argoWarnText = t('common.gitops.confirm', { app: argoManaged?.app ?? '', defaultValue: 'Argo CD application "{{app}}" manages this object; a change made here is reverted on the next sync. Change it in Git instead. Continue anyway?' })
@@ -346,13 +350,14 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
         ...base,
         ...drawerObjectLayer({
           row: target.rawJson,
-          live: fetchedRawJson,
+          // a read made for Argo CD's marks alone is not the chat's
+          live: argoRead ? undefined : fetchedRawJson,
           secret: isSecret,
-          readStatus: (rawJsonError as { response?: { status?: number } } | null)?.response?.status,
+          readStatus: argoRead ? undefined : (rawJsonError as { response?: { status?: number } } | null)?.response?.status,
         }),
       },
     }
-  }, [target, tab, kind, name, ns, yamlData, fetchedRawJson, rawJsonError])
+  }, [target, tab, kind, name, ns, yamlData, fetchedRawJson, rawJsonError, argoRead])
 
   useAIContext(aiSnapshot, [aiSnapshot])
   useAIContext(deleteDialogOpen && target ? {

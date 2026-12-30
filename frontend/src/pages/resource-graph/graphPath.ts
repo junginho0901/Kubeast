@@ -1,5 +1,7 @@
 import type { ResourceGraphEdge, ResourceGraphNode } from '@/services/api'
 import { isPeer } from './traffic'
+import { groupKeyOf } from './groupKey'
+import { groupValue } from '@/utils/appNames'
 import type { GroupBy } from './constants'
 
 export interface PathStep {
@@ -13,7 +15,7 @@ export interface PathStep {
 }
 
 export interface GraphPath {
-  // what the page groups by: the box's namespace, node or instance, or undefined with no grouping
+  // what the page groups by and what that box is called, or undefined with no grouping
   group?: { by: Exclude<GroupBy, 'none'>; value: string }
   steps: PathStep[]
 }
@@ -28,6 +30,7 @@ export function pathTo(
   nodes: ResourceGraphNode[],
   edges: ResourceGraphEdge[],
   groupBy: GroupBy = 'none',
+  labels: Record<string, string> = {},
 ): GraphPath | null {
   const ns = target.namespace ?? ''
   const real = nodes.filter((n) => !isPeer(n))
@@ -57,6 +60,6 @@ export function pathTo(
   const steps = chain.reverse().map(step)
   // the group box is where the pod is drawn, not a step of its own
   if (tail) steps.splice(steps.length - 1, 1, tail)
-  const value = groupBy === 'namespace' ? start.namespace || '(cluster)' : groupBy === 'node' ? start.nodeName || '(unscheduled)' : groupBy === 'instance' ? start.instanceLabel || '(ungrouped)' : ''
+  const value = groupBy !== 'none' ? groupValue(groupKeyOf(start, groupBy, ''), groupBy, labels) : ''
   return { group: groupBy !== 'none' ? { by: groupBy, value } : undefined, steps }
 }

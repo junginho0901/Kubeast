@@ -176,6 +176,12 @@ describe('the list of the inbox', () => {
     expect(m.find('alert-live-unknown')).toBeNull()
   })
 
+  it('says on a row that it is Alertmanager\'s state that is unknown', async () => {
+    state.cut = true
+    const m = await open(ALERT, '/alerts')
+    expect(m.find('alert-live-unknown')?.textContent).toBe('alertInbox.liveInAlertmanager')
+  })
+
   it('names Alertmanager on what it silences of an engine alert', async () => {
     state.held = [{ fingerprint: 'other', state: 'silenced', engineAlert: 'a/f' }]
     const m = await open(ENGINE, '/alerts')

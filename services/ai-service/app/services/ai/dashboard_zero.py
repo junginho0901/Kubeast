@@ -35,6 +35,11 @@ _COMPARED = re.compile(r"[<>]|==|!=|=~|!~|=|\|=|\|~")
 _PARSER = re.compile(r"\|\s*(?:json|logfmt|regexp|pattern|unpack\w*|extract\w*|label_format)\b")
 
 
+# a stage that takes one named field out of a line (| json x="[\"a\"][\"b\"]", | logfmt x="key"), with its errors dropped
+_TAKE = re.compile(r"\|\s*(?P<parser>json|logfmt)\s+(?P<label>[A-Za-z_]\w*)\s*=\s*(?P<path>" + _STRING + r")\s*"
+                   r"(?:\|\s*drop\s+__error__(?:\s*,\s*__error_details__)?\s*)?")
+
+
 def _unquoted(text: str) -> str:
     if text.startswith('"'):
         try:
@@ -202,12 +207,105 @@ def _pipes(expr: str) -> List[str]:
     return [p.strip() for p in bare.split("|")[1:]]
 
 
+def _finds(pattern: str, line: str) -> bool:
+    try:
+        return bool(re.search(_unquoted(pattern), line))
+    except re.error:
+        return False
+
+
+def _level_text(term: str) -> bool:
+    """A search of the line's text for an error or warning level written in it: one that finds such a line, no info line."""
+    found = re.fullmatch(r"_msg:~(" + _STRING + ")", term)
+    return bool(found) and not _finds(found[1], "level=info msg=done") and (
+        _finds(found[1], "level=error msg=done") or _finds(found[1], "level=warn msg=done"))
+
+
+def _without_numbers(expr: str, levels: Dict[str, Any], store: str) -> Optional[str]:
+    """A filter for a stored level "or" the number the lines write, cut to its stored level; None where expr is no such
+    filter, or where the selected lines write numbers that its number side does not read: the field, in the format they
+    write it, and every number settled as of the classes asked."""
+    numbered = levels.get("numbered") if isinstance(levels.get("numbered"), dict) else {}
+    name, numbers = str(numbered.get("name") or ""), numbered.get("numbers") or {}
+    if store == "victorialogs":
+        # as the levels read writes it, or with the numbers as words in front, as a code panel's does
+        side = re.search(r"\s+or\s+(?P<open>\((?:_msg:i\((?P<named>" + _STRING + r")\)\s+)?"
+                         r"(?P<words>\(_msg:\d+(?:\s+or\s+_msg:\d+)*\))\s+)?_msg:~(?P<value>" + _STRING
+                         + r")(?(open)\))(?=\s*\))", expr)
+        if side is None:
+            return None
+        rest = expr[:side.start()] + expr[side.end():]
+        written = '{{"{}":{}}}' if numbered.get("in") == "json" else "{}={}"
+        words = None if side["words"] is None else set(re.findall(r"\d+", side["words"]))
+        other = side["named"] is not None and _unquoted(side["named"]).lower() != name.lower()  # the word of another field
+        def found(n: str) -> bool:
+            return not other and (words is None or n in words) and _finds(side["value"], written.format(name, n))
+        reads = any(found(str(n)) for n in range(61))
+    else:
+        take = _TAKE.search(expr)
+        if take is None or name and take["parser"] != numbered.get("in"):
+            return None
+        path = _unquoted(take["path"])
+        parts = [_unquoted(f'"{p}"') for p in re.findall(r'\["((?:\\.|[^"\\])*)"\]', path)] or path.split(".")
+        if re.sub(r"\W", "_", "_".join(parts)) != take["label"]:  # the label does not hold the field it is named for
+            return None
+        rest = expr[:take.start()] + "| " + expr[take.end():].lstrip("| ")
+        side = re.search(r"\s+or\s+" + take["label"] + r'\s*=~?\s*"(?P<value>\d+(?:\|\d+)*)"', rest)
+        if side is None:
+            return None
+        rest = rest[:side.start()] + rest[side.end():]
+        written_as = side["value"].split("|")
+        def found(n: str) -> bool:
+            return n in written_as
+        reads = take["label"] == name
+    if not name:  # the selected lines write no number: the stored level is all there is to judge
+        return rest
+    if not reads:
+        return None
+    if not numbers:
+        return rest
+    asked = [(op, v) for _, op, values, _ in _level_filters(rest) for v in values]
+    kinds = [kind for kind, words in (("errors", ERROR_LEVELS), ("warnings", WARN_LEVELS))
+             if any(_matches(op, v, w, True) for op, v in asked for w in words)]
+    return rest if kinds and all(found(str(n)) for kind in kinds for n in numbers.get(kind) or []) else None
+
+
+def _seen_unfound(expr: str, levels: Dict[str, Any]) -> str:
+    """What the read saw that a text search of expr for a level may not find, so that its zero is not that there are
+    none: lines of that class, or a numbered level whose class is not known (a scale not known here, or a number that the
+    loggers of the scale read differently). "" where it saw neither. A search for errors that finds the numbers settled
+    as errors is the filter the levels read gives: the number that is an error to some loggers only (40) does not hold
+    its zero back, or a pino app that only warns could not have its error panel."""
+    patterns = [t[len("_msg:~"):] for t in _terms(expr) if _level_text(t)]
+    numbered = levels.get("numbered") if isinstance(levels.get("numbered"), dict) else {}
+    written = {str(v.get("value")) for v in numbered.get("values") or [] if isinstance(v, dict)}
+    classed = numbered.get("numbers") if isinstance(numbered.get("numbers"), dict) else None
+    unsure = classed is not None and bool(written & {str(n) for n in classed.get("unsure") or []})
+    line = '{{"{}":{}}}' if numbered.get("in") == "json" else "{}={}"
+    finds_errors = any(_finds(p, line.format(numbered.get("name"), n)) for p in patterns
+                       for n in (classed or {}).get("errors") or [])
+    stored = {str(v.get("value")).casefold() for v in levels.get("values") or [] if isinstance(v, dict)}
+    stored |= {str(v).casefold() for v in levels.get("unclassified") or []}
+    for kind, words in (("error", ERROR_LEVELS), ("warning", WARN_LEVELS)):
+        if not any(_finds(p, f"level={kind[:4] if kind == 'warning' else kind} msg=done") for p in patterns):
+            continue
+        numbers = {str(n) for found in (classed, levels.get("stored_numbers")) if isinstance(found, dict)
+                   for n in found.get(kind + "s") or []}
+        if stored & {*words, *numbers} or written & numbers:
+            return f"lines it selects do carry a level of the {kind} class"
+        if numbered and (classed is None or unsure and not (kind == "error" and finds_errors)):
+            return f"lines it selects write their level as a number that may be of the {kind} class"
+    return ""
+
+
 def _only_level(term: str) -> bool:
     """A level filter and nothing else: one, or a group of nothing but them."""
     term = term.lstrip("-!")
     if term.startswith("(") and term.endswith(")"):
         inside = _terms(term[1:-1])
         return bool(inside) and all(t.lower() in ("and", "or", "not") or _only_level(t) for t in inside)
+    if _level_text(term):
+        return True
     found = _MATCHER.fullmatch(term)
     return found is not None and bool(found.group("name")) and bool(_LEVEL_NAME.search(_unquoted(found.group("name"))))
 
@@ -242,6 +340,9 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     if levels["lines"] == 0:
         return "empty", (f"no log line in {where}; its selectors alone match none either, so check the names and values "
                          f"in {selected}")
+    # the number side of a joined filter only adds lines: held against the numbers the lines write, the rest is judged
+    stored = _without_numbers(expr, levels, store)
+    joined, expr = stored is not None, expr if stored is None else stored
     if _unread_level_filter(expr):
         return None
     zero = ("ok", f"0 in {where}: the lines it selects are there, its filters or comparison leave none"
@@ -257,12 +358,17 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     zero = zero if covered else other
     asked = _level_filters(expr)
     if not asked:
+        seen = _seen_unfound(expr, levels) if store == "victorialogs" and zero and zero[0] == "ok" else ""
+        if seen:
+            return "empty", f"no log line in {where}; {seen}, which this text search does not find: filter as logs_labels says"
         return zero
     if _PARSER.search(_emptied(expr)):
         return "empty", (f"no log line in {where}; its level is parsed from the line, which this check cannot see: "
                          "filter as logs_labels says")
     values = [v for _, _, found, _ in asked for v in found]
     ops = {op for _, op, _, _ in asked}
+    if joined and not levels.get("with_level") and (levels.get("numbered") or {}).get("numbers"):
+        return zero  # no stored level: the numbers are the level, and the filter finds them
     if not levels.get("with_level"):
         texts = levels.get("text_filters") if isinstance(levels.get("text_filters"), dict) else {}
         kinds = [kind for kind, words in (("error", ERROR_LEVELS), ("warning", WARN_LEVELS))

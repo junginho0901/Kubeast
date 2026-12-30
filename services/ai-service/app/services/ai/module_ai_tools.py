@@ -326,6 +326,18 @@ LOCKED_MESSAGE = ("The dashboard is locked (spec.ext.editable is false), so the 
                   "Nothing was changed and the user got no card: tell the user to unlock it first: while a dashboard is locked its page shows an Unlock button.")
 
 
+# can_edit false of a dashboard that is view only for others: said before the lock, which the person could not take off
+VIEW_ONLY_MESSAGE = ("The dashboard is view only for others: only its owner or an administrator changes it, so the server refuses this change. "
+                     "Nothing was changed and the user got no card: tell the user to ask the owner or an administrator, or to save a copy of their own.")
+
+
+def is_view_only(envelope: Any) -> bool:
+    """True when the dashboards service said this person may not edit the dashboard because of its edit_access (a
+    service without the field says nothing)."""
+    return (isinstance(envelope, dict) and envelope.get("can_edit") is False
+            and envelope.get("edit_access") not in (None, "inherit"))
+
+
 # the writes the lock holds back: the server answers 409 dashboard_locked for each, a restore of a version that is more than the unlock included
 LOCKED_WRITES = ("dashboards_patch", "dashboards_restore")
 
@@ -431,6 +443,8 @@ async def changed_document(tool: ModuleTool, args: Any, *, authorization: Option
         return cluster, answer_of(read, response.status_code, response.text, numbers)[0], None
     data = _data(response.text)
     document = document_of(data)
+    if tool.name in LOCKED_WRITES and is_view_only(data):
+        return cluster, json.dumps({"status": "view_only", "message": VIEW_ONLY_MESSAGE}, ensure_ascii=False), None
     if tool.name in LOCKED_WRITES and is_provisioned(data):
         return cluster, json.dumps({"status": "provisioned", "message": PROVISIONED_MESSAGE}, ensure_ascii=False), None
     if tool.name in LOCKED_WRITES and is_locked(document):

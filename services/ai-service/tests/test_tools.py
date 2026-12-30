@@ -52,6 +52,7 @@ EXPECTED_READONLY_NAMES = {
     "k8s_tabular_query",
     "k8s_count",
     "gitops_status",
+    "applications",
     "clusters_list",
     "pod_rbac",
     "logfiles",

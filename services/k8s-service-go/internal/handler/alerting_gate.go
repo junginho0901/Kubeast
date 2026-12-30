@@ -3,10 +3,12 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
 	authorizationv1 "k8s.io/api/authorization/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -75,11 +77,22 @@ func (t serviceAlertingTarget) objects(ctx context.Context, resource schema.Grou
 	if err != nil {
 		return nil, false, err
 	}
+	return ruleObjectPagesOf(func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+		return client.Resource(resource).List(ctx, o)
+	})
+}
+
+// ruleObjectPagesOf reads list a page at a time up to the caps of objects; truncated says more remain.
+func ruleObjectPagesOf(list func(metav1.ListOptions) (*unstructured.UnstructuredList, error)) ([]unstructured.Unstructured, bool, error) {
 	var out []unstructured.Unstructured
 	opts, size := metav1.ListOptions{Limit: ruleObjectPage}, 0
 	for page := 1; ; page++ {
-		list, err := client.Resource(resource).List(ctx, opts)
+		list, err := list(opts)
 		if err != nil {
+			// only a first page's 404 says the cluster has no such kind
+			if page > 1 && apierrors.IsNotFound(err) {
+				err = fmt.Errorf("the list ended on a later page: %v", err)
+			}
 			return nil, false, err
 		}
 		for i := range list.Items {

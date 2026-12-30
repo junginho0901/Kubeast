@@ -78,6 +78,17 @@ describe('a refusal goes only when the same read answers', () => {
     expect(forbiddenLabels()).toEqual([])
   })
 
+  it('a refusal of a read of several namespaces goes when the page reads one it may', async () => {
+    const APPS = '/cluster/applications'
+    show('shop,jobs')
+    refuse(APPS, { namespaces: 'shop,jobs' })
+    await read(APPS, { namespaces: 'shop,jobs' })
+    expect(forbiddenLabels()).toHaveLength(1)
+    show('shop')
+    await read(APPS, { namespaces: 'shop' })
+    expect(forbiddenLabels()).toEqual([])
+  })
+
   it('a read of another namespace than the page shows leaves the refusal', async () => {
     show('a')
     refuse(PODS, { namespace: 'a' })

@@ -1,7 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // The groups where opening a choice acts (a shell, a followed log, a read that is sent) or drops a draft: an arrow key
 // must only move the focus there. Each is named by its file and what its `value` reads.
@@ -10,6 +9,7 @@ const MANUAL = [
   'components/resource-detail/ResourceDetailHeader.tsx tab',
   'modules/dashboards/DashboardListPage.tsx tab',
   'modules/dashboards/DashboardViewPage.tsx String(tab.index)',
+  'modules/dashboards/LibraryAccess.tsx row.edit_access',
   'modules/dashboards/appMap/AppMapPage.tsx tab',
   'modules/dashboards/edit/DashboardEditor.tsx tab',
   'modules/dashboards/edit/builder/PromQueryBuilder.tsx effective',
@@ -23,17 +23,13 @@ const MANUAL = [
   'pages/cluster-view/PodDetailTabs.tsx activeTab',
   'pages/helm/ReleaseDetail.tsx tab',
   'pages/helm/modals/RevisionDetailModal.tsx tab',
-  'pages/resource-graph/ResourceGraphHeader.tsx groupBy',
   'pages/resource-graph/ResourceGraphHeader.tsx groupPods',
   'pages/resource-graph/TrafficControls.tsx source as TrafficSource',
   'pages/resource-graph/TrafficControls.tsx view',
   'pages/security/PolicyReports.tsx tab',
 ]
 
-const root = fileURLToPath(new URL('../../', import.meta.url))
-
-function manualGroups(file: string): string[] {
-  const text = readFileSync(root + file, 'utf8')
+function manualGroups({ rel: file, text }: { rel: string; text: string }): string[] {
   if (!text.includes('activation="manual"')) return []
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: string[] = []
@@ -52,10 +48,11 @@ function manualGroups(file: string): string[] {
   return found
 }
 
+const sources = srcSources()
+
 describe('manual activation', () => {
   it('is on exactly these groups', () => {
-    const files = (readdirSync(root, { recursive: true }) as string[])
-      .filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
+    const files = sources.filter((f) => f.rel.endsWith('.tsx'))
     expect(files.flatMap(manualGroups).sort()).toEqual([...MANUAL].sort())
   })
 })

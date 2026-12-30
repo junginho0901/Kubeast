@@ -129,7 +129,8 @@ def _instant_series(item: Any) -> Any:
     return item
 
 
-async def _read(client, sent: str, cluster: str, span: int, now: float, source: str = "", instant: bool = False) -> Dict[str, Any]:
+async def _read(client, sent: str, cluster: str, span: int, now: float, source: str = "", instant: bool = False,
+                dates: str = "") -> Dict[str, Any]:
     """One query's read through the pool: {state, series[, more, note]} with state shown, no_data, partial (empty, and the
     store warned that it answered with part of the data), out_of_scope, no_prometheus,
     limited, refused or failed. Every series the pool answered is kept; `more` counts the ones the pool cut. An instant
@@ -158,7 +159,7 @@ async def _read(client, sent: str, cluster: str, span: int, now: float, source: 
     if data.get("available") is False:
         return {"state": "no_prometheus", "reason": "this cluster has no Prometheus that Kubeast reads"}
     results = data.get("results") if isinstance(data.get("results"), list) else []
-    series = [pq.series_summary(_instant_series(r) if instant else r) for r in results]
+    series = [pq.series_summary(_instant_series(r) if instant else r, dates) for r in results]
     more = data.get("more") if isinstance(data.get("more"), int) else 0
     if not any(s["points"] for s in series):
         if data.get("outOfScope"):
@@ -228,7 +229,8 @@ def _threshold_view(panel: Dict[str, Any], kind: str, series: List[Dict[str, Any
             continue
         counts[state] = counts.get(state, 0) + 1
         if _SEVERITY[state] >= _SEVERITY["warning"]:
-            over.append({"labels": s["labels"], "value": value, "state": state})
+            over.append({"labels": s["labels"], "value": value, "state": state,
+                         **({"value_date": s[f"{key}_date"]} if f"{key}_date" in s else {})})
     over.sort(key=lambda r: -_SEVERITY[r["state"]])
     out: Dict[str, Any] = {"states": counts, "of": f"the {key} value of each series over the window", "judged": sum(counts.values())}
     worst = max(counts, key=lambda w: _SEVERITY[w]) if counts else None
@@ -328,7 +330,8 @@ async def run_state(tool: module_ai_tools.ModuleTool, args: Any, *, authorizatio
             continue
         jobs += [(pid, q) for q in row.queries if q.check == "pending" and q.store == "prometheus"]
     chosen = jobs[:MAX_READS]
-    answers = await asyncio.gather(*(_read(client, q.sent, cluster, q.span, q.end, q.source, q.instant) for _pid, q in chosen))
+    answers = await asyncio.gather(*(_read(client, q.sent, cluster, q.span, q.end, q.source, q.instant,
+                                           pq.date_zone(pq.query_unit(panels[pid], q.ref), whole.zone)) for pid, q in chosen))
     read = {(pid, q.ref): a for (pid, q), a in zip(chosen, answers)}
     out_panels: List[Dict[str, Any]] = []
     unread: List[str] = []

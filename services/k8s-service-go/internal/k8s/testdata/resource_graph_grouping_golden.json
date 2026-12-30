@@ -1,0 +1,500 @@
+{
+ "group_by=": {
+  "edges": [
+   {
+    "count": 24,
+    "source": "ReplicaSet/shop/web-rs",
+    "target": "group:Pod/shop/9129a0e00eaf8139",
+    "type": "owns"
+   },
+   {
+    "count": 24,
+    "source": "group:Pod/shop/9129a0e00eaf8139",
+    "target": "ConfigMap/shop/web-config",
+    "type": "mounts"
+   },
+   {
+    "count": 12,
+    "source": "StatefulSet/shop/db",
+    "target": "group:Pod/shop/4efa60539c71cfe",
+    "type": "owns"
+   },
+   {
+    "count": 12,
+    "source": "group:Pod/shop/4efa60539c71cfe",
+    "target": "ConfigMap/shop/web-config",
+    "type": "mounts"
+   },
+   {
+    "count": 12,
+    "source": "group:Pod/shop/4efa60539c71cfe",
+    "target": "group:PersistentVolumeClaim/shop/6bd1b5a0e7aeb87d",
+    "type": "mounts"
+   },
+   {
+    "count": 24,
+    "source": "Service/shop/web",
+    "target": "group:Pod/shop/9129a0e00eaf8139",
+    "type": "selects"
+   },
+   {
+    "count": 12,
+    "source": "Service/shop/web",
+    "target": "group:Pod/shop/4efa60539c71cfe",
+    "type": "selects"
+   },
+   {
+    "count": 24,
+    "source": "NetworkPolicy/shop/web-only",
+    "target": "group:Pod/shop/9129a0e00eaf8139",
+    "type": "network_policy"
+   },
+   {
+    "count": 12,
+    "source": "NetworkPolicy/shop/web-only",
+    "target": "group:Pod/shop/4efa60539c71cfe",
+    "type": "network_policy"
+   },
+   {
+    "count": 12,
+    "source": "group:PersistentVolumeClaim/shop/6bd1b5a0e7aeb87d",
+    "target": "group:PersistentVolume//6ece3368e2aec35",
+    "type": "bound_to"
+   }
+  ],
+  "nodes": [
+   {
+    "health": "warn",
+    "id": "ConfigMap/shop/web-config",
+    "kind": "ConfigMap",
+    "name": "web-config",
+    "namespace": "shop",
+    "status": "Missing"
+   },
+   {
+    "id": "NetworkPolicy/shop/web-only",
+    "kind": "NetworkPolicy",
+    "name": "web-only",
+    "namespace": "shop",
+    "status": "Active"
+   },
+   {
+    "health": "error",
+    "id": "ReplicaSet/shop/web-rs",
+    "kind": "ReplicaSet",
+    "name": "web-rs",
+    "namespace": "shop",
+    "ready": "0/1",
+    "status": "Unavailable"
+   },
+   {
+    "id": "Service/shop/web",
+    "kind": "Service",
+    "name": "web",
+    "namespace": "shop",
+    "status": ""
+   },
+   {
+    "health": "error",
+    "id": "StatefulSet/shop/db",
+    "instanceLabel": "db",
+    "kind": "StatefulSet",
+    "labels": {
+     "app.kubernetes.io/instance": "db"
+    },
+    "name": "db",
+    "namespace": "shop",
+    "ready": "0/1",
+    "status": "Unavailable"
+   },
+   {
+    "count": 12,
+    "group": true,
+    "id": "group:PersistentVolume//6ece3368e2aec35",
+    "kind": "PersistentVolume",
+    "members": [
+     "pv-db-00",
+     "pv-db-01",
+     "pv-db-02",
+     "pv-db-03",
+     "pv-db-04",
+     "pv-db-05",
+     "pv-db-06",
+     "pv-db-07",
+     "pv-db-08",
+     "pv-db-09",
+     "pv-db-10",
+     "pv-db-11"
+    ],
+    "name": "data-db-*",
+    "namespace": "",
+    "ownerKind": "StatefulSet",
+    "ownerName": "db",
+    "restarted": 0,
+    "status": ""
+   },
+   {
+    "count": 12,
+    "group": true,
+    "id": "group:PersistentVolumeClaim/shop/6bd1b5a0e7aeb87d",
+    "kind": "PersistentVolumeClaim",
+    "members": [
+     "data-db-00",
+     "data-db-01",
+     "data-db-02",
+     "data-db-03",
+     "data-db-04",
+     "data-db-05",
+     "data-db-06",
+     "data-db-07",
+     "data-db-08",
+     "data-db-09",
+     "data-db-10",
+     "data-db-11"
+    ],
+    "name": "data-db-*",
+    "namespace": "shop",
+    "ownerKind": "StatefulSet",
+    "ownerName": "db",
+    "restarted": 0,
+    "status": ""
+   },
+   {
+    "count": 12,
+    "group": true,
+    "health": "ok",
+    "id": "group:Pod/shop/4efa60539c71cfe",
+    "kind": "Pod",
+    "members": [
+     "db-00",
+     "db-01",
+     "db-02",
+     "db-03",
+     "db-04",
+     "db-05",
+     "db-06",
+     "db-07",
+     "db-08",
+     "db-09",
+     "db-10",
+     "db-11"
+    ],
+    "name": "db",
+    "namespace": "shop",
+    "ownerKind": "StatefulSet",
+    "ownerName": "db",
+    "restarted": 0,
+    "status": "Running"
+   },
+   {
+    "count": 24,
+    "group": true,
+    "health": "ok",
+    "id": "group:Pod/shop/9129a0e00eaf8139",
+    "kind": "Pod",
+    "members": [
+     "web-rs-00",
+     "web-rs-01",
+     "web-rs-02",
+     "web-rs-03",
+     "web-rs-04",
+     "web-rs-05",
+     "web-rs-06",
+     "web-rs-07",
+     "web-rs-08",
+     "web-rs-09",
+     "web-rs-10",
+     "web-rs-11",
+     "web-rs-12",
+     "web-rs-13",
+     "web-rs-14",
+     "web-rs-15",
+     "web-rs-16",
+     "web-rs-17",
+     "web-rs-18",
+     "web-rs-19",
+     "web-rs-20",
+     "web-rs-21",
+     "web-rs-22",
+     "web-rs-23"
+    ],
+    "name": "web-rs",
+    "namespace": "shop",
+    "ownerKind": "ReplicaSet",
+    "ownerName": "web-rs",
+    "restarted": 0,
+    "status": "Running"
+   }
+  ]
+ },
+ "group_by=node": {
+  "edges": [
+   {
+    "count": 12,
+    "source": "ReplicaSet/shop/web-rs",
+    "target": "group:Pod/shop/1d3c22000e929937",
+    "type": "owns"
+   },
+   {
+    "count": 12,
+    "source": "group:Pod/shop/1d3c22000e929937",
+    "target": "ConfigMap/shop/web-config",
+    "type": "mounts"
+   },
+   {
+    "count": 12,
+    "source": "ReplicaSet/shop/web-rs",
+    "target": "group:Pod/shop/fb494a9511d0f840",
+    "type": "owns"
+   },
+   {
+    "count": 12,
+    "source": "group:Pod/shop/fb494a9511d0f840",
+    "target": "ConfigMap/shop/web-config",
+    "type": "mounts"
+   },
+   {
+    "count": 12,
+    "source": "StatefulSet/shop/db",
+    "target": "group:Pod/shop/a54f62a5cbafdcd4",
+    "type": "owns"
+   },
+   {
+    "count": 12,
+    "source": "group:Pod/shop/a54f62a5cbafdcd4",
+    "target": "ConfigMap/shop/web-config",
+    "type": "mounts"
+   },
+   {
+    "count": 12,
+    "source": "group:Pod/shop/a54f62a5cbafdcd4",
+    "target": "group:PersistentVolumeClaim/shop/8d42b2e874b551b8",
+    "type": "mounts"
+   },
+   {
+    "count": 12,
+    "source": "Service/shop/web",
+    "target": "group:Pod/shop/1d3c22000e929937",
+    "type": "selects"
+   },
+   {
+    "count": 12,
+    "source": "Service/shop/web",
+    "target": "group:Pod/shop/fb494a9511d0f840",
+    "type": "selects"
+   },
+   {
+    "count": 12,
+    "source": "Service/shop/web",
+    "target": "group:Pod/shop/a54f62a5cbafdcd4",
+    "type": "selects"
+   },
+   {
+    "count": 12,
+    "source": "NetworkPolicy/shop/web-only",
+    "target": "group:Pod/shop/1d3c22000e929937",
+    "type": "network_policy"
+   },
+   {
+    "count": 12,
+    "source": "NetworkPolicy/shop/web-only",
+    "target": "group:Pod/shop/fb494a9511d0f840",
+    "type": "network_policy"
+   },
+   {
+    "count": 12,
+    "source": "NetworkPolicy/shop/web-only",
+    "target": "group:Pod/shop/a54f62a5cbafdcd4",
+    "type": "network_policy"
+   },
+   {
+    "count": 12,
+    "source": "group:PersistentVolumeClaim/shop/8d42b2e874b551b8",
+    "target": "group:PersistentVolume//5fab73f7deeed98c",
+    "type": "bound_to"
+   }
+  ],
+  "nodes": [
+   {
+    "health": "warn",
+    "id": "ConfigMap/shop/web-config",
+    "kind": "ConfigMap",
+    "name": "web-config",
+    "namespace": "shop",
+    "status": "Missing"
+   },
+   {
+    "id": "NetworkPolicy/shop/web-only",
+    "kind": "NetworkPolicy",
+    "name": "web-only",
+    "namespace": "shop",
+    "status": "Active"
+   },
+   {
+    "health": "error",
+    "id": "ReplicaSet/shop/web-rs",
+    "kind": "ReplicaSet",
+    "name": "web-rs",
+    "namespace": "shop",
+    "ready": "0/1",
+    "status": "Unavailable"
+   },
+   {
+    "id": "Service/shop/web",
+    "kind": "Service",
+    "name": "web",
+    "namespace": "shop",
+    "status": ""
+   },
+   {
+    "health": "error",
+    "id": "StatefulSet/shop/db",
+    "instanceLabel": "db",
+    "kind": "StatefulSet",
+    "labels": {
+     "app.kubernetes.io/instance": "db"
+    },
+    "name": "db",
+    "namespace": "shop",
+    "ready": "0/1",
+    "status": "Unavailable"
+   },
+   {
+    "count": 12,
+    "group": true,
+    "id": "group:PersistentVolume//5fab73f7deeed98c",
+    "kind": "PersistentVolume",
+    "members": [
+     "pv-db-00",
+     "pv-db-01",
+     "pv-db-02",
+     "pv-db-03",
+     "pv-db-04",
+     "pv-db-05",
+     "pv-db-06",
+     "pv-db-07",
+     "pv-db-08",
+     "pv-db-09",
+     "pv-db-10",
+     "pv-db-11"
+    ],
+    "name": "data-db-*",
+    "namespace": "",
+    "ownerKind": "StatefulSet",
+    "ownerName": "db",
+    "restarted": 0,
+    "status": ""
+   },
+   {
+    "count": 12,
+    "group": true,
+    "id": "group:PersistentVolumeClaim/shop/8d42b2e874b551b8",
+    "kind": "PersistentVolumeClaim",
+    "members": [
+     "data-db-00",
+     "data-db-01",
+     "data-db-02",
+     "data-db-03",
+     "data-db-04",
+     "data-db-05",
+     "data-db-06",
+     "data-db-07",
+     "data-db-08",
+     "data-db-09",
+     "data-db-10",
+     "data-db-11"
+    ],
+    "name": "data-db-*",
+    "namespace": "shop",
+    "ownerKind": "StatefulSet",
+    "ownerName": "db",
+    "restarted": 0,
+    "status": ""
+   },
+   {
+    "count": 12,
+    "group": true,
+    "health": "ok",
+    "id": "group:Pod/shop/1d3c22000e929937",
+    "kind": "Pod",
+    "members": [
+     "web-rs-00",
+     "web-rs-02",
+     "web-rs-04",
+     "web-rs-06",
+     "web-rs-08",
+     "web-rs-10",
+     "web-rs-12",
+     "web-rs-14",
+     "web-rs-16",
+     "web-rs-18",
+     "web-rs-20",
+     "web-rs-22"
+    ],
+    "name": "web-rs",
+    "namespace": "shop",
+    "nodeName": "node-a",
+    "ownerKind": "ReplicaSet",
+    "ownerName": "web-rs",
+    "restarted": 0,
+    "status": "Running"
+   },
+   {
+    "count": 12,
+    "group": true,
+    "health": "ok",
+    "id": "group:Pod/shop/a54f62a5cbafdcd4",
+    "kind": "Pod",
+    "members": [
+     "db-00",
+     "db-01",
+     "db-02",
+     "db-03",
+     "db-04",
+     "db-05",
+     "db-06",
+     "db-07",
+     "db-08",
+     "db-09",
+     "db-10",
+     "db-11"
+    ],
+    "name": "db",
+    "namespace": "shop",
+    "nodeName": "node-a",
+    "ownerKind": "StatefulSet",
+    "ownerName": "db",
+    "restarted": 0,
+    "status": "Running"
+   },
+   {
+    "count": 12,
+    "group": true,
+    "health": "ok",
+    "id": "group:Pod/shop/fb494a9511d0f840",
+    "kind": "Pod",
+    "members": [
+     "web-rs-01",
+     "web-rs-03",
+     "web-rs-05",
+     "web-rs-07",
+     "web-rs-09",
+     "web-rs-11",
+     "web-rs-13",
+     "web-rs-15",
+     "web-rs-17",
+     "web-rs-19",
+     "web-rs-21",
+     "web-rs-23"
+    ],
+    "name": "web-rs",
+    "namespace": "shop",
+    "nodeName": "node-b",
+    "ownerKind": "ReplicaSet",
+    "ownerName": "web-rs",
+    "restarted": 0,
+    "status": "Running"
+   }
+  ]
+ }
+}

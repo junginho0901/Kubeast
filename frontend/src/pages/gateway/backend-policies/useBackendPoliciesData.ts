@@ -7,6 +7,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -63,7 +64,7 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
 
   const queryKey = [...config.queryKeyPrefix, selectedNamespace]
 
-  const { data: policies, isLoading } = useQuery({
+  const { data: listedPolicies, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey,
     queryFn: () => (
@@ -72,6 +73,8 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
         : config.list(selectedNamespace, false)
     ),
   })
+  const appFilter = useAppFilter(config.queryKeyPrefix[1], { namespace: selectedNamespace, rows: listedPolicies, listKey: queryKey })
+  const policies = appFilter.rows
   const served = useKindServed(config.queryKeyPrefix[1])
   const canCreate = useCanCreate(config.permissionCreate, { group: 'gateway.networking.k8s.io', resource: config.queryKeyPrefix[1], namespace: selectedNamespace }) && served
 
@@ -155,7 +158,8 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
       source: 'base' as const,
       summary: `${nsLabel} ${config.aiSummaryLabel}: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedPolicies as unknown as Record<string, unknown>[], {
           total: sortedPolicies.length,
@@ -170,19 +174,20 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
         }),
       },
     }
-  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, config.aiSummaryLabel, config.kind])
+  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, config.aiSummaryLabel, config.kind, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, queryKey, () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, queryKey, () => selectedNamespace === 'all'
       ? config.listAll(true)
-      : config.list(selectedNamespace, true)))
+      : config.list(selectedNamespace, true))))
 
   return {
     namespaces,
     canCreate,
     served,
+    appFilter,
     isLoading,
     isRefreshing,
     handleRefresh,

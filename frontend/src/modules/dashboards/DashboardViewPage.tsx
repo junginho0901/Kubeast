@@ -20,6 +20,8 @@ import { Dialog } from '@/components/ui/Dialog'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
 import DashboardLinks from './DashboardLinks'
+import { linkLooksOf, panelLinksOf } from './linkLooks'
+import { withView } from './panels/dataLinks'
 import { headClass, nudgeClass } from './toolbarSizes'
 import { useAIContext } from '@/hooks/useAIContext'
 import { formatTime, useShownZone } from './zoneTime'
@@ -32,7 +34,7 @@ import { aiEnabled } from '@/utils/features'
 import { openFloatingChatWith } from '@/utils/floatingChatDraft'
 import './strings'
 import { dashboardsApi } from './api'
-import { changesOn, exportsOn, lockedOf } from './access'
+import { changesDashboard, exportsOn, lockedOf, makesOn, mayOnlyView, type Grants } from './access'
 import { unlockDashboard } from './unlock'
 import { panelShownStore, type PanelShownStore } from './panelState'
 import { NoticeContext, createNoticeStore, type NoticeStore } from './screenNotices'
@@ -43,6 +45,9 @@ import { saveAsCopy } from './provisioned'
 import { unreadableLayer, unreadableState } from './screenLayers'
 import ExportDialog from './ExportDialog'
 import ViewMenu from './ViewMenu'
+import PermissionsDialog from './PermissionsDialog'
+import { wideningMessage } from './widening'
+import AccessNotices from './AccessNotices'
 import FitHeight from './FitHeight'
 import { fitCells, fitKey, fitsContent, measuredRows } from './autoHeight'
 import { GRID_GAP_PIXELS, isDrawn, KIOSK_MIN_REFRESH_SECONDS, type Dashboard, type DashboardEnvelope, type Panel, type ShowRule } from './model'
@@ -69,14 +74,17 @@ import { editSections } from './edit/layoutEdit'
 import { clearDraft, draftKey, handOverLiveDraft, loadDraft, saveDraft, sessionStore } from './edit/docHistory'
 import { PLAYLIST_PARAM } from './playlistPlayer'
 import { onSelectedCluster } from './exploreTarget'
-import { annotationConfigOf, annotationStartOf } from './annotations'
+import { annotationConfigOf, annotationStartOf, takesMarks } from './annotations'
 import AnnotationLayerToggle from './AnnotationLayerToggle'
+import GrafanaAnnotationSwitches from './GrafanaAnnotationSwitches'
+import { annotationVariables, drawsGrafana, panelLeftLinesOut } from './grafanaAnnotations'
+import { useGrafanaAnnotations } from './useGrafanaAnnotations'
 import { useAnnotationLayers, useAnnotations, usePanelMarks } from './useAnnotations'
 import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFormOf } from './edit/docOps'
 import { ServiceProblems } from './edit/fields'
 import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone, offsetText } from './timeRange'
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
-import { clusterOf, clustersOf, cutAllVariables, errorText, movedBy, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
+import { clusterOf, clustersOf, cutAllVariables, errorText, dropStale, movedBy, movedByConsole, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
 import { MAX_CLUSTERS_PER_PANEL, refreshFloorSeconds, type PanelCluster } from './multiCluster'
 import { dashboardQueries, isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore, type PanelContext } from './queries'
 import { useTimeZone, zoneOrder } from '@/utils/timeZonePref'
@@ -126,6 +134,7 @@ import { copyToOpens, explorePanel as sendExplore, inspectPanel, kioskHides, pan
 import type { RuleSeed } from './alerts/ruleDraft'
 import { rangeLink } from './rangeLink'
 import { CommonReasonProvider, ReadIssuesBar } from './readIssues'
+import { unitsUsed } from './edit/unit/units'
 import { personStorage } from '@/services/personStorage'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { retryUnlessTimedOut } from '@/services/queryDefaults'
@@ -256,8 +265,8 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   })
   // a dashboard locked or no longer the person's to change since: the draft waits in the tab, not on screen
   const [heldBack] = useState(() => {
-    const cached = queryClient.getQueryData<Parameters<typeof changesOn>[0]>(['me'])
-    return kept !== null && (lockedOf(d) || (!preview && !!envelope.provisioned) || (!!cached && !changesOn(cached, d.metadata.scope.cluster)))
+    const cached = queryClient.getQueryData<Grants>(['me'])
+    return kept !== null && (lockedOf(d) || (!preview && !!envelope.provisioned) || ((!!cached || typeof envelope.can_edit === 'boolean') && !changesDashboard(cached, envelope, d.metadata.scope.cluster)))
   })
   const [draft, setDraft] = useState<Dashboard | null>(heldBack ? null : kept?.doc ?? null)
   // what an edit starts from: the changes left in the tab (a kiosk or a playlist did not show them), else the saved document
@@ -289,11 +298,36 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const locked = lockedOf(d)
   // a dashboard kept from files is changed in its file: here it is read, annotated and copied. Notes are no change of it.
   const provisioned = preview ? undefined : envelope.provisioned
-  const mayNote = !preview && changesOn(me.data, d.metadata.scope.cluster) && !locked
+  const changes = changesDashboard(me.data, envelope, d.metadata.scope.cluster)
+  const mayNote = !preview && changes && !locked
   const mayWrite = mayNote && !provisioned
-  const mayUnlock = !preview && locked && !provisioned && changesOn(me.data, d.metadata.scope.cluster)
-  const mayCopy = !!provisioned && changesOn(me.data, d.metadata.scope.cluster)
+  const mayUnlock = !preview && locked && !provisioned && changes
+  // a copy of their own, for one kept from files or one that is "view only" for this person
+  const viewOnly = !preview && mayOnlyView(me.data, envelope, d.metadata.scope.cluster)
+  // what the full editor holds in this tab for it: the view shows none of it, so it says so
+  const editorDraft = viewOnly ? loadDraft<Dashboard>(sessionStore(), draftKey(d.metadata.id), null, me.data?.id) : null
+  const mayCopy = (!!provisioned || viewOnly) && makesOn(me.data, d.metadata.scope.cluster)
+  // a save the service refused because "view only" was turned on meanwhile: the draft stays and can be copied
+  const [refusedViewOnly, setRefusedViewOnly] = useState(false)
+  // the edit address sent the person here
+  const arrived = useLocation()
+  const [sentBack] = useState(() => !!(arrived.state as { viewOnly?: boolean } | null)?.viewOnly)
   const [lockNote, setLockNote] = useState('')
+  const [permissionsOpen, setPermissionsOpen] = useState(false)
+  // the service says who gives it and whether others see it; only its owner shares a hidden one again
+  const manages = !preview && envelope.can_manage === true
+  const hidden = !preview && envelope.hidden_from_others === true
+  const sharesAgain = hidden && !!me.data?.id && envelope.owner_user_id === me.data.id && mayWrite
+  const shareAgain = async () => {
+    const message = await wideningMessage(t, d, d.metadata.scope.cluster || '*')
+    if (!(await confirm({ title: t('dashboards.folders.widenTitle'), message, confirmLabel: t('dashboards.folders.shareAgain'), danger: true }))) return
+    setBusy(true)
+    setLockNote('')
+    const out = await saveDashboard(dashboardsApi, { id: d.metadata.id, dashboard: d, visibility: 'shared', confirmWiden: true })
+    setBusy(false)
+    if (out.kind === 'saved') await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+    else setLockNote(t('dashboards.folders.shareFailed', { reason: out.kind === 'invalid' ? out.problems.map((p) => `${p.path}: ${p.message}`).join('; ') : out.reason }))
+  }
   const unlock = async () => {
     if (!(await confirm({ title: t('dashboards.view.unlock', 'Unlock'), message: t('dashboards.view.unlockConfirm', 'Unlock this dashboard for editing?'), confirmLabel: t('dashboards.view.unlock', 'Unlock') }))) return
     setBusy(true)
@@ -302,6 +336,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     if (result.ok) {
       setLockNote('')
       await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+    } else if (result.viewOnly) {
+      setLockNote(t('dashboards.viewOnly.ask'))
+      void queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', d.metadata.id] })
     } else setLockNote(result.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : result.reason)
   }
   const navigate = useNavigate()
@@ -309,7 +346,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     setBusy(true)
     setLockNote('')
     // changes left in the tab before the files took the dashboard over go into the copy
-    const out = await saveAsCopy(dashboardsApi, kept?.doc ?? d)
+    const out = await saveAsCopy(dashboardsApi, draft ?? kept?.doc ?? d)
     setBusy(false)
     if (out.kind === 'saved') {
       dropDraft()
@@ -421,8 +458,15 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs, clusters: clusterRows,
     scopeCluster: d.metadata.scope.cluster, selectedCluster: currentCluster, selections, builtIns,
   })
+  // the console's own cluster switch moves lists too: written before the read below is keyed
+  const consoleWas = useRef(currentCluster)
+  if (consoleWas.current !== currentCluster) {
+    const all = [...variables, ...(spec.layout.rows ?? []).flatMap((r) => r.variables ?? [])]
+    if (consoleWas.current) for (const name of movedByConsole(all, selections, clusterRows, d.metadata.scope.cluster)) left.current[name] = selections[name] ?? []
+    consoleWas.current = currentCluster
+  }
   const vars = useQuery({
-    queryKey: ['dashboards', 'variables', d.metadata.id, d.metadata.version, versions, selections, varRange, clusterRows, currentCluster, builtIns, maxClusters],
+    queryKey: ['dashboards', 'variables', d.metadata.id, d.metadata.version, versions, selections, varRange, clusterRows, currentCluster, builtIns, maxClusters, { ...left.current }],
     queryFn: () => resolveVariables(variables, varContext(), fetcher),
     enabled: !!resolved && (clusters.isFetched || d.metadata.scope.cluster !== '*'),
     placeholderData: keepPreviousData,
@@ -441,9 +485,13 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
 
   // a value the person picks is one step of the browser's history, so Back undoes it; what the page writes itself replaces
   const movesOf = (name: string) => movedBy([...variables, ...(spec.layout.rows ?? []).flatMap((r) => r.variables ?? [])], name)
+  // what the variables below the changed ones hold is left over from before; the ones written are not
+  const leftBehind = (names: string[]) => {
+    for (const name of names) for (const below of movesOf(name)) left.current[below] = selections[below] ?? []
+    for (const name of names) delete left.current[name]
+  }
   const chooseVariable = (name: string, values: string[]) => {
-    delete left.current[name]
-    for (const below of movesOf(name)) left.current[below] = selections[below] ?? []
+    leftBehind([name])
     setParams((before) => {
       const next = new URLSearchParams(before)
       writeView(next, { variables: { [name]: values } })
@@ -500,7 +548,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     clearPicked(next)
     return next
   })
-  const viewAi = useViewAssistAccess(cluster, d.metadata.scope.cluster)
+  const viewAi = useViewAssistAccess(cluster, d.metadata.scope.cluster, envelope)
   // a person whose grant on this cluster is limited to namespaces reads the dashboard's own namespaces (scope.namespaces) of it; anyone else's reads carry nothing of it
   const scopeNamespaces = namespacesOn(cluster)?.length && d.metadata.scope.namespaces?.length ? d.metadata.scope.namespaces : undefined
   // a playlist in the address moves the view to the next dashboard by its interval, not while the view is being edited
@@ -526,15 +574,14 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const exploreBlocked = embedded ? t('dashboards.ai.draft.exploreLeaves') : sameCluster ? undefined : t('dashboards.panel.exploreOtherCluster', { selected: currentCluster || '-', cluster: cluster || '-' })
   // where a value's menu may lead: the stores of the console's cluster the person may read and its Metrics screen (a panel of another cluster gets none)
   const navSources = useNavSources(sameCluster, cluster)
-  // the annotations: one timeline read for the dashboard when it asks for them, has a time series panel and reads the selected cluster
+  // the annotations: one timeline read for the dashboard when it asks for them, has a panel that takes marks and reads the selected cluster
   const annotationConfig = useMemo(() => annotationConfigOf(spec), [spec])
-  const hasSeries = useMemo(() => Object.values(spec.panels ?? {}).some((p) => p.kind === 'timeseries'), [spec.panels])
+  const hasSeries = useMemo(() => Object.values(spec.panels ?? {}).some(takesMarks), [spec.panels])
   const liveMarks = marksLive(refreshSecs, paused, !!resolved?.relative, resolved?.toMs ?? 0, nowMs, range.to)
   const endedAt = endedRangeEnd(!!resolved?.relative, range.to, resolved?.toMs ?? 0, nowMs)
   const { marks: annotationMarks, unread: marksUnread, cut: marksCut } = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
   const annotationStart = useMemo(() => annotationStartOf(spec), [spec])
   const annotationLayers = useAnnotationLayers(annotationStart.off)
-  const panelMarks = usePanelMarks(annotationMarks, spec.panels, annotationLayers.off)
   const titleScope = useMemo(() => ({ variables: toScope(resolvedVars), fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, interval: '', intervalMs: 0, builtIns, ...(resolved?.relative ? { range: { from: range.from, to: range.to } } : {}) }), [resolvedVars, resolved?.fromMs, resolved?.toMs, resolved?.relative, range.from, range.to, builtIns])
   const write = useCallback((text: string) => interpolate(text, titleScope, true).text, [titleScope])
   const writeAddress = useCallback((text: string) => interpolateAddress(text, titleScope), [titleScope])
@@ -575,8 +622,17 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       // the person's own save: the new version takes the screen as it is read, not after every other read
       onHold?.(null)
       await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+    } else if (out.kind === 'refused' && out.viewOnly) {
+      // what was typed becomes the view's unsaved draft, which can be saved as a copy
+      setDraft({ ...d, spec: { ...d.spec, panels: { ...d.spec.panels, [name]: panel } } })
+      setQuickEditOf(null)
+      keepRefused()
     }
     return out
+  }
+  const keepRefused = () => {
+    setRefusedViewOnly(true)
+    void queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', d.metadata.id] })
   }
   // read again at the newer version, with what was typed kept (laid over the newer panel) or dropped
   const readQuickEditAgain = (name: string, patch: QuickPatch | null) => {
@@ -591,11 +647,12 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     for (const v of resolvedVars) if (v.kind === 'adhoc') scope[v.name] = adhocPanels
     return scope
   }, [variableUsed, write, resolvedVars, spec.panels, adhocOff])
-  // the variables another variable's definition is built on: not folded away as unused
+  // the variables another variable's definition or an annotation is built on: not folded away as unused
   const chained = useMemo(() => {
     const rows = (spec.layout.rows ?? []).flatMap((r) => r.variables ?? [])
-    return chainedNames(namesKey.split('\n'), spec.variables ?? [], rows)
-  },[namesKey, spec.variables, spec.layout.rows])
+    const names = namesKey.split('\n')
+    return [...chainedNames(names, spec.variables ?? [], rows), ...annotationVariables(spec, names.filter(Boolean))]
+  },[namesKey, spec])
   // what each panel's header counts as filters taken: the variables its text names (a constant is no filter), then the ad hoc filters sent to it
   const filterNames = useMemo(() => resolvedVars.filter((v) => v.kind !== 'constant' && v.kind !== 'adhoc').map((v) => v.name), [resolvedVars])
   const panelNames = useMemo(() => Object.fromEntries(Object.entries(spec.panels ?? {}).map(([k, p]) => [k, variablesNamedBy(p.queries ?? [], filterNames)])), [spec.panels, filterNames])
@@ -636,7 +693,10 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   }
   // the AI help's write (an answer, or its undo): the filters and the variables it sets, in the one navigation of one setParam
   const viewTargets = useMemo(() => variableTargetsOf(spec.variables ?? [], resolvedVars), [spec.variables, resolvedVars])
-  const applyView = (write: ViewWrite) => setParam((p) => writeView(p, write, adhocVariable?.name))
+  const applyView = (write: ViewWrite) => {
+    leftBehind(Object.keys(write.variables ?? {}))
+    setParam((p) => writeView(p, write, adhocVariable?.name))
+  }
   // what show rules are judged on, and the values a repeat draws
   const showInput = useMemo<ShowInput>(() => ({
     variables: resolvedVars.map((v) => ({ name: v.name, value: v.value, options: v.options.filter((o) => o.value !== ALL).map((o) => o.value) })),
@@ -653,6 +713,10 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const [tabAt, setTabAt] = useState<Record<string, number>>({})
   const offset = resolved ? utcOffsetSec(timezone, resolved.toMs) : 0
   const ready = !!resolved && !!vars.data
+  // the annotations kept from Grafana: each switched-on one is read as a panel's query is, when a time series panel draws it
+  const grafana = useGrafanaAnnotations(spec, resolved && drawsGrafana({ ready, editing, embedded }) ? { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, scope: queryScope, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) } : null, cluster, { asking: shown })
+  const drawnMarks = useMemo(() => (grafana.marks.length === 0 ? annotationMarks : [...annotationMarks, ...grafana.marks].sort((a, b) => a.t - b.t)), [annotationMarks, grafana.marks])
+  const panelMarks = usePanelMarks(drawnMarks, spec.panels, annotationLayers.off)
   const probeStoresOff = useProbeStoresOff(cluster)
   // the label names the filters take in a log query of the dashboard's cluster
   const logNames = probeStoresOff.logNames
@@ -733,7 +797,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   }, [sections, folded, tabAt, rowVerdict, enlargedHome])
   const ownReads = useQueries({
     queries: sectionsWithVariables.map((s) => ({
-      queryKey: ['dashboards', 'sectionVariables', d.metadata.id, d.metadata.version, versions, s.index, selections, varRange, clusterRows, currentCluster, builtIns, maxClusters, vars.data],
+      queryKey: ['dashboards', 'sectionVariables', d.metadata.id, d.metadata.version, versions, s.index, selections, varRange, clusterRows, currentCluster, builtIns, maxClusters, vars.data, { ...left.current }],
       queryFn: async () => {
         const own = new Set((s.row?.variables ?? []).map((v) => v.name))
         const all = await resolveVariables([...variables, ...(s.row?.variables ?? [])], varContext(), fetcher)
@@ -746,6 +810,15 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     })),
   })
   const ownBySection = useMemo(() => Object.fromEntries(sectionsWithVariables.map((s, i) => [s.index, ownReads[i]?.data ?? []] as const)), [sectionsWithVariables, ownReads])
+
+  // an old value a change above left, which the new list does not hold, leaves the address: a reload must not read it as typed
+  useEffect(() => {
+    const read = [...(vars.isPlaceholderData ? [] : resolvedVars), ...ownReads.flatMap((r) => (r.isPlaceholderData ? [] : r.data ?? []))]
+    const found = read.filter((v) => v.stale?.some((x) => selections[v.name]?.includes(x)))
+    if (found.length === 0) return
+    for (const v of found) left.current[v.name] = (left.current[v.name] ?? []).filter((x) => !v.stale?.includes(x))
+    setParam((p) => dropStale(p, found))
+  }, [resolvedVars, ownReads, vars.isPlaceholderData, selections, setParam])
 
   // what the floating chat is told: the dashboard, and each panel on the page as the panel says it
   const [panelsShown] = useState(panelShownStore)
@@ -869,6 +942,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     setDraft(null)
     setPanelEdit(null)
     setOutcome(null)
+    setRefusedViewOnly(false)
   }
   // a reload or a closed tab asks first while the draft holds changes
   useEffect(() => {
@@ -904,6 +978,11 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       onHold?.(null)
       await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
       setDraft(null)
+      return
+    }
+    if (result.kind === 'refused' && result.viewOnly) {
+      setSaving(false)
+      keepRefused()
       return
     }
     if (result.kind === 'refused' && result.locked) setLockNote(t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.'))
@@ -1030,8 +1109,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     ...(editing && mayWrite && !large && spec.panels[name] && !spec.panels[name].libraryPanel ? { newLibraryPanel: () => { openPanelEditor(name); window.setTimeout(() => document.querySelector('[data-testid="library-section"]')?.scrollIntoView?.({ block: 'center' }), 50) } } : {}),
     ...(viewAi.fix && mayWrite && !large && spec.panels[name] ? { fix: () => openPanelEditor(name, true) } : {}),
     ...(editing ? {} : { zoom: zoomTo }),
+    ...(!editing && !embedded && !large && panelLinksOf(spec.panels[name]).length > 0 ? { links: { cluster, list: panelLinksOf(spec.panels[name]).map((l) => ({ ...l, url: withView(writeAddress(l.url), l, { range, params }), title: write(l.title || l.url) })) } } : {}),
     area: { value: params.get(selectionKeyOf(box)), set: (text: string | null) => setParam((p) => setSelectionParam(p, selectionKeyOf(box), text)) },
-    ...(spec.panels[name]?.kind === 'timeseries' && annotationMarks.length > 0 ? { annotations: panelMarks[name] } : {}),
+    ...(spec.panels[name] && takesMarks(spec.panels[name]) && drawnMarks.length > 0 ? { annotations: panelMarks[name] } : {}),
     ...(VALUE_KINDS.includes(spec.panels[name]?.kind ?? '') ? {
       rowEnv: {
         write,
@@ -1351,9 +1431,23 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
         ? <Callout tone="warning" role="status" data-testid="dashboard-preview-banner">{t('dashboards.temporary.previewBanner')}</Callout>
         : !kiosk && <BackLink onLeave={dirty ? () => void leaveTo('/dashboards') : undefined} />}
       {kept && dirty && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-restored">{t('dashboards.view.draftRestored')}</p>}
-      {heldBack && !editing && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-held">{t(provisioned ? 'dashboards.provisioning.draftHeld' : 'dashboards.view.draftHeld')}</p>}
+      {sentBack && viewOnly && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-view-only-sent-back">{t('dashboards.viewOnly.ask')}</p>}
+      {editorDraft && !kiosk && (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-fg-warning-contrast" data-testid="dashboard-editor-draft">
+          <span>{t('dashboards.viewOnly.editorDraft', { button: t('dashboards.provisioning.saveAsCopy') })}</span>
+          <LinkButton to={`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`} size="xs" data-testid="dashboard-editor-draft-open">{t('dashboards.viewOnly.openChanges')}</LinkButton>
+        </p>
+      )}
+      {heldBack && !editing && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-held">{t(provisioned || (viewOnly && mayCopy) ? 'dashboards.provisioning.draftHeld' : 'dashboards.view.draftHeld')}</p>}
       {notKept && dirty && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
       {draft !== null && !keptMine && (draft.metadata.version ?? 0) < (d.metadata.version ?? 0) && <StaleDraftNotice where="view" draft={draft} saved={d} onKeep={() => setKeptMine(true)} onTake={() => void reload()} />}
+      {!preview && !kiosk && <AccessNotices id={d.metadata.id!} until={envelope.admin_access_until} opened={envelope.admin_access} transferred={envelope.transferred_by} />}
+      {hidden && !kiosk && (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-fg-warning-contrast" data-testid="dashboard-hidden">
+          <span>{t('dashboards.folders.hidden')}</span>
+          {sharesAgain && !editing && !dirty && <ActionButton size="small" loading={busy} disabled={busy} onClick={() => void shareAgain()} data-testid="dashboard-share-again">{t('dashboards.folders.shareAgain')}</ActionButton>}
+        </p>
+      )}
       <PageHead
         className="relative items-start"
         title={(
@@ -1362,15 +1456,20 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
             <span className="min-w-0 [overflow-wrap:anywhere]">{d.metadata.title}</span>
           </span>
         )}
-        badge={provisioned ? (
+        badge={provisioned || locked || envelope.edit_access === 'owner' ? (
           <span className="flex shrink-0 flex-wrap gap-1.5">
-            <Badge title={t('dashboards.provisioning.managedHint', { source: provisioned.source })} data-testid="dashboard-provisioned">{t('dashboards.provisioning.managedBy', { source: provisioned.source })}</Badge>
-            {provisioned.missing && <Badge data-testid="dashboard-source-gone">{t('dashboards.provisioning.gone')}</Badge>}
+            {provisioned ? (
+              <>
+                <Badge title={t('dashboards.provisioning.managedHint', { source: provisioned.source })} data-testid="dashboard-provisioned">{t('dashboards.provisioning.managedBy', { source: provisioned.source })}</Badge>
+                {provisioned.missing && <Badge data-testid="dashboard-source-gone">{t('dashboards.provisioning.gone')}</Badge>}
+              </>
+            ) : locked && (
+              <Badge icon={<Lock aria-hidden />} className="shrink-0" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
+                {t('dashboards.view.locked', 'Locked')}
+              </Badge>
+            )}
+            {envelope.edit_access === 'owner' && <Badge title={t('dashboards.viewOnly.hint')} data-testid="dashboard-view-only">{t('dashboards.viewOnly.mark')}</Badge>}
           </span>
-        ) : locked ? (
-          <Badge icon={<Lock aria-hidden />} className="shrink-0" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
-            {t('dashboards.view.locked', 'Locked')}
-          </Badge>
         ) : undefined}
         description={(
           <>
@@ -1441,6 +1540,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
               // the settings of one whose file is gone hold its Delete
               ...((mayWrite || (mayCopy && provisioned?.missing)) && !editing ? [{ key: 'full', label: t('dashboards.edit.live.fullEditor'), to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`, testId: 'dashboard-edit-full' }] : []),
               ...(!preview ? [{ key: 'history', label: t('dashboards.view.history'), ...(dirty ? { onSelect: () => void leaveTo(`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/history`) } : { to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/history` }), testId: 'dashboard-history-link' }] : []),
+              ...(manages ? [{ key: 'permissions', label: t('dashboards.permissions.title'), onSelect: () => setPermissionsOpen(true), testId: 'dashboard-permissions-open' }] : []),
               ...(mayExport ? [{ key: 'export', label: t('dashboards.view.export'), onSelect: () => setExporting(true), testId: 'dashboard-export' }] : []),
               ...(!editing && !preview ? [{ key: 'link', label: t('dashboards.view.copyLink'), onSelect: () => copyLink(), testId: 'dashboard-copy-link' }] : []),
               ...(ready && !editing && blocks.length > 0 ? [
@@ -1453,6 +1553,8 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
           </>
         ) : undefined}
       />
+
+      {permissionsOpen && !preview && <PermissionsDialog id={d.metadata.id!} title={d.metadata.title} cluster={d.metadata.scope.cluster || '*'} provisioned={!!envelope.provisioned} hidden={!!envelope.hidden_from_others} transferred={envelope.transferred_by} onClose={() => setPermissionsOpen(false)} />}
 
       {editing && (
         <nav aria-label={t('dashboards.view.actions')} className="flex flex-wrap items-center gap-2" data-testid="dashboard-actions">
@@ -1472,6 +1574,12 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
       {exporting && <ExportDialog id={d.metadata.id ?? ''} name={d.metadata.name} onClose={() => setExporting(false)} />}
       {editing && <p className="text-xs text-fg-neutral-muted" data-testid="dashboard-live-hint">{t('dashboards.edit.live.editing')}</p>}
+      {refusedViewOnly && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-xs" data-testid="dashboard-view-only-refused">
+          <p className="text-fg-critical">{t('dashboards.viewOnly.refused')}</p>
+          {makesOn(me.data, d.metadata.scope.cluster) && <ActionButton size="small" loading={busy} disabled={busy} onClick={() => void copy()} data-testid="dashboard-view-only-copy">{t('dashboards.provisioning.saveAsCopy')}</ActionButton>}
+        </div>
+      )}
       {outcome?.kind === 'invalid' && <ServiceProblems problems={outcome.problems} title={t('dashboards.edit.invalid')} testId="dashboard-live-problems" />}
       {outcome?.kind === 'conflict' && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-xs" data-testid="dashboard-live-conflict">
@@ -1502,13 +1610,14 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
           </Suspense>
         )}
         {/* the editor's "Change with the AI", for a dashboard that has panels; unsaved changes of the view go along */}
-        {mayWrite && !kiosk && !editing && !preview && !lockedOf(envelope.dashboard) && d.metadata.id && fixOffered({ ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount, dashboardCluster: d.metadata.scope.cluster || '*' }) && (
+        {mayWrite && !kiosk && !editing && !preview && !lockedOf(envelope.dashboard) && d.metadata.id && fixOffered({ dashboard: envelope, ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount, dashboardCluster: d.metadata.scope.cluster || '*' }) && (
           <LinkActionButton size="small" className="max-[640px]:hidden" to={`/dashboards/${encodeURIComponent(d.metadata.id)}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-fix-link">{t('dashboards.ai.draft.viewFixLink')}</LinkActionButton>
         )}
         {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} unread={marksUnread} cut={marksCut} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
-        {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
+        {resolved && drawsGrafana({ ready: true, editing, embedded }) && <GrafanaAnnotationSwitches state={grafana} linesLeftOut={panelLeftLinesOut(drawnMarks, spec.panels, panelMarks)} />}
+        {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} mayEdit={mayNote && envelope.can_edit === true} marks={drawnMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
         {resolved && !editing && !preview && <AlertLaneStrip on={alertLaneOn(spec)} cluster={cluster} fromMs={resolved.fromMs} toMs={resolved.toMs} live={liveMarks} endedAt={endedAt} />}
-        <DashboardLinks className={editing ? 'ml-auto' : ''} links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />
+        <DashboardLinks className={editing ? 'ml-auto' : ''} links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} looks={linkLooksOf(spec.ext, spec.links?.length ?? 0)} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />
       </div>
 
       {chips(spec.questions, sections.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide'), d.metadata.title)}
@@ -1605,7 +1714,8 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
             panel={panelEdit.panel}
             place={panelEdit.place}
             sections={sectionNames}
-            context={{ variables, time: range, timezone, timeSpec: { ...timeOpts, nowDelay: spec.nowDelay }, selections, scopeCluster: d.metadata.scope.cluster, dashboardId: d.metadata.id, title: d.metadata.title }}
+            usedUnits={unitsUsed(spec.panels)}
+            context={{ variables, time: range, timezone, timeSpec: { ...timeOpts, nowDelay: spec.nowDelay }, selections, scopeCluster: d.metadata.scope.cluster, dashboardId: d.metadata.id, savedDashboard: envelope, title: d.metadata.title }}
             onApply={applyPanel}
             onClose={() => setPanelEdit(null)}
             autoFix={panelEdit.fix}

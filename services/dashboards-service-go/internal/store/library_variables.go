@@ -32,15 +32,23 @@ func (e *LibraryVariableInUse) Error() string {
 // (those are each dashboard's own). Uses is how many dashboards use it, read with it.
 type LibraryVariable struct {
 	ID, UID, Name, Folder, Cluster, Owner, Visibility string
-	Variable                                          model.Variable
-	Version, Uses                                     int
-	CreatedAt, UpdatedAt                              time.Time
+	// EditAccess is a LibraryPanel's.
+	EditAccess           string
+	Variable             model.Variable
+	Version, Uses        int
+	CreatedAt, UpdatedAt time.Time
+	// InFolder and CheckPlace are a Dashboard's.
+	InFolder   bool
+	CheckPlace func(lists []Folder) error
 }
 
 // LibraryVariableUse is one variable of a dashboard that is a library variable's.
 type LibraryVariableUse struct {
 	DashboardID, Title, Folder, Cluster, Owner, Visibility, Variable string
+	EditAccess                                                       string
 	Teams                                                            []TeamRef // of a dashboard of visibility team
+	Grants                                                           []Grant
+	InFolder                                                         bool
 }
 
 // LibraryVariableStore is what the library variable routes read and write; each method is its LibraryStore
@@ -74,16 +82,16 @@ func VariableDefinition(v model.Variable) ([]byte, error) {
 	return json.Marshal(m)
 }
 
-const libraryVariableColumns = `v.id::text, COALESCE(v.uid, ''), v.name, v.folder, v.scope_cluster, v.owner_user_id, v.visibility, v.model,
-	v.version, v.created_at, v.updated_at`
+var libraryVariableColumns = `v.id::text, COALESCE(v.uid, ''), v.name, v.folder, v.scope_cluster, v.owner_user_id, ` + visibilityColumns("v.") + `, v.model,
+	v.version, v.created_at, v.updated_at, v.edit_access`
 
 const variableUsesCount = `COALESCE((SELECT count(DISTINCT u.dashboard_id) FROM dash_library_variable_uses u WHERE u.library_variable_id = v.id), 0)`
 
 func scanLibraryVariable(row scanner) (LibraryVariable, error) {
 	var v LibraryVariable
 	var b []byte
-	if err := row.Scan(&v.ID, &v.UID, &v.Name, &v.Folder, &v.Cluster, &v.Owner, &v.Visibility, &b, &v.Version, &v.CreatedAt,
-		&v.UpdatedAt, &v.Uses); err != nil {
+	if err := row.Scan(&v.ID, &v.UID, &v.Name, &v.Folder, &v.Cluster, &v.Owner, &v.Visibility, &v.InFolder, &b, &v.Version, &v.CreatedAt,
+		&v.UpdatedAt, &v.EditAccess, &v.Uses); err != nil {
 		return LibraryVariable{}, err
 	}
 	if err := json.Unmarshal(b, &v.Variable); err != nil {
@@ -107,12 +115,13 @@ func libraryVariableConflict(err error) error {
 func (s PG) LibraryVariableList(ctx context.Context, q LibraryListQuery) ([]LibrarySummary, bool, error) {
 	text := search.Patterns(q.Text)
 	rows, err := s.Pool.Query(ctx, `SELECT v.id::text, COALESCE(v.uid, ''), v.name, v.folder, v.scope_cluster, v.kind, v.owner_user_id,
-		v.visibility, v.version, v.updated_at, `+variableUsesCount+` FROM dash_library_variables v
-		WHERE v.deleted_at IS NULL AND (v.visibility = 'shared' OR v.owner_user_id = $1)
+		`+visibilityColumns("v.")+`, v.version, v.updated_at, v.edit_access, `+variableUsesCount+` FROM dash_library_variables v
+		WHERE v.deleted_at IS NULL AND (`+folderClause("$8", "$9", manageSQL(10))+` OR v.owner_user_id = $1)
 		AND (($2 AND v.scope_cluster <> ALL($3)) OR (NOT $2 AND v.scope_cluster = ANY($4)))
 		AND `+search.TitleSQL("v.search_name", "$5")+` AND ($6 = '' OR v.kind = $6)
 		ORDER BY v.updated_at DESC, v.id LIMIT $7`,
-		q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text, q.Kind, q.Limit+1)
+		q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text, q.Kind, q.Limit+1,
+		textArray(q.FolderHidden), textArray(q.FolderOpen), q.Manage.Every, textArray(q.Manage.Except), textArray(q.Manage.Only))
 	if err != nil {
 		return nil, false, err
 	}
@@ -120,8 +129,8 @@ func (s PG) LibraryVariableList(ctx context.Context, q LibraryListQuery) ([]Libr
 	var out []LibrarySummary
 	for rows.Next() {
 		var d LibrarySummary
-		if err := rows.Scan(&d.ID, &d.UID, &d.Name, &d.Folder, &d.Cluster, &d.Kind, &d.Owner, &d.Visibility, &d.Version,
-			&d.UpdatedAt, &d.Uses); err != nil {
+		if err := rows.Scan(&d.ID, &d.UID, &d.Name, &d.Folder, &d.Cluster, &d.Kind, &d.Owner, &d.Visibility, &d.InFolder, &d.Version,
+			&d.UpdatedAt, &d.EditAccess, &d.Uses); err != nil {
 			return nil, false, err
 		}
 		out = append(out, d)
@@ -152,14 +161,24 @@ func (s PG) LibraryVariableCreate(ctx context.Context, v LibraryVariable) (Libra
 	if err != nil {
 		return LibraryVariable{}, err
 	}
-	stored, err := scanLibraryVariable(s.Pool.QueryRow(ctx, `WITH v AS (INSERT INTO dash_library_variables AS v (id, uid, name, folder,
-		scope_cluster, owner_user_id, visibility, kind, model, search_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return LibraryVariable{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	inFolder, err := placeLibrary(ctx, tx, v.Folder, v.Visibility, v.CheckPlace)
+	if err != nil {
+		return LibraryVariable{}, err
+	}
+	stored, err := scanLibraryVariable(tx.QueryRow(ctx, `WITH v AS (INSERT INTO dash_library_variables AS v (id, uid, name, folder,
+		scope_cluster, owner_user_id, visibility, kind, model, search_name, edit_access) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+		COALESCE(NULLIF($11, ''), 'inherit'))
 		RETURNING v.*) SELECT `+libraryVariableColumns+`, 0 FROM v`,
-		v.ID, nullable(v.UID), v.Name, v.Folder, v.Cluster, v.Owner, v.Visibility, v.Variable.Kind, b, search.TitleKey(v.Name)))
+		v.ID, nullable(v.UID), v.Name, v.Folder, v.Cluster, v.Owner, storedVisibility(v.Visibility, inFolder), v.Variable.Kind, b, search.TitleKey(v.Name), v.EditAccess))
 	if err != nil {
 		return LibraryVariable{}, libraryVariableConflict(err)
 	}
-	return stored, nil
+	return stored, tx.Commit(ctx)
 }
 
 func (s PG) LibraryVariableUpdate(ctx context.Context, id string, asked int, v LibraryVariable, check Check) (LibraryVariable, error) {
@@ -175,7 +194,7 @@ func (s PG) LibraryVariableUpdate(ctx context.Context, id string, asked int, v L
 		return LibraryVariable{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	held, err := holdRow(ctx, tx, "dash_library_variables", id, check)
+	held, err := holdRow(ctx, tx, "dash_library_variables", id, check, v.Folder)
 	if err != nil {
 		return LibraryVariable{}, err
 	}
@@ -186,8 +205,10 @@ func (s PG) LibraryVariableUpdate(ctx context.Context, id string, asked int, v L
 		return LibraryVariable{}, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE dash_library_variables SET uid = $2, name = $3, folder = $4, scope_cluster = $5, visibility = $6,
-		kind = $7, model = $8, version = version + 1, updated_at = now(), search_name = $9 WHERE id = $1`,
-		id, nullable(v.UID), v.Name, v.Folder, v.Cluster, v.Visibility, v.Variable.Kind, b, search.TitleKey(v.Name)); err != nil {
+		kind = $7, model = $8, version = version + 1, updated_at = now(), search_name = $9,
+		edit_access = COALESCE(NULLIF($10, ''), edit_access) WHERE id = $1`,
+		id, nullable(v.UID), v.Name, v.Folder, v.Cluster,
+		storedVisibility(v.Visibility, InFolder(held.Lists, v.Folder, v.Visibility, held.InFolder, held.Release != nil && *held.Release)), v.Variable.Kind, b, search.TitleKey(v.Name), v.EditAccess); err != nil {
 		return LibraryVariable{}, libraryVariableConflict(err)
 	}
 	stored, err := scanLibraryVariable(tx.QueryRow(ctx, `SELECT `+libraryVariableColumns+`, `+variableUsesCount+`
@@ -227,7 +248,7 @@ func (s PG) LibraryVariableUses(ctx context.Context, id string) ([]LibraryVariab
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, u.variable_name
+	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, `+visibilityColumns("d.")+`, u.variable_name, d.edit_access, `+teamsColumn("d")+`, `+grantsColumn("d")+`
 		FROM dash_library_variable_uses u JOIN dash_dashboards d ON d.id = u.dashboard_id AND `+live+`
 		WHERE u.library_variable_id = $1 ORDER BY d.title, d.id, u.variable_name`, id)
 	if err != nil {
@@ -237,24 +258,20 @@ func (s PG) LibraryVariableUses(ctx context.Context, id string) ([]LibraryVariab
 	out := []LibraryVariableUse{}
 	for rows.Next() {
 		var u LibraryVariableUse
-		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.Variable); err != nil {
+		var teams, grants []byte
+		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.InFolder, &u.Variable, &u.EditAccess, &teams, &grants); err != nil {
+			return nil, err
+		}
+		if u.Teams, err = teamsRead(teams); err != nil {
+			return nil, err
+		}
+		if u.Grants, err = grantsRead(grants); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
-	}
-	rows.Close()
-	of := make([]PlaylistItem, len(out))
-	for i, u := range out {
-		of[i] = PlaylistItem{DashboardID: u.DashboardID, Visibility: u.Visibility}
-	}
-	if err := itemTeams(ctx, s.Pool, of); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Teams = of[i].Teams
 	}
 	return out, nil
 }

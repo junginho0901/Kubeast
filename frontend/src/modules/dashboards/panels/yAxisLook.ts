@@ -1,5 +1,9 @@
 import { createContext, type ReactNode } from 'react'
 
+import type { Panel } from '../model'
+import type { Tick } from './plotMath'
+import { customOf } from './timeseries'
+
 /** The words of a further y axis (another unit and side), set beside the plot with the first axis. */
 export interface SecondAxis {
   top: string
@@ -9,6 +13,8 @@ export interface SecondAxis {
   colour?: string
   width?: number
   border?: boolean
+  /** With the axes switch: the ticks of this axis, instead of its two ends. */
+  ticks?: readonly Tick[]
 }
 
 /**
@@ -24,6 +30,18 @@ export interface YAxisLook {
   border?: boolean
   colour?: string
   second?: SecondAxis
+}
+
+/** The y axis the panel's custom.axis* settings describe, for the kinds that read them only with the axes switch. */
+export function axisLookOf(panel: Panel): YAxisLook {
+  const c = customOf(panel)
+  return {
+    placement: c.axisPlacement === 'right' || c.axisPlacement === 'hidden' ? c.axisPlacement : undefined,
+    label: c.axisLabel || undefined,
+    width: typeof c.axisWidth === 'number' && c.axisWidth > 0 ? c.axisWidth : undefined,
+    grid: c.axisGridShow === false ? false : undefined,
+    border: c.axisBorderShow === true,
+  }
 }
 
 export const YAxisContext = createContext<YAxisLook | undefined>(undefined)

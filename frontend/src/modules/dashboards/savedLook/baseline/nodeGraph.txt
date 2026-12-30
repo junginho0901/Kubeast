@@ -1,0 +1,475 @@
+### absent
+== dom
+<div>
+ <div class="@3f512780" data-edges="2" data-nodes="3" data-testid="nodegraph-panel">
+  <div class="@5237d7d0" data-testid="nodegraph-zoom">
+   <button aria-label="Zoom out" class="btn-row" data-testid="nodegraph-zoom-out" disabled="" type="button">
+    "-"
+   <button aria-label="Zoom in" class="btn-row" data-testid="nodegraph-zoom-in" type="button">
+    "+"
+   <button class="btn-row" data-testid="nodegraph-zoom-fit" disabled="" type="button">
+    "Fit"
+   <button aria-pressed="false" class="btn-row" data-arrange="layered" data-testid="nodegraph-grid" type="button">
+    "Grid"
+   <div class="ml-2">
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="nodegraph-traffic" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Traffic"
+   <button aria-pressed="false" class="btn-row" data-testid="nodegraph-replay" type="button">
+    "Replay"
+   <div class="ml-2">
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="nodegraph-numbers-toggle" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Numbers"
+  <div class="@ffc866f6" data-testid="nodegraph-scroller">
+   <svg aria-label="Service map: 3 services, 2 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 598 44">
+    <g fill="none" stroke-linecap="round">
+     <g opacity="1">
+      <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-dasharray="5 3" stroke-width="4">
+       <title>
+        "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+      <path aria-haspopup="menu" aria-label="Links for web calls api, 1200 requests, 7.5% failed, p90 320 ms" d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="12" style="cursor:pointer" tabindex="-1">
+     <g opacity="1">
+      <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+       <title>
+        "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+      <path aria-haspopup="menu" aria-label="Links for api calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
+    <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "postgres"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "outside"
+    <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "api"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "Deployment"
+    <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "web"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "Deployment"
+  <ul class="sr-only" data-testid="nodegraph-edges">
+   <li>
+    "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+   <li>
+    "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+== onPointerEnter on path nodegraph-edge-hit onPointerEnter
+  <div class="@12824b6d" data-testid="nodegraph-tip" role="tooltip" style="left:212px;top:92px">
+   <div class="font-medium">
+    "web calls api"
+   <div class="text-fg-neutral-muted">
+    "1200 requests"
+   <div class="text-fg-neutral-muted">
+    "7.5% failed"
+   <div class="text-fg-neutral-muted">
+    "p90 320 ms"
+     <g opacity="0.2">
+    <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+== onPointerEnter on g nodegraph-node onPointerEnter
+  <div class="@12824b6d" data-testid="nodegraph-tip" role="tooltip" style="left:212px;top:92px">
+   <div class="font-medium">
+    "postgres (outside)"
+   <div class="text-fg-neutral-muted">
+    "Healthy"
+   <div class="text-fg-neutral-muted">
+    "postgres (outside): calls 0, called by 1, failing lines: 0"
+     <g opacity="0.2">
+    <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@3f512780" data-edges="2" data-nodes="3" data-testid="nodegraph-panel">
+  <div class="@5237d7d0" data-testid="nodegraph-zoom">
+   <button aria-label="Zoom out" class="btn-row" data-testid="nodegraph-zoom-out" disabled="" type="button">
+    "-"
+   <button aria-label="Zoom in" class="btn-row" data-testid="nodegraph-zoom-in" type="button">
+    "+"
+   <button class="btn-row" data-testid="nodegraph-zoom-fit" disabled="" type="button">
+    "Fit"
+   <button aria-pressed="false" class="btn-row" data-arrange="layered" data-testid="nodegraph-grid" type="button">
+    "Grid"
+   <div class="ml-2">
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="nodegraph-traffic" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Traffic"
+   <button aria-pressed="false" class="btn-row" data-testid="nodegraph-replay" type="button">
+    "Replay"
+   <div class="ml-2">
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="nodegraph-numbers-toggle" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Numbers"
+  <div class="@ffc866f6" data-testid="nodegraph-scroller">
+   <svg aria-label="Service map: 3 services, 2 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 598 44">
+    <g fill="none" stroke-linecap="round">
+     <g opacity="1">
+      <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-dasharray="5 3" stroke-width="4">
+       <title>
+        "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+      <path aria-haspopup="menu" aria-label="Links for web calls api, 1200 requests, 7.5% failed, p90 320 ms" d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="12" style="cursor:pointer" tabindex="-1">
+     <g opacity="1">
+      <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+       <title>
+        "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+      <path aria-haspopup="menu" aria-label="Links for api calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
+    <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "postgres"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "outside"
+    <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "api"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "Deployment"
+    <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "web"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "Deployment"
+  <ul class="sr-only" data-testid="nodegraph-edges">
+   <li>
+    "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+   <li>
+    "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+== onPointerEnter on path nodegraph-edge-hit onPointerEnter
+  <div class="@12824b6d" data-testid="nodegraph-tip" role="tooltip" style="left:212px;top:92px">
+   <div class="font-medium">
+    "web calls api"
+   <div class="text-fg-neutral-muted">
+    "1200 requests"
+   <div class="text-fg-neutral-muted">
+    "7.5% failed"
+   <div class="text-fg-neutral-muted">
+    "p90 320 ms"
+     <g opacity="0.2">
+    <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+== onPointerEnter on g nodegraph-node onPointerEnter
+  <div class="@12824b6d" data-testid="nodegraph-tip" role="tooltip" style="left:212px;top:92px">
+   <div class="font-medium">
+    "postgres (outside)"
+   <div class="text-fg-neutral-muted">
+    "Healthy"
+   <div class="text-fg-neutral-muted">
+    "postgres (outside): calls 0, called by 1, failing lines: 0"
+     <g opacity="0.2">
+    <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@3f512780" data-edges="2" data-nodes="3" data-testid="nodegraph-panel">
+  <div class="@5237d7d0" data-testid="nodegraph-zoom">
+   <button aria-label="Zoom out" class="btn-row" data-testid="nodegraph-zoom-out" disabled="" type="button">
+    "-"
+   <button aria-label="Zoom in" class="btn-row" data-testid="nodegraph-zoom-in" type="button">
+    "+"
+   <button class="btn-row" data-testid="nodegraph-zoom-fit" disabled="" type="button">
+    "Fit"
+   <button aria-pressed="false" class="btn-row" data-arrange="layered" data-testid="nodegraph-grid" type="button">
+    "Grid"
+   <div class="ml-2">
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="nodegraph-traffic" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Traffic"
+   <button aria-pressed="false" class="btn-row" data-testid="nodegraph-replay" type="button">
+    "Replay"
+   <div class="ml-2">
+    <div class="@a78e80d9">
+     <button aria-checked="false" class="@8eecc996" data-testid="nodegraph-numbers-toggle" role="switch" type="button">
+      <span class="switch">
+       <span>
+      <span class="switch-label">
+       "Numbers"
+  <div class="@ffc866f6" data-testid="nodegraph-scroller">
+   <svg aria-label="Service map: 3 services, 2 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 598 44">
+    <g fill="none" stroke-linecap="round">
+     <g opacity="1">
+      <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-dasharray="5 3" stroke-width="4">
+       <title>
+        "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+      <path aria-haspopup="menu" aria-label="Links for web calls api, 1200 requests, 7.5% failed, p90 320 ms" d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="12" style="cursor:pointer" tabindex="-1">
+     <g opacity="1">
+      <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+       <title>
+        "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+      <path aria-haspopup="menu" aria-label="Links for api calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
+    <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "postgres"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "outside"
+    <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "api"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "Deployment"
+    <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+     <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+     <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+      "web"
+     <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+      "Deployment"
+  <ul class="sr-only" data-testid="nodegraph-edges">
+   <li>
+    "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+   <li>
+    "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+== onPointerEnter on path nodegraph-edge-hit onPointerEnter
+  <div class="@12824b6d" data-testid="nodegraph-tip" role="tooltip" style="left:212px;top:92px">
+   <div class="font-medium">
+    "web calls api"
+   <div class="text-fg-neutral-muted">
+    "1200 requests"
+   <div class="text-fg-neutral-muted">
+    "7.5% failed"
+   <div class="text-fg-neutral-muted">
+    "p90 320 ms"
+     <g opacity="0.2">
+    <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+== onPointerEnter on g nodegraph-node onPointerEnter
+  <div class="@12824b6d" data-testid="nodegraph-tip" role="tooltip" style="left:212px;top:92px">
+   <div class="font-medium">
+    "postgres (outside)"
+   <div class="text-fg-neutral-muted">
+    "Healthy"
+   <div class="text-fg-neutral-muted">
+    "postgres (outside): calls 0, called by 1, failing lines: 0"
+     <g opacity="0.2">
+    <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### errorsOnly=true (against full)
+@@ 3
+-  <div class="@3f512780" data-edges="2" data-nodes="3" data-testid="nodegraph-panel">
++  <div class="@3f512780" data-edges="1" data-nodes="2" data-testid="nodegraph-panel">
+@@ 30
+-    <svg aria-label="Service map: 3 services, 2 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 598 44">
++    <svg aria-label="Service map: 2 services, 1 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 378 44">
+@@ 37
+-      <g opacity="1">
+-       <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+-        <title>
+-         "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+-       <path aria-haspopup="menu" aria-label="Links for api calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
+-     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
++     <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(220,0)">
+@@ 45
+-       "postgres"
+-      <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+-       "outside"
+-     <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
+-      <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+-      <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+@@ 63
+-    <li>
+-     "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
++   <p class="@dcd71659" data-testid="nodegraph-more">
++    "1 of 2 calls shown."
+@@ 75
+-      <g opacity="0.2">
+-     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+@@ 80
+-     "postgres (outside)"
++     "api (Deployment)"
++     "Namespace shop"
++    <div class="text-fg-neutral-muted">
+@@ 84
+-     "postgres (outside): calls 0, called by 1, failing lines: 0"
+-      <g opacity="0.2">
+-     <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
++     "api (Deployment): calls 0, called by 1, failing lines: 1"
+### colourBy="latency" (against full)
+@@ 33
+-       <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-dasharray="5 3" stroke-width="4">
++       <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-dasharray="5 3" stroke-width="4">
+@@ 38
+-       <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
++       <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-width="3.5">
+### failCritPercent=50 (against full)
+@@ 33
+-       <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-dasharray="5 3" stroke-width="4">
++       <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-warn" stroke="var(--color-state-warn)" stroke-dasharray="5 3" stroke-width="4">
+### latencyCritMs=100 (against full)
+### unit="service" (against full)
+@@ 53
+-       "Deployment"
++       "service"
+@@ 59
+-       "Deployment"
++       "service"
+### unit="namespace" (against full)
+@@ 3
+-  <div class="@3f512780" data-edges="2" data-nodes="3" data-testid="nodegraph-panel">
++  <div class="@3f512780" data-edges="1" data-nodes="2" data-testid="nodegraph-panel">
+@@ 30
+-    <svg aria-label="Service map: 3 services, 2 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 598 44">
++    <svg aria-label="Service map: 2 services, 1 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 378 44">
+@@ 33
+-       <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="state-crit" stroke="var(--color-state-crit)" stroke-dasharray="5 3" stroke-width="4">
++       <path d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+-         "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+-       <path aria-haspopup="menu" aria-label="Links for web calls api, 1200 requests, 7.5% failed, p90 320 ms" d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="12" style="cursor:pointer" tabindex="-1">
+-      <g opacity="1">
+-       <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+-        <title>
+-         "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+-       <path aria-haspopup="menu" aria-label="Links for api calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
+-     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
++         "shop calls postgres, 300 requests, 0% failed, p90 1400 ms"
++       <path aria-haspopup="menu" aria-label="Links for shop calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M150,18 C185,18 185,18 220,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
++     <g aria-haspopup="menu" aria-label="Links for shop" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(0,0)">
+@@ 45
+-       "postgres"
++       "shop"
+-       "outside"
+-     <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
++       "namespace"
++     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
+@@ 51
+-       "api"
++       "postgres"
+-       "Deployment"
+-     <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
+-      <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+-      <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+-       "web"
+-      <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+-       "Deployment"
++       "outside"
+@@ 62
+-     "web calls api, 1200 requests, 7.5% failed, p90 320 ms"
+-    <li>
+-     "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
++     "shop calls postgres, 300 requests, 0% failed, p90 1400 ms"
+@@ 68
+-     "web calls api"
++     "shop calls postgres"
+-     "1200 requests"
++     "300 requests"
+-     "7.5% failed"
++     "0% failed"
+-     "p90 320 ms"
+-      <g opacity="0.2">
+-     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
++     "p90 1400 ms"
+@@ 80
+-     "postgres (outside)"
++     "shop (namespace)"
++     "Namespace shop"
++    <div class="text-fg-neutral-muted">
+@@ 84
+-     "postgres (outside): calls 0, called by 1, failing lines: 0"
+-      <g opacity="0.2">
+-     <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
++     "shop (namespace): calls 1, called by 0, failing lines: 0"
+### expected=["5xx"] (against full)
+### maxNodes=2 (against full)
+@@ 3
+-  <div class="@3f512780" data-edges="2" data-nodes="3" data-testid="nodegraph-panel">
++  <div class="@3f512780" data-edges="1" data-nodes="2" data-testid="nodegraph-panel">
+@@ 30
+-    <svg aria-label="Service map: 3 services, 2 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 598 44">
++    <svg aria-label="Service map: 2 services, 1 calls" data-scale="1" data-testid="nodegraph-svg" preserveAspectRatio="xMidYMid meet" role="group" style="height:100%;width:100%" viewBox="-4 -4 378 44">
+@@ 37
+-      <g opacity="1">
+-       <path d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge" data-token="neutral" stroke="var(--color-neutral)" stroke-width="3.5">
+-        <title>
+-         "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
+-       <path aria-haspopup="menu" aria-label="Links for api calls postgres, 300 requests, 0% failed, p90 1400 ms" d="M370,18 C405,18 405,18 440,18" data-testid="nodegraph-edge-hit" pointer-events="stroke" role="button" stroke="transparent" stroke-width="11.5" style="cursor:pointer" tabindex="-1">
+-     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
++     <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="0" transform="translate(220,0)">
+@@ 45
+-       "postgres"
+-      <text class="fill-fg-neutral-muted" font-size="11" x="8" y="28">
+-       "outside"
+-     <g aria-haspopup="menu" aria-label="Links for api" data-health="ok" data-testid="nodegraph-node" opacity="1" role="button" style="cursor:pointer" tabindex="-1" transform="translate(220,0)">
+-      <rect class="fill-bg-neutral-weak" height="36" rx="8" stroke="var(--color-neutral)" stroke-width="1" width="150">
+-      <text class="fill-fg-neutral" font-size="11" x="8" y="15">
+@@ 63
+-    <li>
+-     "api calls postgres, 300 requests, 0% failed, p90 1400 ms"
++   <p class="@dcd71659" data-testid="nodegraph-more">
++    "1 of 2 calls shown."
++   <p class="@437fd699" data-testid="nodegraph-hidden">
++    "1 box is hidden by the box limit."
++    <button class="btn-row" data-testid="nodegraph-hidden-show" type="button">
++     "Show hidden boxes"
+@@ 75
+-      <g opacity="0.2">
+-     <g aria-haspopup="menu" aria-label="Links for postgres" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="0" transform="translate(440,0)">
+@@ 80
+-     "postgres (outside)"
++     "api (Deployment)"
++     "Namespace shop"
++    <div class="text-fg-neutral-muted">
+@@ 84
+-     "postgres (outside): calls 0, called by 1, failing lines: 0"
+-      <g opacity="0.2">
+-     <g aria-haspopup="menu" aria-label="Links for web" data-health="ok" data-testid="nodegraph-node" opacity="0.35" role="button" style="cursor:pointer" tabindex="-1" transform="translate(0,0)">
++     "api (Deployment): calls 0, called by 1, failing lines: 1"
+### classes
+@12824b6d hovercard pointer-events-none absolute z-20 max-w-[18rem]
+@3f512780 relative flex h-full min-h-0 flex-col gap-1
+@437fd699 flex items-center gap-2 text-xs text-fg-neutral-muted
+@5237d7d0 flex shrink-0 flex-wrap items-center gap-1
+@8eecc996 switch-field inline-flex min-h-6 items-center gap-2 text-left text-sm text-fg-neutral focus-visible:outline-2 focus-visible:outline-offset-2
+@a78e80d9 flex min-w-0 flex-col gap-0.5
+@dcd71659 text-xs text-fg-neutral-muted
+@ffc866f6 min-h-0 flex-1 overflow-auto

@@ -18,6 +18,7 @@ export default function ImportReportView({ report, renamedFrom, name }: { report
       </p>
       {renamedFrom && name && <p className="text-fg-warning-contrast" data-testid="import-renamed">{t('dashboards.import.renamed', { from: renamedFrom, name })}</p>}
       <Findings title={t('dashboards.import.adjusted')} hint={t('dashboards.import.adjustedHint')} items={report.adjusted} testId="import-adjusted" />
+      {!!report.filled?.length && <Filled items={report.filled} />}
       <Findings title={t('dashboards.import.unsupported')} hint={t('dashboards.import.unsupportedHint')} items={report.unsupported} testId="import-unsupported" />
       <Paths title={t('dashboards.import.dropped')} hint={t('dashboards.import.droppedHint')} paths={report.dropped} testId="import-dropped" open />
       <Paths title={t('dashboards.import.preserved')} hint={t('dashboards.import.preservedHint')} paths={report.preserved} testId="import-preserved" />
@@ -41,6 +42,21 @@ function Findings({ title, hint, items, testId }: { title: string; hint: string;
           </ScrollFog>
         )}
     </div>
+  )
+}
+
+// The defaults written are many and alike: their count is in the title and the list opens on request.
+function Filled({ items }: { items: Finding[] }) {
+  const { t } = useTranslation()
+  return (
+    <Accordion title={`${t('dashboards.import.filled')} (${items.length})`} data-testid="import-filled">
+      <p className="text-xs text-fg-neutral-muted">{t('dashboards.import.filledHint')}</p>
+      <ScrollFog as="ul" className="mt-1 flex max-h-64 flex-col gap-1 text-xs" tabIndex={0} aria-label={t('dashboards.import.filled')}>
+        {items.map((f, i) => (
+          <li key={`${f.path}-${i}`} className="[overflow-wrap:anywhere]"><code className="font-mono text-fg-neutral-muted">{f.path}</code> <span className="text-fg-neutral">{f.reason}</span></li>
+        ))}
+      </ScrollFog>
+    </Accordion>
   )
 }
 

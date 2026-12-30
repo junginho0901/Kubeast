@@ -147,7 +147,9 @@ client.interceptors.response.use(
     // redirect to /login, so it must not trigger the page reload below.
     const isAuthRequest =
       url.startsWith('/auth/login') || url.startsWith('/auth/register') || url.startsWith('/auth/me')
-    if (status === 401 && !isAuthRequest) {
+    // auth-service ended this sign-in after too many wrong passwords: the same way out as a 401
+    const signInEnded = status === 403 && error?.response?.data?.reason === 'sign_in_ended'
+    if (signInEnded || (status === 401 && !isAuthRequest)) {
       handleUnauthorized()
     }
     if (leftBehind(error?.config) && !axios.isCancel(error)) {

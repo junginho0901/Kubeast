@@ -11,7 +11,7 @@ import {
   type AccessReviewSignoff,
 } from '@/services/api/access_review'
 import { formatDuration, formatWhen } from './accessRequestFormat'
-import { apiKeyTabCount, historyPage, requestsCut } from './accessReviewView'
+import { addonCell, addonSearchText, apiKeyTabCount, historyPage, requestsCut } from './accessReviewView'
 import { answerPageSize } from '@/utils/fitServerPage'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -150,6 +150,10 @@ export default function AccessReview() {
       { key: 'expires_at', label: tr('accessReview.col.expires', 'Expires'), render: (r) => whenCell(r.expires_at) },
       { key: 'restore_role', label: tr('accessReview.col.restoreRole', 'Then back to'), render: (r) => r.restore_role || '-' },
       { key: 'flags', label: tr('accessReview.col.flags', 'Flags'), render: (r) => flags(r.flags), text: (r) => r.flags.join(' ') },
+      // last, as in the CSV and the AI tool's search; a report signed off before addons has no field
+      { key: 'addons', label: tr('accessReview.col.addons', 'Addons'),
+        render: (r) => addonCell(r, tr('clusterAddon.noEffect', 'no effect: limited to namespaces')),
+        text: (r) => addonSearchText(r.addons) },
     ],
     api_keys: [
       { key: 'owner_email', label: tr('accessReview.col.owner', 'Owner'), render: (r) => <span className="whitespace-nowrap">{r.owner_email}</span>, text: (r) => r.owner_email },

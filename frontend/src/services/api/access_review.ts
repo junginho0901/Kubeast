@@ -40,6 +40,8 @@ export interface AccessReviewClusterRoleRow {
   expires_at?: string
   restore_role?: string
   flags: string[]
+  // absent in reports signed off before addons
+  addons?: string[] | null
 }
 
 export interface AccessReviewAPIKeyRow {

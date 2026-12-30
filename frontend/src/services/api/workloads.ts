@@ -16,11 +16,19 @@ import type {
   ServiceContext,
   StatefulSetInfo,
   VPAInfo,
+  WorkloadPage,
+  WorkloadPageParams,
 } from './types'
 
 const workloadPlural = (kind: string) => (kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets')
 
 export const workloadsApi = {
+  /** The first rows of one cluster's Deployments, StatefulSets or DaemonSets; its refusal and failure are the caller's to say. */
+  getWorkloadPage: async (kind: 'deployments' | 'statefulsets' | 'daemonsets', params: WorkloadPageParams, limits?: { signal?: AbortSignal; timeout?: number }): Promise<WorkloadPage> => {
+    const { data } = await client.get(`/cluster/${kind}/page`, { params, ...limits, ownsRefusal: true as const, listStatus: false as const })
+    return data
+  },
+
   getServiceContext: async (resourceType: string, namespace: string, name: string, cluster?: string, signal?: AbortSignal): Promise<ServiceContext> => {
     const { data } = await client.get('/cluster/service-context', {
       params: { resource_type: resourceType, namespace, resource_name: name, ...(cluster ? { cluster } : {}) },

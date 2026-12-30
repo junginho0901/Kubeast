@@ -6,6 +6,13 @@ import { blankComments } from '../logsql'
 
 export type LevelGroup = 'error' | 'warning' | 'warning_or_worse'
 
+/** Which numbers of a level k8s-service read as errors and warnings, or as either by the logger. */
+export interface LevelNumbers {
+  errors: string[]
+  warnings?: string[]
+  unsure?: string[]
+}
+
 /** The `levels` object of the log labels route, as k8s-service answers it. */
 export interface Levels {
   // the panel's query the lines are of, told when it has several
@@ -20,7 +27,11 @@ export interface Levels {
   text_filters: Partial<Record<LevelGroup, string>>
   unclassified: string[]
   // a level written as a number by lines without a stored one, passed on to the AI
-  numbered?: { name: string; in: string; lines: number }
+  numbered?: { name: string; in: string; lines: number; values?: { value: string; lines: number }[]; numbers?: LevelNumbers }
+  // stored values that are numbers of a known scale: `filters` takes them too
+  stored_numbers?: LevelNumbers
+  // names like a level's that give none of the lines read one
+  no_level_names?: string[]
   // how the lines are written: field names and kinds, never a value (none from an older k8s-service)
   shapes?: { json: number; logfmt: number; other: number; fields: { name: string; kind: string; in: string }[]; more?: number; hidden?: number }
   failed: string

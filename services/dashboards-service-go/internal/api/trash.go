@@ -58,7 +58,10 @@ type trashEntry struct {
 // writableClusters is the clusters whose dashboards p may change, as refusalOf decides it for one: write there, by an
 // entry of that cluster or of every cluster ("*"), and no grant there limited to namespaces. A dashboard's cluster ""
 // is read as "*", so the lists name both.
-func writableClusters(p auth.TokenPayload) store.Clusters {
+func writableClusters(p auth.TokenPayload) store.Clusters { return clustersHolding(p, PermWrite) }
+
+// clustersHolding is the clusters where p holds perm by no grant limited to namespaces.
+func clustersHolding(p auth.TokenPayload, perm string) store.Clusters {
 	var c store.Clusters
 	add := func(list *[]string, key string) {
 		*list = append(*list, key)
@@ -66,7 +69,7 @@ func writableClusters(p auth.TokenPayload) store.Clusters {
 			*list = append(*list, "")
 		}
 	}
-	if auth.MatchAny(p.Perms["*"], PermWrite) {
+	if auth.MatchAny(p.Perms["*"], perm) {
 		c.Every = true
 		for key := range p.Namespaces {
 			if key != "" {
@@ -75,7 +78,7 @@ func writableClusters(p auth.TokenPayload) store.Clusters {
 		}
 	} else {
 		for key, perms := range p.Perms {
-			if key != "*" && key != "" && auth.MatchAny(perms, PermWrite) {
+			if key != "*" && key != "" && auth.MatchAny(perms, perm) {
 				if _, limited := p.Namespaces[key]; !limited {
 					add(&c.Only, key)
 				}
@@ -104,8 +107,14 @@ func (a *API) trashList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	days := a.trashDays()
+	// the trash lists what a person could bring back: of a folder's list only edit counts
+	hidden, open, err := a.folderTexts(r.Context(), p, levelEdit, true)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
 	found, more, err := a.Trash.TrashList(r.Context(), store.TrashQuery{Viewer: p.UserID, Clusters: writableClusters(p), KeepDays: days,
-		Limit: store.MaxTrashRead, ByTeam: a.Teams != nil})
+		Limit: store.MaxTrashRead, ByTeam: a.Teams != nil, Manage: clustersHolding(p, PermManage), FolderHidden: hidden, FolderOpen: open})
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
@@ -113,17 +122,22 @@ func (a *API) trashList(w http.ResponseWriter, r *http.Request) {
 	items := []trashEntry{}
 	for _, d := range found {
 		c := d.Scope.Cluster
-		seen := d.Visibility == store.Shared || d.Owner == p.UserID || d.Provision != nil && a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams)
-		if !seen || refusalOf(p, PermWrite, c) != nil {
+		f := summaryFacts(d.Summary)
+		// the trash lists what the person could bring back: whoever edits it, its team's people and those given it too
+		if a.levelOf(r.Context(), p, f) < levelEdit || refusalOf(p, PermWrite, c) != nil {
 			continue // the store's filter is the rule's; this is the rule itself
+		}
+		teams := d.Teams
+		if d.Provision == nil {
+			teams = nil // a person's line shows no teams
 		}
 		tags := d.Tags
 		if tags == nil {
 			tags = []string{}
 		}
 		items = append(items, trashEntry{summary: summary{ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags, Scope: d.Scope,
-			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt,
-			Provisioned: a.provisionedOf(d.Provision)},
+			Visibility: d.Visibility, Teams: teams, Owner: d.Owner, EditAccess: d.EditAccess, CanEdit: a.canEdit(r.Context(), p, f),
+			Version: d.Version, UpdatedAt: d.UpdatedAt, Provisioned: a.provisionedOf(d.Provision)},
 			DeletedAt: d.DeletedAt, PurgeAt: d.DeletedAt.AddDate(0, 0, days)})
 	}
 	answer := map[string]any{"items": items, "total": len(items), "more": more, "keep_days": days}
@@ -156,6 +170,8 @@ func (a *API) undelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	days := a.trashDays()
+	// the check below judges on the rows' team lines while it holds a connection, with or without a folder list
+	a.viewerTeams(r.Context(), p)
 	restored, err := a.Trash.Undelete(r.Context(), id, days, checked(func(h store.Held) *refusal {
 		row.target(id, h.Cluster)
 		if e := a.stillWritable(r.Context(), p, h); e != nil {
@@ -189,17 +205,17 @@ func (a *API) undelete(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 	default:
 		row.target(id, restored.Doc.Metadata.Scope.Cluster)
-		row.store(nil, facts(restored.Doc, restored.Visibility), "")
+		row.store(nil, facts(restored.Doc, restored.Visibility, restored.EditAccess), "")
 		a.libraryLinkRows(r, p, id, restored.Doc.Metadata.Scope.Cluster, nil, linkMap(&restored.Doc))
 		a.variableLinkRows(r, p, id, restored.Doc.Metadata.Scope.Cluster, nil, variableLinkMap(&restored.Doc))
 		a.purgeTrash(r, p, days)
 		// the linked panels filled in as a read fills them, unless that read fails: the undelete has happened
-		if doc, err := a.resolveLibrary(r.Context(), p, restored.Doc); err != nil {
+		if doc, err := a.resolveLibrary(r.Context(), p, restored.Doc, nil); err != nil {
 			slog.WarnContext(r.Context(), "dashboards: library panels of an undeleted dashboard not read", "error", err)
 		} else {
 			restored.Doc = doc
 		}
-		writeJSON(w, http.StatusOK, a.envelopeOf(restored))
+		writeJSON(w, http.StatusOK, a.envelopeOf(r.Context(), p, restored))
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 
 var anyName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]*$`)
 
-// A level the lines write as a number is named where no line has a level the store keeps, and only the lines' own.
+// A level written as a number is named and counted on the lines with no level the store keeps, from their own text only.
 func TestLevelsNameALevelWrittenAsANumber(t *testing.T) {
 	for _, c := range []struct {
 		lines []levelLine
@@ -32,7 +32,8 @@ func TestLevelsNameALevelWrittenAsANumber(t *testing.T) {
 		got, _ := levelsOf(c.lines, false, anyName)
 		b := []byte("")
 		if got.Numbered != nil {
-			b, _ = json.Marshal(got.Numbered)
+			// what it writes besides is line_scale_test.go's
+			b, _ = json.Marshal(NumberedLevel{Name: got.Numbered.Name, In: got.Numbered.In, Lines: got.Numbered.Lines})
 		}
 		if string(b) != c.want {
 			t.Errorf("%q: %s, want %s", c.lines[0].text, b, c.want)

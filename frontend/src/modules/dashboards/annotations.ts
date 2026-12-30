@@ -1,8 +1,9 @@
-// A dashboard's annotations: marks on the time axis of its time series panels for the Kubernetes events and the rollouts
+// A dashboard's annotations: marks on the time axis of its time series panels (and of a candlestick with the marks switch) for the Kubernetes events and the rollouts
 // of the cluster, from the one timeline read the dashboard makes (not one per panel). A dashboard asks for them in its
 // `ext` (`kubeast.annotations`); one that does not asks nothing.
 
-import type { Spec } from './model'
+import type { Panel, Spec } from './model'
+import { drawOf } from './panels/common'
 import type { PrometheusRangeSeries, TimelineResult } from '@/services/api/types'
 
 export const ANNOTATIONS_KEY = 'kubeast.annotations'
@@ -41,7 +42,8 @@ export function annotationConfigOf(spec: Pick<Spec, 'ext'>): AnnotationConfig | 
   return { rollouts, events, namespace, queries }
 }
 
-export type AnnotationKind = 'rollout' | 'warning' | 'event' | 'query' | 'note'
+// 'grafana' is a mark of an imported Grafana annotation (spec.annotations): each has its own switch, so it is no layer of ANNOTATION_LAYERS
+export type AnnotationKind = 'rollout' | 'warning' | 'event' | 'query' | 'note' | 'grafana'
 
 /** The layers a person may switch on and off, in the order they are offered. */
 export const ANNOTATION_LAYERS: readonly AnnotationKind[] = ['rollout', 'warning', 'event', 'query', 'note']
@@ -55,6 +57,13 @@ export interface AnnotationMark {
   text: string
   // the one panel a note is for; none is for every panel
   panel?: string
+  // a Grafana annotation's: its theme colour, the panels it is shown on (`only`) or not (`except`), and the words of the tooltip
+  colour?: string
+  only?: string[]
+  except?: string[]
+  // a range that began before the dashboard's: its band is drawn with no start line
+  begun?: boolean
+  note?: { name: string; title: string; body: string; tags: string[] }
 }
 
 /** The hours the timeline read covers for a range ending now or before: whole hours from the range's start to now, at most the API's 90 days. */
@@ -92,7 +101,7 @@ export function marksForPanel(marks: AnnotationMark[], panelId: string, panelExt
   if (own && typeof own === 'object' && own.hidden === true) return marks.length === 0 ? marks : []
   const only = own && typeof own === 'object' ? set(own.layers) : null
   const out = own && typeof own === 'object' ? set(own.exclude) : null
-  const keep = (m: AnnotationMark) => (!m.panel || m.panel === panelId) && !off.has(m.kind) && (!only || only.has(m.kind)) && !(out && out.has(m.kind))
+  const keep = (m: AnnotationMark) => (!m.panel || m.panel === panelId) && (!m.only || m.only.includes(panelId)) && !m.except?.includes(panelId) && !off.has(m.kind) && (!only || only.has(m.kind)) && !(out && out.has(m.kind))
   const kept = marks.every(keep) ? marks : marks.filter(keep)
   return kept.length > MARKS_MAX ? kept.slice(kept.length - MARKS_MAX) : kept
 }
@@ -100,16 +109,23 @@ export function marksForPanel(marks: AnnotationMark[], panelId: string, panelExt
 /** The marks of each time series panel, by panel name. */
 export type PanelMarks = Record<string, AnnotationMark[]>
 
+type MarkPanel = { kind?: string; ext?: Spec['ext']; options?: unknown }
+
+/** The panels that draw the dashboard's marks: a time series, and a candlestick with the marks switch. */
+export const takesMarks = (p: MarkPanel): boolean => p.kind === 'timeseries' || (p.kind === 'candlestick' && drawOf(p as Panel).marks === true)
+
 /**
- * A function that gives `marksForPanel` for every time series panel and the same object again while the marks, the panels
+ * A function that gives `marksForPanel` for every panel that takes marks and the same object again while the marks, the panels
  * and the switched-off layers are the same ones, so a panel is handed the same list and does not draw again for nothing.
  */
-export function panelMarksMemo(): (marks: AnnotationMark[], panels: Record<string, { kind?: string; ext?: Spec['ext'] }>, off: ReadonlySet<AnnotationKind>) => PanelMarks {
+export function panelMarksMemo(): (marks: AnnotationMark[], panels: Record<string, MarkPanel>, off: ReadonlySet<AnnotationKind>) => PanelMarks {
   let last: { marks: AnnotationMark[]; panels: object; off: ReadonlySet<AnnotationKind>; out: PanelMarks } | null = null
   return (marks, panels, off) => {
     if (last && last.marks === marks && last.panels === panels && last.off === off) return last.out
     const out: PanelMarks = {}
-    for (const [name, p] of Object.entries(panels)) if (p.kind === 'timeseries') out[name] = marksForPanel(marks, name, p.ext, off)
+    // Grafana's annotations are read for the time series panels alone (panelTakes)
+    const own = marks.some((m) => m.kind === 'grafana') ? marks.filter((m) => m.kind !== 'grafana') : marks
+    for (const [name, p] of Object.entries(panels)) if (takesMarks(p)) out[name] = marksForPanel(p.kind === 'timeseries' ? marks : own, name, p.ext, off)
     last = { marks, panels, off, out }
     return out
   }
@@ -152,6 +168,8 @@ export interface MarkColours {
   event: string
   query: string
   note: string
+  // the colour of a Grafana annotation's theme token
+  of?: (token: string) => string
 }
 
 /** What a timeline answer says it did not read, of what would be shown: a part some namespaces did not give, or the rollout lists. */
@@ -196,6 +214,44 @@ export function queryMarksOf(answers: Array<{ expr: string; available: boolean; 
   return out.length > MARKS_MAX ? out.slice(out.length - MARKS_MAX) : out
 }
 
+/** The marks near a moment, for the tooltip: a line within `tolerance` seconds, or a band the moment is in. */
+export function grafanaMarksNear(marks: readonly AnnotationMark[], atSec: number, tolerance: number): AnnotationMark[] {
+  return marks.filter((m) => m.kind === 'grafana' && atSec >= m.t - tolerance && atSec <= (m.tEnd ?? m.t) + tolerance)
+}
+
+// the most the bands of the Grafana annotations darken a moment, all of them together
+const GRAFANA_BANDS_MAX_ALPHA = 0.3
+
+// The bands of one colour are joined and painted once, and each colour's share keeps the sum of all under the most.
+function drawGrafanaBands(u: Parameters<typeof drawMarks>[0], marks: AnnotationMark[], colours: MarkColours): void {
+  const { ctx, bbox } = u
+  const spans = new Map<string, [number, number][]>()
+  for (const m of marks) {
+    if (m.kind !== 'grafana' || m.tEnd === undefined || !(m.tEnd > m.t)) continue
+    const left = Math.max(bbox.left, u.valToPos(m.t, 'x', true))
+    const right = Math.min(bbox.left + bbox.width, u.valToPos(m.tEnd, 'x', true))
+    if (!(right > left)) continue
+    const colour = colours.of?.(m.colour ?? '') ?? colours.query
+    spans.set(colour, [...(spans.get(colour) ?? []), [left, right]])
+  }
+  if (spans.size === 0) return
+  const alpha = Math.min(0.15, 1 - (1 - GRAFANA_BANDS_MAX_ALPHA) ** (1 / spans.size))
+  for (const [colour, list] of spans) {
+    list.sort((a, b) => a[0] - b[0])
+    const joined: [number, number][] = []
+    for (const [from, to] of list) {
+      const last = joined[joined.length - 1]
+      if (last && from <= last[1]) last[1] = Math.max(last[1], to)
+      else joined.push([from, to])
+    }
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = colour
+    for (const [from, to] of joined) ctx.fillRect(from, bbox.top, to - from, bbox.height)
+    ctx.restore()
+  }
+}
+
 /** Draws each mark as a vertical line over the plotting area, a range mark also as a band (a layer after the series, no element per mark). Returns how many marks it drew. */
 export function drawMarks(
   u: { ctx: CanvasRenderingContext2D; bbox: { left: number; top: number; width: number; height: number }; valToPos: (v: number, scale: string, canvas?: boolean) => number },
@@ -209,25 +265,29 @@ export function drawMarks(
   ctx.clip()
   ctx.lineWidth = pxRatio
   ctx.setLineDash([4 * pxRatio, 3 * pxRatio])
+  drawGrafanaBands(u, marks, colours)
   let drawn = 0
   for (const m of marks) {
     const x = u.valToPos(m.t, 'x', true)
+    const colour = m.kind === 'grafana' ? (colours.of?.(m.colour ?? '') ?? colours.query) : colours[m.kind]
     if (m.tEnd !== undefined && m.tEnd > m.t) {
       // a range: a faint band from its start to its end, kept inside the plotting area, and the start line over it
       const x2 = u.valToPos(m.tEnd, 'x', true)
       const left = Math.max(bbox.left, x)
       const right = Math.min(bbox.left + bbox.width, x2)
       if (Number.isFinite(x) && Number.isFinite(x2) && right > left) {
-        ctx.save()
-        ctx.globalAlpha = 0.15
-        ctx.fillStyle = colours[m.kind]
-        ctx.fillRect(left, bbox.top, right - left, bbox.height)
-        ctx.restore()
-        if (!(x >= bbox.left && x <= bbox.left + bbox.width)) { drawn++; continue }
+        if (m.kind !== 'grafana') {
+          ctx.save()
+          ctx.globalAlpha = 0.15
+          ctx.fillStyle = colour
+          ctx.fillRect(left, bbox.top, right - left, bbox.height)
+          ctx.restore()
+        }
+        if (m.begun || !(x >= bbox.left && x <= bbox.left + bbox.width)) { drawn++; continue }
       }
     }
     if (!Number.isFinite(x) || x < bbox.left || x > bbox.left + bbox.width) continue
-    ctx.strokeStyle = colours[m.kind]
+    ctx.strokeStyle = colour
     ctx.beginPath()
     ctx.moveTo(x, bbox.top)
     ctx.lineTo(x, bbox.top + bbox.height)

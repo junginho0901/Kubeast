@@ -1,0 +1,4 @@
+{
+  "credentialsDetail": "cluster c1 refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)",
+  "classifyCommandError": "the cluster refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)"
+}

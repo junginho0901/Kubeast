@@ -171,7 +171,7 @@ func (a *API) aiFeedbackCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// the dashboard is one the person reads, and of this cluster (or of the one the viewer picks)
-		if c := d.Doc.Metadata.Scope.Cluster; !a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams) || !may(p, PermRead, c) || (c != "" && c != body.Cluster) {
+		if c := d.Doc.Metadata.Scope.Cluster; !a.seen(r.Context(), p, dashboardFacts(d)) || !may(p, PermRead, c) || (c != "" && c != body.Cluster) {
 			row.fail(w, http.StatusNotFound, errNotFound, "No dashboard has this id", nil)
 			return
 		}

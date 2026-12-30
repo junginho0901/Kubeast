@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -147,7 +148,7 @@ func TestAccessReviewCSVCarriesTheSensitiveRoleFlag(t *testing.T) {
 		if len(rows) != 1 {
 			t.Fatalf("%s: rows %v", section, rows)
 		}
-		if got := rows[0][len(header)-1]; !strings.Contains(got, "sensitive_access") {
+		if got := rows[0][slices.Index(header, "flags")]; !strings.Contains(got, "sensitive_access") {
 			t.Errorf("%s: flags cell %q, want sensitive_access", section, got)
 		}
 	}

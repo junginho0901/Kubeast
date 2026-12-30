@@ -94,7 +94,7 @@ func TestKeyAndOAuthTokensTakeTheirGrantsFromOneFunction(t *testing.T) {
 			t.Errorf("%s does not take its token's grants from keyTokenGrants", file)
 		}
 		if file != "token_grants.go" {
-			for _, own := range []string{"narrowForAPIKey(", "cutGrantsToKey(", "ListUserClusterNamespaces(", "buildPermissionMatrix("} {
+			for _, own := range []string{"narrowForAPIKey(", "cutGrantsToKey(", "ListUserClusterNamespaces(", "permissionMatrixOf("} {
 				if strings.Contains(text, own) {
 					t.Errorf("%s builds grants itself (%s)", file, own)
 				}
@@ -115,7 +115,7 @@ func TestSignInPathsReadTheirGrantsFromOneFunction(t *testing.T) {
 		if !strings.Contains(text, "h.userGrants(") {
 			t.Errorf("%s does not read grants through userGrants", file)
 		}
-		for _, own := range []string{"buildPermissionMatrix(", "ListUserClusterNamespaces("} {
+		for _, own := range []string{"permissionMatrixOf(", "ListUserClusterNamespaces("} {
 			if strings.Contains(text, own) {
 				t.Errorf("%s reads grants itself (%s)", file, own)
 			}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/store"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
 const (
@@ -73,7 +74,8 @@ func (a *API) part(w http.ResponseWriter, r *http.Request, d store.Dashboard) (p
 	}
 	doc.Spec, doc.Source = spec, nil
 	d.Doc = doc
-	return partial{envelope: a.envelopeOf(d), Part: name, PanelCount: len(all)}, true, true
+	p, _ := auth.FromContext(r.Context())
+	return partial{envelope: a.envelopeOf(r.Context(), p, d), Part: name, PanelCount: len(all)}, true, true
 }
 
 func summaryPanel(p model.Panel) model.Panel {

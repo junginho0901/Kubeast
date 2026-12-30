@@ -6,6 +6,8 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import { runKind } from './kind-names'
 
+const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
+
 // A bulk action on a list: the boxes choose rows, the window names every pod with its namespace and the cluster, asks for
 // the count, and sends one delete per pod. A pod chosen and gone before the send reads "Already gone". What is chosen
 // leaves when the search changes, and a Delete never reaches a pod that is not in the window.
@@ -40,9 +42,9 @@ test.describe('Bulk delete on the Pods list', () => {
     await expect(page.getByTestId('bulk-bar')).toContainText(`${PODS.length} selected`)
 
     // another search is another list: nothing stays chosen
-    await page.getByPlaceholder(/Search pods/).fill('bulk-1')
+    await page.getByPlaceholder(EN.pods.searchPlaceholder).fill('bulk-1')
     await expect(page.getByTestId('bulk-bar')).not.toContainText('selected')
-    await page.getByPlaceholder(/Search pods/).fill('')
+    await page.getByPlaceholder(EN.pods.searchPlaceholder).fill('')
     await expect(page.getByTestId('bulk-bar')).not.toContainText('selected')
 
     for (const name of PODS) await page.getByRole('row', { name: new RegExp(name) }).getByTestId('bulk-check').check()

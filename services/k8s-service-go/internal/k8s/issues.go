@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -232,6 +233,8 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		return s.warningEventRows(ctx, opts.Now.Add(-opts.Window), also...)
 	})
 
+	events = s.oneFormOfClusterScoped(ctx, events)
+
 	issues = append(issues, issuesFromNodes(nodes)...)
 	issues = append(issues, podIssues...)
 	issues = append(issues, issuesFromWorkloads(deployments, statefulsets, daemonsets)...)
@@ -259,7 +262,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		listed.list("StatefulSet", statefulsets)
 		listed.list("DaemonSet", daemonsets)
 		listed.list("PersistentVolumeClaim", pvcs)
-		s.markEnded(ctx, issues, own, listed, opts.Now)
+		issues = append(issues, s.markEnded(ctx, issues, own, listed, opts.Now)...)
 	}
 	if opts.Onset {
 		issues = markOnset(issues, own, events, opts)
@@ -646,6 +649,65 @@ func eventObjectKind(kind, apiVersion string) string {
 		return kind
 	}
 	return kind + "." + group
+}
+
+// oneFormOfClusterScoped folds the events of an object whose kind the cluster's discovery says has no namespace, where
+// they were written both with and without one: the newest is kept, without it. Events of one form stay as they are, so
+// an answer narrowed to their namespace keeps them. It reads the discovery already held, however old, and asks the
+// cluster for none; without one the events are as they were.
+func (s *Service) oneFormOfClusterScoped(ctx context.Context, events []map[string]interface{}) []map[string]interface{} {
+	s.apiResourcesMu.RLock()
+	lists := s.apiResourcesCache[ctxClusterID(ctx)]
+	s.apiResourcesMu.RUnlock()
+	scoped := map[string]bool{}
+	for _, l := range lists {
+		for _, r := range l.APIResources {
+			if !r.Namespaced && !strings.Contains(r.Name, "/") {
+				scoped[eventObjectKind(r.Kind, l.GroupVersion)] = true
+			}
+		}
+	}
+	if len(scoped) == 0 {
+		return events
+	}
+	// the object of an event of such a kind, "" for any other
+	object := func(e map[string]interface{}) (id, namespace string) {
+		obj := mapMap(e, "involved_object")
+		kind := eventObjectKind(mapStr(obj, "kind"), mapStr(obj, "api_version"))
+		if !scoped[kind] {
+			return "", ""
+		}
+		return kind + "/" + mapStr(obj, "name"), mapStr(obj, "namespace")
+	}
+	with, without := map[string]bool{}, map[string]bool{}
+	for _, e := range events {
+		if id, namespace := object(e); namespace == "" {
+			without[id] = true
+		} else {
+			with[id] = true
+		}
+	}
+	out := make([]map[string]interface{}, 0, len(events))
+	at := map[string]int{}
+	for _, e := range events {
+		id, _ := object(e)
+		if id == "" || !with[id] || !without[id] {
+			out = append(out, e)
+			continue
+		}
+		// the rows may be shared: copies are changed
+		row, obj := maps.Clone(e), maps.Clone(mapMap(e, "involved_object"))
+		obj["namespace"], row["involved_object"] = "", obj
+		i, seen := at[id]
+		switch {
+		case !seen:
+			at[id] = len(out)
+			out = append(out, row)
+		case mapStr(row, "last_timestamp") > mapStr(out[i], "last_timestamp"):
+			out[i] = row
+		}
+	}
+	return out
 }
 
 // mergeEvents attaches the newest Warning event inside the window to the most

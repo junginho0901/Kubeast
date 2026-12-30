@@ -47,7 +47,7 @@ import type { Panel } from '../model'
 import { panelForm, type PanelForm } from '../edit/draft'
 import KindOptions from '../edit/panel/KindOptionControls'
 import { OPTION_DEFS } from '../edit/panel/optionTable'
-import { byTestId, propsOf, walk, type FakeNode } from './fakeDom'
+import { byTestId, FakeNode, propsOf, walk } from './fakeDom'
 import LogsPanel from './LogsPanel'
 import TimeseriesPanel from './TimeseriesPanel'
 import OverridesEditor from '../edit/panel/OverridesEditor'
@@ -284,7 +284,12 @@ describe('the series overrides editor', () => {
     const changes: Partial<PanelForm>[] = []
     await show(createElement(OverridesEditor, { form, update: (c: Partial<PanelForm>) => { changes.push(c) }, problem: () => undefined }))
     expect(walk(container).filter((n) => n.attributes['data-testid'] === 'panel-override')).toHaveLength(1)
-    await call(byTestId(container, 'panel-override-unit') as FakeNode, 'onChange', { target: { value: 'ms' } })
+    // the list's search box takes the focus as it opens
+    ;(FakeNode.prototype as unknown as { focus: () => void }).focus = () => {}
+    await call(byTestId(container, 'panel-override-unit') as FakeNode, 'onClick', {})
+    await call(byTestId(container, 'panel-override-unit-search') as FakeNode, 'onChange', { target: { value: 'ms' }, currentTarget: { value: 'ms' } })
+    // the unit typed exactly is the first row
+    await call(byTestId(container, 'panel-override-unit-option') as FakeNode, 'onClick', {})
     expect(changes).toHaveLength(1)
     expect(changes[0].overrides?.[0]).toMatchObject({ value: 'a', unit: 'ms' })
   })

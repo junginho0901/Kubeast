@@ -162,6 +162,14 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: keeps the session cookie from the frontend, which only serves files
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location / \{\n\s+proxy_pass http://frontend;\n(\s+#[^\n]*\n)?\s+proxy_set_header Cookie "";'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: lets the session recording player compile WebAssembly without opening JS eval
     asserts:
       - matchRegex:

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import { bearer, login } from './dashboards-ui-support'
 import { runKind } from './kind-names'
+import { skipUnlessKit } from './kit-flag'
 
 // Alerts > Receivers & routes with chart alerting.mode b: a receiver object is made, edited without typing its value again
 // and deleted, and its Secret follows it. Skipped on an install in another mode or without the AlertmanagerConfig CRD.
@@ -41,7 +42,7 @@ test.describe('the receiver objects of a cluster', () => {
   })
 
   test.beforeEach(() => {
-    test.skip(!!skip, skip)
+    skipUnlessKit('E2E_ALERTING_B', skip)
   })
 
   test.afterAll(async ({ request }) => {

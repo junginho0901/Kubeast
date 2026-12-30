@@ -209,7 +209,7 @@ func gitopsGuardObjects(ctx context.Context, headers http.Header, objs []gitops.
 			}
 			got, err := gitopsRead(ctx, args...)
 			if err != nil {
-				if refused := gitopsReadFailed(o.Kind+" "+o.Namespace+"/"+o.Name, err); refused != nil {
+				if refused := gitopsReadFailed(o.Kind+" "+gitopsRef(o), err); refused != nil {
 					return "", refused
 				}
 				continue
@@ -221,10 +221,10 @@ func gitopsGuardObjects(ctx context.Context, headers http.Header, objs []gitops.
 		}
 		if res := gitopsCfg.Detect(o); res.Managed {
 			if gitopsCfg.Blocks() {
-				return "", fmt.Errorf("%w: %s %s/%s is managed by Argo CD application %s; change it in Git", errConflict, o.Kind, o.Namespace, o.Name, res.App)
+				return "", fmt.Errorf("%w: %s %s is managed by Argo CD application %s; change it in Git", errConflict, o.Kind, gitopsRef(o), res.App)
 			}
 			if managed++; managed <= gitopsNoticeLines {
-				notices = append(notices, fmt.Sprintf("⚠ %s %s/%s is managed by Argo CD application %s (gitops.argocd.mode=warn): this change drifts from Git until the Application syncs it back.", o.Kind, o.Namespace, o.Name, res.App))
+				notices = append(notices, fmt.Sprintf("⚠ %s %s is managed by Argo CD application %s (gitops.argocd.mode=warn): this change drifts from Git until the Application syncs it back.", o.Kind, gitopsRef(o), res.App))
 			}
 		}
 	}
@@ -232,6 +232,14 @@ func gitopsGuardObjects(ctx context.Context, headers http.Header, objs []gitops.
 		notices = append(notices, fmt.Sprintf("⚠ … and %d more objects managed by Argo CD.", managed-gitopsNoticeLines))
 	}
 	return strings.Join(notices, "\n"), nil
+}
+
+// gitopsRef is "namespace/name", or the name alone for an object without a namespace.
+func gitopsRef(o gitops.Object) string {
+	if o.Namespace == "" {
+		return o.Name
+	}
+	return o.Namespace + "/" + o.Name
 }
 
 // gitopsNoticeLines is how many managed objects a warn-mode notice names: a delete of a whole type can touch thousands,

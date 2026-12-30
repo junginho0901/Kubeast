@@ -123,7 +123,7 @@ export function frozenOffsets(widths: number[], count: number, lead = 0): (numbe
 /** Pagination switched on with no page size written: the page holds as many rows as the table's height takes. */
 export const pageFitsHeight = (panel: Panel): boolean => {
   const o = optionsOf(panel)
-  return ((o.footer ?? {}) as { enablePagination?: unknown }).enablePagination === true && !(typeof o.pageSize === 'number' && o.pageSize > 0)
+  return (((o.footer ?? {}) as { enablePagination?: unknown }).enablePagination === true || (o as { enablePagination?: unknown }).enablePagination === true) && !(typeof o.pageSize === 'number' && o.pageSize > 0)
 }
 
 // a row as drawn at the console's spacing: the cell padding, one line of text-xs and the border

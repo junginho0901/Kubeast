@@ -69,6 +69,9 @@ GET /api/v1/alertstore/routing self-checked
 GET /api/v1/alertstore/silences self-checked
 GET /api/v1/alertstore/silences/preview self-checked
 GET /api/v1/api-resources no-objects
+GET /api/v1/applications query-both
+GET /api/v1/applications/members app-members
+GET /api/v1/applications/objects query-both
 GET /api/v1/backendtlspolicies/all narrowed
 GET /api/v1/can-i self-checked
 GET /api/v1/cluster-config no-objects
@@ -92,7 +95,9 @@ GET /api/v1/custom-resources/all narrowed
 GET /api/v1/custom-resources/{group}/{version}/{plural} narrowed
 GET /api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}/describe path-or-cluster
 GET /api/v1/daemonsets/all narrowed
+GET /api/v1/daemonsets/page query
 GET /api/v1/deployments/all narrowed
+GET /api/v1/deployments/page query
 GET /api/v1/deviceclasses cluster-object
 GET /api/v1/deviceclasses/{name}/describe cluster-object
 GET /api/v1/endpoints/all narrowed
@@ -299,6 +304,7 @@ GET /api/v1/optimization query
 GET /api/v1/overview narrowed
 GET /api/v1/pdbs/all narrowed
 GET /api/v1/pods/all narrowed
+GET /api/v1/pods/labels query-both
 GET /api/v1/pods/map query
 GET /api/v1/pods/nodes query
 GET /api/v1/pods/on-node query
@@ -353,6 +359,7 @@ GET /api/v1/service-context resource-one
 GET /api/v1/serviceaccounts/all narrowed
 GET /api/v1/services/all narrowed
 GET /api/v1/statefulsets/all narrowed
+GET /api/v1/statefulsets/page query
 GET /api/v1/storageclasses cluster-object
 GET /api/v1/storageclasses/{name} narrowed
 GET /api/v1/storageclasses/{name}/describe narrowed

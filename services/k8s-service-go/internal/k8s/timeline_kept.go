@@ -24,6 +24,8 @@ import (
 const (
 	keptWindowPlaces = 32
 	keptWindowBytes  = 32 << 20
+	// a read made again that took longer is logged
+	keptLongRead = 15 * time.Second
 )
 
 // variables for the tests
@@ -34,7 +36,7 @@ var (
 	// a kept read may answer a late reader until keptLateAge after it started, and keeps one waiting keptLateWait for
 	// a newer one; a read made again goes on keptAgainLimit at most while no one waits for it
 	keptLateAge    = 2 * time.Minute
-	keptLateWait   = 15 * time.Second
+	keptLateWait   = 2 * time.Second
 	keptAgainLimit = 3 * time.Minute
 	keptAfter      = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 )
@@ -406,7 +408,7 @@ func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain
 		stop()
 		cancel()
 		took := keptNow().Sub(a.started)
-		long := took > keptLateWait
+		long := took > keptLongRead
 		k.mu.Lock()
 		delete(k.again, key)
 		if h := k.held[key]; a.err != nil && h != nil {

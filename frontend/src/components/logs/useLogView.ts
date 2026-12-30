@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/services/api'
 import { getCurrentClusterID } from '@/services/clusterRef'
+import { refusalInTheirLanguage, refusedInTheirLanguage } from '@/utils/clusterRefused'
 import { SESSION_ENDED_EVENT } from '@/services/auth'
 import { liveSessionEndText } from '@/utils/liveSessionEnd'
 import { STREAM_LIMIT_EVENT, followLimitText } from '@/utils/serverShutdown'
@@ -326,7 +327,7 @@ export function useLogView(input: LogViewInput): LogView {
     es.addEventListener('refused', (e) => {
       es.close()
       const r = parseRefusal((e as MessageEvent).data)
-      setReason(r ? r.reason : trRef.current('logs.refusedUnknown', 'The pods could not be listed.'))
+      setReason(r ? refusedInTheirLanguage(r, clusterId ?? getCurrentClusterID()) : trRef.current('logs.refusedUnknown', 'The pods could not be listed.'))
       setPhase('refused')
     })
     // The server says the log ended on its own (the container finished, or no pod is followed any more): said once, and
@@ -348,7 +349,7 @@ export function useLogView(input: LogViewInput): LogView {
       const data = (e as MessageEvent).data
       if (data) {
         // a named error event the server wrote when it could not start
-        setReason(String(data))
+        setReason(refusalInTheirLanguage(String(data), clusterId ?? getCurrentClusterID()))
         return
       }
       if (es.readyState === EventSource.CLOSED) {

@@ -19,6 +19,8 @@ import { refusalText } from './clusterAccessRefusal'
 import { sameGroupRefusal } from '@/utils/roleGroup'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { grantsMatching } from './clusterAccessView'
+import { useConfirm } from '@/services/confirm'
+import { addonList, addonNames, addonSaveNote, askBeforeGrantSave } from '@/utils/clusterAddons'
 import { Avatar } from '@/components/ui/Avatar'
 import { Divider } from '@/components/ui/Divider'
 
@@ -47,6 +49,7 @@ export default function ClusterAccessModal({
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, options?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...options })
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
 
   const grantsKey = ['cluster-user-roles', cluster.id]
   const { data: grants = [], isLoading, error: grantsError } = useQuery({
@@ -63,8 +66,14 @@ export default function ClusterAccessModal({
   const grantsRefusal = refusalText(grantsError)
   const usersRefusal = refusalText(usersError)
   const rolesRefusal = refusalText(rolesError)
+  // A save sends the grant's namespaces again, so it goes by a read that has answered: a grant still being read again
+  // after a change holds the old list, and an old empty one lifts the limit. Asked outside the query cache: a cached
+  // read waits for the connection while offline, and the save behind it would go out later.
+  const readGrant = async (userId: string) => (await api.getClusterUserRoles(cluster.id)).find((g) => g.user_id === userId)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [changed, setChanged] = useState<string | null>(null)
+  // the read before a save: nothing else is pressed meanwhile, or the two changes would cross
+  const [checking, setChecking] = useState(false)
   const userLabel = (userId: string) => {
     const g = grants.find((x) => x.user_id === userId) ?? allUsers.find((x) => x.id === userId)
     return g ? `${g.name} (${g.email})` : userId
@@ -86,10 +95,19 @@ export default function ClusterAccessModal({
       : refusalText(err)
   }
   const setMutation = useMutation({
-    mutationFn: ({ userId, role, namespaces }: { userId: string; role: string; namespaces?: string[] }) =>
-      api.setUserClusterRole(userId, cluster.id, role, namespaces ?? grants.find((g) => g.user_id === userId)?.namespaces),
+    mutationFn: async (v: { userId: string; role: string; namespaces?: string[]; add?: boolean }) => {
+      // A row changes its grant as it is now: one removed since is not made again, and a change of the namespaces alone
+      // sends the role the grant has by now.
+      const grant = await readGrant(v.userId)
+      if (!v.add && !grant) {
+        invalidate()
+        throw new Error(tr('cluster.access.grantGone', 'The user no longer has a role on this cluster, so nothing was saved.'))
+      }
+      if (!v.add && v.namespaces && grant) v.role = grant.role // the done line names what was sent
+      return api.setUserClusterRole(v.userId, cluster.id, v.role, v.namespaces ?? grant?.namespaces)
+    },
     onMutate: () => { setRefusal(null); setChanged(null) },
-    onSuccess: (_, v) => { invalidate(); setChanged(tr('cluster.access.roleSet', 'Set {{user}}: {{role}}', { user: userLabel(v.userId), role: v.role })) },
+    onSuccess: (answer, v) => { invalidate(); setChanged(tr('cluster.access.roleSet', 'Set {{user}}: {{role}}', { user: userLabel(v.userId), role: v.role }) + addonSaveNote(tr, grantOf(v.userId)?.addons, answer?.addons)) },
     onError: (err) => setRefusal(grantRefusal(err)),
   })
   const removeMutation = useMutation({
@@ -98,7 +116,24 @@ export default function ClusterAccessModal({
     onSuccess: (_, userId) => { setChanged(tr('cluster.access.removed', 'Removed {{user}}.', { user: userLabel(userId) })); invalidate() },
     onError: (err) => setRefusal(refusalText(err)),
   })
-  const pending = setMutation.isPending || removeMutation.isPending
+  const pending = setMutation.isPending || removeMutation.isPending || checking
+  const grantOf = (userId: string) => grants.find((g) => g.user_id === userId)
+  // a save that can take the grant's addons with it is asked first
+  const save = async (v: { userId: string; role: string; namespaces?: string[] }) => {
+    let grant
+    setChecking(true)
+    try {
+      grant = await readGrant(v.userId)
+    } catch (err) {
+      setRefusal(refusalText(err))
+      return false
+    } finally {
+      setChecking(false)
+    }
+    const ok = await askBeforeGrantSave(confirm, tr, grant, v.namespaces ?? grant?.namespaces)
+    if (ok) setMutation.mutate(v)
+    return ok
+  }
 
   // "Add user" row state — users without an existing grant on this cluster.
   const grantedIds = useMemo(() => new Set(grants.map((g) => g.user_id)), [grants])
@@ -113,7 +148,7 @@ export default function ClusterAccessModal({
   const onAdd = () => {
     if (!addUserId) return
     // a refused grant keeps the choice on screen beside its reason
-    setMutation.mutate({ userId: addUserId, role: addRole, namespaces: addNamespaces }, {
+    setMutation.mutate({ userId: addUserId, role: addRole, namespaces: addNamespaces, add: true }, {
       onSuccess: () => {
         setAddUserId('')
         setAddNamespaces([])
@@ -192,6 +227,12 @@ export default function ClusterAccessModal({
                         </span>
                       )}
                     </div>
+                    {addonList(g.addons).length > 0 && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1" data-testid={`cluster-access-addons-${g.user_id}`}>
+                        <Badge>{addonNames(g.addons)}</Badge>
+                        {!!g.namespaces?.length && <span className="text-xs text-fg-neutral-muted">{tr('clusterAddon.noEffect', 'no effect: limited to namespaces')}</span>}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex basis-full flex-wrap items-center justify-end gap-2 min-w-0">
@@ -199,7 +240,7 @@ export default function ClusterAccessModal({
                     testId={`cluster-access-namespaces-${g.user_id}`}
                     value={g.namespaces}
                     disabled={pending}
-                    onCommit={(namespaces) => setMutation.mutate({ userId: g.user_id, role: g.role, namespaces })}
+                    onCommit={(namespaces) => save({ userId: g.user_id, role: g.role, namespaces })}
                     className="min-w-40 flex-1"
                   />
                   <Select
@@ -207,7 +248,7 @@ export default function ClusterAccessModal({
                     testId={`cluster-access-role-${g.user_id}`}
                     value={g.role}
                     disabled={pending}
-                    onChange={(v) => setMutation.mutate({ userId: g.user_id, role: v })}
+                    onChange={(v) => void save({ userId: g.user_id, role: v })}
                     className="w-32"
                     options={grantRoles.map((r) => ({
                       value: r.name,

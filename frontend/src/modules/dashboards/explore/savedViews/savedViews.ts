@@ -31,6 +31,8 @@ export interface ViewSummary {
   cluster: string
   visibility: Visibility
   owner_user_id: string
+  // the person may remove it; an older service leaves it out
+  can_delete?: boolean
   updated_at: string
 }
 

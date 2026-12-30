@@ -26,6 +26,8 @@ gateway:
 auth:
   # the full e2e on a laptop signs in once and runs close to four hours
   tokenTTLMinutes: 480
+  # as long as the token: the e2e makes keys with the session it signed in with once
+  recentSignInMinutes: 480
   bootstrapDemoUsers: true
   cookieSecure: false
   # e2e/tests/permission-ceiling.spec.ts: a listed name with no role takes a global admin.
@@ -199,3 +201,7 @@ gitops:
   argocd:
     enabled: true
     mode: block
+
+# The dev admin keeps the Secret's password: the e2e specs and the kind scripts sign in with it.
+admin:
+  changeAtFirstSignIn: false

@@ -42,7 +42,7 @@ func harnessWith(t *testing.T, g GrafanaCom) *harness {
 	}}
 	r := chi.NewRouter()
 	a.Routes(r, func(next http.Handler) http.Handler { return next })
-	hs.h = r
+	hs.h, hs.api = r, a
 	return hs
 }
 

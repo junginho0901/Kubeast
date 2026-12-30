@@ -70,7 +70,7 @@ func TestTokenVersion_ADatabaseThatDoesNotAnswerIsRefusedAtTheReadTimeout(t *tes
 	security.TokenVersionReadTimeout = timeout
 	t.Cleanup(func() { security.TokenVersionReadTimeout = was })
 
-	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestTokenVersion_AQueryThatDoesNotEndIsCutCanceledAndItsConnectionReplaced(
 	security.TokenVersionReadTimeout = timeout
 	t.Cleanup(func() { security.TokenVersionReadTimeout = was })
 
-	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

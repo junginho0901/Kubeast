@@ -685,7 +685,7 @@ tests:
         template: deployment-k8s-service.yaml
         documentIndex: 1
 
-  - it: gives the api server no pool limit with the pool off, and neither value with the module off
+  - it: gives the api server the cluster limit and no pool limit with the pool off
     set:
       modules.dashboards.enabled: true
       modules.dashboards.queryPool.enabled: false
@@ -700,10 +700,14 @@ tests:
           any: true
         template: deployment-k8s-service.yaml
 
-  - it: renders no cluster limit with the module off
+  - it: gives the api server the cluster limit with the module off, and no pool limit
     asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_MAX_CLUSTERS_PER_PANEL, value: "10"}
+        template: deployment-k8s-service.yaml
       - notContains:
           path: spec.template.spec.containers[0].env
-          content: {name: MC_MAX_CLUSTERS_PER_PANEL}
+          content: {name: QUERY_POOL_PER_PERSON_PER_MINUTE}
           any: true
         template: deployment-k8s-service.yaml

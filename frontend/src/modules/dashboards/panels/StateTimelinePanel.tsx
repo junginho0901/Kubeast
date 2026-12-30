@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { tokenColor } from '../format'
 import { formatTime } from '../zoneTime'
 import type { PanelProps } from './common'
-import { lookOf, SHOW_WHEN, stateFill, stateRows } from './states'
+import { allAt, FILL_MAX, lookOf, SHOW_WHEN, stateFill, stateRows, titleOnEnter } from './states'
+import StateLegend from './StateLegend'
 import { RowPager } from '@/components/ui/TablePagination'
 import { usePaged } from './usePaged'
 import { rowMinPx } from './axisFit'
@@ -33,12 +34,14 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
   const look = lookOf(panel)
   const { rows, legend } = useMemo(() => stateRows(panel, result.frames, fromMs, toMs, look.merge), [panel, result.frames, fromMs, toMs, look.merge])
   const range = Math.max(1, (toMs - fromMs) / 1000)
-  const paged = usePaged(rows, look.perPage)
+  const held = look.unpaged ? rows.slice(0, look.perPage) : rows
+  const paged = usePaged(held, look.perPage)
   const room = useRowsRoom<HTMLUListElement>()
   const rowMin = rowMinPx(room.height, paged.shown.length)
   const axis = useTimeAxisPointer({ syncKey, fromMs, toMs, onZoom })
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1.5" data-testid="state-timeline-panel" data-rows={rows.length}>
+    <div className={`flex h-full min-h-0 gap-1.5 ${look.legendRight ? 'flex-row' : 'flex-col'}`} data-testid="state-timeline-panel" data-rows={rows.length}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
       <ul ref={room.ref} className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto py-1 [overflow-anchor:none]" {...axis.handlers}>
         {paged.shown.map((row, i) => {
           const now = row.spans[row.spans.length - 1]?.text ?? ''
@@ -46,7 +49,7 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
           const rowItems = itemsOf(now)
           const linked = itemCount(rowItems) > 0
           return (
-            <li key={`${row.name}-${i}`} className="group/vrow grid min-w-0 flex-1 grid-cols-[minmax(0,20%)_1fr] items-stretch gap-2 text-xs" style={{ minHeight: rowMin }} data-testid="state-row" data-changes={row.changes}>
+            <li key={`${row.name}-${i}`} className="group/vrow grid min-w-0 flex-1 grid-cols-[minmax(0,20%)_1fr] items-stretch gap-2 text-xs" style={{ minHeight: rowMin, ...(look.nameWidth ? { gridTemplateColumns: `minmax(0,${look.nameWidth}px) 1fr` } : {}) }} data-testid="state-row" data-changes={row.changes}>
               <span className="flex min-w-0 items-center gap-1 self-center">
                 <span className="min-w-0 truncate text-fg-neutral-muted" title={row.name}>{row.name}</span>
                 <ValueMenuButton name={row.name} items={rowItems} testId="state-row-menu" />
@@ -58,7 +61,7 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
                   const showText = look.show === 'always' || (look.show === 'auto' && frac >= SHOW_WHEN)
                   return (
                     <span
-                      key={j}
+                      key={`${look.tip}-${j}`}
                       className={`absolute flex items-center overflow-hidden whitespace-nowrap rounded-md border border-solid px-1 text-fg-neutral forced-color-adjust-none ${look.align === 'center' ? 'justify-center' : look.align === 'right' ? 'justify-end' : ''}`}
                       style={{
                         cursor: linked ? 'pointer' : undefined,
@@ -70,13 +73,14 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
                         borderColor: tokenColor(s.token),
                         borderWidth: look.lineWidth,
                       }}
-                      title={t('dashboards.chart.spanTitle', { name: row.name, text: s.text, from: formatTime(s.fromSec * 1000), to: formatTime(s.toSec * 1000) })}
+                      title={look.tip === 'none' || look.tip === 'multi' ? undefined : t('dashboards.chart.spanTitle', { name: row.name, text: s.text, from: formatTime(s.fromSec * 1000), to: formatTime(s.toSec * 1000) })}
+                      onMouseEnter={look.tip !== 'multi' ? undefined : titleOnEnter(() => `${formatTime(s.fromSec * 1000)}\n${allAt(rows.map((r) => ({ name: r.name, text: r.spans.find((x) => x.fromSec <= s.fromSec && s.fromSec < x.toSec)?.text ?? '' })), look.tipSort)}`)}
                       data-testid="state-span"
                       data-token={s.token}
                       data-text={s.text}
                       {...(linked ? { onClick: (e: { clientX: number; clientY: number }) => click.show(e, () => itemsOf(s.text, s),`${row.name} · ${s.text}`), 'data-menu': 'span' } : {})}
                     >
-                      {showText && <span className="truncate">{s.text}</span>}
+                      {showText && <span className={look.fillOpacity > FILL_MAX ? 'truncate rounded-sm bg-bg-layer-default px-0.5' : 'truncate'}>{s.text}</span>}
                     </span>
                   )
                 })}
@@ -89,21 +93,14 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
       </ul>
       {click.menu}
       <DragBand selection={axis.selection} />
+      {held.length < rows.length && <p className="shrink-0 text-xs text-fg-neutral-muted" role="status" data-testid="state-rows-left-out">{t('dashboards.chart.rowsLeftOut', { count: rows.length - held.length })}</p>}
       <RowPager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
-      <div className="flex justify-between pl-[20%] text-xs text-fg-neutral-muted" aria-hidden>
+      <div className="flex justify-between pl-[20%] text-xs text-fg-neutral-muted" style={look.nameWidth ? { paddingLeft: look.nameWidth } : undefined} aria-hidden>
         <span>{formatTime(fromMs)}</span>
         <span>{formatTime(toMs)}</span>
       </div>
-      {look.legend && legend.length > 0 && (
-        <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-fg-neutral-muted" data-testid="state-legend">
-          {legend.map((l) => (
-            <li key={`${l.text}|${l.token}`} className="flex items-center gap-1">
-              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full forced-color-adjust-none" style={{ background: tokenColor(l.token) }} />
-              <span className="truncate">{l.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      </div>
+      <StateLegend entries={legend} look={look} testId="state-legend" />
     </div>
   )
 }

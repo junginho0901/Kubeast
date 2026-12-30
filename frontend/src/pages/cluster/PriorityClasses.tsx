@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type PriorityClassInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -12,6 +13,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -59,10 +61,12 @@ export default function PriorityClasses() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: priorityClasses, isLoading } = useQuery({
+  const { data: listedPriorityClasses, isLoading } = useQuery({
     queryKey: ['cluster', 'priorityclasses'],
     queryFn: rowsFirst(() => api.getPriorityClasses(false)),
   })
+  const appFilter = useAppFilter('priorityclasses', { namespace: 'all', rows: listedPriorityClasses, listKey: ['cluster', 'priorityclasses'] })
+  const priorityClasses = appFilter.rows
   const canCreate = useCanCreate('resource.priorityclass.create', { group: 'scheduling.k8s.io', resource: 'priorityclasses' })
 
   useKubeWatchList({
@@ -147,7 +151,7 @@ export default function PriorityClasses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -169,7 +173,8 @@ export default function PriorityClasses() {
       source: 'base' as const,
       summary: `PriorityClass: ${total} (default: ${defaults})`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, defaults },
         ...summarizeList(pagedPCs as unknown as Record<string, unknown>[], {
           total: sortedPCs.length,
@@ -184,12 +189,12 @@ export default function PriorityClasses() {
         }),
       },
     }
-  }, [priorityClasses, pagedPCs, sortedPCs.length, currentPage, rowsPerPage, searchQuery])
+  }, [priorityClasses, pagedPCs, sortedPCs.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', 'priorityclasses'], () => api.getPriorityClasses(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', 'priorityclasses'], () => api.getPriorityClasses(true))))
 
   const createPCYamlTemplate = `apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
@@ -230,15 +235,20 @@ description: "Sample priority class"
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small"
-          aria-label={tr('priorityClasses.searchPlaceholder', 'Search priority classes by name, description or preemption policy…')}
-          placeholder={tr('priorityClasses.searchPlaceholder', 'Search priority classes by name, description or preemption policy…')}
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-          className="w-full"
-        />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small"
+            aria-label={tr('priorityClasses.searchPlaceholder', 'Search priority classes by name, description or preemption policy…')}
+            placeholder={tr('priorityClasses.searchPlaceholder', 'Search priority classes by name, description or preemption policy…')}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            className="w-full"
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat label={tr('priorityClasses.stats.total', 'Total')} value={cards.total} />
@@ -255,48 +265,50 @@ description: "Sample priority class"
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={800}>
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th width={250} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('priorityClasses.table.name', 'Name')}</Th>
-                <Th width={120} sort={sortKey === 'value' && sortDir} onSort={() => handleSort('value')} data-col="value">{tr('priorityClasses.table.value', 'Value')}</Th>
-                <Th width={130} sort={sortKey === 'globalDefault' && sortDir} onSort={() => handleSort('globalDefault')} data-col="globalDefault">{tr('priorityClasses.table.globalDefault', 'Global default')}</Th>
-                <Th width={180} className="col-optional" sort={sortKey === 'preemptionPolicy' && sortDir} onSort={() => handleSort('preemptionPolicy')} data-col="preemptionPolicy">{tr('priorityClasses.table.preemptionPolicy', 'Preemption policy')}</Th>
-                <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('priorityClasses.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedPCs.map((pc, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined}
-                  key={pc.name}
-                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
-                  {...openOnPress(() => openDetail({
-                    kind: 'PriorityClass',
-                    name: pc.name,
-                    rawJson: priorityClassToRawJson(pc),
-                  }))}
-                >
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{pc.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{pc.value}</td>
-                  <td className="py-3 px-4 text-xs">{pc.global_default ? tr('common.yes', 'Yes') : tr('common.no', 'No')}</td>
-                  <td className="col-optional py-3 px-4 text-xs font-mono">{pc.preemption_policy}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(pc.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={800}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th width={250} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('priorityClasses.table.name', 'Name')}</Th>
+                  <Th width={120} sort={sortKey === 'value' && sortDir} onSort={() => handleSort('value')} data-col="value">{tr('priorityClasses.table.value', 'Value')}</Th>
+                  <Th width={130} sort={sortKey === 'globalDefault' && sortDir} onSort={() => handleSort('globalDefault')} data-col="globalDefault">{tr('priorityClasses.table.globalDefault', 'Global default')}</Th>
+                  <Th width={180} className="col-optional" sort={sortKey === 'preemptionPolicy' && sortDir} onSort={() => handleSort('preemptionPolicy')} data-col="preemptionPolicy">{tr('priorityClasses.table.preemptionPolicy', 'Preemption policy')}</Th>
+                  <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('priorityClasses.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={5} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedPCs.map((pc, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined}
+                    key={pc.name}
+                    className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
+                    {...openOnPress(() => openDetail({
+                      kind: 'PriorityClass',
+                      name: pc.name,
+                      rawJson: priorityClassToRawJson(pc),
+                    }))}
+                  >
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{pc.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{pc.value}</td>
+                    <td className="py-3 px-4 text-xs">{pc.global_default ? tr('common.yes', 'Yes') : tr('common.no', 'No')}</td>
+                    <td className="col-optional py-3 px-4 text-xs font-mono">{pc.preemption_policy}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(pc.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={5} label={t('common.loading')} />}
 
-              {sortedPCs.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={5} resource="priorityclasses" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedPCs.length} columnCount={5} />
-          </Table>
-        </div>
-        <ListPager columnsId="cluster/priority-classes" currentPage={currentPage} totalPages={totalPages} total={sortedPCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+                {sortedPCs.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={5} resource="priorityclasses" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedPCs.length} columnCount={5} />
+            </Table>
+          </div>
+          <ListPager columnsId="cluster/priority-classes" currentPage={currentPage} totalPages={totalPages} total={sortedPCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

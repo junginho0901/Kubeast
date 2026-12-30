@@ -3,6 +3,7 @@
 // kept version, the preview and the import of a Grafana dashboard, and an export. The service answers a refusal with
 // its reason (detail) and a document it cannot take with the problems at their paths.
 
+import type { EditAccess } from './access'
 import type { dashboardsApi } from './api'
 import type { Dashboard, DashboardEnvelope, ExportFormat, ImportAnswer, ImportBody, ImportByNumberBody, ImportInput, ImportPreview, Problem, Visibility } from './model'
 import { asLinks } from './libraryPanels'
@@ -25,6 +26,9 @@ export function failureOf(err: unknown): Failure {
   return { status: e?.response?.status, ...(typeof code === 'string' ? { code } : {}), reason: errorText(err), ...(Array.isArray(problems) ? { problems: problems as Problem[] } : {}) }
 }
 
+/** Refused because the dashboard is "view only" for this person. */
+export const refusedViewOnlyBy = (err: unknown): boolean => failureOf(err).code === DASHBOARD_VIEW_ONLY
+
 /** Why a write was refused: the problems at their paths when the service names them, else its reason. */
 export function reasonOf(err: unknown): string {
   const f = failureOf(err)
@@ -37,13 +41,19 @@ export function reasonOf(err: unknown): string {
 export const DASHBOARD_LOCKED = 'dashboard_locked'
 /** The code of the 409 a dashboard kept from files answers a change with. */
 export const DASHBOARD_PROVISIONED = 'dashboard_provisioned'
+/** The code of a save that would show a dashboard to more people: 409 asks its owner, 403 refuses. */
+export const DASHBOARD_WIDENS = 'dashboard_widens'
+/** The code of the 403 a "view only" dashboard answers another's write with. */
+export const DASHBOARD_VIEW_ONLY = 'dashboard_view_only'
 
 export type SaveOutcome =
   | { kind: 'saved'; envelope: DashboardEnvelope }
   | { kind: 'invalid'; problems: Problem[] }
   // another save came in between: the version the dashboard is at now
   | { kind: 'conflict'; reason: string; current?: number }
-  | { kind: 'refused' | 'nameTaken' | 'tooLarge' | 'failed'; reason: string; locked?: boolean }
+  | { kind: 'refused' | 'nameTaken' | 'tooLarge' | 'failed'; reason: string; locked?: boolean; viewOnly?: boolean }
+  // the save would show it to more people: the owner is asked, then it goes again with confirmWiden
+  | { kind: 'widens'; reason: string }
 
 export interface SaveRequest {
   // the dashboard's id for an update; none creates it
@@ -52,6 +62,9 @@ export interface SaveRequest {
   visibility?: Visibility
   // with visibility team: the teams to share with
   teams?: number[]
+  // named only when the person changed it: a server without "view only" refuses a field it does not know
+  editAccess?: EditAccess
+  confirmWiden?: boolean
   message?: string
   // a create only (an update names none): the hours the new dashboard lasts
   expiresInHours?: number
@@ -73,6 +86,8 @@ export async function saveDashboard(api: Pick<Api, 'validate' | 'create' | 'upda
   }
   const body = {
     dashboard, ...(req.visibility ? { visibility: req.visibility } : {}), ...(req.visibility === 'team' && req.teams ? { teams: req.teams } : {}), ...(req.message?.trim() ? { message: req.message.trim() } : {}),
+    ...(req.editAccess ? { edit_access: req.editAccess } : {}),
+    ...(req.id && req.confirmWiden ? { confirm_widen: true } : {}),
     ...(!req.id && req.expiresInHours ? { expires_in_hours: req.expiresInHours } : {}),
   }
   try {
@@ -83,6 +98,8 @@ export async function saveDashboard(api: Pick<Api, 'validate' | 'create' | 'upda
     if (f.status === 400 && f.problems) return { kind: 'invalid', problems: f.problems }
     if (f.code === DASHBOARD_LOCKED) return { kind: 'refused', reason: f.reason, locked: true }
     if (f.code === DASHBOARD_PROVISIONED) return { kind: 'refused', reason: f.reason }
+    if (f.code === DASHBOARD_VIEW_ONLY) return { kind: 'refused', reason: f.reason, viewOnly: true }
+    if (f.status === 409 && f.code === DASHBOARD_WIDENS) return { kind: 'widens', reason: f.reason }
     if (f.status === 409) {
       const at = /is at version (\d+)/.exec(f.reason)
       return at ? { kind: 'conflict', reason: f.reason, current: Number(at[1]) } : { kind: 'nameTaken', reason: f.reason }
@@ -98,7 +115,7 @@ export async function saveDashboard(api: Pick<Api, 'validate' | 'create' | 'upda
 export type RestoreOutcome =
   | { kind: 'restored'; envelope: DashboardEnvelope; from: number }
   // the version is no longer kept, or the dashboard is gone
-  | { kind: 'missing' | 'refused' | 'conflict' | 'failed'; reason: string; locked?: boolean }
+  | { kind: 'missing' | 'refused' | 'conflict' | 'failed'; reason: string; locked?: boolean; viewOnly?: boolean }
 
 export const MAX_MESSAGE = 255
 
@@ -110,6 +127,7 @@ export async function restoreVersion(api: Pick<Api, 'restore'>, id: string, vers
   } catch (err) {
     const f = failureOf(err)
     if (f.status === 404) return { kind: 'missing', reason: f.reason }
+    if (f.code === DASHBOARD_VIEW_ONLY) return { kind: 'refused', reason: f.reason, viewOnly: true }
     if (f.status === 403 || f.code === DASHBOARD_PROVISIONED) return { kind: 'refused', reason: f.reason }
     if (f.code === DASHBOARD_LOCKED) return { kind: 'refused', reason: f.reason, locked: true }
     if (f.status === 409) return { kind: 'conflict', reason: f.reason }

@@ -37,6 +37,14 @@ in bash, zsh and PowerShell.
       --reset-then-reuse-values --set auth.cookieSecure=false in that case.
 {{- end }}
 
+{{ if eq (toString .Values.admin.enabled) "false" -}}
+[3] Sign in
+
+    The built-in admin account {{ .Values.admin.email }} is off (admin.enabled: false).
+    Sign in as another admin, or with single sign-on. To turn it back on:
+
+    helm upgrade {{ .Release.Name }} <chart> -n {{ $ns }} -f <your values> --set admin.enabled=true{{ if eq (toString .Values.auth.passwordLogin) "off" }} --set auth.passwordLogin=admin-only{{ end }}
+{{- else -}}
 [3] Sign in as admin
 
     ID         {{ .Values.admin.email }}
@@ -48,7 +56,18 @@ in bash, zsh and PowerShell.
     kubectl -n {{ $ns }} get secret {{ include "kubeast.secretsName" . }} -o go-template='{{ "{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}" }}'
 {{- end }}
 
+{{ if or .Release.IsUpgrade (eq (toString .Values.admin.changeAtFirstSignIn) "false") -}}
 [4] Change the admin password right after signing in
+{{- else -}}
+[4] The first sign-in asks for a new admin password
+
+    The Secret keeps the first one, which then no longer signs in.
+{{- end }}
+
+    To turn the built-in admin off (admin.enabled: false) later: make another
+    admin, sign in as them and see that user management opens, move this
+    account's API keys and alert rules, then turn it off.
+{{- end }}
 
 [5] Connect a cluster to manage
     With no cluster registered, the setup page (/setup) opens after sign-in.

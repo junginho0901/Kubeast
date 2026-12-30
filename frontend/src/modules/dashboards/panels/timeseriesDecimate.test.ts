@@ -63,7 +63,8 @@ import { byTestId, type FakeNode } from './fakeDom'
 import TimeseriesPanel from './TimeseriesPanel'
 import { decimate } from './seriesDraw'
 import { isolatedIndexes } from './timeseries'
-import { formatValue, formattedText } from '../format'
+import { formattedText } from '../format'
+import { formatValue } from '@/utils/valueFormat'
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {

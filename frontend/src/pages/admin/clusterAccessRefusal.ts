@@ -5,3 +5,10 @@ import { failureText } from '@/utils/failureText'
 export function refusalText(err: unknown): string | null {
   return err ? failureText(err) : null
 }
+
+// A refused addon change: the server's reason, and the keys it names as not held.
+export function addonRefusalText(err: unknown): string | null {
+  const missing = (err as { response?: { data?: { missing?: unknown } } } | null | undefined)?.response?.data?.missing
+  const reason = refusalText(err)
+  return reason && Array.isArray(missing) && missing.length ? `${reason} (${missing.join(', ')})` : reason
+}

@@ -21,7 +21,7 @@ export const authApi = {
     return data
   },
 
-  login: async (request: { email: string; password: string }): Promise<AuthResponse> => {
+  login: async (request: { email: string; password: string; new_password?: string }): Promise<AuthResponse> => {
     const { data } = await client.post('/auth/login', request)
     // The cookie now names this person: what the tab held for the session before (its live socket, chat answers on
     // their way) stops, whether or not that session signed out.

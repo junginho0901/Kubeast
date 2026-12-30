@@ -5,6 +5,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import DiffView from '@/pages/helm/modals/DiffView'
 import { isClusterGone } from '@/utils/clusterGone'
+import { failureText } from '@/utils/failureText'
 
 interface Props {
   namespace: string
@@ -46,7 +47,7 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
     return <p className="text-xs text-fg-neutral-muted py-2" data-testid="revision-diff-none-kept">{t('revisionDiff.notKept', 'The revision before this one is no longer kept, or this is the first one.')}</p>
   }
   if (q.isError) {
-    return <p className="text-xs text-fg-warning py-2" role="alert" data-testid="revision-diff-error">{t('revisionDiff.failed', 'The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.')}</p>
+    return <p className="text-xs text-fg-warning py-2" role="alert" data-testid="revision-diff-error">{t('revisionDiff.failed', 'The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.')} <span className="[overflow-wrap:anywhere]" data-testid="revision-diff-reason">{failureText(q.error)}</span></p>
   }
   if (!d) return null
   return (

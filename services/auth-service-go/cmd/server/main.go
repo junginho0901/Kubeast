@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +17,7 @@ import (
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -118,7 +121,7 @@ func main() {
 	var jwtMgr *security.JWTManager
 	if !cfg.MigrateOnly {
 		var err error
-		if jwtMgr, err = security.NewJWTManager(cfg.KeyDir, cfg.JWTIssuer, cfg.JWTAudience, cfg.JWTExpiresMinutes); err != nil {
+		if jwtMgr, err = security.NewJWTManager(cfg.KeyDir, cfg.JWTIssuer, cfg.JWTAudience, cfg.JWTExpiresMinutes, cfg.CookieSecure); err != nil {
 			slog.Error("failed to initialize JWT manager", "error", err)
 			os.Exit(1)
 		}
@@ -248,7 +251,8 @@ func main() {
 		slog.Info("access review enabled", "dormant_days", cfg.AccessReview.DormantDays, "interval_days", cfg.AccessReview.IntervalDays)
 	}
 	// Signed-out sign-ins stop mattering once every token of them has expired.
-	go signins.Run(ctx, signins.Cleaner{Store: repo, Keep: signins.KeepFor(time.Duration(cfg.JWTExpiresMinutes) * time.Minute)}, 10*time.Minute)
+	go signins.Run(ctx, signins.Cleaner{Store: repo, Keep: signins.KeepFor(time.Duration(cfg.JWTExpiresMinutes) * time.Minute),
+		CountKeep: signins.KeepCountsFor(time.Duration(cfg.SessionAbsoluteHours)*time.Hour, time.Duration(cfg.JWTExpiresMinutes)*time.Minute)}, 10*time.Minute)
 	// Dormant accounts: lock accounts with no activity for Days, every
 	// SweepHours. The handler's "sweep now" uses the same sweeper.
 	dormantSweeper := dormant.Sweeper{Store: repo, Audit: auditStore, Days: cfg.DormantAccounts.Days, ExemptAdmins: cfg.DormantAccounts.ExemptAdmins}
@@ -301,15 +305,26 @@ func main() {
 		slog.Info("removed renamed tool permissions from roles", "roles", removed)
 	}
 	warnRoleSettings(ctx, repo, cfg)
+	warnAddonClusters(ctx, repo, cfg)
 
 	// Bootstrap default users
-	bootstrapUsers(ctx, repo, cfg)
+	bootstrapUsers(ctx, repo, auditStore, cfg)
 	if cfg.BootstrapDemoUsers {
 		if ids, err := repo.ListClusterIDs(ctx); err != nil {
 			slog.Warn("demo accounts: list clusters", "error", err)
 		} else {
 			grantDemoClusterRoles(ctx, repo, cfg, ids)
 		}
+	}
+
+	// The built-in admin turned off: end what it holds and watch that another admin can get in (admin_switch.go).
+	if rule := handler.AdminRule(cfg); rule != nil {
+		watch := &adminOffWatch{store: repo, rule: *rule, log: slog.Default(), passwordOff: cfg.PasswordLogin == "off"}
+		if err := watch.start(ctx); err != nil {
+			slog.Error("admin.enabled is false and the built-in admin's tokens could not be ended", "error", err)
+			os.Exit(1)
+		}
+		go watch.run(ctx, adminOffEvery)
 	}
 
 	// Auth middleware (validates tokens using local public key, no JWKS fetch needed)
@@ -362,6 +377,7 @@ func main() {
 		slog.Info("google group lookup on", "domain", gg.Domain)
 	}
 	roleHandler := handler.NewRoleHandler(repo, auditStore, cfg.ImpersonationCustomRoles)
+	roleHandler.SetSignInSettings(cfg)
 	setupHandler := handler.NewSetupHandler(cfg, registry, secretStore, auditStore)
 	clustersHandler := handler.NewClustersHandler(registry, secretStore, auditStore, cfg)
 	setupHandler.SetRegisterCodesReady(clustersHandler.RegisterCodesReady)
@@ -496,7 +512,11 @@ func bootstrapNameError(name, email string) error {
 	return nil
 }
 
-func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config.Config) {
+// bootstrapUsers creates the built-in admin account, and the demo accounts with BOOTSTRAP_DEMO_USERS, when missing;
+// an account already there is left as it is. The admin account made here gets a temporary password when
+// DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN is on and a user.account.provision row as system; the demo accounts, for local
+// development only, get neither.
+func bootstrapUsers(ctx context.Context, repo *repository.Repository, auditStore audit.Writer, cfg config.Config) {
 	if cfg.DefaultAdminPassword == "change-me-do-not-use-in-prod" {
 		// Outside DEBUG the service does not start with a guessable admin
 		// password: the Helm chart generates one and install-docker.sh writes
@@ -558,12 +578,36 @@ func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		}
+		builtin := u.email == cfg.DefaultAdminEmail
+		if builtin && cfg.ChangeAtFirstSignIn() {
+			user.SetTemporary(now)
+		}
 
-		if err := repo.CreateUser(ctx, user); err != nil {
+		err = repo.CreateUser(ctx, user)
+		// Two pods of a first install both try: the one that lost made nothing and records nothing.
+		var taken *pgconn.PgError
+		if builtin && !(errors.As(err, &taken) && taken.Code == "23505") {
+			recordBootstrapAdmin(ctx, auditStore, user, err)
+		}
+		if err != nil {
 			slog.Error("failed to create bootstrap user", "email", u.email, "error", err)
 		} else {
 			slog.Info("bootstrap user created", "email", u.email, "role", u.roleName)
 		}
+	}
+}
+
+// recordBootstrapAdmin writes the first start's row for the built-in admin account. Best-effort: the start goes on
+// without it.
+func recordBootstrapAdmin(ctx context.Context, auditStore audit.Writer, user *model.User, createErr error) {
+	rec := audit.Record{Service: audit.ServiceAuth, Action: "user.account.provision", ActorUserID: "system", ActorEmail: "bootstrap",
+		TargetType: "user", TargetID: user.ID, TargetEmail: user.Email, Result: audit.ResultSuccess}
+	rec.After, _ = json.Marshal(map[string]any{"method": "bootstrap", "role": user.RoleName, "must_change": user.TemporaryPassword()})
+	if createErr != nil {
+		rec.Result, rec.Error = audit.ResultFailure, createErr.Error()
+	}
+	if _, err := auditStore.Write(ctx, rec); err != nil {
+		slog.Warn("bootstrap admin: the audit row was not written", "email", user.Email, "error", err)
 	}
 }
 
@@ -590,7 +634,7 @@ func grantDemoClusterRoles(ctx context.Context, repo *repository.Repository, cfg
 			if _, ok := have[id]; ok {
 				continue
 			}
-			if err := repo.SetUserClusterRole(ctx, user.ID, id, role.ID, nil); err != nil {
+			if _, err := repo.SetUserClusterRole(ctx, user.ID, id, role.ID, nil); err != nil {
 				slog.Warn("demo accounts: grant", "email", d.email, "cluster", id, "error", err)
 				continue
 			}

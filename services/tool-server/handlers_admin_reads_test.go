@@ -117,9 +117,9 @@ const (
 	reviewUserBob = `{"email":"bob@example.com","name":"Bob","team":"","auth_source":"local","global_role":"Member","created_at":"2026-01-02T00:00:00Z","last_login_at":null,"cluster_roles":2,"api_keys":1,"temporary_grants":1,"flags":["never_logged_in","dormant"]}`
 	reviewUserCho = `{"email":"cho@example.com","name":"Cho","team":"dev","auth_source":"local","global_role":"Member","created_at":"2026-01-03T00:00:00Z","last_login_at":"2026-10-01T00:00:00Z","locked_until":"2026-12-01T00:00:00Z","dormant_locked_at":"2026-10-02T00:00:00Z","cluster_roles":1,"api_keys":0,"temporary_grants":0,"flags":["locked"]}`
 
-	reviewGrantProd  = `{"user_email":"bob@example.com","cluster":"prod-seoul","role":"Write","namespaces":["shop","pay"],"granted_via":"permanent","flags":[]}`
-	reviewGrantAlpha = `{"user_email":"bob@example.com","cluster":"alpha","role":"Write","granted_via":"request:rq1","expires_at":"2026-11-08T00:00:00Z","restore_role":"Read","flags":["temporary"]}`
-	reviewGrantCho   = `{"user_email":"cho@example.com","cluster":"prod-seoul","role":"Read","granted_via":"permanent","flags":[]}`
+	reviewGrantProd  = `{"user_email":"bob@example.com","cluster":"prod-seoul","role":"Write","namespaces":["shop","pay"],"granted_via":"permanent","flags":[],"addons":[]}`
+	reviewGrantAlpha = `{"user_email":"bob@example.com","cluster":"alpha","role":"Write","granted_via":"request:rq1","expires_at":"2026-11-08T00:00:00Z","restore_role":"Read","flags":["temporary"],"addons":["dashboard-write"]}`
+	reviewGrantCho   = `{"user_email":"cho@example.com","cluster":"prod-seoul","role":"Read","granted_via":"permanent","flags":[],"addons":[]}`
 
 	reviewKeyCI  = `{"owner_email":"ann@example.com","name":"ci","key_prefix":"kbk_abcd1234","clusters":["self"],"role_ceiling":"Read","created_at":"2026-01-01T00:00:00Z","expires_at":"2026-02-01T00:00:00Z","last_used_at":null,"flags":["expired"]}`
 	reviewKeyBot = `{"owner_email":"bob@example.com","name":"bot","key_prefix":"kbk_efgh5678","clusters":[],"role_ceiling":"Write","created_at":"2026-01-01T00:00:00Z","expires_at":"2027-02-01T00:00:00Z","last_used_at":"2026-11-01T00:00:00Z","last_used_ip":"10.0.0.9","flags":[]}`
@@ -242,6 +242,8 @@ func TestAccessReview_SearchFindsWhatTheScreensSearchBoxFinds(t *testing.T) {
 		{"cluster_roles", " shop ", "[" + reviewGrantProd + "]"},
 		{"cluster_roles", "request:rq1", "[" + reviewGrantAlpha + "]"},
 		{"cluster_roles", "temporary", "[" + reviewGrantAlpha + "]"},
+		{"cluster_roles", "dashboard-write", "[" + reviewGrantAlpha + "]"},
+		{"cluster_roles", "Dashboard write", "[" + reviewGrantAlpha + "]"},
 		// Columns the screen's box does not look in are not searched here either.
 		{"cluster_roles", "2026-11-08", "[]"},
 		{"cluster_roles", "Read", "[" + reviewGrantCho + "]"},

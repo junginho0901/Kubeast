@@ -70,7 +70,7 @@ POD_LOG = "k8s_get_pod_logs"
 SOURCES: tuple[tuple[str, frozenset[str]], ...] = (
     ("objects", frozenset({
         "get_cluster_overview", "issues", "k8s_get_resources", "k8s_get_resource_yaml", "k8s_describe_resource",
-        "k8s_jq_query", "k8s_tabular_query", "k8s_count", "resource_graph", "storage_summary"})),
+        "k8s_jq_query", "k8s_tabular_query", "k8s_count", "resource_graph", "storage_summary", "applications"})),
     ("events", frozenset({"k8s_get_events", "k8s_describe_resource", "timeline"})),
     ("changes", frozenset({"timeline", "helm_read", "gitops_status"})),
     ("logs", frozenset({"k8s_get_pod_logs", "logsearch", "logs_query", "logs_patterns", "logfiles"})),

@@ -23,6 +23,7 @@ import { GatewayFilters } from './gateways/GatewayFilters'
 import { GatewayTable } from './gateways/GatewayTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
@@ -52,7 +53,7 @@ export default function Gateways() {
     staleTime: 30000,
   })
 
-  const { data: gateways, isLoading } = useQuery({
+  const { data: listedGateways, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['gateway', 'gateways', selectedNamespace],
     queryFn: () => (
@@ -61,6 +62,8 @@ export default function Gateways() {
         : api.getGateways(selectedNamespace, false)
     ),
   })
+  const appFilter = useAppFilter('gateways', { namespace: selectedNamespace, rows: listedGateways, listKey: ['gateway', 'gateways', selectedNamespace] })
+  const gateways = appFilter.rows
   const served = useKindServed('gateways')
   const canCreate = useCanCreate('resource.gateway.create', { group: 'gateway.networking.k8s.io', resource: 'gateways', namespace: selectedNamespace }) && served
 
@@ -160,7 +163,7 @@ export default function Gateways() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -181,7 +184,8 @@ export default function Gateways() {
       source: 'base' as const,
       summary: `${broken.mark}${nsLabel} Gateway: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, programmed: gateways.filter((g) => g.programmed).length, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGateways as unknown as Record<string, unknown>[], {
           total: sortedGateways.length,
@@ -197,14 +201,14 @@ export default function Gateways() {
         }),
       },
     }
-  }, [gateways, pagedGateways, sortedGateways.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [gateways, pagedGateways, sortedGateways.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['gateway', 'gateways', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['gateway', 'gateways', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllGateways(true)
-      : api.getGateways(selectedNamespace, true)))
+      : api.getGateways(selectedNamespace, true))))
 
   const createGatewayYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -264,7 +268,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('gatewaysPage.searchPlaceholder', 'Search gateways by name, namespace, class, status or count…')}
         allNamespacesLabel={tr('gatewaysPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('gatewaysPage.stats.total', 'Total')} value={cards.total} />
@@ -282,27 +289,29 @@ spec:
         </p>
       )}
 
-      <GatewayTable
-        pagedGateways={pagedGateways}
-        sortedGatewaysLength={sortedGateways.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <GatewayTable
+          pagedGateways={pagedGateways}
+          sortedGatewaysLength={sortedGateways.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

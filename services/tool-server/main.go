@@ -431,6 +431,11 @@ func buildToolRegistry() map[string]ToolDefinition {
 		Handler:     handleResourceGraph,
 	})
 	register(ToolDefinition{
+		Name:        "applications",
+		Description: "The Applications screen: each application with its status, or one application's objects",
+		Handler:     handleApplications,
+	})
+	register(ToolDefinition{
 		Name:        "timeline",
 		Description: "The Timeline screen's change history: events and rollout revisions of a namespace, one object or every namespace in a time window; view changes lists what changed in it",
 		Handler:     handleTimeline,

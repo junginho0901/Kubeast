@@ -1,0 +1,217 @@
+### absent
+== dom
+<div>
+ <div class="@08c00171" data-remaining="-159.399554" data-state="crit" data-testid="slo-panel">
+  <div class="@b1285155">
+   <span class="text-3xl font-semibold" data-testid="slo-availability" style="color:var(--color-state-crit)">
+    "83.96"
+    "%"
+   <span class="@dcd71659">
+    "Succeeded"
+    " · "
+    "Objective 99.9%"
+  <div aria-label="83.96% of calls succeeded against 99.9%; -15940% of the error budget is left." data-testid="slo-budget" role="img">
+   <div class="@eb6b5ace">
+    <div class="h-2 rounded" style="background:var(--color-state-crit);width:0%">
+   <p class="@13d85e67">
+    "Error budget left"
+    ": "
+    "-15940"
+    "% "
+    <span data-testid="slo-mark">
+     "×"
+  <p class="@dcd71659" data-testid="slo-burn">
+   "Budget spent at 160.4 times the allowed pace"
+  <p class="@dcd71659">
+   "5131 failed of 31992 calls"
+  <span class="sr-only" data-testid="slo-summary">
+   "83.96% of calls succeeded against 99.9%; -15940% of the error budget is left."
+   ", "
+   "budget overspent"
+== csv
+time,"A: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","A: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","A: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}","B: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","B: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","B: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,99.074,76.881,9391.619,90.191,289.727,1436.737
+2026-01-15T00:05:00.000Z,98.776,391.684,8114.694,92.822,964.597,616.472
+2026-01-15T00:10:00.000Z,35.991,266.465,0,41.154,203.497,0
+2026-01-15T00:15:00.000Z,70.164,297.215,-12.5,48.671,869.364,-12.5
+2026-01-15T00:20:00.000Z,76.203,105.002,776.425,71.741,901.116,9020.073
+2026-01-15T00:25:00.000Z,5.305,241.829,5515.281,51.435,432.823,3434.122
+2026-01-15T00:30:00.000Z,88.625,243.827,4517.46,23.126,811.822,1299.714
+2026-01-15T00:35:00.000Z,95.566,963.002,520.703,40.427,658.523,4845.698
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@08c00171" data-remaining="-415.666667" data-state="crit" data-testid="slo-panel">
+  <div class="@b1285155">
+   <span class="text-3xl font-semibold" data-testid="slo-availability" style="color:var(--color-state-crit)">
+    "58.333"
+    "%"
+   <span class="@dcd71659">
+    "Succeeded"
+    " · "
+    "Objective 99.9%"
+  <div aria-label="58.333% of calls succeeded against 99.9%; -41566.7% of the error budget is left." data-testid="slo-budget" role="img">
+   <div class="@eb6b5ace">
+    <div class="h-2 rounded" style="background:var(--color-state-crit);width:0%">
+   <p class="@13d85e67">
+    "Error budget left"
+    ": "
+    "-41566.7"
+    "% "
+    <span data-testid="slo-mark">
+     "×"
+  <p class="@dcd71659" data-testid="slo-burn">
+   "Budget spent at 416.67 times the allowed pace"
+  <p class="@dcd71659">
+   "5 failed of 12 calls"
+  <span class="sr-only" data-testid="slo-summary">
+   "58.333% of calls succeeded against 99.9%; -41566.7% of the error budget is left."
+   ", "
+   "budget overspent"
+== csv
+time,"A: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","A: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","A: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}","B: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","B: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","B: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,1,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1,1,1,0
+2026-01-15T00:10:00.000Z,0,0,0,0,0,1
+2026-01-15T00:15:00.000Z,1,0,1,0,1,0
+2026-01-15T00:20:00.000Z,1,0,0,1,1,0
+2026-01-15T00:25:00.000Z,0,0,0,1,0,0
+2026-01-15T00:30:00.000Z,1,0,1,0,1,0
+2026-01-15T00:35:00.000Z,1,1,1,0,1,0
+
+
+### full
+== dom
+<div>
+ <div class="@08c00171" data-remaining="-159.399554" data-state="crit" data-testid="slo-panel">
+  <div class="@b1285155">
+   <span class="text-3xl font-semibold" data-testid="slo-availability" style="color:var(--color-state-crit)">
+    "83.96"
+    "%"
+   <span class="@dcd71659">
+    "Succeeded"
+    " · "
+    "Objective 99.9%"
+  <div aria-label="83.96% of calls succeeded against 99.9%; -15940% of the error budget is left." data-testid="slo-budget" role="img">
+   <div class="@eb6b5ace">
+    <div class="h-2 rounded" style="background:var(--color-state-crit);width:0%">
+   <p class="@13d85e67">
+    "Error budget left"
+    ": "
+    "-15940"
+    "% "
+    <span data-testid="slo-mark">
+     "×"
+  <p class="@dcd71659" data-testid="slo-burn">
+   "Budget spent at 160.4 times the allowed pace"
+  <p class="@dcd71659">
+   "5131 failed of 31992 calls"
+  <span class="sr-only" data-testid="slo-summary">
+   "83.96% of calls succeeded against 99.9%; -15940% of the error budget is left."
+   ", "
+   "budget overspent"
+== csv
+time,"A: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","A: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","A: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}","B: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","B: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","B: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,99.074,76.881,9391.619,90.191,289.727,1436.737
+2026-01-15T00:05:00.000Z,98.776,391.684,8114.694,92.822,964.597,616.472
+2026-01-15T00:10:00.000Z,35.991,266.465,0,41.154,203.497,0
+2026-01-15T00:15:00.000Z,70.164,297.215,-12.5,48.671,869.364,-12.5
+2026-01-15T00:20:00.000Z,76.203,105.002,776.425,71.741,901.116,9020.073
+2026-01-15T00:25:00.000Z,5.305,241.829,5515.281,51.435,432.823,3434.122
+2026-01-15T00:30:00.000Z,88.625,243.827,4517.46,23.126,811.822,1299.714
+2026-01-15T00:35:00.000Z,95.566,963.002,520.703,40.427,658.523,4845.698
+
+
+### no value
+== dom
+<div>
+ <div class="@08c00171" data-remaining="1" data-state="ok" data-testid="slo-panel">
+  <div class="@b1285155">
+   <span class="text-3xl font-semibold" data-testid="slo-availability" style="color:var(--color-neutral)">
+    "100"
+    "%"
+   <span class="@dcd71659">
+    "Succeeded"
+    " · "
+    "Objective 99.9%"
+  <div aria-label="100% of calls succeeded against 99.9%; 100% of the error budget is left." data-testid="slo-budget" role="img">
+   <div class="@eb6b5ace">
+    <div class="h-2 rounded" style="background:var(--color-neutral);width:100%">
+   <p class="@13d85e67">
+    "Error budget left"
+    ": "
+    "100"
+    "% "
+  <p class="@dcd71659" data-testid="slo-burn">
+   "Budget spent at 0 times the allowed pace"
+  <p class="@dcd71659">
+   "0 failed of 29310 calls"
+  <span class="sr-only" data-testid="slo-summary">
+   "100% of calls succeeded against 99.9%; 100% of the error budget is left."
+   ", "
+   "within the objective"
+== csv
+time,"A: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","A: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","A: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}","B: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","B: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","B: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,99.074,,9391.619,90.191,,1436.737
+2026-01-15T00:05:00.000Z,98.776,,8114.694,92.822,,616.472
+2026-01-15T00:10:00.000Z,35.991,,0,41.154,,0
+2026-01-15T00:15:00.000Z,70.164,,-12.5,48.671,,-12.5
+2026-01-15T00:20:00.000Z,76.203,,776.425,71.741,,9020.073
+2026-01-15T00:25:00.000Z,5.305,,5515.281,51.435,,3434.122
+2026-01-15T00:30:00.000Z,88.625,,4517.46,23.126,,1299.714
+2026-01-15T00:35:00.000Z,,,520.703,,,4845.698
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+@@ 3
+-  <div class="@08c00171" data-remaining="-159.399554" data-state="crit" data-testid="slo-panel">
++  <div class="@08c00171" data-remaining="1" data-state="ok" data-testid="slo-panel">
+-    <span class="text-3xl font-semibold" data-testid="slo-availability" style="color:var(--color-state-crit)">
+-     "83.96"
++    <span class="text-3xl font-semibold" data-testid="slo-availability" style="color:var(--color-neutral)">
++     "100"
+@@ 12
+-   <div aria-label="83.96% of calls succeeded against 99.9%; -15940% of the error budget is left." data-testid="slo-budget" role="img">
++   <div aria-label="100% of calls succeeded against 99.9%; 100% of the error budget is left." data-testid="slo-budget" role="img">
+-     <div class="h-2 rounded" style="background:var(--color-state-crit);width:0%">
++     <div class="h-2 rounded" style="background:var(--color-neutral);width:100%">
+@@ 18
+-     "-15940"
++     "100"
+-     <span data-testid="slo-mark">
+-      "×"
+@@ 23
+-    "Budget spent at 160.4 times the allowed pace"
++    "Budget spent at 0 times the allowed pace"
+-    "5131 failed of 31992 calls"
++    "0 failed of 29310 calls"
+-    "83.96% of calls succeeded against 99.9%; -15940% of the error budget is left."
++    "100% of calls succeeded against 99.9%; 100% of the error budget is left."
+-    "budget overspent"
++    "within the objective"
+@@ 32
+- 2026-01-15T00:00:00.000Z,99.074,76.881,9391.619,90.191,289.727,1436.737
+- 2026-01-15T00:05:00.000Z,98.776,391.684,8114.694,92.822,964.597,616.472
+- 2026-01-15T00:10:00.000Z,35.991,266.465,0,41.154,203.497,0
+- 2026-01-15T00:15:00.000Z,70.164,297.215,-12.5,48.671,869.364,-12.5
+- 2026-01-15T00:20:00.000Z,76.203,105.002,776.425,71.741,901.116,9020.073
+- 2026-01-15T00:25:00.000Z,5.305,241.829,5515.281,51.435,432.823,3434.122
+- 2026-01-15T00:30:00.000Z,88.625,243.827,4517.46,23.126,811.822,1299.714
+- 2026-01-15T00:35:00.000Z,95.566,963.002,520.703,40.427,658.523,4845.698
++ 2026-01-15T00:00:00.000Z,99.074,,9391.619,90.191,,1436.737
++ 2026-01-15T00:05:00.000Z,98.776,,8114.694,92.822,,616.472
++ 2026-01-15T00:10:00.000Z,35.991,,0,41.154,,0
++ 2026-01-15T00:15:00.000Z,70.164,,-12.5,48.671,,-12.5
++ 2026-01-15T00:20:00.000Z,76.203,,776.425,71.741,,9020.073
++ 2026-01-15T00:25:00.000Z,5.305,,5515.281,51.435,,3434.122
++ 2026-01-15T00:30:00.000Z,88.625,,4517.46,23.126,,1299.714
++ 2026-01-15T00:35:00.000Z,,,520.703,,,4845.698
+### classes
+@08c00171 flex h-full min-h-0 flex-col justify-center gap-2
+@13d85e67 pt-1 text-xs text-fg-neutral
+@b1285155 flex items-baseline gap-2
+@dcd71659 text-xs text-fg-neutral-muted
+@eb6b5ace h-2 w-full rounded bg-bg-neutral-weak

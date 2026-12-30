@@ -1,0 +1,81 @@
+suite: OIDC groups that give cluster addons — env and guards
+templates:
+  - configmap.yaml
+set:
+  auth.oidc.enabled: true
+  auth.oidc.issuerUrl: https://keycloak.example.com/realms/kubeast
+  auth.oidc.clientId: client
+  auth.oidc.clientSecret: secret
+  auth.oidc.redirectUrl: http://localhost:30080/api/v1/auth/oidc/callback
+tests:
+  - it: is off by default — no env
+    asserts:
+      - notExists:
+          path: data.OIDC_CLUSTER_ADDON_GROUP_PREFIX
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.OIDC_CLUSTER_ADDON_GROUP_MAPPING
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: passes the prefix and a mapping that names a group twice
+    set:
+      auth.oidc.clusterAddonGroupPrefix: "kubeast:addon:"
+      auth.oidc.clusterAddonGroupMapping: ["dev=alpha:dashboard-write", "dev=beta:dashboard-write"]
+    asserts:
+      - equal:
+          path: data.OIDC_CLUSTER_ADDON_GROUP_PREFIX
+          value: "kubeast:addon:"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_CLUSTER_ADDON_GROUP_MAPPING
+          value: dev=alpha:dashboard-write,dev=beta:dashboard-write
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: takes a mapping written as one string
+    set:
+      auth.oidc.clusterAddonGroupMapping: "dev=alpha:dashboard-write,dev=beta:dashboard-write"
+    asserts:
+      - equal:
+          path: data.OIDC_CLUSTER_ADDON_GROUP_MAPPING
+          value: dev=alpha:dashboard-write,dev=beta:dashboard-write
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders nothing while OIDC is off
+    set:
+      auth.oidc.enabled: false
+      auth.oidc.clusterAddonGroupMapping: ["dev=alpha:nothing"]
+    asserts:
+      - notExists:
+          path: data.OIDC_CLUSTER_ADDON_GROUP_MAPPING
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: refuses an entry with no cluster
+    set:
+      auth.oidc.clusterAddonGroupMapping: ["dev=dashboard-write"]
+    asserts:
+      - failedTemplate:
+          errorPattern: "want <group>=<cluster-id>:<addon>"
+  - it: refuses an unknown addon
+    set:
+      auth.oidc.clusterAddonGroupMapping: ["dev=alpha:pod-delete"]
+    asserts:
+      - failedTemplate:
+          errorPattern: "unknown addon"
+  - it: refuses a prefix that overlaps the cluster prefix
+    set:
+      auth.oidc.clusterAddonGroupPrefix: "kubeast:"
+    asserts:
+      - failedTemplate:
+          errorPattern: "overlaps auth.oidc.clusterGroupPrefix"
+  - it: refuses a prefix that overlaps the team prefix
+    set:
+      auth.oidc.clusterAddonGroupPrefix: kubeast-
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.prefix: kubeast-team-
+    asserts:
+      - failedTemplate:
+          errorPattern: "overlaps auth.oidc.teamSync.prefix"
+  - it: refuses a team mapping of an addon group
+    set:
+      auth.oidc.clusterAddonGroupPrefix: "kubeast:addon:"
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["kubeast:addon:x=x"]
+    asserts:
+      - failedTemplate:
+          errorPattern: "starts with auth.oidc.clusterAddonGroupPrefix"

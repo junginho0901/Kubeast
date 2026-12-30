@@ -338,7 +338,7 @@ kubectl delete crd modelconfigs.ai.kubeast.io     # ModelConfig가 전부 같이
 화면에서 비밀번호를 확인하지 못했다면 다음 명령으로 언제든 다시 조회할 수 있습니다.
 
 ```bash
-# K8s / Helm — 비밀번호를 그대로 출력합니다(bash, zsh, PowerShell 모두)
+# K8s / Helm — 비밀번호를 그대로 출력합니다(bash, zsh, PowerShell 모두). 빈 줄이면 Secret에 그 키가 없거나 값이 비었습니다
 kubectl -n kubeast get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'
 
 # Docker — .env 파일의 DEFAULT_ADMIN_PASSWORD
@@ -351,7 +351,7 @@ EKS 예시처럼 `secrets.existingSecret`을 쓰면 차트는 `kubeast-secrets`�
 
 #### admin 계정에 못 들어갈 때
 
-admin 비밀번호를 잊었거나, 로그인 실패로 계정이 잠겼거나, Admin 역할을 잃었다면 auth-service가 실행되는 환경에서 `reset-admin`을 실행하세요. 복구에는 Secret의 `DEFAULT_ADMIN_PASSWORD`를 사용합니다(Docker에서는 `.env`). 계정에 이 비밀번호와 Admin 역할을 설정하고 잠금을 해제한 뒤 기존 세션을 종료합니다. admin 계정을 이미 삭제했다면 다시 만듭니다. 비밀번호는 출력하지 않으며 복구 작업은 감사 로그에 `user.account.recover`로 남습니다.
+admin 비밀번호를 잊었거나, 로그인 실패로 계정이 잠겼거나, Admin 역할을 잃었다면 auth-service가 실행되는 환경에서 `reset-admin`을 실행하세요. 복구에는 Secret의 `DEFAULT_ADMIN_PASSWORD`를 사용합니다(Docker에서는 `.env`). 계정에 이 비밀번호와 Admin 역할을 설정하고 잠금을 해제한 뒤 기존 세션을 종료합니다. admin 계정을 이미 삭제했다면 다시 만듭니다. 비밀번호는 출력하지 않으며 복구 작업은 감사 로그에 `user.account.recover`로 남습니다. 이 비밀번호는 [임시 비밀번호](configuration.md#임시-비밀번호)라 로그인할 때 새로 정합니다(`admin.changeAtFirstSignIn: false`면 그대로 씁니다).
 
 ```bash
 # K8s / Helm
@@ -368,7 +368,7 @@ docker compose exec auth-service /app/server reset-admin
 
 ### 3. 로그인 후 클러스터 연결 (Connect your cluster)
 
-먼저 `admin` 계정으로 로그인하고 바로 비밀번호를 변경하세요. 등록된 클러스터가 없으면 `/setup` 마법사가 열립니다. 마법사와 해당 API를 사용하려면 관리자 권한이 필요합니다.
+먼저 `admin` 계정으로 로그인하세요. 첫 로그인에서는 새 비밀번호를 정해야 들어갈 수 있습니다(`admin.changeAtFirstSignIn: false`면 로그인한 뒤 바로 비밀번호를 변경하세요). 등록된 클러스터가 없으면 `/setup` 마법사가 열립니다. 마법사와 해당 API를 사용하려면 관리자 권한이 필요합니다.
 
 - **Use this cluster** — Kubeast가 실행 중인 클러스터에 ServiceAccount 권한으로 자동 연결합니다. 이 방식으로 등록하면 Kubeast가 설치 클러스터를 식별해 [자체 Namespace의 보호 대상 작업을 전역 관리자에게만 허용](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)합니다.
   - kubeconfig로 등록할 때도 `kube-system` UID로 클러스터를 식별합니다. 이미 등록된 클러스터로 확인되면 Use this cluster와 kubeconfig 어느 방식으로 다시 등록해도 거절하고 이미 있는 이름을 알려 줍니다.

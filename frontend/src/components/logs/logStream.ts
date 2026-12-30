@@ -90,6 +90,8 @@ export function parsePodEnd(data: string): PodEnd | null {
 export interface Refusal {
   status: number
   reason: string
+  code?: string
+  cluster?: string
 }
 
 export function parseRefusal(data: string): Refusal | null {

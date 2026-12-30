@@ -15,6 +15,8 @@ const g = vi.hoisted(() => ({
   nodes: [] as unknown[],
   traffic: undefined as unknown,
   layers: [] as unknown[],
+  answered: undefined as string | undefined,
+  layoutBasis: undefined as unknown,
 }))
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-router-dom', () => ({
@@ -36,7 +38,7 @@ const graph = {
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
-    data: queryKey[0] === 'namespaces' ? [{ name: 'default' }, { name: 'shop' }] : queryKey[0] === 'resource-graph' ? graph : queryKey[0] === 'network-traffic' ? g.traffic : queryKey[0] === 'prometheus-status' && g.traffic ? { available: true } : undefined,
+    data: queryKey[0] === 'namespaces' ? [{ name: 'default' }, { name: 'shop' }] : queryKey[0] === 'resource-graph' ? (g.answered ? { ...graph, groupedBy: g.answered } : graph) : queryKey[0] === 'network-traffic' ? g.traffic : queryKey[0] === 'prometheus-status' && g.traffic ? { available: true } : undefined,
     isLoading: false, isFetching: false, error: null, refetch: async () => ({}),
   }),
 }))
@@ -53,12 +55,13 @@ vi.mock('@xyflow/react', () => ({
   Handle: () => null, Position: {}, BaseEdge: () => null, EdgeLabelRenderer: () => null,
 }))
 vi.mock('./resource-graph/useResourceGraphLayout', () => ({
-  useResourceGraphLayout: () => ({ nodes: g.nodes, edges: [], onNodesChange: () => {}, onEdgesChange: () => {}, layoutReady: true, selfLoops: 0, routed: false, shown: { nodes: 3, edges: 2 }, related: g.related, canResetLayout: false, resetLayout: () => {}, onNodeDragStop: () => {} }),
+  useResourceGraphLayout: ({ groupBy }: { groupBy: unknown }) => ((g.layoutBasis = groupBy), { nodes: g.nodes, edges: [], onNodesChange: () => {}, onEdgesChange: () => {}, layoutReady: true, selfLoops: 0, routed: false, shown: { nodes: 3, edges: 2 }, related: g.related, canResetLayout: false, resetLayout: () => {}, onNodeDragStop: () => {} }),
 }))
 
 import ResourceGraph from './ResourceGraph'
 import { PathBar } from './resource-graph/PathBar'
 import { PodGroupList } from './resource-graph/PodGroupList'
+import { Glance } from './resource-graph/Glance'
 import { ResourceGraphHeader } from './resource-graph/ResourceGraphHeader'
 
 const { install } = fakeDocument()
@@ -71,6 +74,8 @@ beforeEach(() => {
   g.nodes = []
   g.traffic = undefined
   g.layers = []
+  g.answered = undefined
+  g.layoutBasis = undefined
 })
 afterEach(() => { fakeUnmount() })
 
@@ -222,6 +227,26 @@ describe('Resource Graph path and selection', () => {
     const nodes = flow(page()).nodes as Node[]
     expect(nodes.find((n) => n.id === box.id)?.style?.boxShadow).toContain('primary-bright')
     expect(nodes.find((n) => n.id === other.id)?.style?.boxShadow).toBeUndefined()
+  })
+})
+
+describe('Resource Graph while another basis is being read', () => {
+  it('draws, lays out, tells the chat and names the path by the basis of the answer on screen', () => {
+    g.params = new URLSearchParams('namespace=shop&group=node')
+    g.answered = 'node'
+    g.target = { kind: 'Pod', name: 'api-7c-x2k', namespace: 'shop' }
+    header(page()).setGroupBy('app')
+    const tree = page()
+    expect(header(tree).groupBy).toBe('app')
+    expect(g.layoutBasis).toBe('node')
+    const path = elementsOf(tree, (_p, type) => type === PathBar)[0].props.path as { group?: { by: string } }
+    expect(path.group?.by).toBe('node')
+    expect(elementsOf(tree, (_p, type) => type === Glance)[0].props.groupBy).toBe('node')
+    const said = g.layers.at(-1) as { data: { filters: { group_by: string }; visible_items: { box?: string }[] } }
+    expect(said.data.filters.group_by).toBe('node')
+    // the title of a node's box ends with the node, here none
+    expect(said.data.visible_items).toHaveLength(3)
+    for (const item of said.data.visible_items) expect(item.box).toContain('(unscheduled)')
   })
 })
 

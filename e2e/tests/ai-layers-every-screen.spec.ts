@@ -257,6 +257,7 @@ const NOTICES = {
     'cost-status-refused', 'policy-reports-status-refused', // the read that finds OpenCost / the policy reports
     'policy-reports-summary-refused', // Policy Reports' totals
     'gitops-refused', 'gitops-forbidden', 'gitops-forbidden-in', // the GitOps lists: the whole list refused, a kind refused, a namespace not read
+    'applications-refused', 'application-refused', 'applications-nothing-read', // the Applications list refused or with nothing read, one application refused
     'resource-graph-forbidden', 'timeline-forbidden', 'secrets-forbidden', 'dashboards-refused', 'service-map-namespaces-refused', 'app-map-refused', 'import-gnet-refused', 'gpu-dashboard-forbidden', // a screen's own refusal
     'dashboard-teams-refused', 'dashboard-temporary-refused', 'history-version-refused', 'dashboard-alert-lane-refused', // the dashboard editor's team list and temporary-dashboard limit, a dashboard's history
     '[data-testid="panel-error"][data-state="refused"]', // a query screen's panel (Explore, Metrics, Logs, Traces)
@@ -277,6 +278,7 @@ const NOTICES = {
     'profiles-failed', 'profiles-range-bad', 'profiles-b-bad', // Profiles: the read after Run failed, a range or B range that cannot be read
     'coverage-failed', 'coverage-list-failed', 'coverage-unread', 'coverage-sources-failed', // Coverage: the rules, the list, the dashboards it could not read
     'gitops-failed-read', 'gitops-failed', 'gitops-kinds-not-read', // the GitOps lists: the list not read, a kind not read, kinds left from an earlier answer
+    'applications-failed-read', 'application-failed-read',
     'resource-graph-error', 'resource-graph-namespaces-failed', 'timeline-read-error', 'timeline-rollouts-error',
     'service-map-namespaces-failed', 'app-map-error', 'import-gnet-failed', 'gpu-dashboard-failed', 'search-unreadable', 'volumeattachments-read-failed', 'pod-status-read-failed',
     'gpu-realtime-not-answering', 'gpu-pods-metrics-not-answering', 'alert-rules-failed', 'alert-rules-error', 'alert-past-failed',

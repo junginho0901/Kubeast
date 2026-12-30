@@ -4,9 +4,10 @@
 // dashboard's cluster, no grant limited to namespaces, a shared dashboard or their own.
 
 import { client } from '@/services/api/client'
+import type { EditFacts } from './access'
 import type { DashboardEnvelope, Scope } from './model'
 
-export interface TrashRow {
+export interface TrashRow extends EditFacts {
   id: string
   name: string
   title: string

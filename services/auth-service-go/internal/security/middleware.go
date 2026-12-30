@@ -111,6 +111,49 @@ func SignedOut(ctx context.Context) bool {
 	return v
 }
 
+// checkVersion reads what a token's claims are checked against: revoked (another token_version, or a user or key
+// that is gone) and signed out (its sign-in ended). err is a read that failed.
+func checkVersion(ctx context.Context, lookup TokenVersionLookup, claims map[string]any, userID string) (signedOut, revoked bool, err error) {
+	claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
+	akid, _ := claims["akid"].(string)
+	current, err := ReadTokenVersion(ctx, ReadInMiddleware, lookup, userID, akid)
+	if auth.ReadFailed(err) {
+		return false, false, err
+	}
+	if err != nil || int(claimed) != current.Version {
+		return false, true, nil
+	}
+	return current.SignedOutAt(SignInTime(claims)), false, nil
+}
+
+// LiveSignIn is the person and the sign-in of the session cookie of r, for a route that runs without the auth
+// middleware. ok is false without a session: no cookie, a token that does not verify or is revoked or signed out, one
+// of an API key or the system, a pending account's, or one that could not be checked.
+func LiveSignIn(r *http.Request, jwtMgr *JWTManager, lookup TokenVersionLookup, cookieName string) (userID string, authTime int64, ok bool) {
+	token, err := auth.SessionCookieToken(r, cookieName)
+	if err != nil || token == "" || auth.IsOAuthMarked(token) {
+		return "", 0, false
+	}
+	claims, err := jwtMgr.ValidateToken(token)
+	if err != nil {
+		return "", 0, false
+	}
+	userID, _ = claims["sub"].(string)
+	sys, _ := claims["sys"].(string)
+	akid, _ := claims["akid"].(string)
+	if userID == "" || sys != "" || akid != "" || claims["role"] == "Pending" {
+		return "", 0, false
+	}
+	ctx, cancel := WithTokenVersionReadLimit(r.Context())
+	defer cancel()
+	signedOut, revoked, err := checkVersion(ctx, lookup, claims, userID)
+	if err != nil || revoked || signedOut {
+		return "", 0, false
+	}
+	authTime = SignInTime(claims)
+	return userID, authTime, authTime > 0
+}
+
 // SignInTime is the sign-in a token's claims belong to, as auth.TokenPayload.SignIn reads it: "auth_time", or "iat"
 // for a token issued before that claim; 0 for a token an API key was exchanged for or a system token.
 func SignInTime(claims map[string]any) int64 {
@@ -220,15 +263,13 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 					return
 				}
 				tokenStr = strings.TrimSpace(parts[1])
-			} else if cookieName != "" {
-				if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
-					if auth.IsOAuthMarked(c.Value) {
-						response.Error(w, http.StatusUnauthorized, "Invalid token")
-						return
-					}
-					tokenStr = c.Value
-					fromCookie = true
+			} else {
+				cookie, err := auth.SessionCookieToken(r, cookieName)
+				if err != nil {
+					response.Error(w, http.StatusUnauthorized, "Invalid token")
+					return
 				}
+				tokenStr, fromCookie = cookie, cookie != ""
 			}
 			if tokenStr == "" {
 				response.Error(w, http.StatusUnauthorized, "Missing Authorization header")
@@ -266,18 +307,16 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			readCtx, cancelRead := WithTokenVersionReadLimit(r.Context())
 			defer cancelRead()
 			if tokenVersion != nil && sys == "" {
-				claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
-				akid, _ := claims["akid"].(string)
-				current, err := ReadTokenVersion(readCtx, ReadInMiddleware, tokenVersion, userID, akid)
-				if auth.ReadFailed(err) {
+				signedOut, revoked, err := checkVersion(readCtx, tokenVersion, claims, userID)
+				if err != nil {
 					auth.RefuseSessionUnreadable(w)
 					return
 				}
-				if err != nil || int(claimed) != current.Version {
+				if revoked {
 					response.Error(w, http.StatusUnauthorized, "Token revoked")
 					return
 				}
-				if current.SignedOutAt(SignInTime(claims)) {
+				if signedOut {
 					if r.URL.Path != RefreshPath {
 						response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
 						return
@@ -320,12 +359,12 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			}
 
 			akid, _ := claims["akid"].(string)
-			payload := auth.TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: auth.ParseRoles(claims["roles"]), Namespaces: auth.ParseNamespaces(claims["ns"]), AuthTime: authTime, APIKeyID: akid, System: sys}
+			tv, _ := claims["tv"].(float64)
+			payload := auth.TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: auth.ParseRoles(claims["roles"]), Namespaces: auth.ParseNamespaces(claims["ns"]), TokenVersion: int(tv), AuthTime: authTime, APIKeyID: akid, ProvedAt: auth.ProvedAt(claims, time.Now()), System: sys}
 			if auth.GrantsByLookup(claims) {
 				// the token holds none of its grants: only what the database says counts, none of it joined with the token's
 				payload.Perms, payload.Roles, payload.Namespaces = auth.PermissionMatrix{}, nil, nil
 				if grantsFor != nil {
-					tv, _ := claims["tv"].(float64)
 					grants, err := grantsFor(readCtx, userID, akid, int(tv))
 					if err != nil {
 						ReadInMiddleware.NoteCut(readCtx, err)

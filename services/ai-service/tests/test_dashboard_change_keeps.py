@@ -89,6 +89,7 @@ def test_only_the_namespace_values_differ(old, new, store):
     ('up{namespace="a"}', 'up{namespace!="a"}'),
     ('{app="a"} |= "namespace=foo"', '{app="a"} |= "namespace=bar"'),  # text of a line filter
     ('up{namespace="a"}', 'up'),
+    ('kube_node_labels{label_namespace_team="a"}', 'kube_node_labels{label_namespace_team="b"}'),  # another label
 ])
 def test_anything_else_is_a_change_of_its_own(old, new):
     assert not plans.moved_only(_queries(old), _queries(new))
@@ -104,14 +105,14 @@ def test_another_name_of_a_drawn_unit_is_answered_with_that_unit(unit, same):
 
 
 def test_a_word_no_drawn_unit_means_is_left_as_written():
-    for unit in ("BPS", "rps", "cores", "pods", "messages", "millicores", "errors/s", "Mb", "M", "H", "D", "S", "ratio", "suffix: jobs", "Bps"):
+    for unit in ("BPS", "rps", "cores", "pods", "messages", "millicores", "errors/s", "Mb", "M", "H", "D", "S", "ratio", "suffix: jobs", "Bps", "MWatt", "MOhm", "RPM"):
         assert dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)})) == [], unit
     doc = _doc({"p": _panel("stat", "P", "up", unit="seconds")})
     assert dashboard_units.problems(doc, before=doc) == []
 
 
 def test_the_units_are_the_ones_the_import_keeps_as_drawn():
-    source = Path(__file__).parents[2] / "dashboards-service-go/internal/importer/grafana/importer.go"
+    source = Path(__file__).parents[2] / "dashboards-service-go/internal/importer/grafana/units.go"
     block = re.search(r"var drawnUnits = keys\((.*?)\)\n", source.read_text(), re.S).group(1)
     assert set(dashboard_units.UNITS) == set(re.findall(r'"([^"]*)"', block)) - {""}
 

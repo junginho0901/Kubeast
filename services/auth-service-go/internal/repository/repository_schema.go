@@ -55,6 +55,7 @@ var ReadAIToolPermissions = []string{
 	"ai.tool.network_drops",
 	"ai.tool.network_top_flows",
 	"ai.tool.resource_graph",
+	"ai.tool.applications",
 	"ai.tool.timeline",
 	"ai.tool.gpu",
 	"ai.tool.anomaly_rank",

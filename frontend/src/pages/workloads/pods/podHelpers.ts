@@ -10,11 +10,10 @@ export type SummaryCard = [label: string, value: number | string, boxClass: stri
 
 export { formatAge } from '@/utils/time'
 
-/** The server's words for a label selector it refused: a 400 that begins "label_selector:". Another 400 (a namespace name) is not the selector's. */
-export function labelSelectorError(err: unknown): string | null {
-  if ((err as { response?: { status?: number } } | null)?.response?.status !== 400) return null
-  const text = failureText(err)
-  return text.startsWith('label_selector') ? text : null
+/** Whether the server refused the label selector: a 400 that begins "label_selector:". Another 400 (a namespace name) is not the selector's. */
+export function labelSelectorRefused(err: unknown): boolean {
+  if ((err as { response?: { status?: number } } | null)?.response?.status !== 400) return false
+  return failureText(err).startsWith('label_selector')
 }
 
 /**

@@ -72,13 +72,13 @@ func TestANamespaceLimitedRoleAndClusterScopedObjects(t *testing.T) {
 		refused("k8s_label_resource", object+`"labels":{"a":"b"},`, notType)
 	}
 
-	// kubectl also takes the start of a group, which the table of kinds does not hold: the request itself is refused.
-	const request = "cannot be seen in this scope"
+	// kubectl also takes the start of a group, which no row of the cluster's list holds: the word is refused.
+	const unlisted = "lists no type"
 	for _, object := range []string{
 		`"resource_type":"clusterroles.rbac","resource_name":"some-cluster-role",`,
 		`"resource_type":"storageclasses.storage","resource_name":"some-class",`,
 	} {
-		refused("k8s_delete_resource", object+`"namespace":"shop","wait":false,`, request)
+		refused("k8s_delete_resource", object+`"namespace":"shop","wait":false,`, unlisted)
 	}
 
 	const manifest = `"yaml_content":"apiVersion: v1\nkind: Namespace\nmetadata:\n  name: finance\n",`

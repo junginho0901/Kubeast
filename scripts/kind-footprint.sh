@@ -145,6 +145,7 @@ case "${1:-}" in
     import_images
     helm_fp upgrade --install "$RELEASE" "$ROOT/helm/kubeast" --create-namespace \
       -f "$ROOT/helm/kubeast/values-minimal.yaml" \
+      --set admin.changeAtFirstSignIn=false \
       --set global.imageTag="$IMAGE_TAG" --set global.imagePullPolicy=IfNotPresent \
       --set images.frontend=kubeast/frontend --set images.authService=kubeast/auth-service \
       --set images.aiService=kubeast/ai-service --set images.k8sService=kubeast/k8s-service \

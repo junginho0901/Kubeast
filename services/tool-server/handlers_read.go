@@ -347,6 +347,7 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 		}
 		return out, nil
 	}
+	out = maskKeyFragments(ctx, out) // a read that starts inside a key's block has one mark of it, or none
 	if grep != "" {
 		// masked before lines are picked: a key's block is masked whole, and the pattern cannot ask what a value is
 		read := maskReadText(ctx, out)

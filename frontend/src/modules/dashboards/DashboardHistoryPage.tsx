@@ -20,7 +20,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { formatTime, utcTitle } from '@/utils/time'
 import './strings'
 import { dashboardsApi } from './api'
-import { changesOn, lockedOf } from './access'
+import { changesDashboard, lockedOf, mayOnlyView } from './access'
 import type { Dashboard, DashboardEnvelope, VersionDocument, VersionRow } from './model'
 import { errorText } from './variableState'
 import { versionDiff } from './versionDiff'
@@ -68,7 +68,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
   const current = d?.metadata.version ?? 0
   // a locked dashboard takes no restore or save back to its template (the service answers 409 dashboard_locked): said here, unlocked from its page
   const locked = !!d && lockedOf(d)
-  const mayChange = !!d && changesOn(me.data, d.metadata.scope.cluster)
+  const mayChange = !!d && changesDashboard(me.data, envelope, d.metadata.scope.cluster)
   // one kept from files takes neither: the file is what is changed
   const provisioned = !!envelope?.provisioned
   const mayWrite = mayChange && !locked && !provisioned
@@ -95,6 +95,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
     setBacking(false)
     if (outcome.kind === 'saved') tell({ message: t('dashboards.templates.backDone', { version: outcome.envelope.dashboard.metadata.version ?? 0 }), testId: 'history-back-done' })
     if (outcome.kind === 'saved') await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+    else if (outcome.kind === 'refused' && outcome.viewOnly) await queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', id] })
   }
 
   const restored = async (outcome: RestoreOutcome) => {
@@ -102,6 +103,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
     setRestoring(null)
     if (outcome.kind === 'restored') tell({ message: t('dashboards.history.restored', { from: outcome.from, version: outcome.envelope.dashboard.metadata.version ?? 0 }), testId: 'history-restored' })
     if (outcome.kind === 'restored') await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+    else if (outcome.kind === 'refused' && outcome.viewOnly) await queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', id] })
   }
 
   return (
@@ -132,12 +134,13 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
         )}
       />
 
-      {backDone && backDone.kind !== 'saved' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-back-failed">{t('dashboards.templates.backFailed', { reason: backDone.kind === 'invalid' ? backDone.problems.map((p) => `${p.path} ${p.message}`).join('; ') : backDone.reason })}</p>}
+      {backDone && backDone.kind !== 'saved' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-back-failed">{backDone.kind === 'refused' && backDone.viewOnly ? t('dashboards.viewOnly.ask') : t('dashboards.templates.backFailed', { reason: backDone.kind === 'invalid' ? backDone.problems.map((p) => `${p.path} ${p.message}`).join('; ') : backDone.reason })}</p>}
 
       {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
+      {!!d && mayOnlyView(me.data, envelope, d.metadata.scope.cluster) && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="history-view-only">{t('dashboards.viewOnly.ask')}</p>}
       {mayChange && locked && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="history-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
       {mayChange && envelope?.provisioned && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="history-provisioned">{t('dashboards.provisioning.managedHint', { source: envelope.provisioned.source })}</p>}
-      {done && done.kind !== 'restored' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-restore-failed">{done.kind === 'refused' && done.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : done.kind === 'missing' ? t('dashboards.history.missing', { reason: done.reason }) : t('dashboards.history.restoreFailed', { reason: done.reason })}</p>}
+      {done && done.kind !== 'restored' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-restore-failed">{done.kind === 'refused' && done.viewOnly ? t('dashboards.viewOnly.ask') : done.kind === 'refused' && done.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : done.kind === 'missing' ? t('dashboards.history.missing', { reason: done.reason }) : t('dashboards.history.restoreFailed', { reason: done.reason })}</p>}
 
       {loading ? (
         <LoadingSection label={t('dashboards.history.loading')} />
@@ -199,7 +202,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
 
       {backing && template && d && <BackDialog id={id} template={template} current={d} onDone={(o) => void backed(o)} onClose={() => setBacking(false)} />}
 
-      {restoring !== null && <RestoreDialog id={id} version={restoring} next={current + 1} keeps={!!envelope && envelope.owner_user_id !== me.data?.id} onDone={(o) => void restored(o)} onClose={() => setRestoring(null)} />}
+      {restoring !== null && <RestoreDialog id={id} version={restoring} next={current + 1} keeps={!!envelope && envelope.owner_user_id !== me.data?.id} keepsFolder={typeof envelope?.can_manage === 'boolean'} onDone={(o) => void restored(o)} onClose={() => setRestoring(null)} />}
     </div>
   )
 }
@@ -288,17 +291,17 @@ export function VersionView({ version, current, answer, error, loading, onClose 
 
 // What the restore's window says. keeps: the person is not the dashboard's owner, so a version of its own cluster comes
 // back with the name, folder and visibility the dashboard has now (the service keeps the fields only its owner changes).
-export function RestoreNote({ id, version, next, keeps }: { id: string; version: number; next: number; keeps: boolean }) {
+export function RestoreNote({ id, version, next, keeps, keepsFolder }: { id: string; version: number; next: number; keeps: boolean; keepsFolder?: boolean }) {
   const { t } = useTranslation()
   return (
     <p id={id} className="mb-3 text-sm text-fg-neutral-muted" data-testid="history-restore-note">
       {t('dashboards.history.restoreMessage', { version, next })}
-      {keeps && ` ${t('dashboards.history.restoreKeeps')}`}
+      {keeps ? ` ${t('dashboards.history.restoreKeeps')}` : keepsFolder ? ` ${t('dashboards.history.restoreKeepsFolder')}` : ''}
     </p>
   )
 }
 
-function RestoreDialog({ id, version, next, keeps, onDone, onClose }: { id: string; version: number; next: number; keeps: boolean; onDone: (o: RestoreOutcome) => void; onClose: () => void }) {
+function RestoreDialog({ id, version, next, keeps, keepsFolder, onDone, onClose }: { id: string; version: number; next: number; keeps: boolean; keepsFolder?: boolean; onDone: (o: RestoreOutcome) => void; onClose: () => void }) {
   const { t } = useTranslation()
   const messageId = useId()
   const [message, setMessage] = useState('')
@@ -324,7 +327,7 @@ function RestoreDialog({ id, version, next, keeps, onDone, onClose }: { id: stri
         </>
       )}
     >
-      <RestoreNote id={messageId} version={version} next={next} keeps={keeps} />
+      <RestoreNote id={messageId} version={version} next={next} keeps={keeps} keepsFolder={keepsFolder} />
       <Field label={t('dashboards.edit.message')}>
         {(ids) => <TextField {...ids} value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} placeholder={t('dashboards.history.defaultNote', { version })} className="w-full" data-testid="history-restore-message" />}
       </Field>

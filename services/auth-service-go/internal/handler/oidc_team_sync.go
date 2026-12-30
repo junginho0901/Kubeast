@@ -18,14 +18,18 @@ import (
 // a change of the rule is a change here.
 
 // teamNameOf: whether the group is a team, and the team's name. Off, nothing is. A group of the cluster grants never
-// is. With a prefix or a mapping set, a group named in the mapping (its value is the name) or starting with the prefix
-// (the rest is the name) is. With neither, every group is, named by its value, except one of the role mapping.
+// is, nor one of the addon prefix (a group of the addon mapping can be). With a prefix or a mapping set, a group named
+// in the mapping (its value is the name) or starting with the prefix (the rest is the name) is. With neither, every group
+// is, named by its value, except one of the role mapping.
 func teamNameOf(o config.OIDCConfig, group string) (string, bool) {
 	t := o.TeamSync
 	if !t.Enabled || group == "" {
 		return "", false
 	}
 	if o.ClusterGroupPrefix != "" && strings.HasPrefix(group, o.ClusterGroupPrefix) {
+		return "", false
+	}
+	if o.ClusterAddonGroupPrefix != "" && strings.HasPrefix(group, o.ClusterAddonGroupPrefix) {
 		return "", false
 	}
 	if _, ok := o.ClusterGroupMapping[group]; ok {

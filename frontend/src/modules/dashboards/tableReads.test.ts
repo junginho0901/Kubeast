@@ -19,10 +19,12 @@ const LOOKED_AT: Record<string, number> = {
   'edit/transforms/StepTables.tsx': 3,
   'inspect.ts': 6,
   'panels/TablePanel.tsx': 1,
-  'panels/common.ts': 4,
+  // two of the six are a query's own series colouring its line by its last value
+  'panels/common.ts': 6,
   'panels/geomap/geomap.ts': 7,
   'panels/table.ts': 7,
-  'panels/xy.ts': 7,
+  // two of the nine are the values of a query's series by time (the XY chart's join)
+  'panels/xy.ts': 9,
   'transforms/combine.ts': 31,
   'transforms/configFromData.ts': 2,
   'transforms/geo.ts': 7,
@@ -31,7 +33,9 @@ const LOOKED_AT: Record<string, number> = {
   'transforms/locate.ts': 7,
   'transforms/nested.ts': 6,
   'transforms/prepare.ts': 2,
-  'transforms/shape.ts': 15,
+  // two more in rowsToFields: a row's other cells, handed to the settings (lastNotNull, which skips an empty one) and to
+  // labels (text)
+  'transforms/shape.ts': 17,
   'transforms/smoothing.ts': 8,
   'transforms/trend.ts': 6,
   'transforms/types.ts': 23,

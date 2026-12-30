@@ -286,7 +286,8 @@ func (r *Repository) ApproveAccessRequest(ctx context.Context, id, deciderID, no
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		 ON CONFLICT (user_id, cluster_id) DO UPDATE
 		   SET role_id = EXCLUDED.role_id, namespaces = EXCLUDED.namespaces, expires_at = EXCLUDED.expires_at,
-		       restore_role_id = EXCLUDED.restore_role_id, restore_namespaces = EXCLUDED.restore_namespaces, request_id = EXCLUDED.request_id`,
+		       restore_role_id = EXCLUDED.restore_role_id, restore_namespaces = EXCLUDED.restore_namespaces, request_id = EXCLUDED.request_id,
+		       addons = CASE WHEN `+deadAddons+` THEN NULL ELSE user_cluster_roles.addons END`,
 		userID, clusterID, roleID, namespaces, expiresAt, restore, restoreNS, id); err != nil {
 		return time.Time{}, err
 	}
@@ -326,6 +327,8 @@ type ExpiredGrant struct {
 	Role         string  // the role that expired
 	RestoredRole *string // nil when the grant was removed
 	RequestID    *string
+	// RemovedAddons are the addons that ended with the grant: the row went, or went back to a grant limited to namespaces.
+	RemovedAddons []string
 }
 
 // ExpireGrants reverts every temporary grant whose time has passed: the row
@@ -341,7 +344,7 @@ func (r *Repository) ExpireGrants(ctx context.Context, now time.Time) ([]Expired
 	defer tx.Rollback(ctx)
 
 	rows, err := tx.Query(ctx,
-		`SELECT ucr.user_id, u.email, ucr.cluster_id, ro.name, ucr.restore_role_id, rr.name, ucr.request_id, ucr.restore_namespaces
+		`SELECT ucr.user_id, u.email, ucr.cluster_id, ro.name, ucr.restore_role_id, rr.name, ucr.request_id, ucr.restore_namespaces, ucr.addons
 		   FROM user_cluster_roles ucr
 		   JOIN auth_users u ON u.id = ucr.user_id
 		   JOIN roles ro ON ro.id = ucr.role_id
@@ -355,11 +358,12 @@ func (r *Repository) ExpireGrants(ctx context.Context, now time.Time) ([]Expired
 		g         ExpiredGrant
 		restoreID *int
 		restoreNS []string
+		addons    []string
 	}
 	var found []pending
 	for rows.Next() {
 		var p pending
-		if err := rows.Scan(&p.g.UserID, &p.g.UserEmail, &p.g.ClusterID, &p.g.Role, &p.restoreID, &p.g.RestoredRole, &p.g.RequestID, &p.restoreNS); err != nil {
+		if err := rows.Scan(&p.g.UserID, &p.g.UserEmail, &p.g.ClusterID, &p.g.Role, &p.restoreID, &p.g.RestoredRole, &p.g.RequestID, &p.restoreNS, &p.addons); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -375,6 +379,9 @@ func (r *Repository) ExpireGrants(ctx context.Context, now time.Time) ([]Expired
 
 	out := make([]ExpiredGrant, 0, len(found))
 	for _, p := range found {
+		if p.restoreID == nil || len(p.restoreNS) > 0 {
+			p.g.RemovedAddons = p.addons
+		}
 		if p.restoreID == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM user_cluster_roles WHERE user_id = $1 AND cluster_id = $2`, p.g.UserID, p.g.ClusterID)
 		} else {
@@ -384,6 +391,7 @@ func (r *Repository) ExpireGrants(ctx context.Context, now time.Time) ([]Expired
 			}
 			_, err = tx.Exec(ctx,
 				`UPDATE user_cluster_roles SET role_id = $3, namespaces = $4, expires_at = NULL,
+				        addons = CASE WHEN $4::text[] IS NULL THEN addons END,
 				        restore_role_id = NULL, restore_namespaces = NULL, request_id = NULL
 				  WHERE user_id = $1 AND cluster_id = $2`, p.g.UserID, p.g.ClusterID, *p.restoreID, restoreNS)
 		}

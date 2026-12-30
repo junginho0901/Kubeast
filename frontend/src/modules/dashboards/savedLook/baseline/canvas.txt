@@ -1,0 +1,333 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-elements="4" data-testid="canvas-panel">
+  <div class="relative min-h-0 flex-1">
+   <svg aria-label="Canvas of 4 elements" class="h-full w-full" data-testid="canvas-svg" preserveAspectRatio="xMidYMid meet" role="img" viewBox="0 0 280 120">
+    <g data-testid="canvas-element" data-type="rectangle">
+     <rect fill="var(--color-state-info)" height="60" stroke="var(--color-state-crit)" stroke-width="2" width="120" x="10" y="10">
+    <g data-testid="canvas-element" data-type="ellipse">
+     <ellipse cx="190" cy="40" fill="var(--color-state-ok)" rx="30" ry="30" stroke-width="0">
+    <g data-testid="canvas-element" data-type="text">
+     <text dominant-baseline="central" fill="var(--color-state-warn)" font-size="15" text-anchor="middle" x="70" y="105">
+      "Orders"
+    <g data-testid="canvas-element" data-type="metric-value">
+     <text class="fill-fg-neutral" dominant-baseline="central" font-size="15" text-anchor="middle" x="220" y="105">
+      "16.4"
+  <ul class="sr-only" data-testid="canvas-rows">
+   <li>
+    "box: "
+   <li>
+    "dot: "
+   <li>
+    "title: Orders"
+   <li>
+    "value: 16.4"
+== onPointerMove on g canvas-element onPointerMove
+   <div class="@782219df" data-testid="canvas-tip" role="tooltip" style="left:212px;top:92px">
+    <div class="font-medium">
+     "value"
+    <div class="text-fg-neutral-muted">
+     "16.4"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-elements="4" data-testid="canvas-panel">
+  <div class="relative min-h-0 flex-1">
+   <svg aria-label="Canvas of 4 elements" class="h-full w-full" data-testid="canvas-svg" preserveAspectRatio="xMidYMid meet" role="img" viewBox="0 0 280 120">
+    <g data-testid="canvas-element" data-type="rectangle">
+     <rect fill="var(--color-state-info)" height="60" stroke="var(--color-state-crit)" stroke-width="2" width="120" x="10" y="10">
+    <g data-testid="canvas-element" data-type="ellipse">
+     <ellipse cx="190" cy="40" fill="var(--color-state-ok)" rx="30" ry="30" stroke-width="0">
+    <g data-testid="canvas-element" data-type="text">
+     <text dominant-baseline="central" fill="var(--color-state-warn)" font-size="15" text-anchor="middle" x="70" y="105">
+      "Orders"
+    <g data-testid="canvas-element" data-type="metric-value">
+     <text class="fill-fg-neutral" dominant-baseline="central" font-size="15" text-anchor="middle" x="220" y="105">
+      "No record"
+  <ul class="sr-only" data-testid="canvas-rows">
+   <li>
+    "box: "
+   <li>
+    "dot: "
+   <li>
+    "title: Orders"
+   <li>
+    "value: No record"
+== onPointerMove on g canvas-element onPointerMove
+   <div class="@782219df" data-testid="canvas-tip" role="tooltip" style="left:212px;top:92px">
+    <div class="font-medium">
+     "value"
+    <div class="text-fg-neutral-muted">
+     "No record"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-elements="4" data-testid="canvas-panel">
+  <div class="relative min-h-0 flex-1">
+   <svg aria-label="Canvas of 4 elements" class="h-full w-full" data-testid="canvas-svg" preserveAspectRatio="xMidYMid meet" role="img" viewBox="0 0 280 120">
+    <g data-testid="canvas-element" data-type="rectangle">
+     <rect fill="var(--color-state-info)" height="60" stroke="var(--color-state-crit)" stroke-width="2" width="120" x="10" y="10">
+    <g data-testid="canvas-element" data-type="ellipse">
+     <ellipse cx="190" cy="40" fill="var(--color-state-ok)" rx="30" ry="30" stroke-width="0">
+    <g data-testid="canvas-element" data-type="text">
+     <text dominant-baseline="central" fill="var(--color-state-warn)" font-size="15" text-anchor="middle" x="70" y="105">
+      "Orders"
+    <g data-testid="canvas-element" data-type="metric-value">
+     <text class="fill-fg-neutral" dominant-baseline="central" font-size="15" text-anchor="middle" x="220" y="105">
+      "16.4 B"
+  <ul class="sr-only" data-testid="canvas-rows">
+   <li>
+    "box: "
+   <li>
+    "dot: "
+   <li>
+    "title: Orders"
+   <li>
+    "value: 16.4 B"
+== onPointerMove on g canvas-element onPointerMove
+   <div class="@782219df" data-testid="canvas-tip" role="tooltip" style="left:212px;top:92px">
+    <div class="font-medium">
+     "value"
+    <div class="text-fg-neutral-muted">
+     "16.4 B"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### field displayName (against full)
+### field mappings (against full)
+@@ 15
+-       "16.4 B"
++       "No record"
+@@ 24
+-     "value: 16.4 B"
++     "value: No record"
+@@ 30
+-      "16.4 B"
++      "No record"
+@@ 33
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 15
+-       "16.4 B"
++       "1642.4%"
+@@ 24
+-     "value: 16.4 B"
++     "value: 1642.4%"
+@@ 30
+-      "16.4 B"
++      "1642.4%"
+### field unit-seconds (against full)
+@@ 15
+-       "16.4 B"
++       "16.4 s"
+@@ 24
+-     "value: 16.4 B"
++     "value: 16.4 s"
+@@ 30
+-      "16.4 B"
++      "16.4 s"
+### field unit-text (against full)
+@@ 15
+-       "16.4 B"
++       "16.4 widgets"
+@@ 24
+-     "value: 16.4 B"
++     "value: 16.4 widgets"
+@@ 30
+-      "16.4 B"
++      "16.4 widgets"
+### field unit-si (against full)
+@@ 15
+-       "16.4 B"
++       "16.4 W"
+@@ 24
+-     "value: 16.4 B"
++     "value: 16.4 W"
+@@ 30
+-      "16.4 B"
++      "16.4 W"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 15
+-       "16.4 B"
++       "16.4 s"
+@@ 24
+-     "value: 16.4 B"
++     "value: 16.4 s"
+@@ 30
+-      "16.4 B"
++      "16.4 s"
+### override decimals (against full)
+@@ 15
+-       "16.4 B"
++       "16.424 B"
+@@ 24
+-     "value: 16.4 B"
++     "value: 16.424 B"
+@@ 30
+-      "16.4 B"
++      "16.424 B"
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 15
+-       "16.4 B"
++       "No record"
+@@ 24
+-     "value: 16.4 B"
++     "value: No record"
+@@ 30
+-      "16.4 B"
++      "No record"
+@@ 33
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-elements="4" data-testid="canvas-panel">
+  <div class="relative min-h-0 flex-1">
+   <svg aria-label="Canvas of 4 elements" class="h-full w-full" data-testid="canvas-svg" preserveAspectRatio="xMidYMid meet" role="img" viewBox="0 0 280 120">
+    <g data-testid="canvas-element" data-type="rectangle">
+     <rect fill="var(--color-state-info)" height="60" stroke="var(--color-state-crit)" stroke-width="2" width="120" x="10" y="10">
+    <g data-testid="canvas-element" data-type="ellipse">
+     <ellipse cx="190" cy="40" fill="var(--color-state-ok)" rx="30" ry="30" stroke-width="0">
+    <g data-testid="canvas-element" data-type="text">
+     <text dominant-baseline="central" fill="var(--color-state-warn)" font-size="15" text-anchor="middle" x="70" y="105">
+      "Orders"
+    <g data-testid="canvas-element" data-type="metric-value">
+     <text class="fill-fg-neutral" dominant-baseline="central" font-size="15" text-anchor="middle" x="220" y="105">
+      "78.0"
+  <ul class="sr-only" data-testid="canvas-rows">
+   <li>
+    "box: "
+   <li>
+    "dot: "
+   <li>
+    "title: Orders"
+   <li>
+    "value: 78.0"
+== onPointerMove on g canvas-element onPointerMove
+   <div class="@782219df" data-testid="canvas-tip" role="tooltip" style="left:212px;top:92px">
+    <div class="font-medium">
+     "value"
+    <div class="text-fg-neutral-muted">
+     "78.0"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+@@ 15
+-       "16.4 B"
++       "78.0 B"
+@@ 24
+-     "value: 16.4 B"
++     "value: 78.0 B"
+@@ 30
+-      "16.4 B"
++      "78.0 B"
+@@ 33
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### classes
+@782219df hovercard pointer-events-none absolute z-20 max-w-[16rem]
+@fb9b870a flex h-full min-h-0 flex-col gap-1

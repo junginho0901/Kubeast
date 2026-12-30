@@ -22,6 +22,13 @@ const (
 	Team    = "team"
 )
 
+// Who besides its owner changes a dashboard (edit_access): whoever writes dashboards of its cluster, or only its owner
+// and the cluster's dashboard administrators.
+const (
+	EditInherit = "inherit"
+	EditOwner   = "owner"
+)
+
 var (
 	// ErrNotFound: no dashboard of that id that is not deleted, or no kept version of that number.
 	ErrNotFound = errors.New("not found")
@@ -65,6 +72,11 @@ type ListQuery struct {
 	// visibility and cluster rules apply to it as to any other question, so a dashboard the viewer may not see is
 	// not found; it is read by List alone, not by the stars-first list.
 	UID string
+	// Manage is the clusters whose view-only team dashboards Viewer sees without being of their teams (ByTeam only).
+	Manage Clusters
+	// FolderHidden are the folder texts whose list does not show Viewer a shared dashboard, FolderOpen those under a
+	// narrowed list that does (the API decides both, on the paths); a manager of the cluster (Manage) sees either.
+	FolderHidden, FolderOpen []string
 	// ByTeam adds the dashboards of visibility team that name one of Viewer's teams (auth_users.team and, with the
 	// login-group sync on, auth_user_teams), read in the same query. False leaves a team dashboard to its owner, as the
 	// list was before team sharing.
@@ -75,10 +87,20 @@ type ListQuery struct {
 type Held struct {
 	Owner, Visibility, Cluster, Folder, Name string
 	Version                                  int
+	// InFolder says the row is stored with the database value "folder" (Visibility reads "shared").
+	InFolder bool
+	// Lists are the folder lists that may govern the row, read with their rows held; nil when the write read none. The
+	// check sets *Release when its owner confirmed showing the dashboard to more people (InFolder).
+	Lists   []Folder
+	Release *bool
 	// UID is a library panel's or variable's uid, empty for a row of another table.
 	UID string
 	// Teams are the teams the row is shared with: read for a row of visibility team alone, nil for any other.
 	Teams []TeamRef
+	// Grants are the live rows that give the dashboard to people and teams (dash_dashboard_grants), nil for none.
+	Grants []Grant
+	// EditAccess is the row's edit_access, "" when it was not read.
+	EditAccess string
 	// Locked says the row's document holds editable: false (model.Dashboard.Locked), read with the row held; Current is
 	// that document then (nil for a row that is not locked), so a check can tell a save that only unlocks from others.
 	Locked  bool
@@ -112,12 +134,16 @@ type Summary struct {
 	Tags                    []string
 	Scope                   model.Scope
 	Owner, Visibility       string
+	InFolder                bool
 	Version                 int
 	UpdatedAt               time.Time
+	EditAccess              string
 	// Starred is set by a list that asked for the marks of its viewer (ListQuery Starred or StarsFirst).
 	Starred bool
 	// Teams are the teams a row of visibility team is shared with, nil for any other.
 	Teams []TeamRef
+	// Grants are the live rows that give the dashboard to people and teams, nil for none.
+	Grants []Grant
 	// ExpiresAt is when a temporary dashboard ends; nil for any other.
 	ExpiresAt *time.Time
 	// Description is the first SummaryDescriptionMax characters of the dashboard's description (a list shows one line, never the whole text).
@@ -149,11 +175,22 @@ type Dashboard struct {
 	Doc        model.Dashboard
 	Owner      string
 	Visibility string
+	// InFolder says the row is stored with the database value "folder" (Visibility reads "shared").
+	InFolder bool
+	// CheckPlace, on a create of a shared dashboard, judges the folder on the lists as the write holds them.
+	CheckPlace func(lists []Folder) error
+	// EditAccess is EditInherit or EditOwner; a create with "" stores EditInherit.
+	EditAccess string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	// Teams are the teams a dashboard of visibility team is shared with, nil for any other. Create stores them with
 	// the dashboard (by ID alone: the names are read back); Update leaves them to SetTeams.
 	Teams []TeamRef
+	// Grants are the live rows that give the dashboard to people and teams; no create or save writes them.
+	Grants []Grant
+	// Recent are the administrators' accesses and the transfers of the last RecentDays days, the ended ones too: what
+	// the owner is told.
+	Recent []Grant
 	// ExpiresAt is when a temporary dashboard ends; nil for any other. A create sets it, a save leaves it as it is.
 	ExpiresAt *time.Time
 	// Provision is set for a dashboard kept from files, nil for any other; no create or save of a person writes it.
@@ -170,6 +207,12 @@ type Version struct {
 	Message   string    `json:"message"`
 	CreatedAt time.Time `json:"created_at"`
 	Cluster   string    `json:"cluster,omitempty"`
+}
+
+// AccessUpdater is a store that writes a dashboard's edit_access with a save: UpdateWithAccess is Update, or with
+// withTeams the save that writes the team names too, and sets edit_access to editAccess.
+type AccessUpdater interface {
+	UpdateWithAccess(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, editAccess, author, message string, keep Retention, check Check, teams []int, withTeams bool) (Dashboard, error)
 }
 
 // Store is what the API reads and writes.

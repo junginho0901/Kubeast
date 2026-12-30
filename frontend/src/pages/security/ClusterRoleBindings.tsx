@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type ClusterRoleBindingInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -12,6 +13,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -43,10 +45,12 @@ export default function ClusterRoleBindings() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: clusterRoleBindings, isLoading } = useQuery({
+  const { data: listedClusterRoleBindings, isLoading } = useQuery({
     queryKey: ['security', 'clusterrolebindings'],
     queryFn: rowsFirst(() => api.getClusterRoleBindings(false)),
   })
+  const appFilter = useAppFilter('clusterrolebindings', { namespace: 'all', rows: listedClusterRoleBindings, listKey: ['security', 'clusterrolebindings'] })
+  const clusterRoleBindings = appFilter.rows
   const canCreate = useCanCreate('resource.clusterrolebinding.create', { group: 'rbac.authorization.k8s.io', resource: 'clusterrolebindings' })
 
   useKubeWatchList({
@@ -115,7 +119,7 @@ export default function ClusterRoleBindings() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -131,7 +135,8 @@ export default function ClusterRoleBindings() {
       source: 'base' as const,
       summary: `ClusterRoleBinding: ${total}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -146,12 +151,12 @@ export default function ClusterRoleBindings() {
         }),
       },
     }
-  }, [clusterRoleBindings, pagedItems, sortedItems.length, currentPage, rowsPerPage, searchQuery])
+  }, [clusterRoleBindings, pagedItems, sortedItems.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['security', 'clusterrolebindings'], () => api.getClusterRoleBindings(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['security', 'clusterrolebindings'], () => api.getClusterRoleBindings(true))))
 
   const createYamlTemplate = `apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -196,15 +201,20 @@ subjects:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small"
-          aria-label={tr('clusterRoleBindingsPage.searchPlaceholder', 'Search by name or role ref…')}
-          placeholder={tr('clusterRoleBindingsPage.searchPlaceholder', 'Search by name or role ref…')}
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-          className="w-full"
-        />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small"
+            aria-label={tr('clusterRoleBindingsPage.searchPlaceholder', 'Search by name or role ref…')}
+            placeholder={tr('clusterRoleBindingsPage.searchPlaceholder', 'Search by name or role ref…')}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            className="w-full"
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         {summaryCards.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
@@ -216,41 +226,43 @@ subjects:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={700}>
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('clusterRoleBindingsPage.table.name', 'Name')}</Th>
-                <Th sort={sortKey === 'roleRef' && sortDir} onSort={() => handleSort('roleRef')} data-col="roleRef">{tr('clusterRoleBindingsPage.table.roleRef', 'Role ref')}</Th>
-                <Th width={90} sort={sortKey === 'subjects' && sortDir} onSort={() => handleSort('subjects')} data-col="subjects">{tr('clusterRoleBindingsPage.table.subjects', 'Subjects')}</Th>
-                <Th low width={90} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('clusterRoleBindingsPage.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedItems.map((crb, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={crb.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ClusterRoleBinding', name: crb.name }))}>
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{crb.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono truncate" title={`${crb.role_ref_kind}/${crb.role_ref_name}`}>
-                    <span className="text-fg-neutral-muted">{crb.role_ref_kind}/</span>{crb.role_ref_name}
-                  </td>
-                  <td className="py-3 px-4 text-xs font-mono">{crb.subjects_count}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(crb.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={700}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('clusterRoleBindingsPage.table.name', 'Name')}</Th>
+                  <Th sort={sortKey === 'roleRef' && sortDir} onSort={() => handleSort('roleRef')} data-col="roleRef">{tr('clusterRoleBindingsPage.table.roleRef', 'Role ref')}</Th>
+                  <Th width={90} sort={sortKey === 'subjects' && sortDir} onSort={() => handleSort('subjects')} data-col="subjects">{tr('clusterRoleBindingsPage.table.subjects', 'Subjects')}</Th>
+                  <Th low width={90} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('clusterRoleBindingsPage.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={4} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedItems.map((crb, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined} key={crb.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ClusterRoleBinding', name: crb.name }))}>
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{crb.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono truncate" title={`${crb.role_ref_kind}/${crb.role_ref_name}`}>
+                      <span className="text-fg-neutral-muted">{crb.role_ref_kind}/</span>{crb.role_ref_name}
+                    </td>
+                    <td className="py-3 px-4 text-xs font-mono">{crb.subjects_count}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(crb.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={4} label={t('common.loading')} />}
 
-              {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={4} resource="clusterrolebindings" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={4} />
-          </Table>
-        </div>
+                {sortedItems.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={4} resource="clusterrolebindings" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={4} />
+            </Table>
+          </div>
 
-        <ListPager columnsId="security/clusterrolebindings" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+          <ListPager columnsId="security/clusterrolebindings" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

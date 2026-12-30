@@ -234,6 +234,28 @@ describe('a stat panel and the threshold states', () => {
     expect(html).toContain('<polyline')
   })
 
+  it('tells the floating chat the states the tiles are read with', () => {
+    // percentage steps with no Min or Max: the tiles share the range of all the series
+    const steps = [{ color: 'state-ok', value: null }, { color: 'state-warn', value: 50 }, { color: 'state-crit', value: 90 }]
+    const percentage: Panel = { kind: 'stat', fieldDefaults: { thresholds: { mode: 'percentage', steps } } }
+    const res = result([frame('a', [10]), frame('b', [60]), frame('c', [100])])
+    const heard: Record<string, number> = {}
+    for (const [, word] of draw(percentage, res).matchAll(/State: (\w+)\./g)) heard[word] = (heard[word] ?? 0) + 1
+    expect(heard).toEqual({ ok: 1, warning: 1, critical: 1 })
+    expect(statStates(percentage, res)).toEqual(heard)
+  })
+
+  it('tells the floating chat no state of a stat that names no thresholds, though its tiles are green', () => {
+    const res = result([frame('a', [10]), frame('b', [60])])
+    for (const p of [{ kind: 'stat' }, { kind: 'stat', fieldDefaults: { thresholds: { steps: [] } } }] as Panel[]) {
+      expect(draw(p, res)).toContain('State: ok.')
+      expect(statStates(p, res)).toEqual({})
+    }
+    // a value mapping that names a state is one someone gave
+    const mapped = { kind: 'stat', fieldDefaults: { mappings: [{ type: 'value', options: { '10': { color: 'red' } } }] } } as unknown as Panel
+    expect(statStates(mapped, res)).toEqual({ critical: 1 })
+  })
+
   it('tells the floating chat the stat\'s states and not its value', () => {
     const states = statStates(panel, result([frame('a', [1, 99])]))
     expect(JSON.stringify(states)).toBe('{"critical":1}')

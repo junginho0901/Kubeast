@@ -68,7 +68,7 @@ func (m *memLibrary) LibraryList(_ context.Context, q store.LibraryListQuery) ([
 	out := make([]store.LibrarySummary, 0, len(found))
 	for _, p := range found {
 		out = append(out, store.LibrarySummary{ID: p.ID, UID: p.UID, Name: p.Name, Folder: p.Folder, Cluster: p.Cluster, Kind: p.Panel.Kind,
-			Owner: p.Owner, Visibility: p.Visibility, Version: p.Version, Uses: m.usesOf(p.ID), UpdatedAt: p.UpdatedAt})
+			Owner: p.Owner, Visibility: p.Visibility, EditAccess: p.EditAccess, Version: p.Version, Uses: m.usesOf(p.ID), UpdatedAt: p.UpdatedAt, InFolder: p.InFolder})
 	}
 	return out, more, nil
 }
@@ -144,6 +144,25 @@ func (m *memLibrary) LibraryByUID(_ context.Context, uids []string, read store.L
 	return out, nil
 }
 
+// placed is a new library item's InFolder on the lists, after check on them, as PG's create has it.
+func placed(ds *memStore, folder, visibility string, check func([]store.Folder) error) (bool, error) {
+	if ds.folders == nil || visibility != store.Shared {
+		return false, nil
+	}
+	lists := ds.folders.snapshot()
+	if check != nil {
+		if err := check(lists); err != nil {
+			return false, err
+		}
+	}
+	return store.InFolder(lists, folder, visibility, false, false), nil
+}
+
+// kept is a written library item's InFolder, as PG's update has it: was and release are those of the held row.
+func kept(ds *memStore, folder, visibility string, was, release bool) bool {
+	return ds.folders != nil && store.InFolder(ds.folders.snapshot(), folder, visibility, was, release)
+}
+
 // clash is the error of a name or uid that another library panel (not deleted) has: the unique indexes of migration 46.
 func (m *memLibrary) clash(id string, p store.LibraryPanel) error {
 	for other, o := range m.rows {
@@ -161,11 +180,19 @@ func (m *memLibrary) clash(id string, p store.LibraryPanel) error {
 }
 
 func (m *memLibrary) LibraryCreate(_ context.Context, p store.LibraryPanel) (store.LibraryPanel, error) {
+	if p.EditAccess == "" {
+		p.EditAccess = store.EditInherit
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.clash("", p); err != nil {
 		return store.LibraryPanel{}, err
 	}
+	inFolder, err := placed(m.ds, p.Folder, p.Visibility, p.CheckPlace)
+	if err != nil {
+		return store.LibraryPanel{}, err
+	}
+	p.InFolder, p.CheckPlace = inFolder, nil
 	p.Version = 1
 	p.CreatedAt, p.UpdatedAt = time.Unix(1, 0), time.Unix(1, 0)
 	p.Panel.Library, p.Panel.Repeat, p.Panel.Show = nil, nil, nil
@@ -173,13 +200,13 @@ func (m *memLibrary) LibraryCreate(_ context.Context, p store.LibraryPanel) (sto
 	return p, nil
 }
 
-func (m *memLibrary) held(id string, check store.Check) (*store.LibraryPanel, error) {
+func (m *memLibrary) held(id string, check store.Check, release *bool) (*store.LibraryPanel, error) {
 	p, ok := m.rows[id]
 	if !ok || m.deleted[id] {
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Folder: p.Folder, Name: p.Name, Version: p.Version, UID: p.UID}); err != nil {
+		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Folder: p.Folder, Name: p.Name, Version: p.Version, UID: p.UID, EditAccess: p.EditAccess, Teams: []store.TeamRef{}, InFolder: p.InFolder, Release: release}); err != nil {
 			return nil, err
 		}
 	}
@@ -188,7 +215,8 @@ func (m *memLibrary) held(id string, check store.Check) (*store.LibraryPanel, er
 
 func (m *memLibrary) LibraryUpdate(_ context.Context, id string, asked int, n store.LibraryPanel, check store.Check) (store.LibraryPanel, error) {
 	m.mu.Lock()
-	p, err := m.held(id, check)
+	release := new(bool)
+	p, err := m.held(id, check, release)
 	if err != nil {
 		m.mu.Unlock()
 		return store.LibraryPanel{}, err
@@ -204,7 +232,11 @@ func (m *memLibrary) LibraryUpdate(_ context.Context, id string, asked int, n st
 		return store.LibraryPanel{}, err
 	}
 	n.Panel.Library, n.Panel.Repeat, n.Panel.Show = nil, nil, nil
+	p.InFolder = kept(m.ds, n.Folder, n.Visibility, p.InFolder, *release)
 	p.UID, p.Name, p.Folder, p.Cluster, p.Visibility, p.Panel = n.UID, n.Name, n.Folder, n.Cluster, n.Visibility, n.Panel
+	if n.EditAccess != "" {
+		p.EditAccess = n.EditAccess
+	}
 	p.Version++
 	out := *p
 	m.mu.Unlock()
@@ -213,7 +245,7 @@ func (m *memLibrary) LibraryUpdate(_ context.Context, id string, asked int, n st
 
 func (m *memLibrary) LibraryDelete(_ context.Context, id string, check store.Check) error {
 	m.mu.Lock()
-	if _, err := m.held(id, check); err != nil {
+	if _, err := m.held(id, check, new(bool)); err != nil {
 		m.mu.Unlock()
 		return err
 	}
@@ -238,7 +270,7 @@ func (m *memLibrary) LibraryUses(_ context.Context, id string) ([]store.LibraryU
 		for k, p := range d.Doc.Spec.Panels {
 			if p.Library != nil && p.Library.ID == id {
 				out = append(out, store.LibraryUse{DashboardID: did, Title: d.Doc.Metadata.Title, Folder: d.Doc.Metadata.Folder,
-					Cluster: d.Doc.Metadata.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility, PanelKey: k, Teams: d.Teams})
+					Cluster: d.Doc.Metadata.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility, PanelKey: k, Teams: d.Teams, Grants: d.Grants, EditAccess: d.EditAccess, InFolder: d.InFolder})
 			}
 		}
 	}

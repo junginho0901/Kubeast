@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 
 import { MAX_NAMESPACES, inNamespaces, namespaceRead, namespaceSelect, parseNamespaces, withNamespace } from './useNamespaceParam'
+import { srcSources } from '@/testing/srcFiles'
 
 describe('the list namespace in the address', () => {
   it('sets, replaces and drops ?namespace= and keeps the other parameters', () => {
@@ -57,44 +56,36 @@ describe('the list namespace in the address', () => {
   })
 })
 
-function sources(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name)
-    if (statSync(path).isDirectory()) sources(path, out)
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(path)
-  }
-  return out
-}
+const pageSources = srcSources().filter((f) => f.rel.startsWith('pages/') && /\.tsx?$/.test(f.rel)).map((f) => ({ at: f.rel.slice('pages/'.length), text: f.text }))
 
 describe('every list screen that chooses a namespace uses the shared picker', () => {
-  const pages = join(__dirname, '..', 'pages')
-  const files = sources(pages)
+  const files = pageSources
 
   it('no screen keeps a namespace dropdown of its own', () => {
     // Cluster View shows one namespace with its own dropdown (the picker takes a list)
     const own = files
-      .filter((f) => !f.includes(join(pages, 'cluster-view')))
-      .filter((f) => /isNamespaceDropdownOpen|setIsNamespaceDropdownOpen/.test(readFileSync(f, 'utf8')))
-    expect(own.map((f) => f.slice(pages.length + 1))).toEqual([])
+      .filter((f) => !f.at.startsWith('cluster-view'))
+      .filter((f) => /isNamespaceDropdownOpen|setIsNamespaceDropdownOpen/.test(f.text))
+    expect(own.map((f) => f.at)).toEqual([])
   })
 
   it('each screen that reads the namespace from the address takes the list it holds, or says it shows one namespace', () => {
-    const users = files.filter((f) => /useNamespaceParam\(/.test(readFileSync(f, 'utf8')))
+    const users = files.filter((f) => /useNamespaceParam\(/.test(f.text))
     expect(users.length).toBeGreaterThan(30)
     const bare = users.filter((f) => {
-      const text = readFileSync(f, 'utf8')
-      return !/\[\w+, \w+, (selectedNamespaces|chosenNamespaces)\] = useNamespaceParam\(/.test(text) && !/useNamespaceParam\(\{ multi: false \}\)/.test(text)
+      const { text } = f
+      return !/\[\w*, \w+, (selectedNamespaces|chosenNamespaces)\] = useNamespaceParam\(/.test(text) && !/useNamespaceParam\(\{ multi: false \}\)/.test(text)
     })
-    expect(bare.map((f) => f.slice(pages.length + 1))).toEqual([])
+    expect(bare.map((f) => f.at)).toEqual([])
   })
 
   it('each of them cuts its rows to the list or hands them to a page that does', () => {
-    const users = files.filter((f) => /useNamespaceParam\(/.test(readFileSync(f, 'utf8')) && !/multi: false/.test(readFileSync(f, 'utf8')))
+    const users = files.filter((f) => /useNamespaceParam\(/.test(f.text) && !/multi: false/.test(f.text))
     const loose = users.filter((f) => {
-      const text = readFileSync(f, 'utf8')
-      // the rows are cut by select (namespaceSelect), in a helper (inNamespaces), or by the server (Pods: namespaces)
-      return !/namespaceSelect\(selectedNamespaces\)|inNamespaces\(|namespaces: selectedNamespaces/.test(text) && !/useBackendPoliciesData/.test(text)
+      const { text } = f
+      // the rows are cut by select (namespaceSelect), in a helper (inNamespaces), or by the server (Pods: namespaces; Applications: the names go with the read)
+      return !/namespaceSelect\(selectedNamespaces\)|inNamespaces\(|namespaces: selectedNamespaces|getApplication(s|Objects)\((app, )?selectedNamespaces/.test(text) && !/useBackendPoliciesData/.test(text)
     })
-    expect(loose.map((f) => f.slice(pages.length + 1))).toEqual([])
+    expect(loose.map((f) => f.at)).toEqual([])
   })
 })

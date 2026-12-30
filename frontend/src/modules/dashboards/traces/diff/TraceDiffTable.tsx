@@ -4,7 +4,8 @@ import { Table, TableBody, TableHead, Td, Th } from '@/components/ui/Table'
 
 import AskNote from '../../ai/AskNote'
 import { traceDiffNote } from '../../ai/notes'
-import { formattedText, formatValue } from '../../format'
+import { formattedText } from '../../format'
+import { formatValue } from '@/utils/valueFormat'
 import type { TraceAnswer } from '../traceModel'
 import { diffTraces } from './traceDiff'
 

@@ -17,6 +17,7 @@ import { parseAgeSeconds, type SortKey } from './statefulsets/statefulSetHelpers
 import { StatefulSetFilters } from './statefulsets/StatefulSetFilters'
 import { StatefulSetTable } from './statefulsets/StatefulSetTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -51,7 +52,7 @@ export default function StatefulSets() {
   })
 
   const listQueryKey = ['workloads', 'statefulsets', selectedNamespace]
-  const { data: statefulsets, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: listQueryKey,
     queryFn: rowsFirst(() => {
@@ -59,6 +60,8 @@ export default function StatefulSets() {
       return api.getStatefulSets(selectedNamespace, false)
     }),
   })
+  const appFilter = useAppFilter('statefulsets', { namespace: selectedNamespace, rows: listed, listKey: listQueryKey })
+  const statefulsets = appFilter.rows
 
   useKubeWatchList({
     enabled: true,
@@ -127,7 +130,7 @@ export default function StatefulSets() {
   const totalPages = Math.max(1, Math.ceil(sorted.length / rowsPerPage))
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, appFilter.app])
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
   }, [currentPage, totalPages])
@@ -139,7 +142,7 @@ export default function StatefulSets() {
 
   const bulk = useBulkList<StatefulSetInfo>({
     kind: 'StatefulSet',
-    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter, appFilter.app),
     rows: sorted,
     complete: Array.isArray(statefulsets),
     pageRows: paged,
@@ -157,7 +160,8 @@ export default function StatefulSets() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} StatefulSet: ${summary.total} (Healthy ${summary.healthy}${unhealthy ? `, problem ${unhealthy}` : ''})`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters, state: stateFilter ?? undefined },
+        ...appFilter.ai.data,
         stats: summary,
         ...bulk.chat,
         ...summarizeList(paged as unknown as Record<string, unknown>[], {
@@ -177,14 +181,14 @@ export default function StatefulSets() {
         }),
       },
     }
-  }, [statefulsets, paged, sorted.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat])
+  }, [statefulsets, paged, sorted.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, listQueryKey, () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, listQueryKey, () => selectedNamespace === 'all'
       ? api.getAllStatefulSets(true)
-      : api.getStatefulSets(selectedNamespace, true)))
+      : api.getStatefulSets(selectedNamespace, true))))
 
   const initialYaml = useMemo(() => (
 `apiVersion: apps/v1
@@ -248,7 +252,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('statefulsets.searchPlaceholder', 'Search StatefulSets by name or namespace…')}
         allNamespacesLabel={tr('statefulsets.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <StatCards
         cards={[
@@ -264,30 +271,32 @@ spec:
         testId="statefulsets-stat-cards"
       />
 
-      {bulk.bar}
+      {!appFilter.failed && bulk.bar}
 
-      <StatefulSetTable
-        bulk={bulk.column}
-        paged={paged}
-        filteredLength={sorted.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        searching={!!searchQuery.trim()}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <StatefulSetTable
+          bulk={bulk.column}
+          paged={paged}
+          filteredLength={sorted.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {bulk.dialog}
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isImeKey } from '@/utils/ime'
@@ -14,6 +14,7 @@ import type { TeamRef } from '../model'
 import type { FieldProblem, SettingsForm } from './draft'
 import { FieldSelect, Segmented, Toggle } from './controls'
 import { Field } from './fields'
+import GrafanaAnnotationsList from './GrafanaAnnotationsList'
 import { problemOf, problemText, tagLimitIssue, tagsOf } from './formText'
 import { absoluteText, useZoneField, zoneLabel } from '../zoneTime'
 import { Divider } from '@/components/ui/Divider'
@@ -36,8 +37,22 @@ export interface SettingsEditorProps {
   teamMine?: number[]
   // asked to search the teams by name (Enter or leaving the field), never while typing; '' lists the first ones again
   onTeamSearch?: (q: string) => void
+  // "Others can" (view only for others) is offered where the server has it; only the owner or an administrator changes it
+  accessOffered?: boolean
+  mayLock?: boolean
+  // what "view only" does not cover (OpenLinks), drawn under the choice while it is on
+  linkNotice?: ReactNode
   // the log and trace reads one refresh of the dashboard makes
   logReads?: number
+  // false: the folder is shown and not changed (another's dashboard the person does not manage as shared)
+  folderOpen?: boolean
+  // the stored dashboard is shared and others do not see it
+  hidden?: boolean
+  // under the folder field and under "Private"
+  folderNotes?: ReactNode
+  privateNotes?: ReactNode
+  // the button that opens who has the dashboard
+  permissions?: ReactNode
 }
 
 // a person's log and trace reads a minute for a dashboard (the service's logReadsPerMinute, docs/dashboards.md)
@@ -49,7 +64,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 // The settings tab. What a person writes is the title, a description and the tags (tags as chips); the dashboard's
 // name is made from the title, the time range opens from a list of the usual ones, and the refresh, time zone, cursor,
 // cluster and visibility are choices. The name, the folder and a range of its own are under "More".
-export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt, clusters, teamChoices = [], teamMore = false, teamMine = [], onTeamSearch, logReads = 0 }: SettingsEditorProps) {
+export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt, clusters, teamChoices = [], teamMore = false, teamMine = [], onTeamSearch, accessOffered = false, mayLock = false, linkNotice, logReads = 0, folderOpen = true, hidden = false, folderNotes, privateNotes, permissions }: SettingsEditorProps) {
   const { t } = useTranslation()
   const span = resolveRange({ from: form.timeFrom, to: form.timeTo }, Date.now())
   const every = refreshSeconds(form.refresh, span ? span.toMs - span.fromMs : 0)
@@ -193,6 +208,7 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
           </div>
           <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.settings.annHiddenHint')}</p>
         </div>
+        <GrafanaAnnotationsList list={form.grafana ?? []} onChange={(grafana) => onChange({ grafana })} problem={p('grafana')} />
         </Fieldset>
       </Box>
 
@@ -231,6 +247,28 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
           </fieldset>
         )}
         {!ownsIt && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.settings.ownerOnly')}</p>}
+        {hidden && form.visibility === 'shared' && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="settings-hidden">{t('dashboards.folders.hidden')}</p>}
+        {form.visibility === 'private' && privateNotes}
+        {permissions}
+        {accessOffered && form.visibility !== 'private' && (form.cluster === '*'
+          ? <p className="text-xs text-fg-neutral-muted" data-testid="settings-access-every-cluster">{t('dashboards.viewOnly.everyCluster')}</p>
+          : (
+            <Fieldset label={t('dashboards.viewOnly.others')} hint={mayLock ? undefined : t('dashboards.viewOnly.whoChanges')}>
+              <Segmented
+                label={t('dashboards.viewOnly.others')}
+                value={form.editAccess}
+                disabled={!mayLock}
+                testId="settings-access"
+                onChange={(v) => onChange({ editAccess: v as SettingsForm['editAccess'] })}
+                options={[
+                  { value: 'inherit', label: t('dashboards.viewOnly.edit'), testId: 'settings-access-edit' },
+                  { value: 'owner', label: t('dashboards.viewOnly.mark'), testId: 'settings-access-view' },
+                ]}
+              />
+              {form.visibility === 'team' && form.editAccess === 'owner' && <p className="text-xs text-fg-neutral-muted" data-testid="settings-access-team">{t('dashboards.viewOnly.teamAdmins')}</p>}
+              {form.editAccess === 'owner' && linkNotice}
+            </Fieldset>
+          ))}
       </Fieldset>
 
       <Accordion className="md:col-span-2" title={t('dashboards.edit.variables.more')} open={custom || !!p('name') || !!p('folder') || !!p('timeFrom') || !!p('timeTo') || undefined} data-testid="settings-more">
@@ -239,9 +277,12 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
           <Field label={t('dashboards.edit.settings.name')} problem={p('name')} required hint={isNew ? t('dashboards.edit.settings.nameHint') : t('dashboards.edit.settings.nameKept')}>
             {(ids) => <TextField {...ids} value={form.name} readOnly={!isNew} maxLength={63} onChange={(e) => onChange({ name: e.target.value })} mono className="w-full min-w-0" data-testid="settings-name" />}
           </Field>
-          <Field label={t('dashboards.edit.settings.folder')} problem={p('folder')}>
-            {(ids) => <TextField {...ids} value={form.folder} maxLength={100} onChange={(e) => onChange({ folder: e.target.value })} className="w-full min-w-0" />}
-          </Field>
+          <div className="flex flex-col gap-1">
+            <Field label={t('dashboards.edit.settings.folder')} problem={p('folder')} hint={folderOpen ? undefined : t('dashboards.viewOnly.whoChanges')}>
+              {(ids) => <TextField {...ids} value={form.folder} readOnly={!folderOpen} maxLength={100} onChange={(e) => onChange({ folder: e.target.value })} className="w-full min-w-0" data-testid="settings-folder" />}
+            </Field>
+            {folderNotes}
+          </div>
           {rangeValue === CUSTOM && (
             <>
               <Field label={t('dashboards.edit.settings.timeFrom')} problem={rangeProblemOf('timeFrom')} hint={t('dashboards.edit.settings.timeHint')}>

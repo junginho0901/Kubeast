@@ -23,6 +23,7 @@ import { PVCFilters } from './pvcs/PVCFilters'
 import { PVCTable } from './pvcs/PVCTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { PageHead } from '@/components/ui/PageHead'
@@ -49,11 +50,13 @@ export default function PersistentVolumeClaims() {
     staleTime: 30000,
   })
 
-  const { data: pvcs, isLoading } = useQuery({
+  const { data: listedPvcs, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['storage', 'pvcs', selectedNamespace],
     queryFn: rowsFirst(() => api.getPVCs(selectedNamespace === 'all' ? undefined : selectedNamespace, false)),
   })
+  const appFilter = useAppFilter('persistentvolumeclaims', { namespace: selectedNamespace, rows: listedPvcs, listKey: ['storage', 'pvcs', selectedNamespace] })
+  const pvcs = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.pvc.create') && !writesRefused(selectedNamespace)
@@ -152,7 +155,7 @@ export default function PersistentVolumeClaims() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -177,7 +180,8 @@ export default function PersistentVolumeClaims() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} PVC: ${total}${pending ? `, Pending ${pending}` : ''}${lost ? `, Lost ${lost}` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, pending, lost },
         ...summarizeList(pagedPVCs as unknown as Record<string, unknown>[], {
           total: sortedPVCs.length,
@@ -196,12 +200,12 @@ export default function PersistentVolumeClaims() {
         }),
       },
     }
-  }, [pvcs, pagedPVCs, sortedPVCs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [pvcs, pagedPVCs, sortedPVCs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['storage', 'pvcs', selectedNamespace], () => api.getPVCs(selectedNamespace === 'all' ? undefined : selectedNamespace, true)))
+    appFilter.refresh(() => refreshList(queryClient, ['storage', 'pvcs', selectedNamespace], () => api.getPVCs(selectedNamespace === 'all' ? undefined : selectedNamespace, true))))
 
   const createPvcYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -256,7 +260,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('pvcs.searchPlaceholder', 'Search PVCs by name, namespace, status, StorageClass, volume, size or access mode…')}
         allNamespacesLabel={tr('pvcs.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat className="whitespace-nowrap" label={tr('pvcs.stats.total', 'Total')} value={cards.total} />
@@ -274,27 +281,29 @@ spec:
         </p>
       )}
 
-      <PVCTable
-        pagedPVCs={pagedPVCs}
-        sortedPVCsLength={sortedPVCs.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <PVCTable
+          pagedPVCs={pagedPVCs}
+          sortedPVCsLength={sortedPVCs.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

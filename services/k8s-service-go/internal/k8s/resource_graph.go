@@ -16,6 +16,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/gitops"
 )
 
 // Resource Graph edge types
@@ -57,6 +59,10 @@ type rgNode struct {
 	Restarted int      `json:"restarted,omitempty"`
 	// a pod on its node's network: whether a NetworkPolicy applies to it depends on the network plugin
 	HostNetwork bool `json:"hostNetwork,omitempty"`
+	// what the grouping by application or by a label puts the box under (resource_graph_apps.go); neither is "none"
+	GroupKey     string      `json:"groupKey,omitempty"`
+	GroupNotRead bool        `json:"groupNotRead,omitempty"`
+	app          *gitops.App // the application of GroupKey, grouping by application
 }
 
 // rgEdge represents an edge in the resource graph. Count is how many edges a group's edge stands for.
@@ -86,6 +92,7 @@ type rgPod struct {
 	restarts        int32
 	serviceAccount  string
 	hostNetwork     bool
+	marks           *rgMarks
 	// what the pod mounts or reads env from, in the order the graph adds its edges
 	refs []rgPodRef
 }
@@ -98,6 +105,39 @@ type rgPodRef struct {
 	ephemeral string
 }
 
+// rgMarks are the annotations of a pod that can name its application; nil for a pod with none.
+type rgMarks struct{ tracking, installation, helmName, helmNamespace string }
+
+const (
+	rgInstallationAnnotation  = "argocd.argoproj.io/installation-id"
+	rgHelmNameAnnotation      = "meta.helm.sh/release-name"
+	rgHelmNamespaceAnnotation = "meta.helm.sh/release-namespace"
+)
+
+func podMarks(annotations map[string]string, trackingAnnotation string) *rgMarks {
+	if trackingAnnotation == "" {
+		trackingAnnotation = gitops.DefaultTrackingAnnotation
+	}
+	m := rgMarks{annotations[trackingAnnotation], annotations[rgInstallationAnnotation], annotations[rgHelmNameAnnotation], annotations[rgHelmNamespaceAnnotation]}
+	if m == (rgMarks{}) {
+		return nil
+	}
+	return &m
+}
+
+func (m *rgMarks) annotations(trackingAnnotation string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	if trackingAnnotation == "" {
+		trackingAnnotation = gitops.DefaultTrackingAnnotation
+	}
+	return map[string]string{
+		trackingAnnotation: m.tracking, rgInstallationAnnotation: m.installation,
+		rgHelmNameAnnotation: m.helmName, rgHelmNamespaceAnnotation: m.helmNamespace,
+	}
+}
+
 func isTrue(b *bool) bool { return b != nil && *b }
 
 func toRGPod(p *corev1.Pod) rgPod {
@@ -106,9 +146,10 @@ func toRGPod(p *corev1.Pod) rgPod {
 	out := rgPod{
 		name: p.Name, namespace: p.Namespace, labels: p.Labels, node: p.Spec.NodeName, hostNetwork: p.Spec.HostNetwork,
 		status: status, ready: fmt.Sprintf("%d/%d", ready, total), health: health, serviceAccount: p.Spec.ServiceAccountName,
+		marks: podMarks(p.Annotations, gitops.DefaultTrackingAnnotation),
 	}
 	for _, ref := range p.OwnerReferences {
-		out.owners = append(out.owners, metav1.OwnerReference{Kind: ref.Kind, Name: ref.Name})
+		out.owners = append(out.owners, metav1.OwnerReference{APIVersion: ref.APIVersion, Kind: ref.Kind, Name: ref.Name, Controller: ref.Controller})
 	}
 	for _, cs := range p.Status.ContainerStatuses {
 		out.restarts += cs.RestartCount
@@ -192,6 +233,9 @@ type ResourceGraphOptions struct {
 
 func (o ResourceGraphOptions) cacheKey() string {
 	if !o.GroupPods {
+		if groupsByMarks(o.GroupBy) {
+			return "|by:" + o.GroupBy
+		}
 		return ""
 	}
 	expand := slices.Clone(o.Expand)
@@ -221,6 +265,7 @@ type rgResources struct {
 	networkPolicies []networkingv1.NetworkPolicy
 	endpointSlices  []discoveryv1.EndpointSlice
 	forbidden       []string // kinds the identity may not list, left out
+	gitops          gitops.Config
 }
 
 // GetResourceGraph returns a comprehensive resource graph for given namespaces.
@@ -241,6 +286,9 @@ func (s *Service) GetResourceGraph(ctx context.Context, namespaces []string, opt
 	}
 	nodeMap, edges := buildResourceGraph(res, namespaces, opts)
 	result := buildResourceGraphResponse(nodeMap, edges)
+	if opts.GroupBy == "app" {
+		result["group_names"] = graphGroupNames(nodeMap)
+	}
 	if len(res.forbidden) > 0 {
 		result["forbidden_kinds"] = res.forbidden
 	}
@@ -284,6 +332,10 @@ func buildResourceGraph(res *rgResources, namespaces []string, opts ResourceGrap
 
 	markUnlistedRefs(nodeMap, res.forbidden, namespaces)
 
+	if groupsByMarks(opts.GroupBy) {
+		fillGroups(nodeMap, res, namespaces, opts.GroupBy, inScope)
+	}
+
 	if opts.GroupPods {
 		edges = groupPods(nodeMap, edges, res.pods, opts)
 	}
@@ -294,8 +346,20 @@ func buildResourceGraph(res *rgResources, namespaces []string, opts ResourceGrap
 // Secret or ServiceAccount is one its namespace's list did not have, unless the identity may not list that kind
 // there (forbidden: the kind, or "Kind (ns, …)") or the graph did not read that namespace (namespaces, all when empty).
 func markUnlistedRefs(nodeMap map[string]rgNode, forbidden []string, namespaces []string) {
-	read := func(ns string) bool { return len(namespaces) == 0 || slices.Contains(namespaces, ns) }
-	refused := func(kind, ns string) bool {
+	read, refused := graphReads(forbidden, namespaces)
+	for id, n := range nodeMap {
+		if n.Status == "Missing" && (!read(n.Namespace) || refused(n.Kind, n.Namespace)) {
+			n.Status, n.Health = "", ""
+			nodeMap[id] = n
+		}
+	}
+}
+
+// graphReads reports whether the graph read a namespace, and whether the identity may not list a kind there
+// (forbidden: the kind, or "Kind (ns, …)").
+func graphReads(forbidden, namespaces []string) (read func(ns string) bool, refused func(kind, ns string) bool) {
+	read = func(ns string) bool { return len(namespaces) == 0 || slices.Contains(namespaces, ns) }
+	refused = func(kind, ns string) bool {
 		for _, f := range forbidden {
 			if f == kind {
 				return true
@@ -306,12 +370,7 @@ func markUnlistedRefs(nodeMap map[string]rgNode, forbidden []string, namespaces 
 		}
 		return false
 	}
-	for id, n := range nodeMap {
-		if n.Status == "Missing" && (!read(n.Namespace) || refused(n.Kind, n.Namespace)) {
-			n.Status, n.Health = "", ""
-			nodeMap[id] = n
-		}
-	}
+	return read, refused
 }
 
 // selectorMatchesStr checks if all key-value pairs in selector exist in labels.

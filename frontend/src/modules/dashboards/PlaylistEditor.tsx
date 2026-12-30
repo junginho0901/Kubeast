@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card } from '@/components/ui/Card'
 import { Field } from '@/components/ui/Field'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { IconButton } from '@/components/ui/IconButton'
 import Select from '@/components/ui/Select'
 import { TextField } from '@/components/ui/TextField'
@@ -10,6 +11,7 @@ import { ArrowDown, ArrowUp, X } from '@/components/ui/icons'
 
 import { Dialog } from '@/components/ui/Dialog'
 import { ActionButton } from '@/components/ui/ActionButton'
+import type { EditAccess } from './access'
 import { dashboardsApi } from './api'
 import { MAX_INTERVAL_SECONDS, MIN_INTERVAL_SECONDS, clampInterval } from './playlistPlayer'
 import type { Playlist, PlaylistBody, PlaylistVisibility } from './playlists'
@@ -25,16 +27,19 @@ interface Props {
   cluster: string
   // another writer of a shared playlist changes its dashboards and its interval only
   ownerOnlyLocked: boolean
+  // its owner and the cluster's administrators say whether others may change it
+  maySetAccess: boolean
   onSave: (body: PlaylistBody) => Promise<void>
   onClose: () => void
 }
 
 // A playlist's window: its name, who sees it, the time each dashboard stays and the dashboards in their order, taken
 // from the ones the person may read. The dashboards are read when the window opens and when the search changes.
-export default function PlaylistEditor({ playlist, cluster, ownerOnlyLocked, onSave, onClose }: Props) {
+export default function PlaylistEditor({ playlist, cluster, ownerOnlyLocked, maySetAccess, onSave, onClose }: Props) {
   const { t } = useTranslation()
   const [name, setName] = useState(playlist?.name ?? '')
   const [visibility, setVisibility] = useState<PlaylistVisibility>(playlist?.visibility ?? 'private')
+  const [access, setAccess] = useState<EditAccess>(playlist?.edit_access ?? 'inherit')
   const [seconds, setSeconds] = useState(String(playlist?.interval_seconds ?? 60))
   const [items, setItems] = useState(() => (playlist?.items ?? []).map((i) => ({ id: i.dashboard_id, title: i.title })))
   const [text, setText] = useState('')
@@ -64,7 +69,8 @@ export default function PlaylistEditor({ playlist, cluster, ownerOnlyLocked, onS
     setError('')
     try {
       await onSave({ name: name.trim(), cluster: playlist?.cluster ?? cluster, visibility, interval_seconds: clampInterval(secondsNumber),
-        dashboards: items.map((i) => i.id), ...(playlist ? { version: playlist.version } : {}) })
+        dashboards: items.map((i) => i.id), ...(playlist ? { version: playlist.version } : {}),
+        ...(maySetAccess && visibility === 'shared' && access !== (playlist?.edit_access ?? 'inherit') ? { edit_access: access } : {}) })
     } catch (err) {
       setError(errorText(err))
       setBusy(false)
@@ -107,6 +113,23 @@ export default function PlaylistEditor({ playlist, cluster, ownerOnlyLocked, onS
               />
             )}
           </Field>
+          {maySetAccess && visibility === 'shared' && (
+            <Field label={t('dashboards.viewOnly.others')}>
+              {() => (
+                <SegmentedControl
+                  className="w-fit max-w-full shrink-0"
+                  aria-label={t('dashboards.viewOnly.others')}
+                  value={access}
+                  data-testid="playlist-access"
+                  onValueChange={(v) => setAccess(v as EditAccess)}
+                  options={[
+                    { value: 'inherit', label: t('dashboards.viewOnly.edit'), testId: 'playlist-access-edit' },
+                    { value: 'owner', label: t('dashboards.viewOnly.mark'), testId: 'playlist-access-view' },
+                  ]}
+                />
+              )}
+            </Field>
+          )}
           <Field label={t('dashboards.playlists.interval', { min: MIN_INTERVAL_SECONDS })}>
             {(ids) => <TextField {...ids} type="number" min={MIN_INTERVAL_SECONDS} max={MAX_INTERVAL_SECONDS} value={seconds} aria-invalid={badInterval} onChange={(e) => setSeconds(e.target.value)} data-testid="playlist-interval" />}
           </Field>

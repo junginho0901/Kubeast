@@ -118,7 +118,11 @@ func listPath(ctx context.Context, headers http.Header, kind, namespace string, 
 	for _, r := range resources {
 		name, _ := r["name"].(string)
 		apiVersion, _ := r["apiVersion"].(string)
-		if group != "" && !strings.HasPrefix(apiVersion, group+"/") {
+		if group == "v1." { // the whole name of a core kind (writeTypes)
+			if apiVersion != "v1" {
+				continue
+			}
+		} else if group != "" && !strings.HasPrefix(apiVersion, group+"/") && versionOf(r)+"."+groupOf(r) != group {
 			continue
 		}
 		if !resourceNamed(r, want) {
@@ -174,9 +178,29 @@ func keptAPIResources(ctx context.Context) bool {
 	return ok && time.Since(e.at) < apiResourcesTTL
 }
 
+// groupsUnanswered is how kubectl ends an api-resources run that printed the rest of the list while an API group did
+// not answer.
+const groupsUnanswered = "unable to retrieve the complete list of server APIs"
+
+// partialList is api-resources' failure beside the rows it printed all the same.
+type partialList struct {
+	error
+	resources []map[string]interface{}
+}
+
+func (p *partialList) Unwrap() error { return p.error }
+
 // readAPIResources asks the cluster now, and keeps the answer for apiResources.
 func readAPIResources(ctx context.Context, headers http.Header) ([]map[string]interface{}, error) {
-	out, err := runKubectl(ctx, headers, "api-resources")
+	printed, err := kubectlPrinted(ctx, nil, []string{"api-resources"})
+	if err != nil {
+		// an output past the bound lost rows
+		if len(printed) <= outputMaxBytes && strings.Contains(string(printed), groupsUnanswered) {
+			return nil, &partialList{err, parseAPIResources(tableRows(string(printed)))}
+		}
+		return nil, err
+	}
+	out, err := placedAnswer(ctx, answerHead(printed), len(printed))
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +209,20 @@ func readAPIResources(ctx context.Context, headers http.Header) ([]map[string]in
 	apiResourcesCache[clusterIDFromCtx(ctx)] = apiResourcesEntry{at: time.Now(), resources: resources}
 	apiResourcesMu.Unlock()
 	return resources, nil
+}
+
+// tableRows keeps the header and rows of an api-resources table that has kubectl's messages among them: a row says true or
+// false before its kind.
+func tableRows(printed string) string {
+	var rows []string
+	for i, line := range strings.Split(printed, "\n") {
+		fields := strings.Fields(line)
+		n := len(fields)
+		if i == 0 && n > 0 && fields[0] == "NAME" || (n == 4 || n == 5) && (fields[n-2] == "true" || fields[n-2] == "false") {
+			rows = append(rows, line)
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 // listTooLarge answers a list kubectl would have to hold whole when it holds more than listMax objects.

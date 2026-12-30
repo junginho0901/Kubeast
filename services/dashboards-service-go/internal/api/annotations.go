@@ -1,8 +1,8 @@
 package api
 
 // The hand-written annotations: a note a person leaves on a dashboard's time axis, that everyone who reads the dashboard
-// sees. The routes are under /api/v1/dashboards/{id}/annotations: a read asks what a read of the dashboard asks, an add
-// and a delete ask what a change of the dashboard asks (a dashboard's writer may add and remove any note of it), each
+// sees. The routes are under /api/v1/dashboards/{id}/annotations: a read asks what a read of the dashboard asks, an add,
+// a change and a delete ask what a change of the dashboard asks (a dashboard's writer may do them to any note of it), each
 // write leaves a dashboard.annotation.* audit row, on success and on failure, that holds counts and times, never the
 // note's text.
 
@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ import (
 // The audit actions of the annotations (docs/audit-log-plan.md §5-2).
 const (
 	ActionAnnotationCreate = "dashboard.annotation.create"
+	ActionAnnotationUpdate = "dashboard.annotation.update"
 	ActionAnnotationDelete = "dashboard.annotation.delete"
 )
 
@@ -47,6 +49,7 @@ var (
 func (a *API) annotationRoutes(r chi.Router, writable func(http.Handler) http.Handler) {
 	r.Get("/{id}/annotations", a.annotationList)
 	r.With(writable).Post("/{id}/annotations", a.annotationCreate)
+	r.With(writable).Put("/{id}/annotations/{annotation}", a.annotationUpdate)
 	r.With(writable).Delete("/{id}/annotations/{annotation}", a.annotationDelete)
 }
 
@@ -60,6 +63,9 @@ type annotationEnvelope struct {
 	Tags      []string   `json:"tags"`
 	Author    string     `json:"author_user_id"`
 	CreatedAt time.Time  `json:"created_at"`
+	// UpdatedBy and UpdatedAt are left out for a note nobody changed.
+	UpdatedBy string     `json:"updated_by_user_id,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 func annotationEnvelopeOf(n store.Annotation) annotationEnvelope {
@@ -67,7 +73,8 @@ func annotationEnvelopeOf(n store.Annotation) annotationEnvelope {
 	if tags == nil {
 		tags = []string{}
 	}
-	return annotationEnvelope{ID: n.ID, Panel: n.Panel, Time: n.At, TimeEnd: n.End, Text: n.Text, Tags: tags, Author: n.Author, CreatedAt: n.CreatedAt}
+	return annotationEnvelope{ID: n.ID, Panel: n.Panel, Time: n.At, TimeEnd: n.End, Text: n.Text, Tags: tags, Author: n.Author, CreatedAt: n.CreatedAt,
+		UpdatedBy: n.UpdatedBy, UpdatedAt: n.UpdatedAt}
 }
 
 // annotationFacts is what an audit row holds of a note: where it stands and how long it is, never its text or tags.
@@ -251,6 +258,74 @@ func (a *API) annotationCreate(w http.ResponseWriter, r *http.Request) {
 	default:
 		row.store(nil, annotationFacts(stored), "")
 		writeJSON(w, http.StatusCreated, annotationEnvelopeOf(stored))
+	}
+}
+
+// invalidNote is a change's problems, found against the stored note.
+type invalidNote struct{ problems []model.Problem }
+
+func (e *invalidNote) Error() string { return errInvalid }
+
+// annotationUpdate rewrites a note with a body as an add's. Who made it and when stay; who changed it and when are kept
+// apart. A panel the dashboard no longer has is taken as long as it is the one the note already names.
+func (a *API) annotationUpdate(w http.ResponseWriter, r *http.Request) {
+	p, _ := auth.FromContext(r.Context())
+	if a.annotationsOff(w) {
+		return
+	}
+	row := a.begin(r, p, ActionAnnotationUpdate)
+	current, ok := a.writeOne(w, r, p, row)
+	if !ok {
+		return
+	}
+	if !readsToWrite(w, p, row, current) {
+		return
+	}
+	var body annotationBody
+	if err := decode(r, &body); err != nil {
+		row.bodyProblem(w, err)
+		return
+	}
+	id := chi.URLParam(r, "annotation")
+	if !idShape.MatchString(id) {
+		row.fail(w, http.StatusBadRequest, errInvalid, "The id is not an annotation's id: a UUID", nil)
+		return
+	}
+	check := checked(func(h store.Held) *refusal { return a.stillWritable(r.Context(), p, h) })
+	before, after, err := a.Annotations.AnnotationUpdate(r.Context(), current.Doc.Metadata.ID, id, check, func(old store.Annotation) (store.Annotation, error) {
+		panels := current.Doc.Spec.Panels
+		if old.Panel != "" && body.Panel == old.Panel {
+			panels = maps.Clone(panels)
+			if panels == nil {
+				panels = map[string]model.Panel{}
+			}
+			panels[old.Panel] = model.Panel{}
+		}
+		if problems := annotationProblems(&body, panels); len(problems) > 0 {
+			return old, &invalidNote{problems}
+		}
+		old.Panel, old.At, old.End, old.Text, old.Tags, old.UpdatedBy = body.Panel, body.Time.UTC(), nil, body.Text, body.Tags, p.UserID
+		if body.TimeEnd != nil {
+			end := body.TimeEnd.UTC()
+			old.End = &end
+		}
+		return old, nil
+	})
+	var refused *refusal
+	var invalid *invalidNote
+	switch {
+	case errors.As(err, &invalid):
+		row.annotationInvalid(w, invalid.problems)
+	case errors.As(err, &refused):
+		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
+	case errors.Is(err, store.ErrNotFound):
+		row.fail(w, http.StatusNotFound, errNotFound, "No annotation of this dashboard has this id", map[string]any{"annotation_id": id})
+	case err != nil:
+		row.store(nil, nil, err.Error())
+		response.InternalError(w, r, err)
+	default:
+		row.store(annotationFacts(before), annotationFacts(after), "")
+		writeJSON(w, http.StatusOK, annotationEnvelopeOf(after))
 	}
 }
 

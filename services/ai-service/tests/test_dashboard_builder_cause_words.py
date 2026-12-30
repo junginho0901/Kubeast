@@ -4,10 +4,11 @@ streaming.py); a cause question with no such request goes to the cause mode as b
 mode takes the same sentence as in 0.8.4."""
 import hashlib
 import json
+from datetime import datetime
 
 import pytest
 
-from app.services.ai import cause_mode, dashboard_builder
+from app.services.ai import cause_mode, dashboard_builder, facts
 from tests.module_tools_on import modules_off, modules_on  # noqa: F401
 from tests.test_dashboard_builder import WRITER, chat, notes_in, offered, say
 from tests.test_module_ai_tools import db  # noqa: F401
@@ -22,6 +23,14 @@ CAUSE = ["Why does the dashboard at this address keep failing?", "Why does app-1
 
 def _sha(value) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+class _StoppedClock(datetime):
+    """The time the question's facts block names (ai/facts.py, to the minute), the same for both turns compared."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 1, 15, 12, 0, tzinfo=tz)
 
 
 def names(request):
@@ -72,6 +81,7 @@ async def test_a_cause_question_goes_to_the_cause_mode_as_before(monkeypatch, mo
 
 @pytest.mark.parametrize("ask", BUILD)
 async def test_with_the_module_off_the_cause_mode_takes_the_sentence_as_in_0_8_4(monkeypatch, modules_off, db, ask):
+    monkeypatch.setattr(facts, "datetime", _StoppedClock)
     turn = await chat(monkeypatch, replies=[say("ok")], ask=ask, cause=True)
     first = turn.sent[0]
     assert in_cause_mode(first) == cause_mode.is_cause_question(ask)

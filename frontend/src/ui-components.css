@@ -943,6 +943,8 @@
     left: 50%;
     width: max(100%, 24px);
     height: max(100%, 24px);
+    /* a button also gets the base rule's centring transform (index.css), which would move the area twice */
+    transform: none;
     translate: -50% -50%;
   }
 

@@ -56,9 +56,8 @@ func linksTo(doc *model.Dashboard, id string) bool {
 
 // resolveVariables is doc with its linked variables filled in from the library: one read for all of them, none for a
 // document without a link. A link that is not to be filled says missing and holds none of the definition. now, for a
-// kept version, is the dashboard as it is: a variable of every cluster fills a version only while the dashboard still
-// links it, or for who may read the variable, so that a definition changed after an unlink is not shown through the
-// past. doc itself is not changed.
+// kept version, is the dashboard as it is: a variable it no longer links fills the version only for who may find it, so
+// that a definition changed after an unlink is not shown through the past. doc itself is not changed.
 func (a *API) resolveVariables(ctx context.Context, p auth.TokenPayload, doc model.Dashboard, now *model.Dashboard) (model.Dashboard, error) {
 	_, ids := store.LibraryVariableRefs(doc)
 	if a.LibraryVariables == nil || len(ids) == 0 {
@@ -75,8 +74,8 @@ func (a *API) resolveVariables(ctx context.Context, p auth.TokenPayload, doc mod
 		}
 		l, ok := found[own.Library.ID]
 		ok = ok && fillable(p, l, doc.Metadata.Scope.Cluster)
-		if ok && now != nil && clusterKey(l.Cluster) == "*" && !linksTo(now, l.ID) {
-			ok = mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster)
+		if ok && now != nil && !linksTo(now, l.ID) {
+			ok = a.findsLibrary(ctx, p, variableRowFacts(l))
 		}
 		if ok {
 			out[i] = filledVariable(own, l)
@@ -181,7 +180,7 @@ func (a *API) linkVariables(ctx context.Context, p auth.TokenPayload, doc model.
 		l, ok := found[own.Library.ID]
 		kept := linksTo(current, own.Library.ID)
 		readable := ok && mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster)
-		if !ok || !(kept || readable) {
+		if !ok || !(kept || a.findsLibrary(ctx, p, variableRowFacts(l))) {
 			refuse(noVariableForLink)
 			continue
 		}

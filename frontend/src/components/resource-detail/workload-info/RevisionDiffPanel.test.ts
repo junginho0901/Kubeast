@@ -47,6 +47,13 @@ describe('RevisionDiffPanel when the read fails', () => {
   }
 })
 
+describe('RevisionDiffPanel reason of a failed compare', () => {
+  it('names what the server answered, so a refusal and an error do not read the same', () => {
+    expect(failed(403, 'forbidden: replicasets is refused')).toContain('forbidden: replicasets is refused')
+    expect(failed(500, 'the revisions could not be read')).toContain('the revisions could not be read')
+  })
+})
+
 describe('revisionDiff.masked', () => {
   it('is in both languages and names the command arguments', () => {
     expect(en.revisionDiff.masked).toContain('Command arguments')
