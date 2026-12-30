@@ -1,10 +1,14 @@
 // The canvas and the names over it: pointer and keys move the camera, a click or a tap selects.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionButton } from '@/components/ui/ActionButton'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import HelpBubble from '@/components/ui/HelpBubble'
+import { Check } from '@/components/ui/icons'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import type { ViewName } from './camera'
-import { labelsOf, placeLabels, type Label } from './labels'
+import { labelsOf, measureWith, NARROW, placeLabels, type Label, type Measure, type Placed } from './labels'
+import { greyCss } from './palette'
 import { createScene, type MapScene, type SceneData } from './scene'
 import type { Found } from './view'
 
@@ -13,19 +17,27 @@ interface Props {
   selected: Found | null
   label: string
   strict: boolean
+  onShown: (shown: SceneData['shown']) => void
   onSelect: (found: Found | null) => void
   onUnavailable: () => void
   onLost: () => void
 }
 
+// a fill of the state's colour over the ground, opaque: a name never shows the map through it
+const TAG = 'rounded-r1_5 px-2 py-1 font-bold shadow-md'
 const TONE: Record<Label['tone'], string> = {
-  plain: 'bg-bg-layer-default text-fg-neutral border-stroke-neutral-weak',
-  layer: 'bg-bg-layer-default text-fg-neutral-muted border-transparent font-medium',
-  warn: 'bg-bg-layer-default text-fg-neutral border-stroke-warning-solid',
-  error: 'bg-bg-layer-default text-fg-neutral border-stroke-critical-solid',
+  plain: 'rounded-r1_5 border border-stroke-neutral-muted bg-bg-layer-default px-2 py-0.5 text-fg-neutral shadow-md',
+  error: `${TAG} bg-[color-mix(in_oklab,var(--color-bg-critical-solid)_14%,var(--color-bg-layer-default))] text-fg-critical`,
+  warn: `${TAG} bg-[color-mix(in_oklab,var(--color-mark-warning)_12%,var(--color-bg-layer-default))] text-fg-warning-contrast`,
+  selected: `${TAG} bg-bg-neutral-inverted text-fg-neutral-inverted`,
+  // a halo of the ground keeps a name readable on a plate
+  layer: 'font-bold text-fg-neutral-muted [text-shadow:0_0_3px_var(--color-bg-layer-default),0_0_3px_var(--color-bg-layer-default)]',
+  plate: 'font-medium text-fg-neutral-muted [text-shadow:0_0_3px_var(--color-bg-layer-default),0_0_3px_var(--color-bg-layer-default)]',
 }
+/** ms the view must stand still before places for the names are looked for again */
+const SETTLE = 120
 
-export default function InfraMapCanvas({ data, selected, label, strict, onSelect, onUnavailable, onLost }: Props) {
+export default function InfraMapCanvas({ data, selected, label, strict, onShown, onSelect, onUnavailable, onLost }: Props) {
   const { t } = useTranslation()
   const box = useRef<HTMLDivElement>(null)
   const holder = useRef<HTMLDivElement>(null)
@@ -34,7 +46,9 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
   const hover = useRef<Found | null>(null)
   const drag = useRef(new Map<number, { x: number; y: number }>())
   const travelled = useRef(0)
-  const [labels, setLabels] = useState<Label[]>([])
+  const [labels, setLabels] = useState<Placed[]>([])
+  const settle = useRef(0)
+  const measure = useRef<Measure | undefined>(undefined)
   const [view, setView] = useState<ViewName>('3d')
   const legendId = useId()
 
@@ -55,8 +69,18 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     const { data, names, selected } = latest.current
     if (!scene.current || !el || !data.palette) return
     const made = scene.current
-    setLabels(placeLabels(labelsOf((p) => made.project(p), data, names, selected, hover.current), { width: el.clientWidth, height: el.clientHeight }))
+    const canvas = { width: el.clientWidth, height: el.clientHeight }
+    const found = labelsOf((p) => made.project(p), data, names, selected, hover.current, { narrow: canvas.width < NARROW })
+    measure.current ??= typeof getComputedStyle === 'function' ? measureWith(getComputedStyle(el).fontFamily) : undefined
+    setLabels(placeLabels(found.labels, canvas, found, measure.current))
   }, [])
+
+  // after a frame that moved: the names are taken down and placed again once the view stands still
+  const moved = useCallback(() => {
+    setLabels((now) => (now.length ? [] : now))
+    window.clearTimeout(settle.current)
+    settle.current = window.setTimeout(relabel, SETTLE)
+  }, [relabel])
 
   const events = useRef({ onUnavailable, onLost })
   events.current = { onUnavailable, onLost }
@@ -72,7 +96,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     holder.current!.append(el)
     canvas.current = el
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    const made = createScene(el, { strict, still, onFrame: relabel })
+    const made = createScene(el, { strict, still, onFrame: moved })
     if (!made) {
       el.remove()
       events.current.onUnavailable()
@@ -94,6 +118,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     el.addEventListener('wheel', wheel, { passive: false })
     return () => {
       observer.disconnect()
+      window.clearTimeout(settle.current)
       el.removeEventListener('wheel', wheel)
       // before dispose, which loses the context itself
       el.removeEventListener('webglcontextlost', lost)
@@ -101,14 +126,14 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
       el.remove()
       scene.current = null
     }
-  }, [strict, relabel, legendId])
+  }, [strict, moved, legendId])
 
   useEffect(() => canvas.current?.setAttribute('aria-label', label), [label, strict])
 
   const { model, layout, palette, related, lines, shown } = data
   useEffect(() => {
-    if (palette) scene.current?.setData({ model, layout, palette, related, lines, shown })
-  }, [model, layout, palette, related, lines, shown, strict])
+    if (palette) scene.current?.setData({ model, layout, palette, related, lines, shown, selected })
+  }, [model, layout, palette, related, lines, shown, selected, strict])
 
   const at = (e: PointerEvent) => {
     const r = canvas.current!.getBoundingClientRect()
@@ -160,9 +185,26 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     e.preventDefault()
   }
 
+  const dark = !!palette?.dark
+  const chip = (key: 'services' | 'entries', text: string) => (
+    <Chip size="medium" look="outlineWeak" selected={shown[key]} prefixIcon={shown[key] ? <Check className="h-3.5 w-3.5" /> : undefined} onClick={() => onShown({ ...shown, [key]: !shown[key] })}>
+      {text}
+    </Chip>
+  )
+  const square = (tone: 'ok' | 'node' | 'unknown') => (
+    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${tone === 'unknown' ? 'border border-stroke-neutral-contrast' : ''}`} style={{ background: greyCss(tone, dark) }} />
+  )
+  const key = (mark: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5">{mark}{text}</span>
+  const controls = t('infraMap.controlsText', { defaultValue: 'Drag or arrow keys turn, Shift+drag moves, wheel or + − zooms, Esc deselects. A circle marks an error and a triangle a warning. A pale outlined box is unknown; a node that was not read is one. The name of a healthy object shows under the pointer or selected.' })
+
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <div ref={box} className="relative h-[60vh] min-h-[320px] overflow-hidden rounded-r4 border border-stroke-neutral-muted min-[820px]:h-[calc(100vh-240px-var(--app-bar-h,0px))]">
+    <div className="flex min-w-0 flex-1 flex-col gap-2 [container-type:inline-size]">
+      <ChipGroup aria-label={t('infraMap.layers', { defaultValue: 'Layers' })}>
+        {chip('services', 'Services')}
+        {chip('entries', 'Ingresses, HTTPRoutes')}
+      </ChipGroup>
+      {/* no taller than the map can fill: in a tall window it does not float small in the middle */}
+      <div ref={box} className="relative h-[min(60vh,95cqw)] min-h-[320px] overflow-hidden rounded-r4 border border-stroke-neutral-muted bg-bg-layer-default min-[820px]:h-[min(calc(100vh-270px-var(--app-bar-h,0px)),105cqw)]">
         <div
           ref={holder}
           // the canvas fills a box that clips: its focus ring is drawn inside
@@ -178,32 +220,43 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
           onKeyDown={keys}
         />
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <svg className="absolute inset-0 h-full w-full stroke-fg-neutral-subtle">
+            {labels.map((l) => l.lead && <line key={l.key} x1={l.lead[0]} y1={l.lead[1]} x2={l.lead[2]} y2={l.lead[3]} strokeWidth={1} />)}
+          </svg>
           {labels.map((l) => (
-            <div key={l.key} style={{ left: l.x, top: l.y }} className={`absolute max-w-[220px] -translate-x-1/2 -translate-y-full truncate rounded-full border px-1.5 text-xs leading-[18px] ${TONE[l.tone]}`}>
+            <div key={l.key} data-tone={l.tone} data-x={l.x} data-y={l.y} style={{ left: l.left, top: l.top, width: l.width, height: l.height }} className={`absolute flex items-center justify-center overflow-hidden whitespace-nowrap text-xs leading-4 ${TONE[l.tone]}`}>
               {l.text}
             </div>
           ))}
         </div>
       </div>
-      <p id={legendId} className="text-center text-xs text-fg-neutral-muted" data-testid="infra-map-legend">
-        {t('infraMap.legend', { defaultValue: '✕ Error (circle) · ▲ Warning (triangle) · grey: nodes and unknown state, paler: node not read · other colours tell namespaces apart · Drag or arrows turn, Shift+drag moves, wheel or + − zooms, Esc deselects' })}
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <SegmentedControl
-          value={view}
-          onValueChange={(v) => {
-            setView(v)
-            scene.current?.view(v)
-          }}
-          aria-label={t('infraMap.view', { defaultValue: 'View' })}
-          options={[
-            { value: '3d', label: '3D' },
-            { value: 'front', label: 'Front' },
-            { value: 'top', label: 'Top' },
-          ]}
-        />
-        <ActionButton size="small" aria-label={t('infraMap.zoomOut', { defaultValue: 'Zoom out' })} onClick={() => scene.current?.zoom(1 / 1.25)}>−</ActionButton>
-        <ActionButton size="small" aria-label={t('infraMap.zoomIn', { defaultValue: 'Zoom in' })} onClick={() => scene.current?.zoom(1.25)}>+</ActionButton>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div id={legendId} className="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-neutral-muted" data-testid="infra-map-legend">
+          {key(<span aria-hidden="true" className="font-bold text-fg-critical">✕</span>, t('infraMap.state.error', { defaultValue: 'Error' }))}
+          {key(<span aria-hidden="true" className="font-bold text-fg-warning">▲</span>, t('infraMap.state.warn', { defaultValue: 'Warning' }))}
+          {key(square('unknown'), t('infraMap.state.unknown', { defaultValue: 'Unknown' }))}
+          {key(square('node'), 'Node')}
+          {key(square('ok'), t('infraMap.state.ok', { defaultValue: 'OK' }))}
+          <HelpBubble aria-label={t('infraMap.controls', { defaultValue: 'Controls' })} title={t('infraMap.controls', { defaultValue: 'Controls' })} description={controls} />
+          <span className="sr-only">{controls}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            value={view}
+            onValueChange={(v) => {
+              setView(v)
+              scene.current?.view(v)
+            }}
+            aria-label={t('infraMap.view', { defaultValue: 'View' })}
+            options={[
+              { value: '3d', label: '3D' },
+              { value: 'front', label: 'Front' },
+              { value: 'top', label: 'Top' },
+            ]}
+          />
+          <ActionButton size="small" aria-label={t('infraMap.zoomOut', { defaultValue: 'Zoom out' })} onClick={() => scene.current?.zoom(1 / 1.25)}>−</ActionButton>
+          <ActionButton size="small" aria-label={t('infraMap.zoomIn', { defaultValue: 'Zoom in' })} onClick={() => scene.current?.zoom(1.25)}>+</ActionButton>
+        </div>
       </div>
     </div>
   )

@@ -1,10 +1,11 @@
 // The only file that calls three: it makes the map's meshes, colours them, moves the camera, picks and disposes.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { fitDistance, FOV, towardCamera, VIEWS, type ViewName } from './camera'
+import { fitView, FOV, towardCamera, VIEWS, type ViewName } from './camera'
+import { NARROW } from './labels'
 import type { InfraMapLayout, MapBox, Vec3 } from './layout'
-import { namespaceSeries, type InfraMapModel, type MapState } from './model'
-import { mix, type MapPalette, type Rgb } from './palette'
+import type { InfraMapModel, MapState } from './model'
+import { mix, tones, type MapPalette, type Rgb } from './palette'
 import type { Found, Kind, Line, Related } from './view'
 
 export interface SceneData {
@@ -14,6 +15,7 @@ export interface SceneData {
   related: Related | null
   lines: Line[]
   shown: { services: boolean; entries: boolean }
+  selected?: Found | null
 }
 
 export interface MapScene {
@@ -35,6 +37,11 @@ const FRAME_MS = 33
 const RIPPLE_MS = 1600
 const SEGMENTS = 22
 const KINDS: Kind[] = ['pods', 'nodes', 'services', 'entries']
+// past this many pods their corners are cut once, not twice: a third of the triangles
+const MANY_PODS = 600
+/** pixels left around the map: the layer names stand at the left of a wide canvas */
+const MARGIN = { left: 165, right: 36, top: 36, bottom: 30 }
+const NARROW_MARGIN = { left: 10, right: 10, top: 24, bottom: 24 }
 
 /** null when the browser gives no context. `strict` refuses one that is slow. */
 export function createScene(canvas: HTMLCanvasElement, options: { strict: boolean; still: boolean; onFrame: () => void }): MapScene | null {
@@ -48,22 +55,51 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 5000)
-  scene.add(new THREE.AmbientLight(0xffffff, 2.2))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.3)
-  sun.position.set(-0.5, 1, 0.7)
+  scene.add(new THREE.AmbientLight(0xffffff, 2.55))
+  const sun = new THREE.DirectionalLight(0xffffff, 0.85)
+  sun.position.set(-0.35, 1, 0.75)
   scene.add(sun)
 
   const geometries = {
-    box: new THREE.BoxGeometry(1, 1, 1),
-    round: new RoundedBoxGeometry(1, 1, 1, 2, 0.12),
     // an error is a circle and a warning a triangle, so that they differ without their colours
-    ring: new THREE.RingGeometry(0.62, 0.74, 32).rotateX(-Math.PI / 2),
+    ring: new THREE.RingGeometry(0.64, 0.76, 32).rotateX(-Math.PI / 2),
+    halo: new THREE.RingGeometry(1.0, 1.16, 48).rotateX(-Math.PI / 2),
     triangle: new THREE.RingGeometry(0.68, 0.9, 3, 1, Math.PI / 2).rotateX(-Math.PI / 2),
     tube: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true),
   }
   const solid = new THREE.MeshLambertMaterial()
   const flat = new THREE.MeshBasicMaterial()
   const ripple = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+  // Problems are drawn after the upper plates, which write no depth, so a plate never hides one below it
+  const solidTop = new THREE.MeshLambertMaterial({ transparent: true })
+  const flatTop = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide })
+  const sheet = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false })
+  const edge = new THREE.LineBasicMaterial()
+  // the rounded boxes and plates of this map, one geometry for each size
+  const sized = new Map<string, THREE.BufferGeometry>()
+  const geometry = (key: string, make: () => THREE.BufferGeometry) => {
+    let made = sized.get(key)
+    if (!made) sized.set(key, (made = make()))
+    return made
+  }
+
+  // a flat plate with round corners, seen from above
+  function slab(w: number, d: number): THREE.BufferGeometry {
+    const r = Math.min(0.9, w / 4, d / 4)
+    const x = -w / 2
+    const y = -d / 2
+    const shape = new THREE.Shape()
+    shape.moveTo(x + r, y)
+    shape.lineTo(-x - r, y)
+    shape.quadraticCurveTo(-x, y, -x, y + r)
+    shape.lineTo(-x, -y - r)
+    shape.quadraticCurveTo(-x, -y, -x - r, -y)
+    shape.lineTo(x + r, -y)
+    shape.quadraticCurveTo(x, -y, x, -y - r)
+    shape.lineTo(x, y + r)
+    shape.quadraticCurveTo(x, y, x + r, y)
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false, curveSegments: 5 }).rotateX(-Math.PI / 2)
+  }
 
   const content = new THREE.Group()
   scene.add(content)
@@ -106,15 +142,13 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
   function clear() {
     for (const child of [...content.children]) {
       content.remove(child)
-      ;(child as THREE.InstancedMesh).dispose()
+      if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose()
+      else (child as THREE.LineSegments).geometry.dispose()
     }
+    for (const g of sized.values()) g.dispose()
+    sized.clear()
     picks = []
     ripples = null
-  }
-
-  function place(o: THREE.Object3D, box: MapBox) {
-    o.position.set(...box.p)
-    o.scale.set(...box.s)
   }
 
   function setData(data: SceneData) {
@@ -123,44 +157,76 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
     const refit = !layout || layout.width !== data.layout.width || layout.height !== data.layout.height || layout.depth !== data.layout.depth
     layout = data.layout
     renderer.setClearColor(paint(palette.bg))
-    const okBlend = palette.dark ? 0.2 : 0.1
-    const dimBlend = palette.dark ? 0.68 : 0.78
+    const grey = tones(palette)
 
-    const stateColour = (state: MapState, namespace: string | null): Rgb => {
+    const stateColour = (kind: Kind, state: MapState): Rgb => {
       if (state === 'error') return palette.error
       if (state === 'warn') return palette.warn
-      if (state === 'unknown' || namespace === null) return palette.node
-      return mix(palette.series[namespaceSeries(namespace)], palette.bg, okBlend)
+      // a node that was not read is paler than one that is Ready
+      if (state === 'unknown') return grey.unknown
+      return kind === 'nodes' ? grey.node : grey.ok
     }
-    const lit = (kind: Kind, i: number, c: Rgb): Rgb => (related && !related[kind].has(i) ? mix(c, palette.bg, dimBlend) : c)
+    const lit = (kind: Kind, i: number, c: Rgb): Rgb => (related && !related[kind].has(i) ? mix(c, palette.bg, 0.62) : c)
 
     const problems: Array<{ p: Vec3; r: number }> = []
     const warnings: Array<{ p: Vec3; r: number }> = []
+    const unknown: number[] = []
+    const corner = new THREE.BoxGeometry(1, 1, 1)
+    const outline = new THREE.EdgesGeometry(corner)
+    const segmentsOfPods = data.layout.pods.length > MANY_PODS ? 1 : 2
     for (const kind of KINDS) {
       if ((kind === 'services' && !shown.services) || (kind === 'entries' && !shown.entries)) continue
       const boxes: Array<MapBox | null> = data.layout[kind]
-      const ids = boxes.flatMap((b, i) => (b ? [i] : []))
-      const mesh = instances(kind === 'nodes' ? geometries.box : geometries.round, solid, ids.length, (n, o) => {
-        const i = ids[n]
-        const box = boxes[i]!
-        place(o, box)
-        const object = model[kind][i]
-        const state = object.state
-        if (state === 'error' || state === 'warn') (state === 'error' ? problems : warnings).push({ p: [box.p[0], box.p[1] + box.s[1] / 2 + 0.06, box.p[2]], r: Math.max(box.s[0], 0.8) })
-        // a node that was not read is paler than one that is Ready
-        if (kind === 'nodes') return lit(kind, i, state === 'ok' ? palette.node : state === 'unknown' ? mix(palette.node, palette.bg, 0.65) : stateColour(state, null))
-        return lit(kind, i, stateColour(state, (object as { namespace: string }).namespace))
+      // one mesh for each size, and the problems apart from the rest
+      const groups = new Map<string, { s: Vec3; problem: boolean; ids: number[] }>()
+      boxes.forEach((box, i) => {
+        if (!box) return
+        const state = model[kind][i].state
+        const problem = state === 'error' || state === 'warn'
+        const key = `${box.s.join()}:${problem}`
+        let group = groups.get(key)
+        if (!group) groups.set(key, (group = { s: box.s, problem, ids: [] }))
+        group.ids.push(i)
+        if (problem && !(related && !related[kind].has(i))) (state === 'error' ? problems : warnings).push({ p: [box.p[0], box.p[1] + box.s[1] / 2 + 0.06, box.p[2]], r: Math.max(box.s[0], 0.8) })
+        if (state === 'unknown') {
+          const at = outline.attributes.position
+          for (let v = 0; v < at.count; v++) for (let k = 0; k < 3; k++) unknown.push(box.p[k] + at.getComponent(v, k) * box.s[k] * 0.98)
+        }
       })
-      picks.push({ mesh, kind, ids })
+      for (const [key, { s: size, problem, ids }] of groups) {
+        const round = geometry(`${kind}:${key}`, () => new RoundedBoxGeometry(...size, kind === 'pods' ? segmentsOfPods : 2, Math.min(...size) * (kind === 'services' ? 0.2 : 0.3)))
+        const mesh = instances(round, problem ? solidTop : solid, ids.length, (n, o) => {
+          const i = ids[n]
+          o.position.set(...boxes[i]!.p)
+          return lit(kind, i, stateColour(kind, model[kind][i].state))
+        })
+        if (problem) mesh.renderOrder = 2
+        picks.push({ mesh, kind, ids })
+      }
+    }
+    corner.dispose()
+    outline.dispose()
+    if (unknown.length) {
+      edge.color.copy(paint(palette.subtle))
+      const lines = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(unknown, 3))
+      content.add(new THREE.LineSegments(lines, edge))
     }
 
+    // the floor's plates are solid; the upper ones let what is under them show
     const plates = data.layout.plates.filter((p) => (p.kind === 'namespace' ? shown.services : p.kind === 'entries' ? shown.entries : true))
-    instances(geometries.box, solid, plates.length, (i, o) => {
-      const p = plates[i]
-      o.position.set(p.x, p.y - 0.1, p.z)
-      o.scale.set(p.w, 0.12, p.d)
-      return palette.plate
-    })
+    const bySize = new Map<string, typeof plates>()
+    for (const p of plates) {
+      const key = `plate:${p.w}:${p.d}:${p.kind === 'namespace' || p.kind === 'entries'}`
+      bySize.set(key, [...(bySize.get(key) ?? []), p])
+    }
+    for (const [key, same] of bySize) {
+      const upper = same[0].kind === 'namespace' || same[0].kind === 'entries'
+      const mesh = instances(geometry(key, () => slab(same[0].w, same[0].d)), upper ? sheet : solid, same.length, (i, o) => {
+        o.position.set(same[i].x, same[i].y - 0.16, same[i].z)
+        return grey.plate
+      })
+      if (upper) mesh.renderOrder = 1
+    }
 
     const point = (at: Found, side: 1 | -1): THREE.Vector3 | null => {
       const box = data.layout[at.kind][at.index]
@@ -173,13 +239,12 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       if (!from || !to) continue
       const bend = (from.y - to.y) * 0.5
       const curve = new THREE.CubicBezierCurve3(from, from.clone().setY(from.y - bend), to.clone().setY(to.y + bend), to)
-      const service = line.from.kind === 'services' ? line.from.index : line.to.index
-      const c = related ? palette.series[namespaceSeries(model.services[service].namespace)] : palette.line
+      const c = related ? mix(palette.strong, palette.bg, 0.3) : mix(palette.subtle, palette.bg, 0.45)
       const points = curve.getPoints(SEGMENTS)
       for (let k = 0; k < SEGMENTS; k++) segments.push({ a: points[k], b: points[k + 1], c })
     }
     const up = new THREE.Vector3(0, 1, 0)
-    const radius = Math.max(0.035, data.layout.width * 0.0007)
+    const radius = Math.max(0.035, data.layout.width * 0.0007) * (related ? 1.5 : 1)
     instances(geometries.tube, flat, segments.length, (i, o) => {
       const { a, b, c } = segments[i]
       const along = b.clone().sub(a)
@@ -189,27 +254,46 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       return c
     })
 
-    const ring = (i: number, o: THREE.Object3D) => {
-      o.position.set(...problems[i].p)
-      o.scale.set(problems[i].r, 1, problems[i].r)
-      return palette.error
+    const chosen = data.selected ? data.layout[data.selected.kind][data.selected.index] : null
+    if (chosen) {
+      const under = instances(geometries.halo, flat, 1, (_, o) => {
+        o.position.set(chosen.p[0], chosen.p[1] - chosen.s[1] / 2 + 0.03, chosen.p[2])
+        o.scale.set(Math.max(chosen.s[0], 0.8), 1, Math.max(chosen.s[2], 0.8))
+        return palette.strong
+      })
+      under.renderOrder = 2
     }
-    instances(geometries.ring, flat, problems.length, ring)
-    instances(geometries.triangle, flat, warnings.length, (i, o) => {
-      o.position.set(...warnings[i].p)
-      o.scale.set(warnings[i].r, 1, warnings[i].r)
-      return palette.warn
-    })
-    if (problems.length && !options.still) ripples = { mesh: instances(geometries.ring, ripple, problems.length, ring), at: problems }
+    const mark = (at: typeof problems, shape: THREE.BufferGeometry, material: THREE.Material, c: Rgb) => {
+      const mesh = instances(shape, material, at.length, (i, o) => {
+        o.position.set(...at[i].p)
+        o.scale.set(at[i].r, 1, at[i].r)
+        return c
+      })
+      mesh.renderOrder = 2
+      return mesh
+    }
+    mark(problems, geometries.ring, flatTop, palette.error)
+    mark(warnings, geometries.triangle, flatTop, palette.warn)
+    if (problems.length && !options.still) {
+      const mesh = mark(problems, geometries.ring, ripple, palette.error)
+      mesh.renderOrder = 3
+      ripples = { mesh, at: problems }
+    }
 
     if (refit) fit()
     wake()
   }
 
+  // the corners of the plates and the tops of the boxes: what is drawn, not the box around the whole map
   function fit() {
     if (!layout) return
-    target.set(0, layout.height / 2, 0)
-    distance = fitDistance([layout.width / 2, layout.height / 2, layout.depth / 2], azimuth, polar, width / height) * 1.08
+    const points: Vec3[] = []
+    for (const p of layout.plates) for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0.5]) points.push([p.x + p.w * sx, p.y, p.z + p.d * sz])
+    for (const kind of KINDS) for (const box of layout[kind]) if (box) points.push([box.p[0], box.p[1] + box.s[1] / 2 + 0.3, box.p[2]])
+    if (!points.length) points.push([0, 0, 0])
+    const found = fitView(points, azimuth, polar, width, height, width < NARROW ? NARROW_MARGIN : MARGIN)
+    target.set(...found.target)
+    distance = found.distance
     zoom = 1
   }
 
@@ -322,7 +406,7 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       document.removeEventListener('visibilitychange', onVisibility)
       clear()
       for (const g of Object.values(geometries)) g.dispose()
-      for (const m of [solid, flat, ripple]) m.dispose()
+      for (const m of [solid, flat, ripple, solidTop, flatTop, sheet, edge]) m.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },

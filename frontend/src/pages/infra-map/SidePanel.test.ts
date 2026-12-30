@@ -8,6 +8,7 @@ import en from '@/i18n/locales/en.json'
 import { podMap, reads, svc } from './fixtures.test-util'
 import { buildInfraMap } from './model'
 import SidePanel from './SidePanel'
+import type { Found } from './view'
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -23,14 +24,14 @@ const model = buildInfraMap(
   }),
 )
 
-const render = () => renderToStaticMarkup(
+const render = (of = model, selected: Found | null = null) => renderToStaticMarkup(
   createElement(
     I18nextProvider,
     { i18n },
     createElement(
       MemoryRouter,
       null,
-      createElement(SidePanel, { model, selected: null, onSelect: () => {}, onNamespace: () => {}, shown: { services: true, entries: true }, onShown: () => {}, podLinesLeft: 0, entryLinesLeft: 3 }),
+      createElement(SidePanel, { model: of, selected, onSelect: () => {}, onNamespace: () => {}, podLinesLeft: 0, entryLinesLeft: 3 }),
     ),
   ),
 )
@@ -43,12 +44,37 @@ describe('the list beside the map', () => {
 
   it('lists a Service with no selector and a route whose backend was not read, which are no problem', () => {
     expect([model.services[0].state, model.entries[0].state]).toEqual(['unknown', 'unknown'])
-    expect(markup).toContain('default/kubernetes')
-    expect(markup).toContain('shop/away')
+    expect(markup).toContain('title="kubernetes"')
+    expect(markup).toContain('Service · default')
+    expect(markup).toContain('title="away"')
+    expect(markup).toContain('HTTPRoute · shop')
   })
 
   it('keeps the place a selection is announced in, before anything is selected', () => {
-    expect(markup).toContain('<div aria-live="polite" class="empty:-mb-4"></div>')
+    // the sections are parted by dividers now, so the empty box needs no negative margin
+    expect(markup).toContain('<div aria-live="polite"></div>')
+  })
+
+  it('badges what needs a look, and leaves OK to a screen reader', () => {
+    expect(markup).toContain('badge badge-warning')
+    // an OK object wears no badge wherever it is listed or selected, and its state is still read
+    const healthy = render(buildInfraMap(reads({ pods: podMap([{}]) })), { kind: 'pods', index: 0 })
+    expect(healthy).toContain('<span class="sr-only">OK</span>')
+    expect(healthy).not.toContain('badge-success')
+  })
+
+  it('draws every row with the list part: a larger title on two lines, and no layer checkbox of its own', () => {
+    expect(markup).toContain('list-row list-row-large')
+    expect(markup).toContain('line-clamp-2')
+    expect(markup).not.toContain('type="checkbox"')
+  })
+
+  it('marks a namespace with a warning or an error by a sign and a word, not by a colour', () => {
+    const bad = buildInfraMap(reads({ pods: podMap([{ ns: 'pay', health: 2 }, { ns: 'ops', health: 1 }, { ns: 'ok' }]) }))
+    const out = render(bad)
+    expect(out).toContain('✕</span><span class="sr-only">Error</span>')
+    expect(out).toContain('▲</span><span class="sr-only">Warning</span>')
+    expect(out).not.toContain('--color-series')
   })
 
   it('offers the rest of a long list and says how many lines are not drawn', () => {

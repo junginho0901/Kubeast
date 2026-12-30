@@ -42,12 +42,10 @@ afterEach(() => vi.unstubAllGlobals())
 const palette: MapPalette = {
   dark: false,
   bg: [255, 255, 255],
-  plate: [240, 240, 240],
-  node: [80, 90, 100],
-  line: [120, 120, 120],
+  subtle: [120, 120, 120],
+  strong: [10, 10, 10],
   error: [250, 0, 0],
   warn: [250, 150, 0],
-  series: { 1: [0, 0, 200], 2: [100, 0, 200], 3: [0, 150, 0], 6: [200, 0, 100], 8: [100, 150, 0], 10: [150, 0, 200] },
 }
 
 function map(nodesRead: boolean): SceneData {
@@ -132,5 +130,33 @@ describe('the scene', () => {
     const unread = colourOfNode(map(false))
     expect(read).not.toBeNull()
     expect(unread).not.toBe(read)
+  })
+  it('draws a problem after the upper plates, which write no depth, so none hides it', () => {
+    open(map(true))
+    const plates = meshes().filter((m) => !(m.material as THREE.Material).depthWrite && (m.material as THREE.Material).transparent && m.renderOrder === 1)
+    expect(plates.length).toBeGreaterThan(0)
+    const problems = meshes().filter((m) => m.renderOrder > 1)
+    expect(problems.length).toBeGreaterThan(0)
+    for (const m of problems) expect((m.material as THREE.Material).transparent).toBe(true)
+  })
+
+  it('greys the healthy of every namespace alike', () => {
+    const model = buildInfraMap(reads({ pods: podMap([{ ns: 'a' }, { ns: 'b' }, { ns: 'c' }]) }))
+    const data: SceneData = { ...map(true), model, layout: layoutInfraMap(model), lines: [] }
+    open(data)
+    const seen = new Set<number>()
+    const m = new THREE.Matrix4()
+    const c = new THREE.Color()
+    for (const mesh of meshes()) {
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m)
+        const p = new THREE.Vector3().setFromMatrixPosition(m)
+        if (data.layout.pods.some((b) => p.distanceTo(new THREE.Vector3(...b!.p)) < 1e-6)) {
+          mesh.getColorAt(i, c)
+          seen.add(c.getHex())
+        }
+      }
+    }
+    expect(seen.size).toBe(1)
   })
 })

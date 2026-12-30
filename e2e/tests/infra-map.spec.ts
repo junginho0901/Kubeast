@@ -115,9 +115,9 @@ test.describe('Infra Map', () => {
     const anyway = page.getByRole('button', { name: 'Open 3D anyway' })
     await expect(canvas.or(anyway)).toBeVisible()
     if (await anyway.isVisible()) await anyway.click()
-    await page.getByRole('checkbox', { name: 'Services' }).uncheck()
-    await page.getByRole('checkbox', { name: 'Ingresses, HTTPRoutes' }).uncheck()
-    // a name stands with its foot on the top of its box
+    await page.getByRole('button', { name: 'Services', exact: true }).click()
+    await page.getByRole('button', { name: 'Ingresses, HTTPRoutes', exact: true }).click()
+    // a name stands beside its box and says where the box is: the point it is of is in data-x and data-y
     const name = canvas.locator('xpath=../../div[@aria-hidden="true"]/div').filter({ hasText: 'onerror' })
     await expect(name).toBeVisible()
     const before = JSON.stringify(await name.boundingBox())
@@ -130,9 +130,10 @@ test.describe('Infra Map', () => {
       last = now
       return still
     }, { intervals: [500], timeout: 20_000 }).toBe(true)
-    const at = (await name.boundingBox())!
+    const on = { x: Number(await name.getAttribute('data-x')), y: Number(await name.getAttribute('data-y')) }
     await expect(canvas).toHaveAttribute('aria-describedby', /.+/)
-    await page.mouse.click(at.x + at.width / 2, at.y + at.height + 2)
+    // just under the top of the box, which is the point the name is of
+    await canvas.click({ position: { x: on.x, y: on.y + 2 } })
     await expect(page.getByTestId('infra-map-selected')).toContainText('CrashLoopBackOff')
   })
 
@@ -150,7 +151,7 @@ test.describe('Infra Map', () => {
     await expect(page).toHaveURL(/[?&]selected=Pod/)
     // a Service with no selector is no problem: its own list has it
     await page.getByTestId('infra-map-list-services').click()
-    await page.getByRole('button', { name: 'Service e2e-map/headless-none' }).click()
+    await page.getByRole('button', { name: /headless-none/ }).click()
     await expect(page.getByTestId('infra-map-selected')).toContainText('It has no selector')
     expect(dialogs).toBe(0)
   })
@@ -194,7 +195,8 @@ test.describe('Infra Map', () => {
       const map = (await (await answered).json()) as { namespaces: string[]; read_namespaces: string[] | null }
       expect([map.namespaces, map.read_namespaces]).toEqual([['kube-system'], ['kube-system']])
       const namespaces = page.getByTestId('infra-map-namespaces').getByRole('button')
-      await expect(namespaces).toHaveText(['kube-system'])
+      // a row says the name and how many pods the namespace has
+      await expect(namespaces).toHaveText([/^kube-system\s*\d+ pods?$/])
       await expect(page.getByText('Nodes: you do not have permission to read them')).toBeVisible()
       // another namespace asked by address is refused, with nothing of it shown
       await page.goto('/infra-map?cluster=self&namespace=default')
@@ -204,7 +206,7 @@ test.describe('Infra Map', () => {
       // the node list allowed: the nodes are drawn with their status
       await page.route(/\/api\/v1\/cluster\/nodes(\?|$)/, (route) => route.fulfill({ json: [{ name: 'e2e-stand-in', status: 'NotReady', labels: {} }] }))
       await page.goto('/infra-map?cluster=self')
-      await expect(page.getByTestId('infra-map-problems')).toContainText('Node e2e-stand-in')
+      await expect(page.getByTestId('infra-map-problems')).toContainText('e2e-stand-in')
     } finally {
       unbind()
       await request.delete(`/api/v1/auth/admin/users/${user.id}`, { headers: bearer(admin), failOnStatusCode: false })
