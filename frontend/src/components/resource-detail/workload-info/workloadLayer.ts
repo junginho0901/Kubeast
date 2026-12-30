@@ -222,7 +222,8 @@ export function workloadLayer({
   const isJob = kind === 'Job'
   const isCronJob = kind === 'CronJob'
   const isDaemonSet = kind === 'DaemonSet'
-  const events = (desc?.events as Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }>) ?? []
+  // events not read (no answer yet, or events_error) are no empty list
+  const events = desc?.events as Array<{ type?: string; reason?: string; message?: string; last_timestamp?: string }> | undefined
   const conditions = (Array.isArray(desc?.conditions) ? desc.conditions : Array.isArray(status.conditions) ? status.conditions : []) as Array<{ type?: string; status?: string; reason?: string }>
   const pods = workloadPodsLayer(desc, owned, namespace)
 
@@ -283,7 +284,8 @@ export function workloadLayer({
       pods: pods.known ? pods.items : undefined,
       // read a page at a time: the rows are the page the window shows, the count is pods_total
       ...(pods.pageOnly ? { pods_total: pods.total, pods_not_running: pods.notRunning, pods_page_only: true } : {}),
-      recent_events: events.slice(0, 10),
+      ...(events ? { recent_events: events.slice(0, 10) } : {}),
+      ...(desc?.events_error !== undefined ? { events_error: desc.events_error } : {}),
       ...jobsLayer,
     } as Fields,
   }
