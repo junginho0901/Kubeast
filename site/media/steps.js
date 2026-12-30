@@ -43,9 +43,9 @@ window.KUBEAST_STEPS = {
     "rollback": 12.5
   },
   "infra-map": {
-    "details": 7,
+    "details": 7.2,
     "map": 0,
-    "pod": 4,
+    "pod": 4.1,
     "turn": 2
   },
   "logs": {
