@@ -3120,7 +3120,8 @@
   },
   "infraMap": {
     "nodeNotRead": "status not read",
-    "legend": "✕ Error (circle) · ▲ Warning (triangle) · grey: nodes and unknown state, paler: node not read · other colours tell namespaces apart · Drag or arrows turn, Shift+drag moves, wheel or + − zooms, Esc deselects",
+    "controls": "Controls",
+    "controlsText": "Drag or arrow keys turn, Shift+drag moves, wheel or + − zooms, Esc deselects. A circle marks an error and a triangle a warning. A pale outlined box is unknown; a node that was not read is one. The name of a healthy object shows under the pointer, selected, or (but for pods) linked to the selection.",
     "showMore": "Show more ({{count}} left)",
     "entryLinesLeft": "Ingress and HTTPRoute lines not drawn: {{count}}",
     "noColours": "The page colours could not be read, so the map is not drawn.",
@@ -3425,7 +3426,8 @@
       "conditionsLastTransition": "Last transition",
       "events": "Events",
       "eventsUnread": "Could not load the events.",
-      "eventsError": "Could not load the events: {{error}}"
+      "eventsError": "Could not load the events: {{error}}",
+      "eventsReadBefore": "Could not read the events again: {{error}}. Showing the events read before."
     },
     "manifest": {
       "loading": "Loading…"
@@ -6739,6 +6741,7 @@
     "title": "What is wrong",
     "omitted": "{{n}} more not shown.",
     "eventsFailed": "Could not read the events: {{reason}}",
+    "eventsNotReadAgain": "Could not read the events again: {{reason}}",
     "severity": {
       "critical": "Critical",
       "warning": "Warning",
