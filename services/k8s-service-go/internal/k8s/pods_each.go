@@ -35,23 +35,55 @@ func bigReadConcurrency() int {
 	return defaultBigReads
 }
 
-// pagedRead is one read's place among bigReadSlots; a reader defers done.
-type pagedRead struct{ release func() }
+// yieldPages is how many pages a read marked by yielding asks before the next in line has its turn.
+var yieldPages = 20
 
-// nextPage waits for the read's place, which it keeps until done; the wait is observed whether it got a place or its
-// context ended first.
+type yieldKey struct{}
+
+// yielding marks a read of everything of a cluster, made once for everyone: there are few of those at once, so they
+// take turns. A read of a namespace or as a person keeps its place to its end.
+func yielding(ctx context.Context) context.Context { return context.WithValue(ctx, yieldKey{}, true) }
+
+// placeTaken is told of each place a read takes; for the tests.
+var placeTaken func()
+
+// pagedRead is one read's place among bigReadSlots; a reader defers done.
+type pagedRead struct {
+	release func()
+	pages   int // asked with the place held
+}
+
+// nextPage waits for the read's place, which it keeps until done or, for a yielding read, for yieldPages pages; the
+// wait is observed whether it got a place or its context ended first.
 func (r *pagedRead) nextPage(ctx context.Context) error {
+	id := clusterOf(ctx)
 	if r.release != nil {
-		return nil
+		if r.pages < yieldPages || ctx.Value(yieldKey{}) == nil {
+			r.pages++
+			return nil
+		}
+		r.done()
+		// none in line: taken back at once, and no wait to observe
+		if release, ok := bigReadShare.tryTake(id); ok {
+			r.took(release)
+			return nil
+		}
 	}
 	start := time.Now()
-	release, err := bigReadShare.take(ctx, clusterOf(ctx))
+	release, err := bigReadShare.take(ctx, id)
 	bigReadWaited.Observe(time.Since(start).Seconds())
 	if err != nil {
 		return err
 	}
-	r.release = release
+	r.took(release)
 	return nil
+}
+
+func (r *pagedRead) took(release func()) {
+	r.release, r.pages = release, 1
+	if placeTaken != nil {
+		placeTaken()
+	}
 }
 
 func (r *pagedRead) done() {

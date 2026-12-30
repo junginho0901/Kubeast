@@ -271,7 +271,7 @@ func (k *keptWindows[T]) do(ctx context.Context, key string, size func(T) int64,
 		r, ok, err = k.late(ctx, key, size, read)
 	}
 	if !ok && err == nil {
-		r, _, err = k.reads.Do(ctx, key, k.reader(key, size, read))
+		r, _, err = k.reads.Do(ctx, key, k.reader(key, false, size, read))
 	}
 	if err != nil {
 		var none T
@@ -282,8 +282,8 @@ func (k *keptWindows[T]) do(ctx context.Context, key string, size func(T) int64,
 }
 
 // reader is one read of key, kept when it took more than one page. One page, or a refusal of kubeast:cache, ends what
-// was kept before.
-func (k *keptWindows[T]) reader(key string, size func(T) int64, read func(context.Context) (T, error)) func(context.Context) (keptRead[T], error) {
+// was kept before. A read made again of the whole cluster takes turns for its place (yielding).
+func (k *keptWindows[T]) reader(key string, again bool, size func(T) int64, read func(context.Context) (T, error)) func(context.Context) (keptRead[T], error) {
 	return func(ctx context.Context) (keptRead[T], error) {
 		// the read before this one may have kept what these callers ask
 		if r, ok := k.get(key); ok {
@@ -297,6 +297,9 @@ func (k *keptWindows[T]) reader(key string, size func(T) int64, read func(contex
 			}
 		})()
 		defer cancel()
+		if again && ofEverything(key) {
+			plain = yielding(plain)
+		}
 		start := keptNow()
 		v, err := read(plain)
 		if err != nil {
@@ -312,6 +315,10 @@ func (k *keptWindows[T]) reader(key string, size func(T) int64, read func(contex
 		return k.put(key, v, start, size(v)), nil
 	}
 }
+
+// ofEverything says whether key is a read of the whole cluster: a key starts with its namespace (the rollouts' is the
+// namespace, the events' is eventWindowKey).
+func ofEverything(key string) bool { return key == "" || key[0] == 0 }
 
 func cacheRefused(err error) bool { return apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) }
 
@@ -414,7 +421,7 @@ func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain
 		}
 		close(a.done)
 	}()
-	a.got, _, a.err = k.reads.Do(ctx, key, k.reader(key, size, read))
+	a.got, _, a.err = k.reads.Do(ctx, key, k.reader(key, true, size, read))
 }
 
 // apartFrom is a context of none of ctx's values and not its end, with a record of its own of the calls to the cluster
