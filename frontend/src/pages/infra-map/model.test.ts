@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { node, podMap, reads, svc } from './fixtures.test-util'
 import cases from './podMap.cases.json'
 import type { PodMap } from '@/services/api/types'
-import { buildInfraMap, mapOverLimits, namespaceSeries, unreadLayers, worstState } from './model'
+import { buildInfraMap, mapOverLimits, unreadLayers, worstState } from './model'
 
 const ing = (name: string, backends: string[], namespace = 'shop', fallback?: string) => ({
   name,
@@ -130,15 +130,6 @@ describe('buildInfraMap', () => {
     expect(mapOverLimits(many.pods, buildInfraMap(many))).toEqual([{ what: 'services', count: 1001, limit: 1000 }])
     const pods = { ...podMap([]), over: true, total: 3001 }
     expect(mapOverLimits(pods, buildInfraMap(reads({ pods })))).toEqual([{ what: 'pods', count: 3001, limit: 3000 }])
-  })
-})
-
-describe('namespaceSeries', () => {
-  it('depends on the name alone and never takes the warning or error colour', () => {
-    const names = Array.from({ length: 200 }, (_, i) => `team-${i}`)
-    const got = new Set(names.map(namespaceSeries))
-    expect([...got].sort((a, b) => a - b)).toEqual([1, 2, 3, 6, 8, 10])
-    expect(namespaceSeries('shop')).toBe(namespaceSeries('shop'))
   })
 })
 

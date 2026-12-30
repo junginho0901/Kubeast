@@ -16,8 +16,16 @@ export function towardCamera(azimuth: number, polar: number): Vec3 {
   return [Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)]
 }
 
-/** The distance at which a box of these half sizes around the target is inside the view. */
-export function fitDistance(half: Vec3, azimuth: number, polar: number, aspect: number): number {
+/** pixels of the canvas the map keeps clear of */
+export interface Margin {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** The closest place from which every point is inside the margins of the canvas, and the point to look at from there. */
+export function fitView(points: Vec3[], azimuth: number, polar: number, width: number, height: number, margin: Margin): { target: Vec3; distance: number } {
   const back = towardCamera(azimuth, polar)
   const right: Vec3 = [Math.cos(azimuth), 0, -Math.sin(azimuth)]
   const up: Vec3 = [
@@ -26,13 +34,31 @@ export function fitDistance(half: Vec3, azimuth: number, polar: number, aspect: 
     back[0] * right[1] - back[1] * right[0],
   ]
   const tanV = Math.tan((FOV * Math.PI) / 360)
-  const tanH = tanV * aspect
+  const tanH = tanV * (width / height)
   const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-  let distance = 1
-  for (let corner = 0; corner < 8; corner++) {
-    const c: Vec3 = [corner & 1 ? half[0] : -half[0], corner & 2 ? half[1] : -half[1], corner & 4 ? half[2] : -half[2]]
-    const near = dot(c, back)
-    distance = Math.max(distance, near + Math.abs(dot(c, right)) / tanH, near + Math.abs(dot(c, up)) / tanV)
+  // the margins as the ends of the view, -1 to 1
+  const spanX = [1 - (2 * margin.left) / width, 1 - (2 * margin.right) / width].map((s) => s * tanH)
+  const spanY = [1 - (2 * margin.bottom) / height, 1 - (2 * margin.top) / height].map((s) => s * tanV)
+
+  // along one screen axis a point at (a, depth z towards the camera) is inside when
+  // t - low (d - z) <= a <= t + high (d - z), t the target's place on the axis
+  const axis = (along: Vec3, [low, high]: number[]) => {
+    let most = -Infinity
+    let least = -Infinity
+    for (const p of points) {
+      const a = dot(p, along)
+      const z = dot(p, back)
+      most = Math.max(most, a + high * z)
+      least = Math.max(least, low * z - a)
+    }
+    return { most, least, distance: (most + least) / (low + high), at: (d: number) => (most - high * d - (least - low * d)) / 2 }
   }
-  return distance
+  const x = axis(right, spanX)
+  const y = axis(up, spanY)
+  const distance = Math.max(x.distance, y.distance, 1)
+  const [tx, ty] = [x.at(distance), y.at(distance)]
+  // the middle height of the points keeps turning about the map
+  const depth = points.reduce((s, p) => s + dot(p, back), 0) / (points.length || 1)
+  // moving the target along the view moves the camera with it: take that back out of the distance
+  return { target: [0, 1, 2].map((k) => right[k] * tx + up[k] * ty + back[k] * depth) as Vec3, distance: distance - depth }
 }

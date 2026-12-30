@@ -197,6 +197,7 @@ export default function InfraMap() {
                 selected={selected}
                 label={description}
                 strict={!anyway}
+                onShown={setShown}
                 onSelect={select}
                 onUnavailable={() => (anyway ? setProbe('none') : setProbe('slow'))}
                 onLost={() => setLost(true)}
@@ -207,8 +208,6 @@ export default function InfraMap() {
               selected={selected}
               onSelect={select}
               onNamespace={setNamespace}
-              shown={shown}
-              onShown={setShown}
               podLinesLeft={lines.podLinesLeft}
               entryLinesLeft={lines.entryLinesLeft}
             />
