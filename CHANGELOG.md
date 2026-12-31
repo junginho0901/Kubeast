@@ -85,6 +85,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A describe answer says in `events_refused` whether its events were refused, and the console goes by that rather than by the words of the error.
 - A Timeline answered from a list kept from just before ends its `summary.time_range` at the time that list was read, and the AI is told what `summary.read_at` means.
 - AI help in the panel editor: on a metrics store that is slow to list a namespace's names, asking the same question again no longer reads the names from the store each time, which leaves more reads for other questions, and names already read are still used when reading them again fails for a reason other than your permissions.
+- Sidebar: with reduced motion turned on in the operating system, its links and group headings now change colour at once.
 
 ### Security
 
