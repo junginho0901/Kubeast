@@ -24,6 +24,9 @@ func (m *Multiplexer) watchMemoryFull() bool {
 	return limit > 0 && limit < math.MaxInt64 && float64(held) > watchMemoryShare*float64(limit)
 }
 
+// MemoryShort is watchMemoryFull for the server's other holders of memory.
+func (m *Multiplexer) MemoryShort() bool { return m.watchMemoryFull() }
+
 // heldAndLimit is the memory held against the collector's limit and that limit (heldBytes).
 func (m *Multiplexer) heldAndLimit() (held, limit uint64) {
 	read := m.heap

@@ -808,6 +808,7 @@ serviceKnowledge:
 # 멀티클러스터 부하/장애 격리 튜닝
 multicluster:
   maxClusters: 20
+  timelineFollow: true      # Timeline이 500개가 넘는 이벤트 · Deployment · ReplicaSet · ControllerRevision 목록을 한 번 읽고 watch로 이어 받습니다. false면 열 때마다 다시 읽습니다. architecture.md의 "많은 사용자" 참고
   maxClustersPerPanel: 10   # `*` 대시보드의 패널 하나(dashboards 모듈)와, Fleet의 Resources 탭이 있으면 그 탭이 각각 한 번에 읽는 최대 클러스터 수. Fleet의 Overview는 그 사람이 접근할 수 있는 클러스터를 모두 읽음. 모듈이 꺼져도 화면에 내려 줌. 권한의 경계가 아님
   healthcheckIntervalSec: 60   # 0 = 상태 점검 안 함. 이때 클러스터는 "healthy"가 아니라 "unknown"으로 보임
   rateLimitQPS: 0           # 0 = off

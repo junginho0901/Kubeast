@@ -2807,6 +2807,11 @@ multicluster:
   # about 110 MiB. With more than one cluster registered, one cluster takes at
   # most half of them, rounded up; the only cluster takes them all.
   bigReadConcurrency: 2
+  # The Timeline reads a cluster's list of more than 500 events, Deployments, ReplicaSets or ControllerRevisions once
+  # and then follows its changes, while anyone asks (10 minutes after the last). The events take about 45 MiB of memory
+  # at 137 000; all followed lists, of every cluster, hold at most 64 MiB together.
+  # false reads the lists again for each opening, as before.
+  timelineFollow: true
   # How many lists of one object's events (the drawers' Events) one cluster gets
   # at once; the rest wait up to 4 s, and past that the drawer opens without its
   # events. Priority and fairness counts such a list as up to 8 of the about 49

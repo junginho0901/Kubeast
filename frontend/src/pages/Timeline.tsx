@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   ArrowUpCircle,
 } from '@/components/ui/icons'
-import { api, isForbiddenError, TimelineEvent, RolloutRevision } from '@/services/api'
+import { api, isForbiddenError, TimelineEvent, RolloutRevision, TimelineStillReading } from '@/services/api'
 import { forbiddenResourceFromUrl } from '@/utils/forbiddenResource'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge } from '@/components/ui/Badge'
@@ -77,9 +77,15 @@ export default function Timeline() {
   // the server lists the newest events of the type chosen, so a Warning list is the newest warnings, not the
   // warnings among the newest events
   const eventType = eventFilter === 'all' ? undefined : eventFilter
+  // the server's last answer while it is still reading the list; only the loading words use it
+  const [stillReading, setStillReading] = useState<TimelineStillReading | null>(null)
   const { data: timeline, isLoading, isFetching, error, errorUpdatedAt, refetch } = useQuery({
     queryKey: ['timeline', allNamespaces ? '*' : namespace, hours, eventFilter],
-    queryFn: () => (allNamespaces ? api.getClusterTimeline(hours, 500, eventType, undefined, true) : api.getNamespaceTimeline(namespace, hours, 500, eventType, undefined, true)),
+    queryFn: ({ signal }) => {
+      setStillReading(null)
+      const watch = { signal, onReading: setStillReading }
+      return allNamespaces ? api.getClusterTimeline(hours, 500, eventType, undefined, true, watch) : api.getNamespaceTimeline(namespace, hours, 500, eventType, undefined, true, watch)
+    },
     staleTime: 15000,
     // past the limit the Refresh button asks again
     retry: retryUnlessTimedOut(1),
@@ -312,7 +318,12 @@ export default function Timeline() {
       <Card ref={listRef} data-list-card="" data-list-long-rows="" fill>
         <div ref={listBodyRef} className="flex-1 min-h-0 overflow-y-auto">
         {isLoading ? (
-          <LoadingSection size={24} />
+          <LoadingSection
+            size={24}
+            label={stillReading?.reading.events_read !== undefined && stillReading.reading.events_of !== undefined
+              ? t('timeline.reading', { read: stillReading.reading.events_read, of: stillReading.reading.events_of, defaultValue: 'Reading the events: {{read}} of {{of}}.' })
+              : undefined}
+          />
         ) : isForbiddenError(error) ? (
           <ResultSection size="small"
             title={<span data-testid="timeline-forbidden">{t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/timeline'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })}</span>}

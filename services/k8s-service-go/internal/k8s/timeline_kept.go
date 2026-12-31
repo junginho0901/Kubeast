@@ -173,6 +173,7 @@ type keptRead[T any] struct {
 	v             T
 	readAt, until time.Time
 	older         bool
+	noRoom        bool // read over more than one page and not kept
 }
 
 type heldRead[T any] struct {
@@ -191,6 +192,12 @@ type readAgain[T any] struct {
 	done    chan struct{}
 	got     keptRead[T]
 	err     error
+	// cancel ends the read; first marks one started for callers that ask again (first), which the rest are about
+	cancel   context.CancelFunc
+	first    bool
+	asked    time.Time // under the windows' mu, as are stopIdle and dropped
+	stopIdle func() bool
+	dropped  bool
 }
 
 // keptWindows are a kind's kept reads of one cluster, and its reads under way (reads), apart from those that keep
@@ -201,6 +208,10 @@ type keptWindows[T any] struct {
 	mu    sync.Mutex
 	held  map[string]*heldRead[T]
 	again map[string]*readAgain[T]
+	// of the first reads: how far each read under way is, which ones could not be kept, and why one failed
+	counts map[string]*readProgress
+	oldWay map[string]time.Time
+	failed map[string]failedRead
 }
 
 func (k *keptWindows[T]) get(key string) (keptRead[T], bool) {
@@ -272,6 +283,9 @@ func (k *keptWindows[T]) do(ctx context.Context, key string, size func(T) int64,
 	if !ok {
 		r, ok, err = k.late(ctx, key, size, read)
 	}
+	if age := readAgeOf(ctx); !ok && err == nil && age != nil && age.progress {
+		r, ok, err = k.first(ctx, age, key, size, read)
+	}
 	if !ok && err == nil {
 		r, _, err = k.reads.Do(ctx, key, k.reader(key, false, size, read))
 	}
@@ -302,8 +316,20 @@ func (k *keptWindows[T]) reader(key string, again bool, size func(T) int64, read
 		if again && ofEverything(key) {
 			plain = yielding(plain)
 		}
+		count := new(readProgress)
+		k.mu.Lock()
+		if k.counts == nil {
+			k.counts = map[string]*readProgress{}
+		}
+		k.counts[key] = count
+		k.mu.Unlock()
+		defer func() {
+			k.mu.Lock()
+			delete(k.counts, key)
+			k.mu.Unlock()
+		}()
 		start := keptNow()
-		v, err := read(plain)
+		v, err := read(context.WithValue(plain, readProgressKey{}, count))
 		if err != nil {
 			if cacheRefused(err) {
 				k.forget(key)
@@ -314,7 +340,9 @@ func (k *keptWindows[T]) reader(key string, again bool, size func(T) int64, read
 			k.forget(key)
 			return keptRead[T]{v: v}, nil
 		}
-		return k.put(key, v, start, size(v)), nil
+		r := k.put(key, v, start, size(v))
+		r.noRoom = r.readAt.IsZero()
+		return r, nil
 	}
 }
 
@@ -345,12 +373,14 @@ func (k *keptWindows[T]) late(ctx context.Context, key string, size func(T) int6
 	a := k.again[key]
 	if a == nil && !now.Before(h.notBefore) {
 		a = &readAgain[T]{started: now, done: make(chan struct{})}
+		apart, cancel := context.WithCancel(apartFrom(ctx))
+		a.cancel = cancel
 		if k.again == nil {
 			k.again = map[string]*readAgain[T]{}
 		}
 		k.again[key] = a
 		keptAgains.Add(1)
-		go k.readAgain(apartFrom(ctx), key, a, size, read)
+		go k.readAgain(apart, key, a, size, read)
 	}
 	k.mu.Unlock()
 	if a != nil {
@@ -393,12 +423,17 @@ func (k *keptWindows[T]) late(ctx context.Context, key string, size func(T) int6
 }
 
 // readAgain reads key for those given the kept read, apart from any request: it goes on for keptAgainLimit with no one
-// waiting for it.
+// waiting for it. A first read goes on while it is asked for (askedLocked), keptFirstLimit at most.
 func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain[T], size func(T) int64, read func(context.Context) (T, error)) {
 	defer keptAgains.Done() // after the defer below
 	id := clusterOf(ctx)
 	ctx, cancel := context.WithCancel(ctx)
-	stop := keptAfter(keptAgainLimit, cancel)
+	limit := keptAgainLimit
+	if a.first {
+		limit = keptFirstLimit
+	}
+	var over atomic.Bool
+	stop := keptAfter(limit, func() { over.Store(true); cancel() })
 	defer func() {
 		// nothing above this goroutine recovers, and a read of one's own (flight) does not
 		if p := recover(); p != nil {
@@ -407,15 +442,30 @@ func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain
 		}
 		stop()
 		cancel()
+		a.cancel()
 		took := keptNow().Sub(a.started)
 		long := took > keptLongRead
 		k.mu.Lock()
-		delete(k.again, key)
-		if h := k.held[key]; a.err != nil && h != nil {
+		if a.first && a.err != nil && over.Load() {
+			a.err = errReadTooLong
+		}
+		if k.again[key] == a {
+			delete(k.again, key)
+		}
+		if a.stopIdle != nil {
+			a.stopIdle()
+		}
+		dropped := a.dropped
+		if h := k.held[key]; a.err != nil && !dropped && h != nil {
 			h.notBefore = keptNow().Add(keptWindowFor)
+		}
+		if a.first && !dropped {
+			k.endFirstLocked(key, a, took)
 		}
 		k.mu.Unlock()
 		switch {
+		case dropped:
+			slog.Info("timeline read given up, no one asked", "cluster", id, "took", took)
 		case a.err != nil:
 			slog.Warn("timeline read again failed", "cluster", id, "took", took, "error", a.err)
 		case long:
@@ -423,7 +473,25 @@ func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain
 		}
 		close(a.done)
 	}()
-	a.got, _, a.err = k.reads.Do(ctx, key, k.reader(key, true, size, read))
+	// a first read keeps its place to its end, as one a request waits for
+	a.got, _, a.err = k.reads.Do(ctx, key, k.reader(key, !a.first, size, read))
+}
+
+// endFirstLocked notes what the next to ask of key is told: the failure for keptFirstWait, or to wait for the read
+// when this one could not be kept.
+func (k *keptWindows[T]) endFirstLocked(key string, a *readAgain[T], took time.Duration) {
+	switch {
+	case a.err != nil && !cacheRefused(a.err):
+		if k.failed == nil {
+			k.failed = map[string]failedRead{}
+		}
+		k.failed[key] = failedRead{a.err, keptNow().Add(keptFirstWait)}
+	case a.err == nil && (a.got.noRoom || (a.got.readAt.IsZero() && took >= keptFirstWait)):
+		if k.oldWay == nil {
+			k.oldWay = map[string]time.Time{}
+		}
+		k.oldWay[key] = keptNow().Add(keptOldWayFor)
+	}
 }
 
 // apartFrom is a context of none of ctx's values and not its end, with a record of its own of the calls to the cluster
@@ -452,10 +520,30 @@ type readAge struct {
 	// takesLate and asked, when the answer began, are set before the reads
 	takesLate bool
 	asked     time.Time
+	// progress: the caller asks again, and waits wait from asked for first reads; scoped: over several namespaces
+	progress, scoped bool
+	wait             time.Duration
 
 	mu            sync.Mutex
 	readAt, until time.Time
 	anew, older   bool
+	live          bool // it holds a followed list, made anew at every asking
+}
+
+// followed notes a followed list: as of now with a zero readAt, else as of when its watch broke off.
+func (a *readAge) followed(readAt time.Time) {
+	a.mu.Lock()
+	a.live = true
+	a.mu.Unlock()
+	if !readAt.IsZero() {
+		a.note(readAt, readAt, true)
+	}
+}
+
+func (a *readAge) isLive() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.live
 }
 
 type readAgeKey struct{}
@@ -473,6 +561,9 @@ func withReadAge(ctx context.Context) (context.Context, *readAge) {
 	if ctx.Value(lateReadsKey{}) != nil {
 		a.takesLate, a.asked = true, keptNow()
 	}
+	if ctx.Value(progressReadsKey{}) != nil {
+		a.progress, a.asked, a.wait = true, keptNow(), keptFirstWait
+	}
 	return context.WithValue(ctx, readAgeKey{}, a), a
 }
 
@@ -480,6 +571,9 @@ func readAgeOf(ctx context.Context) *readAge {
 	a, _ := ctx.Value(readAgeKey{}).(*readAge)
 	return a
 }
+
+// left is what remains of the caller's wait for first reads.
+func (a *readAge) left() time.Duration { return a.asked.Add(a.wait).Sub(keptNow()) }
 
 func (a *readAge) note(readAt, until time.Time, older bool) {
 	if a == nil {

@@ -108,6 +108,17 @@ export interface RevisionDiff {
   too_large?: boolean
 }
 
+/** A timeline the server is still reading: how far it is, when it can say. No list and no counts come with it. */
+export interface TimelineReading {
+  events_read?: number
+  events_of?: number
+}
+
+/** What the server answers while it reads. */
+export interface TimelineStillReading {
+  reading: TimelineReading
+}
+
 export interface TimelineResult {
   events: TimelineEvent[]
   rollout_history: RolloutRevision[]

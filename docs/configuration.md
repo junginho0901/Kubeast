@@ -847,6 +847,7 @@ serviceKnowledge:
 # Multi-cluster load/failure isolation tuning
 multicluster:
   maxClusters: 20
+  timelineFollow: true      # the Timeline reads a cluster's list of more than 500 events, Deployments, ReplicaSets or ControllerRevisions once and then follows it with a watch; false reads the lists again each time; see architecture.md "Many users"
   maxClustersPerPanel: 10   # the most clusters one panel of a `*` dashboard (dashboards module) reads at a time, and Fleet's Resources tab where there is one, each counted on its own; Fleet's overview reads every cluster the person can reach; sent with the module off too; not a limit of permissions
   healthcheckIntervalSec: 60   # 0 = no health check; a cluster then reads "unknown", not "healthy"
   rateLimitQPS: 0           # 0 = off

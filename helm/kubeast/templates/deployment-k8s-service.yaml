@@ -255,6 +255,8 @@ spec:
               value: "{{ include "kubeast.number" ($.Values.multicluster.wsWatchStreamWindowKiB | default 1024) }}"
             - name: BIG_READ_CONCURRENCY
               value: "{{ include "kubeast.number" ($.Values.multicluster.bigReadConcurrency | default 2) }}"
+            - name: TIMELINE_FOLLOW
+              value: "{{ if eq (toString $.Values.multicluster.timelineFollow) "false" }}false{{ else }}true{{ end }}"
             - name: EVENT_LIST_CONCURRENCY
               value: "{{ include "kubeast.number" ($.Values.multicluster.eventListConcurrency | default 4) }}"
             {{- /* Only the keys of the main Secret this server reads, not the whole Secret; the proxy ones when it holds them.
