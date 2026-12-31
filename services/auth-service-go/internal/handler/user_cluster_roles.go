@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -20,14 +21,15 @@ import (
 
 // Per-cluster role grants (step 08). These let an admin give a user a role on a
 // specific cluster (deny-by-default: no grant = no access). Grants take effect
-// on the user's NEXT token issuance (re-login) — buildPermissionMatrix reads
-// user_cluster_roles at login. All three require admin.users.update.
+// on the user's NEXT token issuance (re-login) — userGrants reads
+// user_cluster_roles at login. All require admin.users.update.
 //
 // Mounted under the existing admin-users group:
 //   GET    /auth/admin/users/{user_id}/cluster-roles            { clusterID: roleName }
 //   GET    /auth/admin/users/{user_id}/cluster-grants           [{cluster_id, role, namespaces?, expires_at?}]
 //   PUT    /auth/admin/users/{user_id}/cluster-roles/{cluster_id}   { "role": "Read", "namespaces": ["web", "api"] }
 //   DELETE /auth/admin/users/{user_id}/cluster-roles/{cluster_id}
+//   PUT    /auth/admin/users/{user_id}/cluster-addons/{cluster_id}  { "addons": ["dashboard-write"] } (cluster_addons.go)
 
 type setClusterRoleRequest struct {
 	Role string `json:"role"` // role name, e.g. "Admin" / "Read"
@@ -173,8 +175,8 @@ func (h *AuthHandler) SetUserClusterRole(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	setErr := h.repo.SetUserClusterRoleEndingTokens(r.Context(), userID, clusterID, role.ID, namespaces)
-	h.auditClusterRole(r, "user.cluster_role.set", payload, userID, target.Email, clusterID, after, setErr)
+	change, setErr := h.repo.SetUserClusterRoleEndingTokens(r.Context(), userID, clusterID, role.ID, namespaces)
+	h.auditClusterRoleChange(r, "user.cluster_role.set", payload, userID, target.Email, clusterID, change, after, setErr)
 	// Which row the grant points at is gone: the cluster, or the user or role deleted since it was read above.
 	switch repository.ForeignKeyConstraint(setErr) {
 	case "user_cluster_roles_cluster_id_fkey":
@@ -194,7 +196,7 @@ func (h *AuthHandler) SetUserClusterRole(w http.ResponseWriter, r *http.Request)
 	// A direct grant is permanent: an approved access request behind the old
 	// grant is over.
 	h.endApprovedRequests(r, userID, clusterID, repository.EndReasonSuperseded)
-	response.JSON(w, http.StatusOK, map[string]any{"cluster_id": clusterID, "role": req.Role, "namespaces": namespaces})
+	response.JSON(w, http.StatusOK, map[string]any{"cluster_id": clusterID, "role": req.Role, "namespaces": namespaces, "addons": append([]string{}, change.After...)})
 }
 
 // DeleteUserClusterRole revokes the user's access to a cluster.
@@ -218,8 +220,8 @@ func (h *AuthHandler) DeleteUserClusterRole(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	existed, delErr := h.repo.DeleteUserClusterRoleEndingTokens(r.Context(), userID, clusterID)
-	h.auditClusterRole(r, "user.cluster_role.unset", payload, userID, target.Email, clusterID, nil, delErr)
+	existed, addons, delErr := h.repo.DeleteUserClusterRoleEndingTokens(r.Context(), userID, clusterID)
+	h.auditClusterRoleChange(r, "user.cluster_role.unset", payload, userID, target.Email, clusterID, repository.AddonChange{Before: addons}, nil, delErr)
 	if delErr != nil {
 		response.InternalError(w, r, delErr)
 		return
@@ -302,9 +304,31 @@ func (h *AuthHandler) requireClusterRoleAdmin(w http.ResponseWriter, r *http.Req
 	return requirePerm(h.auditStore, w, r, "admin.users.update")
 }
 
-// auditClusterRole records a user.cluster_role.set/.unset entry with the cluster
-// scoped on the record. Best-effort: a failed write never blocks the response.
+// auditClusterRole records a user.cluster_role.set/.unset or user.cluster_addon.set entry with the cluster scoped on the
+// record. Best-effort: a failed write never blocks the response.
 func (h *AuthHandler) auditClusterRole(r *http.Request, action string, actor auth.TokenPayload, userID, targetEmail, clusterID string, after map[string]any, opErr error) {
+	h.auditClusterAccess(r, action, actor, userID, targetEmail, clusterID, nil, after, opErr)
+}
+
+// auditClusterRoleChange is auditClusterRole for a write of a grant: after.addons names the addons the grant still holds,
+// before.addons those the write removed.
+func (h *AuthHandler) auditClusterRoleChange(r *http.Request, action string, actor auth.TokenPayload, userID, targetEmail, clusterID string,
+	change repository.AddonChange, after map[string]any, opErr error) {
+	var before map[string]any
+	if opErr == nil && len(change.After) > 0 {
+		after = maps.Clone(after)
+		if after == nil {
+			after = map[string]any{}
+		}
+		after["addons"] = change.After
+	}
+	if opErr == nil && len(change.Before) > 0 && len(change.After) == 0 {
+		before = map[string]any{"addons": change.Before}
+	}
+	h.auditClusterAccess(r, action, actor, userID, targetEmail, clusterID, before, after, opErr)
+}
+
+func (h *AuthHandler) auditClusterAccess(r *http.Request, action string, actor auth.TokenPayload, userID, targetEmail, clusterID string, before, after map[string]any, opErr error) {
 	rec := audit.FromHTTPRequest(r)
 	rec.Service = audit.ServiceAuth
 	rec.Action = action
@@ -314,6 +338,9 @@ func (h *AuthHandler) auditClusterRole(r *http.Request, action string, actor aut
 	rec.Cluster = clusterID
 	rec.ActorUserID = actor.UserID
 	rec.ActorEmail = actor.Email
+	if before != nil {
+		rec.Before = audit.MustJSON(before)
+	}
 	if after != nil {
 		rec.After = audit.MustJSON(after)
 	}

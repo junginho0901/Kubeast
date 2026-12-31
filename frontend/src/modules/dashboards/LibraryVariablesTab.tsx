@@ -15,12 +15,15 @@ import { formatTime, utcTitle } from '@/utils/time'
 import { api } from '@/services/api'
 import { useConfirm } from '@/services/confirm'
 import './strings'
-import { changesOn } from './access'
+import { changesDashboard, type EditAccess } from './access'
+import LibraryAccess from './LibraryAccess'
+import LibraryTransfer from './LibraryTransfer'
 import { inUseCount } from './libraryPanels'
-import { libraryVariablesApi, type LibraryVariableRow } from './libraryVariables'
+import { definitionOf, libraryVariablesApi, type LibraryVariableRow } from './libraryVariables'
 import { errorText } from './variableState'
+import { refusedViewOnlyBy } from './writes'
 
-const COLUMNS = 8
+const COLUMNS = 9
 const ROWS = 20
 
 // The library variables the person may read, searched by name: as LibraryPanelsTab. A library variable is changed in
@@ -60,7 +63,35 @@ export default function LibraryVariablesTab() {
       await queryClient.invalidateQueries({ queryKey: ['dashboards', 'library-variables'] })
     } catch (err) {
       const n = inUseCount(err)
-      setFailure(n !== null ? t('dashboards.libraryVariables.inUse', { name: row.name, count: n }) : t('dashboards.library.failed', { reason: errorText(err) }))
+      setFailure(n !== null ? t('dashboards.libraryVariables.inUse', { name: row.name, count: n }) : t('dashboards.library.failed', { reason: refusal(err, 'libraryDelete') }))
+    } finally {
+      setBusy('')
+    }
+  }
+  // "view only" turned on since the list was read: said in the console's words, and the list is read again
+  const refusal = (err: unknown, said: 'libraryAsk' | 'libraryDelete') => {
+    const viewOnly = refusedViewOnlyBy(err)
+    const moved = (err as { response?: { status?: number } })?.response?.status === 409
+    if (!viewOnly && !moved) return errorText(err)
+    reread()
+    return t(`dashboards.viewOnly.${viewOnly ? said : 'libraryMoved'}`)
+  }
+  // the list, and the one definition the panel editor and the variable editor hold
+  const reread = () => {
+    void queryClient.invalidateQueries({ queryKey: ['dashboards', 'library-variables'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboards', 'library-variable'] })
+  }
+  // a save of what the library variable holds now, with "Others can" alone changed
+  const setAccess = async (row: LibraryVariableRow, access: EditAccess) => {
+    setBusy(row.id)
+    setFailure('')
+    try {
+      const now = await libraryVariablesApi.get(row.id)
+      await libraryVariablesApi.update(row.id, { name: now.name, folder: now.folder, uid: now.uid, cluster: now.cluster, visibility: now.visibility,
+        variable: definitionOf(now.variable), version: now.version, edit_access: access })
+      reread()
+    } catch (err) {
+      setFailure(t('dashboards.library.failed', { reason: refusal(err, 'libraryAsk') }))
     } finally {
       setBusy('')
     }
@@ -88,6 +119,7 @@ export default function LibraryVariablesTab() {
                 <Th scope="col">{t('dashboards.list.colFolder')}</Th>
                 <Th scope="col">{t('dashboards.list.colCluster')}</Th>
                 <Th scope="col">{t('dashboards.list.colVisibility')}</Th>
+                <Th scope="col">{t('dashboards.viewOnly.others')}</Th>
                 <Th scope="col">{t('dashboards.libraryList.colUses')}</Th>
                 <Th scope="col">{t('dashboards.list.colUpdated')}</Th>
                 <Th scope="col"><span className="sr-only">{t('dashboards.libraryList.colOpen')}</span></Th>
@@ -102,13 +134,15 @@ export default function LibraryVariablesTab() {
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.folder || '-'}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted"><LibraryAccess me={me.data} row={p} busy={busy !== ''} onSet={(access) => void setAccess(p, access)} /></td>
                     <td className="px-4 py-3 text-fg-neutral-muted" data-testid="library-variables-uses">{p.uses}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
                     <td className="px-4 py-3 text-right">
                       <ActionButton size="xsmall" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} data-testid="library-variables-open">
                         {open === p.id ? t('dashboards.libraryList.hide') : t('dashboards.libraryList.whereUsed')}
                       </ActionButton>
-                      {changesOn(me.data, p.cluster) && (
+                      <LibraryTransfer kind="library-variables" row={p} />
+                      {changesDashboard(me.data, p, p.cluster) && (
                         <ActionButton size="xsmall" variant="criticalWeak" className="ml-2" onClick={() => void remove(p)} loading={busy === p.id} disabled={busy !== ''} data-testid="library-variables-delete">{t('dashboards.library.delete')}</ActionButton>
                       )}
                     </td>

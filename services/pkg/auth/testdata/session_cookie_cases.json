@@ -1,0 +1,250 @@
+[
+ {
+  "about": "no cookie",
+  "name": "",
+  "headers": [],
+  "want": ""
+ },
+ {
+  "about": "another name",
+  "name": "",
+  "headers": [
+   "other={session}; __Secure-kubeast.token={session}; KUBEAST.TOKEN={session}"
+  ],
+  "want": ""
+ },
+ {
+  "about": "signed in before the upgrade",
+  "name": "",
+  "headers": [
+   "kubeast.token={session}"
+  ],
+  "want": "session"
+ },
+ {
+  "about": "a token of a Secure-cookie install under its name",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={host}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "both names",
+  "name": "",
+  "headers": [
+   "kubeast.token={session}; __Host-kubeast.token={host}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "an http install's token under the plain name",
+  "name": "",
+  "headers": [
+   "kubeast.token={session}"
+  ],
+  "want": "session"
+ },
+ {
+  "about": "a planted token of a Secure-cookie install",
+  "name": "",
+  "headers": [
+   "kubeast.token={host}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a header-only token under the plain name",
+  "name": "",
+  "headers": [
+   "kubeast.token={headeronly}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a header-only token under the __Host- name",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={headeronly}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "an OAuth token under the plain name",
+  "name": "",
+  "headers": [
+   "kubeast.token={oauth}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "an OAuth token under the __Host- name",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={oauth}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "in quotes",
+  "name": "",
+  "headers": [
+   "kubeast.token=\"{host}\""
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a space after the name",
+  "name": "",
+  "headers": [
+   "kubeast.token ={headeronly}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a space before the value",
+  "name": "",
+  "headers": [
+   "kubeast.token= {host}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a refused __Host- cookie does not give way to the plain name",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={headeronly}; kubeast.token={session}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a wrong __Host- cookie does not give way to the plain name",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token=expired; kubeast.token={session}"
+  ],
+  "want": "expired"
+ },
+ {
+  "about": "an empty __Host- cookie does not give way to the plain name",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token=; kubeast.token={session}"
+  ],
+  "want": ""
+ },
+ {
+  "about": "two __Host- cookies",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={host}; __Host-kubeast.token={host}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "two __Host- cookies in two header lines",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={host}",
+   "__Host-kubeast.token={host}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "two plain cookies: the first",
+  "name": "",
+  "headers": [
+   "kubeast.token={session}; kubeast.token={host}"
+  ],
+  "want": "session"
+ },
+ {
+  "about": "the plain name in a second header line",
+  "name": "",
+  "headers": [
+   "a=b",
+   "kubeast.token={session}"
+  ],
+  "want": "session"
+ },
+ {
+  "about": "a no-break space before the name",
+  "name": "",
+  "headers": [
+   "\u00a0__Host-kubeast.token={headeronly}; __Host-kubeast.token={host}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "a next-line before the name",
+  "name": "",
+  "headers": [
+   "\u0085__Host-kubeast.token={headeronly}; __Host-kubeast.token={host}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "a unit separator before the name",
+  "name": "",
+  "headers": [
+   "\u001f__Host-kubeast.token={headeronly}; __Host-kubeast.token={host}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "a value with a backslash is no cookie",
+  "name": "",
+  "headers": [
+   "__Host-kubeast.token={host}\\; kubeast.token={session}"
+  ],
+  "want": "session"
+ },
+ {
+  "about": "a configured __Host- name",
+  "name": "__Host-x",
+  "headers": [
+   "__Host-x={host}; x={session}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "a configured __Secure- name takes a marked token",
+  "name": "__Secure-x",
+  "headers": [
+   "__Secure-x={host}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "a configured __Secure- name, twice: the first",
+  "name": "__Secure-x",
+  "headers": [
+   "__Secure-x={host}; __Secure-x={session}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "another configured name",
+  "name": "sid",
+  "headers": [
+   "__Host-sid={host}; sid={session}; __Host-kubeast.token={session}"
+  ],
+  "want": "host"
+ },
+ {
+  "about": "another configured name, planted",
+  "name": "sid",
+  "headers": [
+   "sid={host}"
+  ],
+  "want": "refused"
+ },
+ {
+  "about": "a configured __Host- name has no plain name",
+  "name": "__Host-x",
+  "headers": [
+   "x={session}"
+  ],
+  "want": ""
+ }
+]

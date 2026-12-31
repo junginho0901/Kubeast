@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type ClusterRoleInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -12,6 +13,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -43,10 +45,12 @@ export default function ClusterRoles() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: clusterRoles, isLoading } = useQuery({
+  const { data: listedClusterRoles, isLoading } = useQuery({
     queryKey: ['security', 'clusterroles'],
     queryFn: rowsFirst(() => api.getClusterRoles(false)),
   })
+  const appFilter = useAppFilter('clusterroles', { namespace: 'all', rows: listedClusterRoles, listKey: ['security', 'clusterroles'] })
+  const clusterRoles = appFilter.rows
   const canCreate = useCanCreate('resource.clusterrole.create', { group: 'rbac.authorization.k8s.io', resource: 'clusterroles' })
 
   useKubeWatchList({
@@ -112,7 +116,7 @@ export default function ClusterRoles() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -128,7 +132,8 @@ export default function ClusterRoles() {
       source: 'base' as const,
       summary: `ClusterRole: ${total}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -143,12 +148,12 @@ export default function ClusterRoles() {
         }),
       },
     }
-  }, [clusterRoles, pagedItems, sortedItems.length, currentPage, rowsPerPage, searchQuery])
+  }, [clusterRoles, pagedItems, sortedItems.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['security', 'clusterroles'], () => api.getClusterRoles(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['security', 'clusterroles'], () => api.getClusterRoles(true))))
 
   const createYamlTemplate = `apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -189,15 +194,20 @@ rules:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small"
-          aria-label={tr('clusterRolesPage.searchPlaceholder', 'Search by name…')}
-          placeholder={tr('clusterRolesPage.searchPlaceholder', 'Search by name…')}
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-          className="w-full"
-        />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small"
+            aria-label={tr('clusterRolesPage.searchPlaceholder', 'Search by name…')}
+            placeholder={tr('clusterRolesPage.searchPlaceholder', 'Search by name…')}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            className="w-full"
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         {summaryCards.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
@@ -209,37 +219,39 @@ rules:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={700}>
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('clusterRolesPage.table.name', 'Name')}</Th>
-                <Th width={120} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{tr('clusterRolesPage.table.rules', 'Rules')}</Th>
-                <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('clusterRolesPage.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedItems.map((cr, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={cr.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ClusterRole', name: cr.name }))}>
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{cr.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{cr.rules_count}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(cr.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={700}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('clusterRolesPage.table.name', 'Name')}</Th>
+                  <Th width={120} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{tr('clusterRolesPage.table.rules', 'Rules')}</Th>
+                  <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('clusterRolesPage.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={3} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedItems.map((cr, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined} key={cr.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ClusterRole', name: cr.name }))}>
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{cr.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{cr.rules_count}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(cr.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={3} label={t('common.loading')} />}
 
-              {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={3} resource="clusterroles" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3} />
-          </Table>
-        </div>
+                {sortedItems.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={3} resource="clusterroles" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3} />
+            </Table>
+          </div>
 
-        <ListPager columnsId="security/clusterroles" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+          <ListPager columnsId="security/clusterroles" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

@@ -24,6 +24,7 @@ import { GRPCRouteFilters } from './grpcroutes/GRPCRouteFilters'
 import { GRPCRouteTable } from './grpcroutes/GRPCRouteTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
@@ -53,7 +54,7 @@ export default function GRPCRoutes() {
     staleTime: 30000,
   })
 
-  const { data: grpcRoutes, isLoading } = useQuery({
+  const { data: listedGrpcRoutes, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['gateway', 'grpcroutes', selectedNamespace],
     queryFn: () => (
@@ -62,6 +63,8 @@ export default function GRPCRoutes() {
         : api.getGRPCRoutes(selectedNamespace, false)
     ),
   })
+  const appFilter = useAppFilter('grpcroutes', { namespace: selectedNamespace, rows: listedGrpcRoutes, listKey: ['gateway', 'grpcroutes', selectedNamespace] })
+  const grpcRoutes = appFilter.rows
   const served = useKindServed('grpcroutes')
   const canCreate = useCanCreate('resource.grpcroute.create', { group: 'gateway.networking.k8s.io', resource: 'grpcroutes', namespace: selectedNamespace }) && served
 
@@ -160,7 +163,7 @@ export default function GRPCRoutes() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -181,7 +184,8 @@ export default function GRPCRoutes() {
       source: 'base' as const,
       summary: `${broken.mark}${nsLabel} GRPCRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGRPCRoutes as unknown as Record<string, unknown>[], {
           total: sortedGRPCRoutes.length,
@@ -197,14 +201,14 @@ export default function GRPCRoutes() {
         }),
       },
     }
-  }, [grpcRoutes, pagedGRPCRoutes, sortedGRPCRoutes.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [grpcRoutes, pagedGRPCRoutes, sortedGRPCRoutes.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['gateway', 'grpcroutes', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['gateway', 'grpcroutes', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllGRPCRoutes(true)
-      : api.getGRPCRoutes(selectedNamespace, true)))
+      : api.getGRPCRoutes(selectedNamespace, true))))
 
   const createGRPCRouteYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -269,7 +273,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('grpcRoutesPage.searchPlaceholder', 'Search GRPCRoutes by name, namespace, hostname or status…')}
         allNamespacesLabel={tr('grpcRoutesPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('grpcRoutesPage.stats.total', 'Total')} value={cards.total} />
@@ -287,27 +294,29 @@ spec:
         </p>
       )}
 
-      <GRPCRouteTable
-        pagedGRPCRoutes={pagedGRPCRoutes}
-        sortedGRPCRoutesLength={sortedGRPCRoutes.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <GRPCRouteTable
+          pagedGRPCRoutes={pagedGRPCRoutes}
+          sortedGRPCRoutesLength={sortedGRPCRoutes.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

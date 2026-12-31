@@ -60,6 +60,7 @@ TOOL_SCREEN_TABLE: Dict[str, Tuple[str, ...]] = {
     "gitops_status": _LISTS_AND_DETAILS,
     "optimization": _LISTS_AND_DETAILS,
     "resource_graph": _LISTS_AND_DETAILS,
+    "applications": _LISTS_AND_DETAILS,
     "k8s_jq_query": _LISTS_AND_DETAILS,
     "k8s_tabular_query": _LISTS_AND_DETAILS,
     "k8s_count": _LISTS_AND_DETAILS,

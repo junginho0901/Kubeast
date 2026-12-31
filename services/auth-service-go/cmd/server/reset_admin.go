@@ -30,7 +30,7 @@ type recoveryStore interface {
 	GetUserByEmail(ctx context.Context, email string) (*model.User, error)
 	GetRoleByName(ctx context.Context, name string) (*model.RoleWithPermissions, error)
 	CreateUser(ctx context.Context, u *model.User) error
-	UpdateUserPassword(ctx context.Context, id, passwordHash string) error
+	UpdateUserPassword(ctx context.Context, id, passwordHash string, temporary bool) error
 	UpdateUserRole(ctx context.Context, id string, roleID int) error
 	UnlockUser(ctx context.Context, id string) (bool, error)
 	BumpTokenVersion(ctx context.Context, id string) error
@@ -56,6 +56,12 @@ func runResetAdmin(args []string, out io.Writer) int {
 	}
 	if cfg.DefaultAdminPassword == "" || (cfg.DefaultAdminPassword == "change-me-do-not-use-in-prod" && !cfg.Debug) {
 		fmt.Fprintln(out, "reset-admin: DEFAULT_ADMIN_PASSWORD is empty or the built-in placeholder; set the Secret's value first (the chart generates one)")
+		return 1
+	}
+	// A recovered account that cannot sign in recovers nothing.
+	if handler.BuiltinAdminOff(cfg, *email) {
+		fmt.Fprintf(out, "reset-admin: %s is the built-in admin account, which is turned off (DEFAULT_ADMIN_ENABLED=false, chart admin.enabled). "+
+			"Turn it on first (%s), or recover another account with --email <account>.\n", *email, adminOffRestore(cfg.PasswordLogin == "off"))
 		return 1
 	}
 	warnWeakAdminPassword(slog.New(slog.NewTextHandler(out, nil)), cfg, nil)
@@ -89,6 +95,9 @@ func runResetAdmin(args []string, out io.Writer) int {
 	}
 	fmt.Fprintf(out, "reset-admin: %s %s — role Admin, locks cleared, sessions ended.\n", what, *email)
 	fmt.Fprintln(out, signInLine(cfg, user))
+	if line := roleSyncLine(cfg, *email); line != "" {
+		fmt.Fprintln(out, line)
+	}
 	return 0
 }
 
@@ -99,6 +108,14 @@ func runResetAdmin(args []string, out io.Writer) int {
 // the server takes the change; its line names the API instead.
 func signInLine(cfg config.Config, user *model.User) string {
 	const passwordLine = "Sign in with the password in DEFAULT_ADMIN_PASSWORD (the install notes print the command that reads it)"
+	// A temporary password is replaced at the sign-in itself, whatever made the account.
+	if cfg.ChangeAtFirstSignIn() && handler.SignsInWithPassword(cfg, user) {
+		line := passwordLine + "; the sign-in asks for a new one."
+		if cfg.TempPasswordHours > 0 && user.Email != cfg.DefaultAdminEmail {
+			line += fmt.Sprintf(" It signs in for %d hours.", cfg.TempPasswordHours)
+		}
+		return line
+	}
 	if user.AuthSource == model.AuthSourcePassword {
 		return passwordLine + ", then change it."
 	}
@@ -106,9 +123,22 @@ func signInLine(cfg config.Config, user *model.User) string {
 		return passwordLine + ". Single sign-on made this account, so the Account page shows no Change password: " +
 			"change it with POST /api/v1/auth/change-password."
 	}
-	return "This account signs in through single sign-on, so reset-admin gave it no password and the password form refuses it: " +
-		"sign in through the provider. To sign in with a password while the provider is down, run reset-admin without --email, " +
-		"which recovers the chart's admin account (admin.email)."
+	line := "This account signs in through single sign-on, so reset-admin gave it no password and the password form refuses it: " +
+		"sign in through the provider. To sign in with a password while the provider is down, "
+	if cfg.AdminTurnedOff() {
+		line += "turn the built-in admin account on (" + adminOffRestore(cfg.PasswordLogin == "off") + "), then "
+	}
+	return line + "run reset-admin without --email, which recovers the chart's admin account (admin.email)."
+}
+
+// roleSyncLine says that single sign-on can take the Admin role back from an account recovered here: with
+// auth.oidc.syncRoles, the next sign-in of someone whose provider sends groups gets the groups' role.
+func roleSyncLine(cfg config.Config, email string) string {
+	if !cfg.OIDC.Enabled || !cfg.OIDC.SyncRoles || email == cfg.DefaultAdminEmail {
+		return ""
+	}
+	return "If this person signs in through single sign-on and the provider sends groups, that sign-in sets the role the groups " +
+		"give again (auth.oidc.syncRoles): fix the group or auth.oidc.roleMapping, or use the built-in admin account."
 }
 
 // warnWeakAdminPassword logs one warning when DEFAULT_ADMIN_PASSWORD is a password a person could not choose and opens
@@ -148,6 +178,7 @@ func recoverAccount(ctx context.Context, store recoveryStore, auditStore audit.W
 	}
 	created := user == nil
 	passwordSet := false
+	temporary := cfg.ChangeAtFirstSignIn()
 	if created {
 		if nameErr := handler.CheckAccountName(email); nameErr != nil {
 			return nil, false, nameErr
@@ -155,13 +186,16 @@ func recoverAccount(ctx context.Context, store recoveryStore, auditStore audit.W
 		now := time.Now().UTC()
 		user = &model.User{ID: uuid.New().String(), Name: "admin", Email: email, RoleID: role.ID, RoleName: role.Name,
 			PasswordHash: hash, AuthSource: model.AuthSourcePassword, CreatedAt: now, UpdatedAt: now}
+		if temporary {
+			user.SetTemporary(now)
+		}
 		err = store.CreateUser(ctx, user)
 		passwordSet = err == nil
 	} else {
 		rec.Before, _ = json.Marshal(map[string]any{"role": user.RoleName, "locked": user.LockedUntil != nil || user.DormantLockedAt != nil})
 		var setPassword error
 		if handler.SignsInWithPassword(cfg, user) {
-			setPassword = store.UpdateUserPassword(ctx, user.ID, hash)
+			setPassword = store.UpdateUserPassword(ctx, user.ID, hash, temporary)
 			passwordSet = setPassword == nil
 		}
 		err = errors.Join(
@@ -172,7 +206,14 @@ func recoverAccount(ctx context.Context, store recoveryStore, auditStore audit.W
 		)
 	}
 	rec.TargetID = user.ID
-	rec.After, _ = json.Marshal(map[string]any{"role": role.Name, "created": created, "password_set": passwordSet})
+	after := map[string]any{"role": role.Name, "created": created, "password_set": passwordSet}
+	if passwordSet {
+		after["must_change"] = temporary
+		if temporary && cfg.TempPasswordHours > 0 && email != cfg.DefaultAdminEmail {
+			after["expires_at"] = time.Now().UTC().Add(time.Duration(cfg.TempPasswordHours) * time.Hour).Format(time.RFC3339)
+		}
+	}
+	rec.After, _ = json.Marshal(after)
 	if err != nil {
 		rec.Result, rec.Error = audit.ResultFailure, err.Error()
 	}

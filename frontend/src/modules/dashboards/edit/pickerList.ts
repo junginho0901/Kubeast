@@ -4,6 +4,9 @@ export interface PickerItem {
   // dimmed words after the label (a metric's type), and a longer line under it (its help)
   hint?: string
   detail?: string
+  // an id in small type after the label, and words at the row's right end
+  code?: string
+  aside?: string
   group?: string
   // a recommended item shows its reason as `detail` and goes first
   recommended?: boolean

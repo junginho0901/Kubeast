@@ -95,3 +95,22 @@ describe('a word inside a quoted string', () => {
     expect(fit.notices[0].action!.query).toBe(`{app="web"} ${l.filters.error}`)
   })
 })
+
+describe('the filters that find numbered levels', () => {
+  // as k8s-service writes them: a stored name joined with a numbered one, and a text filter that takes the numbers
+  const joined = '(severity:~"(?i)^(error|fatal)$" or _msg:~"(?i:\\blevel["\']?\\s*[=:]\\s*["\']?(?:50|60)\\b)")'
+  const text = '_msg:~"(?i:\\b(?:level)\\s*[=:]\\s*(?:error)\\b)|(?i:\\blevel\\s*[=:]\\s*(?:50|60)\\b)"'
+  const l = levels('severity', { kind: 'field', filters: { error: joined }, text_filters: { error: text } })
+
+  it('offers the joined filter in place of a word search', async () => {
+    const fit = await run('{app="web"} "error"', l, l, 'victorialogs')
+    expect(fit.notices).toEqual([{ id: 'words_search', action: { id: 'byLevel', query: `{app="web"} ${joined}` } }])
+  })
+
+  it('swaps it for the text filter with the numbers where the lines carry no stored level', async () => {
+    const query = `{app="web"} ${joined}`
+    const fit = await run(query, l, levels('severity', { with_level: 0, text_filters: { error: text } }), 'victorialogs')
+    expect(fit.query).toBe(`{app="web"} ${text}`)
+    expect(fit.notices).toEqual([{ id: 'text_search', args: { lines: 100 }, action: { id: 'undoText', query } }])
+  })
+})

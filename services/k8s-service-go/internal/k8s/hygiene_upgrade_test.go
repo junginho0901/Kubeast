@@ -176,6 +176,11 @@ func TestUpgrade_DeprecatedAPIRequests(t *testing.T) {
 	if cs.Severity != HygieneWarning || cs.MessageKey != "deprecatedAPIRequested" {
 		t.Fatalf("later-removal finding = %+v", cs)
 	}
+	for _, f := range got {
+		if !strings.Contains(f.Message, "as one API server counted them") {
+			t.Fatalf("message without whose count it is: %q", f.Message)
+		}
+	}
 }
 
 func TestUpgrade_FailClosedWebhooks(t *testing.T) {

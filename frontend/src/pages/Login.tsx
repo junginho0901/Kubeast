@@ -17,23 +17,14 @@ import { LOGIN_WORDS } from '@/components/login/features'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
 import { signUpRefusalText } from '@/utils/passwordRule'
 import BrandIcon from '@/components/BrandIcon'
+import { NewPasswordStep } from './login/NewPasswordStep'
+import { newPasswordErrorText, newPasswordProblem, signInBody, signInFailure, type FirstStepNotice, type PasswordStep } from './login/temporaryPassword'
 import { Divider } from '@/components/ui/Divider'
+import { ssoNext } from '@/services/identityConfirm'
+import { SSO_ERROR_KEYS } from '@/utils/ssoErrors'
 
 type Mode = 'login' | 'register'
 
-// Error codes the OIDC callback sends back as /login?error=<code>. Anything
-// else is reported generically; details stay in the server log and audit row.
-const SSO_ERROR_KEYS: Record<string, [string, string]> = {
-  oidc_account_conflict: ['login.errors.ssoAccountConflict', 'An account with this name already exists and signs in with its password. Ask an administrator.'],
-  oidc_denied: ['login.errors.ssoDenied', 'Sign-in was cancelled or refused by the identity provider.'],
-  oidc_domain: ['login.errors.ssoDomain', 'This email domain is not allowed to sign in.'],
-  oidc_email_unverified: ['login.errors.ssoEmailUnverified', 'The identity provider has not verified this email address.'],
-  oidc_email_invalid: ['login.errors.ssoEmailInvalid', 'This name cannot be used for an account: it may not contain a colon, a space or a control character.'],
-  oidc_groups_overage: ['login.errors.ssoGroupsOverage', 'The identity provider did not put your groups in the sign-in token, as it does for a member of very many groups. Ask an administrator: the server log says what to change.'],
-  oidc_no_email: ['login.errors.ssoNoEmail', 'The identity provider did not return an email address.'],
-  oidc_role_missing: ['login.errors.ssoRoleMissing', 'The role this sign-in gives (auth.oidc.roleMapping or auth.oidc.defaultRole) does not exist. Ask an administrator: the server log names the role.'],
-  token_too_large: ['login.errors.tokenTooLarge', 'Your roles differ across too many clusters to fit in a sign-in token. Ask an administrator to align them.'],
-}
 
 export default function Login() {
   const navigate = useNavigate()
@@ -92,6 +83,18 @@ export default function Login() {
   const [sessionEnded] = useState(sessionEndedNotice)
   useEffect(() => clearSessionEndedNotice(), [])
   const [registered, setRegistered] = useState(false)
+  // The second step of a temporary password; the first step's password stays in memory to be sent with the new one.
+  const [passwordStep, setPasswordStep] = useState<PasswordStep | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
+  const [problem, setProblem] = useState<'mismatch' | 'same' | null>(null)
+  const [notice, setNotice] = useState<FirstStepNotice>(null)
+  const leavePasswordStep = () => {
+    setPasswordStep(null)
+    setNewPassword('')
+    setNewPasswordConfirm('')
+    setProblem(null)
+  }
 
   // With `person`, a page that was another person's is left out; the single sign-on link is made before anyone is
   // known (RequireAuth judges it on the way back).
@@ -103,17 +106,30 @@ export default function Login() {
     return getRedirectAfterLogin(person) || '/'
   }, [location.state])
   const redirectTo = useMemo(() => redirectFor(), [redirectFor])
+  // a long address (an MCP consent's) stays in the tab, where /reauth finds it
+  const ssoHref = useMemo(() => ssoNext(redirectTo), [redirectTo])
 
   const loginMutation = useMutation({
     // Login sets the HttpOnly session cookie; the identity the app runs on
     // (with the permission matrix) is then read back from GET /auth/me.
     mutationFn: async () => {
-      await api.login({ email, password })
+      await api.login(signInBody(email, password, passwordStep ? newPassword : undefined))
       return api.me()
     },
-    onError: () => setFailCount((n) => n + 1),
+    onError: (error) => {
+      const failure = signInFailure(passwordStep ? 'new_password' : 'first', error)
+      if (failure.kind === 'open_step') {
+        setNotice(null)
+        setPasswordStep(failure.step)
+      } else if (failure.kind === 'first_step') {
+        leavePasswordStep()
+        setNotice(failure.notice)
+        if (failure.counts) setFailCount((n) => n + 1)
+      }
+    },
     onSuccess: (me) => {
       setFailCount(0)
+      leavePasswordStep()
       const to = redirectFor(me.id)
       clearRedirectAfterLogin()
       // Start the new user with a clean slate: drop the previous session's
@@ -152,6 +168,12 @@ export default function Login() {
       return
     }
 
+    if (passwordStep) {
+      const found = newPasswordProblem(newPassword, newPasswordConfirm, password)
+      setProblem(found)
+      if (found) return
+    }
+    setNotice(null)
     loginMutation.mutate()
   }
 
@@ -281,7 +303,7 @@ export default function Login() {
                   {/* A plain link: the server starts the redirect flow and sets the session cookie on return. */}
                   <LinkActionButton
                     variant="brandSolid"
-                    href={`/api/v1/auth/oidc/login?next=${encodeURIComponent(redirectTo)}`}
+                    href={`/api/v1/auth/oidc/login?next=${encodeURIComponent(ssoHref)}`}
                     data-testid="sso-login"
                     size="large"
                     className="w-full"
@@ -329,6 +351,20 @@ export default function Login() {
                   />
                 )}
 
+                {passwordStep && mode === 'login' ? (
+                  <NewPasswordStep
+                    tr={tr}
+                    step={passwordStep}
+                    newPassword={newPassword}
+                    confirm={newPasswordConfirm}
+                    onChangeNew={(v) => { setNewPassword(v); setProblem(null) }}
+                    onChangeConfirm={(v) => { setNewPasswordConfirm(v); setProblem(null) }}
+                    onBack={() => { leavePasswordStep(); loginMutation.reset() }}
+                    busy={isBusy}
+                    error={newPasswordErrorText(tr, problem, loginMutation.error)}
+                  />
+                ) : (
+                <>
                 <Field label={tr('login.form.email', 'Email')}>
                       {(ids) => (
                         <TextField
@@ -382,9 +418,14 @@ export default function Login() {
                     </Field>
                 )}
 
-                {(formError || loginMutation.isError || registerMutation.isError) && (
+                {(formError || notice || loginMutation.isError || registerMutation.isError) && (
                   <Callout tone="critical" aria-live="polite">
                     {formError ??
+                      (mode === 'login' && notice === 'expired'
+                        ? tr('login.errors.temporaryExpired', 'This temporary password has expired. Ask an administrator for a new one.')
+                        : mode === 'login' && notice === 'maybe_saved'
+                          ? tr('login.errors.maybeSaved', 'The new password may have been saved. Try signing in with it.')
+                          : null) ??
                       (mode === 'login'
                         ? (String((loginMutation.error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? '').startsWith('Sign-in token too large')
                           ? tr('login.errors.tokenTooLarge', 'Your roles differ across too many clusters to fit in a sign-in token. Ask an administrator to align them.')
@@ -417,6 +458,8 @@ export default function Login() {
                   ? tr('login.form.submitLogin', 'Sign in')
                   : tr('login.form.submitRegister', 'Create account')}
               </ActionButton>
+                </>
+                )}
             </form>
               )}
           </div>

@@ -13,6 +13,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import Select from '@/components/ui/Select'
 import { api } from '@/services/api'
 import { getCurrentClusterID } from '@/services/clusterRef'
+import { refusalInTheirLanguage } from '@/utils/clusterRefused'
 import { liveSessionEndText } from '@/utils/liveSessionEnd'
 import { SERVER_SHUTDOWN_EVENT, followLimitText } from '@/utils/serverShutdown'
 import { followLogFile } from './logFileFollow'
@@ -154,7 +155,7 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
         else if (why.kind === 'session') setStreamNote(liveSessionEndText(t, why.code))
         else if (why.kind === 'limit') setStreamNote(followLimitText(t, why.reason))
         else {
-          const reason = why.reason || t('clusterView.logs.streamError', 'Could not stream the logs. Open them again.')
+          const reason = (why.reason && refusalInTheirLanguage(why.reason, clusterId)) || t('clusterView.logs.streamError', 'Could not stream the logs. Open them again.')
           setStreamNote(t('clusterView.logFiles.streamFailed', 'Following stopped: {{reason}}', { reason }))
         }
       },

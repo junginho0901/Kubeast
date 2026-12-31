@@ -89,6 +89,7 @@ JOINED = [
     "auth.oidc.allowedDomains",
     "auth.oidc.roleMapping",
     "auth.oidc.clusterGroupMapping",
+    "auth.oidc.clusterAddonGroupMapping",
     "auth.impersonation.sharedReadChecks.excludeClusters",
     "auth.accessRequests.roles",
     "nodeShell.images",

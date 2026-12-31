@@ -17,36 +17,38 @@ import (
 // before its handler runs: jsonbody.NoFieldsOutside in the groups of the routes that take a token, jsonbody.NoFields
 // on the two without one. TestEveryWriteRouteRefusesAFieldItDoesNotRead holds each route to the side it is on.
 var writeBodies = map[string]bool{
-	"POST /api/v1/auth/register":                                        true,
-	"POST /api/v1/auth/login":                                           true,
-	"POST /api/v1/auth/internal/investigator-token":                     true,
-	"POST /api/v1/clusters":                                             true,
-	"POST /api/v1/clusters/validate":                                    true,
-	"POST /api/v1/clusters/register-codes":                              true,
-	"PUT /api/v1/clusters/register-code/credential":                     true,
-	"PATCH /api/v1/clusters/{id}":                                       true,
-	"POST /api/v1/clusters/{id}/stores":                                 true,
-	"PUT /api/v1/clusters/{id}/alerting":                                true,
-	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                true,
-	"POST /api/v1/audit/cluster-switch":                                 true,
-	"POST /api/v1/auth/setup":                                           true,
-	"POST /api/v1/auth/change-password":                                 true,
-	"POST /api/v1/auth/admin/roles":                                     true,
-	"PUT /api/v1/auth/admin/roles/{id}":                                 true,
-	"POST /api/v1/auth/admin/organizations":                             true,
-	"POST /api/v1/auth/admin/users/bulk":                                true,
-	"PATCH /api/v1/auth/admin/users/bulk-role":                          true,
-	"POST /api/v1/auth/admin/users":                                     true,
-	"PATCH /api/v1/auth/admin/users/{user_id}":                          true,
-	"PUT /api/v1/auth/admin/users/{user_id}/cluster-roles/{cluster_id}": true,
-	"POST /api/v1/auth/access-requests":                                 true,
-	"POST /api/v1/auth/admin/access-requests/{id}/approve":              true,
-	"POST /api/v1/auth/admin/access-requests/{id}/reject":               true,
-	"POST /api/v1/auth/api-keys":                                        true,
-	"POST /api/v1/auth/oauth/consent":                                   true,
-	"POST /api/v1/auth/oauth/register":                                  true,
-	"POST /api/v1/auth/admin/access-review/signoff":                     true,
-	"POST /api/v1/auth/admin/audit/integrity/verify":                    true,
+	"POST /api/v1/auth/register":                                         true,
+	"POST /api/v1/auth/login":                                            true,
+	"POST /api/v1/auth/internal/investigator-token":                      true,
+	"POST /api/v1/clusters":                                              true,
+	"POST /api/v1/clusters/validate":                                     true,
+	"POST /api/v1/clusters/register-codes":                               true,
+	"PUT /api/v1/clusters/register-code/credential":                      true,
+	"PATCH /api/v1/clusters/{id}":                                        true,
+	"POST /api/v1/clusters/{id}/stores":                                  true,
+	"PUT /api/v1/clusters/{id}/alerting":                                 true,
+	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                 true,
+	"POST /api/v1/audit/cluster-switch":                                  true,
+	"POST /api/v1/auth/setup":                                            true,
+	"POST /api/v1/auth/change-password":                                  true,
+	"POST /api/v1/auth/confirm":                                          true,
+	"POST /api/v1/auth/admin/roles":                                      true,
+	"PUT /api/v1/auth/admin/roles/{id}":                                  true,
+	"POST /api/v1/auth/admin/organizations":                              true,
+	"POST /api/v1/auth/admin/users/bulk":                                 true,
+	"PATCH /api/v1/auth/admin/users/bulk-role":                           true,
+	"POST /api/v1/auth/admin/users":                                      true,
+	"PATCH /api/v1/auth/admin/users/{user_id}":                           true,
+	"PUT /api/v1/auth/admin/users/{user_id}/cluster-roles/{cluster_id}":  true,
+	"PUT /api/v1/auth/admin/users/{user_id}/cluster-addons/{cluster_id}": true,
+	"POST /api/v1/auth/access-requests":                                  true,
+	"POST /api/v1/auth/admin/access-requests/{id}/approve":               true,
+	"POST /api/v1/auth/admin/access-requests/{id}/reject":                true,
+	"POST /api/v1/auth/api-keys":                                         true,
+	"POST /api/v1/auth/oauth/consent":                                    true,
+	"POST /api/v1/auth/oauth/register":                                   true,
+	"POST /api/v1/auth/admin/access-review/signoff":                      true,
+	"POST /api/v1/auth/admin/audit/integrity/verify":                     true,
 }
 
 // publicAuthRoutes registers the /api/v1/auth routes that take no token.
@@ -162,6 +164,7 @@ func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHan
 	r.Get("/me", authHandler.Me)
 	r.Post("/refresh", authHandler.Refresh)
 	r.With(sessionOnly("user.password.change")).Post("/change-password", authHandler.ChangePassword)
+	r.With(sessionOnly("user.session.confirm")).Post("/confirm", authHandler.Confirm)
 	r.Get("/roles", roleHandler.ListRoles)
 	r.Get("/permissions", roleHandler.ListPermissions)
 
@@ -190,6 +193,7 @@ func protectedAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, roleHan
 	r.Get("/admin/users/{user_id}/cluster-grants", authHandler.GetUserClusterGrants)
 	r.Put("/admin/users/{user_id}/cluster-roles/{cluster_id}", authHandler.SetUserClusterRole)
 	r.Delete("/admin/users/{user_id}/cluster-roles/{cluster_id}", authHandler.DeleteUserClusterRole)
+	r.Put("/admin/users/{user_id}/cluster-addons/{cluster_id}", authHandler.SetUserClusterAddons)
 	// Inverse view: the per-cluster access list (who has a grant on a cluster).
 	r.Get("/admin/clusters/{cluster_id}/user-roles", authHandler.GetClusterUserRoles)
 

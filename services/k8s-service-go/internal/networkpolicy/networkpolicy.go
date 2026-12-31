@@ -48,6 +48,7 @@ func Info(np *networkingv1.NetworkPolicy) map[string]interface{} {
 	return map[string]interface{}{
 		"name":                 np.Name,
 		"namespace":            np.Namespace,
+		"uid":                  string(np.UID),
 		"pod_selector":         selector(np.Spec.PodSelector),
 		"selects_all_pods":     selectsAllPods,
 		"policy_types":         policyTypes,

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type PodListRow, type PodPage, type PodPageParams } from '@/services/api'
-import { podPagePollEvery, podRowChanged, readPodPageSince } from '@/services/podPageRead'
+import { api, type PodLabelNames, type PodLabelValues, type PodListRow, type PodPage, type PodPageParams } from '@/services/api'
+import { Callout } from '@/components/ui/Callout'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { untilRead } from '@/services/appReading'
+import { podPagePollEvery, podRowChanged, readPodPageSince, stillReading } from '@/services/podPageRead'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -13,22 +16,28 @@ import { podChatNotes, podNeedsALook } from '@/utils/aiContext/podCounts'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { Plus, RefreshCw } from '@/components/ui/icons'
-import { labelSelectorError, type SortKey } from './pods/podHelpers'
+import { labelSelectorRefused, type SortKey } from './pods/podHelpers'
 import { PodFilters } from './pods/PodFilters'
 import { PodTable } from './pods/PodTable'
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { isFilterFailure, useAppFilter } from '@/hooks/useAppFilter'
+import { useSearchParams } from 'react-router-dom'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { keepSameRead } from '@/utils/keepSameRead'
-import { unlessRefused } from '@/services/queryDefaults'
+import { queryDefaults, unlessRefused } from '@/services/queryDefaults'
 import { StatCards, type StatCardDef } from '@/components/ui/Stat'
 import { useStateParam } from '@/hooks/useStateParam'
 import { useBulkList } from '../useBulkList'
 import type { BulkTarget } from '@/components/bulk/bulkSelection'
 import { PageHead } from '@/components/ui/PageHead'
 import { ActionButton } from '@/components/ui/ActionButton'
-import { TextField } from '@/components/ui/TextField'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { LabelPicker } from '@/components/LabelPicker'
+import { useLabelConditions } from '@/hooks/useLabelConditions'
+import { refocusIfDropped } from '@/utils/focusDrop'
+import { writeCondition } from '@/utils/labelSelector'
 import { Badge } from '@/components/ui/Badge'
 
 const PAGE_BLOCK = 50
@@ -45,17 +54,22 @@ export default function Pods() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [stateFilter, setStateFilter] = useStateParam(POD_STATES)
-  const [labelText, setLabelText] = useState('')
-  const [labelSelector, setLabelSelector] = useState('')
+  const { conditions, selector: labelSelector, problem: badLabels, setConditions } = useLabelConditions()
+  const labelsButton = useRef<HTMLButtonElement>(null)
+  const tookOff = useRef(false)
   useEffect(() => {
-    const id = setTimeout(() => setLabelSelector(labelText.trim()), 400)
-    return () => clearTimeout(id)
-  }, [labelText])
+    if (!tookOff.current) return
+    tookOff.current = false
+    refocusIfDropped(document, labelsButton.current)
+  }, [labelSelector, badLabels])
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
   const [totalRows, setTotalRows] = useState(0)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
+
+  // the server filters this list: the picker's applications are read by the hook, the filter goes with the page
+  const app = useSearchParams()[0].get('app') ?? ''
 
   const { data: namespaces } = useQuery({
     queryKey: ['namespaces'],
@@ -89,24 +103,33 @@ export default function Pods() {
     // two or more: the server reads the rows of each, one page read as before (sorted so the same choice is one answer)
     namespaces: selectedNamespaces.length > 1 ? [...selectedNamespaces].sort().join(',') : undefined,
     q: search || undefined,
+    app: app || undefined,
     state: stateFilter ?? undefined,
     label_selector: labelSelector || undefined,
     sort: sortKey ?? undefined,
     dir: sortKey ? sortDir : undefined,
     offset: blockStart,
     limit: blockLimit,
-  }), [selectedNamespace, selectedNamespaces, search, stateFilter, labelSelector, sortKey, sortDir, blockStart, blockLimit])
+  }), [selectedNamespace, selectedNamespaces, search, app, stateFilter, labelSelector, sortKey, sortDir, blockStart, blockLimit])
   const pageKey = useMemo(() => ['workloads', 'pods-page', pageParams], [pageParams])
 
   // A poll sends the revision it has; while nothing a row shows changed the server
   // answers "unchanged" and the page keeps what it has. The rows stay while another page or order of them loads;
   // another namespace or search waits for its own answer.
-  const { data: page, isLoading: isLoadingPods, error: pageError } = useQuery({
+  const { data: answer, isLoading: isLoadingPods, error: pageError } = useQuery({
     queryKey: pageKey,
-    queryFn: () => readPodPageSince(queryClient, pageKey, pageParams),
+    // a label condition that cannot be read is not the same as none: nothing is asked for it
+    enabled: !badLabels,
+    queryFn: ({ signal }) => readPodPageSince(queryClient, pageKey, pageParams, false, signal),
+    // the filter's own failures end here: tried again, a lasting 202 would be waited out twice
+    retry: (count, error) => !isFilterFailure(error) && !labelSelectorRefused(error) && queryDefaults.retry(count, error),
     placeholderData: keepSameRead(pageKey, ['offset', 'limit', 'sort', 'dir']),
     refetchInterval: (query) => unlessRefused(query.state.error, podPagePollEvery(query.state.data)),
   })
+  // A server from before app= answers every pod: not one of its rows is the application's, so none is shown or chosen
+  const unfiltered = !!app && !!answer?.items && answer.unchanged !== true && answer.filters?.app !== app
+  const page = answer?.items && !unfiltered && !badLabels ? answer : undefined
+  const appFilter = useAppFilter('pods', { namespace: selectedNamespace, namespaces: selectedNamespaces, reading: !!app && isLoadingPods, failure: pageError, holding: !!page, total: page?.total })
   // in the render the answer comes, so no frame counts its rows with the total of the answer before
   if (page && page.total !== totalRows) setTotalRows(page.total)
 
@@ -186,7 +209,7 @@ spec:
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, labelSelector])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, labelSelector, app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -203,7 +226,7 @@ spec:
   // only when the block is the whole answer; any other is sent with the creation time it was chosen at (a pod made since is refused 409)
   const bulk = useBulkList<PodListRow>({
     kind: 'Pod',
-    scope: [search, [...selectedNamespaces].sort().join(','), stateFilter ?? '', labelSelector].join('|'),
+    scope: [search, [...selectedNamespaces].sort().join(','), app, unfiltered ? 'unfiltered' : '', stateFilter ?? '', labelSelector].join('|'),
     rows: page?.items ?? [],
     complete: !!page && blockStart === 0 && page.items.length >= page.total,
     pageRows: pagedPods,
@@ -232,11 +255,13 @@ spec:
         filters: {
           namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace,
           search: searchQuery || undefined,
+          ...appFilter.ai.filters,
           state: stateFilter ?? undefined,
           label_selector: labelSelector || undefined,
         },
+        ...appFilter.ai.data,
         ...bulk.chat,
-        stats_not_counted: countsTheChoice ? undefined : 'this server does not filter by several namespaces: the rows and total_count are of every namespace, and the screen shows "-" for the counts',
+        stats_not_counted: countsTheChoice ? undefined : 'this server does not filter by several namespaces: the rows and total_count are of more than the choice, and the screen shows "-" for the counts',
         stats: !countsTheChoice ? undefined : {
           total: podStats.total,
           ready: podStats.ready,
@@ -266,18 +291,28 @@ spec:
         }),
       },
     }
-  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat, countsTheChoice])
+  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat, countsTheChoice, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
-  const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(async () => {
+  const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() => appFilter.refresh(async () => {
+    if (badLabels) return
     // no revision: the page comes whole whatever changed
-    await refreshList(queryClient, pageKey, () => api.getPodPage(pageParams))
-  })
+    try {
+      await refreshList(queryClient, pageKey, () => untilRead((again) => api.getPodPage({ ...pageParams, refresh: app && !again ? '1' : undefined }), stillReading))
+    } catch (error) {
+      // the filter says its own failure, once
+      if (!isFilterFailure(error)) throw error
+    }
+  }))
 
   const showNamespaceColumn = selectedNamespace === 'all'
-  // a label selector the API server refuses: its words under the box (a 400 is the selector's; other failures have their own places)
-  const labelError = labelSelector ? labelSelectorError(pageError) : null
+  // the chip or the link pressed is gone with the conditions it took off: the focus goes to the choice's button
+  const takeOff = (next: typeof conditions) => { tookOff.current = true; setConditions(next) }
+  // the screen read the conditions and the server did not
+  const refusedLabels = !!labelSelector && labelSelectorRefused(pageError)
+  const labelScope = [...selectedNamespaces].sort().join(',')
+  const labelParams = selectedNamespaces.length > 1 ? { namespaces: labelScope } : { namespace: labelScope || undefined }
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
@@ -312,14 +347,59 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('pods.searchPlaceholder', 'Search pods by name, namespace, node or IP…')}
+        searchPlaceholder={tr('pods.searchPlaceholder', 'Search name, namespace, node or IP…')}
         allNamespacesLabel={tr('pods.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
+        besideSearch={
+          <LabelPicker
+            buttonRef={labelsButton}
+            conditions={conditions}
+            onChange={setConditions}
+            scope={labelScope}
+            readNames={(q, signal) => api.getPodLabels<PodLabelNames>({ ...labelParams, q }, signal)}
+            readValues={(key, q, signal) => api.getPodLabels<PodLabelValues>({ ...labelParams, key, q }, signal)}
+          />
+        }
       />
+
+      {conditions.length > 0 && (
+        <ChipGroup aria-label={tr('pods.labels.panel', 'Labels')} className="shrink-0" data-testid="pods-label-chips">
+          {conditions.map((condition, i) => {
+            const text = writeCondition(condition)
+            return (
+              <Chip key={text} title={text} className="max-w-full min-w-0" removeLabel={t('ui.removeItem', { item: text })}
+                onRemove={() => takeOff(conditions.filter((_, at) => at !== i))}>
+                <span className="min-w-0 truncate font-mono">{text}</span>
+              </Chip>
+            )
+          })}
+          <LinkButton size="sm" className="mr-1" onClick={() => takeOff([])} data-testid="pods-labels-clear">{t('pods.labels.clear')}</LinkButton>
+          {conditions.length > 1 && <span className="text-xs text-fg-neutral-muted">{t('pods.labels.all')}</span>}
+        </ChipGroup>
+      )}
+
+      {refusedLabels && <p role="alert" className="text-sm text-fg-critical-contrast shrink-0" data-testid="pods-labels-refused">{t('pods.labels.badForm')}</p>}
+
+      {badLabels && (
+        <Callout tone="warning" role="status" data-testid="pods-labels-bad" className="shrink-0">
+          <p className="break-all">{t('pods.labels.badAddress', { text: badLabels })}</p>
+          <LinkButton onClick={() => takeOff([])} data-testid="pods-labels-clear">{t('pods.labels.clear')}</LinkButton>
+        </Callout>
+      )}
 
       {selectedNamespaces.length > 1 && page && !page.unchanged && !page.filters?.namespaces?.length && (
         <p role="status" className="text-sm text-fg-warning-contrast shrink-0">
           {tr('pods.noSeveralNamespaces', 'This server does not filter by several namespaces.')}
         </p>
+      )}
+
+      {appFilter.notes}
+
+      {unfiltered && (
+        <Callout tone="warning" role="status" data-testid="pods-no-app-filter" className="shrink-0">
+          <p>{tr('pods.noAppFilter', 'This server does not filter by application.')}</p>
+          <LinkButton onClick={appFilter.clear} data-testid="app-filter-clear">{tr('applications.filter.clear', 'Clear the application filter')}</LinkButton>
+        </Callout>
       )}
 
       {search && page && (
@@ -331,30 +411,15 @@ spec:
         </p>
       )}
 
-      <div className="shrink-0">
-        <label className="flex items-center gap-2 text-sm text-fg-neutral-muted">
-          <span className="shrink-0">{tr('pods.labelSelector', 'Label selector')}</span>
-          <TextField
-            mono
-            value={labelText}
-            onChange={(e) => setLabelText(e.target.value)}
-            placeholder="app=web,tier!=db"
-            spellCheck={false}
-            aria-invalid={labelError ? true : undefined}
-            data-testid="pods-label-selector"
-            className="w-72 max-w-full"
-          />
-        </label>
-        {labelError && <p role="alert" className="mt-1 text-sm text-fg-critical-contrast" data-testid="pods-label-selector-error">{labelError}</p>}
-      </div>
-
-      <StatCards
-        cards={summaryCards}
-        active={stateFilter}
-        onPick={setStateFilter}
-        className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 shrink-0"
-        testId="pods-stat-cards"
-      />
+      {!badLabels && (
+        <StatCards
+          cards={summaryCards}
+          active={stateFilter}
+          onPick={setStateFilter}
+          className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 shrink-0"
+          testId="pods-stat-cards"
+        />
+      )}
 
       {countsTheChoice && podStats.topReasons.length > 0 && (
         <div className="shrink-0">
@@ -369,31 +434,33 @@ spec:
         </div>
       )}
 
-      {bulk.bar}
+      {!appFilter.failed && bulk.bar}
 
-      <PodTable
-        bulk={bulk.column}
-        pagedPods={pagedPods}
-        sortedPodsLength={shownTotal}
-        isLoadingPods={isLoadingPods}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!search}
-        counted={page !== undefined}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && !unfiltered && !badLabels && (
+        <PodTable
+          bulk={bulk.column}
+          pagedPods={pagedPods}
+          sortedPodsLength={shownTotal}
+          isLoadingPods={isLoadingPods || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!search || !!app || !!labelSelector}
+          counted={page !== undefined}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {bulk.dialog}
 

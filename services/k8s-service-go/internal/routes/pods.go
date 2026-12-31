@@ -13,6 +13,7 @@ func RegisterPods(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/pods/nodes", h.GetPodNodeSummary)
 	r.Get("/api/v1/pods/on-node", h.GetPodsOnNode)
 	r.Get("/api/v1/pods/map", h.GetPodMap)
+	r.Get("/api/v1/pods/labels", h.GetPodLabels)
 	r.Get("/api/v1/namespaces/{namespace}/pods", h.GetPods)
 	r.Get("/api/v1/namespaces/{namespace}/pods/{name}/describe", h.DescribePod)
 	r.Get("/api/v1/namespaces/{namespace}/pods/{name}/yaml", h.GetPodYAML)

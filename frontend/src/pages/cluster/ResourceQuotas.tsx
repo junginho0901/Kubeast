@@ -23,6 +23,7 @@ import { ResourceQuotaFilters } from './resourcequotas/ResourceQuotaFilters'
 import { ResourceQuotaTable } from './resourcequotas/ResourceQuotaTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -50,7 +51,7 @@ export default function ResourceQuotas() {
     staleTime: 30000,
   })
 
-  const { data: resourceQuotas, isLoading } = useQuery({
+  const { data: listedResourceQuotas, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['cluster', 'resourcequotas', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -59,6 +60,8 @@ export default function ResourceQuotas() {
         : api.getResourceQuotas(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('resourcequotas', { namespace: selectedNamespace, rows: listedResourceQuotas, listKey: ['cluster', 'resourcequotas', selectedNamespace] })
+  const resourceQuotas = appFilter.rows
   const canCreate = useCanCreate('resource.resourcequota.create', { group: '', resource: 'resourcequotas', namespace: selectedNamespace })
 
   useKubeWatchList({
@@ -142,7 +145,7 @@ export default function ResourceQuotas() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -164,7 +167,8 @@ export default function ResourceQuotas() {
       source: 'base' as const,
       summary: `${nsLabel} ResourceQuota: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedResourceQuotas as unknown as Record<string, unknown>[], {
           total: sortedResourceQuotas.length,
@@ -179,14 +183,14 @@ export default function ResourceQuotas() {
         }),
       },
     }
-  }, [resourceQuotas, pagedResourceQuotas, sortedResourceQuotas.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [resourceQuotas, pagedResourceQuotas, sortedResourceQuotas.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', 'resourcequotas', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', 'resourcequotas', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllResourceQuotas(true)
-      : api.getResourceQuotas(selectedNamespace, true)))
+      : api.getResourceQuotas(selectedNamespace, true))))
 
   const createResourceQuotaYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -244,7 +248,10 @@ spec:
         onNamespaceChange={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat label={tr('resourceQuotas.stats.total', 'Total')} value={cards.total} />
@@ -261,30 +268,32 @@ spec:
         </p>
       )}
 
-      <ResourceQuotaTable
-        pagedResourceQuotas={pagedResourceQuotas}
-        sortedResourceQuotasLength={sortedResourceQuotas.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        sortDir={sortDir}
-        onSort={handleSort}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        onPageChange={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        onOpenDetail={(rq) => openDetail({
-          kind: 'ResourceQuota',
-          name: rq.name,
-          namespace: rq.namespace,
-          rawJson: resourceQuotaToRawJson(rq),
-        })}
-        containerRef={tableContainerRef}
-        bodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-      />
+      {!appFilter.failed && (
+        <ResourceQuotaTable
+          pagedResourceQuotas={pagedResourceQuotas}
+          sortedResourceQuotasLength={sortedResourceQuotas.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={handleSort}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          onOpenDetail={(rq) => openDetail({
+            kind: 'ResourceQuota',
+            name: rq.name,
+            namespace: rq.namespace,
+            rawJson: resourceQuotaToRawJson(rq),
+          })}
+          containerRef={tableContainerRef}
+          bodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

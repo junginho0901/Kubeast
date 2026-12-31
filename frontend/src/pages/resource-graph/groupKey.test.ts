@@ -19,7 +19,7 @@ describe('the key of a layout', () => {
   it('differs when a pod of the same name moves to another node, and by namespace and instance', () => {
     expect(boxesKey('c1', 'n', 'node', boxes, [], [pod('a')])).not.toBe(boxesKey('c1', 'n', 'node', boxes, [], [pod('b')]))
     expect(boxesKey('c1', 'n', 'namespace', boxes, [], [pod('a', 'x')])).not.toBe(boxesKey('c1', 'n', 'namespace', boxes, [], [pod('a', 'y')]))
-    const inst = (label?: string) => ({ ...pod('a'), instanceLabel: label }) as ResourceGraphNode
+    const inst = (groupKey?: string) => ({ ...pod('a'), groupKey }) as ResourceGraphNode
     expect(boxesKey('c1', 'n', 'instance', boxes, [], [inst('x')])).not.toBe(boxesKey('c1', 'n', 'instance', boxes, [], [inst('y')]))
   })
   it('does not depend on the node a pod sits on when nothing is grouped by it', () => {

@@ -38,7 +38,7 @@ import time
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Set
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from urllib.parse import parse_qs, urlsplit
 
 from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_namespace, dashboard_pieces, dashboard_signals, dashboard_units, store_words
@@ -129,20 +129,20 @@ BUSY_WAIT_SECONDS = 1.0
 # (tests/test_dashboard_builder_draw_keys.py holds them to tests/fixtures/dashboard_builder_draw_keys.json, which the
 # dashboards service's own check accepts).
 DRAW_KEYS = """
-Drawing keys, only when the request asks for them (a key outside this list is kept and draws nothing):
-- timeseries and trend, panel-wide draw settings in the panel's ext["fieldConfig.defaults.custom"]: drawStyle line|bars|points, lineWidth, fillOpacity 0-100, lineInterpolation linear|smooth|stepBefore|stepAfter, showPoints auto|always|never, pointSize, spanNulls true or ms, stacking {mode none|normal|percent, group}, lineStyle {fill solid|dash|dot}, axisPlacement auto|left|right|hidden, axisLabel, axisSoftMin, axisSoftMax, axisWidth, axisGridShow, axisBorderShow, scaleDistribution {type linear|log|symlog, log 2|10}, barAlignment -1|0|1, barWidthFactor 0-1, thresholdsStyle {mode line|area|line+area}.
-- thresholds, for a panel that colours by value: fieldDefaults.thresholds {mode absolute|percentage, steps [{color state-ok}, {value <a number the user said>, color state-warn}]}: the first step has no value, the values go up, and a colour is a theme token (state-ok, state-warn, state-crit, state-info, neutral, series-1 to series-10), never a colour name; a timeseries draws them as thresholdsStyle says.
-- timeseries, one series: panel.overrides [{matcher {kind byName (value: the series name) | byRegexp (value: /pattern/) | byRefId (value: a query's refId)}, set {...}}], where set holds unit, decimals, displayName, min, max, noValue, custom.stacking {mode, group} (mode none keeps a capacity line off the stack), custom.hideFrom {viz, legend, tooltip: true} (legend only: {legend: true}), custom.lineWidth, custom.lineStyle, custom.fillOpacity, custom.drawStyle, custom.showPoints, custom.pointSize, custom.lineInterpolation, custom.spanNulls, custom.fillBelowTo (another series' display name), custom.axisPlacement left|right, custom.transform negative-Y|constant.
-- a panel that draws a legend (timeseries, barchart, piechart, histogram, trend, xychart, candlestick): options.legend {showLegend, displayMode list|table|hidden, placement bottom|right, calcs [last, min, max, mean, sum], sortBy (a calc name such as max), sortDesc, width (a CSS width where placement is right), limit (most rows)}; a timeseries tooltip: options.tooltip {mode multi|single|none, sort desc|asc|none, hideZeros, maxWidth, maxHeight, hoverProximity}; ext["kubeast.tooltip"] {showTotal, showPercent}; options.timezone ["utc"].
-- table: options {showHeader, footer {show, reducer ["sum"]}, pageSize, columns [names, in order]}; ext["fieldConfig.defaults.custom"] {filterable, cellOptions {type color-text|color-background|gauge}}; a column's overrides use matcher byName and set displayName, custom.width, custom.minWidth, custom.align left|center|right, custom.hidden, custom.cellOptions {type}, unit.
+Drawing keys, only when the request asks for them (other keys draw nothing):
+- timeseries and trend, panel-wide draw settings in the panel's ext["fieldConfig.defaults.custom"]: drawStyle line|bars|points, lineWidth 0 (no line) or 1.5-2, fillOpacity 0-100, lineInterpolation linear|smooth|stepBefore|stepAfter, showPoints auto|always|never, pointSize, spanNulls true or ms, stacking {mode none|normal|percent, group}, lineStyle {fill solid|dash|dot}, axisPlacement auto|left|right|hidden, axisLabel, axisSoftMin, axisSoftMax, axisWidth, axisGridShow, axisBorderShow, scaleDistribution {type linear|log|symlog, log 2|10}, barAlignment -1|0|1, barWidthFactor 0-1, thresholdsStyle {mode line|area|line+area}.
+- thresholds, for a panel that colours by value: fieldDefaults.thresholds {mode absolute|percentage, steps [{color state-ok}, {value <a number the user said>, color state-warn}]}: the first step has no value, the values go up, and a colour is a theme token (state-ok, state-warn, state-crit, state-info, neutral, series-1 to series-10).
+- timeseries, one series: panel.overrides [{matcher {kind byName (value: series name) | byRegexp (value: /pattern/) | byRefId (value: a query's refId)}, set {...}}], where set holds unit, decimals, displayName, min, max, noValue, custom.stacking {mode, group} (none leaves a line off the stack), custom.hideFrom {viz, legend, tooltip: true}, custom.lineWidth, custom.lineStyle, custom.fillOpacity, custom.drawStyle, custom.showPoints, custom.pointSize, custom.lineInterpolation, custom.spanNulls, custom.fillBelowTo (another series' display name), custom.axisPlacement left|right, custom.transform negative-Y|constant, mappings [{type value, options {<value>: {text}}}].
+- a panel that draws a legend (timeseries, barchart, bargauge, piechart, histogram, trend, xychart, candlestick): options.legend {showLegend, displayMode list|table|hidden, placement bottom|right, calcs [last, min, max, mean, sum], sortBy (a calc, e.g. max), sortDesc, width (CSS, right legend), limit (most rows)}; a bargauge: values [value, percent], not calcs; a timeseries tooltip: options.tooltip {mode multi|single|none, sort desc|asc|none, hideZeros, maxWidth, maxHeight, hoverProximity}; ext["kubeast.tooltip"] {showTotal, showPercent}; options.timezone ["utc"].
+- table: options {showHeader, footer {show, reducer ["sum"]}, pageSize, columns [names, in order], sortBy [{displayName (the column header), desc true|false}]}; ext["fieldConfig.defaults.custom"] {filterable, cellOptions {type color-text|color-background|gauge}}; a column's overrides use matcher byName and set displayName, custom.width, custom.minWidth, custom.align left|center|right, custom.hidden, custom.cellOptions {type}, unit.
 - annotations: spec.ext["kubeast.annotations"] {rollouts true|false, events warning|all|none, namespace, queries [PromQL with no $variables, at most 500 characters each and 3 in all, a mark where the value rises above 0]}; a panel's ext["kubeast.annotations"] {hidden: true} leaves its marks out.
-- links: a panel's fieldDefaults.links [{title, url, newTab, oneClick}] (one oneClick at most) and spec.links [{title, url, newTab, keepTime, includeVars}, or {title, type dashboards, tags [...], asDropdown, newTab, keepTime, includeVars} with no url, which lists the dashboards that carry every tag]; a url is an http or https address, /dashboards/<the id of a dashboard dashboards_search gave>, or /explore?...&cluster=<the chat's cluster name>; any other path is not drawn as a link; keepTime and includeVars carry the range and the variables."""
+- links: a panel's fieldDefaults.links [{title, url, newTab, oneClick}] (one oneClick at most) and spec.links [{title, url, newTab, keepTime, includeVars}, or {title, type dashboards, tags [...], asDropdown, newTab, keepTime, includeVars} with no url, which lists the dashboards that carry every tag]; a url is an http or https address, /dashboards/<the id of a dashboard dashboards_search gave>, or /explore?...&cluster=<the chat's cluster name>; any other path is not drawn as a link."""
 
 # What the editor does for a person and a saved dashboard never does for itself (a size, a unit, a shared query), and the
 # layout members the screens read (repeat, auto grid). Held to the screens' tables by the same test file.
 LAYOUT_KEYS = """
 Units, descriptions and repeats:
-- Always write fieldDefaults.unit: a saved panel is never given one, so a blank unit draws a bare number. Take it from the metric name as the editor does: _bytes bytes (a rate of a _bytes_total counter binBps), _seconds s (a rate of a _seconds_total counter is cores: short), _milliseconds ms, _ratio or _utilization percentunit (times 100 percent), _percent percent, _celsius celsius, _hertz hertz, count_over_time, count, changes or resets short, a rate of a _total of events ops (reqps for requests), its increase short. A division or a product of two metrics has the unit of the result: pick it by meaning.
+- Always write fieldDefaults.unit: a saved panel is never given one, so a blank unit draws a bare number. Take it from the metric name as the editor does: _bytes bytes (a rate of a _bytes_total counter binBps), _seconds s (a rate of a _seconds_total counter is cores: short), _milliseconds ms, _ratio or _utilization percentunit (times 100 percent), _percent percent, _celsius celsius, _hertz hertz, a time in milliseconds dateTimeAsIso, seconds to be read in words dtdurations, count_over_time, count, changes or resets short, a rate of a _total of events ops (reqps for requests), its increase short. A division or a product of two metrics has the unit of the result: pick it by meaning.
 - A panel's description, one line, only where the title does not say what to look for.
 - Repeat: the variable needs multi: true or includeAll: true (a query variable is {name, kind query, store prometheus, query {fn label_values, expr, label}, refresh timeRange, multi, includeAll}). A panel's repeat {variable, direction h|v, maxPerRow} draws one copy for each value (its queries use $variable); the layout holds one cell for it, never a copy. A panel repeated with direction h takes a line of its own (x 0, w 24; its copies share it, 24 / maxPerRow each), so place nothing beside it; direction v keeps its cell and pushes what is below it down. A layout row's repeat <variable name> repeats the row.
 - Fixed choices beside the read ones: a query variable's ext {staticOptions [{text, value}], staticOptionsOrder before|after|sorted}.
@@ -1222,10 +1222,11 @@ def _shortened(stores: set, range_s: int, log_range: int = MAX_LOG_RANGE_SECONDS
 
 async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[str, Any], was: Any, rows: Sequence[plans.Panel],
                           args: Any, from_held: bool, values, range_s: int, cluster: str, deadline: float,
-                          shown: Set[str]) -> List[Dict[str, Any]]:
+                          shown: Set[str]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """In a dashboard of one namespace (dashboard_namespace), a panel this write adds or changes that reads every
     namespace is a problem of the panel, MAX_NAMESPACE_BLOCKS times in an answer and never on its last check: after that
-    the card is made and notes the panel. Returns those notes."""
+    the card is made and notes the panel. One whose condition takes every namespace is noted too. Returns the notes of
+    the two."""
     about = args.get("about") if isinstance(args, dict) else None
     about = str(about.get("kind") or "") if isinstance(about, dict) else ""
     if about:
@@ -1234,7 +1235,7 @@ async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[st
         about = getattr(service, "dashboard_about", None) or ""
     named = dashboard_namespace.of_board(checked, about, was, values)
     if named is None:
-        return []
+        return [], []
     looked = {row.id for row in rows if not row.problem and any(q.check != "kept" for q in row.queries)}
     since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
     until = min(deadline, time.monotonic() + dashboard_namespace.SECONDS)
@@ -1260,19 +1261,37 @@ async def _hold_namespace(service, client, doc: Dict[str, Any], checked: Dict[st
             blocks[row.id] = blocks.get(row.id, 0) + 1
         else:
             notes.append({"code": "reads_every_namespace", "panel": row.id})
-    return notes
+    every = dashboard_namespace.every_name(checked, looked - set(found), values)
+    return notes, [{"code": "reads_every_namespace", "panel": row.id} for row in rows if row.id in every]
 
 
-async def _schema(client, doc: Dict[str, Any]) -> tuple[Optional[List[Dict[str, Any]]], Optional[Any]]:
+# What a save would be refused because of its folder, as the model is told it (dashboards-service's `refusals`).
+FOLDER_SAYS = {
+    "dashboard_folder": ("it cannot be put into that folder: the folder's permission list gives the user no edit. Choose "
+                         "another folder, make it private, or ask the user to ask whoever keeps the folder"),
+    "dashboard_widens": ("the change would show the dashboard to more people than see it now: only its owner moves it, "
+                         "on the screen. Leave the folder as it is"),
+}
+
+
+def folder_problems(refusals: Any) -> List[Dict[str, Any]]:
+    """The folder refusals of /validate or of the import's preview, as problems the model reads."""
+    return [{"path": r.get("path") or "metadata.folder", "message": FOLDER_SAYS.get(r.get("code"), r.get("message") or "")}
+            for r in refusals or [] if isinstance(r, dict)]
+
+
+async def _schema(client, doc: Dict[str, Any], visibility: Optional[str] = None) -> tuple[Optional[List[Dict[str, Any]]], Optional[Any]]:
     """(the schema's problems, None) of doc as dashboards-service checks a save, or (None, the response) when it did not
-    check it. The source a saved dashboard was imported from is left out: a change does not write it."""
+    check it. The source a saved dashboard was imported from is left out: a change does not write it. visibility is what
+    a create would give; a change sends none, and is judged by the stored one. A folder refusal counts as a problem."""
     body = {k: v for k, v in doc.items() if k != "source"}
-    response = await client.request("POST", VALIDATE_PATH, json=body)
+    response = await client.request("POST", VALIDATE_PATH, json=body, **({"params": {"visibility": visibility}} if visibility else {}))
     if not 200 <= response.status_code < 300:
         return None, response
     data = _data(response)
     found = data.get("problems") if isinstance(data, dict) else None
-    return [p for p in found if isinstance(p, dict)] if isinstance(found, list) else [], None
+    problems = [p for p in found if isinstance(p, dict)] if isinstance(found, list) else []
+    return problems + folder_problems(data.get("refusals") if isinstance(data, dict) else None), None
 
 
 # What the screens draw as a link (frontend panels/dataLinks.ts linkTarget; tests/fixtures/dashboard_link_cases.json holds
@@ -1679,10 +1698,13 @@ def _refused(service, tool: module_ai_tools.ModuleTool, args: Any, named: str, r
 
 def _owner_only(service, read: Any, before: Dict[str, Any], doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The route's refusal of a change of the dashboard's name or folder by a person who is not its owner (the read's
-    owner_user_id), or None; an answer that names no owner leaves it to the route."""
+    owner_user_id) nor, of a shared one, one who manages it (can_manage), or None; an answer that names no owner leaves
+    it to the route."""
     token = getattr(service, "token", None)
     owner = read.get("owner_user_id") if isinstance(read, dict) else None
     if token is None or not isinstance(owner, str) or not owner or owner == getattr(token, "user_id", None):
+        return None
+    if read.get("can_manage") is True and read.get("visibility") == "shared":
         return None
     was, now = before.get("metadata") or {}, doc.get("metadata") or {}
     if not isinstance(was, dict) or not isinstance(now, dict) or (was.get("name"), was.get("folder") or "") == (now.get("name"), now.get("folder") or ""):
@@ -1693,11 +1715,12 @@ def _owner_only(service, read: Any, before: Dict[str, Any], doc: Dict[str, Any])
 def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     """The plan's fields (dashboard_plan.fields_of): what the write sets or changes besides panels and variables, a
     create's visibility among them (private unless the call says shared)."""
-    visibility = None
+    visibility = edit_access = None
     if before is None:
         asked = args.get("visibility") if isinstance(args, dict) else None
         visibility = "private" if asked is None else asked
-    fields, more = plans.fields_of(doc, before=before, visibility=visibility)
+        edit_access = args.get("edit_access") if isinstance(args, dict) else None
+    fields, more = plans.fields_of(doc, before=before, visibility=visibility, edit_access=edit_access)
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
@@ -2092,6 +2115,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         held = getattr(service, "dashboard_visibility", None)
         if args is not written_args and held and not args.get("visibility"):
             args = {**args, "visibility": held}
+        held = getattr(service, "dashboard_edit_access", None)
+        if args is not written_args and held and not args.get("edit_access"):
+            args = {**args, "edit_access": held}
     named, answer, read = await module_ai_tools.changed_document(tool, args, authorization=authorization,
                                                                  cluster=cluster, numbers=numbers)
     if answer is not None:
@@ -2141,7 +2167,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         return Card(named, _answer(refused, numbers), None)
     # operations whose check ends unmade (a service cut off or answering 503) are sent again: what they start from stays as it
     # was. A whole document sent is kept, the next operations apply to it
-    before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_sent_refused")}
+    before_call = {name: getattr(service, name, None) for name in ("dashboard_sent", "dashboard_visibility", "dashboard_edit_access", "dashboard_sent_refused")}
 
     def unmade(answer: str) -> Card:
         if tool.name == "dashboards_create" and args is not written_args and isinstance((written_args or {}).get("operations"), list):
@@ -2152,6 +2178,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
         # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
         service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
+        service.dashboard_edit_access = (args or {}).get("edit_access")
         service.dashboard_sent_refused = True  # until this check has made its card
     # A dashboard of every cluster reads the chat's cluster, as its screen reads the cluster the console picks.
     reads_on = cluster if named in ("", "*") else named
@@ -2205,6 +2232,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS + HELD, "problems": found}, numbers), None)
         args, expanded = {**args, "dashboard": doc}, True
         service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
+        service.dashboard_edit_access = args.get("edit_access")
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
     # person; the write still sends the link. A document without a link is left as it is and nothing is read.
     # the links the document already held before this change: a base's only where it holds the definition or says missing
@@ -2218,6 +2246,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if not too_many:
         visibility = (read.get("visibility") if isinstance(read, dict) else None) if before is not None else (
             (args or {}).get("visibility") or "private")
+        # one given to someone is read by others: its save takes no private library variable
+        if before is not None and isinstance(read, dict) and read.get("others_read"):
+            visibility = "shared"
         owner = (read.get("owner_user_id") if isinstance(read, dict) else None) if before is not None else None
         checked, link_refusals = plans.fill_links(doc, found, before=held, cluster=_cluster_of(doc) or "*",
                                                   visibility=visibility or "", owner=owner or "")
@@ -2267,12 +2298,13 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
     _set_selections(rows, sources.selections, values, range_s)
-    everywhere = await _hold_namespace(service, client, doc, checked, was, rows, args, args is not written_args, values, range_s, reads_on,
+    everywhere, says_every = await _hold_namespace(service, client, doc, checked, was, rows, args, args is not written_args, values, range_s, reads_on,
                                        deadline, set(taken))
     ahead = _ahead(doc, rows, range_s, at)
     await _gauges_by_type(client, rows, reads_on, deadline)
     try:
-        schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
+        asked = None if before is not None else (args or {}).get("visibility") or "private"
+        schema, refused = await asyncio.wait_for(_schema(client, doc, asked), max(0.0, deadline - time.monotonic()))
     except Exception as e:  # dashboards-service did not answer, or not within the check's time: the write would not either
         return unmade(json.dumps({"error": f"could not check the dashboard ({type(e).__name__})"}, ensure_ascii=False))
     if refused is not None:
@@ -2342,8 +2374,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if open_at_first:
         from_templates.append({"code": "first_value_unset", "before": ", ".join("$" + n for n in open_at_first)})
     from_templates = everywhere + from_templates
-    if from_templates or notes:
-        plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
+    if from_templates or notes or says_every:
+        # last: the model reads notes of this list (_not_put), and these must not push one of them past the cap
+        plan["filled"] = (from_templates + notes + says_every)[:MAX_NOTES_SHOWN]
     if hidden_gone:
         # every one of them: the screen shows the first and counts the rest, and the next card says them all again
         plan["hidden_gone"] = [entry["name"] for entry in hidden_gone]  # one a panel: two of one title are two
@@ -2378,9 +2411,12 @@ def report_of(report: Any) -> Dict[str, Any]:
         return len(value) if isinstance(value, list) else 0
 
     panels = report.get("panels")
+    counts = {k: size(report.get(k)) for k in ("preserved", "dropped", "adjusted", "unsupported")}
+    if size(report.get("filled")):  # the Grafana defaults the import writes: their number only
+        counts["filled"] = size(report.get("filled"))
     return {
         "panels": panels if isinstance(panels, int) and not isinstance(panels, bool) else 0,
-        "counts": {k: size(report.get(k)) for k in ("preserved", "dropped", "adjusted", "unsupported")},
+        "counts": counts,
         "preserved": names(report.get("preserved")), "dropped": names(report.get("dropped")),
         "adjusted": findings(report.get("adjusted")), "unsupported": findings(report.get("unsupported")),
     }
@@ -2414,6 +2450,9 @@ async def import_card(service, tool: module_ai_tools.ModuleTool, args: Any, *, a
     data = _data(response)
     data = data if isinstance(data, dict) else {}
     doc = data.get("dashboard")
+    if placed := folder_problems(data.get("refusals")):
+        return Card(named, _answer({"status": "invalid", "message": "Nothing was saved and the user got no card: the import would be refused for the problems below. Tell the user why.",
+                                    "error": f"the preview found {len(placed)} problems", "problems": placed}, numbers), None)
     if data.get("valid") is not True or not isinstance(doc, dict):
         found = [p for p in data.get("problems") or [] if isinstance(p, dict)]
         return Card(named, _answer({"status": "invalid", "message": "Nothing was saved and the user got no card: the import would be refused for the problems below. Fix the document or tell the user why.",

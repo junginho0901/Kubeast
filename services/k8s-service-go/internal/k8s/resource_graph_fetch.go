@@ -15,11 +15,21 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/gitops"
 )
 
 // fetchResourceGraphData fetches all Kubernetes resources used in the resource
 // graph in parallel goroutines. Returns the first error other than Forbidden.
 func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []string) (*rgResources, error) {
+	var place graphPlace
+	defer place.done()
+	return s.readResourceGraph(ctx, namespaces, &place)
+}
+
+// readResourceGraph is the fetch with the caller's place, which it keeps while it builds from what was read. The pods
+// are asked first: a second page of them makes the graph wait for its place before anything else is read.
+func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, place *graphPlace) (*rgResources, error) {
 	// One list across the cluster with no namespace chosen, else one per chosen namespace: a namespace-scoped
 	// grant reaches its namespaces only, and a large cluster's other namespaces are not read.
 	targets := namespaces
@@ -27,7 +37,7 @@ func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []strin
 		targets = []string{""}
 	}
 
-	var res rgResources
+	res := rgResources{gitops: s.gitops}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	var firstErr error
@@ -81,11 +91,36 @@ func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []strin
 	}
 
 	// --- Namespaced resources ---
-	fetch("Pod", func(ns string) error {
+	// closed once the graph is known to be of one page, or has its place
+	sized := make(chan struct{})
+	known := sync.OnceFunc(func() { close(sized) })
+	// counted, not named: a namespace may be chosen twice
+	podLists := 0
+	fetch("Pod", func(ns string) (err error) {
+		podLists++
+		defer func() {
+			if podLists == len(targets) || (err != nil && !apierrors.IsForbidden(err)) {
+				known()
+			}
+		}()
 		// podListChunk at a time, each page cut to rgPod, so a large cluster is never held whole
 		var pods []rgPod
-		err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), ns, metav1.ListOptions{}, func(p *corev1.Pod) {
-			pods = append(pods, toRGPod(p))
+		client := s.clientsetCtx(ctx).CoreV1().Pods(ns)
+		err = eachPageAfter(ctx, metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
+			return client.List(ctx, o)
+		}, func(l *corev1.PodList) {
+			for i := range l.Items {
+				p := &l.Items[i]
+				pod := toRGPod(p)
+				if s.gitops.TrackingAnnotation != gitops.DefaultTrackingAnnotation {
+					pod.marks = podMarks(p.Annotations, s.gitops.TrackingAnnotation)
+				}
+				pods = append(pods, pod)
+			}
+		}, func() error {
+			// before eachPageAfter takes a place among bigReadSlots: never the other way round
+			defer known()
+			return place.take(ctx)
 		})
 		if err != nil {
 			return err
@@ -95,6 +130,7 @@ func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []strin
 		mu.Unlock()
 		return nil
 	})
+	<-sized
 
 	fetch("Service", func(ns string) error {
 		list, err := s.clientsetCtx(ctx).CoreV1().Services(ns).List(ctx, metav1.ListOptions{})
@@ -178,8 +214,13 @@ func (s *Service) fetchResourceGraphData(ctx context.Context, namespaces []strin
 		if err != nil {
 			return err
 		}
+		// cut here, so that the list is let go before the next namespace is read
+		sets := make([]rgReplicaSet, len(list.Items))
+		for i := range list.Items {
+			sets[i] = toRGReplicaSet(&list.Items[i], s.gitops.TrackingAnnotation)
+		}
 		mu.Lock()
-		res.replicaSets = append(res.replicaSets, list.Items...)
+		res.replicaSets = append(res.replicaSets, sets...)
 		mu.Unlock()
 		return nil
 	})

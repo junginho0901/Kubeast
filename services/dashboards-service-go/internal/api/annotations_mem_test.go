@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/store"
 )
@@ -72,6 +73,32 @@ func (m *memAnnotations) AnnotationCreate(_ context.Context, a store.Annotation,
 	}
 	m.rows = append(m.rows, a)
 	return a, nil
+}
+
+func (m *memAnnotations) AnnotationUpdate(_ context.Context, dashboardID, id string, check store.Check, change func(store.Annotation) (store.Annotation, error)) (store.Annotation, store.Annotation, error) {
+	var none store.Annotation
+	m.ds.mu.Lock()
+	_, err := m.ds.held(dashboardID, check)
+	m.ds.mu.Unlock()
+	if err != nil {
+		return none, none, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, r := range m.rows {
+		if r.ID != id || r.DashboardID != dashboardID {
+			continue
+		}
+		next, err := change(r)
+		if err != nil {
+			return none, none, err
+		}
+		at := time.Now().UTC()
+		next.UpdatedAt = &at
+		m.rows[i] = next
+		return r, next, nil
+	}
+	return none, none, store.ErrNotFound
 }
 
 func (m *memAnnotations) AnnotationDelete(_ context.Context, dashboardID, id string, check store.Check) (store.Annotation, error) {

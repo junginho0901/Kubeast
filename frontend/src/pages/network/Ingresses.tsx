@@ -26,6 +26,7 @@ import { IngressFilters } from './ingresses/IngressFilters'
 import { IngressTable } from './ingresses/IngressTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -53,7 +54,7 @@ export default function Ingresses() {
     staleTime: 30000,
   })
 
-  const { data: ingresses, isLoading } = useQuery({
+  const { data: listedIngresses, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'ingresses', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -62,6 +63,8 @@ export default function Ingresses() {
         : api.getIngresses(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('ingresses', { namespace: selectedNamespace, rows: listedIngresses, listKey: ['network', 'ingresses', selectedNamespace] })
+  const ingresses = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.ingress.create') && !writesRefused(selectedNamespace)
@@ -154,7 +157,7 @@ export default function Ingresses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -176,7 +179,8 @@ export default function Ingresses() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Ingress: ${total}${noAddress ? ` (address unassigned ${noAddress})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, no_address: noAddress },
         ...summarizeList(pagedIngresses as unknown as Record<string, unknown>[], {
           total: sortedIngresses.length,
@@ -195,14 +199,14 @@ export default function Ingresses() {
         }),
       },
     }
-  }, [ingresses, pagedIngresses, sortedIngresses.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [ingresses, pagedIngresses, sortedIngresses.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['network', 'ingresses', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['network', 'ingresses', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllIngresses(true)
-      : api.getIngresses(selectedNamespace, true)))
+      : api.getIngresses(selectedNamespace, true))))
 
   const createIngressYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -268,7 +272,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('ingressesPage.searchPlaceholder', 'Search ingresses by name, namespace, class, host, backend, address or rule…')}
         allNamespacesLabel={tr('ingressesPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('ingressesPage.stats.total', 'Total')} value={cards.total} />
@@ -286,27 +293,29 @@ spec:
         </p>
       )}
 
-      <IngressTable
-        pagedIngresses={pagedIngresses}
-        sortedIngressesLength={sortedIngresses.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <IngressTable
+          pagedIngresses={pagedIngresses}
+          sortedIngressesLength={sortedIngresses.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

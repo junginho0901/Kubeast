@@ -25,7 +25,7 @@ _CLUSTER_WIDE = {
     "": "nodes node no namespaces namespace ns persistentvolumes persistentvolume pv componentstatuses componentstatus cs",
     "rbac.authorization.k8s.io": "clusterroles clusterrole clusterrolebindings clusterrolebinding",
     "storage.k8s.io": "storageclasses storageclass sc csidrivers csidriver csinodes csinode volumeattachments volumeattachment",
-    "apiextensions.k8s.io": "customresourcedefinitions customresourcedefinition crds crd api-extensions",
+    "apiextensions.k8s.io": "customresourcedefinitions customresourcedefinition crds crd",
     "apiregistration.k8s.io": "apiservices apiservice",
     "scheduling.k8s.io": "priorityclasses priorityclass pc",
     "node.k8s.io": "runtimeclasses runtimeclass",
@@ -36,6 +36,14 @@ _CLUSTER_WIDE = {
     "flowcontrol.apiserver.k8s.io": "flowschemas flowschema prioritylevelconfigurations prioritylevelconfiguration",
 }
 CLUSTER_WIDE_WORDS = {word: group for group, words in _CLUSTER_WIDE.items() for word in words.split()}
+
+# kubectl's own categories (screen_permissions._KUBECTL_CATEGORIES), which no write takes, each with the types to name
+# instead. tool-server says the same (kind_names.go, the last word also for MCP).
+CATEGORY_TYPES = {
+    "all": "pods,services,deployments,statefulsets,daemonsets,replicasets,jobs,cronjobs,horizontalpodautoscalers",
+    "api-extensions": "customresourcedefinitions,apiservices,mutatingwebhookconfigurations,validatingwebhookconfigurations",
+    "gateway-api": "gateways.gateway.networking.k8s.io,httproutes.gateway.networking.k8s.io,grpcroutes.gateway.networking.k8s.io",
+}
 
 # on an undo card only: the workload's revision when the card was made. Not an argument of the run.
 AT_CARD = "current_revision_at_card"
@@ -60,6 +68,16 @@ def _parameters(tool: str) -> Optional[Dict[str, Any]]:
     if module_tool is None:
         return None
     return module_tool.parameters.get("properties") or {}
+
+
+def _category_refusal(resource_type: str) -> Optional[str]:
+    for one in resource_type.split(","):
+        word = one.strip().lower()
+        if types := CATEGORY_TYPES.get(word):
+            return (f"{word} is a kubectl category of several types, so a write cannot name it. Call again with the types meant "
+                    f"by name, such as {types}, so that the approval shows them (a write by resource_name takes the one type "
+                    "of that object)")
+    return None
 
 
 def _cluster_wide_type(resource_type: str) -> Optional[str]:
@@ -153,6 +171,8 @@ def refusal(tool: str, args: Any, cluster: str, *, stored: bool = False) -> Opti
         same = [name for name in group if name in given]
         if len(same) > 1:
             return f"nothing was run: {' and '.join(same)} say the same thing and only one would be used: give one"
+    if "resource_type" in given and (said := _category_refusal(given["resource_type"])):
+        return f"nothing was run: {said}"
     if "namespace" in given and "resource_type" in given and (one := _cluster_wide_type(given["resource_type"])):
         return (f"nothing was run: {one} is cluster-wide, so namespace {given['namespace']} would not limit the call to it: "
                 f"leave namespace out, or name a type that lives in {given['namespace']}")

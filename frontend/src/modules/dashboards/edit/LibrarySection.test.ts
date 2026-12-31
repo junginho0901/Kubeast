@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -19,18 +20,32 @@ beforeAll(async () => {
   addDashboardsStrings(i18n)
 })
 
-function section(link: LibraryRef): string {
-  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(ConfirmContext.Provider, { value: async () => true },
+function section(link: LibraryRef, kept?: object): string {
+  const qc = new QueryClient()
+  if (kept) qc.setQueryData(['dashboards', 'library', 'one', link.id], kept)
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(I18nextProvider, { i18n }, createElement(ConfirmContext.Provider, { value: async () => true },
     createElement(LibrarySection, {
       link, written: { kind: 'text', title: 'x' } as never, changed: true, cluster: 'c1', defaultName: 'n',
       onLink: () => {}, onUnlink: () => {}, onSaved: () => {},
-    } as never))))
+    } as never)))))
 }
 
 describe('the library part of the panel editor', () => {
   const id = '00000000-0000-4000-8000-0000000000aa'
   it('offers to save a changed form to a library panel that was read', () => {
     expect(section({ id, name: 'Big', version: 3, uses: 5 })).toContain('data-testid="library-save-changes"')
+  })
+  it('does not for one that is "view only" for this person, and says so', () => {
+    const html = section({ id, name: 'Big', version: 3, uses: 5 }, { id, can_edit: false, edit_access: 'owner' })
+    expect(html).not.toContain('data-testid="library-save-changes"')
+    expect(html).toContain('This library item is view only')
+    expect(html).toContain('data-testid="library-unlink"')
+  })
+  it('does not call one "view only" that the person may not change for another reason', () => {
+    const html = section({ id, name: 'Big', version: 3, uses: 5 }, { id, can_edit: false, edit_access: 'inherit' })
+    expect(html).not.toContain('data-testid="library-save-changes"')
+    expect(html).toContain('no write access to its cluster')
+    expect(html).not.toContain('is view only')
   })
   it('does not for one too large to be read, and says so', () => {
     const html = section({ id, name: 'Big', version: 3, uses: 5, tooLarge: true })

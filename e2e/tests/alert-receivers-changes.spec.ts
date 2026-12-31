@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { bearer, login } from './dashboards-ui-support'
 import { runKind } from './kind-names'
+import { skipUnlessKit } from './kit-flag'
 
 // Alerts > Receivers & routes with chart alerting.mode b, what alert-receivers.spec.ts leaves out: a save over an object
 // someone else changed (keep mine or take theirs), a second receiver with the route's default and a matcher, a receiver
@@ -48,7 +49,7 @@ test.describe('changes to the receiver objects of a cluster', () => {
   })
 
   test.beforeEach(() => {
-    test.skip(!!skip, skip)
+    skipUnlessKit('E2E_ALERTING_B', skip)
   })
 
   test.afterAll(async ({ request }) => {

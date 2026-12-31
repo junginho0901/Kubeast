@@ -39,11 +39,12 @@ const reduceOptionsOf = (panel: Panel): { values?: unknown; limit?: unknown; fie
  * (25 unless the option says another number) and never more than the most a panel draws; `cut` counts the points left
  * out. Without `values` each series is reduced by the panel's calc. A text answer keeps its single tile.
  */
-export function valueSet(panel: Panel, frames: Frame[]): ValueSet {
+export function valueSet(panel: Panel, frames: Frame[], all?: boolean): ValueSet {
   const r = reduceOptionsOf(panel)
   const re = typeof r.fields === 'string' && r.fields !== '' ? stringToJsRegex(r.fields) : null
   const kept = re ? frames.filter((f) => testRe(re, f.name)) : frames
-  if (r.values !== true) return { entries: kept.map((frame) => ({ frame, value: reduce(frame.values, calcOf(panel)) })), frames: kept, cut: 0 }
+  // `all` stands for reduceOptions.values where a pie or bar chart's own switch decides it
+  if (!(all ?? r.values === true)) return { entries: kept.map((frame) => ({ frame, value: reduce(frame.values, calcOf(panel)) })), frames: kept, cut: 0 }
   const asked = typeof r.limit === 'number' && Number.isFinite(r.limit) && r.limit >= 1 ? Math.floor(r.limit) : VALUES_LIMIT_DEFAULT
   const limit = Math.min(asked, VALUES_DRAWN_MAX)
   const entries: ValueEntry[] = []

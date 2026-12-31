@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import type { AdmissionPolicyInfo } from '@/services/api/types'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
@@ -10,6 +11,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -67,10 +69,12 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
   const fetchList = (force: boolean) =>
     validating ? api.getValidatingAdmissionPolicies(force) : api.getMutatingAdmissionPolicies(force)
-  const { data: items, isLoading } = useQuery({
+  const { data: listedItems, isLoading } = useQuery({
     queryKey: ['cluster', plural],
     queryFn: () => fetchList(false),
   })
+  const appFilter = useAppFilter(plural, { namespace: 'all', rows: listedItems, listKey: ['cluster', plural] })
+  const items = appFilter.rows
 
   const filtered = useMemo(() => {
     if (!Array.isArray(items)) return [] as AdmissionPolicyInfo[]
@@ -126,7 +130,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -143,7 +147,8 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
       source: 'base' as const,
       summary: `${kind}: ${items.length}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total: items.length, bindings: items.reduce((n, item) => n + item.bindings_count, 0) },
         ...summarizeList(paged as unknown as Record<string, unknown>[], {
           total: sorted.length,
@@ -155,12 +160,12 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
         }),
       },
     }
-  }, [items, paged, sorted.length, currentPage, rowsPerPage, searchQuery, kind, validating])
+  }, [items, paged, sorted.length, currentPage, rowsPerPage, searchQuery, kind, validating, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', plural], () => fetchList(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', plural], () => fetchList(true))))
 
   const columnCount = 6
   return (
@@ -192,16 +197,21 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small"
-          aria-label={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name…')}
-          placeholder={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name…')}
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-          data-testid="admission-policies-search"
-          className="w-full"
-        />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small"
+            aria-label={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name…')}
+            placeholder={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name…')}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            data-testid="admission-policies-search"
+            className="w-full"
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         <Stat label={tr('admissionPolicies.stats.total', 'Total policies')} value={<span data-testid="admission-policies-total">{cards.total}</span>} />
@@ -217,46 +227,48 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={760} data-testid="admission-policies-table">
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th width={320} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('admissionPolicies.table.name', 'Name')}</Th>
-                <Th width={110} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{validating ? tr('admissionPolicies.table.validations', 'Validations') : tr('admissionPolicies.table.mutations', 'Mutations')}</Th>
-                <Th width={220} className="col-optional">{tr('admissionPolicies.table.paramKind', 'Param kind')}</Th>
-                <Th width={100} sort={sortKey === 'bindings' && sortDir} onSort={() => handleSort('bindings')} data-col="bindings">{tr('admissionPolicies.table.bindings', 'Bindings')}</Th>
-                <Th width={120}>{tr('admissionPolicies.table.failurePolicy', 'Failure policy')}</Th>
-                <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('admissionPolicies.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {paged.map((item, idx) => (
-                <tr
-                  ref={idx === 0 ? firstRowRef : undefined}
-                  key={item.name}
-                  data-testid="admission-policy-row"
-                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
-                  {...openOnPress(() => openDetail({ kind, name: item.name, rawJson: toRawJson(kind, item) }))}
-                >
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{rulesOf(item)}</td>
-                  <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={item.param_kind || undefined}>{item.param_kind || '-'}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono" title={item.bindings.join(', ') || undefined}>{item.bindings_count}</td>
-                  <td className="py-3 px-4 text-xs">{item.failure_policy}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={760} data-testid="admission-policies-table">
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th width={320} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('admissionPolicies.table.name', 'Name')}</Th>
+                  <Th width={110} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{validating ? tr('admissionPolicies.table.validations', 'Validations') : tr('admissionPolicies.table.mutations', 'Mutations')}</Th>
+                  <Th width={220} className="col-optional">{tr('admissionPolicies.table.paramKind', 'Param kind')}</Th>
+                  <Th width={100} sort={sortKey === 'bindings' && sortDir} onSort={() => handleSort('bindings')} data-col="bindings">{tr('admissionPolicies.table.bindings', 'Bindings')}</Th>
+                  <Th width={120}>{tr('admissionPolicies.table.failurePolicy', 'Failure policy')}</Th>
+                  <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('admissionPolicies.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={columnCount} label={t('common.loading')} />}
-              {sorted.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={columnCount} resource={plural} searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-            <TableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
-          </Table>
-        </div>
-        <ListPager columnsId="cluster/admission-policies" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+              </TableHead>
+              <TableBody>
+                {paged.map((item, idx) => (
+                  <tr
+                    ref={idx === 0 ? firstRowRef : undefined}
+                    key={item.name}
+                    data-testid="admission-policy-row"
+                    className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
+                    {...openOnPress(() => openDetail({ kind, name: item.name, rawJson: toRawJson(kind, item) }))}
+                  >
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{rulesOf(item)}</td>
+                    <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={item.param_kind || undefined}>{item.param_kind || '-'}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono" title={item.bindings.join(', ') || undefined}>{item.bindings_count}</td>
+                    <td className="py-3 px-4 text-xs">{item.failure_policy}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={columnCount} label={t('common.loading')} />}
+                {sorted.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={columnCount} resource={plural} searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+              <TableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
+            </Table>
+          </div>
+          <ListPager columnsId="cluster/admission-policies" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
       <span className="hidden" data-testid="admission-policies-kind">{ns}</span>
     </PageShell>
   )

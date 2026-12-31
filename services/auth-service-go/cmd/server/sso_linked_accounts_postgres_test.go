@@ -82,8 +82,12 @@ func TestPostgresASelfSignUpTheProviderReachedSignsInOnlyThroughIt(t *testing.T)
 		t.Fatal(err)
 	}
 	_, approvedHash, _ := stored(approved) // the hash the sign-up form stored, with a salt of its own
-	signIn := func(email, password string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(jsonBody(t, map[string]string{"email": email, "password": password})))
+	signIn := func(email, password string, newPassword ...string) *httptest.ResponseRecorder {
+		body := map[string]string{"email": email, "password": password}
+		if len(newPassword) > 0 {
+			body["new_password"] = newPassword[0]
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(jsonBody(t, body)))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		p.auth.Login(w, req)
@@ -187,7 +191,11 @@ func TestPostgresASelfSignUpTheProviderReachedSignsInOnlyThroughIt(t *testing.T)
 	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &answer) != nil || answer.TemporaryPassword == "" {
 		t.Fatalf("reset of the chart's admin account: %d %s, want 200 with a password", w.Code, w.Body.String())
 	}
-	if w := signIn("ops@example.com", answer.TemporaryPassword); w.Code != http.StatusOK {
-		t.Errorf("the chart's admin account with the reset's password: %d %s, want 200", w.Code, w.Body.String())
+	// the reset's password is temporary: it signs in only with a password of one's own
+	if w := signIn("ops@example.com", answer.TemporaryPassword); w.Code != http.StatusForbidden {
+		t.Errorf("the chart's admin account with the reset's password alone: %d %s, want 403", w.Code, w.Body.String())
+	}
+	if w := signIn("ops@example.com", answer.TemporaryPassword, ownPassword); w.Code != http.StatusOK {
+		t.Errorf("the chart's admin account with a password of its own: %d %s, want 200", w.Code, w.Body.String())
 	}
 }

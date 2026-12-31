@@ -1,6 +1,6 @@
-// Writes a time as the date-format strings of moment.js do (the format a formatTime or a convert-to-text step is
-// given), in the viewer's zone, for the tokens below. A format that holds a token this does not write is said by
-// `writesFormat`, so the step that was given it does not run.
+// Writes a time as the date-format strings of moment.js do (the format a date unit, a formatTime or a convert-to-text
+// step is given), in the zone asked for, for the tokens below. A format that holds a token this does not write is said
+// by `writesFormat`, so the step that was given it does not run.
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -20,15 +20,31 @@ export function writesFormat(format: string): boolean {
 
 const p = (n: number, w = 2): string => String(Math.trunc(Math.abs(n))).padStart(w, '0')
 
+// asked for every date a table writes: each name is looked up once
+const known = new Map<string, boolean>()
+
 /** Whether a zone option is one this writes: empty, browser, utc or a name the browser knows. */
 export function knowsZone(zone: string): boolean {
   if (zone === '' || zone === 'browser' || zone === 'utc') return true
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone })
-    return true
-  } catch {
-    return false
+  let is = known.get(zone)
+  if (is === undefined) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: zone })
+      is = true
+    } catch {
+      is = false
+    }
+    known.set(zone, is)
   }
+  return is
+}
+
+// making one takes far longer than reading it, and a table writes a date in every row
+const clocks = new Map<string, Intl.DateTimeFormat>()
+function clockIn(timeZone: string): Intl.DateTimeFormat {
+  let f = clocks.get(timeZone)
+  if (!f) clocks.set(timeZone, (f = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })))
+  return f
 }
 
 // the clock of the instant in the zone, as the getters of a local Date give it
@@ -38,10 +54,13 @@ function clockOf(ms: number, zone: string): { getFullYear(): number; getMonth():
     return { getFullYear: () => d.getFullYear(), getMonth: () => d.getMonth(), getDate: () => d.getDate(), getDay: () => d.getDay(), getHours: () => d.getHours(), getMinutes: () => d.getMinutes(), getSeconds: () => d.getSeconds(), getMilliseconds: () => d.getMilliseconds(), offsetMin: -d.getTimezoneOffset() }
   }
   const tz = zone === 'utc' ? 'UTC' : zone
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(ms))
+  const parts = clockIn(tz).formatToParts(new Date(ms))
   const n = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  const asUtc = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'))
-  const wall = new Date(asUtc)
+  // Date.UTC reads a year under 100 as one of the 1900s: the year is set apart
+  const wall = new Date(0)
+  wall.setUTCFullYear(n('year'), n('month') - 1, n('day'))
+  wall.setUTCHours(n('hour'), n('minute'), n('second'), 0)
+  const asUtc = wall.getTime()
   const whole = Math.floor(ms / 1000) * 1000
   return {
     getFullYear: () => wall.getUTCFullYear(), getMonth: () => wall.getUTCMonth(), getDate: () => wall.getUTCDate(), getDay: () => wall.getUTCDay(), getHours: () => wall.getUTCHours(),

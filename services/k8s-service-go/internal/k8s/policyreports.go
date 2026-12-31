@@ -3,6 +3,7 @@ package k8s
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -769,7 +770,8 @@ func (s *Service) readPolicyReports(ctx context.Context, namespace string, scope
 	if namespace == "" && len(scope) == 0 {
 		err := s.readPolicyReportKind(ctx, clusterPolicyReportGVR, "", &set)
 		switch {
-		case apierrors.IsForbidden(err):
+		// what was read of them shows, with why the rest was not
+		case apierrors.IsForbidden(err), errors.Is(err, errLaterPage):
 			set.clusterError = response.Public(err)
 		case err != nil && !apierrors.IsNotFound(err):
 			return set, err
@@ -783,7 +785,7 @@ func (s *Service) readPolicyReportKind(ctx context.Context, gvr schema.GroupVers
 	for {
 		list, err := s.ListResources(ctx, gvr, ns, opts)
 		if err != nil {
-			return err
+			return laterPageFailed(err, opts.Continue)
 		}
 		for i := range list.Items {
 			set.reports++

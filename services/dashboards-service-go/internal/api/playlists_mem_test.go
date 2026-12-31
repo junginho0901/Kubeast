@@ -32,7 +32,7 @@ func (m *memPlaylists) head(id string) (store.PlaylistItem, bool) {
 		return store.PlaylistItem{}, false
 	}
 	md := d.Doc.Metadata
-	return store.PlaylistItem{Teams: d.Teams, DashboardID: id, Title: md.Title, Folder: md.Folder, Cluster: md.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility}, true
+	return store.PlaylistItem{Teams: d.Teams, Grants: d.Grants, DashboardID: id, Title: md.Title, Folder: &md.Folder, Cluster: md.Scope.Cluster, Owner: d.Owner, Visibility: d.Visibility, EditAccess: d.EditAccess, InFolder: d.InFolder}, true
 }
 
 func (m *memPlaylists) filled(p store.Playlist) store.Playlist {
@@ -65,7 +65,7 @@ func (m *memPlaylists) PlaylistList(_ context.Context, q store.PlaylistListQuery
 	out := []store.PlaylistSummary{}
 	for _, p := range found {
 		out = append(out, store.PlaylistSummary{ID: p.ID, Name: p.Name, Cluster: p.Cluster, Owner: p.Owner, Visibility: p.Visibility,
-			IntervalSeconds: p.IntervalSeconds, Version: p.Version, Items: len(p.ItemIDs), UpdatedAt: p.UpdatedAt})
+			IntervalSeconds: p.IntervalSeconds, Version: p.Version, Items: len(p.ItemIDs), UpdatedAt: p.UpdatedAt, EditAccess: p.EditAccess})
 	}
 	return out, more, nil
 }
@@ -119,6 +119,9 @@ func (m *memPlaylists) PlaylistCreate(_ context.Context, p store.Playlist) (stor
 		return store.Playlist{}, err
 	}
 	p.Version, p.CreatedAt, p.UpdatedAt = 1, time.Now(), time.Now()
+	if p.EditAccess == "" {
+		p.EditAccess = store.EditInherit
+	}
 	m.rows[p.ID] = &p
 	return m.filled(p), nil
 }
@@ -129,7 +132,7 @@ func (m *memPlaylists) held(id string, check store.Check) (*store.Playlist, erro
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Name: p.Name, Version: p.Version}); err != nil {
+		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Name: p.Name, Version: p.Version, EditAccess: p.EditAccess, Teams: []store.TeamRef{}}); err != nil {
 			return nil, err
 		}
 	}
@@ -147,6 +150,9 @@ func (m *memPlaylists) PlaylistUpdate(_ context.Context, id string, asked int, n
 		return store.Playlist{}, &store.VersionConflict{Asked: asked, Current: p.Version}
 	}
 	n.ID, n.Owner = id, p.Owner
+	if n.EditAccess == "" {
+		n.EditAccess = p.EditAccess
+	}
 	if err := m.clash(id, n); err != nil {
 		return store.Playlist{}, err
 	}

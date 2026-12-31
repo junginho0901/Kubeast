@@ -1,8 +1,9 @@
 // The transformations that keep, cut, order or rename what a table holds (Grafana ids organize, filterFieldsByName,
 // filterByRefId, filterByValue, limit, sortBy, renameByRegex, convertFieldType, formatString, noop).
 
-import { formatMoment } from './momentFormat'
+import { formatMoment } from '@/utils/momentFormat'
 import { stringToJsRegex, testRe } from './pattern'
+import { isConfigKey, settingsOf } from './configFromData'
 import { fieldName, isNumber, rowCount, takeRows, madeFrom, pointCells, type Field, type FieldType, type Table, bareName, namedBy } from './types'
 
 type Opts = Record<string, unknown>
@@ -265,13 +266,38 @@ export const groupingToMatrix: Op = (tables, o) => tables.map((t) => {
   }
 })
 
-/** rowsToFields: the rows of a name field and a value field become fields, one row each. */
-export const rowsToFields: Op = (tables, o) => tables.map((t) => {
+/** The column each part of rowsToFields reads: the names, the values, and of a wide table what every other column sets (a setting of the row's field, a label of it, or nothing). */
+export function rowsToFieldsPlan(t: Table, o: Record<string, unknown>): { name?: Table['fields'][number]; value?: Table['fields'][number]; rest: { field: Table['fields'][number]; key?: string; color: string }[] } {
   const maps = list(o.mappings).map(rec)
-  const nameField = t.fields.find((f) => maps.some((m) => str(m.fieldName) === fieldName(f) && str(m.handlerKey) === 'field.name')) ?? t.fields.find((f) => f.type === 'string')
-  const valueField = t.fields.find((f) => maps.some((m) => str(m.fieldName) === fieldName(f) && str(m.handlerKey) === 'field.value')) ?? t.fields.find((f) => f.type === 'number')
+  const mapped = (f: Table['fields'][number]) => maps.find((m) => str(m.fieldName) === fieldName(f))
+  const name = t.fields.find((f) => str(mapped(f)?.handlerKey) === 'field.name') ?? t.fields.find((f) => f.type === 'string')
+  const value = t.fields.find((f) => str(mapped(f)?.handlerKey) === 'field.value') ?? t.fields.find((f) => f.type === 'number')
+  const rest = t.fields.filter((f) => f !== name && f !== value && !f.clusterColumn).map((field) => {
+    const m = mapped(field)
+    // a column no mapping names is a setting when it is called like one
+    const own = fieldName(field).toLowerCase()
+    const key = m ? str(m.handlerKey) : isConfigKey(own) && own !== 'threshold1' ? own : undefined
+    const color = str(rec(rec(m?.handlerArguments).threshold).color)
+    return { field, key, color: color || 'red' }
+  })
+  return { name, value, rest }
+}
+
+/** rowsToFields: the rows of a name field and a value field become fields, one row each; a wide table's other columns are the field's settings and labels. */
+export const rowsToFields: Op = (tables, o) => tables.map((t) => {
+  const plan = rowsToFieldsPlan(t, o)
+  const { name: nameField, value: valueField } = plan
   if (!nameField || !valueField) return t
   const cells = pointCells(valueField)
   const by = t.fields.find((f) => f.clusterColumn && f !== nameField)
-  return { ...t, fields: nameField.values.map((n, i) => ({ name: by ? `${String(n)} · ${String(by.values[i])}` : String(n), type: valueField.type, values: [cells[i]] })) }
+  const settings = plan.rest.flatMap((r) => (r.key && isConfigKey(r.key) ? [{ field: fieldName(r.field), key: r.key, reducer: 'lastNotNull', color: r.color }] : []))
+  return { ...t, fields: nameField.values.map((n, i) => {
+    const row: Table = { fields: plan.rest.map((r) => ({ ...r.field, values: [r.field.values[i]] })) }
+    const config = settings.length > 0 ? settingsOf([row], settings) : {}
+    const labels = Object.fromEntries(plan.rest.flatMap((r) => (r.key === 'field.label' ? [[fieldName(r.field), String(r.field.values[i] ?? '')]] : [])))
+    return {
+      name: by ? `${String(n)} · ${String(by.values[i])}` : String(n), type: valueField.type, values: [cells[i]],
+      ...(Object.keys(config).length > 0 ? { config } : {}), ...(Object.keys(labels).length > 0 ? { labels } : {}),
+    }
+  }) }
 })

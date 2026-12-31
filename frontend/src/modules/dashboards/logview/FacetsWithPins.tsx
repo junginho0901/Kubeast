@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
 import type { LogSearchLine } from '@/services/api/types'
-import type { LogLevel } from '../panels/logLines'
+import type { LineLevel } from './levels'
 import { Facets } from './FacetBar'
 import type { Facet, Pick } from './facets'
 import { pinnedValues, samePin, type Pin } from './pins'
@@ -15,7 +15,7 @@ export default function FacetsWithPins({ facets, picks, onPick, onClear, cluster
   onClear: () => void
   cluster: string | undefined
   lines: LogSearchLine[]
-  levels: LogLevel[]
+  levels: LineLevel[]
 }) {
   const pins = usePins(cluster, true)
   const values = useMemo(() => pinnedValues(pins.sets, lines, levels), [pins.sets, lines, levels])

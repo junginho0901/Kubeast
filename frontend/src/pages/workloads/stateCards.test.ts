@@ -72,7 +72,7 @@ describe('the seven screens', () => {
       // the old per-screen counting loops are gone: a second copy is how a number and its rows drift apart
       expect(s).not.toMatch(/\.includes\('healthy'\)\) healthy \+= 1/)
       expect(s).not.toMatch(/if \(\(cronjob\.active \|\| 0\) > 0\) active \+= 1/)
-      expect(s).toMatch(/setCurrentPage\(1\)\n {2}\}, \[[^\]]*stateFilter\]/)
+      expect(s).toMatch(/setCurrentPage\(1\)\n {2}\}, \[[^\]]*\bstateFilter\b[^\]]*\]/)
     })
   }
 

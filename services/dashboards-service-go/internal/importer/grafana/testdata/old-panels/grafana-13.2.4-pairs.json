@@ -1,0 +1,2713 @@
+{
+ "uid": "s6-v36-nopv",
+ "title": "S6-v36 nopv",
+ "schemaVersion": 36,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "type": "graph",
+   "title": "graph | base",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "id": 1,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 format",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "format": "bytes"
+    },
+    {}
+   ],
+   "id": 2,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 9
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 decimals",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "decimals": 3
+    },
+    {}
+   ],
+   "id": 3,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 18
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 min",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "min": 5
+    },
+    {}
+   ],
+   "id": 4,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 27
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 max",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "max": 500
+    },
+    {}
+   ],
+   "id": 5,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 36
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 label",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "label": "made up"
+    },
+    {}
+   ],
+   "id": 6,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 45
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 logBase",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "logBase": 10
+    },
+    {}
+   ],
+   "id": 7,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 54
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes0 show",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {
+     "show": false
+    },
+    {}
+   ],
+   "id": 8,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 63
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | yaxes1",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "yaxes": [
+    {},
+    {
+     "format": "percent"
+    }
+   ],
+   "seriesOverrides": [
+    {
+     "alias": "b",
+     "yaxis": 2
+    }
+   ],
+   "id": 9,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 72
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | lines",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "lines": false,
+   "id": 10,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 81
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | bars",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "bars": true,
+   "id": 11,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 90
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | points",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "points": true,
+   "id": 12,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 99
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | linewidth",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "linewidth": 4,
+   "id": 13,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 108
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | fill",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "fill": 7,
+   "id": 14,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 117
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | fillGradient",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "fillGradient": 5,
+   "id": 15,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 126
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | pointradius",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "points": true,
+   "pointradius": 5,
+   "id": 16,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 135
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | dashes",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "dashes": true,
+   "dashLength": 4,
+   "spaceLength": 6,
+   "id": 17,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 144
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | steppedLine",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "steppedLine": true,
+   "id": 18,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 153
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | stack",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "stack": true,
+   "id": 19,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 162
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | percentage",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "stack": true,
+   "percentage": true,
+   "id": 20,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 171
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | null connected",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "nullPointMode": "connected",
+   "id": 21,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 180
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | null as zero",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "nullPointMode": "null as zero",
+   "id": 22,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 189
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | seriesOverrides",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "seriesOverrides": [
+    {
+     "alias": "a",
+     "linewidth": 5
+    }
+   ],
+   "id": 23,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 198
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | aliasColors",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "aliasColors": {
+    "a": "#ff0000"
+   },
+   "id": 24,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 207
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | thresholds",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "thresholds": [
+    {
+     "value": 12,
+     "op": "gt",
+     "colorMode": "critical",
+     "line": true,
+     "fill": true
+    }
+   ],
+   "id": 25,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 216
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | legend show",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "legend": {
+    "show": false
+   },
+   "id": 26,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 225
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | legend table",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "legend": {
+    "show": true,
+    "alignAsTable": true,
+    "rightSide": true,
+    "sideWidth": 250
+   },
+   "id": 27,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 234
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | legend calcs",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "legend": {
+    "show": true,
+    "values": true,
+    "min": true,
+    "max": true,
+    "avg": true,
+    "current": true,
+    "total": true
+   },
+   "id": 28,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 243
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | legend sort",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "legend": {
+    "show": true,
+    "alignAsTable": true,
+    "values": true,
+    "max": true,
+    "sort": "max",
+    "sortDesc": true
+   },
+   "id": 29,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 252
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | legend hide",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "legend": {
+    "show": true,
+    "hideEmpty": true,
+    "hideZero": true
+   },
+   "id": 30,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 261
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | tooltip",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "tooltip": {
+    "shared": false,
+    "sort": 2
+   },
+   "id": 31,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 270
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | tooltip value_type",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "tooltip": {
+    "value_type": "individual"
+   },
+   "id": 32,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 279
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | links",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "links": [
+    {
+     "title": "t",
+     "url": "https://example.invalid/x"
+    }
+   ],
+   "id": 33,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 288
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | xaxis series",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "xaxis": {
+    "mode": "series",
+    "values": [
+     "total"
+    ]
+   },
+   "id": 34,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 297
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | xaxis histogram",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "xaxis": {
+    "mode": "histogram",
+    "buckets": 10,
+    "min": 0,
+    "max": 30
+   },
+   "id": 35,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 306
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | xaxis hidden",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "xaxis": {
+    "show": false
+   },
+   "id": 36,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 315
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | renderer",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "renderer": "flot",
+   "id": 37,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 324
+   }
+  },
+  {
+   "type": "graph",
+   "title": "graph | lines true",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "lines": true,
+   "fill": 1,
+   "linewidth": 1,
+   "nullPointMode": "null",
+   "yaxes": [
+    {
+     "show": true
+    },
+    {
+     "show": true
+    }
+   ],
+   "id": 38,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 333
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | base",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "id": 39,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 342
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | format",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "format": "bytes",
+   "id": 40,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 351
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | decimals",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "decimals": 3,
+   "id": 41,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 360
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueName avg",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueName": "avg",
+   "id": 42,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 369
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueName current",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueName": "current",
+   "id": 43,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 378
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueName min",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueName": "min",
+   "id": 44,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 387
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueName max",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueName": "max",
+   "id": 45,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 396
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueName total",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueName": "total",
+   "id": 46,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 405
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueName first",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueName": "first",
+   "id": 47,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 414
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | thresholds colors",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "thresholds": "10,20",
+   "colors": [
+    "#299c46",
+    "#e58a27",
+    "#d44a3a"
+   ],
+   "colorValue": true,
+   "id": 48,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 423
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | colorBackground",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "colorBackground": true,
+   "id": 49,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 432
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | colorValue",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "colorValue": true,
+   "id": 50,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 441
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | sparkline",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "sparkline": {
+    "show": true
+   },
+   "id": 51,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 450
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | gauge",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "gauge": {
+    "show": true,
+    "minValue": 5,
+    "maxValue": 500
+   },
+   "id": 52,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 459
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | gauge markers",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "gauge": {
+    "show": true,
+    "thresholdMarkers": false,
+    "thresholdLabels": true
+   },
+   "id": 53,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 468
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueMaps",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "mappingType": 1,
+   "valueMaps": [
+    {
+     "op": "=",
+     "text": "N/A",
+     "value": "null"
+    },
+    {
+     "op": "=",
+     "text": "ONE",
+     "value": "1"
+    }
+   ],
+   "id": 54,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 477
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | rangeMaps",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "mappingType": 2,
+   "rangeMaps": [
+    {
+     "from": "0",
+     "to": "100",
+     "text": "LOW"
+    }
+   ],
+   "id": 55,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 486
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | tableColumn",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "tableColumn": "b",
+   "id": 56,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 495
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | valueFontSize",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "valueFontSize": "120%",
+   "id": 57,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 504
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | links",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "links": [
+    {
+     "title": "t",
+     "url": "https://example.invalid/x"
+    }
+   ],
+   "id": 58,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 513
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | nullText",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "nullText": "none here",
+   "id": 59,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 522
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | prefix postfix",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "prefix": "pre",
+   "postfix": "post",
+   "prefixFontSize": "70%",
+   "postfixFontSize": "70%",
+   "id": 60,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 531
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | sparkline look",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "sparkline": {
+    "show": true,
+    "full": true,
+    "lineColor": "#ff0000",
+    "fillColor": "#00ff00"
+   },
+   "id": 61,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 540
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | cacheTimeout",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "cacheTimeout": "60",
+   "id": 62,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 549
+   }
+  },
+  {
+   "type": "singlestat",
+   "title": "singlestat | nullPointMode",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "nullPointMode": "connected",
+   "id": 63,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 558
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | base",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "id": 64,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 567
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | pattern regex",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "/a|b/",
+     "type": "number",
+     "unit": "bytes"
+    }
+   ],
+   "id": 65,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 576
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | alias",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 66,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 585
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | hidden",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "hidden"
+    }
+   ],
+   "id": 67,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 594
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | number unit",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "number",
+     "unit": "bytes",
+     "decimals": 3
+    }
+   ],
+   "id": 68,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 603
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | date",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "date",
+     "dateFormat": "YYYY-MM-DD"
+    }
+   ],
+   "id": 69,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 612
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | thresholds cell",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "number",
+     "thresholds": [
+      "10",
+      "20"
+     ],
+     "colors": [
+      "#299c46",
+      "#e58a27",
+      "#d44a3a"
+     ],
+     "colorMode": "cell"
+    }
+   ],
+   "id": 70,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 621
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | thresholds value",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "number",
+     "thresholds": [
+      "10",
+      "20"
+     ],
+     "colors": [
+      "#299c46",
+      "#e58a27",
+      "#d44a3a"
+     ],
+     "colorMode": "value"
+    }
+   ],
+   "id": 71,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 630
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | thresholds row",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "number",
+     "thresholds": [
+      "10",
+      "20"
+     ],
+     "colors": [
+      "#299c46",
+      "#e58a27",
+      "#d44a3a"
+     ],
+     "colorMode": "row"
+    }
+   ],
+   "id": 72,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 639
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | link",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "link": true,
+     "linkUrl": "https://example.invalid/x",
+     "linkTooltip": "tip"
+    }
+   ],
+   "id": 73,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 648
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | sort",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "sort": {
+    "col": 2,
+    "desc": true
+   },
+   "id": 74,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 657
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | columns",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "columns": [
+    {
+     "text": "a",
+     "value": "a"
+    }
+   ],
+   "id": 75,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 666
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | transform",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "transform": "timeseries_to_columns",
+   "id": 76,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 675
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | string maps",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "string",
+     "mappingType": 1,
+     "valueMaps": [
+      {
+       "text": "ONE",
+       "value": "1"
+      }
+     ]
+    }
+   ],
+   "id": 77,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 684
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | preserveFormat",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "string",
+     "preserveFormat": true
+    }
+   ],
+   "id": 78,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 693
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | sanitize",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "type": "string",
+     "sanitize": true
+    }
+   ],
+   "id": 79,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 702
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | pageSize",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "pageSize": 2,
+   "id": 80,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 711
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | fontSize",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "fontSize": "150%",
+   "id": 81,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 720
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | scroll",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "scroll": false,
+   "id": 82,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 729
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | with styles sort",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "sort": {
+    "col": 2,
+    "desc": true
+   },
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 83,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 738
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | with styles columns",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "columns": [
+    {
+     "text": "a",
+     "value": "a"
+    }
+   ],
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 84,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 747
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | with styles transform",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "transform": "timeseries_to_columns",
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 85,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 756
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | with styles pageSize",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "pageSize": 2,
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 86,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 765
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | with styles fontSize",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "fontSize": "150%",
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 87,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 774
+   }
+  },
+  {
+   "type": "table-old",
+   "title": "table-old | with styles scroll",
+   "datasource": {
+    "type": "grafana-testdata-datasource",
+    "uid": "testdata"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-testdata-datasource",
+      "uid": "testdata"
+     },
+     "scenarioId": "csv_content",
+     "csvContent": "time,a,b\n__NOW-3000000__,1,2\n__NOW-2400000__,5,6\n__NOW-1800000__,9,10\n__NOW-1200000__,13,14\n__NOW-600000__,17,18\n__NOW+0__,21,22"
+    }
+   ],
+   "scroll": false,
+   "styles": [
+    {
+     "pattern": "a",
+     "alias": "Renamed"
+    }
+   ],
+   "id": 88,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 783
+   }
+  }
+ ]
+}

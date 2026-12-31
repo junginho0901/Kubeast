@@ -212,6 +212,20 @@ describe('the tools under the query box', () => {
     await (buttons(tree, 'explore-saved-remove-confirm')[0].props.onClick as () => Promise<void>)()
     expect(calls.remove).toHaveBeenCalledWith('v1')
   })
+  it('offers the removal of another person\'s view where the service says so (an administrator)', async () => {
+    calls.list.mockResolvedValue({ items: [
+      { id: 'v2', title: 'Theirs', signal: 'logs', cluster: 'c1', visibility: 'shared', owner_user_id: 'u2', can_delete: true, updated_at: '' },
+      { id: 'v3', title: 'Kept', signal: 'logs', cluster: 'c1', visibility: 'shared', owner_user_id: 'u1', can_delete: false, updated_at: '' },
+    ] })
+    let tree = draw()
+    ;(buttons(tree, 'explore-saved-views-toggle')[0].props.onClick as () => void)()
+    await flush()
+    draw()
+    await flush()
+    tree = draw()
+    expect(buttons(tree, 'explore-saved-row')).toHaveLength(2)
+    expect(buttons(tree, 'explore-saved-remove')).toHaveLength(1)
+  })
 })
 
 describe('the files', () => {

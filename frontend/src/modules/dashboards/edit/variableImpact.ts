@@ -1,8 +1,8 @@
 import type { Dashboard, Variable } from '../model'
 import { ROW_SELECT_KEY } from '../panels/dataLinks'
 
-/** What a variable's name is read in: the dashboard's panels, layout and links, and its variables. */
-export type DocParts = Pick<Dashboard['spec'], 'panels' | 'layout' | 'links'> & { variables: Variable[] }
+/** What a variable's name is read in: the dashboard's panels, layout and links, its annotations and its variables. */
+export type DocParts = Pick<Dashboard['spec'], 'panels' | 'layout' | 'links' | 'annotations'> & { variables: Variable[] }
 
 // How a use is treated by a rename: tick = rewritten when ticked, required = rewritten always (the service refuses a
 // save that names a variable no longer there), library = a library panel's text, which is changed in the library.
@@ -35,7 +35,7 @@ const titleOf = (key: string, d: { panels: DocParts['panels'] }) => d.panels[key
 /** Every place that reads the variable `name`, panels in key order, then the rows, the links and the other variables. */
 export function variableUses(name: string, parts: DocParts, self?: { row: number; index: number }): Use[] {
   const out: Use[] = []
-  const { panels, layout, links, variables } = parts
+  const { panels, layout, links, variables, annotations } = parts
   for (const key of Object.keys(panels).sort()) {
     const p = panels[key]
     const panel = titleOf(key, parts)
@@ -88,6 +88,16 @@ export function variableUses(name: string, parts: DocParts, self?: { row: number
         if (reads(text, name)) out.push({ id: `sv:${i}:${j}:${field}`, key: `sectionVariable.${field}`, params: { row: label, name: v.name }, mode: 'tick', rewrite: (d, f, t) => setVariableText(d.layout.rows?.[i]?.variables?.[j], field, f, t) })
       }
     })
+  })
+  ;(annotations ?? []).forEach((a, i) => {
+    const target = a.ext?.target as { expr?: unknown } | undefined
+    if (reads(a.expr, name) || reads(target?.expr, name)) out.push({ id: `an:${i}`, key: 'annotation', params: { name: a.name }, mode: 'tick', rewrite: (d, f, t) => {
+      const x = d.annotations?.[i]
+      if (!x) return
+      if (x.expr) x.expr = renamed(x.expr, f, t)
+      const own = x.ext?.target as { expr?: unknown } | undefined
+      if (typeof own?.expr === 'string') x.ext = { ...x.ext, target: { ...own, expr: renamed(own.expr, f, t) } }
+    } })
   })
   ;(links ?? []).forEach((l, i) => {
     const label = l.title || l.url

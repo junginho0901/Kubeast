@@ -9,7 +9,7 @@ import { client } from '@/services/api/client'
 import { hasPermission, parsePermissions } from '@/utils/permissions'
 import { clustersApi } from '@/services/api/clusters'
 import { uiLang } from '@/utils/uiLang'
-import { changesOn } from '../access'
+import { changesDashboard, type EditFacts } from '../access'
 import type { BuilderSource } from '../edit/builder/source'
 import { moveToStore } from '../edit/draft'
 import { CHECK_LANG, checkLoaded, type QueryProblem } from '../explore/queryCheck'
@@ -86,6 +86,8 @@ export interface AssistInput {
   // the dashboard's own cluster setting ("*": the one the viewer picks), for the write grant
   scopeCluster: string
   dashboardId: string
+  // what the service says of who may change it
+  savedDashboard?: EditFacts
   draft: EditorDraft
   // sets the draft; reads says a query or the time range changed, so the preview reads once
   setDraft: (draft: EditorDraft, reads: boolean) => void
@@ -240,7 +242,7 @@ export function useAssist(i: AssistInput): AssistState {
   const matrix = parsePermissions(me.data?.permissions_matrix)
   const key = i.cluster || '*'
   const available = ai === 'on' && !!i.cluster && hasPermission(matrix, TOOL_PERMISSION, key) && hasPermission(matrix, READ_PERMISSION, key)
-  const changes = available && changesOn(me.data, i.scopeCluster)
+  const changes = available && changesDashboard(me.data, i.savedDashboard, i.scopeCluster)
 
   const [busy, setBusy] = useState(false)
   const [say, setSay] = useState('')
@@ -275,6 +277,9 @@ export function useAssist(i: AssistInput): AssistState {
   const clusters = useQuery({ queryKey: ['clusters-accessible'], queryFn: () => clustersApi.listClusters(true), enabled: available, retry: false, staleTime: 30_000 })
   const clusterNames = useRef<readonly ClusterName[]>([])
   clusterNames.current = Array.isArray(clusters.data) ? clusters.data : []
+  // the grant may arrive, or change, after the press's callback was made
+  const grants = useRef<Record<string, string[]> | undefined>(undefined)
+  grants.current = me.data?.cluster_namespaces
   // the names a word of the model's found, waiting for the press that asks with them
   const lookedUp = useRef<Looked | null>(null)
   // the count the last answer makes, once a query of it that was held back is put in
@@ -657,7 +662,7 @@ export function useAssist(i: AssistInput): AssistState {
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
       // a trace query without the namespace the words name is said, never left for the person to find
       const left = putIn.flatMap((x) => (x.id === 'set_query' && storeAt(x.args.ref_id) === 'tempo'
-        ? traceNamespaceLeft([text, ...Object.values(given)].join(' '), scope?.namespaces, String(x.args.expr), traceAttribute('tempo'))
+        ? traceNamespaceLeft([text, ...Object.values(given)].join(' '), scope?.namespaces, String(x.args.expr), traceAttribute('tempo'), grants.current?.[cur.cluster])
         : []))
       if (left.length > 0) notes.push({ key: 'traceNamespaceLeft', params: { name: [...new Set(left)].join(', ') } })
       const scaled = asFractions(fitted, { unit: cur.draft.form.unit, words: text })

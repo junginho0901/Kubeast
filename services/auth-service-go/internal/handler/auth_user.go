@@ -151,6 +151,15 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The built-in admin turned off answers as a wrong password does, after the same hashing work, and counts nothing
+	// toward the lockout.
+	if h.refusesTurnedOffAdmin(req.Password, user) {
+		reason := jsonRaw(map[string]interface{}{"reason": builtinAdminOffReason})
+		h.writeAuditFailure(r, "user.login.failed", &user.ID, &user.Email, &user.ID, &user.Email, builtinAdminOffReason, reason)
+		response.Error(w, http.StatusUnauthorized, "Invalid credentials")
+		return
+	}
+
 	// An account the provider made or took over from a self sign-up signs in there, and a password it holds (an earlier
 	// version's reset gave it one) does not open it. The answer is a wrong password's after the same hashing work, so
 	// it tells no one which accounts sign in through the provider, and no failure is counted toward the lockout, which
@@ -176,9 +185,6 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// is not observable from outside; the audit row carries the reason.
 	now := time.Now().UTC()
 	state := lockoutState{Failures: user.FailedLogins}
-	if user.LastFailedLogin != nil {
-		state.LastFailure = *user.LastFailedLogin
-	}
 	if user.LockedUntil != nil {
 		state.LockedUntil = *user.LockedUntil
 	}
@@ -191,19 +197,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if !security.VerifyPassword(req.Password, user.PasswordHash) {
 		// failed login — password mismatch. user 존재는 확인됨 → actor 자리에 기록.
 		window := time.Duration(h.cfg.LoginLockoutMinutes) * time.Minute
-		next, locked := state.afterFailure(now, h.cfg.LoginMaxFailures, window)
-		var lockedUntil *time.Time
-		if !next.LockedUntil.IsZero() {
-			t := next.LockedUntil
-			lockedUntil = &t
+		failures, lockedUntil, err := h.repo.CountLoginFailure(r.Context(), user.ID, now, now.Add(-window), now.Add(window), h.cfg.LoginMaxFailures)
+		if err != nil {
+			slog.Error("login lockout: count failure", "err", err)
 		}
-		if err := h.repo.SaveLoginFailure(r.Context(), user.ID, next.Failures, next.LastFailure, lockedUntil); err != nil {
-			slog.Error("login lockout: save failure state", "err", err)
-		}
-		reason := jsonRaw(map[string]interface{}{"reason": "password_mismatch", "failures": next.Failures})
+		reason := jsonRaw(map[string]interface{}{"reason": "password_mismatch", "failures": failures})
 		h.writeAuditFailure(r, "user.login.failed", &user.ID, &user.Email, &user.ID, &user.Email, "password_mismatch", reason)
-		if locked {
-			after := jsonRaw(map[string]interface{}{"failures": next.Failures, "locked_until": next.LockedUntil.Format(time.RFC3339)})
+		if h.cfg.LoginMaxFailures > 0 && failures >= h.cfg.LoginMaxFailures && lockedUntil != nil {
+			after := jsonRaw(map[string]interface{}{"failures": failures, "locked_until": lockedUntil.UTC().Format(time.RFC3339)})
 			h.writeAuditFailure(r, "user.login.locked", &user.ID, &user.Email, &user.ID, &user.Email, "too_many_failures", after)
 		}
 		response.Error(w, http.StatusUnauthorized, "Invalid credentials")
@@ -214,14 +215,32 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			slog.Error("login lockout: reset", "err", err)
 		}
 	}
+	// Whoever signs in with the password may confirm with it again.
+	if err := h.repo.ClearPasswordConfirmAccount(r.Context(), user.ID); err != nil {
+		slog.Error("password confirm: clear at sign-in", "user", user.ID, "err", err)
+	}
 	// A hash made with an older iteration count is upgraded now, while the
 	// plaintext is at hand (the stored format carries its own count).
 	if security.NeedsRehash(user.PasswordHash, h.cfg.PasswordHashIterations) {
 		if newHash, err := security.HashPassword(req.Password, h.cfg.PasswordHashIterations); err == nil {
-			if err := h.repo.UpdateUserPassword(r.Context(), user.ID, newHash); err != nil {
+			written, err := h.repo.RehashPassword(r.Context(), user.ID, user.PasswordHash, newHash)
+			if err != nil {
 				slog.Warn("password rehash on login failed", "user", user.ID, "err", err)
+			} else if written {
+				// What follows asks about, and writes over, the hash the account holds now.
+				if user.TemporaryPassword() {
+					mark := model.PasswordMark(newHash)
+					user.TempPasswordOf = &mark
+				}
+				user.PasswordHash = newHash
 			}
 		}
+	}
+
+	// A temporary password opens no session until the person has chosen their own.
+	user, done := h.temporaryPasswordStep(w, r, user, req, now)
+	if done {
+		return
 	}
 
 	// JWT carries a per-cluster permission matrix (step 06); the flat
@@ -231,7 +250,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, "Failed to load permissions")
 		return
 	}
-	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
+	token, err := h.jwtMgr.CreateSessionToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion, time.Time{}, time.Now())
 	if errors.Is(err, security.ErrTokenTooLarge) {
 		slog.Warn("login: token too large", "user", user.Email, "err", err)
 		h.writeAuditFailure(r, "user.login.failed", &user.ID, &user.Email, &user.ID, &user.Email, "token_too_large",
@@ -243,7 +262,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, "Failed to create token")
 		return
 	}
-	h.setAuthCookie(w, r, token)
+	h.signInCookie(w, token)
 
 	// successful login — actor + target 둘 다 같은 user (본인 로그인).
 	h.writeAuditLog(r, "user.login.success", &user.ID, &user.Email, &user.ID, &user.Email, nil, nil)
@@ -252,37 +271,29 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, model.LoginResponse{User: user.ToResponseWithPermissions(permissions)})
 }
 
-// setAuthCookie stores the token in the HttpOnly session cookie (what browser
-// WebSocket upgrades authenticate with).
+// setAuthCookie stores a sign-in's token re-issued (a refresh, a password change) in the session cookie, which browser
+// WebSocket upgrades authenticate with too. A cookie under the plain name stays beside the first __Host- one, so a pod
+// of the release before, still serving during an upgrade, goes on taking it; it is removed once the request shows the
+// browser holds both.
 func (h *AuthHandler) setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
-	// Secure comes from configuration, not from X-Forwarded-Proto: a proxy in
-	// between rewrites that header, and the deployment knows whether it is
-	// reached over TLS.
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cfg.AuthCookieName,
-		Value:    token,
-		Path:     "/",
-		MaxAge:   h.cfg.JWTExpiresMinutes * 60,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		// Strict: the cookie never rides a cross-site request. Deep links still
-		// work — the first request only fetches the SPA's static HTML.
-		SameSite: http.SameSiteStrictMode,
-	})
+	// Secure, and with it the __Host- name, comes from configuration, not from X-Forwarded-Proto: a proxy in between
+	// rewrites that header, and the deployment knows whether it is reached over TLS.
+	auth.SetSessionCookie(w, h.cfg.AuthCookieName, token, h.cfg.JWTExpiresMinutes*60, h.cfg.CookieSecure)
+	if auth.HasBothSessionCookies(r, h.cfg.AuthCookieName) {
+		auth.ClearPlainSessionCookie(w, h.cfg.AuthCookieName, h.cfg.CookieSecure)
+	}
 }
 
-// clearAuthCookie removes the session cookie (same attributes as setAuthCookie
-// so the browser matches it).
+// signInCookie stores a new sign-in's token and removes the cookie under the plain name, so that an earlier person's
+// cookie there is not used by a pod of the release before.
+func (h *AuthHandler) signInCookie(w http.ResponseWriter, token string) {
+	auth.SetSessionCookie(w, h.cfg.AuthCookieName, token, h.cfg.JWTExpiresMinutes*60, h.cfg.CookieSecure)
+	auth.ClearPlainSessionCookie(w, h.cfg.AuthCookieName, h.cfg.CookieSecure)
+}
+
+// clearAuthCookie removes the session cookie under both of its names.
 func (h *AuthHandler) clearAuthCookie(w http.ResponseWriter, _ *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cfg.AuthCookieName,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		SameSite: http.SameSiteStrictMode,
-	})
+	auth.ClearSessionCookie(w, h.cfg.AuthCookieName, h.cfg.CookieSecure)
 }
 
 // Refresh handles POST /auth/refresh: re-issues a token for the caller from
@@ -315,35 +326,18 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusUnauthorized, "User not found")
 		return
 	}
-	// Absolute lifetime (OWASP Session Management): a session may be refreshed
-	// only for SESSION_ABSOLUTE_HOURS after the user last signed in, however
-	// active it is. auth_time travels unchanged through every refresh.
-	authTime := time.Unix(payload.AuthTime, 0)
-	if payload.AuthTime <= 0 {
-		authTime = time.Now()
-	}
-	// A signed-out sign-in is over however recent: answered as a session past
-	// its absolute lifetime.
-	if security.SignedOut(r.Context()) {
-		reason := jsonRaw(map[string]interface{}{"reason": "session_signed_out", "auth_time": authTime.UTC().Format(time.RFC3339)})
-		h.writeAuditFailure(r, "user.token.refresh", &user.ID, &user.Email, &user.ID, &user.Email, "session_signed_out", reason)
-		h.clearAuthCookie(w, r)
-		response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
+	// Absolute lifetime (OWASP Session Management): a session may be refreshed only for SESSION_ABSOLUTE_HOURS after
+	// the user last signed in, however active it is. auth_time travels unchanged through every refresh.
+	if h.refuseReissue(w, r, payload, user, "user.token.refresh") {
 		return
 	}
-	if limit := time.Duration(h.cfg.SessionAbsoluteHours) * time.Hour; limit > 0 && time.Since(authTime) > limit {
-		reason := jsonRaw(map[string]interface{}{"reason": "session_absolute_lifetime", "auth_time": authTime.UTC().Format(time.RFC3339), "limit_hours": h.cfg.SessionAbsoluteHours})
-		h.writeAuditFailure(r, "user.token.refresh", &user.ID, &user.Email, &user.ID, &user.Email, "session_absolute_lifetime", reason)
-		h.clearAuthCookie(w, r)
-		response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
-		return
-	}
+	authTime := signedInAt(payload)
 	permissions, grants, err := h.userGrants(r.Context(), user)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load permissions")
 		return
 	}
-	token, err := h.jwtMgr.CreateTokenAt(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion, authTime)
+	token, err := h.jwtMgr.CreateSessionToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion, authTime, provedAt(payload))
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create token")
 		return
@@ -352,6 +346,19 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	h.writeAuditLog(r, "user.token.refresh", &user.ID, &user.Email, &user.ID, &user.Email, nil, nil)
 
 	response.JSON(w, http.StatusOK, model.LoginResponse{User: user.ToResponseWithPermissions(permissions)})
+}
+
+// refuseBuiltinAdminOff ends a session of the built-in admin while it is turned off, where a token would be issued
+// again: 401, the cookie cleared and a failure row of the action.
+func (h *AuthHandler) refuseBuiltinAdminOff(w http.ResponseWriter, r *http.Request, user *model.User, action string) bool {
+	if !BuiltinAdminOff(h.cfg, user.Email) {
+		return false
+	}
+	h.writeAuditFailure(r, action, &user.ID, &user.Email, &user.ID, &user.Email, builtinAdminOffReason,
+		jsonRaw(map[string]interface{}{"reason": builtinAdminOffReason}))
+	h.clearAuthCookie(w, r)
+	response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
+	return true
 }
 
 // Logout handles POST /auth/logout
@@ -382,16 +389,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Same attributes as setAuthCookie so the browser matches the cookie it holds.
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cfg.AuthCookieName,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		SameSite: http.SameSiteStrictMode,
-	})
+	h.clearAuthCookie(w, r)
 	response.JSON(w, http.StatusOK, map[string]bool{"success": true})
 }
 
@@ -422,8 +420,8 @@ func (h *AuthHandler) endSignIn(r *http.Request, userID, email string, signIn in
 // sessionToken returns the raw session token from the cookie or the
 // Authorization header ("" when neither is present).
 func (h *AuthHandler) sessionToken(r *http.Request) string {
-	if c, err := r.Cookie(h.cfg.AuthCookieName); err == nil && c.Value != "" && !auth.IsOAuthMarked(c.Value) {
-		return c.Value
+	if token, err := auth.SessionCookieToken(r, h.cfg.AuthCookieName); err == nil && token != "" {
+		return token
 	}
 	if hdr := r.Header.Get("Authorization"); strings.HasPrefix(hdr, "Bearer ") {
 		return strings.TrimPrefix(hdr, "Bearer ")
@@ -464,21 +462,21 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 			auth.RefuseSessionUnreadable(w)
 			return
 		}
-		h.writeMe(w, user, intersectPerms(permissions, keyPermissions(payload.Perms)), payload.Perms, payload.Roles, payload.Namespaces)
+		h.writeMe(w, user, intersectPerms(permissions, keyPermissions(payload.Perms)), payload.Perms, payload.Roles, payload.Namespaces, nil)
 		return
 	}
 	// The browser holds the token only as an HttpOnly cookie, so it cannot read the per-cluster matrix from the JWT;
 	// hand it over here (the same grants the token is issued from, and the services read for a token that holds none),
 	// with the namespace-scoped grants the namespace selector and the notices read.
-	permissions, grants, err := h.userGrants(r.Context(), user)
+	permissions, grants, addons, err := h.userGrantsAndAddons(r.Context(), user)
 	if err != nil {
 		auth.RefuseSessionUnreadable(w)
 		return
 	}
-	h.writeMe(w, user, permissions, grants.Perms, grants.Roles, grants.Namespaces)
+	h.writeMe(w, user, permissions, grants.Perms, grants.Roles, grants.Namespaces, &addons)
 }
 
-func (h *AuthHandler) writeMe(w http.ResponseWriter, user *model.User, permissions []string, matrix auth.PermissionMatrix, roles map[string]string, namespaces map[string][]string) {
+func (h *AuthHandler) writeMe(w http.ResponseWriter, user *model.User, permissions []string, matrix auth.PermissionMatrix, roles map[string]string, namespaces map[string][]string, addons *map[string][]string) {
 	if matrix == nil {
 		matrix = auth.PermissionMatrix{}
 	}
@@ -494,7 +492,16 @@ func (h *AuthHandler) writeMe(w http.ResponseWriter, user *model.User, permissio
 		ClusterRoles      map[string]string     `json:"cluster_roles"`
 		ClusterNamespaces map[string][]string   `json:"cluster_namespaces"`
 		TokenTTLMinutes   int                   `json:"token_ttl_minutes"`
-	}{user.ToResponseWithPermissions(permissions), matrix, roles, namespaces, h.cfg.JWTExpiresMinutes})
+		// ClusterAddons is left out of the answer to an API key's token.
+		ClusterAddons *map[string][]string `json:"cluster_addons,omitempty"`
+	}{h.ownAnswer(user, permissions), matrix, roles, namespaces, h.cfg.JWTExpiresMinutes, addons})
+}
+
+// ownAnswer is the account as its own person reads it.
+func (h *AuthHandler) ownAnswer(user *model.User, permissions []string) model.UserResponse {
+	resp := user.ToResponseWithPermissions(permissions)
+	h.tempFields(&resp, user)
+	return resp
 }
 
 // passwordChangeRefusedSingleSignOn is the error of a change refused for an account the password form does not open.
@@ -527,6 +534,9 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusUnauthorized, "User not found")
 		return
 	}
+	if h.refuseReissue(w, r, payload, user, "user.password.change") {
+		return
+	}
 	// An account the password form refuses signs in at the provider: a password it holds is not one it changes, as an
 	// admin's reset gives it none.
 	if !SignsInWithPassword(h.cfg, user) {
@@ -539,9 +549,13 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	// The person first: a session that does not know the current password learns nothing of the rules.
 	// A wrong current password is a 403 with its reason, not a 401: the console
 	// reads a 401 as the sign-in being over. It counts toward no login lockout.
-	if !security.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
-		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, "password_mismatch", nil)
-		response.JSON(w, http.StatusForbidden, map[string]string{"detail": "Invalid current password", "reason": "password_mismatch"})
+	if !h.confirmPassword(w, r, payload, user, req.CurrentPassword, "user.password.change") {
+		return
+	}
+	// Keeping the temporary password as one's own would leave the one who set it knowing it.
+	if user.TemporaryPassword() && req.NewPassword == req.CurrentPassword {
+		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, model.LoginPasswordUnchanged, nil)
+		refuseSignIn(w, http.StatusBadRequest, model.LoginPasswordUnchanged, "Choose a password other than the temporary one")
 		return
 	}
 	if err := security.ValidatePassword(req.NewPassword, user.Email, h.cfg.PasswordMinLength); err != nil {
@@ -561,20 +575,28 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	// the one this request came with, so the caller gets a fresh one in the
 	// session cookie right here (a later /auth/refresh with the old token
 	// would be refused the same way).
-	if err := h.repo.UpdateUserPasswordEndingTokens(r.Context(), user.ID, newHash); err != nil {
+	version, changed, err := h.repo.UpdateUserPasswordEndingTokens(r.Context(), user.ID, user.PasswordHash, newHash, user.TokenVersion)
+	if err != nil {
 		h.writeAuditFailure(r, "user.password.change", &user.ID, &user.Email, &user.ID, &user.Email, err.Error(), nil)
 		response.InternalError(w, r, err)
+		return
+	}
+	if !changed {
+		h.writeAuditFailure(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, reasonChangedMeanwhile, nil)
+		refuseChangedMeanwhile(w)
 		return
 	}
 
 	// Audit log
 	h.writeAuditLog(r, "user.password.change", &payload.UserID, &user.Email, &user.ID, &user.Email, nil, nil)
 
-	updated, _ := h.repo.GetUserByID(r.Context(), user.ID)
-	if updated == nil {
-		updated = user
-	}
-	if token, err := h.issueToken(r.Context(), updated); err != nil {
+	// The token is made with the token_version this request wrote, not with one read again: a reset that came in
+	// between ends it.
+	kept := *user
+	kept.PasswordHash, kept.TempPasswordSetAt, kept.TempPasswordOf = newHash, nil, nil
+	kept.TokenVersion = version
+	updated := &kept
+	if token, err := h.issueToken(r.Context(), updated, version, signedInAt(payload), provedAt(payload)); err != nil {
 		slog.Error("change-password: re-issue session token", "user", updated.ID, "err", err)
 	} else {
 		h.setAuthCookie(w, r, token)
@@ -582,12 +604,21 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, updated.ToResponse())
 }
 
+// reasonChangedMeanwhile is what a write of one's own password says when the account changed between the read and it.
+const reasonChangedMeanwhile = "changed_meanwhile"
+
+func refuseChangedMeanwhile(w http.ResponseWriter) {
+	response.JSON(w, http.StatusConflict, map[string]string{
+		"detail": "The account changed in the meantime, so nothing was saved. Try again", "reason": reasonChangedMeanwhile})
+}
+
 // issueToken builds a token for user from the current database state (role
-// permissions, cluster grants, token_version) — what login and refresh issue.
-func (h *AuthHandler) issueToken(ctx context.Context, user *model.User) (string, error) {
+// permissions, cluster grants) for a session that goes on: tokenVersion is the one the request read or wrote, and
+// authTime and provedAt are the session's.
+func (h *AuthHandler) issueToken(ctx context.Context, user *model.User, tokenVersion int, authTime, provedAt time.Time) (string, error) {
 	_, grants, err := h.userGrants(ctx, user)
 	if err != nil {
 		return "", fmt.Errorf("load grants: %w", err)
 	}
-	return h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
+	return h.jwtMgr.CreateSessionToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, tokenVersion, authTime, provedAt)
 }

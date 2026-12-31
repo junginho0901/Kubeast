@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 
 import {
   ROTATION_NEEDS, STAMP, bearer, deploymentExists, forwardTo, items, login, onPod, readyPods, restartCounts, restartsSince,
-  rotationCluster, sleep, stopFor, undoPending, type Forward,
+  rotationCluster, assertRotationPrepared, sleep, stopFor, undoPending, type Forward,
 } from './shared'
 
 // PR #857 (cluster versions in the database): auth-service bumps a cluster's config_version in the statement that
@@ -50,6 +50,7 @@ async function changeAndFollow(request: APIRequestContext, during?: (follow: () 
   const id = (await reg.json()).id as string
   const forwards: Forward[] = []
   try {
+    await assertRotationPrepared(request, token, id)
     const pods = readyPods(K8S).map((p) => p.name)
     const apis = new Map<string, APIRequestContext>()
     for (const pod of pods) {

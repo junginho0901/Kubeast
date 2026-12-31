@@ -29,6 +29,7 @@ const noNamespace = "_no_namespace_given_"
 type builtinKind struct {
 	group string
 	scope kindScope
+	whole string // what a write gives kubectl: a dot keeps it from being read as a category
 }
 
 // builtinKinds maps every word kubectl takes for a built-in kind: plural, singular, short name.
@@ -37,42 +38,72 @@ type builtinKind struct {
 // ai-service keeps the same table (write_namespace.py); both are held to the cases of write_namespace_cases.json.
 var builtinKinds = func() map[string]builtinKind {
 	out := map[string]builtinKind{}
-	add := func(scope kindScope, group string, words ...string) {
-		for _, w := range words {
-			out[w] = builtinKind{group, scope}
+	// one entry is the words of one kind, its plural first
+	add := func(scope kindScope, group string, kinds ...string) {
+		for _, one := range kinds {
+			words := strings.Fields(one)
+			whole := words[0] + "." + group
+			if group == "" {
+				whole = words[0] + ".v1."
+			}
+			for _, w := range words {
+				out[w] = builtinKind{group, scope, whole}
+			}
 		}
 	}
 	const ns, cl = scopeNamespaced, scopeCluster
-	add(ns, "", "pods", "pod", "po", "services", "service", "svc", "configmaps", "configmap", "cm", "secrets", "secret",
-		"serviceaccounts", "serviceaccount", "sa", "endpoints", "ep", "events", "event", "ev", "podtemplates", "podtemplate",
-		"persistentvolumeclaims", "persistentvolumeclaim", "pvc", "replicationcontrollers", "replicationcontroller", "rc",
-		"limitranges", "limitrange", "limits", "resourcequotas", "resourcequota", "quota", "all")
-	add(ns, "apps", "deployments", "deployment", "deploy", "statefulsets", "statefulset", "sts", "daemonsets", "daemonset", "ds",
-		"replicasets", "replicaset", "rs", "controllerrevisions", "controllerrevision")
-	add(ns, "batch", "jobs", "job", "cronjobs", "cronjob", "cj")
-	add(ns, "autoscaling", "horizontalpodautoscalers", "horizontalpodautoscaler", "hpa")
-	add(ns, "networking.k8s.io", "ingresses", "ingress", "ing", "networkpolicies", "networkpolicy", "netpol")
-	add(ns, "policy", "poddisruptionbudgets", "poddisruptionbudget", "pdb")
-	add(ns, "rbac.authorization.k8s.io", "roles", "role", "rolebindings", "rolebinding")
-	add(ns, "discovery.k8s.io", "endpointslices", "endpointslice")
-	add(ns, "coordination.k8s.io", "leases", "lease")
-	add(ns, "storage.k8s.io", "csistoragecapacities", "csistoragecapacity")
-	add(ns, "resource.k8s.io", "resourceclaims", "resourceclaim", "resourceclaimtemplates", "resourceclaimtemplate")
+	add(ns, "", "pods pod po",
+		"services service svc",
+		"configmaps configmap cm",
+		"secrets secret",
+		"serviceaccounts serviceaccount sa",
+		"endpoints ep",
+		"events event ev",
+		"podtemplates podtemplate",
+		"persistentvolumeclaims persistentvolumeclaim pvc",
+		"replicationcontrollers replicationcontroller rc",
+		"limitranges limitrange limits",
+		"resourcequotas resourcequota quota",
+		"all")
+	add(ns, "apps", "deployments deployment deploy",
+		"statefulsets statefulset sts",
+		"daemonsets daemonset ds",
+		"replicasets replicaset rs",
+		"controllerrevisions controllerrevision")
+	add(ns, "batch", "jobs job",
+		"cronjobs cronjob cj")
+	add(ns, "autoscaling", "horizontalpodautoscalers horizontalpodautoscaler hpa")
+	add(ns, "networking.k8s.io", "ingresses ingress ing",
+		"networkpolicies networkpolicy netpol")
+	add(ns, "policy", "poddisruptionbudgets poddisruptionbudget pdb")
+	add(ns, "rbac.authorization.k8s.io", "roles role",
+		"rolebindings rolebinding")
+	add(ns, "discovery.k8s.io", "endpointslices endpointslice")
+	add(ns, "coordination.k8s.io", "leases lease")
+	add(ns, "storage.k8s.io", "csistoragecapacities csistoragecapacity")
+	add(ns, "resource.k8s.io", "resourceclaims resourceclaim",
+		"resourceclaimtemplates resourceclaimtemplate")
 
-	add(cl, "", "nodes", "node", "no", "namespaces", "namespace", "ns", "persistentvolumes", "persistentvolume", "pv",
-		"componentstatuses", "componentstatus", "cs")
-	add(cl, "rbac.authorization.k8s.io", "clusterroles", "clusterrole", "clusterrolebindings", "clusterrolebinding")
-	add(cl, "storage.k8s.io", "storageclasses", "storageclass", "sc", "csidrivers", "csidriver", "csinodes", "csinode",
-		"volumeattachments", "volumeattachment")
-	add(cl, "apiextensions.k8s.io", "customresourcedefinitions", "customresourcedefinition", "crds", "crd", "api-extensions")
-	add(cl, "apiregistration.k8s.io", "apiservices", "apiservice")
-	add(cl, "scheduling.k8s.io", "priorityclasses", "priorityclass", "pc")
-	add(cl, "node.k8s.io", "runtimeclasses", "runtimeclass")
-	add(cl, "networking.k8s.io", "ingressclasses", "ingressclass")
-	add(cl, "admissionregistration.k8s.io", "mutatingwebhookconfigurations", "mutatingwebhookconfiguration",
-		"validatingwebhookconfigurations", "validatingwebhookconfiguration")
-	add(cl, "certificates.k8s.io", "certificatesigningrequests", "certificatesigningrequest", "csr")
-	add(cl, "flowcontrol.apiserver.k8s.io", "flowschemas", "flowschema", "prioritylevelconfigurations", "prioritylevelconfiguration")
+	add(cl, "", "nodes node no",
+		"namespaces namespace ns",
+		"persistentvolumes persistentvolume pv",
+		"componentstatuses componentstatus cs")
+	add(cl, "rbac.authorization.k8s.io", "clusterroles clusterrole",
+		"clusterrolebindings clusterrolebinding")
+	add(cl, "storage.k8s.io", "storageclasses storageclass sc",
+		"csidrivers csidriver",
+		"csinodes csinode",
+		"volumeattachments volumeattachment")
+	add(cl, "apiextensions.k8s.io", "customresourcedefinitions customresourcedefinition crds crd")
+	add(cl, "apiregistration.k8s.io", "apiservices apiservice")
+	add(cl, "scheduling.k8s.io", "priorityclasses priorityclass pc")
+	add(cl, "node.k8s.io", "runtimeclasses runtimeclass")
+	add(cl, "networking.k8s.io", "ingressclasses ingressclass")
+	add(cl, "admissionregistration.k8s.io", "mutatingwebhookconfigurations mutatingwebhookconfiguration",
+		"validatingwebhookconfigurations validatingwebhookconfiguration")
+	add(cl, "certificates.k8s.io", "certificatesigningrequests certificatesigningrequest csr")
+	add(cl, "flowcontrol.apiserver.k8s.io", "flowschemas flowschema",
+		"prioritylevelconfigurations prioritylevelconfiguration")
 	return out
 }()
 
@@ -103,25 +134,33 @@ func clusterWideType(resourceType string) string {
 	return ""
 }
 
-// everyOfNamespace refuses "every object of a type in a namespace" for a custom type the cluster serves cluster-wide, or
-// whose scope cannot be read.
-func everyOfNamespace(ctx context.Context, headers http.Header, resourceType, namespace string) error {
-	for _, one := range strings.Split(resourceType, ",") {
-		if typeScope(one) != scopeUnknown {
-			continue
-		}
-		resources, err := apiResources(ctx, headers)
-		if err != nil {
-			return fmt.Errorf("nothing was deleted: whether %s lives in a namespace could not be read: %w", one, err)
-		}
-		word, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(one)), ".")
-		for _, r := range resources {
-			if resourceNamed(r, word) && r["namespaced"] == false {
-				return wrapBadRequest(fmt.Sprintf("%s is cluster-wide, so namespace %s would not limit the call to it; nothing was run", one, namespace))
-			}
-		}
+// listedAs says whether a row of the list is the type a resource_type names: its plural, kind or short name, alone or
+// with its group or its version and group.
+func listedAs(resourceType string) func(map[string]interface{}) bool {
+	word, of, _ := strings.Cut(strings.ToLower(strings.TrimSpace(resourceType)), ".")
+	return func(r map[string]interface{}) bool {
+		group, version := groupOf(r), versionOf(r)
+		name, _ := r["name"].(string)
+		kind, _ := r["kind"].(string)
+		short, _ := r["shortNames"].([]string)
+		return (of == "" || of == group || of == version+"."+group) &&
+			(word == name || word == strings.ToLower(kind) || slices.Contains(short, word))
 	}
-	return nil
+}
+
+// groupOf is the group of a row of the list, "" for the core group.
+func groupOf(r map[string]interface{}) string {
+	apiVersion, _ := r["apiVersion"].(string)
+	group, _, grouped := strings.Cut(apiVersion, "/")
+	if !grouped {
+		return ""
+	}
+	return group
+}
+
+func versionOf(r map[string]interface{}) string {
+	apiVersion, _ := r["apiVersion"].(string)
+	return apiVersion[strings.LastIndex(apiVersion, "/")+1:]
 }
 
 // objectScope is the scope of one object of a manifest, whose group is exact ("" is the core group).
@@ -160,7 +199,7 @@ func noNamespaceFailure(err error, what string, one bool) error {
 }
 
 // inNamespace runs a write by name or of every object of a type. write gets the namespace to give kubectl, and reads the
-// type from word, which names the one kind by then (writeNamesOneKind).
+// type from word, which names every type whole by then (writeTypes).
 func inNamespace(ctx context.Context, headers http.Header, word *string, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
 	resourceType := *word
 	scope := typeScope(resourceType)
@@ -175,12 +214,18 @@ func inNamespace(ctx context.Context, headers http.Header, word *string, resourc
 		return "", wrapBadRequest("no namespace was given, so nothing was changed: one run over " + resourceType +
 			" could change some of these types and leave the others without saying so. Call one type at a time, or give the namespace the user named")
 	}
-	if scope == scopeUnknown {
-		one, err := writeNamesOneKind(ctx, headers, resourceType, namespace)
-		if err != nil {
-			return "", err
+	every := resourceName == ""
+	whole, listed, err := writeTypes(ctx, headers, resourceType, every)
+	if err != nil {
+		return "", err
+	}
+	*word = whole
+	if every && namespace != "" {
+		for _, k := range listed {
+			if !k.namespaced {
+				return "", wrapBadRequest(fmt.Sprintf("%s is cluster-wide, so namespace %s would not limit the call to it; nothing was run", k.name, namespace))
+			}
 		}
-		*word = one
 	}
 	if namespace == "" && scope == scopeUnknown {
 		out, err := write(noNamespace)
@@ -190,19 +235,43 @@ func inNamespace(ctx context.Context, headers http.Header, word *string, resourc
 		if out = strings.TrimSpace(out); out == "" || (strings.HasPrefix(out, "No resources found") && !strings.Contains(out, "\n")) {
 			return "", namespaceNeeded(what)
 		}
-		return out, nil
+		return withTypeLine(out, listed, "", false), nil
 	}
 	out, err := write(namespace)
 	if err != nil {
 		return out, err
 	}
-	switch scope {
-	case scopeNamespaced:
+	if len(listed) > 0 {
+		// the other types of a list are built-in ones of the namespace
+		return withTypeLine(out, listed, namespace, strings.Count(whole, ",") >= len(listed)), nil
+	}
+	if scope == scopeNamespaced {
 		out = withNamespaceLine(out, "namespace: "+namespace)
-	case scopeUnknown:
-		out = withNamespaceLine(out, "namespace given: "+namespace+" (a cluster-wide kind has none)")
 	}
 	return out, nil
+}
+
+// withTypeLine says which types of the cluster's list a write ran on, and how far each reaches: a card shows the word
+// the call gave.
+func withTypeLine(out string, listed []writtenKind, namespace string, builtins bool) string {
+	var said []string
+	if builtins && namespace != "" {
+		said = append(said, "namespace: "+namespace)
+	}
+	for _, k := range listed {
+		switch {
+		case !k.namespaced && namespace != "":
+			said = append(said, "type: "+k.name+", cluster-wide: the namespace given did not limit it")
+		case !k.namespaced:
+			said = append(said, "type: "+k.name+", cluster-wide")
+		default:
+			said = append(said, "type: "+k.name+", namespace: "+namespace)
+		}
+	}
+	if len(said) == 0 {
+		return out
+	}
+	return withNamespaceLine(out, strings.Join(said, "; "))
 }
 
 func withNamespaceLine(out, line string) string {

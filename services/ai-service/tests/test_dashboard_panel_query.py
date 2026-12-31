@@ -475,3 +475,13 @@ def test_a_place_between_items_is_read_once_for_all_lists(monkeypatch):
     text = """['"[['\\"'["1,1 """ * 250
     masked_cut._open_flag_list(text)
     assert len(read) < 0.75 * len(text), len(read)
+
+
+async def test_a_panel_query_in_a_date_unit_answers_dates_beside_the_numbers(modules_on, gateway):
+    doc = json.loads(json.dumps(DASHBOARD))
+    doc["spec"]["panels"]["rate"]["fieldDefaults"] = {"unit": "dateTimeAsIso"}
+    doc["spec"]["timezone"] = "Asia/Seoul"
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": doc})
+    gateway.answers[("GET", RANGE_PATH)] = (200, {"available": True, "results": [{"metric": {}, "points": [{"t": 1, "v": 1735372800000}]}]})
+    answer = json.loads(await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"}))
+    assert answer["queries"][0]["series"][0]["last_date"] == "2024-12-28 17:00:00+09:00"

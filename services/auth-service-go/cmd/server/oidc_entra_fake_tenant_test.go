@@ -120,10 +120,10 @@ func startFakeEntra(t *testing.T, people map[string]*entraPerson, settings func(
 	t.Cleanup(f.graph.Close)
 
 	var err error
-	if f.keys, err = security.NewJWTManager(t.TempDir(), f.issuer, entraClientID, 5); err != nil {
+	if f.keys, err = security.NewJWTManager(t.TempDir(), f.issuer, entraClientID, 5, false); err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

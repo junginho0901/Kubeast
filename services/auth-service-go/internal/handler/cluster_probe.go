@@ -34,8 +34,8 @@ func validateKubeconfigStatic(kubeconfig string, execAllow []string) error {
 func forwardCallerCredential(r *http.Request, req *http.Request, cookieName string) {
 	if authz := r.Header.Get("Authorization"); authz != "" {
 		req.Header.Set("Authorization", authz)
-	} else if c, err := r.Cookie(cookieName); err == nil && c.Value != "" && !auth.IsOAuthMarked(c.Value) {
-		req.Header.Set("Authorization", "Bearer "+c.Value)
+	} else if token, err := auth.SessionCookieToken(r, cookieName); err == nil && token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 }
 

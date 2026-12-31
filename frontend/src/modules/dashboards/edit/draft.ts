@@ -5,10 +5,10 @@
 
 import {
   API_VERSION, COLOR_TOKENS, GRID_COLUMNS, MIN_REFRESH_SECONDS, PANEL_NAME_PATTERN, SLUG_PATTERN, VARIABLE_NAME_PATTERN,
-  type Dashboard, type Ext, type FieldConfig, type Link, type Panel, type Query, type TeamRef, type ThresholdStep, type Transform, type Variable, type VariableOption, type Visibility,
+  type Annotation, type Dashboard, type Ext, type FieldConfig, type Link, type Panel, type Query, type TeamRef, type ThresholdStep, type Transform, type Variable, type VariableOption, type Visibility,
 } from '../model'
 import { isSelfRead } from '../panels/listKinds'
-import { lockedOf } from '../access'
+import { type EditAccess, lockedOf } from '../access'
 import { ADHOC_EXCLUDE_KEY, adhocExcluded } from '../adhoc'
 import { AUTO_HEIGHT_KEY } from '../autoHeight'
 import { ROW_SELECT_KEY, expandLink, linkTarget, type LinkRow as LinkRowValues } from '../panels/dataLinks'
@@ -18,7 +18,7 @@ import { stringToJsRegex } from '../transforms/pattern'
 import { parseSpan } from '../timeCompare'
 import { parseTime } from '../timeRange'
 import { isSkippedTime } from '../zoneTime'
-import { CUSTOM_KEY, EXT_OPTION_KEYS } from './panel/optionTable'
+import { CUSTOM_KEY, EXT_OPTION_KEYS, OPTION_DEFS, readAt, writeAt } from './panel/optionTable'
 import { overrideProblems, overridesOf, overrideRows, type OverrideRow } from './overrides'
 
 // A field's problem: where (the form's field) and what (a code the screens word).
@@ -187,6 +187,8 @@ export interface PanelForm {
   thresholdsMode: string
   steps: ThresholdRow[]
   mappings: MappingRow[]
+  // an import wrote "format lines" into this panel (ext kubeast.filled): the line wrap switch turns it off with it
+  formattingWritten?: boolean
   // a text panel's Markdown and mode; every other kind's options as JSON
   textMode: string
   textContent: string
@@ -235,7 +237,7 @@ export const linkAddressOk = (url: string): boolean => {
   // the same test the value menu runs, on an address with a sample row's values written in
   const sample: LinkRowValues = { valueText: 'x', valueRaw: '1', valueNumeric: '1', fieldName: 'x', labels: new Proxy({}, { get: () => 'x' }) as Record<string, string>, seriesName: 'x', valueTime: '1', displayName: 'x', fields: new Proxy({}, { get: (_, k) => (k === 'find' ? () => ({ name: 'x', text: 'x' }) : { name: 'x', text: 'x' }) }) as unknown as LinkRowValues['fields'] }
   // the dashboard's own names are written at the click: a sample of their shape stands in
-  const written = expandLink(url.trim(), sample).replace(/\$\{__url_time_range\}/g, 'from=1&to=2').replace(/\$\{__all_variables\}/g, 'var-x=1')
+  const written = expandLink(url.trim(), sample).replace(/\$\{__url_time_range\}/g, 'from=1&to=2').replace(/\$\{__all_variables\}/g, 'var-x=1').replace(/\$\{__[^}]*\}/g, 'x')
   return linkTarget(written, 'cluster') !== null
 }
 
@@ -254,6 +256,7 @@ export function panelForm(p: Panel): PanelForm {
   // a panel without thresholds starts the form on Grafana's default pair: green, then red from 80
   const steps: ThresholdStep[] = f.thresholds?.steps ?? [{ color: 'state-ok' }, { value: 80, color: 'state-crit' }]
   return {
+    formattingWritten: (Array.isArray(p.ext?.['kubeast.filled']) && (p.ext['kubeast.filled'] as { path?: unknown }[]).some((l) => l.path === '/options/prettifyLogMessage')) || undefined,
     title: p.title ?? '',
     description: p.description ?? '',
     kind: p.kind,
@@ -548,7 +551,27 @@ export function applyPanelForm(p: Panel, f: PanelForm): Panel {
     if (Object.keys(ext).length > 0) out.ext = ext
     else delete out.ext
   }
+  keepTurnedOff(p, out)
   return out
+}
+
+// What an import wrote (ext kubeast.filled) and the person turned back to the default is written as that default: left
+// out, an export would hand Grafana its own default instead, and importing it again would write the value once more.
+const CUSTOM_LINE = '/ext/fieldConfig.defaults.custom/'
+function keepTurnedOff(was: Panel, out: Panel) {
+  const lines = was.ext?.['kubeast.filled']
+  if (!Array.isArray(lines)) return
+  for (const line of lines as { path?: unknown; why?: unknown }[]) {
+    if (line.why !== 'filled' || typeof line.path !== 'string') continue
+    const home = line.path.startsWith('/options/') ? 'options' : line.path.startsWith(CUSTOM_LINE) ? 'custom' : null
+    if (!home) continue
+    const path = line.path.slice(home === 'options' ? '/options/'.length : CUSTOM_LINE.length).split('/')
+    const def = OPTION_DEFS.find((d) => d.home === home && (d.kinds as string[]).includes(out.kind) && [...d.path, ...(d.fixedIn ? ['fixed'] : [])].join('/') === path.join('/'))
+    const bag = (p: Panel) => (home === 'options' ? p.options : (p.ext?.['fieldConfig.defaults.custom'] as Record<string, unknown> | undefined))
+    if (!def || def.fallback === '' || readAt(bag(was), path) === undefined || readAt(bag(out), path) !== undefined) continue
+    if (home === 'options') out.options = writeAt(out.options, path, def.fallback)
+    else out.ext = { ...out.ext, 'fieldConfig.defaults.custom': writeAt(bag(out), path, def.fallback) }
+  }
 }
 
 // ---- a panel's place ----
@@ -816,6 +839,8 @@ export interface SettingsForm {
   folder: string
   cluster: string
   visibility: Visibility
+  // "owner" = view only for others; not part of the document
+  editAccess: EditAccess
   // the teams of visibility team (kept when the choice moves away and back)
   teams: TeamRef[]
   timeFrom: string
@@ -838,9 +863,11 @@ export interface SettingsForm {
   annQueries: string
   // the layers that start switched off (hidden: layer names), in the order the layers are offered
   annHidden: string[]
+  // the annotations kept from Grafana (spec.annotations); absent when the dashboard holds none and none was added
+  grafana?: Annotation[]
 }
 
-export function settingsForm(d: Dashboard, visibility: Visibility, teams: TeamRef[] = []): SettingsForm {
+export function settingsForm(d: Dashboard, visibility: Visibility, teams: TeamRef[] = [], editAccess: EditAccess = 'inherit'): SettingsForm {
   return {
     title: d.metadata.title,
     name: d.metadata.name,
@@ -849,6 +876,7 @@ export function settingsForm(d: Dashboard, visibility: Visibility, teams: TeamRe
     folder: d.metadata.folder ?? '',
     cluster: d.metadata.scope.cluster || '*',
     visibility,
+    editAccess,
     teams,
     timeFrom: d.spec.time.from,
     timeTo: d.spec.time.to,
@@ -861,6 +889,7 @@ export function settingsForm(d: Dashboard, visibility: Visibility, teams: TeamRe
     cursorSync: d.spec.cursorSync ?? '',
     locked: lockedOf(d),
     ...annotationForm(d),
+    ...(d.spec.annotations?.length ? { grafana: d.spec.annotations } : {}),
   }
 }
 
@@ -907,6 +936,7 @@ export function settingsProblems(f: SettingsForm, saved?: { from: string; to: st
     const m = /^(\d+)(s|m|h|d)$/.exec(f.nowDelay.trim())
     if (!m || Number(m[1]) * UNIT_SECONDS[m[2]] > 3600) out.push({ field: 'nowDelay', code: 'nowDelay' })
   }
+  if (f.grafana?.some((a) => !a.name.trim())) out.push({ field: 'grafana', code: 'required' })
   return out
 }
 
@@ -930,6 +960,8 @@ export function applySettings(d: Dashboard, f: SettingsForm): Dashboard {
   if (f.hideTimePicker) out.spec.hideTimePicker = true
   else delete out.spec.hideTimePicker
   set(out.spec, 'cursorSync', f.cursorSync as Dashboard['spec']['cursorSync'])
+  if (f.grafana && f.grafana.length > 0) out.spec.annotations = f.grafana
+  else if (f.grafana) delete out.spec.annotations
   const queries = queryLines(f.annQueries)
   const ext = { ...(out.spec.ext ?? {}) }
   // the keys the form does not hold (the layers' `enable` and `hide`, and any other) stay as they were
@@ -974,3 +1006,16 @@ export function blankDashboard(cluster = '*'): Dashboard {
 export function isPanelKey(key: string): boolean {
   return PANEL_NAME_PATTERN.test(key)
 }
+
+/** The document with the variables a tab wrote and, after a rename, the parts that read them. */
+export function renamedDoc(d: Dashboard, variables: Variable[], parts?: Partial<Pick<Dashboard['spec'], 'panels' | 'layout' | 'links' | 'annotations'>>): Dashboard {
+  const spec: Dashboard['spec'] = { ...d.spec, variables, ...(parts ?? {}) }
+  if (parts && !parts.links) delete spec.links
+  if (parts && !parts.annotations) delete spec.annotations
+  if (variables.length === 0) delete spec.variables
+  return { ...d, spec }
+}
+
+/** The settings form after a rename: it holds the annotations too, and the next setting would write the old name back. */
+export const renamedForm = (form: SettingsForm, annotations: Dashboard['spec']['annotations']): SettingsForm =>
+  annotations && form.grafana ? { ...form, grafana: annotations } : form

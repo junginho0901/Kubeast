@@ -20,33 +20,45 @@ const strayField = "kubeast_unknown_field"
 func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 	d := doc("fields")
 	own := map[string]any{
-		"POST /validate":                        d,
-		"POST /":                                map[string]any{"dashboard": d, "visibility": "private"},
-		"POST /import":                          map[string]any{"grafana": map[string]any{"title": "t", "panels": []any{}}},
-		"POST /import/preview":                  map[string]any{"grafana": map[string]any{"title": "t", "panels": []any{}}},
-		"PUT /{id}":                             map[string]any{"dashboard": d, "message": "m"},
-		"PATCH /{id}":                           map[string]any{"version": 1, "operations": []any{}, "message": "m"},
-		"POST /{id}/versions/{version}/restore": map[string]any{"message": "m"},
-		"DELETE /{id}":                          nil,
-		"POST /{id}/undelete":                   nil,
-		"POST /library-panels":                  map[string]any{"name": "fields", "cluster": "c1", "panel": d.Spec.Panels["req-rate"]},
-		"PUT /library-panels/{id}":              map[string]any{"name": "fields", "cluster": "c1", "panel": d.Spec.Panels["req-rate"], "version": 1},
-		"DELETE /library-panels/{id}":           nil,
-		"POST /library-variables":               map[string]any{"name": "fields", "cluster": "c1", "variable": queryVariable("up")},
-		"PUT /library-variables/{id}":           map[string]any{"name": "fields", "cluster": "c1", "variable": queryVariable("up"), "version": 1},
-		"DELETE /library-variables/{id}":        nil,
-		"POST /playlists":                       map[string]any{"name": "fields", "cluster": "c1", "dashboards": []string{}},
-		"PUT /playlists/{id}":                   map[string]any{"name": "fields", "cluster": "c1", "dashboards": []string{}, "version": 1},
-		"DELETE /playlists/{id}":                nil,
-		"POST /{id}/annotations":                map[string]any{"time": "2026-12-01T10:00:00Z", "text": "fields"},
-		"DELETE /{id}/annotations/{annotation}": nil,
-		"POST /saved-views":                     map[string]any{"cluster": "c1", "signal": "logs", "title": "fields", "state": map[string]any{}},
-		"PATCH /saved-views/{view}":             map[string]any{"title": "fields"},
-		"DELETE /saved-views/{view}":            nil,
-		"PUT /{id}/star":                        nil,
-		"DELETE /{id}/star":                     nil,
-		"POST /provisioning/reload":             nil,
-		"POST /ai-feedback":                     map[string]any{"cluster": "c1", "surface": "editor", "task": "explain_panel", "answer_id": "00000000-0000-4000-8000-0000000000a1", "value": "up"},
+		"POST /validate":                                 d,
+		"POST /":                                         map[string]any{"dashboard": d, "visibility": "private"},
+		"POST /import":                                   map[string]any{"grafana": map[string]any{"title": "t", "panels": []any{}}},
+		"POST /import/preview":                           map[string]any{"grafana": map[string]any{"title": "t", "panels": []any{}}},
+		"PUT /{id}":                                      map[string]any{"dashboard": d, "message": "m"},
+		"PATCH /{id}":                                    map[string]any{"version": 1, "operations": []any{}, "message": "m"},
+		"POST /{id}/versions/{version}/restore":          map[string]any{"message": "m"},
+		"DELETE /{id}":                                   nil,
+		"POST /{id}/undelete":                            nil,
+		"POST /library-panels":                           map[string]any{"name": "fields", "cluster": "c1", "panel": d.Spec.Panels["req-rate"]},
+		"PUT /library-panels/{id}":                       map[string]any{"name": "fields", "cluster": "c1", "panel": d.Spec.Panels["req-rate"], "version": 1},
+		"DELETE /library-panels/{id}":                    nil,
+		"POST /library-variables":                        map[string]any{"name": "fields", "cluster": "c1", "variable": queryVariable("up")},
+		"PUT /library-variables/{id}":                    map[string]any{"name": "fields", "cluster": "c1", "variable": queryVariable("up"), "version": 1},
+		"DELETE /library-variables/{id}":                 nil,
+		"POST /playlists":                                map[string]any{"name": "fields", "cluster": "c1", "dashboards": []string{}},
+		"PUT /playlists/{id}":                            map[string]any{"name": "fields", "cluster": "c1", "dashboards": []string{}, "version": 1},
+		"DELETE /playlists/{id}":                         nil,
+		"POST /{id}/annotations":                         map[string]any{"time": "2026-12-01T10:00:00Z", "text": "fields"},
+		"PUT /{id}/annotations/{annotation}":             map[string]any{"time": "2026-12-01T10:00:00Z", "text": "fields"},
+		"DELETE /{id}/annotations/{annotation}":          nil,
+		"PUT /{id}/grants/{kind}/{principal}":            map[string]any{"level": "view"},
+		"DELETE /{id}/grants/{kind}/{principal}":         nil,
+		"POST /{id}/admin-access":                        nil,
+		"DELETE /{id}/admin-access":                      nil,
+		"PUT /{id}/owner":                                map[string]any{"owner_user_id": writer.UserID}, // its owner already: nothing moves
+		"PUT /library-panels/{id}/owner":                 map[string]any{"owner_user_id": writer.UserID},
+		"PUT /library-variables/{id}/owner":              map[string]any{"owner_user_id": writer.UserID},
+		"POST /folders":                                  map[string]any{"path": "team"},
+		"DELETE /folders/{id}":                           nil,
+		"PUT /folders/{id}/grants/{kind}/{principal}":    map[string]any{"level": "view"},
+		"DELETE /folders/{id}/grants/{kind}/{principal}": nil,
+		"POST /saved-views":                              map[string]any{"cluster": "c1", "signal": "logs", "title": "fields", "state": map[string]any{}},
+		"PATCH /saved-views/{view}":                      map[string]any{"title": "fields"},
+		"DELETE /saved-views/{view}":                     nil,
+		"PUT /{id}/star":                                 nil,
+		"DELETE /{id}/star":                              nil,
+		"POST /provisioning/reload":                      nil,
+		"POST /ai-feedback":                              map[string]any{"cluster": "c1", "surface": "editor", "task": "explain_panel", "answer_id": "00000000-0000-4000-8000-0000000000a1", "value": "up"},
 	}
 	hs, _ := marksHarness(t)
 	hs.api.AIFeedback = newMemAIFeedback()
@@ -71,7 +83,9 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 		json.Unmarshal(rec.Body.Bytes(), &view) != nil {
 		t.Fatalf("seed view = %d %s", rec.Code, rec.Body.String())
 	}
-	fill := strings.NewReplacer("{id}", id, "{version}", "1", "{annotation}", "00000000-0000-4000-8000-0000000000aa", "{view}", view.ID)
+	fill := strings.NewReplacer("{id}", id, "{version}", "1", "{annotation}", "00000000-0000-4000-8000-0000000000aa", "{view}", view.ID, "{kind}", "user", "{principal}", reader.UserID)
+	// a list under the id the routes are walked with
+	hs.folders.lists = []store.Folder{{ID: id, Path: "seed"}}
 	refusedForField := func(body string) bool {
 		return strings.Contains(body, `unknown field \"`+strayField+`\"`)
 	}
@@ -91,8 +105,12 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 			return nil
 		}
 		path := fill.Replace(route)
+		caller := writer
+		if strings.HasPrefix(route, "/folders") || key == "POST /{id}/admin-access" {
+			caller = admin // the installation's administrator alone makes a list, an administrator alone opens
+		}
 		if fields == nil {
-			who := writer
+			who := caller
 			if route == "/provisioning/reload" { // asked of admin.dashboards.provisioning, while the files are on
 				who, hs.api.Provisioning = admin, &provision.Runner{}
 			}
@@ -114,10 +132,10 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rec := hs.do(writer, method, path, string(more)); !refusedForField(rec.Body.String()) {
+		if rec := hs.do(caller, method, path, string(more)); !refusedForField(rec.Body.String()) {
 			t.Errorf("%s with a field more = %d %s", key, rec.Code, rec.Body.String())
 		}
-		if rec := hs.do(writer, method, path, string(raw)); refusedForField(rec.Body.String()) {
+		if rec := hs.do(caller, method, path, string(raw)); refusedForField(rec.Body.String()) {
 			t.Errorf("%s with its own fields = %d %s", key, rec.Code, rec.Body.String())
 		}
 		return nil

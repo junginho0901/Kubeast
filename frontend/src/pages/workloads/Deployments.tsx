@@ -24,6 +24,7 @@ import { DeploymentFilters } from './deployments/DeploymentFilters'
 import { DeploymentTable } from './deployments/DeploymentTable'
 import { workloadStatusText } from '@/utils/workloadStatus'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -55,7 +56,7 @@ export default function Deployments() {
     staleTime: 30000,
   })
 
-  const { data: deployments, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'deployments', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -64,6 +65,8 @@ export default function Deployments() {
         : api.getDeployments(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('deployments', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'deployments', selectedNamespace] })
+  const deployments = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.deployment.create') && !writesRefused(selectedNamespace)
@@ -145,7 +148,7 @@ export default function Deployments() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -160,7 +163,7 @@ export default function Deployments() {
 
   const bulk = useBulkList<DeploymentInfo>({
     kind: 'Deployment',
-    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter, appFilter.app),
     rows: sortedDeployments,
     complete: Array.isArray(deployments),
     pageRows: pagedDeployments,
@@ -187,9 +190,10 @@ export default function Deployments() {
       data: {
         filters: {
           namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace,
-          search: searchQuery || undefined,
+          search: searchQuery || undefined, ...appFilter.ai.filters,
           state: stateFilter ?? undefined,
         },
+        ...appFilter.ai.data,
         ...bulk.chat,
         stats: {
           total: summary.total,
@@ -226,14 +230,14 @@ export default function Deployments() {
         }),
       },
     }
-  }, [deployments, pagedDeployments, sortedDeployments, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat])
+  }, [deployments, pagedDeployments, sortedDeployments, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'deployments', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'deployments', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllDeployments(true)
-      : api.getDeployments(selectedNamespace, true)))
+      : api.getDeployments(selectedNamespace, true))))
 
   const createDeploymentYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -299,7 +303,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('deployments.searchPlaceholder', 'Search deployments by name, namespace, image or status…')}
         allNamespacesLabel={tr('deployments.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <StatCards
         cards={[
@@ -323,30 +330,32 @@ spec:
         </p>
       )}
 
-      {bulk.bar}
+      {!appFilter.failed && bulk.bar}
 
-      <DeploymentTable
-        bulk={bulk.column}
-        pagedDeployments={pagedDeployments}
-        sortedDeploymentsLength={sortedDeployments.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <DeploymentTable
+          bulk={bulk.column}
+          pagedDeployments={pagedDeployments}
+          sortedDeploymentsLength={sortedDeployments.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {bulk.dialog}
 

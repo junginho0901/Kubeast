@@ -159,6 +159,17 @@ var (
 		}
 		return scopeAsk{namespaces: out}
 	}}
+	// As scopeQueryBoth, and every namespace an object in names=<namespace>/<name>,… is in: refused alike whether the
+	// object is there or not.
+	scopeAppMembers = scopeRule{"app-members", func(h *Handler, r *http.Request) scopeAsk {
+		out := scopeQueryBoth.ask(h, r).namespaces
+		for _, item := range appMemberNames(r) {
+			if ns, _, ok := strings.Cut(item, "/"); ok {
+				out = append(out, ns)
+			}
+		}
+		return scopeAsk{namespaces: out}
+	}}
 	// Takes no namespace; the service reads the grant's namespaces and nothing beside them.
 	scopeNarrowed = scopeRule{"narrowed", asksNothing}
 	// Takes namespaces its own way or spans the cluster; the handler or service refuses by itself.

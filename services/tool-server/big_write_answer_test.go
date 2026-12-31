@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -203,6 +204,7 @@ func TestAChangeWithNoPlaceToSendItsAnswerIsNotAFailure(t *testing.T) {
 	}{
 		{"k8s_execute_command", "", nil, http.StatusOK, "ran and ended without an error", "ask again"},
 		{"k8s_execute_command", "", errors.New(long), http.StatusServiceUnavailable, "check with a read before running it again", "ask again"},
+		{"k8s_execute_command", "", cutFailure{error: errors.New(long), status: "exit status 3"}, http.StatusServiceUnavailable, "kubectl ended with exit status 3", "ask again"},
 		{"k8s_rollout", "status", nil, http.StatusServiceUnavailable, "ask again", "ran and ended"},
 		{"k8s_rollout", "restart", nil, http.StatusOK, "ran and ended without an error", "ask again"},
 	} {
@@ -237,11 +239,13 @@ func TestAnswersWaitingForAPlaceHoldOnlyWhatTheyAreCutFrom(t *testing.T) {
 	kubectlAsNoOne(t)
 	orig := kubectlExec
 	const printed = 20 << 20
+	var runs atomic.Int32
 	kubectlExec = func(context.Context, []string, *string) ([]byte, error) {
 		out := make([]byte, printed)
 		for i := range out {
 			out[i] = 'a'
 		}
+		runs.Add(1)
 		return out, nil
 	}
 	t.Cleanup(func() { kubectlExec = orig })
@@ -262,8 +266,18 @@ func TestAnswersWaitingForAPlaceHoldOnlyWhatTheyAreCutFrom(t *testing.T) {
 			_, _ = runKubectl(ctx, bearer(), "get", "pods")
 		}()
 	}
-	time.Sleep(time.Second)
+	// measured once every run has ended: one still under way holds all it printed, however long a loaded machine takes
+	for end := time.Now().Add(time.Minute); (runs.Load() < 10 || kubectlSlots.InUse() > 0) && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if runs.Load() < 10 || kubectlSlots.InUse() > 0 {
+		t.Fatalf("%d of 10 runs, %d still under way", runs.Load(), kubectlSlots.InUse())
+	}
+	// and once each is cut: a run that has ended may still be cutting its answer
 	held := heap() - before
+	for end := time.Now().Add(10 * time.Second); held > 60<<20 && time.Now().Before(end); held = heap() - before {
+		time.Sleep(100 * time.Millisecond)
+	}
 	cancel()
 	wg.Wait()
 	free()

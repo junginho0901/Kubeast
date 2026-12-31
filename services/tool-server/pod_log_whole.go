@@ -510,8 +510,8 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		keys = r.endKeys
 	}
 	raw, began := keys.line(container, raw)
-	if began {
-		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
+	if began != "" {
+		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{began: 1}})
 	}
 	text := string(raw)
 	r.countHidden(text)

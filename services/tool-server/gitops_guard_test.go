@@ -76,6 +76,28 @@ func TestGitopsGuardObjectsBlocksOrWarns(t *testing.T) {
 	}
 }
 
+// Argo CD writes its Application's destination namespace in the mark of an object that has none.
+func TestGitopsGuardObjectsOfAClusterScopedObject(t *testing.T) {
+	const name = "cert-manager-controller-approve:cert-manager-io"
+	objs, err := gitopsObjects([]byte(`{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"ClusterRole","metadata":{"name":"` + name + `","annotations":{"argocd.argoproj.io/tracking-id":"infra:rbac.authorization.k8s.io/ClusterRole:cert-manager/` + name + `"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	setGitopsMode(t, gitops.ModeBlock)
+	_, err = gitopsGuardObjects(nil, nil, objs, false)
+	if want := "conflict: ClusterRole " + name + " is managed by Argo CD application infra; change it in Git"; err == nil || err.Error() != want {
+		t.Fatalf("block: %v, want %s", err, want)
+	}
+
+	setGitopsMode(t, gitops.ModeWarn)
+	notice, err := gitopsGuardObjects(nil, nil, objs, false)
+	want := "⚠ ClusterRole " + name + " is managed by Argo CD application infra (gitops.argocd.mode=warn): this change drifts from Git until the Application syncs it back."
+	if err != nil || notice != want {
+		t.Fatalf("warn: %q %v", notice, err)
+	}
+}
+
 // argoTracked is an object as kubectl prints it when Argo CD tracks it.
 func argoTracked(group, kind, ns, name string) string {
 	apiVersion := "v1"
@@ -152,15 +174,15 @@ var guardedToolCalls = []struct {
 	write      string
 }{
 	{"apply", "k8s_apply_manifest", map[string]interface{}{"yaml_content": managedWebManifest}, "apply -f -"},
-	{"delete", "k8s_delete_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop"}, "delete deployments web -n shop"},
-	{"delete everything of a type", "k8s_delete_resource", map[string]interface{}{"resource_type": "deployments", "all": true, "namespace": "shop"}, "delete deployments --all -n shop"},
-	{"patch", "k8s_patch_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "patch": "{}"}, "patch deployments web -p {} -n shop"},
-	{"annotate", "k8s_annotate_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "annotations": map[string]interface{}{"a": "b"}}, "annotate deployments web a=b -n shop"},
-	{"remove an annotation", "k8s_remove_annotation", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "keys": []interface{}{"a"}}, "annotate deployments web a- -n shop"},
-	{"label", "k8s_label_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "labels": map[string]interface{}{"a": "b"}}, "label deployments web a=b -n shop"},
-	{"remove a label", "k8s_remove_label", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "keys": []interface{}{"a"}}, "label deployments web a- -n shop"},
-	{"scale", "k8s_scale", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "replicas": 2}, "scale deployments web --replicas 2 -n shop"},
-	{"rollout restart", "k8s_rollout", map[string]interface{}{"action": "restart", "resource_type": "deployments", "resource_name": "web", "namespace": "shop"}, "rollout restart deployments/web -n shop"},
+	{"delete", "k8s_delete_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop"}, "delete deployments.apps web -n shop"},
+	{"delete everything of a type", "k8s_delete_resource", map[string]interface{}{"resource_type": "deployments", "all": true, "namespace": "shop"}, "delete deployments.apps --all -n shop"},
+	{"patch", "k8s_patch_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "patch": "{}"}, "patch deployments.apps web -p {} -n shop"},
+	{"annotate", "k8s_annotate_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "annotations": map[string]interface{}{"a": "b"}}, "annotate deployments.apps web a=b -n shop"},
+	{"remove an annotation", "k8s_remove_annotation", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "keys": []interface{}{"a"}}, "annotate deployments.apps web a- -n shop"},
+	{"label", "k8s_label_resource", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "labels": map[string]interface{}{"a": "b"}}, "label deployments.apps web a=b -n shop"},
+	{"remove a label", "k8s_remove_label", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "keys": []interface{}{"a"}}, "label deployments.apps web a- -n shop"},
+	{"scale", "k8s_scale", map[string]interface{}{"resource_type": "deployments", "resource_name": "web", "namespace": "shop", "replicas": 2}, "scale deployments.apps web --replicas 2 -n shop"},
+	{"rollout restart", "k8s_rollout", map[string]interface{}{"action": "restart", "resource_type": "deployments", "resource_name": "web", "namespace": "shop"}, "rollout restart deployments.apps/web -n shop"},
 }
 
 // A get with a name answers the object, one without answers a list; a client dry run renders the manifest.
@@ -337,7 +359,7 @@ func TestWriteToolsAnswerAMissingArgumentThemselves(t *testing.T) {
 
 // A delete of everything of a type looks at everything of that type: one managed object refuses it, none lets it go.
 func TestDeleteEverythingOfATypeLooksAtEveryObject(t *testing.T) {
-	args := map[string]interface{}{"resource_type": "all", "all": true, "namespace": "shop"}
+	args := map[string]interface{}{"resource_type": "pods,services,deployments", "all": true, "namespace": "shop"}
 	registry := buildToolRegistry()
 	setGitopsMode(t, gitops.ModeBlock)
 
@@ -348,7 +370,7 @@ func TestDeleteEverythingOfATypeLooksAtEveryObject(t *testing.T) {
 	if !errors.Is(err, errConflict) || !strings.Contains(err.Error(), "Service shop/svc is managed by Argo CD application the-app") {
 		t.Fatalf("one managed among many: %v", err)
 	}
-	if got := strings.Join(readsIn(*calls), "|"); got != "get all -o json -n shop" {
+	if got := strings.Join(readsIn(*calls), "|"); got != "get pods.v1.,services.v1.,deployments.apps -o json -n shop" {
 		t.Fatalf("reads %q", got)
 	}
 	if got := writesIn(*calls); len(got) != 0 {
@@ -395,7 +417,7 @@ func TestObjectOfSeveralTypesIsCheckedAcrossThem(t *testing.T) {
 		return kubeList(argoFree("", "Pod", "shop", "web")) + "Error from server (Forbidden): deployments.apps \"web\" is forbidden\n", errors.New("exit status 1")
 	})
 	_, err = buildToolRegistry()["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer())
-	if err == nil || errors.Is(err, errConflict) || !strings.Contains(err.Error(), "could not check whether Argo CD manages pods,deployments web") || !strings.Contains(err.Error(), "(Forbidden)") {
+	if err == nil || errors.Is(err, errConflict) || !strings.Contains(err.Error(), "could not check whether Argo CD manages pods.v1.,deployments.apps web") || !strings.Contains(err.Error(), "(Forbidden)") {
 		t.Fatalf("a type refused: %v", err)
 	}
 	if got := writesIn(*calls); len(got) != 0 {

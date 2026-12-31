@@ -21,11 +21,11 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
-// severalClusters makes the big reads those of one of several clusters until the test ends.
+// severalClusters makes every read's places those of one of several clusters until the test ends.
 func severalClusters(t *testing.T) {
 	t.Helper()
-	bigReadShare.registered(2)
-	t.Cleanup(func() { bigReadShare.registered(1) })
+	(&Service{}).Registered(2)
+	t.Cleanup(func() { (&Service{}).Registered(1) })
 }
 
 // onClusterOfTheRequest is the context ClusterMiddleware gives a request to cluster id.
@@ -543,7 +543,7 @@ func TestTheBigReadsOfOneOfSeveralClusters(t *testing.T) {
 
 // The share follows the registry: with more than one cluster there one takes half, the only one all of the places.
 func TestTheShareFollowsTheRegistry(t *testing.T) {
-	t.Cleanup(func() { bigReadShare.registered(1) })
+	t.Cleanup(func() { (&Service{}).Registered(1) })
 	reg := &mockRegistry{def: "prod", clusters: map[cluster.ID]cluster.Info{"prod": versioned("prod", 1)}}
 	s := newTestService(t, reg)
 	changes := clustersync.New(registryVersions{reg}, nil)

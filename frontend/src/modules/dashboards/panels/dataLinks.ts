@@ -40,7 +40,8 @@ export function seriesLinkRow(name: string, labels: Record<string, string>, text
   return { valueText: text, valueRaw: real ? String(value) : '', valueNumeric: real ? String(value) : '', fieldName: name, labels, seriesName: name, ...at }
 }
 
-const TOKEN = /\$\{__(value|field|series)(?:\.([A-Za-z_][\w.]*))?\}|\$\{__data\.fields(?:\[(\d{1,4})\]|\["([^"\\]{1,200})"\])\}/g
+// ${__data.fields.Name} is ${__data.fields["Name"]} for a name of letters, digits and _ (published dashboards write it so)
+const TOKEN = /\$\{__(value|field|series)(?:\.([A-Za-z_][\w.]*))?(?:\["([^"\\]{1,200})"\])?\}|\$\{__data\.fields(?:\[(\d{1,4})\]|\["([^"\\]{1,200})"\]|\.([\p{L}\p{N}_]{1,200}))\}/gu
 
 /** The names a link's address may hold besides the dashboard's variables, for the editor's suggestions. */
 export const LINK_NAMES: readonly string[] = [
@@ -50,17 +51,30 @@ export const LINK_NAMES: readonly string[] = [
 /** The names a table row alone can fill. */
 export const TABLE_LINK_NAMES: readonly string[] = ['__data.fields[0]', '__data.fields["name"]']
 
+/** A series' labels as Grafana writes ${__field.labels} (`a="1", b="2"`, by name) and ${__field.labels.__values} (`1, 2`). */
+export function labelsText(labels: Record<string, string>, valuesOnly = false): string {
+  return Object.keys(labels).sort().map((k) => (valuesOnly ? labels[k] : `${k}=${JSON.stringify(labels[k])}`)).join(', ')
+}
+
+/**
+ * The first name of what was pressed (__value, __field, __series, __data) an address still holds once everything is written
+ * in: such an address is no link. Other names left in it (__url_tab_state, __user.login) are followed as written.
+ */
+export const unfilledName = (address: string): string | undefined => /\$\{__(?:field|value|values|series|data)(?![A-Za-z0-9_])[^}]*\}?/.exec(address)?.[0]
+
 /** The link's text with the row's values written in, each encoded as a URL part, so a value never adds to the address anything but its own text. Names it does not know stay for the dashboard's variables. */
 export function expandLink(text: string, row: LinkRow): string {
-  return text.replace(TOKEN, (whole, root: string | undefined, rest: string | undefined, index: string | undefined, column: string | undefined) => {
+  return text.replace(TOKEN, (whole, root: string | undefined, rest: string | undefined, label: string | undefined, index: string | undefined, column: string | undefined, dotted: string | undefined) => {
     const put = (v: string | undefined) => (v === undefined ? whole : encodeURIComponent(v))
     if (root === undefined) {
       // only a table row has other cells: anywhere else the name is empty, never left in the address
       const fields = row.fields
       if (!fields) return ''
-      const cell = index !== undefined ? fields[Number(index)] : fields.find((f) => f.name === column)
+      const cell = index !== undefined ? fields[Number(index)] : fields.find((f) => f.name === (column ?? dotted))
       return put(cell?.text ?? '')
     }
+    // the bracket form names a label whose name has a dot, and nothing else
+    if (label !== undefined) return root === 'field' && rest === 'labels' ? put(row.labels[label]) : whole
     if (root === 'value') {
       if (rest === 'time') return put(row.valueTime ?? '')
       if (rest === undefined || rest === 'text') return put(row.valueText)
@@ -71,6 +85,7 @@ export function expandLink(text: string, row: LinkRow): string {
     if (root === 'series') return rest === 'name' ? put(row.seriesName) : whole
     if (rest === 'name') return put(row.fieldName)
     if (rest === 'displayName') return put(row.displayName ?? row.fieldName)
+    if (rest === 'labels' || rest === 'labels.__values') return put(labelsText(row.labels, rest !== 'labels'))
     if (rest?.startsWith('labels.')) return put(row.labels[rest.slice('labels.'.length)])
     return whole
   })
@@ -91,7 +106,7 @@ export type LinkTarget =
 /** What an address leads to: a path of this console (Explore with its cluster named, or a stored dashboard, on the dashboard's own cluster) or an http(s) address; anything else is no link. */
 export function linkTarget(address: string, dashboardCluster: string): LinkTarget | null {
   const text = address.trim()
-  if (!text || text.length > ADDRESS_MAX) return null
+  if (!text || text.length > ADDRESS_MAX || unfilledName(text) !== undefined) return null
   if (text.startsWith('/')) {
     if (text.startsWith('//') || text.includes('\\')) return null
     const grafana = grafanaPath(text)
@@ -141,6 +156,16 @@ export function rowLinks(links: Link[] | undefined, row: LinkRow, write: (text: 
     out.push({ title: title.length > 200 ? title.slice(0, 200) : title, target, newTab: l.newTab === true || target.kind === 'external', ...(l.oneClick === true ? { oneClick: true } : {}) })
   }
   return out
+}
+
+/** The links of one row whose address keeps a name nothing filled: listed, never followed. */
+export function unfilledLinks(links: Link[] | undefined, row: LinkRow, write: (text: string) => string, writeAddress: (text: string) => string = write): { title: string; name: string }[] {
+  return (links ?? []).flatMap((l) => {
+    const name = unfilledName(writeAddress(expandLink(l.url, row)))
+    if (name === undefined) return []
+    const title = write(expandLink(l.title || l.url, row))
+    return [{ title: title.length > 200 ? title.slice(0, 200) : title, name }]
+  })
 }
 
 /** A console address is shown while the dashboards module is on, the person may open its screens on that cluster and the grant is not limited to namespaces (an address names no namespace to check). */
@@ -248,7 +273,8 @@ export interface LinkView {
 
 /** An address with the view's range and variables added where the link asked and the address names none of its own (Grafana's keepTime and includeVars). */
 export function withView(address: string, link: { keepTime?: boolean; includeVars?: boolean }, view: LinkView): string {
-  if (!link.keepTime && !link.includeVars) return address
+  // an address with a name nothing filled stays as written: rewriting its query would hide the name
+  if ((!link.keepTime && !link.includeVars) || unfilledName(address) !== undefined) return address
   const hash = address.indexOf('#')
   const head = hash >= 0 ? address.slice(0, hash) : address
   const tail = hash >= 0 ? address.slice(hash) : ''

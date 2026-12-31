@@ -28,8 +28,8 @@ func (m *memTeams) UserTeams(_ context.Context, userID string) ([]int, error) {
 	if m.fail {
 		return nil, errors.New("the core is down")
 	}
-	m.ds.mu.Lock()
-	defer m.ds.mu.Unlock()
+	// no ds.mu: a write's check asks this while memStore holds it, as the store's asks on another connection. A test
+	// sets userTeam between requests only.
 	return append([]int{}, m.ds.userTeam[userID]...), nil
 }
 

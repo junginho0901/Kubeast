@@ -1,0 +1,439 @@
+[
+ {
+  "case": "loki text",
+  "levels": {
+   "lines": 3,
+   "with_level": 0,
+   "name": "",
+   "kind": "",
+   "values": [],
+   "metadata_names": [],
+   "filters": {},
+   "text_filters": {
+    "error": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} |(?i:\\\"log_severity\\\"\\\\s*:\\\\s*\\\"?(?:0|1|2|3)\\\\b)\"",
+    "warning": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} |(?i:\\\"log_severity\\\"\\\\s*:\\\\s*\\\"?(?:4)\\\\b)\"",
+    "warning_or_worse": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} |(?i:\\\"log_severity\\\"\\\\s*:\\\\s*\\\"?(?:4|0|1|2|3)\\\\b)\""
+   },
+   "unclassified": [],
+   "shapes": {
+    "json": 3,
+    "logfmt": 0,
+    "other": 0,
+    "fields": [
+     {
+      "name": "msg",
+      "kind": "text",
+      "in": "json"
+     }
+    ]
+   },
+   "numbered": {
+    "name": "log_severity",
+    "in": "json",
+    "lines": 3,
+    "values": [
+     {
+      "value": "3",
+      "lines": 1
+     },
+     {
+      "value": "4",
+      "lines": 1
+     },
+     {
+      "value": "6",
+      "lines": 1
+     }
+    ],
+    "numbers": {
+     "errors": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "warnings": [
+      "4"
+     ]
+    }
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "loki text sixty",
+  "levels": {
+   "lines": 3,
+   "with_level": 0,
+   "name": "",
+   "kind": "",
+   "values": [],
+   "metadata_names": [],
+   "filters": {},
+   "text_filters": {
+    "error": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} |(?i:\\\"log_severity\\\"\\\\s*:\\\\s*\\\"?(?:50|60)\\\\b|(?:^|\\\\s)log_severity=\\\"?(?:50|60)\\\\b)\"",
+    "warning": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} |(?i:\\\"log_severity\\\"\\\\s*:\\\\s*\\\"?(?:40)\\\\b|(?:^|\\\\s)log_severity=\\\"?(?:40)\\\\b)\"",
+    "warning_or_worse": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} |(?i:\\\"log_severity\\\"\\\\s*:\\\\s*\\\"?(?:40|50|60)\\\\b|(?:^|\\\\s)log_severity=\\\"?(?:40|50|60)\\\\b)\""
+   },
+   "unclassified": [],
+   "shapes": {
+    "json": 2,
+    "logfmt": 1,
+    "other": 0,
+    "fields": [],
+    "hidden": 1
+   },
+   "numbered": {
+    "name": "log_severity",
+    "in": "json",
+    "lines": 3,
+    "values": [
+     {
+      "value": "30",
+      "lines": 1
+     },
+     {
+      "value": "50",
+      "lines": 1
+     },
+     {
+      "value": "60",
+      "lines": 1
+     }
+    ],
+    "numbers": {
+     "errors": [
+      "50",
+      "60"
+     ],
+     "warnings": [
+      "40"
+     ]
+    }
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "loki joined",
+  "levels": {
+   "lines": 3,
+   "with_level": 1,
+   "name": "application_service_log_severity",
+   "kind": "metadata",
+   "values": [
+    {
+     "value": "info",
+     "lines": 1
+    }
+   ],
+   "metadata_names": [
+    "application_service_log_severity"
+   ],
+   "filters": {
+    "error": "| json log_severity=\"[\\\"log_severity\\\"]\" | drop __error__, __error_details__ | application_service_log_severity=~\"(?i)(error|err|fatal|panic|critical|crit|emerg|alert)\" or log_severity=~\"50|60\"",
+    "warning": "| json log_severity=\"[\\\"log_severity\\\"]\" | drop __error__, __error_details__ | application_service_log_severity=~\"(?i)(warn|warning)\" or log_severity=~\"40\"",
+    "warning_or_worse": "| json log_severity=\"[\\\"log_severity\\\"]\" | drop __error__, __error_details__ | application_service_log_severity=~\"(?i)(warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\" or log_severity=~\"40|50|60\""
+   },
+   "text_filters": {
+    "error": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} \"",
+    "warning": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} \"",
+    "warning_or_worse": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} \""
+   },
+   "unclassified": [],
+   "shapes": {
+    "json": 2,
+    "logfmt": 0,
+    "other": 1,
+    "fields": []
+   },
+   "numbered": {
+    "name": "log_severity",
+    "in": "json",
+    "lines": 2,
+    "values": [
+     {
+      "value": "30",
+      "lines": 1
+     },
+     {
+      "value": "60",
+      "lines": 1
+     }
+    ],
+    "numbers": {
+     "errors": [
+      "50",
+      "60"
+     ],
+     "warnings": [
+      "40"
+     ]
+    }
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "loki stored numbers",
+  "levels": {
+   "lines": 2,
+   "with_level": 2,
+   "name": "application_service_log_severity",
+   "kind": "metadata",
+   "values": [
+    {
+     "value": "30",
+     "lines": 1
+    },
+    {
+     "value": "60",
+     "lines": 1
+    }
+   ],
+   "metadata_names": [
+    "application_service_log_severity"
+   ],
+   "filters": {
+    "error": "| application_service_log_severity=~\"(?i)(error|err|fatal|panic|critical|crit|emerg|alert|50|60)\"",
+    "warning": "| application_service_log_severity=~\"(?i)(warn|warning|40)\"",
+    "warning_or_worse": "| application_service_log_severity=~\"(?i)(warn|warning|error|err|fatal|panic|critical|crit|emerg|alert|40|50|60)\""
+   },
+   "text_filters": {
+    "error": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} \"",
+    "warning": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} \"",
+    "warning_or_worse": "|~ \"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} \""
+   },
+   "unclassified": [],
+   "stored_numbers": {
+    "errors": [
+     "50",
+     "60"
+    ],
+    "warnings": [
+     "40"
+    ]
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "victorialogs text",
+  "levels": {
+   "lines": 3,
+   "with_level": 0,
+   "name": "",
+   "kind": "",
+   "values": [],
+   "metadata_names": [],
+   "filters": {},
+   "text_filters": {
+    "error": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} |(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:0|1|2|3)\\\\b)\"",
+    "warning": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} |(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:4)\\\\b)\"",
+    "warning_or_worse": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} |(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:4|0|1|2|3)\\\\b)\""
+   },
+   "unclassified": [],
+   "shapes": {
+    "json": 3,
+    "logfmt": 0,
+    "other": 0,
+    "fields": [
+     {
+      "name": "msg",
+      "kind": "text",
+      "in": "json"
+     }
+    ]
+   },
+   "numbered": {
+    "name": "log.severity",
+    "in": "json",
+    "lines": 3,
+    "values": [
+     {
+      "value": "3",
+      "lines": 1
+     },
+     {
+      "value": "4",
+      "lines": 1
+     },
+     {
+      "value": "6",
+      "lines": 1
+     }
+    ],
+    "numbers": {
+     "errors": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "warnings": [
+      "4"
+     ]
+    }
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "victorialogs text sixty",
+  "levels": {
+   "lines": 3,
+   "with_level": 0,
+   "name": "",
+   "kind": "",
+   "values": [],
+   "metadata_names": [],
+   "filters": {},
+   "text_filters": {
+    "error": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} |(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:50|60)\\\\b|(?:^|\\\\s)log\\\\.severity=\\\"?(?:50|60)\\\\b)\"",
+    "warning": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} |(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:40)\\\\b|(?:^|\\\\s)log\\\\.severity=\\\"?(?:40)\\\\b)\"",
+    "warning_or_worse": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} |(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:40|50|60)\\\\b|(?:^|\\\\s)log\\\\.severity=\\\"?(?:40|50|60)\\\\b)\""
+   },
+   "unclassified": [],
+   "shapes": {
+    "json": 2,
+    "logfmt": 1,
+    "other": 0,
+    "fields": [],
+    "hidden": 1
+   },
+   "numbered": {
+    "name": "log.severity",
+    "in": "json",
+    "lines": 3,
+    "values": [
+     {
+      "value": "30",
+      "lines": 1
+     },
+     {
+      "value": "50",
+      "lines": 1
+     },
+     {
+      "value": "60",
+      "lines": 1
+     }
+    ],
+    "numbers": {
+     "errors": [
+      "50",
+      "60"
+     ],
+     "warnings": [
+      "40"
+     ]
+    }
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "victorialogs joined",
+  "levels": {
+   "lines": 4,
+   "with_level": 1,
+   "name": "application.service.log.severity",
+   "kind": "field",
+   "values": [
+    {
+     "value": "info",
+     "lines": 1
+    }
+   ],
+   "metadata_names": [],
+   "filters": {
+    "error": "(\"application.service.log.severity\":~\"(?i)^(error|err|fatal|panic|critical|crit|emerg|alert)$\" or _msg:~\"(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:50|60)\\\\b|(?:^|\\\\s)log\\\\.severity=\\\"?(?:50|60)\\\\b)\")",
+    "warning": "(\"application.service.log.severity\":~\"(?i)^(warn|warning)$\" or _msg:~\"(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:40)\\\\b|(?:^|\\\\s)log\\\\.severity=\\\"?(?:40)\\\\b)\")",
+    "warning_or_worse": "(\"application.service.log.severity\":~\"(?i)^(warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)$\" or _msg:~\"(?i:\\\"log\\\\.severity\\\"\\\\s*:\\\\s*\\\"?(?:40|50|60)\\\\b|(?:^|\\\\s)log\\\\.severity=\\\"?(?:40|50|60)\\\\b)\")"
+   },
+   "text_filters": {
+    "error": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} \"",
+    "warning": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} \"",
+    "warning_or_worse": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} \""
+   },
+   "unclassified": [],
+   "shapes": {
+    "json": 2,
+    "logfmt": 1,
+    "other": 1,
+    "fields": [],
+    "hidden": 1
+   },
+   "numbered": {
+    "name": "log.severity",
+    "in": "json",
+    "lines": 3,
+    "values": [
+     {
+      "value": "30",
+      "lines": 1
+     },
+     {
+      "value": "50",
+      "lines": 1
+     },
+     {
+      "value": "60",
+      "lines": 1
+     }
+    ],
+    "numbers": {
+     "errors": [
+      "50",
+      "60"
+     ],
+     "warnings": [
+      "40"
+     ]
+    }
+   },
+   "failed": ""
+  }
+ },
+ {
+  "case": "victorialogs stored numbers",
+  "levels": {
+   "lines": 2,
+   "with_level": 2,
+   "name": "application.service.log.severity",
+   "kind": "field",
+   "values": [
+    {
+     "value": "30",
+     "lines": 1
+    },
+    {
+     "value": "60",
+     "lines": 1
+    }
+   ],
+   "metadata_names": [],
+   "filters": {
+    "error": "\"application.service.log.severity\":~\"(?i)^(error|err|fatal|panic|critical|crit|emerg|alert|50|60)$\"",
+    "warning": "\"application.service.log.severity\":~\"(?i)^(warn|warning|40)$\"",
+    "warning_or_worse": "\"application.service.log.severity\":~\"(?i)^(warn|warning|error|err|fatal|panic|critical|crit|emerg|alert|40|50|60)$\""
+   },
+   "text_filters": {
+    "error": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EF]\\\\d{4} \"",
+    "warning": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning)\\\\b|\\\\[(?:warn|warning)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING)\\\\b|^[W]\\\\d{4} \"",
+    "warning_or_worse": "_msg:~\"(?i:\\\\b(?:level|lvl|severity|loglevel)[\\\"']?\\\\s*[=:]\\\\s*[\\\"']?(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b|\\\\[(?:warn|warning|error|err|fatal|panic|critical|crit|emerg|alert)\\\\b)|(?:\\\\b|\\\\x1b\\\\[[0-9;]*m)(?:WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\\\\b|^[EFW]\\\\d{4} \""
+   },
+   "unclassified": [],
+   "stored_numbers": {
+    "errors": [
+     "50",
+     "60"
+    ],
+    "warnings": [
+     "40"
+    ]
+   },
+   "failed": ""
+  }
+ }
+]

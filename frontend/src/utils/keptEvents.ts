@@ -5,7 +5,8 @@ import { replaceEqualDeep } from '@tanstack/react-query'
 
 type Fields = Record<string, unknown>
 
-// What a reason says when the events are not the caller's to read: nothing held of them stays then.
+// Nothing held stays when the events are not the caller's to read. The server says so in events_refused; one that does
+// not say it (an older one) is read by the words of its reason.
 const REFUSED = /forbidden|unauthorized|asked for the client to provide credentials/i
 
 export const EVENTS_READ_BEFORE = 'Could not read the events again; these are the ones read before.'
@@ -15,7 +16,7 @@ const readFor = new WeakMap<unknown[], string>()
 
 const fields = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Fields) : undefined)
 
-// An answer without a uid (Ingress, EndpointSlice, NetworkPolicy, a generic object) says when its object was created.
+// An answer without a uid (EndpointSlice, a generic object) says when its object was created.
 function objectOf(answer: Fields | undefined): string {
   if (typeof answer?.uid === 'string' && answer.uid) return `uid ${answer.uid}`
   if (typeof answer?.created_at === 'string' && answer.created_at) return `created ${answer.created_at}`
@@ -35,7 +36,8 @@ export function keepEvents(held: unknown, answer: unknown): unknown {
   const before = fields(held)
   const next = fields(answer)
   const object = objectOf(next)
-  const keeps = !!next && typeof next.events_error === 'string' && next.events === undefined && !REFUSED.test(next.events_error) &&
+  const keeps = !!next && typeof next.events_error === 'string' && next.events === undefined &&
+    !(typeof next.events_refused === 'boolean' ? next.events_refused : REFUSED.test(next.events_error)) &&
     Array.isArray(before?.events) && !!object && object === (readFor.get(before.events) ?? objectOf(before))
   const shared = replaceEqualDeep(held, keeps ? { ...next, events: before!.events } : answer)
   const events = fields(shared)?.events

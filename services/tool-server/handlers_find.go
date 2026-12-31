@@ -278,7 +278,7 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		if !slices.ContainsFunc(matches, func(m map[string]string) bool { return m["kind"] == kind }) {
 			continue
 		}
-		several, _, err := kindsNamed(ctx, headers, kind, false)
+		several, _, err := kindsNamed(ctx, headers, kind)
 		if err != nil {
 			break // a failed read is not kept: the next kind would read again
 		}

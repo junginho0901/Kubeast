@@ -24,6 +24,7 @@ import { usePagination } from '@/components/resource-detail/usePagination'
 import { pagerNav } from '@/components/resource-detail/useServerPods'
 import { formatDuration, formatWhen } from '@/pages/admin/accessRequestFormat'
 import { parseNamespaceList } from '@/utils/namespaceScope'
+import { addonList, addonNames } from '@/utils/clusterAddons'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { MY_REQUESTS_PER_PAGE, myRequestsKey, myRequestsQuery } from './myRequestPages'
@@ -200,6 +201,12 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
                   <div className="text-sm text-fg-neutral break-all">{cluster.display_name}</div>
                   <div className="text-xs text-fg-neutral-muted">
                     {current || tr('accessRequests.mine.noRole', 'No role')}
+                    {addonList(me?.cluster_addons?.[cluster.id]).length > 0 && (
+                      <span data-testid={`account-cluster-addons-${cluster.id}`}>
+                        {` · ${addonNames(me?.cluster_addons?.[cluster.id])}`}
+                        {!!myNamespaces[cluster.id]?.length && ` (${tr('clusterAddon.noEffect', 'no effect: limited to namespaces')})`}
+                      </span>
+                    )}
                     {active?.expires_at && (
                       <span className="ml-2 text-fg-warning-contrast" data-testid={`account-cluster-until-${cluster.id}`}>
                         {tr('accessRequests.until', 'until {{time}}', { time: formatWhen(active.expires_at) })}

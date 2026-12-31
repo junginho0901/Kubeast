@@ -31,13 +31,14 @@ import InfraMap from '@/pages/InfraMap'
 const status = { pods: 200, nodes: 200 }
 let routes404 = ''
 let over = false
+let sick = 0
 const failure = (s: number) => Object.assign(new Error(`x${s}`), { response: { status: s, data: { detail: `boom ${s}` } } })
 client.defaults.adapter = (async (config) => {
   const url = String(config.url)
   const ok = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config })
   if (url === '/cluster/pods/map') {
     if (status.pods !== 200) throw failure(status.pods)
-    return ok({ nodes: ['n1'], namespaces: ['shop'], owners: [], labels: [], reasons: ['Running'], pods: over ? [] : [['old-pod', 0, 0, -1, -1, 0, 0, 0, 0]], read_namespaces: null, total: over ? 3001 : 1, limit: 3000, over, revision: 'r', source: 'index' })
+    return ok({ nodes: ['n1'], namespaces: ['shop'], owners: [], labels: [], reasons: ['Running'], pods: over ? [] : [['old-pod', 0, 0, -1, -1, 0, 0, 0, 0], ...Array.from({ length: sick }, (_, i) => [`sick-${String(i).padStart(2, '0')}`, 0, 0, -1, -1, 1, 0, 0, 0])], read_namespaces: null, total: over ? 3001 : 1, limit: 3000, over, revision: 'r', source: 'index' })
   }
   if (url === '/cluster/nodes') {
     if (status.nodes !== 200) throw failure(status.nodes)
@@ -53,6 +54,7 @@ afterEach(async () => {
   mounted = null
   status.pods = status.nodes = 200
   over = false
+  sick = 0
   routes404 = ''
   layers.length = 0
 })
@@ -121,6 +123,15 @@ describe('?selected=', () => {
   })
 })
 
+describe('the header', () => {
+  it('centres the words of the Cluster View link like those of the buttons beside it', async () => {
+    await open()
+    // the header is drawn before the notice that holds the same link
+    const link = mounted!.findAll((n) => n.nodeName === 'A' && n.attributes.href === '/cluster-view')[0]
+    expect(link?.attributes.class).toContain('inline-flex items-center')
+  })
+})
+
 describe('nodes that were not read', () => {
   it('the node count is said to come from the pods', async () => {
     status.nodes = 500
@@ -138,5 +149,25 @@ describe('a 404 of the HTTPRoute list', () => {
   it('of a cluster without the Gateway API says nothing', async () => {
     routes404 = 'Gateway API not available'
     expect(await open()).not.toContain('HTTPRoutes: could not be read')
+  })
+})
+
+describe('what the chat is told of the objects with a problem', () => {
+  it('each is named with its kind, Namespace and why, beside the counts', async () => {
+    sick = 2
+    await open()
+    expect(base()?.data?.warnings).toBe(2)
+    expect(base()?.data?.problematic_items).toEqual([
+      { kind: 'Pod', name: 'sick-00', namespace: 'shop', state: 'warn', reason: 'Running' },
+      { kind: 'Pod', name: 'sick-01', namespace: 'shop', state: 'warn', reason: 'Running' },
+    ])
+    expect(base()?.data?.problematic_total).toBeUndefined()
+  })
+  it('past eight the first ones are sent and the total is said', async () => {
+    sick = 11
+    await open()
+    expect(base()?.data?.problematic_items).toHaveLength(8)
+    expect(base()?.data?.problematic_total).toBe(11)
+    expect(base()?.data?.problematic_scope).toBe('the first 8 only')
   })
 })

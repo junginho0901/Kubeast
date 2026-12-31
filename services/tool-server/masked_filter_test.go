@@ -269,6 +269,10 @@ func TestAnExpressionKubectlComputesReadsMaskedObjects(t *testing.T) {
 func TestALogReadWholeKeepsAKeyBlockAndASearchedValueMasked(t *testing.T) {
 	secretsMasked(t)
 	wholeOn(t)
+	// the answer says when the log was read, to the second
+	was := wholeLogNow
+	wholeLogNow = func() time.Time { return logDay.Add(3 * time.Hour) }
+	t.Cleanup(func() { wholeLogNow = was })
 	for _, search := range []string{"", "aaaa", "zzzz", "password: aaaa", "KEY"} {
 		read := func(c string) string {
 			texts := append([]string{"INFO start"}, strings.Split(strings.TrimRight(secretPEM(c), "\n"), "\n")...)

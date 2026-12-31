@@ -293,7 +293,7 @@ CLUSTER_WIDE_TOOLS = frozenset({
 KUBEAST_RECORD_TOOLS = frozenset({"audit_search", "access_review", "ai_usage", "access_requests", "audit_integrity", "investigations", "ai_models", "session_recordings"})
 
 # Tool-server's handler or k8s-service's route keeps these inside the grant, so they pass without naming a namespace.
-NAMESPACE_AWARE_TOOLS = frozenset({"k8s_find_resource", "issues", "cost", "gitops_status", "storage_summary", "timeline", "gpu", "get_cluster_overview"})
+NAMESPACE_AWARE_TOOLS = frozenset({"k8s_find_resource", "issues", "cost", "gitops_status", "storage_summary", "timeline", "gpu", "get_cluster_overview", "applications"})
 
 # With the switch (chart features.prometheus.namespaceScopedReads) k8s-service adds the grant's namespaces to every
 # selector of a limited caller's Prometheus read, so these three pass without a namespace, as NAMESPACE_AWARE_TOOLS do.

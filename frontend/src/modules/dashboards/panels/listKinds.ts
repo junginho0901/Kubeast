@@ -93,6 +93,21 @@ export function dashListOptions(panel: Panel): DashListOptions {
   return { maxItems: whole(o.maxItems, LIST_ITEMS_DEFAULT, LIST_ITEMS_MAX), query: text(o.query), tags, folder: text(o.folder) }
 }
 
+/** The sections a dashboard list shows (Grafana's switches); null where none of the three is written: the one list, as before. */
+export function dashSections(panel: Panel): { starred: boolean; recent: boolean; search: boolean } | null {
+  const o = optionsOf(panel)
+  if (o.showStarred === undefined && o.showRecentlyViewed === undefined && o.showSearch === undefined) return null
+  return { starred: flag(o.showStarred, false), recent: flag(o.showRecentlyViewed, false), search: flag(o.showSearch, false) }
+}
+
+/** How the dashboard's own notes are listed with the events; null unless showNotes is on. A note is listed when it has every tag named. */
+export function noteListOptions(panel: Panel): { tags: string[]; showTags: boolean; showTime: boolean; showUser: boolean } | null {
+  const o = optionsOf(panel)
+  if (o.showNotes !== true) return null
+  const tags = Array.isArray(o.tags) ? o.tags.filter((x): x is string => typeof x === 'string' && x !== '') : []
+  return { tags, showTags: flag(o.showTags, true), showTime: flag(o.showTime, true), showUser: flag(o.showUser, true) }
+}
+
 export interface AnnoListOptions {
   limit: number
   // only the dashboard's time range; else the last day

@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
@@ -24,6 +25,37 @@ type RoleHandler struct {
 	repo       *repository.Repository
 	auditStore audit.Store
 	boundSlugs map[string]struct{}
+	// cfg is read for the built-in admin's switch and the role names single sign-on gives (SetSignInSettings).
+	cfg config.Config
+}
+
+// SetSignInSettings gives the handler the sign-in settings its checks read while the built-in admin is off.
+func (h *RoleHandler) SetSignInSettings(cfg config.Config) { h.cfg = cfg }
+
+// ssoRoleSetting is the setting through which single sign-on gives the role of this name, "" when none does or while
+// the built-in admin is on: taking the name away would fail those sign-ins (oidc_role_missing).
+func (h *RoleHandler) ssoRoleSetting(name string) string {
+	if !h.cfg.AdminTurnedOff() || !h.cfg.OIDC.Enabled {
+		return ""
+	}
+	for _, role := range h.cfg.OIDC.RoleMapping {
+		if role == name {
+			return "auth.oidc.roleMapping"
+		}
+	}
+	if h.cfg.OIDC.DefaultRole == name {
+		return "auth.oidc.defaultRole"
+	}
+	return ""
+}
+
+// refuseSSORoleName answers a rename or deletion of a role single sign-on gives by name.
+func refuseSSORoleName(w http.ResponseWriter, name, setting string) {
+	response.JSON(w, http.StatusConflict, map[string]string{
+		"detail":  fmt.Sprintf("Single sign-on gives the role %q by name (%s) and the built-in admin account is off. Change the chart value first, then rename or delete the role.", name, setting),
+		"code":    "sso_role_name",
+		"setting": setting,
+	})
 }
 
 // NewRoleHandler takes the role names the chart binds on the clusters
@@ -174,7 +206,7 @@ func (h *RoleHandler) grantedRoleCeiling(ctx context.Context, actor auth.TokenPa
 
 // tokensEndedBy says whose issued tokens a role edit makes wrong. A token carries
 // a grant's whole permission list and its role's name, from which the cluster
-// group comes, and of a global role only "*" and admin.* (buildPermissionMatrix).
+// group comes, and of a global role only "*" and admin.* (permissionMatrixOf).
 // Only what was taken away ends a session: an added key reaches holders at their
 // next refresh, and a description changes nothing a token holds.
 func tokensEndedBy(existing *model.RoleWithPermissions, name string, perms []string) repository.RoleTokens {
@@ -343,9 +375,15 @@ func (h *RoleHandler) CreateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	asked := holdsAdminPermission(req.Permissions)
+	if asked && askAdminRecentSignIn(w, r, h.cfg, h.repo, h.auditStore, payload, auditEvent{action: "admin.roles.create", targetType: "role",
+		after: roleState(req.Name, req.Description, req.Permissions)}) {
+		return
+	}
+
 	role, err := h.repo.CreateRole(r.Context(), req.Name, req.Description, req.Permissions)
 	err = h.takenOnSave(r.Context(), req.Name, 0, err)
-	ev := auditEvent{action: "admin.roles.create", targetType: "role", after: roleState(req.Name, req.Description, req.Permissions), err: err}
+	ev := auditEvent{action: "admin.roles.create", targetType: "role", after: provedIf(asked, payload, roleState(req.Name, req.Description, req.Permissions)), err: err}
 	if role != nil {
 		ev.targetID = strconv.Itoa(role.ID)
 	}
@@ -456,23 +494,61 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	role, err := h.repo.UpdateRole(r.Context(), id, name, req.Description, req.Permissions, tokensEndedBy(existing, name, req.Permissions))
+	if name != existing.Name {
+		if setting := h.ssoRoleSetting(existing.Name); setting != "" {
+			writeAudit(h.auditStore, r, payload, auditEvent{action: "admin.roles.update", targetType: "role", targetID: strconv.Itoa(id),
+				before: roleState(existing.Name, existing.Description, existing.Permissions), after: roleState(name, req.Description, req.Permissions), err: errors.New("sso_role_name")})
+			refuseSSORoleName(w, existing.Name, setting)
+			return
+		}
+	}
+
+	// Admin permissions reach everyone who holds the role, and single sign-on finds a role by its name: adding one, or
+	// renaming a role that has one, asks for a recent proof. Taking away does not.
+	renamesAdmin := name != existing.Name && (holdsAdminPermission(existing.Permissions) || holdsAdminPermission(req.Permissions))
+	asked := renamesAdmin || addsAdminPermission(existing.Permissions, req.Permissions)
+	if asked && askAdminRecentSignIn(w, r, h.cfg, h.repo, h.auditStore, payload, auditEvent{action: "admin.roles.update", targetType: "role", targetID: strconv.Itoa(id),
+		before: roleState(existing.Name, existing.Description, existing.Permissions), after: roleState(name, req.Description, req.Permissions)}) {
+		return
+	}
+
+	rule := AdminRule(h.cfg)
+	role, err := h.repo.UpdateRoleKeepingAdmin(r.Context(), rule, id, name, req.Description, req.Permissions, tokensEndedBy(existing, name, req.Permissions))
 	err = h.takenOnSave(r.Context(), name, id, err)
 	writeAudit(h.auditStore, r, payload, auditEvent{
 		action: "admin.roles.update", targetType: "role", targetID: strconv.Itoa(id),
 		before: roleState(existing.Name, existing.Description, existing.Permissions),
-		after:  roleState(name, req.Description, req.Permissions), err: err,
+		after:  provedIf(asked, payload, roleState(name, req.Description, req.Permissions)), err: err,
 	})
 	var taken *nameTaken
 	if errors.As(err, &taken) {
 		refuseTakenName(w, taken)
 		return
 	}
+	if errors.Is(err, repository.ErrLastAdmin) {
+		refuseLastAdmin(w)
+		return
+	}
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, role)
+	response.JSON(w, http.StatusOK, h.updatedRole(r.Context(), payload, rule, role))
+}
+
+// updatedRole is the answer of a role edit: to the editor of their own role, while the built-in admin is off, it adds
+// the admins who can still get in.
+func (h *RoleHandler) updatedRole(ctx context.Context, payload auth.TokenPayload, rule *repository.AdminRule, role *model.RoleWithPermissions) any {
+	answer := struct {
+		*model.RoleWithPermissions
+		*model.AdminsLeft
+	}{RoleWithPermissions: role}
+	if rule != nil {
+		if actor, err := h.repo.GetUserByID(ctx, payload.UserID); err == nil && actor != nil && actor.RoleID == role.ID {
+			answer.AdminsLeft = adminsLeft(ctx, h.repo, rule)
+		}
+	}
+	return answer
 }
 
 // DeleteRole handles DELETE /auth/admin/roles/{id}
@@ -520,6 +596,12 @@ func (h *RoleHandler) DeleteRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if setting := h.ssoRoleSetting(existing.Name); setting != "" {
+		writeAudit(h.auditStore, r, payload, auditEvent{action: "admin.roles.delete", targetType: "role", targetID: strconv.Itoa(id),
+			before: roleState(existing.Name, existing.Description, existing.Permissions), err: errors.New("sso_role_name")})
+		refuseSSORoleName(w, existing.Name, setting)
+		return
+	}
 	err = h.repo.DeleteRole(r.Context(), id)
 	writeAudit(h.auditStore, r, payload, auditEvent{
 		action: "admin.roles.delete", targetType: "role", targetID: strconv.Itoa(id),
@@ -679,6 +761,7 @@ func consolePermissions() []permissionCategory {
 			{"ai.tool.network_drops", "Read tool: network drops by reason and peer (Hubble metrics)"},
 			{"ai.tool.network_top_flows", "Read tool: top talkers from AWS Network Flow Monitor"},
 			{"ai.tool.resource_graph", "Read tool: a namespace's resource graph"},
+			{"ai.tool.applications", "Read tool: applications and their status"},
 			{"ai.tool.timeline", "Read tool: change history (events and rollouts)"},
 			{"ai.tool.gpu", "Read tool: GPU and DRA summary"},
 			{"ai.tool.anomaly_rank", "Read tool: what differs from the window before, ranked"},
@@ -723,6 +806,7 @@ func dashboardsPermissions() []permissionCategory {
 		{115, "Dashboards", []perm{
 			{"resource.dashboard.read", "View the dashboards of the cluster (the dashboards module)"},
 			{"resource.dashboard.write", "Create, change, delete and restore the dashboards of the cluster (the dashboards module)"},
+			{"resource.dashboard.manage", "Change the view-only dashboards of the cluster, see its view-only team dashboards, and choose who else may edit (the dashboards module)"},
 			{"ai.tool.dashboards_search", "Read tool: find dashboards (also needs viewing the dashboards)"},
 			{"ai.tool.dashboards_get", "Read tool: one dashboard's panels, queries and variables (also needs viewing the dashboards)"},
 			{"ai.tool.dashboards_signal_links", "Read tool: a span's logs, metrics and pod, and a pod's traces, as the trace view links them (also needs viewing pods)"},

@@ -5,6 +5,8 @@
 
 package k8s
 
+import "github.com/junginho0901/kubeast/services/pkg/gitops"
+
 // buildResourceGraphResponse converts the accumulated nodeMap + edges into the
 // final response payload. Edges are deduplicated by (source, target, type)
 // triple; node fields are emitted only when non-empty to keep the JSON compact.
@@ -52,6 +54,12 @@ func buildResourceGraphResponse(nodeMap map[string]rgNode, edges []rgEdge) map[s
 		if n.HostNetwork {
 			node["hostNetwork"] = true
 		}
+		if n.GroupKey != "" {
+			node["groupKey"] = n.GroupKey
+		}
+		if n.GroupNotRead {
+			node["groupNotRead"] = true
+		}
 		if n.Group {
 			node["group"] = true
 			node["count"] = n.Count
@@ -81,4 +89,27 @@ func buildResourceGraphResponse(nodeMap map[string]rgNode, edges []rgEdge) map[s
 		"nodes": nodeList,
 		"edges": edgeList,
 	}
+}
+
+// graphGroupNames says once what each application's key stands for, from the boxes of the answer only. Where the
+// boxes of a key were named by different marks, the earliest one is told.
+func graphGroupNames(nodeMap map[string]rgNode) map[string]interface{} {
+	apps := map[string]*gitops.App{}
+	for _, id := range sortedKeys(nodeMap) {
+		if a := nodeMap[id].app; a != nil {
+			apps[a.Key] = earlierApp(apps[a.Key], a)
+		}
+	}
+	out := map[string]interface{}{}
+	for key, a := range apps {
+		name := map[string]interface{}{"name": a.Name, "source": a.Source}
+		if a.Namespace != "" {
+			name["namespace"] = a.Namespace
+		}
+		if a.Installation != "" {
+			name["installation"] = a.Installation
+		}
+		out[key] = name
+	}
+	return out
 }

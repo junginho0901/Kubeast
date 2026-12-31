@@ -22,6 +22,7 @@ import { ResourceClaimTemplatesFilters } from './resourceclaimtemplates/Resource
 import { ResourceClaimTemplatesTable } from './resourceclaimtemplates/ResourceClaimTemplatesTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { PageHead } from '@/components/ui/PageHead'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -48,7 +49,7 @@ export default function ResourceClaimTemplates() {
     staleTime: 30000,
   })
 
-  const { data: resourceClaimTemplates, isLoading } = useQuery({
+  const { data: listedResourceClaimTemplates, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['gpu', 'resourceclaimtemplates', selectedNamespace],
     queryFn: () => (
@@ -57,6 +58,8 @@ export default function ResourceClaimTemplates() {
         : api.getResourceClaimTemplates(selectedNamespace, false)
     ),
   })
+  const appFilter = useAppFilter('resourceclaimtemplates', { namespace: selectedNamespace, rows: listedResourceClaimTemplates, listKey: ['gpu', 'resourceclaimtemplates', selectedNamespace] })
+  const resourceClaimTemplates = appFilter.rows
   const { has } = usePermission()
   // a list the cluster refused counts nothing: the card says "-"
   const forbidden = useForbidden('resourceclaimtemplates')
@@ -137,7 +140,7 @@ export default function ResourceClaimTemplates() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -157,7 +160,8 @@ export default function ResourceClaimTemplates() {
       source: 'base' as const,
       summary: `${nsLabel} ResourceClaimTemplate: ${total} (DRA)`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedResourceClaimTemplates as unknown as Record<string, unknown>[], {
           total: sortedResourceClaimTemplates.length,
@@ -172,14 +176,14 @@ export default function ResourceClaimTemplates() {
         }),
       },
     }
-  }, [resourceClaimTemplates, pagedResourceClaimTemplates, sortedResourceClaimTemplates.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [resourceClaimTemplates, pagedResourceClaimTemplates, sortedResourceClaimTemplates.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['gpu', 'resourceclaimtemplates', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['gpu', 'resourceclaimtemplates', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllResourceClaimTemplates(true)
-      : api.getResourceClaimTemplates(selectedNamespace, true)))
+      : api.getResourceClaimTemplates(selectedNamespace, true))))
 
   const createResourceClaimTemplateYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -235,7 +239,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('resourceClaimTemplatesPage.searchPlaceholder', 'Search by ResourceClaimTemplate name or namespace…')}
         allNamespacesLabel={tr('resourceClaimTemplatesPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-1 gap-3 shrink-0">
         <Stat data-list-summary-card="" label={tr('resourceClaimTemplatesPage.stats.total', 'Total')} value={summary.total} />
@@ -250,27 +257,29 @@ spec:
         </p>
       )}
 
-      <ResourceClaimTemplatesTable
-        pagedResourceClaimTemplates={pagedResourceClaimTemplates}
-        sortedResourceClaimTemplatesLength={sortedResourceClaimTemplates.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <ResourceClaimTemplatesTable
+          pagedResourceClaimTemplates={pagedResourceClaimTemplates}
+          sortedResourceClaimTemplatesLength={sortedResourceClaimTemplates.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { displayParts, mapValue, thresholdToken, tokenColor } from '../format'
+import { tokenColor } from '../format'
 import StatTileMenu from './StatTileMenu'
 import WithValueLinks from './WithValueLinks'
 import { itemCount, NO_VALUE_LINKS, type ItemsFor } from './valueItems'
 import { seriesLinkRow } from './dataLinks'
 import { useTranslation } from 'react-i18next'
 import { calcOf, fieldFor, optionsOf, valueColouring, valueToken, type PanelProps } from './common'
-import { statSummary } from './summary'
-import { dataSpan, hiddenHover, nameTitle, orientationOf, seriesRange, statFlagsOf, tilesGrid, valueSet } from './valueOptions'
+import { statReading, statSummary } from './summary'
+import { textSizes, type TextSizes } from './numberLook'
+import { dataSpan, hiddenHover, nameTitle, orientationOf, statFlagsOf, tilesGrid, valueSet } from './valueOptions'
 import ValuesCut from './ValuesCut'
-import { colourOf, DEFAULT_STAT_THRESHOLDS, figureColour, usesWideLayout, isWideTile, percentChangeOf, percentChangeText, percentChangeToken, fittedPx, sparkPoints, statUnitPx, statValuePx, tintOf } from './statLayout'
+import { colourOf, figureColour, usesWideLayout, isWideTile, percentChangeOf, percentChangeText, percentChangeToken, fittedPx, sparkPoints, statUnitPx, statValuePx, tintOf } from './statLayout'
 import { withGaps } from '../gaps'
 import { useBox, usePanelHeight } from '../screenHooks'
 
@@ -32,26 +33,18 @@ function StatBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor: 
   const graphMode = typeof o.graphMode === 'string' ? o.graphMode : 'area'
   const textMode = typeof o.textMode === 'string' ? o.textMode : 'auto'
   const colouring = valueColouring(panel)
-  const byThresholds = colouring === 'thresholds'
   const set = useMemo(() => valueSet(panel, result.frames), [panel, result.frames])
   // read once for the whole panel, not once for each tile
   const span = useMemo(() => dataSpan(set.frames), [set.frames])
   const items = set.entries.map(({ frame, value }, i) => {
     const field = fieldFor(panel, frame, i)
-    // the standard options' Min and Max: the field's own, else the smallest and largest value of all the series
-    const { min, max } = seriesRange(field, span)
-    // a string expression's text stands where its value would
-    // (the field's value mappings go over it as they go over a value: a text, a range of none, a regex)
-    const mappedText = frame.text !== undefined ? mapValue(frame.text, field.mappings) : undefined
-    const shown = frame.text !== undefined ? { prefix: '', text: mappedText?.text ?? frame.text, suffix: '', token: mappedText?.token } : displayParts(value, field, panel.fieldDefaults?.noValue)
-    // a panel that names no thresholds takes the default's base step, green, as Grafana's does
-    const thresholds = field.thresholds?.steps?.length ? field.thresholds : DEFAULT_STAT_THRESHOLDS
-    const state = shown.token ?? (byThresholds ? thresholdToken(value, thresholds, min, max) : undefined)
+    const { min, max, shown, thresholds, state } = statReading(panel, field, frame, value, span)
     return { frame, field, value, shown, state, token: shown.token ?? valueToken({ ...field, thresholds }, value, min, max, colouring) }
   })
   const showName = (n: number) => textMode === 'value_and_name' || textMode === 'name' || (textMode === 'auto' && (n > 1 || !panel.title))
   const showValue = textMode !== 'name' && textMode !== 'none'
   const flags = statFlagsOf(o)
+  const sizes = textSizes(panel)
   const links = rowEnv ? panel.fieldDefaults?.links : undefined
   return (
     <ValuesCut shown={items.length} cut={set.cut}>
@@ -69,7 +62,8 @@ function StatBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor: 
           centered={flags.justify === 'center'}
           values={graphMode === 'area' ? withGaps([frame])[0].values : []}
           token={token}
-          tinted={tintOf(colorMode) && !!token && token.startsWith('state-')}
+          sizes={sizes}
+          tinted={tintOf(colorMode) && !!token && token.startsWith('state-') ? (colorMode === 'background_solid' ? 40 : 22) : 0}
           coloured={colourOf(colorMode) && !!token && token !== 'neutral'}
           summary={statSummary(t, field, frame.values, state, graphMode === 'area')}
           menu={(() => {
@@ -84,7 +78,7 @@ function StatBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor: 
   )
 }
 
-function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, centered, values, token, tinted, coloured, summary, menu }: {
+function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, centered, values, token, sizes, tinted, coloured, summary, menu }: {
   // the button over the whole tile where the value has links
   menu: ReactNode
   name: string
@@ -102,7 +96,9 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
   centered: boolean
   values: (number | null)[]
   token: string
-  tinted: boolean
+  sizes: TextSizes
+  // the share of the state colour mixed into the box's ground, 0 for none
+  tinted: number
   coloured: boolean
   summary: string
 }) {
@@ -114,9 +110,11 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
   const sideBySide = wide && !!name && isWideTile(box)
   const estimate = statValuePx(sideBySide ? { width: box.width / 2, height: box.height } : box, chars, panelHeight)
   const [fonts, setFonts] = useState(0)
-  const fitFor = `${fonts}|${sideBySide}|${estimate}|${box.width}|${shown?.prefix}${shown?.text}${shown?.suffix}`
+  const fitFor = `${fonts}|${sideBySide}|${estimate}|${sizes.value}|${box.width}|${shown?.prefix}${shown?.text}${shown?.suffix}`
   const [fit, setFit] = useState({ for: '', px: 0 })
-  const px = fit.for === fitFor ? fit.px : estimate
+  // a written value size stands, as far as the box holds it (the measuring below shrinks what is too wide)
+  const wanted = sizes.value === undefined ? estimate : box.height > 0 ? Math.min(sizes.value, Math.round(box.height * 0.85)) : sizes.value
+  const px = fit.for === fitFor ? fit.px : wanted
   const number = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const el = number.current
@@ -135,13 +133,13 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
       ref={ref}
       className={`relative flex min-h-0 min-w-0 overflow-hidden rounded-xl px-2 pt-1 ${sideBySide ? 'flex-row items-center gap-2' : 'flex-col'}`}
       data-layout={sideBySide ? 'wide' : 'stacked'}
-      style={tinted ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : undefined}
+      style={tinted ? { background: `color-mix(in srgb, ${tokenColor(token)} ${tinted}%, transparent)` } : undefined}
       data-testid="stat-value"
       data-token={token}
       title={hover || undefined}
     >
       {spark && <Sparkline values={values} token={token} widthPx={box.width} />}
-      {name && <span className={`relative truncate text-xs text-fg-neutral-muted ${centered && !sideBySide ? 'text-center' : ''}`} title={nameTitle(name, hover, shown !== null)} data-testid="stat-name">{name}</span>}
+      {name && <span className={`relative truncate text-xs text-fg-neutral-muted ${centered && !sideBySide ? 'text-center' : ''}`} title={nameTitle(name, hover, shown !== null)} style={sizes.title ? { fontSize: sizes.title } : undefined} data-testid="stat-name">{name}</span>}
       <div className={`relative flex min-h-0 min-w-0 flex-1 items-center ${alignLeft ? 'justify-start' : 'justify-center'} ${change !== null ? 'flex-col' : ''}`}>
         {shown && (
           <span className="flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-fg-neutral" style={{ fontSize: px }} title={hover || shown.prefix + shown.text + shown.suffix} data-testid="stat-figure">
@@ -151,7 +149,7 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
           </span>
         )}
         {change !== null && (
-          <span className="relative flex items-center gap-1 text-xs tabular-nums text-fg-neutral" data-testid="stat-change" data-direction={Math.round(change * 10) === 0 ? 'flat' : change > 0 ? 'up' : 'down'} data-token={changeToken} title={t('dashboards.chart.percentChange', { change: percentChangeText(change) })}>
+          <span className="relative flex items-center gap-1 text-xs tabular-nums text-fg-neutral" data-testid="stat-change" data-direction={Math.round(change * 10) === 0 ? 'flat' : change > 0 ? 'up' : 'down'} data-token={changeToken} style={sizes.percent ? { fontSize: sizes.percent } : undefined} title={t('dashboards.chart.percentChange', { change: percentChangeText(change) })}>
             <span aria-hidden className="text-xs" style={{ color: tokenColor(changeToken) }}>{Math.round(change * 10) === 0 ? '–' : change > 0 ? '▲' : '▼'}</span>
             {percentChangeText(change)}
           </span>

@@ -210,6 +210,8 @@ test.describe('namespace-scoped grant enforcement', () => {
         `/api/v1/cluster/resources/yaml?resource_type=namespaces&resource_name=${nsB}`,
         `/api/v1/cluster/events?namespace=${nsB}`,
         `/api/v1/cluster/resource-graph?namespaces=${nsA},${nsB}`,
+        `/api/v1/cluster/applications?namespaces=${nsA},${nsB}`,
+        `/api/v1/cluster/applications/objects?app=${nsB}%2Fany&namespaces=${nsB}`,
         `/api/v1/topology/namespace/${nsB}`,
         `/api/v1/helm/releases?namespace=${nsB}`,
         `/api/v1/helm/releases/${nsB}/any`,
@@ -254,7 +256,7 @@ test.describe('namespace-scoped grant enforcement', () => {
         involvedObject: { apiVersion: 'v1', kind: 'ConfigMap', namespace: nsB, name: 'cm-b' }, type: 'Warning', reason: 'E2EOutside', message: 'outside', count: 1,
         firstTimestamp: new Date().toISOString(), lastTimestamp: new Date().toISOString(), source: { component: 'e2e' },
       }))
-      for (const p of ['/api/v1/cluster/events', '/api/v1/cluster/resources?resource_type=configmaps', '/api/v1/cluster/resources?resource_type=configmaps&all_namespaces=true', '/api/v1/cluster/resources?resource_type=namespaces', `/api/v1/cluster/resource-graph?probe=${s}`]) {
+      for (const p of ['/api/v1/cluster/events', '/api/v1/cluster/resources?resource_type=configmaps', '/api/v1/cluster/resources?resource_type=configmaps&all_namespaces=true', '/api/v1/cluster/resources?resource_type=namespaces', `/api/v1/cluster/resource-graph?probe=${s}`, '/api/v1/cluster/applications']) {
         const res = await get(request, user, p)
         const text = await res.text()
         if (p.includes('resource_type=namespaces')) {

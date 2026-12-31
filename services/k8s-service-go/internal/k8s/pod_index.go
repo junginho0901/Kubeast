@@ -35,6 +35,7 @@ type podRow struct {
 	// the sums of the containers' limits, -1 when a container sets none (Monitoring Pods)
 	cpuLimitMilli, memLimitBytes int64
 	created, deleted             int64 // unix seconds; deleted 0 = not being deleted
+	failedAt                     int64 // unix seconds a Failed pod failed; 0 = not Failed or not told
 	ready, containers            uint16
 	restarts                     int32
 	health                       uint8 // podHealthOK, podHealthWarn, podHealthError
@@ -46,6 +47,9 @@ type podShared struct {
 	generateName, workloadKind, workloadName string
 	// what the pod names (podrow.ReferenceNames) joined by refSeparator, for the ConfigMap and Secret drawers' tables
 	configMaps, secrets string
+	// the owner's API group, and the annotations an application is read from (rgMarks joined by refSeparator), for the
+	// Applications screen
+	ownerGroup, marks string
 }
 
 const refSeparator = "\x1f"
@@ -118,7 +122,7 @@ func (in *interner) share(v podShared) *podShared {
 	if v == noShared {
 		return nil
 	}
-	v = podShared{in.get(v.generateName), in.get(v.workloadKind), in.get(v.workloadName), in.get(v.configMaps), in.get(v.secrets)}
+	v = podShared{in.get(v.generateName), in.get(v.workloadKind), in.get(v.workloadName), in.get(v.configMaps), in.get(v.secrets), in.get(v.ownerGroup), in.get(v.marks)}
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if p, ok := in.shared[v]; ok {
@@ -174,15 +178,57 @@ func toPodRow(p *corev1.Pod, in *interner) *podRow {
 	if w, ok := agentWorkload(p); ok {
 		shared.workloadKind, shared.workloadName = w.Kind, w.Name
 	}
+	if m := podMarks(p.Annotations, podTrackingAnnotation); m != nil {
+		shared.marks = strings.Join([]string{m.tracking, m.installation, m.helmName, m.helmNamespace}, refSeparator)
+	}
+	if ref := podOwnerRef(p); ref != nil {
+		shared.ownerGroup = appOwner(ref.APIVersion, ref.Kind, "", "").Group
+	}
 	r.shared = in.share(shared)
 	h, reason := podHealth(p)
 	r.health, r.healthReason = h, in.get(reason)
-	if ref := metav1.GetControllerOfNoCopy(p); ref != nil {
+	if p.Status.Phase == corev1.PodFailed {
+		r.failedAt = podFailedAt(p)
+	}
+	if ref := podOwnerRef(p); ref != nil {
 		r.ownerKind, r.ownerName = in.get(ref.Kind), ref.Name
-	} else if len(p.OwnerReferences) > 0 {
-		r.ownerKind, r.ownerName = in.get(p.OwnerReferences[0].Kind), p.OwnerReferences[0].Name
 	}
 	return r
+}
+
+// podFailedAt is the latest of when a container of p ended and when a condition that a failure changes did; 0 when none
+// is told. Other conditions, as a readiness gate's, may be written long after.
+func podFailedAt(p *corev1.Pod) int64 {
+	var at int64
+	for _, list := range [][]corev1.ContainerStatus{p.Status.InitContainerStatuses, p.Status.ContainerStatuses} {
+		for _, c := range list {
+			if t := c.State.Terminated; t != nil && !t.FinishedAt.IsZero() {
+				at = max(at, t.FinishedAt.Unix())
+			}
+		}
+	}
+	for _, c := range p.Status.Conditions {
+		switch c.Type {
+		case corev1.PodReady, corev1.ContainersReady, corev1.PodInitialized, corev1.PodScheduled, corev1.DisruptionTarget:
+		default:
+			continue
+		}
+		if !c.LastTransitionTime.IsZero() {
+			at = max(at, c.LastTransitionTime.Unix())
+		}
+	}
+	return at
+}
+
+// podOwnerRef is the pod's controller, else its first owner.
+func podOwnerRef(p *corev1.Pod) *metav1.OwnerReference {
+	if ref := metav1.GetControllerOfNoCopy(p); ref != nil {
+		return ref
+	}
+	if len(p.OwnerReferences) > 0 {
+		return &p.OwnerReferences[0]
+	}
+	return nil
 }
 
 func podLabelPairs(labels map[string]string) string {

@@ -86,3 +86,27 @@ async def test_the_chat_makes_no_card_for_an_argument_the_write_does_not_have(mo
         iteration=1, audit_actor=None, audit_http=None)
     assert json.loads(said)["status"] == "invalid_arguments" and "label_selector" in said
     assert not any("approval_required" in e for e in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("namespace", ["shop", ""])
+@pytest.mark.parametrize("target", [{"all": True}, {"resource_name": "x"}], ids=["every", "by-name"])
+@pytest.mark.parametrize("resource_type", ["all", "api-extensions", "gateway-api", "pods,all"])
+async def test_the_chat_makes_no_card_for_a_write_of_a_category(monkeypatch, resource_type, target, namespace):
+    from app.services.ai import permissions
+
+    monkeypatch.setattr(permissions, "tool_refusal", lambda *a: None)
+    monkeypatch.setattr(permissions, "may_request_approval", lambda *a: True)
+    monkeypatch.setattr(permissions, "effective_cluster", lambda service: "prod")
+
+    class _DB:
+        async def create_tool_approval(self, **kwargs):
+            raise AssertionError("a card was made")
+
+    service = SimpleNamespace(tool_server=SimpleNamespace(last_access=None, last_requests=None, last_redacted=None))
+    args = {"resource_type": resource_type, "namespace": namespace, **target}
+    events, _entry, said = await streaming._call_tool(
+        service, _DB(), SimpleNamespace(user_id="u1"), "s1", [], SimpleNamespace(cache={}), "k8s_delete_resource", args,
+        iteration=1, audit_actor=None, audit_http=None)
+    assert json.loads(said)["status"] == "invalid_arguments" and "is a kubectl category" in said
+    assert not any("approval_required" in e for e in events)

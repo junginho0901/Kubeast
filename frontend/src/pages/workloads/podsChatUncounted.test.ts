@@ -53,8 +53,8 @@ describe('what the chat is told of Pods the screen did not count', () => {
     expect(chat.summary).not.toMatch(/\d/)
     expect(chat.data.stats).toBeUndefined()
     expect(chat.data.stats_not_counted).toEqual(expect.any(String))
-    // the rows are of every namespace, as the screen says above its table, and the chat is told so of their total
-    expect(chat.data.stats_not_counted).toContain('the rows and total_count are of every namespace')
+    // the server cut neither to the namespaces nor to the application: the rows are of more than what was chosen
+    expect(chat.data.stats_not_counted).toContain('the rows and total_count are of more than the choice')
   })
 
   it('shows no count of the reasons either', async () => {

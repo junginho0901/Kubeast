@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type WebhookConfigInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -12,6 +13,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -56,10 +58,12 @@ export default function MutatingWebhookConfigurations() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: items, isLoading } = useQuery({
+  const { data: listedItems, isLoading } = useQuery({
     queryKey: ['cluster', 'mutatingwebhookconfigurations'],
     queryFn: rowsFirst(() => api.getMutatingWebhookConfigurations(false)),
   })
+  const appFilter = useAppFilter('mutatingwebhookconfigurations', { namespace: 'all', rows: listedItems, listKey: ['cluster', 'mutatingwebhookconfigurations'] })
+  const items = appFilter.rows
   const canCreate = useCanCreate('resource.mutatingwebhookconfiguration.create', { group: 'admissionregistration.k8s.io', resource: 'mutatingwebhookconfigurations' })
 
   useKubeWatchList({
@@ -134,7 +138,7 @@ export default function MutatingWebhookConfigurations() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -155,7 +159,8 @@ export default function MutatingWebhookConfigurations() {
       source: 'base' as const,
       summary: `MutatingWebhookConfiguration: ${total}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(paged as unknown as Record<string, unknown>[], {
           total: sorted.length,
@@ -170,12 +175,12 @@ export default function MutatingWebhookConfigurations() {
         }),
       },
     }
-  }, [items, paged, sorted.length, currentPage, rowsPerPage, searchQuery])
+  }, [items, paged, sorted.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', 'mutatingwebhookconfigurations'], () => api.getMutatingWebhookConfigurations(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', 'mutatingwebhookconfigurations'], () => api.getMutatingWebhookConfigurations(true))))
 
   const createYamlTemplate = `apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
@@ -227,15 +232,20 @@ webhooks:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small"
-          aria-label={tr('mutatingWebhooks.searchPlaceholder', 'Search by name…')}
-          placeholder={tr('mutatingWebhooks.searchPlaceholder', 'Search by name…')}
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-          className="w-full"
-        />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small"
+            aria-label={tr('mutatingWebhooks.searchPlaceholder', 'Search by name…')}
+            placeholder={tr('mutatingWebhooks.searchPlaceholder', 'Search by name…')}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            className="w-full"
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         <Stat label={tr('mutatingWebhooks.stats.total', 'Total configurations')} value={cards.total} />
@@ -251,44 +261,46 @@ webhooks:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={600}>
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th width={400} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('mutatingWebhooks.table.name', 'Name')}</Th>
-                <Th width={120} sort={sortKey === 'webhooksCount' && sortDir} onSort={() => handleSort('webhooksCount')} data-col="webhooksCount">{tr('mutatingWebhooks.table.webhooks', 'Webhooks')}</Th>
-                <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('mutatingWebhooks.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {paged.map((item, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined}
-                  key={item.name}
-                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
-                  {...openOnPress(() => openDetail({
-                    kind: 'MutatingWebhookConfiguration',
-                    name: item.name,
-                    rawJson: toRawJson(item),
-                  }))}
-                >
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{item.webhooks_count}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={600}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th width={400} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('mutatingWebhooks.table.name', 'Name')}</Th>
+                  <Th width={120} sort={sortKey === 'webhooksCount' && sortDir} onSort={() => handleSort('webhooksCount')} data-col="webhooksCount">{tr('mutatingWebhooks.table.webhooks', 'Webhooks')}</Th>
+                  <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('mutatingWebhooks.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={3} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {paged.map((item, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined}
+                    key={item.name}
+                    className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
+                    {...openOnPress(() => openDetail({
+                      kind: 'MutatingWebhookConfiguration',
+                      name: item.name,
+                      rawJson: toRawJson(item),
+                    }))}
+                  >
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{item.webhooks_count}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={3} label={t('common.loading')} />}
 
-              {sorted.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={3} resource="mutatingwebhookconfigurations" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - paged.length} columnCount={3} />
-          </Table>
-        </div>
-        <ListPager columnsId="cluster/mutating-webhooks" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+                {sorted.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={3} resource="mutatingwebhookconfigurations" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - paged.length} columnCount={3} />
+            </Table>
+          </div>
+          <ListPager columnsId="cluster/mutating-webhooks" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

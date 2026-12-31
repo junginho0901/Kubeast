@@ -4,8 +4,8 @@
 // cluster. Pure parts here; the reads and writes take the saved views' client as an argument.
 
 import type { LogSearchLine } from '@/services/api/types'
-import type { LogLevel } from '../panels/logLines'
-import { valueOf, type Field } from './facets'
+import { levelGroup, type LineLevel } from './levels'
+import { isLevelGroup, valueOf, type Field } from './facets'
 
 export interface Pin {
   field: Field
@@ -51,7 +51,7 @@ export interface PinnedValue {
 }
 
 /** The pinned values to show on top, each with how many of the lines read carry it (0 when none), the person's own before the shared, no value twice. */
-export function pinnedValues(sets: { mine?: PinSet; shared: PinSet[] }, lines: LogSearchLine[], levels: LogLevel[]): PinnedValue[] {
+export function pinnedValues(sets: { mine?: PinSet; shared: PinSet[] }, lines: LogSearchLine[], levels: LineLevel[]): PinnedValue[] {
   const seen = new Set<string>()
   const out: PinnedValue[] = []
   // each pinned field is counted over the lines once, whatever the number of pins on it
@@ -65,13 +65,14 @@ export function pinnedValues(sets: { mine?: PinSet; shared: PinSet[] }, lines: L
     }
     return c
   }
+  const countOf = (field: Field, value: string) => (isLevelGroup(field, value) ? levels.filter((l) => levelGroup(l) === value).length : (countsOf(field).get(value) ?? 0))
   for (const set of [...(sets.mine ? [sets.mine] : []), ...sets.shared]) {
     for (const p of set.pins) {
       if (p.value === undefined) continue
       const key = `${p.field}\u0000${p.value}`
       if (seen.has(key)) continue
       seen.add(key)
-      out.push({ field: p.field, value: p.value, count: countsOf(p.field).get(p.value) ?? 0, kind: set.kind })
+      out.push({ field: p.field, value: p.value, count: countOf(p.field, p.value), kind: set.kind })
     }
   }
   return out

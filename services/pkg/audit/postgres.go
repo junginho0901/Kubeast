@@ -192,7 +192,7 @@ const selectSQL = `
     FROM auth_audit_logs`
 
 func scanEntries(rows pgx.Rows) ([]Entry, error) {
-	var out []Entry
+	out := []Entry{} // no row is an empty list in the API's answer, not null
 	for rows.Next() {
 		var e Entry
 		var createdAt time.Time

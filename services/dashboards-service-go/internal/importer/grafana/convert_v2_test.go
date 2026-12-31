@@ -113,7 +113,7 @@ func convCases(t *testing.T) []convCase {
 		if json.Unmarshal(mustRead(t, f), &d) != nil || d.APIVersion == "" {
 			continue // a decline answer
 		}
-		out, _, err := Export(&d)
+		out, _, err := exportClassic(&d, false) // as Grafana was asked: without the kubeast:plain mark Export adds
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,6 +2,7 @@ package logsearch
 
 import (
 	"encoding/json"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -20,7 +21,8 @@ const (
 )
 
 // LineShapes is how the lines read are written, so that a query can take a number out of them: how many are JSON objects,
-// logfmt or other text, and the names of their fields with what their values look like. Never a value or a line's text.
+// logfmt or other text, and the names of their fields with what their values look like. Never a value or a line's text,
+// but for the numbers of a level (NumberedLevel.Values).
 type LineShapes struct {
 	JSON   int          `json:"json"`
 	Logfmt int          `json:"logfmt"`
@@ -34,12 +36,39 @@ type LineShapes struct {
 	numbered *NumberedLevel
 }
 
-// NumberedLevel is a level field the lines write as a number: its name as the parser In gives it, and how many of the
-// lines read write it so.
+// NumberedLevel is a level field the lines write as a number: its name as the parser In gives it, how many of the
+// lines read write it so, and the numbers they write (a level's values, as Levels.Values gives a stored one's).
 type NumberedLevel struct {
-	Name  string `json:"name"`
-	In    string `json:"in"`
-	Lines int    `json:"lines"`
+	Name   string       `json:"name"`
+	In     string       `json:"in"`
+	Lines  int          `json:"lines"`
+	Values []LevelValue `json:"values,omitempty"`
+	// Numbers is set where the values belong to a known scale (level_scale.go).
+	Numbers *LevelNumbers `json:"numbers,omitempty"`
+	// texts are the lines that write it, formats how they do ("json", "logfmt"), and takes the LogQL parser stages that
+	// take the number out of them: one, unless the lines write it in more than one place.
+	texts   []string
+	formats []string
+	takes   []string
+}
+
+// writtenLevel is the value of a level's name in one line, and the keys that lead to it.
+type writtenLevel struct {
+	value string
+	path  []string
+}
+
+// take is the LogQL parser stage that takes one field out of a line under name. The whole parser would give a line that is
+// not of its format an error that a count of the lines refuses, and every other field a label of its own.
+func (w writtenLevel) take(in, name string) string {
+	expression := w.path[0]
+	if in == "json" {
+		expression = ""
+		for _, key := range w.path {
+			expression += "[" + strconv.Quote(key) + "]"
+		}
+	}
+	return "| " + in + " " + name + "=" + strconv.Quote(expression) + " | drop __error__, __error_details__"
 }
 
 // ShapeField is one name: Kind is "number", "duration", "bytes" or "text" (values of more than one kind are text); In is
@@ -124,7 +153,7 @@ func readsAsName(key string) bool {
 func letterOrDigit(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 // jsonFields are the names an object's parser gives: a nested object's joined with sep, two levels down; a list none.
-func jsonFields(into map[string]string, refused map[string]bool, prefix, sep string, obj map[string]any, depth int) {
+func jsonFields(into map[string]string, levels map[string]writtenLevel, refused map[string]bool, prefix, sep string, path []string, obj map[string]any, depth int) {
 	for k, v := range obj {
 		name := prefix + k
 		if !readsAsName(k) {
@@ -134,12 +163,12 @@ func jsonFields(into map[string]string, refused map[string]bool, prefix, sep str
 		switch x := v.(type) {
 		case map[string]any:
 			if depth < 2 {
-				jsonFields(into, refused, name+sep, sep, x, depth+1)
+				jsonFields(into, levels, refused, name+sep, sep, append(slices.Clip(path), k), x, depth+1)
 			}
 		case json.Number:
-			into[name] = valueKind(x.String())
+			into[name], levels[name] = valueKind(x.String()), writtenLevel{x.String(), append(slices.Clip(path), k)}
 		case string:
-			into[name] = valueKind(x)
+			into[name], levels[name] = valueKind(x), writtenLevel{x, append(slices.Clip(path), k)}
 		case bool:
 			into[name] = "text"
 		case nil:
@@ -149,8 +178,8 @@ func jsonFields(into map[string]string, refused map[string]bool, prefix, sep str
 }
 
 // lineFields are the fields of one line and how it is written ("json", "logfmt" or "other"); the keys that do not read as
-// names go into refused.
-func lineFields(text, sep string, refused map[string]bool) (map[string]string, string) {
+// names go into refused, and the values as written into levels, where a numbered level's are read.
+func lineFields(text, sep string, refused map[string]bool, levels map[string]writtenLevel) (map[string]string, string) {
 	if len(text) > maxShapedLine {
 		if strings.HasPrefix(text, "{") && json.Valid([]byte(text)) {
 			return nil, "json"
@@ -163,7 +192,7 @@ func lineFields(text, sep string, refused map[string]bool) (map[string]string, s
 		d.UseNumber()
 		if d.Decode(&obj) == nil {
 			fields := map[string]string{}
-			jsonFields(fields, refused, "", sep, obj, 0)
+			jsonFields(fields, levels, refused, "", sep, nil, obj, 0)
 			return fields, "json"
 		}
 	}
@@ -172,7 +201,7 @@ func lineFields(text, sep string, refused map[string]bool) (map[string]string, s
 	for _, p := range logfmtPair.FindAllStringSubmatch(text, -1) {
 		// count a pair only when its value holds a letter or a digit and does not start with a separator: "abc=", "abc=."
 		// and "abc=:def" end a value, they are no pair
-		if strings.IndexFunc(p[2], letterOrDigit) < 0 || strings.IndexByte(":;,)]}>=&|<'", p[2][0]) >= 0 {
+		if strings.IndexFunc(p[2], letterOrDigit) < 0 || strings.IndexByte(":;,)]}>=&|<'\\", p[2][0]) >= 0 {
 			continue
 		}
 		pairs = append(pairs, p)
@@ -188,7 +217,8 @@ func lineFields(text, sep string, refused map[string]bool) (map[string]string, s
 			refused[p[1]] = true
 			continue
 		}
-		fields[p[1]] = valueKind(strings.Trim(p[2], `"`))
+		levels[p[1]] = writtenLevel{strings.Trim(p[2], `"`), []string{p[1]}}
+		fields[p[1]] = valueKind(levels[p[1]].value)
 	}
 	return fields, "logfmt"
 }
@@ -202,12 +232,28 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 	}
 	type key struct{ name, in string }
 	seen, kinds := map[key]int{}, map[key]string{}
-	numbered := map[key]int{}
+	// the numbered levels by name, whichever format writes them
+	type numbers struct {
+		values  map[string]int
+		texts   []string
+		formats map[string]int
+		stages  map[string]bool
+	}
+	numbered := map[string]*numbers{}
+	written, line := map[string]writtenLevel{}, ""
 	refused := map[string]bool{}
 	add := func(name, kind, in string) {
 		if levelName.MatchString(name) {
 			if (kind == "number" || kind == zeroKind) && in != "field" && ownLevel.MatchString(name) {
-				numbered[key{clean(name), in}]++
+				n := numbered[clean(name)]
+				if n == nil {
+					n = &numbers{values: map[string]int{}, formats: map[string]int{}, stages: map[string]bool{}}
+					numbered[clean(name)] = n
+				}
+				n.values[written[name].value]++
+				n.texts = append(n.texts, line)
+				n.formats[in]++
+				n.stages[written[name].take(in, clean(name))] = true
 			}
 			return
 		}
@@ -242,7 +288,9 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		if text == "" {
 			continue
 		}
-		fields, in := lineFields(text, sep, refused)
+		clear(written)
+		line = text
+		fields, in := lineFields(text, sep, refused, written)
 		switch in {
 		case "json":
 			out.JSON++
@@ -276,11 +324,19 @@ func shapesOfLines(lines []levelLine, vl bool) *LineShapes {
 		}
 		return a.name+" "+a.in < b.name+" "+b.in
 	})
-	for k, n := range numbered {
-		had := out.numbered
-		if had == nil || n > had.Lines || n == had.Lines && k.name+" "+k.in < had.Name+" "+had.In {
-			out.numbered = &NumberedLevel{Name: k.name, In: k.in, Lines: n}
+	for name, n := range numbered {
+		if had := out.numbered; had != nil && (len(n.texts) < had.Lines || len(n.texts) == had.Lines && name > had.Name) {
+			continue
 		}
+		formats := slices.Sorted(maps.Keys(n.formats))
+		in := formats[0]
+		for _, f := range formats[1:] {
+			if n.formats[f] > n.formats[in] {
+				in = f
+			}
+		}
+		out.numbered = &NumberedLevel{Name: name, In: in, Lines: len(n.texts), Values: countedNumbers(n.values),
+			texts: n.texts, formats: formats, takes: slices.Sorted(maps.Keys(n.stages))}
 	}
 	out.More = max(0, len(names)-maxShapeFields)
 	for _, k := range names[:min(len(names), maxShapeFields)] {

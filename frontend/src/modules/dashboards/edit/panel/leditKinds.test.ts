@@ -41,6 +41,10 @@ const LOGS: Case[] = [
   { id: 'logs.details', kinds: ['logs'], chosen: false, written: false, read: (p) => lo(p).detailsOn, got: false, dflt: true },
   { id: 'logs.detailsMode', kinds: ['logs'], chosen: 'inline', written: 'inline', read: (p) => lo(p).inline, got: true, dflt: false },
   { id: 'logs.labelRule', kinds: ['logs'], chosen: 'common', written: true, read: (p) => [lo(p).showCommon, lo(p).uniqueRule], got: [true, true], dflt: [false, false] },
+  { id: 'logs.controls', kinds: ['logs'], chosen: false, written: false, read: (p) => lo(p).controls, got: false, dflt: true },
+  { id: 'logs.streamLabels', kinds: ['logs'], chosen: 'unique', written: 'unique', read: (p) => lo(p).streamLabelRule, got: true, dflt: false },
+  { id: 'logs.fieldsOnly', kinds: ['logs'], chosen: true, written: true, read: (p) => lo(p).fieldsOnly, got: true, dflt: false },
+  { id: 'logs.dedupRule', kinds: ['logs'], chosen: 'grafana', written: 'grafana', read: (p) => lo(p).documentedDedup, got: true, dflt: false },
 ]
 
 describe('logs, table and the other kinds: changed in the editor, written in the panel, read by the drawing code', () => {
@@ -53,6 +57,13 @@ describe('logs, table and the other kinds: changed in the editor, written in the
   it('offers each option to the kinds that read it and to no other', () => {
     for (const c of [...TABLE, ...LOGS]) notOffered(c.id, c.kinds)
     notOffered('table.pagination', ['table'])
+  })
+
+  it('takes both level keys away when the level is turned back on', () => {
+    const on = choose(blank('logs', { options: { showLogLevel: false } }), 'logs.level', true)
+    expect(on.options?.showLogLevel).toBeUndefined()
+    expect(on.options?.showLevel).toBeUndefined()
+    expect(lo(on).showLevel).toBe(true)
   })
 
   it('writes the labels column rule as the three states the logs panel tells apart: no key, false and true', () => {
@@ -188,8 +199,8 @@ describe('logs, table and the other kinds: changed in the editor, written in the
 
   it('has the candlestick show the fields its mode draws, as Grafana does', () => {
     const ids = (o: Record<string, unknown>) => visibleSpecs('candlestick', o).map((s) => s.id)
-    expect(ids({})).toEqual(['mode', 'candleStyle', 'colorStrategy', 'open', 'high', 'low', 'close', 'volume'])
-    expect(ids({ mode: 'candles' })).toEqual(['mode', 'candleStyle', 'colorStrategy', 'open', 'high', 'low', 'close'])
+    expect(ids({})).toEqual(['mode', 'candleStyle', 'colorStrategy', 'open', 'high', 'low', 'close', 'volume', 'includeAllFields'])
+    expect(ids({ mode: 'candles' })).toEqual(['mode', 'candleStyle', 'colorStrategy', 'open', 'high', 'low', 'close', 'includeAllFields'])
     expect(ids({ mode: 'volume' })).toEqual(['mode', 'colorStrategy', 'open', 'close', 'volume'])
     expect(visibleSpecs('trend', {}).map((s) => s.id)).toEqual(['xField'])
   })

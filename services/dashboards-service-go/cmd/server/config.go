@@ -24,6 +24,7 @@ type config struct {
 	AuthTokenVersionURL string
 	JWTIssuer           string
 	JWTAudience         string
+	AuthCookieName      string
 
 	// The versions a dashboard keeps (chart modules.dashboards.versions): the newest VersionsKeep, and the others
 	// younger than VersionsMaxAgeDays.
@@ -132,6 +133,7 @@ func loadConfig() config {
 		AuthTokenVersionURL: pkgconfig.GetEnv("AUTH_TOKEN_VERSION_URL", "http://auth-service:8004/api/v1/auth/internal/token-version"),
 		JWTIssuer:           pkgconfig.GetEnv("JWT_ISSUER", "kubeast-auth"),
 		JWTAudience:         pkgconfig.GetEnv("JWT_AUDIENCE", "kubeast"),
+		AuthCookieName:      pkgconfig.GetEnv("AUTH_COOKIE_NAME", "kubeast.token"),
 
 		VersionsKeep:       pkgconfig.GetEnvInt("DASHBOARD_VERSIONS_KEEP", defaultVersionsKeep),
 		VersionsMaxAgeDays: pkgconfig.GetEnvInt("DASHBOARD_VERSIONS_MAX_AGE_DAYS", defaultVersionsMaxAgeDays),

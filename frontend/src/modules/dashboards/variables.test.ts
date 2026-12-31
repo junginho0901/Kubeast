@@ -85,3 +85,8 @@ describe('interpolate and interpolatePrometheus', () => {
     expect(interpolate('${pod:text}', vars('.*')).text).toBe('All')
   })
 })
+
+// ai-service's test (test_dashboard_variable_ref.py) reads the same lengths
+it.each([[255, 1], [256, 1], [257, 0]])('reads a format of %i characters as ai-service does', (length, found) => {
+  expect([...`\${a:${'x'.repeat(length)}}`.matchAll(REFERENCE)]).toHaveLength(found)
+})

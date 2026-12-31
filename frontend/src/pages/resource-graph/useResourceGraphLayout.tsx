@@ -13,18 +13,19 @@ import {
 } from '@xyflow/react'
 import { useQueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
-import type { ResourceGraphNode, ResourceGraphEdge, TrafficEnd, TrafficLine } from '@/services/api'
+import type { ResourceGraphNode, ResourceGraphEdge, ResourceGraphGroupName, TrafficEnd, TrafficLine } from '@/services/api'
 import type { ColorMode } from '@/utils/colorMode'
 import { edgeDrawn, edgeStroke, isIssueNode, kindIcon, nodeColor, pointsUp, type GroupBy } from './constants'
 import { buildLaidOut, placeElk, wideLines } from './elkLayout'
 import { layoutCache, layoutOnce } from './layoutCache'
 import { boxesKey } from './groupKey'
+import { appLabels } from '@/utils/appNames'
 import { now, recordTiming } from './graphTimings'
 import { relatedOf } from './related'
 import { boxHeight, buildTraffic, isPeer, byPort, endText, lineColorFor, lineText, portText, BOX_HEIGHT, ROW_HEIGHT, ROWS_PADDING, type GraphView, type PortEdge, type PortRow, type TrafficEdge } from './traffic'
 
 export interface ResourceGraphLayoutInput {
-  graphData: { nodes: ResourceGraphNode[]; edges: ResourceGraphEdge[] } | undefined
+  graphData: { nodes: ResourceGraphNode[]; edges: ResourceGraphEdge[]; group_names?: Record<string, ResourceGraphGroupName> } | undefined
   kindFilters: Set<string>
   edgeTypeFilters: Set<string>
   searchQuery: string
@@ -329,7 +330,7 @@ export function useResourceGraphLayout({
       return
     }
 
-    const options = { byTraffic: view === 'traffic', routed }
+    const options = { byTraffic: view === 'traffic', routed, appNames: appLabels(graphData?.group_names) }
     const counts = { nodes: filteredNodes.length, edges: filteredEdges.length }
     // the layout put on the boxes as they are now (their text and colours may have changed), the dragged ones where
     // they were left
@@ -374,7 +375,7 @@ export function useResourceGraphLayout({
         setLayoutReady(true)
       })
     return () => { stale = true }
-  }, [filteredNodes, filteredEdges, routed, groupBy, layoutData, view, key, resets, setNodes, setEdges])
+  }, [filteredNodes, filteredEdges, routed, groupBy, layoutData, view, key, resets, setNodes, setEdges, graphData?.group_names])
 
   // the search on the laid out boxes: a ring on what it found and the rest dimmed — with the related boxes on, a ring
   // on what matched and the rest as they are

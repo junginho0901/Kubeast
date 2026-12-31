@@ -20,9 +20,10 @@ import OAuthGrantsSection from './account/OAuthGrantsSection'
 import { useAccountSectionsReady } from './account/accountReady'
 import NodeShellSection from './account/NodeShellSection'
 import TimeZoneSection from './account/TimeZoneSection'
-import { wrongCurrentPassword } from './account/passwordChange'
+import { changedMeanwhile, confirmClosed, triesLeft, wrongCurrentPassword } from './account/passwordChange'
 import ColorModePicker from '@/components/ColorModePicker'
 import { passwordFailureText } from '@/utils/passwordRule'
+import { formatTime } from '@/utils/time'
 import { Divider } from '@/components/ui/Divider'
 
 export default function Account() {
@@ -59,6 +60,16 @@ export default function Account() {
 
   const isBusy = changePasswordMutation.isPending
   const currentRefused = wrongCurrentPassword(changePasswordMutation.error)
+  const left = triesLeft(changePasswordMutation.error)
+  const closed = confirmClosed(changePasswordMutation.error)
+  const failureReason = () => {
+    if (changedMeanwhile(changePasswordMutation.error)) return tr('account.password.changedMeanwhile', 'The account changed in the meantime, so nothing was saved. Try again.')
+    if (!closed) return passwordFailureText(changePasswordMutation.error, tr)
+    const until = tr('account.password.confirmClosed', 'Too many wrong passwords. The current password is not checked until {{time}}.', { time: formatTime(closed.retryAt) })
+    return closed.reopensBySignIn
+      ? `${until} ${tr('account.password.confirmReopen', 'To open it now, log out and sign in with your password.')}`
+      : until
+  }
   const language = i18n.language?.startsWith('ko') ? 'ko' : 'en'
 
   const setLanguage = (next: 'en' | 'ko') => {
@@ -230,7 +241,7 @@ export default function Account() {
 
             {(localError || (changePasswordMutation.isError && !currentRefused)) && (
               <Callout tone="critical" role="alert" data-testid="password-error" className="mb-4">
-                {localError ?? tr('account.password.failed', 'Password not changed: {{reason}}', { reason: passwordFailureText(changePasswordMutation.error, tr) })}
+                {localError ?? tr('account.password.failed', 'Password not changed: {{reason}}', { reason: failureReason() })}
               </Callout>
             )}
 
@@ -240,6 +251,7 @@ export default function Account() {
                 hint={currentRefused && (
                   <span role="alert" data-testid="password-current-error" className="text-fg-critical">
                     {tr('account.password.wrongCurrent', 'The current password is wrong.')}
+                    {left !== null && ` ${tr('account.password.triesLeft', 'Tries left before you are signed out: {{left}}.', { left })}`}
                   </span>
                 )}
               >

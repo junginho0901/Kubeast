@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -54,12 +55,24 @@ func (h *AuthHandler) OwnerGrants(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "user_ids takes 1 to 500 ids")
 		return
 	}
-	answer, err := ownerGrantsOf(r.Context(), req.UserIDs, h.repo.GetUserByID, h.userGrants)
+	answer, err := ownerGrantsOf(r.Context(), req.UserIDs, h.ownerByID, h.userGrants)
 	if err != nil {
 		response.Error(w, http.StatusServiceUnavailable, "owner grants unreadable")
 		return
 	}
 	response.JSON(w, http.StatusOK, answer)
+}
+
+// ownerByID reads a rule's owner. The built-in admin turned off reads as a locked account: its rules go on and say
+// their owner is locked.
+func (h *AuthHandler) ownerByID(ctx context.Context, id string) (*model.User, error) {
+	user, err := h.repo.GetUserByID(ctx, id)
+	if err != nil || user == nil || user.DormantLockedAt != nil || !BuiltinAdminOff(h.cfg, user.Email) {
+		return user, err
+	}
+	now := time.Now().UTC()
+	user.DormantLockedAt = &now
+	return user, nil
 }
 
 func ownerGrantsOf(ctx context.Context, ids []string,

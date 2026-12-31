@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -39,6 +40,15 @@ const (
 	oidcStateCookie = "kubeast.oidc"
 	oidcStateTTL    = 10 * time.Minute
 )
+
+// stateCookie is the state cookie's name and path. A Secure one takes the __Host- prefix, which asks for Path=/, so
+// another host of the site cannot plant its own state and sign a person in to its account.
+func (h *AuthHandler) stateCookie() (name, path string) {
+	if h.cfg.CookieSecure {
+		return auth.HostCookiePrefix + oidcStateCookie, "/"
+	}
+	return oidcStateCookie, "/api/v1/auth/oidc"
+}
 
 // oidcClient holds the lazily discovered provider (discovery needs the
 // network, so it is not done at startup and a provider outage does not stop
@@ -94,14 +104,20 @@ type oidcState struct {
 	Verifier string `json:"v"`
 	Next     string `json:"next,omitempty"`
 	Exp      int64  `json:"exp"`
+	// Of a sign-in that asks again who a signed-in person is (reauth.go): who asked, and from which sign-in.
+	UserID   string `json:"reauth_user,omitempty"`
+	AuthTime int64  `json:"reauth_auth_time,omitempty"`
 }
 
 func signState(key []byte, st oidcState) (string, error) {
-	payload, err := json.Marshal(st)
-	if err != nil {
+	// no HTML escaping: it makes six bytes of each & of a return address, and the value goes into no HTML
+	var payload bytes.Buffer
+	enc := json.NewEncoder(&payload)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(st); err != nil {
 		return "", err
 	}
-	body := base64.RawURLEncoding.EncodeToString(payload)
+	body := base64.RawURLEncoding.EncodeToString(payload.Bytes())
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(body))
 	return body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
@@ -140,16 +156,49 @@ func randomToken() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+const maxNextBytes = 2000
+
+// maxCookieBytes is what a browser keeps of a cookie's name and value; a longer one it drops.
+const maxCookieBytes = 4096
+
+var (
+	errReauthAccount = errors.New("the provider signed in another account than the one that asked")
+	errReauthOld     = errors.New("the provider's auth_time is not recent: it did not ask the person again")
+)
+
 // safeNext keeps only a same-origin path so the login cannot be turned into an
 // open redirect.
 func safeNext(raw string) string {
-	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, "/\\") {
+	// a longer one would not fit the state cookie (the sign-in page keeps a long address itself)
+	if raw == "" || len(raw) > maxNextBytes || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, "/\\") {
 		return "/"
 	}
 	if u, err := url.Parse(raw); err != nil || u.Host != "" || u.Scheme != "" {
 		return "/"
 	}
 	return raw
+}
+
+// authTimeAhead is how far after iat an auth_time still counts.
+const authTimeAhead = 10 * time.Minute
+
+// providerProvedAt is when the provider says the person last proved who they are, on this process's clock: as long
+// before now as auth_time is before the ID token's issue time, both of them the provider's clock (Entra ID dates iat
+// some minutes early, so a difference below 0 is 0). Zero (not known) without an auth_time that is a number above 0,
+// and with one more than authTimeAhead after iat, which is no time of an authentication (milliseconds, say).
+func providerProvedAt(raw map[string]any, issuedAt, now time.Time) time.Time {
+	at, ok := raw["auth_time"].(float64)
+	if !ok || at <= 0 {
+		return time.Time{}
+	}
+	if at-float64(issuedAt.Unix()) > authTimeAhead.Seconds() {
+		return time.Time{}
+	}
+	ago := max(float64(issuedAt.Unix())-at, 0)
+	if ago >= float64(now.Unix()) {
+		return time.Time{}
+	}
+	return now.Add(-time.Duration(ago) * time.Second)
 }
 
 // oidcClaims is what the callback extracts from the ID token.
@@ -357,7 +406,18 @@ func (h *AuthHandler) OIDCConfig(w http.ResponseWriter, r *http.Request) {
 		"password_login":    h.cfg.PasswordLogin,
 		"registration":      h.cfg.AllowRegistration,
 		"roles_from_groups": rolesFromGroups(h.cfg.OIDC),
+		// the addon groups are set too: an addon an admin gives to a person who signs in this way does not last
+		"addons_from_groups": rolesFromGroups(h.cfg.OIDC) && addonGroupsSet(h.cfg.OIDC),
 	})
+}
+
+func isGoogle(c config.OIDCConfig) bool {
+	return strings.TrimRight(c.IssuerURL, "/") == "https://accounts.google.com"
+}
+
+// AddonGroupsWithoutEffect: groups are set to give addons on an install where no sign-in applies groups.
+func AddonGroupsWithoutEffect(c config.OIDCConfig) bool {
+	return c.Enabled && addonGroupsSet(c) && !rolesFromGroups(c)
 }
 
 // rolesFromGroups: every sign-in re-applies the provider's groups, so a role an
@@ -368,7 +428,7 @@ func rolesFromGroups(c config.OIDCConfig) bool {
 	if !c.Enabled || !c.SyncRoles {
 		return false
 	}
-	if strings.TrimRight(c.IssuerURL, "/") == "https://accounts.google.com" {
+	if isGoogle(c) {
 		return c.GoogleGroups.Enabled
 	}
 	return c.GroupsClaim != ""
@@ -379,6 +439,14 @@ func (h *AuthHandler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 	if !h.cfg.OIDC.Enabled {
 		response.Error(w, http.StatusNotFound, "OIDC login is not enabled")
 		return
+	}
+	// Without a session to ask again from, reauth=1 is an ordinary sign-in.
+	var reauthUser string
+	var reauthFrom int64
+	if r.URL.Query().Get("reauth") == "1" {
+		if userID, authTime, ok := h.liveSignIn(r); ok {
+			reauthUser, reauthFrom, r = userID, authTime, asReauth(r)
+		}
 	}
 	_, oauthCfg, err := h.oidc.get(r.Context())
 	if err != nil {
@@ -392,6 +460,8 @@ func (h *AuthHandler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 		Verifier: oauth2.GenerateVerifier(),
 		Next:     safeNext(r.URL.Query().Get("next")),
 		Exp:      time.Now().Add(oidcStateTTL).Unix(),
+		UserID:   reauthUser,
+		AuthTime: reauthFrom,
 	}
 	cookie, err := signState(h.jwtMgr.SharedSecret(), st)
 	if err != nil {
@@ -400,16 +470,29 @@ func (h *AuthHandler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// Lax, not Strict: the callback arrives as a top-level navigation from the
 	// provider (cross-site), which Strict cookies would not accompany.
+	stateName, statePath := h.stateCookie()
+	// quotes, backslashes or broken text can still grow past what a browser keeps: then the return address is given up
+	if len(stateName)+len(cookie) > maxCookieBytes {
+		st.Next = "/"
+		if cookie, err = signState(h.jwtMgr.SharedSecret(), st); err != nil {
+			h.oidcFail(w, r, "oidc_state", "", err)
+			return
+		}
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     oidcStateCookie,
+		Name:     stateName,
 		Value:    cookie,
-		Path:     "/api/v1/auth/oidc",
+		Path:     statePath,
 		MaxAge:   int(oidcStateTTL.Seconds()),
 		HttpOnly: true,
 		Secure:   h.cfg.CookieSecure,
 		SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, oauthCfg.AuthCodeURL(st.State, oidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier)), http.StatusFound)
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier)}
+	if st.UserID != "" {
+		opts = append(opts, h.reauthOptions()...)
+	}
+	http.Redirect(w, r, oauthCfg.AuthCodeURL(st.State, opts...), http.StatusFound)
 }
 
 // OIDCCallback handles GET /auth/oidc/callback?code=&state= — finishes the
@@ -421,13 +504,17 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	c, err := r.Cookie(oidcStateCookie)
+	stateName, statePath := h.stateCookie()
+	c, err := r.Cookie(stateName)
 	if err != nil {
 		h.oidcFail(w, r, "oidc_state", "", errors.New("missing state cookie"))
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Value: "", Path: "/api/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: h.cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: stateName, Value: "", Path: statePath, MaxAge: -1, HttpOnly: true, Secure: h.cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
 	st, err := verifyState(h.jwtMgr.SharedSecret(), c.Value, time.Now())
+	if err == nil && st.UserID != "" {
+		r = asReauth(r)
+	}
 	if err != nil || q.Get("state") == "" || q.Get("state") != st.State {
 		h.oidcFail(w, r, "oidc_state", "", fmt.Errorf("state check failed: %v", err))
 		return
@@ -480,12 +567,30 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "oidc_domain", claims.Email, errors.New("email domain not allowed"))
 		return
 	}
+	// Before any account is read or changed for it.
+	if BuiltinAdminOff(h.cfg, claims.Email) {
+		slog.Warn("oidc: login failed", "code", "oidc_account_off")
+		after := map[string]any{"method": "oidc", "reason": builtinAdminOffReason}
+		if isReauth(r) {
+			after["reauth"] = true
+		}
+		h.writeAuditFailure(r, "user.login.failed", nil, nil, nil, &claims.Email, builtinAdminOffReason, jsonRaw(after))
+		http.Redirect(w, r, signInPage(r, "oidc_account_off"), http.StatusFound)
+		return
+	}
 	if taken, err := h.nameTakenByPasswordAccount(r.Context(), claims.Email); err != nil {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
 	} else if taken {
 		h.oidcFail(w, r, "oidc_account_conflict", claims.Email, errors.New("a name that is no address matches a password account"))
 		return
+	}
+	var proof reauthProof
+	if isReauth(r) {
+		var ok bool
+		if proof, ok = h.checkReauth(w, r, st, claims.Email, raw, idToken.IssuedAt); !ok {
+			return
+		}
 	}
 	// Without the groups a first sign-in would get defaultRole and a stored account would keep the role and grants its
 	// earlier groups gave it, so the sign-in ends here, unless Microsoft Graph gives them: no account is made or
@@ -532,7 +637,11 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
 	}
-	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
+	authTime, proved := time.Now(), providerProvedAt(raw, idToken.IssuedAt, time.Now())
+	if isReauth(r) {
+		proved = proof.provedAt
+	}
+	token, err := h.jwtMgr.CreateSessionToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion, authTime, proved)
 	if errors.Is(err, security.ErrTokenTooLarge) {
 		h.oidcFail(w, r, "token_too_large", claims.Email, err)
 		return
@@ -541,13 +650,26 @@ func (h *AuthHandler) OIDCCallback(w http.ResponseWriter, r *http.Request) {
 		h.oidcFail(w, r, "oidc_provision", claims.Email, err)
 		return
 	}
-	h.setAuthCookie(w, r, token)
 	loginAfter := map[string]any{"method": "oidc", "issuer": h.cfg.OIDC.IssuerURL}
+	if isReauth(r) {
+		if !h.startReauthSession(w, r, st, user, token, authTime) {
+			return
+		}
+		loginAfter["reauth"] = true
+		if proof.notSent {
+			loginAfter["provider_auth_time"] = "not_sent"
+		}
+	} else {
+		h.signInCookie(w, token)
+	}
 	if groupsLookup != "" {
 		loginAfter["groups_lookup"] = groupsLookup
 	}
 	h.writeAuditLog(r, "user.login.success", &user.ID, &user.Email, &user.ID, &user.Email, nil, jsonRaw(loginAfter))
 	h.touchLastLogin(r, user)
+	if err := h.repo.TouchSSOLogin(r.Context(), user.ID, h.cfg.OIDC.IssuerURL, time.Now()); err != nil {
+		slog.Warn("last_sso_login_at not updated", "user", user.Email, "error", err)
+	}
 	http.Redirect(w, r, st.Next, http.StatusFound)
 }
 
@@ -638,6 +760,12 @@ func (h *AuthHandler) provisionOIDCUser(r *http.Request, claims oidcClaims) (*mo
 	if h.cfg.OIDC.SyncRoles && claims.HasGroups {
 		if err := h.syncClusterGrants(r, user, h.clusterGrantsOf(claims.Groups)); err != nil {
 			return nil, err
+		}
+		// after the roles, on the grants as they are now: a first sign-in's were just made
+		if addonGroupsSet(h.cfg.OIDC) {
+			if err := h.syncClusterAddons(r, user, h.clusterAddonsOf(claims.Groups)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return user, nil
@@ -749,14 +877,14 @@ func (h *AuthHandler) syncClusterGrants(r *http.Request, user *model.User, want 
 			slog.Warn("oidc: cluster group names a role sharing another role's group, skipped", "cluster", clusterID, "role", roleName, "same_group_as", shared.other)
 			continue
 		}
-		err = h.repo.SetUserClusterRole(ctx, userID, clusterID, role.ID, nil) // group-driven grants are cluster-wide
+		change, err := h.repo.SetUserClusterRole(ctx, userID, clusterID, role.ID, nil) // group-driven grants are cluster-wide
 		// A group for a cluster that is not (or no longer) registered must
 		// not fail the whole login: skip it and keep the other grants (L21).
 		if err != nil && repository.IsForeignKeyViolation(err) {
 			slog.Warn("oidc: cluster group names an unregistered cluster, skipped", "cluster", clusterID, "role", roleName)
 			continue
 		}
-		h.auditClusterRole(r, "user.cluster_role.set", self, userID, user.Email, clusterID,
+		h.auditClusterRoleChange(r, "user.cluster_role.set", self, userID, user.Email, clusterID, change,
 			map[string]any{"role": roleName, "previous": have[clusterID], "via": "oidc"}, err)
 		if err != nil {
 			return err
@@ -768,8 +896,8 @@ func (h *AuthHandler) syncClusterGrants(r *http.Request, user *model.User, want 
 			continue
 		}
 		if _, keep := want[clusterID]; !keep {
-			_, err := h.repo.DeleteUserClusterRole(ctx, userID, clusterID)
-			h.auditClusterRole(r, "user.cluster_role.unset", self, userID, user.Email, clusterID,
+			_, addons, err := h.repo.DeleteUserClusterRole(ctx, userID, clusterID)
+			h.auditClusterRoleChange(r, "user.cluster_role.unset", self, userID, user.Email, clusterID, repository.AddonChange{Before: addons},
 				map[string]any{"previous": have[clusterID], "via": "oidc"}, err)
 			if err != nil {
 				return err
@@ -794,9 +922,12 @@ func (h *AuthHandler) oidcFailWith(w http.ResponseWriter, r *http.Request, code,
 		target = &email
 	}
 	after := map[string]any{"method": "oidc", "reason": code}
+	if isReauth(r) {
+		after["reauth"] = true
+	}
 	for k, v := range fields {
 		after[k] = v
 	}
 	h.writeAuditFailure(r, "user.login.failed", nil, nil, nil, target, code, jsonRaw(after))
-	http.Redirect(w, r, "/login?error="+url.QueryEscape(code), http.StatusFound)
+	http.Redirect(w, r, signInPage(r, code), http.StatusFound)
 }

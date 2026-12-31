@@ -7,7 +7,7 @@ import { TextField } from '@/components/ui/TextField'
 import type { PanelForm } from '../draft'
 import { FieldSelect, Toggle } from '../controls'
 import { Field, type FieldIds } from '../fields'
-import { isActive, optionsBag, rawIn, shownValue, typedNumber, valueToWrite, withOption, type OptionDef } from './optionTable'
+import { isActive, optionsBag, rawIn, shownValue, typedNumber, valueToWrite, writeOption, type OptionDef } from './optionTable'
 
 // The controls of one group of a panel kind's options (legend, tooltip, draw style, axes, …), made from the table in
 // optionTable.ts. A control reads the option where the panel keeps it and writes it back there, writing nothing for
@@ -64,7 +64,7 @@ export default function KindOptions({ form, defs, update }: { form: PanelForm; d
   const bag = optionsBag(form.options)
   const rawOf = (def: OptionDef) => rawIn(form, def)
   const write = (def: OptionDef, value: unknown) => {
-    const change = withOption(form, def, value)
+    const change = writeOption(form, def, value)
     if (change) update(change)
   }
   const label = (def: OptionDef) => t(`dashboards.edit.opt.${def.id}`)

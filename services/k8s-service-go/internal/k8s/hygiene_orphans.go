@@ -158,7 +158,8 @@ func collectOrphanUses(ctx context.Context, s *Service, cs kubernetes.Interface,
 		return
 	}
 	err := eachPage(ctx, metav1.ListOptions{Limit: workloadChunk}, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
-		return dyn.Resource(gatewayGVR).List(ctx, o)
+		page, err := dyn.Resource(gatewayGVR).List(ctx, o)
+		return page, laterPageFailed(err, o.Continue)
 	}, func(l *unstructured.UnstructuredList) {
 		for i := range l.Items {
 			for _, u := range gatewayUses(&l.Items[i]) {

@@ -760,7 +760,7 @@ func (s *issuesShape) answer() (string, error) {
 // when the answer is not narrowed, PolicyViolation rows last with listedLast saying so), what it could not read and the
 // namespaces' creation k8s-service gave, within what the model reads of limit characters.
 func shapedIssuesAnswer(window int, generatedAt, namespace string, scope []string, kept []map[string]interface{}, notRead map[string]string,
-	listedLast string, created map[string]string, limit int) (string, error) {
+	endedNotChecked, listedLast string, created map[string]string, limit int) (string, error) {
 	now, err := time.Parse(time.RFC3339, generatedAt)
 	if err != nil {
 		now = time.Now()
@@ -781,6 +781,9 @@ func shapedIssuesAnswer(window int, generatedAt, namespace string, scope []strin
 	}
 	if len(notRead) == 0 && len(rows) == 0 {
 		base["hint"] = "Nothing is failing in the checked scope right now (pods, workloads, nodes, PVCs, Warning events in the window)."
+	}
+	if endedNotChecked != "" {
+		base["ended_not_checked"] = endedNotChecked
 	}
 	if listedLast != "" {
 		base["listed_last"] = listedLast

@@ -331,7 +331,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           } else if (checked && (!scope.namespaces || r.without?.includes('namespaces')) && readsNamespace(checked, obs.logs.names.namespace)) notes.push(t('dashboards.ai.namespaceUnread'))
           // a trace query without the namespace the words name is said
           if (checked && store === 'tempo') {
-            const unfiltered = traceNamespaceLeft([asked, ...Object.values(given)].join(' '), scope.namespaces, checked, traceNamespaceAttribute(obs, store))
+            const unfiltered = traceNamespaceLeft([asked, ...Object.values(given)].join(' '), scope.namespaces, checked, traceNamespaceAttribute(obs, store),
+              queryClient.getQueryData<{ cluster_namespaces?: Record<string, string[]> }>(['me'])?.cluster_namespaces?.[cluster])
             if (unfiltered.length > 0) notes.push(t('dashboards.ai.traceNamespaceLeft', { name: unfiltered.join(', ') }))
           }
           const broken = query ? (await problemsOfRun(store, query)).length > 0 : false

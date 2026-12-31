@@ -38,7 +38,7 @@ func chartSizedManager(t *testing.T) *JWTManager {
 	})
 	dir := t.TempDir()
 	writeKeyFile(t, dir, chartKey, true)
-	m, err := NewJWTManager(dir, "kubeast-auth", "kubeast-api", 5)
+	m, err := NewJWTManager(dir, "kubeast-auth", "kubeast-api", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,35 +182,52 @@ func TestToken_FiftyUUIDClustersOfAllPermissionsSignInWithTheChartKey(t *testing
 	}
 }
 
-// The token of an API key or an OAuth grant with a Read ceiling (the Read list on each cluster it reaches), the chart's
-// key, UUID names, and the ids a key (a UUID) and an OAuth grant ("oauth:" and a UUID) really have: the full form passes
-// 3800 bytes from the second cluster (the first for a grant id), and from there every such token carries the mark and the services read the key's
-// grants from the lookup; at fifty clusters it is as small as at one. A short made-up id would hide this (the akid is in the token: 31
-// characters fewer is 41 bytes, and one cluster then just fits). The sizes are logged; the investigator's token holds its
-// read tools and carries no mark.
+// The token of an API key or an OAuth grant carries the mark exactly when its full form, with the akid and the header of
+// its kind, passes MaxTokenBytes: the services then read its grants from the lookup, and at fifty clusters it is as small
+// as at one. With the Read list on UUID clusters that is so from the first cluster; a short list stays in the token. The
+// chart's key and ids as long as real ones are used (the akid is in the token). The sizes are logged; the investigator's
+// token holds its read tools and carries no mark.
 func TestToken_AKeyOrGrantTokenPastTheSizeIsMarkedAndSmall(t *testing.T) {
 	m := chartSizedManager(t)
+	lists := builtinLists()
 	for _, id := range []string{uuid.NewString(), "oauth:" + uuid.NewString()} {
-		for _, n := range []int{1, 2, 3, 5, 50} {
-			perms, roles := grantsOf(n, []string{"Read"}, builtinLists())
-			full := oldFormSize(t, m, perms, roles)
+		seen := map[bool]int{}
+		for _, c := range []struct {
+			role string
+			n    int
+		}{{"Custom", 1}, {"Read", 1}, {"Read", 2}, {"Read", 3}, {"Read", 5}, {"Read", 50}} {
+			perms, roles := grantsOf(c.n, []string{c.role}, lists)
+			full := fullKeyFormSize(t, m, perms, roles, id)
 			tok, err := m.CreateAPIKeyToken("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1, id)
 			if err != nil {
-				t.Fatalf("%s %d clusters: %v", id, n, err)
+				t.Fatalf("%s %s %d clusters: %v", id, c.role, c.n, err)
 			}
-			claims, _ := m.ValidateToken(tok)
+			claims, err := m.ValidateToken(tok)
+			if err != nil {
+				t.Fatal(err)
+			}
 			marked := auth.GrantsByLookup(claims)
-			// one cluster of the Read list still fits beside a key id; a grant id is longer and does not
-			if marked != (n > 1 || strings.HasPrefix(id, "oauth:")) || len(tok) > MaxTokenBytes {
-				t.Fatalf("%s %d clusters: full form about %d bytes, token %d bytes, marked %v", id, n, full, len(tok), marked)
+			if marked != (full > MaxTokenBytes) || len(tok) > MaxTokenBytes {
+				t.Fatalf("%s %s %d clusters: full form %d bytes, token %d bytes, marked %v", id, c.role, c.n, full, len(tok), marked)
 			}
+			if c.role == "Read" && !marked { // the Read list passes the size from the first cluster
+				t.Fatalf("%s %s %d clusters: full form %d bytes, not marked", id, c.role, c.n, full)
+			}
+			seen[marked]++
 			if got, _ := claims["akid"].(string); got != id {
 				t.Fatalf("akid %q", got)
 			}
-			if marked && (len(auth.ParsePermissions(claims["permissions"])) != 0 || claims["roles"] != nil || claims["ns"] != nil) {
-				t.Fatalf("%s %d: a marked token holds grants: %v", id, n, claims)
+			held := auth.ParsePermissions(claims["permissions"])
+			if marked && (len(held) != 0 || claims["roles"] != nil || claims["ns"] != nil) {
+				t.Fatalf("%s %s %d: a marked token holds grants: %v", id, c.role, c.n, claims)
 			}
-			t.Logf("%-9s Read ceiling, %2d UUID clusters: full form %d bytes, token %d bytes, marked %v", id, n, full, len(tok), marked)
+			if !marked && len(held) != len(perms) {
+				t.Fatalf("%s %s %d: an unmarked token holds %d of %d clusters", id, c.role, c.n, len(held), len(perms))
+			}
+			t.Logf("%-9s %-6s ceiling, %2d UUID clusters: full form %d bytes, token %d bytes, marked %v", id, c.role, c.n, full, len(tok), marked)
+		}
+		if seen[true] == 0 || seen[false] == 0 {
+			t.Fatalf("%s: both sides of the size must be seen: %v", id, seen)
 		}
 	}
 	if m := auth.GrantsByLookup(map[string]any{"gl": 1, "akid": "key-1"}); !m {
@@ -243,6 +260,23 @@ func TestToken_TheMarkComesOnlyWhenTheFullFormDoesNotFit(t *testing.T) {
 			}
 		}
 	}
+}
+
+// fullKeyFormSize is oldFormSize for the token of an API key or an OAuth grant: the akid claim and, for a grant, the header.
+func fullKeyFormSize(t *testing.T, m *JWTManager, perms auth.PermissionMatrix, roles map[string]string, akid string) int {
+	t.Helper()
+	claims := m.claims("00000000-0000-0000-0000-000000000000", "e2e-someone-1234567890123@kubeast.local", "Member", perms, roles, nil, 1, time.Time{})
+	claims["akid"] = akid
+	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	tok.Header["kid"] = m.KeyID
+	if strings.HasPrefix(akid, "oauth:") {
+		tok.Header[OAuthTokenHeader] = OAuthTokenHeaderValue
+	}
+	s, err := tok.SignedString(m.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(s)
 }
 
 // oldFormSize is the length of the token a sign-in would carry with the claims in their full form, signed whatever its

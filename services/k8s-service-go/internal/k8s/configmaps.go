@@ -135,7 +135,7 @@ func formatSecretList(items []corev1.Secret) []map[string]interface{} {
 }
 
 // DescribeSecret returns detailed info about a secret.
-// When canReveal is true (write/admin), base64-encoded data values are included.
+// When canReveal is true (write/admin), the data values are included as text, not base64.
 // When false (read), only key names and sizes are returned.
 func (s *Service) DescribeSecret(ctx context.Context, namespace, name string, canReveal bool) (map[string]interface{}, error) {
 	secret, err := s.clientsetCtx(ctx).CoreV1().Secrets(namespace).Get(ctx, name, metav1.GetOptions{})
@@ -155,7 +155,7 @@ func (s *Service) DescribeSecret(ctx context.Context, namespace, name string, ca
 	result["uid"] = string(secret.UID)
 	result["resource_version"] = secret.ResourceVersion
 
-	// Include actual base64-encoded data values for write/admin users
+	// The values as text (not base64) for write/admin users
 	if canReveal {
 		dataValues := make(map[string]string, len(secret.Data))
 		for k, v := range secret.Data {

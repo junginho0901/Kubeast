@@ -39,12 +39,17 @@ func (s *Service) DescribeDaemonSet(ctx context.Context, namespace, name string)
 	var wg sync.WaitGroup
 	var ds *appsv1.DaemonSet
 	var events *corev1.EventList
-	var dsErr, eventsErr error
+	var ownedPods []map[string]interface{}
+	var dsErr, eventsErr, ownedErr error
 
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
 		ds, dsErr = s.clientsetCtx(ctx).AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		// the pods follow the object, beside the events: neither waits for the other
+		if dsErr == nil {
+			ownedPods, ownedErr = s.listOwnedPods(ctx, namespace, "DaemonSet", name, ds.Spec.Selector)
+		}
 	}()
 	go func() {
 		defer wg.Done()
@@ -125,7 +130,7 @@ func (s *Service) DescribeDaemonSet(ctx context.Context, namespace, name string)
 	result["conditions"] = conditions
 
 	// Owned pods (Pods whose ownerReferences include this DaemonSet)
-	if ownedPods, err := s.listOwnedPods(ctx, namespace, "DaemonSet", name, ds.Spec.Selector); err == nil {
+	if ownedErr == nil {
 		result["owned_pods"] = ownedPods
 	}
 

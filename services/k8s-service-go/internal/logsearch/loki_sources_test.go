@@ -130,6 +130,10 @@ func TestSourcesOnAndOffGiveTheSameLinesAndOnlyAddFieldSources(t *testing.T) {
 		if len(seenOff) != 1 || seenOff[0] != "" || len(seenOn) != 1 || seenOn[0] != "categorize-labels" {
 			t.Fatalf("%s: headers off %q on %q", c.name, seenOff, seenOn)
 		}
+		// what sources adds to a line (linelabels_test.go) apart, the lines are the same
+		for i := range on.Lines {
+			on.Lines[i].Level, on.Lines[i].Stream, on.Lines[i].Fields = "", nil, nil
+		}
 		if len(on.Lines) == 0 || !reflect.DeepEqual(off.Lines, on.Lines) {
 			t.Fatalf("%s: lines differ\noff %+v\non  %+v", c.name, off.Lines, on.Lines)
 		}

@@ -77,7 +77,7 @@ func TestPostgresPasswordSignInRefusesAnAccountThatSignsInThroughSingleSignOn(t 
 	  ('chart', 'admin', 'ops@example.com', $1, $2, 'oidc')`, hash, role); err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

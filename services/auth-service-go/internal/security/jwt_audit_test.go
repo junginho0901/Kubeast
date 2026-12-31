@@ -5,7 +5,7 @@ import (
 )
 
 func TestClaimsIgnoringExpiry(t *testing.T) {
-	expired, err := NewJWTManager(t.TempDir(), "iss", "aud", -1) // already expired when issued
+	expired, err := NewJWTManager(t.TempDir(), "iss", "aud", -1, false) // already expired when issued
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestClaimsIgnoringExpiry(t *testing.T) {
 	}
 
 	// A token signed by another key is still rejected (signature is checked).
-	other, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	other, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

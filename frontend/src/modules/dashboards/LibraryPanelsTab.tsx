@@ -5,23 +5,28 @@ import { Card } from '@/components/ui/Card'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
 import { TableSkeletonRows } from '@/components/ui/Skeleton'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { ListPager } from '@/components/ui/TablePagination'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { pageOf } from '@/utils/listPages'
 import { formatTime, utcTitle } from '@/utils/time'
+import { api } from '@/services/api'
 import './strings'
-import { libraryPanelsApi } from './libraryPanels'
+import type { EditAccess } from './access'
+import LibraryAccess from './LibraryAccess'
+import LibraryTransfer from './LibraryTransfer'
+import { libraryPanelsApi, type LibraryPanelRow } from './libraryPanels'
 import { errorText } from './variableState'
+import { refusedViewOnlyBy } from './writes'
 
-const COLUMNS = 8
+const COLUMNS = 9
 const ROWS = 20
 
 // The library panels the person may read, searched by name: the kind, the folder, the cluster, how many dashboards use
 // each, and the dashboards themselves under "Where used" (the service lists those the person may read and counts the
-// others as hidden). A library panel is changed in the editor of a dashboard that uses it, not here.
+// others as hidden). A library panel is changed in the editor of a dashboard that uses it; here only "Others can" is set.
 export default function LibraryPanelsTab() {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
@@ -43,6 +48,29 @@ export default function LibraryPanelsTab() {
     retry: false,
     staleTime: 15_000,
   })
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState('')
+  const [failure, setFailure] = useState('')
+  // a save of what the library panel holds now, with "Others can" alone changed
+  const setAccess = async (row: LibraryPanelRow, access: EditAccess) => {
+    setBusy(row.id)
+    setFailure('')
+    try {
+      const now = await libraryPanelsApi.get(row.id)
+      await libraryPanelsApi.update(row.id, { name: now.name, folder: now.folder, uid: now.uid, cluster: now.cluster, visibility: now.visibility,
+        panel: now.panel, version: now.version, edit_access: access })
+      await queryClient.invalidateQueries({ queryKey: ['dashboards', 'library'] })
+    } catch (err) {
+      const viewOnly = refusedViewOnlyBy(err)
+      // another save came in between: the list is read again, so that the choice is made on what it holds now
+      const moved = (err as { response?: { status?: number } })?.response?.status === 409
+      if (viewOnly || moved) void queryClient.invalidateQueries({ queryKey: ['dashboards', 'library'] })
+      setFailure(t('dashboards.library.failed', { reason: viewOnly ? t('dashboards.viewOnly.libraryAsk') : moved ? t('dashboards.viewOnly.libraryMoved') : errorText(err) }))
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="library-panels-tab">
@@ -55,6 +83,7 @@ export default function LibraryPanelsTab() {
           className="min-w-64 shrink-0"
           data-testid="library-panels-search"
         />
+      {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="library-panels-error">{failure}</p>}
       <Card padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-auto">
           <Table data-testid="library-panels-table">
@@ -65,6 +94,7 @@ export default function LibraryPanelsTab() {
                 <Th scope="col">{t('dashboards.list.colFolder')}</Th>
                 <Th scope="col">{t('dashboards.list.colCluster')}</Th>
                 <Th scope="col">{t('dashboards.list.colVisibility')}</Th>
+                <Th scope="col">{t('dashboards.viewOnly.others')}</Th>
                 <Th scope="col">{t('dashboards.libraryList.colUses')}</Th>
                 <Th scope="col">{t('dashboards.list.colUpdated')}</Th>
                 <Th scope="col"><span className="sr-only">{t('dashboards.libraryList.colOpen')}</span></Th>
@@ -79,12 +109,14 @@ export default function LibraryPanelsTab() {
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.folder || '-'}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted"><LibraryAccess me={me.data} row={p} busy={busy !== ''} onSet={(access) => void setAccess(p, access)} /></td>
                     <td className="px-4 py-3 text-fg-neutral-muted" data-testid="library-panels-uses">{p.uses}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
                     <td className="px-4 py-3 text-right">
                       <ActionButton size="xsmall" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} data-testid="library-panels-open">
                         {open === p.id ? t('dashboards.libraryList.hide') : t('dashboards.libraryList.whereUsed')}
                       </ActionButton>
+                      <LibraryTransfer kind="library-panels" row={p} />
                     </td>
                   </tr>
                   {open === p.id && (

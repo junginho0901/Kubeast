@@ -1,0 +1,124 @@
+### absent
+== dom
+<div>
+ <div class="h-full overflow-auto" data-mode="markdown" data-testid="text-panel">
+  <div class="@c4ef6b0f">
+   <h1>
+    "Title"
+   "\n"
+   <ul>
+    "\n"
+    <li>
+     <strong>
+      "bold"
+     " "
+     <code>
+      "code"
+    "\n"
+    <li>
+     <a class="@c480b900" href="https://example.com" rel="noopener noreferrer" target="_blank">
+      "link"
+     <span class="@dcd71659" data-testid="link-host">
+      " (example.com)"
+    "\n"
+   "\n"
+   <table>
+    <thead>
+     <tr>
+      <th>
+       "a"
+      <th>
+       "b"
+    <tbody>
+     <tr>
+      <td>
+       "1"
+      <td>
+       "2"
+== csv
+null
+
+### absent, field set
+== dom
+<div>
+ <div class="h-full overflow-auto" data-mode="markdown" data-testid="text-panel">
+  <div class="@c4ef6b0f">
+   <h1>
+    "Title"
+   "\n"
+   <ul>
+    "\n"
+    <li>
+     <strong>
+      "bold"
+     " "
+     <code>
+      "code"
+    "\n"
+    <li>
+     <a class="@c480b900" href="https://example.com" rel="noopener noreferrer" target="_blank">
+      "link"
+     <span class="@dcd71659" data-testid="link-host">
+      " (example.com)"
+    "\n"
+   "\n"
+   <table>
+    <thead>
+     <tr>
+      <th>
+       "a"
+      <th>
+       "b"
+    <tbody>
+     <tr>
+      <td>
+       "1"
+      <td>
+       "2"
+== csv
+null
+
+### full
+== dom
+<div>
+ <div class="h-full overflow-auto" data-mode="markdown" data-testid="text-panel">
+  <div class="@c4ef6b0f">
+   <h1>
+    "Title"
+   "\n"
+   <ul>
+    "\n"
+    <li>
+     <strong>
+      "bold"
+     " "
+     <code>
+      "code"
+    "\n"
+    <li>
+     <a class="@c480b900" href="https://example.com" rel="noopener noreferrer" target="_blank">
+      "link"
+     <span class="@dcd71659" data-testid="link-host">
+      " (example.com)"
+    "\n"
+   "\n"
+   <table>
+    <thead>
+     <tr>
+      <th>
+       "a"
+      <th>
+       "b"
+    <tbody>
+     <tr>
+      <td>
+       "1"
+      <td>
+       "2"
+== csv
+null
+
+### classes
+@c480b900 text-fg-brand underline hover:text-fg-brand-contrast
+@c4ef6b0f prose prose-invert prose-sm max-w-none
+@dcd71659 text-xs text-fg-neutral-muted

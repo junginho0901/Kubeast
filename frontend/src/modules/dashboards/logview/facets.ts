@@ -3,7 +3,7 @@
 // that carry it (or, excluding, only those that do not). All of it is work on lines already held; nothing is read.
 
 import type { LogSearchLine } from '@/services/api/types'
-import type { LogLevel } from '../panels/logLines'
+import { levelGroup, type LineLevel } from './levels'
 
 export type LabelField = 'level' | 'namespace' | 'pod' | 'container' | 'service'
 export const LABEL_FIELDS: readonly LabelField[] = ['level', 'namespace', 'pod', 'container', 'service']
@@ -14,6 +14,8 @@ export interface Pick {
   field: Field
   value: string
   mode: 'include' | 'exclude'
+  // a level of a pin saved as a group: 'error' holds critical too, 'other' every line that is neither error nor warn
+  group?: boolean
 }
 
 export interface Facet {
@@ -25,16 +27,12 @@ export interface Facet {
 
 export const FACET_VALUES = 8
 
-export interface Density {
-  error: number
-  warn: number
-  other: number
-  total: number
-}
+// the three the lines were always counted in, and the others only where a line has them
+export type Density = Record<'error' | 'warn' | 'other' | 'total', number> & Partial<Record<LineLevel, number>>
 
-export function densityOf(levels: LogLevel[]): Density {
+export function densityOf(levels: LineLevel[]): Density {
   const d: Density = { error: 0, warn: 0, other: 0, total: levels.length }
-  for (const l of levels) d[l]++
+  for (const l of levels) d[l] = (d[l] ?? 0) + 1
   return d
 }
 
@@ -68,10 +66,18 @@ export function jsonValue(line: LogSearchLine, path: string): string | undefined
 }
 
 /** What a line carries in a field ('' for none). */
-export function valueOf(line: LogSearchLine, level: LogLevel, field: Field): string {
+export function valueOf(line: LogSearchLine, level: LineLevel, field: Field): string {
   if (field === 'level') return level
   if (field.startsWith('json.')) return jsonValue(line, field.slice(5)) ?? ''
   return (line[field as 'namespace' | 'pod' | 'container' | 'service'] as string | undefined) ?? ''
+}
+
+/** Whether a pinned or picked level is a saved group's, which holds more than the level of that name. */
+export const isLevelGroup = (field: Field, value: string): boolean => field === 'level' && (value === 'error' || value === 'other')
+
+/** Whether a line carries what a pick or a pin asks for. */
+export function carries(line: LogSearchLine, level: LineLevel, p: { field: Field; value?: string; group?: boolean }): boolean {
+  return p.group && p.field === 'level' ? levelGroup(level) === p.value : valueOf(line, level, p.field) === p.value
 }
 
 /**
@@ -80,7 +86,7 @@ export function valueOf(line: LogSearchLine, level: LogLevel, field: Field): str
  * field counts the lines the picks of the other fields keep, so a count says how many lines choosing that value would
  * show; a field's own picks do not narrow its own counts (its other values stay to choose).
  */
-export function facetsOf(lines: LogSearchLine[], levels: LogLevel[], picks: Pick[] = []): Facet[] {
+export function facetsOf(lines: LogSearchLine[], levels: LineLevel[], picks: Pick[] = []): Facet[] {
   const out: Facet[] = []
   for (const field of LABEL_FIELDS) {
     const counts = new Map<string, number>()
@@ -98,15 +104,15 @@ export function facetsOf(lines: LogSearchLine[], levels: LogLevel[], picks: Pick
 }
 
 /** The indexes of the lines the picks keep: every include of a field is an alternative, every exclude is a must-not. */
-export function keptBy(lines: LogSearchLine[], levels: LogLevel[], picks: Pick[]): number[] {
+export function keptBy(lines: LogSearchLine[], levels: LineLevel[], picks: Pick[]): number[] {
   if (picks.length === 0) return lines.map((_, i) => i)
   const kept: number[] = []
   lines.forEach((l, i) => {
     const lv = levels[i] ?? 'other'
-    const byField = new Map<Field, string[]>()
-    for (const p of picks) if (p.mode === 'include') byField.set(p.field, [...(byField.get(p.field) ?? []), p.value])
-    for (const [field, values] of byField) if (!values.includes(valueOf(l, lv, field))) return
-    for (const p of picks) if (p.mode === 'exclude' && valueOf(l, lv, p.field) === p.value) return
+    const byField = new Map<Field, Pick[]>()
+    for (const p of picks) if (p.mode === 'include') byField.set(p.field, [...(byField.get(p.field) ?? []), p])
+    for (const asked of byField.values()) if (!asked.some((p) => carries(l, lv, p))) return
+    for (const p of picks) if (p.mode === 'exclude' && carries(l, lv, p)) return
     kept.push(i)
   })
   return kept
@@ -114,7 +120,7 @@ export function keptBy(lines: LogSearchLine[], levels: LogLevel[], picks: Pick[]
 
 /** The picks after asking for `next`: asked again it is taken off; the opposite mode of the same value replaces it. */
 export function togglePick(picks: Pick[], next: Pick): Pick[] {
-  const same = picks.find((p) => p.field === next.field && p.value === next.value)
+  const same = picks.find((p) => p.field === next.field && p.value === next.value && !p.group === !next.group)
   const rest = picks.filter((p) => p !== same)
   return same && same.mode === next.mode ? rest : [...rest, next]
 }

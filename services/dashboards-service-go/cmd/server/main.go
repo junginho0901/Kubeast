@@ -91,6 +91,7 @@ func main() {
 		Issuer:          cfg.JWTIssuer,
 		Audience:        cfg.JWTAudience,
 		TokenVersionURL: cfg.AuthTokenVersionURL,
+		CookieName:      cfg.AuthCookieName,
 	})
 	// The writes' audit rows: the same table and fail-closed rule as the other services.
 	pgAudit := audit.NewPostgresStore(pool, audit.ServiceDashboards)
@@ -99,7 +100,7 @@ func main() {
 	keep := cfg.retention()
 	slog.Info("dashboard versions kept", "newest", keep.Keep, "max_age", keep.MaxAge)
 	pg := store.PG{Pool: pool, TeamSync: cfg.TeamSync}
-	dashboards := &api.API{Store: pg, Library: pg, LibraryVariables: pg, Annotations: pg, Teams: pg, SavedViews: pg, Marks: pg, Trash: pg, Temporary: cfg.temporary(), Playlists: pg, AIFeedback: pg, AIFeedbackKeepDays: cfg.AIFeedbackKeepDays, TrashKeepDays: cfg.TrashKeepDays, Audit: auditStore, Keep: keep, NewID: uuid.NewString, ListLimit: api.DefaultListLimit}
+	dashboards := &api.API{Store: pg, Library: pg, LibraryVariables: pg, Annotations: pg, Grants: pg, Admin: pg, Folders: pg, Teams: pg, SavedViews: pg, Marks: pg, Trash: pg, Temporary: cfg.temporary(), Playlists: pg, AIFeedback: pg, AIFeedbackKeepDays: cfg.AIFeedbackKeepDays, TrashKeepDays: cfg.TrashKeepDays, Audit: auditStore, Keep: keep, NewID: uuid.NewString, ListLimit: api.DefaultListLimit}
 	if cfg.GrafanaComImport {
 		dashboards.GrafanaCom = grafanacom.New()
 		slog.Info("import by grafana.com number is on", "host", grafanacom.Host)

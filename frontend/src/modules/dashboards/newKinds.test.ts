@@ -16,7 +16,7 @@ import StatusHistoryPanel from './panels/StatusHistoryPanel'
 import TrendPanel from './panels/TrendPanel'
 import XYChartPanel from './panels/XYChartPanel'
 import CandlestickPanel from './panels/CandlestickPanel'
-import { cellCount, changesTold, FILL_MAX, lookOf, MAX_CELLS, MAX_SPANS, STATE_PALETTE, stateCells, stateFill, stateRows } from './panels/states'
+import { cellCount, changesTold, FILL_MAX, lookOf, MAX_CELLS, MAX_PAGE_ROWS, MAX_SPANS, STATE_PALETTE, stateCells, stateFill, stateRows } from './panels/states'
 import { candlesOf, extentOf, foldCandles, MAX_CANDLES, xySeries } from './panels/xy'
 import { rangeOf } from './panels/common'
 import { panelShown } from './panelState'
@@ -173,10 +173,16 @@ describe('state timeline', () => {
     expect(attr(html, 'data-testid').filter((x) => x === 'state-span').length).toBeLessThanOrEqual(20 * MAX_SPANS)
   })
 
-  it('lays at most FILL_MAX percent of the colour under the words, whatever the field asks for (K9)', () => {
-    expect(lookOf({ kind: 'state-timeline', ext: { 'fieldConfig.defaults.custom': { fillOpacity: 100 } } }).fillOpacity).toBeLessThanOrEqual(FILL_MAX)
+  it('lays at most FILL_MAX percent of the colour under the words unless the field asks for more (K9)', () => {
+    expect(lookOf({ kind: 'state-timeline', ext: { 'fieldConfig.defaults.custom': { fillOpacity: 70 } } }).fillOpacity).toBe(70)
     expect(lookOf({ kind: 'status-history' }).fillOpacity).toBeLessThanOrEqual(FILL_MAX)
-    expect(stateFill('state-ok', 100)).toContain(`${FILL_MAX}%`)
+    expect(stateFill('state-ok', 70)).toContain('70%')
+  })
+
+  it('reads line width 0, perPage 0 and the cells switch', () => {
+    const look = lookOf({ kind: 'status-history', options: { perPage: 0, 'kubeast.draw': { cells: 'width' } }, ext: { 'fieldConfig.defaults.custom': { lineWidth: 0 } } })
+    expect([look.lineWidth, look.unpaged, look.perPage, look.cellsByWidth]).toEqual([0, true, MAX_PAGE_ROWS, true])
+    expect(lookOf({ kind: 'status-history', options: { perPage: 120 } }).perPage).toBe(120)
   })
 
   it('places a stretch by rowHeight and writes it by alignValue (G5)', () => {
@@ -220,7 +226,9 @@ describe('state timeline', () => {
 
   it('holds the fill limit and the token pairs together: every colour a state can take is registered at FILL_MAX (K9)', () => {
     const pairs = (JSON.parse(readFileSync(new URL('../../../scripts/token-pairs.json', import.meta.url), 'utf8')) as { pairs: { id: string; fg: string; bg: string[] }[] }).pairs
-    const registered = pairs.filter((p) => p.id.startsWith('state words on')).map((p) => p.bg[p.bg.length - 1])
+    const registered = pairs.filter((p) => p.id.startsWith('state words on') && p.id.endsWith('at the fill limit')).map((p) => p.bg[p.bg.length - 1])
+    // above the limit the words sit on a plate of the card ground, which is a pair of its own
+    expect(pairs.find((p) => p.id === 'state words on their plate')?.bg).toEqual(['bg-layer-default'])
     for (const token of ['state-ok', 'state-warn', 'state-crit', 'state-info', 'neutral', ...STATE_PALETTE]) expect(registered).toContain(`${token}/${FILL_MAX}`)
     expect(registered).toHaveLength(12)
   })

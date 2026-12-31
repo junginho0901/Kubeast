@@ -15,6 +15,7 @@ import { TextField } from '@/components/ui/TextField'
 import { Segmented } from '../edit/controls'
 import { readList } from '../api'
 import { errorText } from '../variableState'
+import { refusedViewOnlyBy } from '../writes'
 import type { Panel } from '../model'
 import { addToDashboard, saveFailure, targetsFor, type Added } from './addToDashboard'
 
@@ -93,7 +94,10 @@ export default function AddToDashboardDialog({ panel, cluster, range, defaultTit
       void queryClient.invalidateQueries({ queryKey: ['dashboards'], predicate: (q) => ['list', 'one'].includes(String(q.queryKey[1])) })
       setStatus({ kind: 'done', added })
     } catch (err) {
-      setStatus({ kind: 'failed', reason: saveFailure(err) })
+      // "view only" turned on since the list was read: said in the console's words, and the list is read again
+      const viewOnly = refusedViewOnlyBy(err)
+      if (viewOnly) void queryClient.invalidateQueries({ queryKey: ['dashboards'], predicate: (q) => ['list', 'one'].includes(String(q.queryKey[1])) })
+      setStatus({ kind: 'failed', reason: viewOnly ? t('dashboards.viewOnly.ask') : saveFailure(err) })
     }
   }
 

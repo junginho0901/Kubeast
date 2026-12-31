@@ -1,0 +1,1591 @@
+### bars
+== dom
+<div>
+ <div class="@fb9b870a" data-orientation="vertical" data-stacking="none" data-testid="barchart-panel">
+  <div class="@fe1918ff">
+   <ul class="@72f74ffa">
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "24.8"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="0.5" data-testid="barchart-bar" data-token="series-1" style="background:var(--color-series-1);borderRadius:4px 4px 0 0;bottom:0%;height:0.47193%;left:1.5%;width:97%" title="web-a · 24.8">
+     <span class="@1ad3283e" title="web-a">
+      "web-a"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "91.8"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="1.7" data-testid="barchart-bar" data-token="series-2" style="background:var(--color-series-2);borderRadius:4px 4px 0 0;bottom:0%;height:1.744185%;left:1.5%;width:97%" title="web-b · 91.8">
+     <span class="@1ad3283e" title="web-b">
+      "web-b"
+    <li class="@2016ed0d" data-testid="barchart-group">
+     <span class="@7ab8a8a7">
+      "5263"
+     <span aria-hidden="true" class="@e0f7aee1">
+      <span class="@292fb011" data-percent="100.0" data-testid="barchart-bar" data-token="series-3" style="background:var(--color-series-3);borderRadius:4px 4px 0 0;bottom:0%;height:100%;left:1.5%;width:97%" title="canary-c · 5263">
+     <span class="@1ad3283e" title="canary-c">
+      "canary-c"
+   <div class="@980361f4" data-legend-side="below" data-testid="barchart-legend-box">
+    <ul class="@8d85c921" data-testid="barchart-legend">
+     <li class="@eefebce1" data-testid="barchart-legend-row">
+      <div class="@8232644d">
+       <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="barchart-legend-dot" title="Show or hide web-a" type="button">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="barchart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="min-w-0 truncate">
+         "web-a"
+  <span class="sr-only" data-testid="barchart-summary">
+   "3 bars between 0 and 5262.86."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,45.39,910.985,8064.061
+2026-01-15T00:05:00.000Z,29.742,171.356,6305.173
+2026-01-15T00:10:00.000Z,4.763,158.733,0
+2026-01-15T00:15:00.000Z,36.925,921.126,-12.5
+2026-01-15T00:20:00.000Z,23.986,173.281,4985.192
+2026-01-15T00:25:00.000Z,84.236,273.551,6724.035
+2026-01-15T00:30:00.000Z,50.037,58.289,828.759
+2026-01-15T00:35:00.000Z,24.837,91.794,5262.86
+
+
+### buckets
+== dom
+<div>
+ <div class="@fb9b870a" data-cols="8" data-from-le="true" data-rows="4" data-testid="heatmap-panel">
+  <div class="@3944093c" data-testid="heatmap-body" style="gridTemplateColumns:min(5ch, 40%) 1fr">
+   <div aria-hidden="true" class="@a22b65fa" data-testid="heatmap-ticks">
+    <span class="@655b6a57" style="top:87.5%" title="0.100">
+     "0.100"
+    <span class="@655b6a57" style="top:62.5%" title="0.500">
+     "0.500"
+    <span class="@655b6a57" style="top:37.5%" title="1">
+     "1"
+    <span class="@655b6a57" style="top:12.5%" title="+Inf">
+     "+Inf"
+   <div aria-label="Heatmap cells. Arrows move, Enter opens a cell's menu, Shift with arrows chooses an area" class="@9896bf98" data-testid="heatmap-area" role="group" tabindex="0">
+    <svg aria-label="Heatmap of 4 rows over 8 moments, 2026-01-15 00:00:00 to 2026-01-15 01:00:00." class="h-full w-full" preserveAspectRatio="none" role="img" viewBox="0 0 80 40">
+     <rect data-testid="heatmap-cell" fill-opacity="0.76254" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:00:00 · 35"
+     <rect data-testid="heatmap-cell" fill-opacity="0.301587" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:05:00 · 3"
+     <rect data-testid="heatmap-cell" fill-opacity="0.832381" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:10:00 · 43"
+     <rect data-testid="heatmap-cell" fill-opacity="0.818413" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:15:00 · 41"
+     <rect data-testid="heatmap-cell" fill-opacity="0.413333" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:20:00 · 7"
+     <rect data-testid="heatmap-cell" fill-opacity="0.846349" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:25:00 · 45"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:30:00 · 48"
+     <rect data-testid="heatmap-cell" fill-opacity="0.706667" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="30.5">
+      <title>
+       "0.100 · 2026-01-15 00:35:00 · 29"
+     <rect data-testid="heatmap-cell" fill-opacity="0.734603" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:00:00 · 32"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:05:00 · 49"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:10:00 · 34"
+     <rect data-testid="heatmap-cell" fill-opacity="0.818413" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:15:00 · 41"
+     <rect data-testid="heatmap-cell" fill-opacity="0.930159" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:20:00 · 56"
+     <rect data-testid="heatmap-cell" fill-opacity="0.76254" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:25:00 · 35"
+     <rect data-testid="heatmap-cell" fill-opacity="0.706667" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:30:00 · 29"
+     <rect data-testid="heatmap-cell" fill-opacity="0.874286" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="20.5">
+      <title>
+       "0.500 · 2026-01-15 00:35:00 · 49"
+     <rect data-testid="heatmap-cell" fill-opacity="0.776508" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:00:00 · 37"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:05:00 · 51"
+     <rect data-testid="heatmap-cell" fill-opacity="0.972063" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:10:00 · 62"
+     <rect data-testid="heatmap-cell" fill-opacity="0.972063" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:15:00 · 62"
+     <rect data-testid="heatmap-cell" fill-opacity="0.958095" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:20:00 · 59"
+     <rect data-testid="heatmap-cell" fill-opacity="0.748571" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:25:00 · 33"
+     <rect data-testid="heatmap-cell" fill-opacity="0.706667" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:30:00 · 29"
+     <rect data-testid="heatmap-cell" fill-opacity="0.860317" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="10.5">
+      <title>
+       "1 · 2026-01-15 00:35:00 · 47"
+     <rect data-testid="heatmap-cell" fill-opacity="1" height="9" style="fill:var(--color-series-1)" width="9" x="0.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:00:00 · 66"
+     <rect data-testid="heatmap-cell" fill-opacity="0.958095" height="9" style="fill:var(--color-series-1)" width="9" x="10.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:05:00 · 59"
+     <rect data-testid="heatmap-cell" fill-opacity="0.888254" height="9" style="fill:var(--color-series-1)" width="9" x="20.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:10:00 · 50"
+     <rect data-testid="heatmap-cell" fill-opacity="0.622857" height="9" style="fill:var(--color-series-1)" width="9" x="30.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:15:00 · 22"
+     <rect data-testid="heatmap-cell" fill-opacity="0.944127" height="9" style="fill:var(--color-series-1)" width="9" x="40.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:20:00 · 58"
+     <rect data-testid="heatmap-cell" fill-opacity="0.818413" height="9" style="fill:var(--color-series-1)" width="9" x="50.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:25:00 · 42"
+     <rect data-testid="heatmap-cell" fill-opacity="1" height="9" style="fill:var(--color-series-1)" width="9" x="60.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:30:00 · 66"
+     <rect data-testid="heatmap-cell" fill-opacity="0.76254" height="9" style="fill:var(--color-series-1)" width="9" x="70.5" y="0.5">
+      <title>
+       "+Inf · 2026-01-15 00:35:00 · 35"
+    <span class="sr-only" data-testid="heatmap-said" role="status">
+  <div class="@037085cc">
+   <span>
+    "2026-01-15 00:00:00"
+   <span aria-hidden="true" class="flex items-center gap-1" data-placement="bottom" data-testid="heatmap-legend">
+    "0"
+    <span class="h-2 rounded-sm" style="background:linear-gradient(to right, color-mix(in srgb, var(--color-series-1) 12%, transparent) 0%, color-mix(in srgb, var(--color-series-1) 57%, transparent) 25%, color-mix(in srgb, var(--color-series-1) 75%, transparent) 50%, color-mix(in srgb, var(--color-series-1) 89%, transparent) 75%, color-mix(in srgb, var(--color-series-1) 100%, transparent) 100%);width:64px">
+    "66"
+   <span>
+    "2026-01-15 00:35:00"
+  <p class="@dcd71659" data-testid="heatmap-summary">
+   "4 bucket rows. The rows are the le buckets, turned into counts per bucket."
+== csv
+time,"0.1{le=""0.1""}","0.5{le=""0.5""}","1{le=""1""}","'+Inf{le=""+Inf""}"
+2026-01-15T00:00:00.000Z,35,67,104,170
+2026-01-15T00:05:00.000Z,3,52,103,162
+2026-01-15T00:10:00.000Z,43,77,139,189
+2026-01-15T00:15:00.000Z,41,82,144,166
+2026-01-15T00:20:00.000Z,7,63,122,180
+2026-01-15T00:25:00.000Z,45,80,113,155
+2026-01-15T00:30:00.000Z,48,77,106,172
+2026-01-15T00:35:00.000Z,29,78,125,160
+
+
+### cpu
+== dom
+<div>
+ <ul class="@0c831ba8" data-testid="gauge-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@4f76b2af" data-testid="gauge-value" data-token="state-ok" title="349%">
+   <svg aria-hidden="true" class="@b7452351" data-shape="gauge" viewBox="0 0 100 80">
+    <path d="M 17.09 73.00 A 38 38 0 1 1 82.91 73.00" fill="none" stroke-linecap="round" stroke-width="8" style="stroke:var(--color-slate-700)">
+    <path d="M 11.03 76.50 A 45 45 0 1 1 88.97 76.50" fill="none" stroke-width="2.5" style="stroke:var(--color-state-ok)">
+    <path d="M 17.09 73.00 A 38 38 0 0 1 14.68 68.01" data-testid="gauge-arc" fill="none" stroke-linecap="round" stroke-width="8" style="stroke:var(--color-state-ok)">
+    <text data-testid="gauge-text" dominant-baseline="central" font-size="14" font-weight="600" style="fill:var(--color-ink)" text-anchor="middle" x="50" y="58">
+     "349%"
+   <div class="@b4629abf">
+    <svg aria-hidden="true" class="@d3ae3779" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+     <g>
+      <polygon points="0.00,30 0.00,20.90 14.29,14.66 28.57,8.33 42.86,8.30 57.14,4.00 71.43,24.03 85.71,27.56 100.00,28.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+      <polyline fill="none" points="0.00,20.90 14.29,14.66 28.57,8.33 42.86,8.30 57.14,4.00 71.43,24.03 85.71,27.56 100.00,28.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@d090b80b" data-testid="gauge-name" title="web-a">
+    "web-a"
+   <span class="sr-only" data-testid="gauge-shown">
+    "349%"
+   <span class="sr-only" data-testid="gauge-summary">
+    "3% of the scale 0% to 10000%. State: ok."
+  <li class="@4f76b2af" data-testid="gauge-value" data-token="state-warn" title="67322%">
+   <svg aria-hidden="true" class="@b7452351" data-shape="gauge" viewBox="0 0 100 80">
+    <path d="M 17.09 73.00 A 38 38 0 1 1 82.91 73.00" fill="none" stroke-linecap="round" stroke-width="8" style="stroke:var(--color-slate-700)">
+    <path d="M 11.03 76.50 A 45 45 0 1 1 88.97 76.50" fill="none" stroke-width="2.5" style="stroke:var(--color-state-ok)">
+    <path d="M 17.09 73.00 A 38 38 0 1 1 82.91 73.00" data-testid="gauge-arc" fill="none" stroke-linecap="round" stroke-width="8" style="stroke:var(--color-state-warn)">
+    <text data-testid="gauge-text" dominant-baseline="central" font-size="14" font-weight="600" style="fill:var(--color-ink)" text-anchor="middle" x="50" y="58">
+     "67322%"
+   <div class="@b4629abf">
+    <svg aria-hidden="true" class="@d3ae3779" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+     <g>
+      <polygon points="0.00,30 0.00,4.61 14.29,11.34 28.57,25.12 42.86,19.28 57.14,4.00 71.43,28.00 85.71,12.44 100.00,9.23 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-warn) 12%, transparent)">
+      <polyline fill="none" points="0.00,4.61 14.29,11.34 28.57,25.12 42.86,19.28 57.14,4.00 71.43,28.00 85.71,12.44 100.00,9.23" stroke-width="1.5" style="stroke:var(--color-state-warn)" vector-effect="non-scaling-stroke">
+   <span class="@d090b80b" data-testid="gauge-name" title="web-b">
+    "web-b"
+   <span class="sr-only" data-testid="gauge-shown">
+    "67322%"
+   <span class="sr-only" data-testid="gauge-summary">
+    "100% of the scale 0% to 10000%. State: warning."
+  <li class="@4f76b2af" data-testid="gauge-value" data-token="state-warn" title="716270%">
+   <svg aria-hidden="true" class="@b7452351" data-shape="gauge" viewBox="0 0 100 80">
+    <path d="M 17.09 73.00 A 38 38 0 1 1 82.91 73.00" fill="none" stroke-linecap="round" stroke-width="8" style="stroke:var(--color-slate-700)">
+    <path d="M 11.03 76.50 A 45 45 0 1 1 88.97 76.50" fill="none" stroke-width="2.5" style="stroke:var(--color-state-ok)">
+    <path d="M 17.09 73.00 A 38 38 0 1 1 82.91 73.00" data-testid="gauge-arc" fill="none" stroke-linecap="round" stroke-width="8" style="stroke:var(--color-state-warn)">
+    <text data-testid="gauge-text" dominant-baseline="central" font-size="14" font-weight="600" style="fill:var(--color-ink)" text-anchor="middle" x="50" y="58">
+     "716270%"
+   <div class="@b4629abf">
+    <svg aria-hidden="true" class="@d3ae3779" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+     <g>
+      <polygon points="0.00,30 0.00,4.00 14.29,22.43 28.57,27.96 42.86,28.00 57.14,5.80 71.43,22.34 85.71,7.84 100.00,7.11 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-warn) 12%, transparent)">
+      <polyline fill="none" points="0.00,4.00 14.29,22.43 28.57,27.96 42.86,28.00 57.14,5.80 71.43,22.34 85.71,7.84 100.00,7.11" stroke-width="1.5" style="stroke:var(--color-state-warn)" vector-effect="non-scaling-stroke">
+   <span class="@d090b80b" data-testid="gauge-name" title="canary-c">
+    "canary-c"
+   <span class="sr-only" data-testid="gauge-shown">
+    "716270%"
+   <span class="sr-only" data-testid="gauge-summary">
+    "100% of the scale 0% to 10000%. State: warning."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,27.691,836.592,8229.291
+2026-01-15T00:05:00.000Z,48.951,598.556,1900.813
+2026-01-15T00:10:00.000Z,70.492,111.104,0
+2026-01-15T00:15:00.000Z,70.612,317.767,-12.5
+2026-01-15T00:20:00.000Z,85.255,858.012,7611.442
+2026-01-15T00:25:00.000Z,17.004,9.266,1930.317
+2026-01-15T00:30:00.000Z,4.976,559.389,6911.227
+2026-01-15T00:35:00.000Z,3.487,673.218,7162.701
+
+
+### error-logs
+== dom
+<div>
+ <div class="@ce7e919b" data-testid="logs-panel">
+  <div class="@16e5bd69" data-testid="logs-toolbar">
+   <div class="@caa8ad40" data-testid="logs-density">
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-error" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-crit)">
+     <span class="chip-label">
+      "2 errors"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-warn" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-warn)">
+     <span class="chip-label">
+      "1 warning"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-info" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-state-info)">
+     <span class="chip-label">
+      "1 info"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-debug" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-neutral)">
+     <span class="chip-label">
+      "1 debug"
+    <button aria-pressed="false" class="chip chip-small" data-testid="logs-density-other" type="button">
+     <span class="chip-prefix">
+      <span aria-hidden="true" class="@1168acc6" style="backgroundColor:var(--color-neutral)">
+     <span class="chip-label">
+      "3 others"
+   <button aria-expanded="false" class="@cd075dfa" data-on="false" data-testid="logs-facets-toggle" type="button">
+    "Filters"
+   <input aria-label="Find in lines" checked="false" class="@11a20f55" data-testid="logs-find" placeholder="Find in lines" type="search">
+   <button aria-expanded="false" aria-haspopup="menu" class="@cd075dfa" data-testid="logs-download" type="button">
+    "Download"
+   <button class="@cd075dfa" data-testid="logs-tail-open" type="button">
+    "Follow"
+  <div class="@254082d6">
+   <div class="shrink-0" data-testid="logs-volume">
+    <div aria-label="8 lines from 2026-01-15 00:00:00 to 2026-01-15 01:00:00, by time and level" class="@543b8233" role="img">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:00:00: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:01:15: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:02:30: 1 line (0 errors, 1 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:50%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:03:45: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="2" data-unread="false" title="2026-01-15 00:05:00: 2 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:100%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:06:15: 1 line (1 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:50%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="1" data-unread="false" title="2026-01-15 00:07:30: 1 line (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:50%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:08:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:10:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:11:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:12:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:13:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:15:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:16:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:17:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:18:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:20:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:21:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:22:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:23:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:25:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:26:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:27:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:28:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:30:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:31:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:32:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:33:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:35:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:36:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:37:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:38:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:40:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:41:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:42:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:43:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:45:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:46:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:47:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:48:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:50:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:51:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:52:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:53:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:55:00: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:56:15: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:57:30: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+     <div class="@e68f8c62" data-testid="logs-volume-bar" data-total="0" data-unread="false" title="2026-01-15 00:58:45: 0 lines (0 errors, 0 warnings)">
+      <div style="backgroundColor:var(--color-neutral);height:0%">
+      <div style="backgroundColor:var(--color-state-warn);height:0%">
+      <div style="backgroundColor:var(--color-state-crit);height:0%">
+    <p class="@67c8c5d0">
+     "Drag across the bars to narrow the time range to that span."
+  <ol aria-label="Log lines. J moves to the next line and K to the previous one." class="@9ba0403d" data-list-bounded="true" tabindex="0">
+   <li class="@8a0d70a6" data-chosen="false" data-index="0" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736">
+     "http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="1" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="FATAL out of memory">
+     <span class="text-fg-critical">
+      "FATAL"
+     " out of memory"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="2" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="3" data-level="debug" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-neutral)">
+    <span class="@8f491b60">
+     "DEBUG"
+    <span class="@59989ee6" title="DEBUG cache miss key=abc">
+     "DEBUG cache miss key=abc"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="4" data-level="error" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-crit)">
+    <span class="@8f491b60">
+     "ERROR"
+    <span class="@59989ee6" title="ERROR failed to connect: dial tcp: timeout">
+     "ERROR failed to connect: dial tcp: timeout"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="5" data-level="warn" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-warn)">
+    <span class="@8f491b60">
+     "WARN"
+    <span class="@59989ee6" title="{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}">
+     "{\"level\":\"warn\",\"msg\":\"slow query\",\"ms\":812,\"nested\":{\"ok\":false}}"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="6" data-level="other" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:transparent">
+    <span class="@59989ee6" title="request handled in 12ms">
+     "request handled in 12ms"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+   <li class="@8a0d70a6" data-chosen="false" data-index="7" data-level="info" data-marked="false" data-open="false" data-testid="logs-panel-line" style="borderLeftColor:var(--color-state-info)">
+    <span class="@8f491b60">
+     "INFO"
+    <span class="@59989ee6" title="INFO server started on :8080">
+     "INFO server started on :8080"
+    <span class="@18fe85dd">
+    <button aria-expanded="false" aria-label="Open this line" class="@4ce5dc8e" data-testid="logs-panel-open" type="button">
+     <svg aria-hidden="true" class="inline h-3 w-3" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+      <g>
+       <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+  <div class="@fce212a9" data-testid="logs-ends">
+   <button class="@cd075dfa" data-testid="logs-first" type="button">
+    "First line"
+   <button class="@cd075dfa" data-testid="logs-last" type="button">
+    "Last line"
+  <p class="@fbab5b12" data-testid="logs-end">
+   "End of results: 8 lines in this range."
+== csv
+time,namespace,pod,container,line
+2026-01-15T00:01:00.000Z,shop,web-a,app,INFO server started on :8080
+2026-01-15T00:02:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:03:00.000Z,shop,web-a,app,"{""level"":""warn"",""msg"":""slow query"",""ms"":812,""nested"":{""ok"":false}}"
+2026-01-15T00:04:00.000Z,shop,web-a,app,ERROR failed to connect: dial tcp: timeout
+2026-01-15T00:05:00.000Z,shop,web-a,app,DEBUG cache miss key=abc
+2026-01-15T00:06:00.000Z,shop,web-a,app,request handled in 12ms
+2026-01-15T00:07:00.000Z,shop,web-a,app,FATAL out of memory
+2026-01-15T00:08:00.000Z,shop,web-a,app,http://example.com/trace traceID=4bf92f3577b34da6a3ce929d0e0e4736
+
+
+### error-ratio
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-crit" style="background:color-mix(in srgb, var(--color-state-crit) 22%, transparent)">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,16.81 14.29,19.16 28.57,5.37 42.86,25.35 57.14,4.00 71.43,23.15 85.71,19.98 100.00,28.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-crit) 12%, transparent)">
+     <polyline fill="none" points="0.00,16.81 14.29,19.16 28.57,5.37 42.86,25.35 57.14,4.00 71.43,23.15 85.71,19.98 100.00,28.00" stroke-width="1.5" style="stroke:var(--color-state-crit)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="333.80%">
+     <span class="@b7886883" data-testid="stat-number" title="333.80%">
+      "333.80"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      "%"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 333.80% to 9071.20%. State: critical."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-crit" style="background:color-mix(in srgb, var(--color-state-crit) 22%, transparent)">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,5.35 14.29,9.74 28.57,12.25 42.86,4.00 57.14,25.53 71.43,16.66 85.71,6.31 100.00,28.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-crit) 12%, transparent)">
+     <polyline fill="none" points="0.00,5.35 14.29,9.74 28.57,12.25 42.86,4.00 57.14,25.53 71.43,16.66 85.71,6.31 100.00,28.00" stroke-width="1.5" style="stroke:var(--color-state-crit)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="3012.00%">
+     <span class="@b7886883" data-testid="stat-number" title="3012.00%">
+      "3012.00"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      "%"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 3012.00% to 82538.90%. State: critical."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-crit" style="background:color-mix(in srgb, var(--color-state-crit) 22%, transparent)">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,13.55 14.29,6.04 28.57,27.96 42.86,28.00 57.14,4.00 71.43,25.26 85.71,24.31 100.00,15.07 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-crit) 12%, transparent)">
+     <polyline fill="none" points="0.00,13.55 14.29,6.04 28.57,27.96 42.86,28.00 57.14,4.00 71.43,25.26 85.71,24.31 100.00,15.07" stroke-width="1.5" style="stroke:var(--color-state-crit)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="443738.10%">
+     <span class="@b7886883" data-testid="stat-number" title="443738.10%">
+      "443738.10"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      "%"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range -1250.00% to 824865.00%. State: critical."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,44.091,780.561,4961.073
+2026-01-15T00:05:00.000Z,35.516,635.248,7546.594
+2026-01-15T00:10:00.000Z,85.707,551.908,0
+2026-01-15T00:15:00.000Z,12.972,825.389,-12.5
+2026-01-15T00:20:00.000Z,90.712,112.064,8248.65
+2026-01-15T00:25:00.000Z,20.99,405.867,931.717
+2026-01-15T00:30:00.000Z,32.519,748.817,1258.431
+2026-01-15T00:35:00.000Z,3.338,30.12,4437.381
+
+
+### last-success
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,4.00 28.57,4.00 42.86,28.00 57.14,4.00 71.43,28.00 85.71,28.00 100.00,4.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,4.00 28.57,4.00 42.86,28.00 57.14,4.00 71.43,28.00 85.71,28.00 100.00,4.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:50px" title="1970-01-01 00:00:00">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="1970-01-01 00:00:00">
+      "1970-01-01 00:00:00"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 1970-01-01 00:00:00 to 1970-01-01 00:00:00. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,4.00 28.57,28.00 42.86,28.00 57.14,28.00 71.43,28.00 85.71,4.00 100.00,4.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,4.00 28.57,28.00 42.86,28.00 57.14,28.00 71.43,28.00 85.71,4.00 100.00,4.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:50px" title="1970-01-01 00:00:00">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="1970-01-01 00:00:00">
+      "1970-01-01 00:00:00"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 1970-01-01 00:00:00 to 1970-01-01 00:00:00. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,4.00 14.29,4.00 28.57,4.00 42.86,28.00 57.14,28.00 71.43,28.00 85.71,28.00 100.00,4.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,4.00 14.29,4.00 28.57,4.00 42.86,28.00 57.14,28.00 71.43,28.00 85.71,28.00 100.00,4.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:50px" title="1970-01-01 00:00:00">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="1970-01-01 00:00:00">
+      "1970-01-01 00:00:00"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 1970-01-01 00:00:00 to 1970-01-01 00:00:00. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,0,0,1
+2026-01-15T00:05:00.000Z,1,1,1
+2026-01-15T00:10:00.000Z,1,0,1
+2026-01-15T00:15:00.000Z,0,0,0
+2026-01-15T00:20:00.000Z,1,0,0
+2026-01-15T00:25:00.000Z,0,0,0
+2026-01-15T00:30:00.000Z,0,1,0
+2026-01-15T00:35:00.000Z,1,1,1
+
+
+### latency
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="6" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "6 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 23.3 s; web-b 9.46 min; canary-c 1.85 hour; web-a 24.3 s; web-b 14.0 min."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@184f1d35" data-legend-side="below" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:92px;top:17px;width:483px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:92px;top:17px;width:483px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+      <div class="u-axis" style="height:50px;left:92px;top:150px;width:483px">
+      <div class="u-axis" style="height:133px;left:0px;top:17px;width:92px">
+   <p aria-live="polite" class="sr-only">
+   <div class="@e4a6ea41" data-testid="timeseries-legend-box">
+    <ul class="@113372a5" data-testid="timeseries-legend">
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-state-warn)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-state-warn)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-state-warn)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-series-4)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-series-4)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-series-4)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",92,165
+fillText "1/15/26",92,183
+fillText "12:10am",173,165
+fillText "12:20am",253,165
+fillText "12:30am",334,165
+fillText "12:40am",414,165
+fillText "12:50am",495,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 92,150
+lineTo 92,160
+moveTo 173,150
+lineTo 173,160
+moveTo 253,150
+lineTo 253,160
+moveTo 334,150
+lineTo 334,160
+moveTo 414,150
+lineTo 414,160
+moveTo 495,150
+lineTo 495,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 92,17
+lineTo 92,150
+moveTo 173,17
+lineTo 173,150
+moveTo 253,17
+lineTo 253,150
+moveTo 334,17
+lineTo 334,150
+moveTo 414,17
+lineTo 414,150
+moveTo 495,17
+lineTo 495,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+textAlign="right"
+textBaseline="middle"
+fillText "0 s",77,138
+fillText "1.39 hour",77,80
+fillText "2.78 hour",77,22
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 92,138
+lineTo 82,138
+moveTo 92,80
+lineTo 82,80
+moveTo 92,22
+lineTo 82,22
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 92,138
+lineTo 575,138
+moveTo 92,80
+lineTo 575,80
+moveTo 92,22
+lineTo 575,22
+stroke 
+translate -0.5,-0.5
+translate 0.75,0.75
+strokeStyle="var(--color-state-warn)"
+fillStyle="#0000"
+lineWidth=1.5
+save 
+clip path[rect 91.25,16.25,484.5,134.5]
+stroke path[lineTo 92,138;lineTo 132,138;lineTo 173,137;lineTo 213,138;lineTo 253,137;lineTo 293,138;lineTo 334,137;lineTo 374,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+save 
+clip path[rect 91.25,16.25,484.5,134.5]
+clip path[rect 92,17,121,150;rect 334,12,241,160]
+stroke path[lineTo 92,132;lineTo 132,129;lineTo 173,133;lineTo 213,133;lineTo 334,133;lineTo 374,132]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+save 
+clip path[rect 91.25,16.25,484.5,134.5]
+stroke path[lineTo 92,129;lineTo 132,118;lineTo 173,138;lineTo 213,138;lineTo 253,43;lineTo 293,102;lineTo 334,29;lineTo 374,61]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-4)"
+save 
+clip path[rect 91.25,16.25,484.5,134.5]
+stroke path[lineTo 92,138;lineTo 132,138;lineTo 173,138;lineTo 213,138;lineTo 253,138;lineTo 293,138;lineTo 334,137;lineTo 374,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+save 
+clip path[rect 91.25,16.25,484.5,134.5]
+clip path[rect 92,17,121,150;rect 334,12,241,160]
+stroke path[lineTo 92,130;lineTo 132,129;lineTo 173,138;lineTo 213,130;lineTo 334,133;lineTo 374,129]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+save 
+clip path[rect 91.25,16.25,484.5,134.5]
+stroke path[lineTo 92,86;lineTo 132,127;lineTo 173,138;lineTo 213,138;lineTo 253,79;lineTo 293,62;lineTo 334,78;lineTo 374,91]
+restore 
+translate -0.75,-0.75
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(161px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-state-warn);borderColor:var(--color-state-warn);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(161px,121px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-state-warn);borderColor:var(--color-state-warn);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(161px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-state-warn);borderColor:var(--color-state-warn);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(161px,27px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(161px,122px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(161px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(161px,62px);width:6px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:173px;maxWidth:min(28rem, calc(100vw - 10px));top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@56bc0dd4" data-series="2">
+      <span class="@b20605bc" style="background:var(--color-state-warn)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "2.27 hour"
+     <div class="@e40c968d" data-pointed="true" data-series="5">
+      <span class="@b20605bc" style="background:var(--color-series-4)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "1.42 hour"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-state-warn)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "1.23 min"
+     <div class="@56bc0dd4" data-series="3">
+      <span class="@b20605bc" style="background:var(--color-series-4)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "13.9 s"
+== onMouseEnter on DIV  onMouseEnter
+       <div class="u-cursor-pt u-off" style="background:var(--color-state-warn);borderColor:var(--color-state-warn);height:6px;marginLeft:-3px;marginTop:-3px;opacity:1;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-state-warn);borderColor:var(--color-state-warn);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-state-warn);borderColor:var(--color-state-warn);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-4);borderColor:var(--color-series-4);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+== csv
+time,"A: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","A: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","A: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}","B: web-a{pod=""web-a"",namespace=""shop"",code=""200""}","B: web-b{pod=""web-b"",namespace=""shop"",code=""503""}","B: canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,16.461,521.018,768.002,43.846,740.851,4472.303
+2026-01-15T00:05:00.000Z,70.982,772.603,1733.568,40.093,797.289,982.656
+2026-01-15T00:10:00.000Z,95.599,423.381,0,22.293,60.086,0
+2026-01-15T00:15:00.000Z,2.228,484.229,-12.5,33.076,748.804,-12.5
+2026-01-15T00:20:00.000Z,73.599,,8163.775,13.878,,5114.753
+2026-01-15T00:25:00.000Z,70.528,,3142.796,47.439,,6553.909
+2026-01-15T00:30:00.000Z,90.704,488.59,9377.858,74.195,474.339,5201.73
+2026-01-15T00:35:00.000Z,23.31,567.397,6658.646,24.334,838.935,4057.816
+
+
+### limits
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="3" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "3 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 38.1 B; web-b 910 B; canary-c 5.76 KiB."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@184f1d35" data-legend-side="below" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:84px;top:17px;width:491px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:84px;top:17px;width:491px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+      <div class="u-axis" style="height:50px;left:84px;top:150px;width:491px">
+      <div class="u-axis" style="height:133px;left:0px;top:17px;width:84px">
+   <p aria-live="polite" class="sr-only">
+   <div class="@e4a6ea41" data-testid="timeseries-legend-box">
+    <ul class="@113372a5" data-testid="timeseries-legend">
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",84,165
+fillText "1/15/26",84,183
+fillText "12:10am",166,165
+fillText "12:20am",248,165
+fillText "12:30am",330,165
+fillText "12:40am",411,165
+fillText "12:50am",493,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 84,150
+lineTo 84,160
+moveTo 166,150
+lineTo 166,160
+moveTo 248,150
+lineTo 248,160
+moveTo 330,150
+lineTo 330,160
+moveTo 411,150
+lineTo 411,160
+moveTo 493,150
+lineTo 493,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 84,17
+lineTo 84,150
+moveTo 166,17
+lineTo 166,150
+moveTo 248,17
+lineTo 248,150
+moveTo 330,17
+lineTo 330,150
+moveTo 411,17
+lineTo 411,150
+moveTo 493,17
+lineTo 493,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+textAlign="right"
+textBaseline="middle"
+fillText "0 B",69,150
+fillText "1.95 KiB",69,119
+fillText "3.91 KiB",69,87
+fillText "5.86 KiB",69,56
+fillText "7.81 KiB",69,25
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 84,150
+lineTo 74,150
+moveTo 84,119
+lineTo 74,119
+moveTo 84,87
+lineTo 74,87
+moveTo 84,56
+lineTo 74,56
+moveTo 84,25
+lineTo 74,25
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 84,150
+lineTo 575,150
+moveTo 84,119
+lineTo 575,119
+moveTo 84,87
+lineTo 575,87
+moveTo 84,56
+lineTo 575,56
+moveTo 84,25
+lineTo 575,25
+stroke 
+translate -0.5,-0.5
+translate 0.75,0.75
+strokeStyle="var(--color-series-1)"
+fillStyle="#0000"
+lineWidth=1.5
+save 
+clip path[rect 83.25,16.25,492.5,134.5]
+stroke path[lineTo 84,150;lineTo 125,148;lineTo 166,149;lineTo 207,148;lineTo 248,149;lineTo 289,148;lineTo 330,149;lineTo 370,149]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-2)"
+save 
+clip path[rect 83.25,16.25,492.5,134.5]
+clip path[rect 84,17,123,150;rect 330,12,245,160]
+stroke path[lineTo 84,145;lineTo 125,136;lineTo 166,146;lineTo 207,136;lineTo 330,144;lineTo 370,136]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-3)"
+save 
+clip path[rect 83.25,16.25,492.5,134.5]
+stroke path[lineTo 84,36;lineTo 125,81;lineTo 166,150;lineTo 207,150;lineTo 248,105;lineTo 289,17;lineTo 330,18;lineTo 370,58]
+restore 
+translate -0.75,-0.75
+save 
+beginPath 
+rect 84,17,491,133
+clip 
+beginPath 
+strokeStyle="var(--color-state-warn)"
+lineWidth=1.5
+setLineDash [6,4]
+moveTo 84,148.24
+lineTo 575,148.24
+stroke 
+restore 
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(164px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(164px,132px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(164px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(164px,88px);width:6px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:175.666667px;maxWidth:min(28rem, calc(100vw - 10px));top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@e40c968d" data-pointed="true" data-series="2">
+      <span class="@b20605bc" style="background:var(--color-series-3)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "2.81 KiB"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-series-1)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "78.5 B"
+== onMouseEnter on DIV  onMouseEnter
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;opacity:1;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,7.817,305.823,7297.258
+2026-01-15T00:05:00.000Z,99.562,877.499,4395.902
+2026-01-15T00:10:00.000Z,58.319,235.854,0
+2026-01-15T00:15:00.000Z,92.437,885.405,-12.5
+2026-01-15T00:20:00.000Z,78.507,,2873.209
+2026-01-15T00:25:00.000Z,91.117,,8496.548
+2026-01-15T00:30:00.000Z,66.61,348.257,8420.878
+2026-01-15T00:35:00.000Z,38.136,910.182,5901.798
+
+
+### notes
+== dom
+<div>
+ <div class="h-full overflow-auto" data-mode="markdown" data-testid="text-panel">
+  <div class="@c4ef6b0f">
+   <h1>
+    "Runbook"
+   "\n"
+   <ul>
+    "\n"
+    <li>
+     "step "
+     <strong>
+      "one"
+    "\n"
+== csv
+null
+
+### pods
+== dom
+<div>
+ <div class="@7f23541e" data-testid="table-panel">
+  <div class="@ffc866f6" data-list-bounded="true" style="scrollPaddingBottom:0px;scrollPaddingTop:240px">
+   <table class="@196d0848">
+    <caption class="sr-only">
+     "Panel"
+    <thead class="@b90ddfc3">
+     <tr>
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:code" scope="col">
+       <button class="@9100768d" type="button">
+        "code"
+       <span aria-label="Resize column code" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:namespace" scope="col">
+       <button class="@9100768d" type="button">
+        "namespace"
+       <span aria-label="Resize column namespace" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@dba23e9f" data-col-key="label:pod" scope="col">
+       <button class="@9100768d" type="button">
+        "pod"
+       <span aria-label="Resize column pod" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+      <th aria-sort="none" class="@24f1342b" data-col-key="value:A" scope="col">
+       <button class="@9100768d" type="button">
+        "Value"
+       <span aria-label="Resize column Value" aria-orientation="vertical" aria-valuemax="2000" aria-valuemin="40" aria-valuenow="150" class="@7c9f0a75" data-testid="table-col-resize" role="separator" tabindex="0">
+    <tbody class="text-fg-neutral">
+     <tr class="@3488679b" data-row-index="0" data-testid="table-panel-row" tabindex="0">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="2xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-ok)">
+        "200"
+        " "
+        <span class="text-fg-neutral-muted">
+         "2xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-a"
+      <td class="@43f2bf1a">
+       "Down"
+     <tr class="@3488679b" data-row-index="1" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="5xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-crit)">
+        "503"
+        " "
+        <span class="text-fg-neutral-muted">
+         "5xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "web-b"
+      <td class="@43f2bf1a">
+       "0"
+     <tr class="@3488679b" data-row-index="2" data-testid="table-panel-row" tabindex="-1">
+      <td class="px-2 py-1 ">
+       <span class="@133ac3f4" data-class="4xx" data-testid="table-status-badge">
+        <span aria-hidden="true" class="@9babac18" style="background:var(--color-state-warn)">
+        "404"
+        " "
+        <span class="text-fg-neutral-muted">
+         "4xx"
+      <td class="px-2 py-1 ">
+       "shop"
+      <td class="px-2 py-1 ">
+       "canary-c"
+      <td class="@43f2bf1a">
+       "1"
+== csv
+code,namespace,pod,Value (bytes)
+200,shop,web-a,Down
+503,shop,web-b,0
+404,shop,canary-c,1
+
+
+### req-rate
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="3" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "3 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 85.1 req/s; web-b 216 req/s; canary-c 3.85K req/s."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@184f1d35" data-legend-side="below" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:84px;top:17px;width:491px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:84px;top:17px;width:491px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+      <div class="u-axis" style="height:50px;left:84px;top:150px;width:491px">
+      <div class="u-axis" style="height:133px;left:0px;top:17px;width:84px">
+   <p aria-live="polite" class="sr-only">
+   <div class="@e4a6ea41" data-testid="timeseries-legend-box">
+    <ul class="@113372a5" data-testid="timeseries-legend">
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",84,165
+fillText "1/15/26",84,183
+fillText "12:10am",166,165
+fillText "12:20am",248,165
+fillText "12:30am",330,165
+fillText "12:40am",411,165
+fillText "12:50am",493,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 84,150
+lineTo 84,160
+moveTo 166,150
+lineTo 166,160
+moveTo 248,150
+lineTo 248,160
+moveTo 330,150
+lineTo 330,160
+moveTo 411,150
+lineTo 411,160
+moveTo 493,150
+lineTo 493,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 84,17
+lineTo 84,150
+moveTo 166,17
+lineTo 166,150
+moveTo 248,17
+lineTo 248,150
+moveTo 330,17
+lineTo 330,150
+moveTo 411,17
+lineTo 411,150
+moveTo 493,17
+lineTo 493,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+textAlign="right"
+textBaseline="middle"
+fillText "0 req/s",69,138
+fillText "2K req/s",69,105
+fillText "4K req/s",69,71
+fillText "6K req/s",69,37
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 84,138
+lineTo 74,138
+moveTo 84,105
+lineTo 74,105
+moveTo 84,71
+lineTo 74,71
+moveTo 84,37
+lineTo 74,37
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 84,138
+lineTo 575,138
+moveTo 84,105
+lineTo 575,105
+moveTo 84,71
+lineTo 575,71
+moveTo 84,37
+lineTo 575,37
+stroke 
+translate -0.5,-0.5
+translate 0.75,0.75
+strokeStyle="var(--color-series-1)"
+fillStyle="#0000"
+lineWidth=1.5
+save 
+clip path[rect 83.25,16.25,492.5,134.5]
+stroke path[lineTo 84,138;lineTo 125,137;lineTo 166,137;lineTo 207,138;lineTo 248,137;lineTo 289,137;lineTo 330,137;lineTo 370,137]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-2)"
+save 
+clip path[rect 83.25,16.25,492.5,134.5]
+clip path[rect 84,17,123,150;rect 330,12,245,160]
+stroke path[lineTo 84,126;lineTo 125,123;lineTo 166,132;lineTo 207,130;lineTo 330,133;lineTo 370,135]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-3)"
+save 
+clip path[rect 83.25,16.25,492.5,134.5]
+stroke path[lineTo 84,97;lineTo 125,28;lineTo 166,138;lineTo 207,138;lineTo 248,135;lineTo 289,47;lineTo 330,108;lineTo 370,73]
+restore 
+translate -0.75,-0.75
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(164px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(164px,121px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(164px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(164px,118px);width:6px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:175.666667px;maxWidth:min(28rem, calc(100vw - 10px));top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@e40c968d" data-pointed="true" data-series="2">
+      <span class="@b20605bc" style="background:var(--color-series-3)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "199 req/s"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-series-1)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "49.4 req/s"
+== onMouseEnter on DIV  onMouseEnter
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;opacity:1;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,26.513,735.4,2473.88
+2026-01-15T00:05:00.000Z,96.044,897.413,6528.466
+2026-01-15T00:10:00.000Z,68.271,390.048,0
+2026-01-15T00:15:00.000Z,1.181,466.817,-12.5
+2026-01-15T00:20:00.000Z,49.362,,198.536
+2026-01-15T00:25:00.000Z,75.693,,5431.29
+2026-01-15T00:30:00.000Z,90.517,318.996,1774.553
+2026-01-15T00:35:00.000Z,85.138,215.756,3849.864
+
+
+### share
+== dom
+<div>
+ <div class="@fb9b870a" data-slices="3" data-testid="piechart-panel">
+  <div class="@e0c4d61b">
+   <svg aria-label="Pie chart of 3 slices." class="@706a818c" role="img" viewBox="0 0 100 100">
+    <path d="M 50 50 L 50.000 10.000 A 40 40 0 0 1 54.523 10.257 Z" data-percent="1.8" data-testid="piechart-slice" data-token="series-1" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-1);stroke:var(--color-slate-800)">
+     <title>
+      "web-a · 48.5 · 1.8%"
+    <path d="M 50 50 L 54.523 10.257 A 40 40 0 0 1 82.185 26.248 Z" data-percent="13.1" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+     <title>
+      "web-b · 352 · 13.1%"
+    <path d="M 50 50 L 82.185 26.248 A 40 40 0 1 1 50.000 10.000 Z" data-percent="85.1" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="1" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+     <title>
+      "canary-c · 2288 · 85.1%"
+   <div class="@d77744a2" data-legend-side="right" data-testid="piechart-legend-box" style="maxWidth:40%">
+    <ul class="@9990d095" data-testid="piechart-legend">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-a" type="button">
+         <span class="@9babac18" style="background:var(--color-series-1)">
+        <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+         <span class="min-w-0 truncate">
+          "web-a"
+      <span class="ml-auto">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide web-b" type="button">
+         <span class="@9babac18" style="background:var(--color-series-2)">
+        <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+         <span class="min-w-0 truncate">
+          "web-b"
+      <span class="ml-auto">
+     <li class="@74762368" data-testid="piechart-legend-row">
+      <span class="@c0f7c029">
+       <div class="@8232644d">
+        <button aria-label="Show or hide canary-c" aria-pressed="true" class="@73e650b6" data-testid="piechart-legend-dot" title="Show or hide canary-c" type="button">
+         <span class="@9babac18" style="background:var(--color-series-3)">
+        <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@b07cc66f" data-testid="piechart-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+         <span class="min-w-0 truncate">
+          "canary-c"
+      <span class="ml-auto">
+== onMouseEnter on LI piechart-legend-row onMouseEnter
+    <path d="M 50 50 L 54.523 10.257 A 40 40 0 0 1 82.185 26.248 Z" data-percent="13.1" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+    <path d="M 50 50 L 82.185 26.248 A 40 40 0 1 1 50.000 10.000 Z" data-percent="85.1" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+== onMouseEnter on DIV  onMouseEnter
+    <path d="M 50 50 L 54.523 10.257 A 40 40 0 0 1 82.185 26.248 Z" data-percent="13.1" data-testid="piechart-slice" data-token="series-2" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-2);stroke:var(--color-slate-800)">
+    <path d="M 50 50 L 82.185 26.248 A 40 40 0 1 1 50.000 10.000 Z" data-percent="85.1" data-testid="piechart-slice" data-token="series-3" fill-rule="evenodd" opacity="0.3" stroke-width="0.6" style="fill:var(--color-series-3);stroke:var(--color-slate-800)">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,79.967,132.836,4029.625
+2026-01-15T00:05:00.000Z,35.746,436.369,994.473
+2026-01-15T00:10:00.000Z,19.912,102.81,0
+2026-01-15T00:15:00.000Z,16.535,233.782,-12.5
+2026-01-15T00:20:00.000Z,94.914,8.638,5274.174
+2026-01-15T00:25:00.000Z,8.755,137.463,1182.479
+2026-01-15T00:30:00.000Z,35.173,27.16,7127.787
+2026-01-15T00:35:00.000Z,48.484,351.577,2288.277
+
+
+### classes
+@037085cc flex items-center justify-between gap-2 text-xs text-fg-neutral-muted
+@085d352d relative flex min-h-0 min-w-0 overflow-hidden rounded-xl px-2 pt-1 flex-col
+@0c831ba8 grid h-full min-h-0 gap-2 overflow-auto
+@113372a5 flex gap-x-3 gap-y-0.5 overflow-auto flex-wrap
+@1168acc6 inline-block h-2 w-2 rounded-full
+@11a20f55 field h-[24px] px-2 text-xs  w-32
+@133ac3f4 inline-flex items-center gap-1
+@16e5bd69 flex shrink-0 flex-wrap items-center gap-1.5 text-xs [@container(max-height:7.5rem)]:hidden [@container(max-height:10rem)]:flex-nowrap [@container(max-height:10rem)]:overflow-x-auto [@container(max-height:10rem)]:[&>*]:shrink-0
+@184f1d35 flex min-h-0 min-w-0 flex-1 gap-2 flex-col
+@18fe85dd ml-auto flex shrink-0 items-center
+@196d0848 w-full text-xs w-full text-left text-xs
+@1ad3283e w-full text-center truncate text-fg-neutral-muted
+@2016ed0d flex min-w-6 flex-1 flex-col items-center gap-1 text-xs
+@236df797 pointer-events-none absolute inset-x-0 bottom-0 h-[45%] min-h-4 w-full
+@24f1342b relative px-1 py-0.5 font-medium  text-right
+@254082d6 shrink-0 [@container(max-height:10rem)]:hidden
+@292fb011 absolute block forced-color-adjust-none
+@3488679b group/vrow border-t border-stroke-neutral-muted outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-(--ui-focus)  
+@3944093c grid min-h-0 flex-1 gap-1
+@43f2bf1a px-2 py-1 text-right font-mono 
+@4ce5dc8e btn-icon btn-small -my-1
+@4eeeffdf min-w-0 truncate font-medium
+@4f76b2af relative flex min-h-0 min-w-0 flex-col items-center justify-center
+@51708491 dash-plot relative min-h-0 min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-focus) 
+@543b8233 flex h-10 items-end gap-px cursor-col-resize
+@56bc0dd4 flex items-center gap-1.5 whitespace-nowrap 
+@59989ee6 min-w-0 flex-[1_1_16ch] truncate
+@655b6a57 absolute left-0 right-0 -translate-y-1/2 truncate
+@67c8c5d0 mt-0.5 text-t1 text-fg-neutral-muted
+@6d702713 relative flex min-h-0 min-w-0 flex-1 items-center justify-start 
+@706a818c h-full max-h-full min-h-0 min-w-0 flex-1
+@72f74ffa flex min-h-0 flex-1 items-stretch gap-1.5 overflow-auto
+@73e650b6 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@74762368 group/vrow flex min-w-0 items-center gap-x-1.5 flex-nowrap
+@7ab8a8a7 font-mono text-fg-neutral
+@7c9f0a75 absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-fg-brand/60 focus-visible:bg-fg-brand/60 focus-visible:outline-none
+@7ed1ebb1 relative truncate text-xs text-fg-neutral-muted 
+@7f23541e relative flex h-full min-h-0 flex-col
+@8232644d flex min-w-0 max-w-full items-center
+@8a0d70a6 group/vrow flex gap-x-2 border-t border-l-2 border-stroke-neutral-muted px-1 py-0.5 first:border-t-0 data-[marked=true]:bg-bg-neutral-weak/60 data-[chosen=true]:bg-bg-brand-tint/50 data-[found=true]:border-l-fg-brand
+@8bec9295 hovercard pointer-events-none fixed z-20  z-30! w-max focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@8d85c921 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-wrap 
+@8f491b60 shrink-0 text-fg-neutral-muted
+@9100768d link-button link-button-neutral inline-flex items-center gap-1 px-1 hover:text-fg-neutral hover:no-underline 
+@9229123c flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40
+@980361f4 flex flex-col gap-1 min-h-0
+@9896bf98 relative h-full w-full rounded-sm focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@9990d095 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-col max-w-full
+@9a81208f flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-fg-neutral
+@9ba0403d min-h-0 flex-1 overflow-auto rounded-sm font-mono text-xs leading-snug text-fg-neutral focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a22b65fa relative text-right text-xs text-fg-neutral-muted tabular-nums
+@ae86890f group/vrow flex min-w-0 items-center gap-0.5
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@b20605bc inline-block h-2 w-2 shrink-0 rounded-full
+@b4629abf relative order-last h-1/5 min-h-6 w-full shrink-0
+@b7452351 relative max-h-64 w-full min-h-0 flex-1
+@b7886883 max-w-full shrink-0 truncate
+@b90ddfc3 sticky top-0 z-20 bg-bg-layer-default text-fg-neutral-muted
+@c0f7c029 flex max-w-full flex-1 items-center gap-1.5 min-w-0
+@c4ef6b0f prose prose-invert prose-sm max-w-none
+@caa8ad40 flex flex-wrap items-center gap-1
+@cd075dfa btn-row px-2 py-0.5 min-h-6
+@ce7e919b flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]
+@d090b80b relative truncate text-xs text-fg-neutral-muted
+@d3ae3779 pointer-events-none absolute inset-0 h-full w-full
+@d77744a2 flex flex-col gap-1 max-h-full min-h-0 min-w-0 shrink-0
+@dba23e9f relative px-1 py-0.5 font-medium  
+@dcd71659 text-xs text-fg-neutral-muted
+@e0c4d61b flex min-h-0 flex-1 gap-3 items-center
+@e0f7aee1 relative block min-h-0 w-full flex-1 rounded-md bg-bg-neutral-weak forced-colors:border forced-colors:border-solid
+@e40c968d flex items-center gap-1.5 whitespace-nowrap font-semibold
+@e4a6ea41 flex min-h-0 flex-col text-xs text-fg-neutral-muted max-h-[35%]
+@e60537f0 grid h-full min-h-0 auto-rows-fr gap-2 overflow-auto
+@e68f8c62 flex h-full min-w-0 flex-1 flex-col justify-end
+@eefebce1 group/vrow flex min-w-0 items-center gap-1
+@f9b086f3 flex min-h-6 min-w-6 max-w-full items-center rounded-sm px-1 hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@fa9b8577 flex h-full min-h-0 flex-col gap-2
+@fb9b870a flex h-full min-h-0 flex-col gap-1
+@fbab5b12 text-xs text-fg-neutral-muted [@container(max-height:10rem)]:hidden
+@fce212a9 flex shrink-0 items-center gap-2 text-xs text-fg-neutral-muted [@container(max-height:7.5rem)]:hidden
+@fe1918ff flex min-h-0 flex-1 gap-1 flex-col
+@ffc866f6 min-h-0 flex-1 overflow-auto

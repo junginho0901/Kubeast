@@ -141,6 +141,17 @@ def known_zone(name: str) -> bool:
     return z.info is not None or name in ("", "browser", "utc", "UTC")
 
 
+def date_text(ms: float, zone: str) -> Optional[str]:
+    """A time in ms as the zone's clock with its offset, or None when no date is made of the number."""
+    z = _Zone(zone)
+    try:
+        wall, off = z.wall(int(ms)), z.offset(int(ms)) // 60000
+    except (OverflowError, ValueError, OSError):
+        return None
+    sign, off = ("+" if off >= 0 else "-"), abs(off)
+    return f"{wall:%Y-%m-%d %H:%M:%S}{sign}{off // 60:02d}:{off % 60:02d}"
+
+
 def without_offset(text: Any) -> bool:
     """A date and time written with no offset, which the screen reads in the viewer's time zone (a date alone is UTC's)."""
     s = str(text or "").strip()

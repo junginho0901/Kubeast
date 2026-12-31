@@ -45,6 +45,9 @@ export interface ChatStreamState {
   errorArgs: Record<string, unknown> | null
   // how many saved messages the screen had when this question was sent
   savedBefore: number
+  // The largest saved message id known for the conversation when the question went: a saved question above it is this
+  // turn's (or later). null: its saved messages had not come.
+  savedUpTo?: number | null
   failedTurns: FailedTurn[]
   // The values behind this answer's numbered placeholders, which the server sends once the answer is saved
   // (services/maskValues): drawn in their place, never put into content.
@@ -95,6 +98,7 @@ const initialState: ChatStreamState = {
   errorKey: null,
   errorArgs: null,
   savedBefore: 0,
+  savedUpTo: null,
   failedTurns: [],
   maskValues: null,
   updatedAt: Date.now(),
@@ -446,6 +450,7 @@ export class ChatStreamManager {
     savedMessages = 0,
     // told the question as the server saved it, when it carried files (chart ai.attachments)
     onQuestion?: (savedQuestion: string) => void,
+    savedUpTo: number | null = null,
   ): Promise<'refused' | undefined> => {
     if (this.state.isStreaming) {
       throw new Error('이미 답변 생성 중입니다. 먼저 중단해 주세요.')
@@ -472,6 +477,7 @@ export class ChatStreamManager {
       errorKey: null,
       errorArgs: null,
       savedBefore: savedMessages,
+      savedUpTo,
       failedTurns: this._failedTurnsBefore(sessionId, savedMessages),
       maskValues: null,
       contextNote: null,

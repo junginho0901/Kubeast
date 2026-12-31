@@ -34,6 +34,7 @@ vi.mock('./api', () => ({
 vi.mock('@/services/api', () => ({ api: { me: async () => ({ email: 'a@b.c' }) } }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'kind-a' }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [], isFetched: true }) }))
+vi.mock('./useGrafanaAnnotations', () => import('./noGrafanaAnnotations'))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }), useAIState: () => 'off' }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
 vi.mock('./useDataProbes', () => ({ useDataProbes: (plan: (typeof seen.plans)[number], enabled: boolean) => { if (enabled) seen.plans.push(plan); return {} } }))

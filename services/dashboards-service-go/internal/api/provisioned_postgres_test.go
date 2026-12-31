@@ -23,7 +23,7 @@ func provisionedHarness(pool *pgxpool.Pool, t *testing.T, sources ...string) *ha
 	pg := store.PG{Pool: pool}
 	hs := &harness{t: t, rows: &rows{}}
 	a := &API{Store: pg, Library: pg, LibraryVariables: pg, Annotations: pg, Marks: pg, Trash: pg, TrashKeepDays: 30, Teams: pg,
-		Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: uuid.NewString, Sources: sources}
+		Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: uuid.NewString, Sources: sources, Grants: pg}
 	r := chi.NewRouter()
 	a.Routes(r, func(next http.Handler) http.Handler { return next })
 	hs.api, hs.h = a, r
@@ -296,12 +296,12 @@ func TestPostgres_TheTrashShowsATeamSourcesDashboardToTheTeam(t *testing.T) {
 		}
 		return rec.Body.String()
 	}
-	if body := listed(inTeam); !strings.Contains(body, id) || !strings.Contains(body, `"name":"sre"`) || strings.Contains(body, mine) {
+	if body := listed(inTeam); !strings.Contains(body, id) || !strings.Contains(body, `"name":"sre"`) || !strings.Contains(body, mine) {
 		t.Errorf("trash of a person of the team = %s", body)
 	}
-	// the store asks the same: a person's team dashboard stays its owner's, before the API looks at the lines
+	// the store asks the same: a person's team dashboard is its team's too, before the API looks at the lines
 	found, _, err := hs.api.Trash.TrashList(t.Context(), store.TrashQuery{Viewer: inTeam.UserID, Clusters: store.Clusters{Every: true}, KeepDays: 30, ByTeam: true})
-	if err != nil || len(found) != 1 || found[0].ID != id {
+	if err != nil || len(found) != 2 {
 		t.Errorf("store trash of a person of the team = %+v %v", found, err)
 	}
 	// a person's team dashboard in its owner's trash shows no teams, as before

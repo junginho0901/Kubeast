@@ -153,7 +153,7 @@ describe('a range that ends where the dashboard resolved now', () => {
 
 describe('Refresh and the list panels', () => {
   it('a press on Refresh reads the lists and the graph again as well as the queries', () => {
-    for (const part of ['query', 'logs', 'variable', 'variables', 'alertlist', 'dashlist', 'annolist', 'nodegraph', 'issues']) expect(refreshedOnPress(['dashboards', part, 'x'])).toBe(true)
+    for (const part of ['query', 'logs', 'variable', 'variables', 'alertlist', 'dashlist', 'recent', 'annolist', 'nodegraph', 'issues']) expect(refreshedOnPress(['dashboards', part, 'x'])).toBe(true)
     expect(refreshedOnPress(['dashboards', 'exemplars', 'x'])).toBe(false)
     expect(refreshedOnPress(['other', 'alertlist'])).toBe(false)
   })

@@ -1,11 +1,9 @@
 {
   "rules": [
-    {
-      "spec": "aria-tree",
-      "view": "^/account$",
-      "finding": "High contrast",
-      "why": "Account's Color mode lists a fourth radio, High contrast, beside the three it had",
-      "pr": "0.8.4 high contrast colour mode"
-    }
+    {"spec": "aria-tree", "view": "^(/|/cluster-view|/monitoring|/workloads/(pods|deployments)|/cluster/nodes|/network/services|/helm/releases|/admin/users|/account)$", "finding": "^\\+ link \"Applications\" -> /applications$", "why": "The sidebar gains the Applications entry", "pr": "f5e2dd0dc1"},
+    {"spec": "aria-tree", "view": "^/workloads/pods$", "finding": "^- textbox \"Label selector\"$", "why": "The label selector text box gives way to the label filter beside the search box", "pr": "29bc6d55f2"},
+    {"spec": "aria-tree", "view": "^/workloads/pods$", "finding": "^\\+ button \"Filter by label\"$", "why": "Pods are filtered by label from a picker beside the search box", "pr": "29bc6d55f2"},
+    {"spec": "aria-tree", "view": "^/workloads/pods$", "finding": "^- searchbox \"Search pods by name, namespace, node or IP…\"$", "why": "The search box hint is shortened beside the label filter", "pr": "29bc6d55f2"},
+    {"spec": "aria-tree", "view": "^/workloads/pods$", "finding": "^\\+ searchbox \"Search name, namespace, node or IP…\"$", "why": "The search box hint is shortened beside the label filter", "pr": "29bc6d55f2"}
   ]
 }

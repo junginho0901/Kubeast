@@ -51,3 +51,11 @@ describe('what the screen says of it', () => {
     expect(text).toBe('계정 4개 중 1개를 바꿨습니다. 바꾸지 못한 계정: reader@example.com (변경 실패, 까닭은 감사 로그에 있습니다), gone-1 (없는 계정), me@example.com (본인 계정)')
   })
 })
+
+describe('a change refused for the last admin', () => {
+  it('says why in both languages', async () => {
+    const failed = [{ user_id: 'a', email: 'a@example.com', reason: 'last_admin' as const }]
+    expect(bulkRoleFailureText(await tFor('en'), 1, failed)).toBe('0 of 1 accounts changed. Not changed: a@example.com (no admin with every permission could sign in while the built-in admin is off)')
+    expect(bulkRoleFailureText(await tFor('ko'), 1, failed)).toContain('a@example.com (기본 admin이 꺼져 있어, 바꾸면 로그인할 수 있는 전체 권한 관리자가 없어집니다)')
+  })
+})

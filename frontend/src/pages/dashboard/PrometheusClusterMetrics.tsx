@@ -94,7 +94,7 @@ export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, p
   }
   const notes = [
     ...(read?.warnings.slice(0, 2) ?? []),
-    read && read.more > 0 ? t('dashboard.prometheusMore', { defaultValue: '{{n}} more series are not shown.', n: read.more }) : '',
+    read && read.more > 0 ? t('dashboard.prometheusMore', { defaultValue: '{{n}} more series are not shown.', n: read.more, count: read.more }) : '',
   ].filter(Boolean)
   const said = [...Object.entries(failures).map(([name, e]) => `${name}: ${failureText(e)}`), ...notes]
   // numbers read before stay up when their queries fail now, so the card says it

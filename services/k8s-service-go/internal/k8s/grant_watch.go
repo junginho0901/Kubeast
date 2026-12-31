@@ -75,11 +75,12 @@ func (s *Service) GrantsGeneration(context.Context) uint64 {
 // changes of roles within a second of each other wait for the end of it). A turn that began before sends nothing then.
 func (s *Service) GrantChangedSince(ctx context.Context, since uint64) bool {
 	b := s.bundleForCtx(ctx)
-	who := s.whoOf(ctx, b, authorizationv1.ResourceAttributes{})
-	if s.accessAnswers.changedSince(who, since) {
-		return true
-	}
-	return s.rolesUnapplied(b)
+	return s.grantTakenSince(ctx, b, since) || s.rolesUnapplied(b)
+}
+
+// grantTakenSince is GrantChangedSince of the drops already acted on.
+func (s *Service) grantTakenSince(ctx context.Context, b *clientBundle, since uint64) bool {
+	return s.accessAnswers.changedSince(s.whoOf(ctx, b, authorizationv1.ResourceAttributes{}), since)
 }
 
 // rolesUnapplied says whether b's cluster has a change of roles that may take something away, heard and not yet acted on.

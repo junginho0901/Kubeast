@@ -1,0 +1,5 @@
+403
+Content-Type: application/json
+Retry-After: 
+
+{"detail":"pods is forbidden: your identity in this cluster may not list pods in every namespace"}

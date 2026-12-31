@@ -23,7 +23,7 @@ describe('the five screens with a bulk action', () => {
     it(`${page}: the choice is of its kind, drawn once, and cut by what the list shows`, () => {
       const s = src(page)
       expect(s).toContain(`kind: '${kind}'`)
-      expect(s).toContain('{bulk.bar}')
+      expect(s).toMatch(/\{(!appFilter\.failed && )?bulk\.bar\}/)
       expect(s).toContain('{bulk.dialog}')
       expect(s).toContain('bulk={bulk.column}')
       // the chat layer is told what is chosen

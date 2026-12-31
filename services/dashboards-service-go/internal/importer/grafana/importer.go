@@ -46,6 +46,8 @@ type Report struct {
 	Dropped     []string  `json:"dropped"`     // paths left out on purpose
 	Adjusted    []Finding `json:"adjusted"`    // values changed to fit the model
 	Unsupported []Finding `json:"unsupported"` // kept, but the console will not draw or run them
+	// Filled are the defaults and switches Fill wrote into the document.
+	Filled []Finding `json:"filled,omitempty"`
 
 	// Inputs are the constants the file asked for, as ImportWith filled them in.
 	Inputs []Input `json:"-"`
@@ -901,6 +903,9 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 			im.unsupported(op, fmt.Sprintf("override matcher %q is kept but not applied", strOf(m["id"])))
 			continue
 		}
+		if strOf(m["scope"]) == "nested" {
+			im.unsupported(op, "override for a nested table is applied to the outer table's columns")
+		}
 		ov := model.Override{Matcher: model.Matcher{Kind: kind, Value: m["options"]}, Set: obj{}}
 		var props []obj
 		_ = json.Unmarshal(o["properties"], &props)
@@ -914,18 +919,6 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 		}
 		out.Overrides = append(out.Overrides, ov)
 	}
-}
-
-// drawnUnits are the units the console converts (frontend `format.ts` UNITS); another is written after the number.
-var drawnUnits = keys("", "none", "string", "short", "percent", "percentunit", "bytes", "decbytes", "bits", "decbits", "kbytes", "mbytes",
-	"gbytes", "tbytes", "deckbytes", "decmbytes", "decgbytes", "bps", "Bps", "binBps", "binbps", "reqps", "rps", "wps", "iops",
-	"ops", "cps", "pps", "eps", "locale", "s", "ms", "µs", "ns", "m", "h", "d", "hertz", "celsius", "bool", "bool_yes_no", "bool_on_off")
-
-func (im *importer) unit(u, path string) {
-	if drawnUnits[u] || strings.HasPrefix(u, "suffix:") || strings.HasPrefix(u, "prefix:") || strings.HasPrefix(u, "si:") || strings.HasPrefix(u, "count:") {
-		return
-	}
-	im.unsupported(path, fmt.Sprintf("unit %q is not converted: the number is shown with its name after it", u))
 }
 
 // colorFrom is the colour the import reads of a field's colour object: its mode and the theme colour of its fixed

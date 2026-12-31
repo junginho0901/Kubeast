@@ -73,6 +73,10 @@ export interface ResolvedVariable {
   refused?: string
   // a choice variable that takes a value the viewer types besides its options (ext.allowCustom)
   allowCustom?: boolean
+  // the picker takes a typed value, though the variable is free text only while one is picked (allowCustomValue)
+  typing?: boolean
+  // values of the address a change above left behind that the list does not hold: the page takes them out of the address
+  stale?: string[]
   // a choice variable that must keep a value: its picker does not close on none (ext.required)
   required?: boolean
   // a date variable's day, YYYY-MM-DD: what its picker holds (value is the day as the dashboard writes it)
@@ -233,20 +237,43 @@ export function movedBy(variables: Variable[], name: string): string[] {
   return [...moved]
 }
 
+/**
+ * The variables that take typed values whose list moves when the console's selected cluster changes: query variables of a
+ * `*` dashboard that no cluster variable holds to a cluster (none, or one with no value in the address and no saved
+ * cluster that exists). What the address holds for them is then left over, as after a change of a variable above.
+ */
+export function movedByConsole(variables: Variable[], selections: Record<string, string[]>, clusters: readonly { id: string }[], scopeCluster: string): string[] {
+  if (scopeCluster && scopeCluster !== '*') return []
+  const held = variables.find((v) => v.kind === 'cluster')
+  if (held && (selections[held.name]?.length || savedClusters(held).some((id) => clusters.some((c) => c.id === id)))) return []
+  return variables.filter((v) => v.kind === 'query' && (v.ext as Record<string, unknown> | undefined)?.allowCustomValue === true).map((v) => v.name)
+}
+
+/** Takes out of the address the values a change above left behind (stale); the other values of those variables stay. */
+export function dropStale(p: URLSearchParams, variables: readonly Pick<ResolvedVariable, 'name' | 'stale'>[]): void {
+  for (const v of variables) {
+    if (!v.stale) continue
+    const kept = p.getAll(`var-${v.name}`).filter((x) => !v.stale!.includes(x))
+    p.delete(`var-${v.name}`)
+    for (const x of kept) p.append(`var-${v.name}`, x)
+  }
+}
+
 /** The value of a variable: the address's when its options hold it, else the saved one when they do, else the first option. */
-export function pickValue(options: VariableOption[], multi: boolean, includeAll: boolean, selection: string[] | undefined, saved: { value: string[]; text: string[] } | null, allowCustom = false): { value: string[]; text: string[] } {
+export function pickValue(options: VariableOption[], multi: boolean, includeAll: boolean, selection: string[] | undefined, saved: { value: string[]; text: string[] } | null, allowCustom = false, typed = false): { value: string[]; text: string[] } {
   // a variable that allows the viewer's own values keeps a value the options do not list (All stays an option's)
-  const known = (v: string) => v === ALL ? includeAll : allowCustom && v !== '' || options.some((o) => o.value === v)
+  const known = (v: string, own = allowCustom) => v === ALL ? includeAll : own && v !== '' || options.some((o) => o.value === v)
   const textOf = (v: string) => (v === ALL ? 'All' : options.find((o) => o.value === v)?.text ?? v)
-  const take = (values: string[]) => {
-    const kept = values.filter(known)
+  const take = (values: string[], own = allowCustom) => {
+    const kept = values.filter((v) => known(v, own))
     const chosen = kept.includes(ALL) ? [ALL] : multi ? kept : kept.slice(0, 1)
     return chosen.length > 0 ? { value: chosen, text: chosen.map(textOf) } : null
   }
   // with neither, the first option that is not All, as scenes picks it (All is no option there)
   const first = options.find((o) => o.value !== ALL)
   const fallback = first ? { value: [first.value], text: [first.text] } : includeAll ? { value: [ALL], text: ['All'] } : { value: [], text: [] }
-  return take(selection ?? []) ?? take(saved?.value ?? []) ?? fallback
+  // typed: the address's values are the viewer's own and are kept, the saved one is not (Grafana's allowCustomValue)
+  return take(selection ?? [], allowCustom || typed) ?? take(saved?.value ?? []) ?? fallback
 }
 
 const INTERVAL_AUTO = /^\$__auto_interval_\w+$|^auto$/
@@ -287,8 +314,16 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
       const values = (selection ?? []).filter((x) => x !== '' && !(x === ALL ? v.includeAll : allowCustom || options.some((o) => o.value === x)) && !ctx.left?.[v.name]?.includes(x))
       return values.length > 0 ? { dropped: { from: 'address', values } } : {}
     }
-    if (choiceKind && ext.allowCustom === true) base.allowCustom = true
+    const free = ext.allowCustom === true
+    if (choiceKind && free) base.allowCustom = true
+    // Grafana's allowCustomValue as an import keeps it (a v2 file writes it true unasked): the viewer may type a value,
+    // and the variable is free text only while a value the list does not hold is picked, so the queries stay as they were
+    const typed = choiceKind && ext.allowCustomValue === true
+    if (typed) base.typing = true
+    const ownValue = (picked: { value: string[] }, options: VariableOption[]) => (typed && picked.value.some((x) => x !== ALL && !options.some((o) => o.value === x)) ? { allowCustom: true } : {})
     if (choiceKind && ext.required === true) base.required = true
+    // what a change above left in the address is not a value the viewer typed: where the list does not hold it, it goes
+    const staleOf = (options: VariableOption[]) => (typed ? (selection ?? []).filter((x) => x !== '' && x !== ALL && !options.some((o) => o.value === x) && !!ctx.left?.[v.name]?.includes(x)) : [])
     switch (v.kind) {
       case 'textbox':
       case 'constant': {
@@ -330,7 +365,8 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
         let options = [...(v.options ?? [])].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i)
         if (v.kind === 'interval' && ext.auto === true && !options.some((o) => o.value === 'auto')) options = [{ text: 'auto', value: 'auto' }, ...options]
         const withAll = v.includeAll ? [{ text: 'All', value: ALL }, ...options] : options
-        const picked = pickValue(withAll, !!v.multi, !!v.includeAll, selection, saved, v.kind === 'custom' && ext.allowCustom === true)
+        const stale = v.kind === 'custom' && !free ? staleOf(withAll) : []
+        const picked = pickValue(withAll, !!v.multi, !!v.includeAll, stale.length > 0 ? selection?.filter((x) => !stale.includes(x)) : selection, saved, v.kind === 'custom' && free, v.kind === 'custom' && typed)
         if (v.kind === 'interval' && picked.value.length === 1 && INTERVAL_AUTO.test(picked.value[0])) {
           const steps = typeof ext.auto_count === 'number' ? ext.auto_count : 30
           const min = typeof ext.auto_min === 'string' ? ext.auto_min : '10s'
@@ -346,7 +382,7 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           out.push({ ...base, options: withAll, value: [auto], text: ['auto'], ...(odd.length > 0 ? { dropped: { from: 'address' as const, values: odd } } : {}) })
           continue
         }
-        out.push({ ...base, options: withAll, ...picked, ...dropped(withAll, base.allowCustom) })
+        out.push({ ...base, options: withAll, ...picked, ...ownValue(picked, withAll), ...dropped(withAll, base.allowCustom || (v.kind === 'custom' && typed)), ...(stale.length > 0 ? { stale } : {}) })
         continue
       }
       case 'query': {
@@ -406,8 +442,11 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           }
           const options = queryOptions(texts, v.regex, v.sort ?? 0, queryOptionExtras(v.ext))
           const withAll = v.includeAll ? [{ text: 'All', value: ALL }, ...options] : options
-          const open = ext.allowCustom === true || cut || partial.length > 0
-          out.push({ ...base, options: withAll, ...pickValue(withAll, !!v.multi, !!v.includeAll, selection, saved, open), ...dropped(withAll, open), ...(partial.length > 0 ? { partial } : {}), ...(cut ? { truncated: true, cutAt: options.length, allowCustom: true } : {}), ...(cut && ids.length < 2 && (q.fn === 'label_values' || q.fn === 'metrics') && (v.store ?? 'prometheus') === 'prometheus' ? { search: { fn: q.fn, expr: written.text, label: q.label, cluster, ...(v.source ? { source: v.source } : {}), regex: v.regex, sort: v.sort ?? 0, extras: queryOptionExtras(v.ext) } } : {}) })
+          const open = free || cut || partial.length > 0
+          // a cut or partial list keeps the value, as before allowCustomValue was read
+          const stale = open ? [] : staleOf(withAll)
+          const picked = pickValue(withAll, !!v.multi, !!v.includeAll, stale.length > 0 ? selection?.filter((x) => !stale.includes(x)) : selection, saved, open, typed)
+          out.push({ ...base, ...(stale.length > 0 ? { stale } : {}), options: withAll, ...picked, ...ownValue(picked, withAll), ...dropped(withAll, open || typed), ...(partial.length > 0 ? { partial } : {}), ...(cut ? { truncated: true, cutAt: options.length, allowCustom: true } : {}), ...(cut && ids.length < 2 && (q.fn === 'label_values' || q.fn === 'metrics') && (v.store ?? 'prometheus') === 'prometheus' ? { search: { fn: q.fn, expr: written.text, label: q.label, cluster, ...(v.source ? { source: v.source } : {}), regex: v.regex, sort: v.sort ?? 0, extras: queryOptionExtras(v.ext) } } : {}) })
         } catch (err) {
           out.push({ ...base, ...unreadOptions(), error: errorText(err) })
         }

@@ -38,7 +38,7 @@ var readToolsOfListsAndDetails = []string{
 	"get_pod_metrics", "k8s_check_service_connectivity", "k8s_find_resource", "metrics_query", "metrics_names", "metrics_labels",
 	"metrics_rules", "metrics_targets", "traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare", "issues",
 	"gitops_status", "optimization", "resource_graph", "k8s_jq_query", "k8s_tabular_query", "k8s_count", "pod_rbac", "storage_summary",
-	"limit_range_violations", "timeline", "gpu", "anomaly_rank",
+	"limit_range_violations", "timeline", "gpu", "anomaly_rank", "applications",
 }
 
 // The tools with no object in their answer, as the routes that read none: the kinds a cluster serves, its version, can-i, the picker.
@@ -63,6 +63,7 @@ var readRoleTools = []string{
 	"alerts_inbox",
 	"timeline", "gpu",
 	"anomaly_rank",
+	"applications",
 }
 
 // The seeded Write role's list (auth-service repository_schema.go).

@@ -142,3 +142,13 @@ describe('a check read over less than the dashboard time', () => {
     expect(spanText(90)).toBe('90s')
   })
 })
+
+describe('the "Others can" field of a plan', () => {
+  it('is named and its values are shown as the settings name them', () => {
+    const plan = { ...CHANGE, fields: [{ field: 'edit_access', change: 'changed', before: { text: 'inherit' }, after: { text: 'owner' } }] }
+    for (const lng of ['en', 'ko']) {
+      expect(table(plan, lng)).toContain('Others can</span>: <code class="text-fg-neutral">View only</code>')
+      expect(table(plan, lng)).toContain('<code class="text-fg-neutral">Edit</code>')
+    }
+  })
+})

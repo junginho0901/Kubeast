@@ -109,11 +109,17 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 	list, boolean := uint32(pgtype.TextArrayOID), uint32(pgtype.BoolOID)
 	db, pool := startFakePG(t, append(extra,
 		sessionState(0),
+		// password_confirm.go's counts: the account's statement, then the sign-in's
+		pgRule{match: "f.first_at <= NOW()", oids: []uint32{integer, stamp}, rows: [][]any{{1, now}}},
+		pgRule{match: "INSERT INTO password_confirm_failures", oids: []uint32{integer}, rows: [][]any{{1}}},
+		// a change of one's own password, which answers the token_version it wrote
+		pgRule{match: "SELECT token_version FROM changed", oids: []uint32{integer}, rows: [][]any{{1}}},
+		pgRule{match: "SELECT token_version FROM reset", oids: []uint32{integer}, rows: [][]any{{1}}},
 		pgRule{match: "SELECT token_version FROM auth_users", oids: []uint32{integer}, rows: [][]any{{0}}},
 		pgRule{match: "SELECT expires_at FROM api_keys", oids: []uint32{stamp}, rows: [][]any{{later}}},
 		pgRule{match: "FROM auth_users u JOIN roles r ON r.id = u.role_id",
-			oids: []uint32{text, text, text, text, integer, text, text, integer, text, stamp, stamp, stamp, stamp, stamp, boolean},
-			rows: [][]any{{"owner", "Owner", "owner@example.com", nil, 1, "Member", hash, 0, "password", now, now, nil, nil, nil, "f"}}},
+			oids: []uint32{text, text, text, text, integer, text, text, integer, text, stamp, stamp, stamp, stamp, stamp, boolean, stamp},
+			rows: [][]any{{"owner", "Owner", "owner@example.com", nil, 1, "Member", hash, 0, "password", now, now, nil, nil, nil, "f", nil}}},
 		pgRule{match: "FROM roles WHERE name",
 			oids: []uint32{integer, text, text, boolean, stamp, stamp},
 			rows: [][]any{{2, "Write", "", "t", now, now}}},
@@ -134,10 +140,6 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 			rows: [][]any{{pending.owner, "c", 2, 30, pending.namespaces}}},
 	)...)
 	repo := repository.New(pool)
-	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := config.Config{
 		APIKeys:                config.APIKeysConfig{Enabled: true, MaxDays: 90},
 		AccessRequests:         config.AccessRequestsConfig{Enabled: true, MaxHours: 8, Roles: []string{"Write"}},
@@ -148,9 +150,14 @@ func newAuthAPIWith(t *testing.T, pending pendingRequest, settings func(*config.
 	if settings != nil {
 		settings(&cfg)
 	}
+	mgr, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, cfg.CookieSecure)
+	if err != nil {
+		t.Fatal(err)
+	}
 	store := &recordedAudit{}
 	authHandler := handler.NewAuthHandler(repo, mgr, cfg, store)
 	roleHandler := handler.NewRoleHandler(repo, store, cfg.ImpersonationCustomRoles)
+	roleHandler.SetSignInSettings(cfg)
 	setupHandler := handler.NewSetupHandler(cfg, nil, nil, store)
 	authMiddleware := security.AuthMiddleware(mgr, repo.SessionStateFor, "kubeast.token")
 	clusterListAuth := security.InvestigatorReadMiddleware(mgr, repo.SessionStateFor, "kubeast.token", cfg.AlertInvestigationEnabled)
@@ -284,9 +291,9 @@ func TestMeAnswersAKeyTokenWithTheKeysOwnReach(t *testing.T) {
 		{match: "SELECT cluster_id, role_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.Int4OID), uint32(pgtype.TextArrayOID)},
 			rows: [][]any{{"c", 3, nil}, {"prod", 3, nil}}},
 		// the one read of each grant with its role's name, namespaces and permissions
-		{match: "ucr.namespaces, rp.permission", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID), uint32(pgtype.TextOID)},
-			rows: [][]any{{"c", "Admin", nil, "admin.users.read"}, {"c", "Admin", nil, readPerm}, {"c", "Admin", nil, wide},
-				{"prod", "Admin", "{shop}", "admin.users.read"}, {"prod", "Admin", "{shop}", readPerm}, {"prod", "Admin", "{shop}", wide}}},
+		{match: "ucr.namespaces, rp.permission", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID), uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID)},
+			rows: [][]any{{"c", "Admin", nil, "admin.users.read", nil}, {"c", "Admin", nil, readPerm, nil}, {"c", "Admin", nil, wide, nil},
+				{"prod", "Admin", "{shop}", "admin.users.read", nil}, {"prod", "Admin", "{shop}", readPerm, nil}, {"prod", "Admin", "{shop}", wide, nil}}},
 		{match: "SELECT cluster_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID)}, rows: [][]any{{"prod", "{shop}"}}},
 	}
 	type me struct {

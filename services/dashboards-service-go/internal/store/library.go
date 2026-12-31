@@ -35,9 +35,14 @@ func (e *LibraryInUse) Error() string {
 // dashboard's own). Uses is how many dashboards use it, read with it.
 type LibraryPanel struct {
 	ID, UID, Name, Folder, Cluster, Owner, Visibility string
-	Panel                                             model.Panel
-	Version, Uses                                     int
-	CreatedAt, UpdatedAt                              time.Time
+	// EditAccess is a dashboard's ("inherit" or "owner"); in a write "" is "inherit" for a new one and keeps a stored one's.
+	EditAccess           string
+	Panel                model.Panel
+	Version, Uses        int
+	CreatedAt, UpdatedAt time.Time
+	// InFolder and CheckPlace are a Dashboard's.
+	InFolder   bool
+	CheckPlace func(lists []Folder) error
 }
 
 // LibraryRead is what a read of several panels does with each row, in the order they were asked for: p holds the panel's
@@ -57,8 +62,10 @@ func DecodePanel(p *LibraryPanel, content []byte) error {
 // LibrarySummary is a library panel as the list shows it, with no content.
 type LibrarySummary struct {
 	ID, UID, Name, Folder, Cluster, Kind, Owner, Visibility string
+	EditAccess                                              string
 	Version, Uses                                           int
 	UpdatedAt                                               time.Time
+	InFolder                                                bool
 }
 
 // LibraryListQuery is what the list of library panels asks: those Viewer may see by visibility of the clusters
@@ -69,12 +76,18 @@ type LibraryListQuery struct {
 	Text     string
 	Kind     string
 	Limit    int
+	// Manage, FolderHidden and FolderOpen are a ListQuery's.
+	Manage                   Clusters
+	FolderHidden, FolderOpen []string
 }
 
 // LibraryUse is one panel of a dashboard that is a library panel's.
 type LibraryUse struct {
 	DashboardID, Title, Folder, Cluster, Owner, Visibility, PanelKey string
+	EditAccess                                                       string
 	Teams                                                            []TeamRef // of a dashboard of visibility team
+	Grants                                                           []Grant
+	InFolder                                                         bool
 }
 
 // LibraryStore is what the library panel routes read and write.
@@ -116,8 +129,8 @@ func LibraryRefs(doc model.Dashboard) (keys, ids []string) {
 	return keys, ids
 }
 
-const libraryColumns = `p.id::text, COALESCE(p.uid, ''), p.name, p.folder, p.scope_cluster, p.owner_user_id, p.visibility, p.model,
-	p.version, p.created_at, p.updated_at`
+var libraryColumns = `p.id::text, COALESCE(p.uid, ''), p.name, p.folder, p.scope_cluster, p.owner_user_id, ` + visibilityColumns("p.") + `, p.model,
+	p.version, p.created_at, p.updated_at, p.edit_access`
 
 // usesCount is the library panel's number of dashboards, as a column of a read of its rows.
 const usesCount = `COALESCE((SELECT count(DISTINCT u.dashboard_id) FROM dash_library_panel_uses u WHERE u.library_panel_id = p.id), 0)`
@@ -137,8 +150,8 @@ func scanLibrary(row scanner) (LibraryPanel, error) {
 func scanLibraryRow(row scanner) (LibraryPanel, []byte, error) {
 	var p LibraryPanel
 	var b []byte
-	if err := row.Scan(&p.ID, &p.UID, &p.Name, &p.Folder, &p.Cluster, &p.Owner, &p.Visibility, &b, &p.Version, &p.CreatedAt,
-		&p.UpdatedAt, &p.Uses); err != nil {
+	if err := row.Scan(&p.ID, &p.UID, &p.Name, &p.Folder, &p.Cluster, &p.Owner, &p.Visibility, &p.InFolder, &b, &p.Version, &p.CreatedAt,
+		&p.UpdatedAt, &p.EditAccess, &p.Uses); err != nil {
 		return LibraryPanel{}, nil, err
 	}
 	return p, b, nil
@@ -170,12 +183,13 @@ func nullable(s string) any {
 func (s PG) LibraryList(ctx context.Context, q LibraryListQuery) ([]LibrarySummary, bool, error) {
 	text := search.Patterns(q.Text)
 	rows, err := s.Pool.Query(ctx, `SELECT p.id::text, COALESCE(p.uid, ''), p.name, p.folder, p.scope_cluster, p.kind, p.owner_user_id,
-		p.visibility, p.version, p.updated_at, `+usesCount+` FROM dash_library_panels p
-		WHERE p.deleted_at IS NULL AND (p.visibility = 'shared' OR p.owner_user_id = $1)
+		`+visibilityColumns("p.")+`, p.version, p.updated_at, p.edit_access, `+usesCount+` FROM dash_library_panels p
+		WHERE p.deleted_at IS NULL AND (`+folderClause("$8", "$9", manageSQL(10))+` OR p.owner_user_id = $1)
 		AND (($2 AND p.scope_cluster <> ALL($3)) OR (NOT $2 AND p.scope_cluster = ANY($4)))
 		AND `+search.TitleSQL("p.search_name", "$5")+` AND ($6 = '' OR p.kind = $6)
 		ORDER BY p.updated_at DESC, p.id LIMIT $7`,
-		q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text, q.Kind, q.Limit+1)
+		q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text, q.Kind, q.Limit+1,
+		textArray(q.FolderHidden), textArray(q.FolderOpen), q.Manage.Every, textArray(q.Manage.Except), textArray(q.Manage.Only))
 	if err != nil {
 		return nil, false, err
 	}
@@ -183,8 +197,8 @@ func (s PG) LibraryList(ctx context.Context, q LibraryListQuery) ([]LibrarySumma
 	var out []LibrarySummary
 	for rows.Next() {
 		var d LibrarySummary
-		if err := rows.Scan(&d.ID, &d.UID, &d.Name, &d.Folder, &d.Cluster, &d.Kind, &d.Owner, &d.Visibility, &d.Version,
-			&d.UpdatedAt, &d.Uses); err != nil {
+		if err := rows.Scan(&d.ID, &d.UID, &d.Name, &d.Folder, &d.Cluster, &d.Kind, &d.Owner, &d.Visibility, &d.InFolder, &d.Version,
+			&d.UpdatedAt, &d.EditAccess, &d.Uses); err != nil {
 			return nil, false, err
 		}
 		out = append(out, d)
@@ -266,29 +280,64 @@ func (s PG) LibraryCreate(ctx context.Context, p LibraryPanel) (LibraryPanel, er
 	if err != nil {
 		return LibraryPanel{}, err
 	}
-	stored, err := scanLibrary(s.Pool.QueryRow(ctx, `WITH p AS (INSERT INTO dash_library_panels AS p (id, uid, name, folder, scope_cluster,
-		owner_user_id, visibility, kind, model, search_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return LibraryPanel{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	inFolder, err := placeLibrary(ctx, tx, p.Folder, p.Visibility, p.CheckPlace)
+	if err != nil {
+		return LibraryPanel{}, err
+	}
+	stored, err := scanLibrary(tx.QueryRow(ctx, `WITH p AS (INSERT INTO dash_library_panels AS p (id, uid, name, folder, scope_cluster,
+		owner_user_id, visibility, kind, model, search_name, edit_access) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+		COALESCE(NULLIF($11, ''), 'inherit'))
 		RETURNING p.*) SELECT `+libraryColumns+`, 0 FROM p`,
-		p.ID, nullable(p.UID), p.Name, p.Folder, p.Cluster, p.Owner, p.Visibility, p.Panel.Kind, b, search.TitleKey(p.Name)))
+		p.ID, nullable(p.UID), p.Name, p.Folder, p.Cluster, p.Owner, storedVisibility(p.Visibility, inFolder), p.Panel.Kind, b, search.TitleKey(p.Name), p.EditAccess))
 	if err != nil {
 		return LibraryPanel{}, libraryConflict(err)
 	}
-	return stored, nil
+	return stored, tx.Commit(ctx)
+}
+
+// placeLibrary judges a new library item's folder on the lists as the write holds them, and says whether it is stored as
+// "folder".
+func placeLibrary(ctx context.Context, tx pgx.Tx, folder, visibility string, check func([]Folder) error) (bool, error) {
+	if visibility != Shared {
+		return false, nil
+	}
+	lists, err := lockFolders(ctx, tx, folder)
+	if err != nil {
+		return false, err
+	}
+	if check != nil {
+		if err := check(lists); err != nil {
+			return false, err
+		}
+	}
+	return InFolder(lists, folder, visibility, false, false), nil
 }
 
 // holdLibrary locks library panel id's row for the rest of tx and runs check on it.
-func holdLibrary(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) {
-	return holdRow(ctx, tx, "dash_library_panels", id, check)
+func holdLibrary(ctx context.Context, tx pgx.Tx, id string, check Check, to ...string) (Held, error) {
+	return holdRow(ctx, tx, "dash_library_panels", id, check, to...)
 }
 
-// holdRow locks the row id of a library table for the rest of tx and runs check on it.
-func holdRow(ctx context.Context, tx pgx.Tx, table, id string, check Check) (Held, error) {
-	var h Held
-	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, name, version, coalesce(uid, '') FROM `+table+`
-		WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &h.UID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Held{}, ErrNotFound
-	}
+// holdRow locks the row id of a library table for the rest of tx and runs check on it. The folder lists that may govern
+// its folder, and those of the folders in to (where a save would put it), are locked first.
+func holdRow(ctx context.Context, tx pgx.Tx, table, id string, check Check, to ...string) (Held, error) {
+	h, err := heldInFolders(ctx, tx, `SELECT folder FROM `+table+` WHERE id = $1 AND deleted_at IS NULL`, []any{id}, to,
+		func(tx pgx.Tx) (Held, error) {
+			var h Held
+			err := tx.QueryRow(ctx, `SELECT owner_user_id, `+visibilityColumns("")+`, scope_cluster, folder, name, version, coalesce(uid, ''), edit_access FROM `+table+`
+				WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.InFolder, &h.Cluster, &h.Folder, &h.Name, &h.Version, &h.UID, &h.EditAccess)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return Held{}, ErrNotFound
+			}
+			// a library item has no teams
+			h.Teams = []TeamRef{}
+			return h, err
+		})
 	if err != nil {
 		return Held{}, err
 	}
@@ -313,7 +362,7 @@ func (s PG) LibraryUpdate(ctx context.Context, id string, asked int, p LibraryPa
 		return LibraryPanel{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	held, err := holdLibrary(ctx, tx, id, check)
+	held, err := holdLibrary(ctx, tx, id, check, p.Folder)
 	if err != nil {
 		return LibraryPanel{}, err
 	}
@@ -321,8 +370,10 @@ func (s PG) LibraryUpdate(ctx context.Context, id string, asked int, p LibraryPa
 		return LibraryPanel{}, &VersionConflict{Asked: asked, Current: held.Version}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE dash_library_panels SET uid = $2, name = $3, folder = $4, scope_cluster = $5, visibility = $6,
-		kind = $7, model = $8, version = version + 1, updated_at = now(), search_name = $9 WHERE id = $1`,
-		id, nullable(p.UID), p.Name, p.Folder, p.Cluster, p.Visibility, p.Panel.Kind, b, search.TitleKey(p.Name)); err != nil {
+		kind = $7, model = $8, version = version + 1, updated_at = now(), search_name = $9,
+		edit_access = COALESCE(NULLIF($10, ''), edit_access) WHERE id = $1`,
+		id, nullable(p.UID), p.Name, p.Folder, p.Cluster,
+		storedVisibility(p.Visibility, InFolder(held.Lists, p.Folder, p.Visibility, held.InFolder, held.Release != nil && *held.Release)), p.Panel.Kind, b, search.TitleKey(p.Name), p.EditAccess); err != nil {
 		return LibraryPanel{}, libraryConflict(err)
 	}
 	stored, err := scanLibrary(tx.QueryRow(ctx, `SELECT `+libraryColumns+`, `+usesCount+` FROM dash_library_panels p WHERE p.id = $1`, id))
@@ -361,7 +412,7 @@ func (s PG) LibraryUses(ctx context.Context, id string) ([]LibraryUse, error) {
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, d.visibility, u.panel_key
+	rows, err := s.Pool.Query(ctx, `SELECT d.id::text, d.title, d.folder, d.scope_cluster, d.owner_user_id, `+visibilityColumns("d.")+`, u.panel_key, d.edit_access, `+teamsColumn("d")+`, `+grantsColumn("d")+`
 		FROM dash_library_panel_uses u JOIN dash_dashboards d ON d.id = u.dashboard_id AND `+live+`
 		WHERE u.library_panel_id = $1 ORDER BY d.title, d.id, u.panel_key`, id)
 	if err != nil {
@@ -371,24 +422,20 @@ func (s PG) LibraryUses(ctx context.Context, id string) ([]LibraryUse, error) {
 	out := []LibraryUse{}
 	for rows.Next() {
 		var u LibraryUse
-		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.PanelKey); err != nil {
+		var teams, grants []byte
+		if err := rows.Scan(&u.DashboardID, &u.Title, &u.Folder, &u.Cluster, &u.Owner, &u.Visibility, &u.InFolder, &u.PanelKey, &u.EditAccess, &teams, &grants); err != nil {
+			return nil, err
+		}
+		if u.Teams, err = teamsRead(teams); err != nil {
+			return nil, err
+		}
+		if u.Grants, err = grantsRead(grants); err != nil {
 			return nil, err
 		}
 		out = append(out, u)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
-	}
-	rows.Close()
-	of := make([]PlaylistItem, len(out))
-	for i, u := range out {
-		of[i] = PlaylistItem{DashboardID: u.DashboardID, Visibility: u.Visibility}
-	}
-	if err := itemTeams(ctx, s.Pool, of); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Teams = of[i].Teams
 	}
 	return out, nil
 }

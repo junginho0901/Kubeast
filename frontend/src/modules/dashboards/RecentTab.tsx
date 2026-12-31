@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Badge } from '@/components/ui/Badge'
 import { LinkButton } from '@/components/ui/LinkButton'
 import { Card } from '@/components/ui/Card'
 import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
@@ -35,6 +36,7 @@ export default function RecentTab() {
               <tr key={d.id} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="dashboards-recent-row">
                 <td className="px-4 py-3 font-medium">
                   <LinkButton to={`/dashboards/${encodeURIComponent(d.id)}`}>{d.title}</LinkButton>
+                  {d.edit_access === 'owner' && <Badge className="ml-2" title={t('dashboards.viewOnly.hint')} data-testid="recent-row-view-only">{t('dashboards.viewOnly.mark')}</Badge>}
                 </td>
                 <td className="px-4 py-3 text-fg-neutral-muted">{d.folder || '-'}</td>
                 <td className="px-4 py-3 text-fg-neutral-muted">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>

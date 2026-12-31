@@ -327,6 +327,18 @@ func TestFromIssues_KeepsAFailedListBesideItsFindings(t *testing.T) {
 	}
 }
 
+func TestFromIssues_EndedNotCheckedIsNotAnUnreadList(t *testing.T) {
+	note := "whether ReplicaSet rows are over was not checked, not read in b: the time limit of 5s passed"
+	collector := IssueRow{Kind: "Collector", Name: "replicasets", Severity: "info", Reason: ReasonEndedNotChecked, Message: note}
+	r := FromIssues([]IssueRow{{Kind: "ReplicaSet", Name: "web-1", Severity: "warning"}, collector}, folded(nil, nil, Window{}))
+	if r.NotRun != "" || r.Partial != note || len(r.Findings) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	if r = FromIssues([]IssueRow{collector}, folded(nil, nil, Window{})); r.NotRun != "" || r.Partial != note {
+		t.Fatalf("no finding: %+v", r)
+	}
+}
+
 func TestAssemble_RanksNewThenRatioThenValueAndCapsAtTen(t *testing.T) {
 	w := Window{Start: now.Add(-time.Hour), End: now}
 	var many []Finding

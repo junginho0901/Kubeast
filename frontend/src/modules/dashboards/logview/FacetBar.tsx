@@ -7,30 +7,28 @@ import { Box } from '@/components/ui/Box'
 import { Chip } from '@/components/ui/Chip'
 import { IconButton } from '@/components/ui/IconButton'
 import { LinkButton } from '@/components/ui/LinkButton'
-import { tokenColor } from '../format'
-import type { Density, Facet, Field, Pick } from './facets'
+import { isLevelGroup, type Density, type Facet, type Field, type Pick } from './facets'
+import { LINE_LEVELS, levelColour, type LineLevel } from './levels'
 import type { Pin, PinKind, PinnedValue, PinWrite } from './pins'
 import ScrollFog from '@/components/ui/ScrollFog'
 
-/** The level density: how many of the lines are errors, warnings and others; a press keeps or drops that level. */
+/** The level density: how many lines there are of each level the answer holds; a press keeps or drops that level. */
 export function DensityChips({ density, picks, onPick }: { density: Density; picks: Pick[]; onPick: (p: Pick) => void }) {
   const { t } = useTranslation()
-  const chip = (level: 'error' | 'warn' | 'other', color: string) => {
-    const n = density[level]
-    const on = picks.some((p) => p.field === 'level' && p.value === level && p.mode === 'include')
+  const chip = (level: LineLevel) => {
+    const on = picks.some((p) => p.field === 'level' && p.value === level && !p.group && p.mode === 'include')
     return (
-      <Chip key={level} size="tiny" disabled={n === 0} selected={on} data-testid={`logs-density-${level}`}
+      <Chip key={level} size="tiny" selected={on} data-testid={`logs-density-${level}`}
         onClick={() => onPick({ field: 'level', value: level, mode: 'include' })}
-        prefixIcon={<span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />}>
-        {t(`dashboards.logView.density.${level}`, { count: n })}
+        prefixIcon={<span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: levelColour(level) }} />}>
+        {t(`dashboards.logView.density.${level}`, { count: density[level] ?? 0 })}
       </Chip>
     )
   }
   return (
     <div className="flex flex-wrap items-center gap-1" data-testid="logs-density">
-      {chip('error', tokenColor('state-crit'))}
-      {chip('warn', tokenColor('state-warn'))}
-      {chip('other', tokenColor('neutral'))}
+      {/* a picked level stays when a new read holds none of it, so it can be taken off */}
+      {LINE_LEVELS.filter((l) => (density[l] ?? 0) > 0 || picks.some((p) => p.field === 'level' && p.value === l && !p.group)).map(chip)}
     </div>
   )
 }
@@ -79,12 +77,12 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
           {pins.failure && <p role="alert" className="text-fg-critical" data-testid="logs-pins-failed">{t('dashboards.logView.pinsFailed', { reason: pins.failure, defaultValue: 'The pins could not be read: {{reason}}' })}</p>}
           <ul className="flex flex-wrap gap-1">
             {pins.values.map((v) => {
-              const mode = picks.find((p) => p.field === v.field && p.value === v.value)?.mode
+              const mode = picks.find((p) => p.field === v.field && p.value === v.value && !!p.group === isLevelGroup(v.field, v.value))?.mode
               return (
                 <li key={`${v.field}=${v.value}`}>
                   <Badge tone={mode === 'include' ? 'informative' : 'neutral'} className={`min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
-                    <ActionButton variant="ghost" size="tiny" pressed={mode === 'include'} data-testid="logs-pinned-keep" onClick={() => onPick({ field: v.field, value: v.value, mode: 'include' })}>
-                      <span className="text-fg-neutral-muted">{t(`dashboards.logView.field.${v.field}`, v.field)}: </span>{v.value} <span className="text-fg-neutral-muted">{v.count}</span>
+                    <ActionButton variant="ghost" size="tiny" pressed={mode === 'include'} data-testid="logs-pinned-keep" onClick={() => onPick({ field: v.field, value: v.value, mode: 'include', ...(isLevelGroup(v.field, v.value) ? { group: true } : {}) })}>
+                      <span className="text-fg-neutral-muted">{t(`dashboards.logView.field.${v.field}`, v.field)}: </span>{isLevelGroup(v.field, v.value) ? t(`dashboards.logView.pinnedGroup.${v.value}`) : v.value} <span className="text-fg-neutral-muted">{v.count}</span>
                     </ActionButton>
                     {pinButton({ field: v.field, value: v.value })}
                   </Badge>
@@ -108,7 +106,7 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
           <p className="text-fg-neutral-muted">{t(`dashboards.logView.field.${f.field}`)}{pinButton({ field: f.field })}</p>
           <ul className="flex flex-wrap gap-1">
             {f.values.map((v) => {
-              const mode = picks.find((p) => p.field === f.field && p.value === v.value)?.mode
+              const mode = picks.find((p) => p.field === f.field && p.value === v.value && !p.group)?.mode
               return (
                 <li key={v.value}>
                   <Badge tone={mode === 'include' ? 'informative' : 'neutral'} className={`min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>

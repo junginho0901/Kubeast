@@ -168,6 +168,12 @@ func (h *AuthHandler) CreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if h.askRecentSignIn(w, r, payload, user) {
+		h.auditAPIKey(r, auditAPIKeyCreate, user.ID, user.Email, "", user.Email,
+			map[string]any{"name": name, "cluster_ids": clusterIDs, "role_ceiling": ceiling}, errors.New(recentSignInRequired))
+		return
+	}
+
 	value, hash, prefix, err := newAPIKeyValue()
 	if err != nil {
 		response.InternalError(w, r, err)
@@ -185,7 +191,7 @@ func (h *AuthHandler) CreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:   now,
 	}
 	err = h.repo.CreateAPIKey(r.Context(), key, hash)
-	h.auditAPIKey(r, auditAPIKeyCreate, user.ID, user.Email, key.ID, user.Email, apiKeyAuditFields(key), err)
+	h.auditAPIKey(r, auditAPIKeyCreate, user.ID, user.Email, key.ID, user.Email, provedAfter(payload, apiKeyAuditFields(key)), err)
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
@@ -312,6 +318,10 @@ func (h *AuthHandler) ExchangeAPIKey(w http.ResponseWriter, r *http.Request) {
 	refuse := func(reason string) {
 		h.auditAPIKey(r, auditAPIKeyExchange, user.ID, user.Email, key.ID, user.Email, apiKeyAuditFields(key), errors.New(reason))
 		response.Error(w, http.StatusUnauthorized, "Invalid API key")
+	}
+	if BuiltinAdminOff(h.cfg, user.Email) {
+		refuse(builtinAdminOffReason)
+		return
 	}
 	if now.After(key.ExpiresAt) {
 		refuse("key expired")

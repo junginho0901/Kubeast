@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // Code that writes a read's answer into the query cache by hand (`setQueryData`) makes a refused read no error of the
 // query: the cache's takedown (services/refusedDown) never sees the 403 and the held rows stay. A Refresh reads through
@@ -22,10 +21,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   'services/useKubeWatchList.ts': { count: 3, why: 'watch frames applied to the list held; the list read itself stays the query\'s' },
 }
 
-const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
-  const p = join(dir, n)
-  return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && !/\.test\./.test(n) ? [p] : []
-})
+const sources = srcSources().filter((f) => /\.tsx?$/.test(f.rel))
 
 // the text of each `setQueryData(…)` call, whatever its type arguments and line breaks, comment lines left out
 function setQueryDataCalls(text: string): string[] {
@@ -45,8 +41,7 @@ function setQueryDataCalls(text: string): string[] {
 }
 
 describe('what writes the query cache by hand in src/', () => {
-  const src = join(__dirname, '..')
-  const files = walk(src).map((f) => ({ at: f.slice(src.length + 1), calls: setQueryDataCalls(readFileSync(f, 'utf8')) })).filter((f) => f.calls.length > 0)
+  const files = sources.map((f) => ({ at: f.rel, calls: setQueryDataCalls(f.text) })).filter((f) => f.calls.length > 0)
 
   it('only the listed places do, as often as listed', () => {
     expect(Object.fromEntries(files.map((f) => [f.at, f.calls.length]))).toEqual(Object.fromEntries(Object.entries(ALLOWED).map(([f, a]) => [f, a.count])))

@@ -23,7 +23,10 @@ const MaxSpecBytes = limits.DefaultMaxBody - 2<<10
 
 // SpecSize is the length of d as JSON as a save sends it, its id and version included, measured as StoredSize is.
 func SpecSize(d *Dashboard) (int, error) {
-	return jsonSize(d)
+	// a version past the first counts as one digit, so a dashboard at the cap can still be saved at its tenth version
+	c := *d
+	c.Metadata.Version = min(c.Metadata.Version, 1)
+	return jsonSize(&c)
 }
 
 // StoredSize is the length of d as JSON as a version of it is stored: without its id and version, which the store

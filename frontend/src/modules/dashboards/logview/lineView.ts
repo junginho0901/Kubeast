@@ -5,7 +5,8 @@
 
 import type { LogSearchLine } from '@/services/api/types'
 import { formatTime } from '../zoneTime'
-import type { LogLevel } from '../panels/logLines'
+import type { Counted, Dedup } from '../panels/logLines'
+import type { LineLevel } from './levels'
 import { valueOf, type Field } from './facets'
 
 export type TimeResolution = 'ms' | 'ns'
@@ -83,10 +84,61 @@ function tonePiecesOf(text: string): Piece[] {
   return out.length > 0 ? out : [{ text }]
 }
 
-/** The values of chosen fields for a line: a label name, a level or `json.<path>`, '' where the line has none. */
-export function columnValues(line: LogSearchLine, level: LogLevel, fields: string[]): string[] {
+const own = (bag: Record<string, string> | undefined, key: string): string => (bag && Object.prototype.hasOwnProperty.call(bag, key) ? bag[key] : '')
+
+/**
+ * The values of chosen fields for a line: a label name, a level or `json.<path>`, and where the line has none of those the
+ * stream label or other field of that name; '' where it has neither.
+ */
+export function columnValues(line: LogSearchLine, level: LineLevel, fields: string[]): string[] {
   const field = (f: string): Field => (f === 'level' || f === 'namespace' || f === 'pod' || f === 'container' || f === 'service' ? f : f.startsWith('json.') ? (f as Field) : `json.${f}`)
-  return fields.map((f) => valueOf(line, level, field(f)))
+  return fields.map((f) => valueOf(line, level, field(f)) || own(line.streamLabels, f) || own(line.fields, f))
+}
+
+// a stream label that says the level is said by the level itself
+const LEVEL_LABELS = new Set(['level', 'detected_level'])
+
+/**
+ * The stream labels every one of the lines that has any holds the same value of, and each line's others as `name=value`
+ * (null for a line with no stream labels, as from a server that sends none). Each stream is worked out once.
+ */
+export function streamSplit(lines: LogSearchLine[]): { common: string[]; unique: (line: LogSearchLine) => string[] | null } {
+  const sets = new Set(lines.flatMap((l) => (l.streamLabels ? [l.streamLabels] : [])))
+  const [first, ...rest] = sets
+  const labelled = lines.filter((l) => l.streamLabels).length
+  const shared = new Set(labelled > 1 && first ? Object.keys(first).filter((k) => !LEVEL_LABELS.has(k) && rest.every((s) => own(s, k) === first[k])) : [])
+  const made = new Map<Record<string, string>, string[]>()
+  return {
+    common: [...shared].map((k) => `${k}=${first![k]}`),
+    unique: (l) => {
+      const set = l.streamLabels
+      if (!set) return null
+      let out = made.get(set)
+      if (!out) made.set(set, (out = Object.entries(set).filter(([k]) => !shared.has(k) && !LEVEL_LABELS.has(k)).map(([k, v]) => `${k}=${v}`)))
+      return out
+    },
+  }
+}
+
+const ISO_TIME = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g
+
+/**
+ * The documented rules of "exact" (the same text once ISO times are taken out) and "signature" (the same punctuation and
+ * white space): only lines that follow each other are folded.
+ */
+export function dedupRuns<T extends { line: string }>(lines: T[], how: Dedup): Counted<T>[] {
+  const out: Counted<T>[] = []
+  let last: string | undefined
+  for (const line of lines) {
+    const key = how === 'signature' ? line.line.replace(/[^\p{P}\p{S}\s]+/gu, '') : line.line.replace(ISO_TIME, '')
+    if (key === last) {
+      const run = out[out.length - 1]
+      run.count++
+      run.folded.push(line)
+    } else out.push({ line, count: 1, folded: [] })
+    last = key
+  }
+  return out
 }
 
 /** The fields an option names, as text, at most `max` of them. */
@@ -100,9 +152,16 @@ export function fieldsOf(v: unknown, max = 6): string[] {
  * every line; the key, true or false: the labels the lines do not share, and true adds the shared ones above) and the details.
  */
 export function logOptionsOf(o: Record<string, unknown>) {
+  // the switches that change what a key draws: without them the panel draws as before
+  const draw = (o['kubeast.draw'] ?? {}) as { labels?: unknown; fieldsOnly?: unknown; dedup?: unknown }
   return {
+    streamLabelRule: draw.labels === 'unique',
+    fieldsOnly: draw.fieldsOnly === true,
+    documentedDedup: draw.dedup === 'grafana',
+    controls: o.showControls !== false,
+    download: o.allowDownload !== false,
     resolution: resolutionOf(o.timestampResolution),
-    showLevel: o.showLogLevel !== false,
+    showLevel: typeof o.showLevel === 'boolean' ? o.showLevel : o.showLogLevel !== false,
     small: o.fontSize === 'small',
     columns: fieldsOf(o.displayedFields),
     highlight: o.syntaxHighlighting === true,
@@ -114,7 +173,7 @@ export function logOptionsOf(o: Record<string, unknown>) {
 }
 
 /** The most common values of a field among the lines, with their counts and the number of lines that have it. */
-export function valueStats(lines: LogSearchLine[], levels: LogLevel[], field: Field, top = 5): { values: { value: string; count: number }[]; of: number; more: number } {
+export function valueStats(lines: LogSearchLine[], levels: LineLevel[], field: Field, top = 5): { values: { value: string; count: number }[]; of: number; more: number } {
   const counts = new Map<string, number>()
   let of = 0
   lines.forEach((l, i) => {

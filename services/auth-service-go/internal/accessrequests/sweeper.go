@@ -78,7 +78,11 @@ func (s Sweeper) RunOnce(ctx context.Context) Result {
 	for _, g := range expired {
 		res.GrantsExpired++
 		after := map[string]any{"role": g.Role, "restored_role": g.RestoredRole, "request_id": g.RequestID}
-		s.record(ctx, ActionGrantExpire, g.UserID, g.UserEmail, g.ClusterID, after)
+		var before map[string]any
+		if len(g.RemovedAddons) > 0 {
+			before = map[string]any{"addons": g.RemovedAddons}
+		}
+		s.record(ctx, ActionGrantExpire, g.UserID, g.UserEmail, g.ClusterID, before, after)
 		slog.Info("access requests: grant expired", "user", g.UserEmail, "cluster", g.ClusterID, "role", g.Role)
 	}
 	lapsed, err := s.Store.ExpirePendingRequests(ctx, now.Add(-PendingTTL), now)
@@ -89,7 +93,7 @@ func (s Sweeper) RunOnce(ctx context.Context) Result {
 	for _, l := range lapsed {
 		res.RequestsLapsed++
 		after := map[string]any{"request_id": l.ID, "role": l.Role, "end_reason": repository.EndReasonNotReviewed}
-		s.record(ctx, ActionRequestExpire, l.UserID, l.UserEmail, l.ClusterID, after)
+		s.record(ctx, ActionRequestExpire, l.UserID, l.UserEmail, l.ClusterID, nil, after)
 	}
 	return res
 }
@@ -106,7 +110,7 @@ func (s Sweeper) recordFailure(ctx context.Context, action string, cause error) 
 	}
 }
 
-func (s Sweeper) record(ctx context.Context, action, userID, email, clusterID string, after map[string]any) {
+func (s Sweeper) record(ctx context.Context, action, userID, email, clusterID string, before, after map[string]any) {
 	if s.Audit == nil {
 		return
 	}
@@ -122,6 +126,9 @@ func (s Sweeper) record(ctx context.Context, action, userID, email, clusterID st
 		Cluster:     clusterID,
 		After:       raw,
 		Result:      audit.ResultSuccess,
+	}
+	if before != nil {
+		rec.Before, _ = json.Marshal(before)
 	}
 	if _, err := s.Audit.Write(ctx, rec); err != nil {
 		slog.Error("access requests: audit write failed", "action", action, "error", err)

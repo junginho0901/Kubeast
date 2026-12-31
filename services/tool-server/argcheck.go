@@ -11,6 +11,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"regexp"
@@ -186,7 +187,13 @@ var argRules = map[string]argCheck{
 // validateCallArgs is validateToolArgs for a call of tool: timeline's view takes events or changes too while
 // k8s-service serves the changes view (changesViewServed); every other view, and timeline's otherwise, is
 // policy_reports' summary or results, refused in the words of before the view.
+// resource_graph's group_by is the word app, not k8s_count's field path.
 func validateCallArgs(tool string, args map[string]interface{}) error {
+	if tool == "resource_graph" && argString(args, "group_by", "") == "app" {
+		rest := maps.Clone(args)
+		delete(rest, "group_by")
+		return validateToolArgs(rest)
+	}
 	if v := argString(args, "view", ""); tool == "timeline" && (v == "events" || v == "changes") && changesViewServed() {
 		rest := make(map[string]interface{}, len(args))
 		for k, a := range args {

@@ -113,6 +113,13 @@ function useScrollMoreHint(body: HTMLElement | null, recalculationKey?: string |
   }, [body, recalculationKey])
 }
 
+/** The fitting alone, for a table with no pager: put the returned ref on the table's scroll box. */
+export function useFittedTable(): (body: HTMLElement | null) => void {
+  const [body, setBody] = useState<HTMLElement | null>(null)
+  useScrollMoreHint(body)
+  return setBody
+}
+
 interface UseAdaptiveTableOptions {
   /** sorted/filtered 길이 등 — 변경 시 행 수 재계산 트리거 */
   recalculationKey?: string | number

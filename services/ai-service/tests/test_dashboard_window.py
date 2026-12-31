@@ -107,6 +107,17 @@ async def test_a_longer_read_that_answers_nothing_too_says_nothing_about_the_win
     assert "longer window" not in (made.answer or json.dumps(made.plan, ensure_ascii=False))
 
 
+async def test_a_longer_read_that_fails_leaves_the_query_as_it_was_read(modules_on, gateway, monkeypatch):
+    _interval(monkeypatch, None)
+    written = "sum(rate(jobs_done_total[1m]))"
+    gateway.prom[written] = EMPTY
+    gateway.prom["sum(rate(jobs_done_total[4m0s]))"] = (500, {"detail": "the store did not answer"})
+    made = await _card(written, ["Show the jobs that finished"])
+    queries = json.loads(made.answer)["problems"] if made.answer else made.plan["panels"][0]["queries"]
+    assert queries[0]["check"] == "empty"
+    assert "[4m0s]" in _sent(gateway)[1]
+
+
 @pytest.mark.parametrize("function,window,every,short", [
     ("increase", "1m", "1m", True), ("increase", "2m", "1m", False), ("avg_over_time", "1m", "1m", False),
     ("avg_over_time", "30s", "1m", True), ("delta", "90s", "1m", True), ("changes", "1m", "1m", False),

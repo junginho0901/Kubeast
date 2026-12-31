@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import type { EditFacts } from '../../access'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type ClusterFeatures } from '@/services/api'
@@ -27,6 +28,8 @@ export interface PreviewContext {
   // the cluster the dashboard is set to ("*": the one the viewer picks)
   scopeCluster: string
   dashboardId?: string
+  // what the service says of who may change it; none for a new one or one moving to another cluster
+  savedDashboard?: EditFacts
   title: string
 }
 

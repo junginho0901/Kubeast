@@ -70,6 +70,10 @@ func v2Resource(d *model.Dashboard, inlineLibrary bool) (*v2Res, *ExportReport, 
 	if d == nil {
 		return nil, nil, errors.New("no dashboard")
 	}
+	d, err := bare(d)
+	if err != nil {
+		return nil, nil, err
+	}
 	if d.Source == nil || d.Source.Kind != model.SourceGrafanaV2 || len(d.Source.Raw) == 0 {
 		return convertedV2(d, inlineLibrary)
 	}

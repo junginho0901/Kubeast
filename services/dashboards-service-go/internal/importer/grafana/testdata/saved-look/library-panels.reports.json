@@ -1,0 +1,40 @@
+{
+  "classic": {},
+  "classic-shared": {
+    "inputs": [
+      "DS_PROMETHEUS",
+      "DS_PROMETHEUS-FOR-LIBRARY-PANEL"
+    ],
+    "adjusted": [
+      {
+        "path": "panel 5",
+        "reason": "library panel Disk (lib-disk) is referenced, not included: the importing Grafana needs it"
+      }
+    ]
+  },
+  "v2": {},
+  "v2-shared": {
+    "adjusted": [
+      {
+        "path": "panels.p1",
+        "reason": "library panel \"CPU by pod\" (lib-cpu) written inline from its definition, as Grafana's v2 export for sharing externally does, under the title the dashboard shows"
+      },
+      {
+        "path": "panels.p4",
+        "reason": "library panel \"CPU by pod\" (lib-cpu) written inline from its definition, as Grafana's v2 export for sharing externally does, under the title the dashboard shows"
+      },
+      {
+        "path": "panels.p7",
+        "reason": "library panel \"Memory\" (lib-mem) written inline from its definition, as Grafana's v2 export for sharing externally does, under the title the dashboard shows"
+      },
+      {
+        "path": "spec",
+        "reason": "5 data source references labelled for the importing Grafana to choose its own (grafana.app/export-label)"
+      },
+      {
+        "path": "spec.elements.panel-5",
+        "reason": "library panel Disk (lib-disk) stays a reference: the importing Grafana needs it"
+      }
+    ]
+  }
+}

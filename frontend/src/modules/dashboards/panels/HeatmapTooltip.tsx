@@ -16,16 +16,19 @@ interface Props {
   stops: string[]
   rowLabel: (row: number) => string
   cellText: (v: number) => string
+  // tooltip.maxWidth/maxHeight, in px
+  maxWidth?: number
+  maxHeight?: number
 }
 
 // The heatmap's single tooltip when it draws more than a title: the cell, the column's rows as bars (yHistogram) and the
 // cell's place on the colour scale (showColorScale).
-export default function HeatmapTooltip({ at, grid, yHistogram, colorScale, lo, hi, token, stops, rowLabel, cellText }: Props) {
+export default function HeatmapTooltip({ at, grid, yHistogram, colorScale, lo, hi, token, stops, rowLabel, cellText, maxWidth, maxHeight }: Props) {
   const v = grid.cells[at.r]?.[at.c]
   const bars = heatColumnBars(grid.cells, at.c)
   const mark = heatScalePercent(v, lo, hi)
   return (
-    <HoverCard className="w-48" x={at.x + 12} y={Math.max(0, at.y - 8)} style={at.flip ? { left: 'auto', right: `calc(100% - ${at.x}px + 12px)` } : undefined} data-testid="heatmap-tooltip">
+    <HoverCard className="w-48" x={at.x + 12} y={Math.max(0, at.y - 8)} style={{ ...(at.flip ? { left: 'auto', right: `calc(100% - ${at.x}px + 12px)` } : {}), ...(maxWidth ? { width: 'max-content', maxWidth } : {}), ...(maxHeight ? { maxHeight, overflow: 'hidden' } : {}) }} data-testid="heatmap-tooltip">
       <p className="font-mono">{formatTime(grid.times[at.c] * 1000)}{v !== null && v !== undefined && v > 0 ? ` · ${rowLabel(at.r)} · ${cellText(v)}` : ''}</p>
       {yHistogram && (
         <ul className="mt-1 flex max-h-32 flex-col-reverse overflow-hidden" data-testid="heatmap-tooltip-histogram">

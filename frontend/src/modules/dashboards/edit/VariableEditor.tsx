@@ -14,6 +14,7 @@ import { useCluster } from '@/contexts/ClusterContext'
 import { definitionOf, LIBRARY_VARIABLE_KINDS, libraryVariablesApi, variableFromLibrary, variableRefOf, type LibraryVariableEnvelope } from '../libraryVariables'
 import type { LibraryVisibility } from '../libraryPanels'
 import { errorText } from '../variableState'
+import { refusedViewOnlyBy } from '../writes'
 import type { Variable } from '../model'
 import { applyVariableForm, EDITED_VARIABLE_KINDS, groupNamesOf, KUBERNETES_GROUPS, kubernetesGroupPick, labelPick, VARIABLE_FUNCTIONS, variableForm, variableProblems, type VariableForm } from './draft'
 import { FieldSelect, Toggle } from './controls'
@@ -41,6 +42,8 @@ const PREVIEW_VALUES = 12
 export interface LinkedLibrary {
   // the library variable was read: a change of the definition can be saved to it
   ready: boolean
+  // why this person may not save it ("view only", or no write on its cluster), as a key of dashboards.viewOnly
+  closed?: 'libraryAsk' | 'libraryNoWrite' | null
   // it is not there to read (404): the form is read only and can only be unlinked
   gone: boolean
   // why the library variable could not be read, where it is not gone
@@ -134,7 +137,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
     try {
       await fn()
     } catch (err) {
-      setSaveError((err as { response?: { status?: number; data?: { uses?: unknown } } })?.response?.status === 409 && link && typeof (err as { response: { data?: { uses?: unknown } } }).response.data?.uses !== 'number'
+      setSaveError(refusedViewOnlyBy(err) ? t('dashboards.viewOnly.libraryAsk') : (err as { response?: { status?: number; data?: { uses?: unknown } } })?.response?.status === 409 && link && typeof (err as { response: { data?: { uses?: unknown } } }).response.data?.uses !== 'number'
         ? t('dashboards.libraryVariables.conflict') : t('dashboards.library.failed', { reason: errorText(err) }))
     } finally {
       setBusy(false)
@@ -181,6 +184,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
       <fieldset className="flex min-w-0 flex-col gap-4 pb-2" disabled={gone}>
         {saveError && <p role="alert" className="text-xs text-fg-critical" data-testid="variable-editor-error">{saveError}</p>}
         {linked?.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="variable-editor-read-failed">{t('dashboards.library.failed', { reason: linked.failure })}</p>}
+        {linked?.closed && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="variable-editor-view-only">{t(`dashboards.viewOnly.${linked.closed}`)}</p>}
         {link && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="variable-editor-linked">{gone ? t('dashboards.libraryVariables.missing') : t('dashboards.libraryVariables.badge', { name: link.name ?? '', count: link.uses ?? 0 })}</p>}
         {tried && problems.length > 0 && <p role="alert" className="text-xs text-fg-critical">{t('dashboards.edit.fixFields', { count: problems.length })}</p>}
 

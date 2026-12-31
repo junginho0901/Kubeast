@@ -463,7 +463,7 @@ export interface BandCanvas {
  * says where a y value falls in canvas pixels; `colour` resolves a token to the colour the canvas reads. Returns how many
  * lines and regions it drew.
  */
-export function drawThresholdBands(u: BandCanvas, bands: ThresholdBand[], shown: ThresholdsShown, yPos: (v: number) => number, colour: (token: string) => string, pxRatio: number): number {
+export function drawThresholdBands(u: BandCanvas, bands: ThresholdBand[], shown: ThresholdsShown, yPos: (v: number) => number, colour: (token: string) => string, pxRatio: number, solid = false): number {
   if (shown === 'off' || bands.length === 0) return 0
   const { ctx, bbox } = u
   const top = bbox.top
@@ -491,7 +491,7 @@ export function drawThresholdBands(u: BandCanvas, bands: ThresholdBand[], shown:
         ctx.beginPath()
         ctx.strokeStyle = colour(b.token)
         ctx.lineWidth = 1.5 * pxRatio
-        ctx.setLineDash([6 * pxRatio, 4 * pxRatio])
+        ctx.setLineDash(solid ? [] : [6 * pxRatio, 4 * pxRatio])
         ctx.moveTo(bbox.left, y)
         ctx.lineTo(bbox.left + bbox.width, y)
         ctx.stroke()

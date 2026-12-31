@@ -19,6 +19,7 @@ import { DaemonSetFilters } from './daemonsets/DaemonSetFilters'
 import { DaemonSetTable } from './daemonsets/DaemonSetTable'
 import { workloadStatusText } from '@/utils/workloadStatus'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -50,7 +51,7 @@ export default function DaemonSets() {
     staleTime: 30000,
   })
 
-  const { data: daemonsets, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'daemonsets', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -59,6 +60,8 @@ export default function DaemonSets() {
         : api.getDaemonSets(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('daemonsets', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'daemonsets', selectedNamespace] })
+  const daemonsets = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.daemonset.create') && !writesRefused(selectedNamespace)
@@ -150,7 +153,7 @@ export default function DaemonSets() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -165,7 +168,7 @@ export default function DaemonSets() {
 
   const bulk = useBulkList<DaemonSetInfo>({
     kind: 'DaemonSet',
-    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter, appFilter.app),
     rows: sortedDaemonSets,
     complete: Array.isArray(daemonsets),
     pageRows: pagedDaemonSets,
@@ -184,7 +187,8 @@ export default function DaemonSets() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} DaemonSet: ${total}${unavailable ? ` (problem ${unavailable})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters, state: stateFilter ?? undefined },
+        ...appFilter.ai.data,
         stats: { total, unavailable },
         ...bulk.chat,
         ...summarizeList(pagedDaemonSets as unknown as Record<string, unknown>[], {
@@ -204,14 +208,14 @@ export default function DaemonSets() {
         }),
       },
     }
-  }, [daemonsets, pagedDaemonSets, sortedDaemonSets.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat])
+  }, [daemonsets, pagedDaemonSets, sortedDaemonSets.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'daemonsets', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'daemonsets', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllDaemonSets(true)
-      : api.getDaemonSets(selectedNamespace, true)))
+      : api.getDaemonSets(selectedNamespace, true))))
 
   const createDaemonSetYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -278,7 +282,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('daemonsets.searchPlaceholder', 'Search daemonsets by name, namespace, status, selector or image…')}
         allNamespacesLabel={tr('daemonsets.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <StatCards
         cards={[
@@ -303,30 +310,32 @@ spec:
         </p>
       )}
 
-      {bulk.bar}
+      {!appFilter.failed && bulk.bar}
 
-      <DaemonSetTable
-        bulk={bulk.column}
-        pagedDaemonSets={pagedDaemonSets}
-        sortedDaemonSetsLength={sortedDaemonSets.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <DaemonSetTable
+          bulk={bulk.column}
+          pagedDaemonSets={pagedDaemonSets}
+          sortedDaemonSetsLength={sortedDaemonSets.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {bulk.dialog}
 

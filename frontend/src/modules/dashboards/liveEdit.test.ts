@@ -212,12 +212,14 @@ describe('the time series\' drag to zoom', () => {
     expect(refreshTicks({ ...on, refreshSecs: 0 })).toBe(false)
   })
 
-  it('draws a line 1.5 to 2px wide whatever width a document asks for', () => {
+  it('draws a line as wide as a document writes it, 1.5px at the least, 10px at the most and none at 0', () => {
     const field = { name: 'a', token: 'series-1' }
     const widthOf = (lineWidth?: number) => plotOptions(args({ fields: [field], colors: ['#fff'], fills: [undefined], custom: lineWidth === undefined ? {} : { lineWidth } })).series[1].width
     expect(widthOf()).toBe(1.5)
     expect(widthOf(0.5)).toBe(1.5)
     expect(widthOf(2)).toBe(2)
-    expect(widthOf(5)).toBe(2)
+    expect(widthOf(5)).toBe(5)
+    expect(widthOf(40)).toBe(10)
+    expect(widthOf(0)).toBe(0)
   })
 })

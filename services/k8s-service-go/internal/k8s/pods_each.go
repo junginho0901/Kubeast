@@ -2,11 +2,14 @@ package k8s
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	corev1client "k8s.io/client-go/kubernetes/typed/core/v1"
 
@@ -40,9 +43,25 @@ var yieldPages = 20
 
 type yieldKey struct{}
 
-// yielding marks a read of everything of a cluster, made once for everyone: there are few of those at once, so they
-// take turns. A read of a namespace or as a person keeps its place to its end.
+// yielding marks a read that takes turns for its place: the Timeline's read made again of the whole cluster and the
+// applications' read of it, both made once for everyone. The Timeline's first read, and a read of a namespace or as a
+// person, keeps its place to its end.
 func yielding(ctx context.Context) context.Context { return context.WithValue(ctx, yieldKey{}, true) }
+
+type placeWaitKey struct{}
+
+// placeWait is what one read may wait for its places in all, and has; its own time limit does not count it.
+type placeWait struct {
+	limit, spent time.Duration
+	start        time.Time // of the read; zero: it has no time limit
+	read         time.Duration
+}
+
+// late says the read's own time has passed: its next page fails at once, so it stands in no line for it.
+func (w *placeWait) late() bool { return !w.start.IsZero() && time.Since(w.start) > w.read+w.spent }
+
+// errPlaceWaited is a read given up because it waited its limit for a place: the cluster was not asked.
+var errPlaceWaited = apierrors.NewServiceUnavailable("Another large list of this cluster is being read. Try again in a moment.")
 
 // placeTaken is told of each place a read takes; for the tests.
 var placeTaken func()
@@ -69,9 +88,26 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 			return nil
 		}
 	}
+	waitCtx := ctx
+	wait, _ := ctx.Value(placeWaitKey{}).(*placeWait)
+	if wait != nil && wait.late() {
+		return nil
+	}
+	if wait != nil {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(ctx, wait.limit-wait.spent)
+		defer cancel()
+	}
 	start := time.Now()
-	release, err := bigReadShare.take(ctx, id)
-	bigReadWaited.Observe(time.Since(start).Seconds())
+	release, err := bigReadShare.take(waitCtx, id)
+	waited := time.Since(start)
+	bigReadWaited.Observe(waited.Seconds())
+	if wait != nil {
+		wait.spent += waited
+		if err != nil && ctx.Err() == nil {
+			return errPlaceWaited
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -97,6 +133,12 @@ func (r *pagedRead) done() {
 // among bigReadSlots before the next page and waits holding the continue token only: the reads waiting for a place
 // together held a page each, 16 MiB for 256 pods of 64 KiB (TestAReadWaitingForItsNextPageHoldsNoPageItAlreadyRead).
 func eachPage[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptions, list func(metav1.ListOptions) (L, error), keep func(L)) error {
+	return eachPageAfter(ctx, opts, list, keep, nil)
+}
+
+// eachPageAfter is eachPage with wait, when given, called before each later page takes its place: the page read has been
+// let go by then, so what waits in wait holds none of it.
+func eachPageAfter[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptions, list func(metav1.ListOptions) (L, error), keep func(L), wait func() error) error {
 	var read pagedRead
 	defer read.done()
 	for {
@@ -111,10 +153,26 @@ func eachPage[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptio
 		}
 		opts.ResourceVersion, opts.ResourceVersionMatch = "", ""
 		markPaged(ctx)
+		if wait != nil {
+			if err := wait(); err != nil {
+				return err
+			}
+		}
 		if err := read.nextPage(ctx); err != nil {
 			return err
 		}
 	}
+}
+
+var errLaterPage = errors.New("the list ended on a later page")
+
+// laterPageFailed is err of a list page asked with cont: only a first page's 404 says the kind is not served, a later one
+// is a failed read that must not pass for the whole.
+func laterPageFailed(err error, cont string) error {
+	if cont != "" && apierrors.IsNotFound(err) {
+		return fmt.Errorf("%w: %v", errLaterPage, err)
+	}
+	return err
 }
 
 // eachPod calls fn for every pod of namespace ("" for all) that opts selects, podListChunk at a time, as the

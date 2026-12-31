@@ -1,0 +1,515 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a" data-boxes="3" data-testid="boxplot-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Box plot of 3 series" class="w-full" data-testid="boxplot-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 590 102">
+    <g data-median="55.7105" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="17">
+      "web-a"
+      <title>
+       "web-a"
+     <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.256989" x2="171.256989" y1="10" y2="18">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="174.789934" x2="174.789934" y1="10" y2="18">
+     <rect class="@ce1485d1" height="14" rx="4" width="2.339264" x="171.661379" y="7">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="172.964314" x2="172.964314" y1="7" y2="21">
+    <g data-median="515.2365" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="45">
+      "web-b"
+      <title>
+       "web-b"
+     <line stroke="var(--color-series-2)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="179.963083" x2="179.963083" y1="38" y2="46">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="204.370149" x2="204.370149" y1="38" y2="46">
+     <rect class="@ce1485d1" height="14" rx="4" width="12.409602" x="187.534262" y="35">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="192.934546" x2="192.934546" y1="35" y2="49">
+    <g data-median="5065.51" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="73">
+      "canary-c"
+      <title>
+       "canary-c"
+     <line stroke="var(--color-series-3)" stroke-width="1.5" x1="170" x2="580" y1="70" y2="70">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="66" y2="74">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="66" y2="74">
+     <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="63">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="63" y2="77">
+    <text class="fill-fg-neutral-muted" font-size="11" x="170" y="96">
+     "-12.5"
+    <text class="fill-fg-neutral-muted" font-size="11" text-anchor="end" x="580" y="96">
+     "9422"
+  <ul class="sr-only" data-testid="boxplot-rows">
+   <li>
+    "web-a: lowest 16.4, first quartile 25.7, median 55.7, third quartile 79.6, highest 97.7, from 8 values"
+   <li>
+    "web-b: lowest 217, first quartile 391, median 515, third quartile 677, highest 778, from 8 values"
+   <li>
+    "canary-c: lowest -12.5, first quartile 1558, median 5066, third quartile 6824, highest 9422, from 8 values"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a" data-boxes="3" data-testid="boxplot-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Box plot of 3 series" class="w-full" data-testid="boxplot-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 590 102">
+    <g data-median="1" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="17">
+      "web-a"
+      <title>
+       "web-a"
+     <line stroke="var(--color-series-1)" stroke-width="1.5" x1="170" x2="580" y1="14" y2="14">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="10" y2="18">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="10" y2="18">
+     <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="7">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="580" x2="580" y1="7" y2="21">
+    <g data-median="0.5" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="45">
+      "web-b"
+      <title>
+       "web-b"
+     <line stroke="var(--color-series-2)" stroke-width="1.5" x1="170" x2="580" y1="42" y2="42">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="38" y2="46">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="38" y2="46">
+     <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="35">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="375" x2="375" y1="35" y2="49">
+    <g data-median="1" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="73">
+      "canary-c"
+      <title>
+       "canary-c"
+     <line stroke="var(--color-series-3)" stroke-width="1.5" x1="170" x2="580" y1="70" y2="70">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="66" y2="74">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="66" y2="74">
+     <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="63">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="580" x2="580" y1="63" y2="77">
+    <text class="fill-fg-neutral-muted" font-size="11" x="170" y="96">
+     "No record"
+    <text class="fill-fg-neutral-muted" font-size="11" text-anchor="end" x="580" y="96">
+     "Ready"
+  <ul class="sr-only" data-testid="boxplot-rows">
+   <li>
+    "web-a: lowest No record, first quartile No record, median Ready, third quartile Ready, highest Ready, from 8 values"
+   <li>
+    "web-b: lowest No record, first quartile No record, median 0.5 B, third quartile Ready, highest Ready, from 8 values"
+   <li>
+    "canary-c: lowest No record, first quartile No record, median Ready, third quartile Ready, highest Ready, from 8 values"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-boxes="3" data-testid="boxplot-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Box plot of 3 series" class="w-full" data-testid="boxplot-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 590 102">
+    <g data-median="55.7105" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="17">
+      "web-a"
+      <title>
+       "web-a"
+     <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.256989" x2="171.256989" y1="10" y2="18">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="174.789934" x2="174.789934" y1="10" y2="18">
+     <rect class="@ce1485d1" height="14" rx="4" width="2.339264" x="171.661379" y="7">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="172.964314" x2="172.964314" y1="7" y2="21">
+    <g data-median="515.2365" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="45">
+      "web-b"
+      <title>
+       "web-b"
+     <line stroke="var(--color-series-2)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="179.963083" x2="179.963083" y1="38" y2="46">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="204.370149" x2="204.370149" y1="38" y2="46">
+     <rect class="@ce1485d1" height="14" rx="4" width="12.409602" x="187.534262" y="35">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="192.934546" x2="192.934546" y1="35" y2="49">
+    <g data-median="5065.51" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="73">
+      "canary-c"
+      <title>
+       "canary-c"
+     <line stroke="var(--color-series-3)" stroke-width="1.5" x1="170" x2="580" y1="70" y2="70">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="66" y2="74">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="66" y2="74">
+     <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="63">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="63" y2="77">
+    <text class="fill-fg-neutral-muted" font-size="11" x="170" y="96">
+     "-12.5 B"
+    <text class="fill-fg-neutral-muted" font-size="11" text-anchor="end" x="580" y="96">
+     "9.2 KiB"
+  <ul class="sr-only" data-testid="boxplot-rows">
+   <li>
+    "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
+   <li>
+    "web-b: lowest 3.61 min, first quartile 6.52 min, median 8.59 min, third quartile 11.28 min, highest 12.97 min, from 8 values"
+   <li>
+    "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### field displayName (against full)
+### field mappings (against full)
+@@ 6
+-     <g data-median="55.7105" data-testid="boxplot-box">
++     <g data-median="1" data-testid="boxplot-box">
+@@ 11
+-      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.256989" x2="171.256989" y1="10" y2="18">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="174.789934" x2="174.789934" y1="10" y2="18">
+-      <rect class="@ce1485d1" height="14" rx="4" width="2.339264" x="171.661379" y="7">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="172.964314" x2="172.964314" y1="7" y2="21">
+-     <g data-median="515.2365" data-testid="boxplot-box">
++      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="170" x2="580" y1="14" y2="14">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="10" y2="18">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="10" y2="18">
++      <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="7">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="580" x2="580" y1="7" y2="21">
++     <g data-median="0.5" data-testid="boxplot-box">
+@@ 21
+-      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="179.963083" x2="179.963083" y1="38" y2="46">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="204.370149" x2="204.370149" y1="38" y2="46">
+-      <rect class="@ce1485d1" height="14" rx="4" width="12.409602" x="187.534262" y="35">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="192.934546" x2="192.934546" y1="35" y2="49">
+-     <g data-median="5065.51" data-testid="boxplot-box">
++      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="170" x2="580" y1="42" y2="42">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="38" y2="46">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="38" y2="46">
++      <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="35">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="375" x2="375" y1="35" y2="49">
++     <g data-median="1" data-testid="boxplot-box">
+@@ 34
+-      <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="63">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="63" y2="77">
++      <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="63">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="580" x2="580" y1="63" y2="77">
+-      "-12.5 B"
++      "No record"
+-      "9.2 KiB"
++      "Ready"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest No record, first quartile No record, median Ready, third quartile Ready, highest Ready, from 8 values"
+-     "web-b: lowest 3.61 min, first quartile 6.52 min, median 8.59 min, third quartile 11.28 min, highest 12.97 min, from 8 values"
++     "web-b: lowest No record, first quartile No record, median 500.00 ms, third quartile Ready, highest Ready, from 8 values"
+-     "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
++     "canary-c: lowest No record, first quartile No record, median Ready, third quartile Ready, highest Ready, from 8 values"
+@@ 49
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 11
+-      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
++      <line stroke="var(--color-state-info)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+@@ 21
+-      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
++      <line stroke="var(--color-state-info)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
+@@ 31
+-      <line stroke="var(--color-series-3)" stroke-width="1.5" x1="170" x2="580" y1="70" y2="70">
++      <line stroke="var(--color-state-info)" stroke-width="1.5" x1="170" x2="580" y1="70" y2="70">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 37
+-      "-12.5 B"
++      "-1250.0%"
+-      "9.2 KiB"
++      "942182.5%"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 1642.4%, first quartile 2572.9%, median 5571.0%, third quartile 7955.7%, highest 9771.9%, from 8 values"
+@@ 46
+-     "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
++     "canary-c: lowest -1250.0%, first quartile 155837.9%, median 506551.0%, third quartile 682379.4%, highest 942182.5%, from 8 values"
+### field unit-seconds (against full)
+@@ 37
+-      "-12.5 B"
++      "-12.5 s"
+-      "9.2 KiB"
++      "2.6 hour"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 16.4 s, first quartile 25.7 s, median 55.7 s, third quartile 1.3 min, highest 1.6 min, from 8 values"
+@@ 46
+-     "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
++     "canary-c: lowest -12.5 s, first quartile 26.0 min, median 1.4 hour, third quartile 1.9 hour, highest 2.6 hour, from 8 values"
+### field unit-text (against full)
+@@ 37
+-      "-12.5 B"
++      "-12.5 widgets"
+-      "9.2 KiB"
++      "9421.8 widgets"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 16.4 widgets, first quartile 25.7 widgets, median 55.7 widgets, third quartile 79.6 widgets, highest 97.7 widgets, from 8 values"
+@@ 46
+-     "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
++     "canary-c: lowest -12.5 widgets, first quartile 1558.4 widgets, median 5065.5 widgets, third quartile 6823.8 widgets, highest 9421.8 widgets, from 8 values"
+### field unit-si (against full)
+@@ 37
+-      "-12.5 B"
++      "-12.5 W"
+-      "9.2 KiB"
++      "9.4 kW"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 16.4 W, first quartile 25.7 W, median 55.7 W, third quartile 79.6 W, highest 97.7 W, from 8 values"
+@@ 46
+-     "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
++     "canary-c: lowest -12.5 W, first quartile 1.6 kW, median 5.1 kW, third quartile 6.8 kW, highest 9.4 kW, from 8 values"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 37
+-      "-12.5 B"
++      "-12.5 s"
+-      "9.2 KiB"
++      "2.6 hour"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 16.4 s, first quartile 25.7 s, median 55.7 s, third quartile 1.3 min, highest 1.6 min, from 8 values"
+### override decimals (against full)
+@@ 37
+-      "-12.5 B"
++      "-12.500 B"
+-      "9.2 KiB"
++      "9.201 KiB"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 16.424 B, first quartile 25.729 B, median 55.710 B, third quartile 79.557 B, highest 97.719 B, from 8 values"
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+@@ 11
+-      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
++      <line stroke="var(--color-state-crit)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 6
+-     <g data-median="55.7105" data-testid="boxplot-box">
++     <g data-median="1" data-testid="boxplot-box">
+@@ 11
+-      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.256989" x2="171.256989" y1="10" y2="18">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="174.789934" x2="174.789934" y1="10" y2="18">
+-      <rect class="@ce1485d1" height="14" rx="4" width="2.339264" x="171.661379" y="7">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="172.964314" x2="172.964314" y1="7" y2="21">
+-     <g data-median="515.2365" data-testid="boxplot-box">
++      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="170" x2="580" y1="14" y2="14">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="10" y2="18">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="10" y2="18">
++      <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="7">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="580" x2="580" y1="7" y2="21">
++     <g data-median="0.5" data-testid="boxplot-box">
+@@ 21
+-      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="179.963083" x2="179.963083" y1="38" y2="46">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="204.370149" x2="204.370149" y1="38" y2="46">
+-      <rect class="@ce1485d1" height="14" rx="4" width="12.409602" x="187.534262" y="35">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="192.934546" x2="192.934546" y1="35" y2="49">
+-     <g data-median="5065.51" data-testid="boxplot-box">
++      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="170" x2="580" y1="42" y2="42">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="38" y2="46">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="38" y2="46">
++      <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="35">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="375" x2="375" y1="35" y2="49">
++     <g data-median="1" data-testid="boxplot-box">
+@@ 34
+-      <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="63">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="63" y2="77">
++      <rect class="@ce1485d1" height="14" rx="4" width="410" x="170" y="63">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="580" x2="580" y1="63" y2="77">
+-      "-12.5 B"
++      "No record"
+-      "9.2 KiB"
++      "Ready"
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest No record, first quartile No record, median Ready, third quartile Ready, highest Ready, from 8 values"
+-     "web-b: lowest 3.61 min, first quartile 6.52 min, median 8.59 min, third quartile 11.28 min, highest 12.97 min, from 8 values"
++     "web-b: lowest 0 s, first quartile 0 s, median 500.00 ms, third quartile 1.00 s, highest 1.00 s, from 8 values"
+-     "canary-c: lowest -12.5 B, first quartile 1.5 KiB, median 4.9 KiB, third quartile 6.7 KiB, highest 9.2 KiB, from 8 values"
++     "canary-c: lowest 0.0 B, first quartile 0.0 B, median 1.0 B, third quartile 1.0 B, highest 1.0 B, from 8 values"
+@@ 49
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a" data-boxes="2" data-testid="boxplot-panel">
+  <div class="@ffc866f6">
+   <svg aria-label="Box plot of 2 series" class="w-full" data-testid="boxplot-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 590 74">
+    <g data-median="57.294" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="17">
+      "web-a"
+      <title>
+       "web-a"
+     <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.382931" x2="174.789934" y1="14" y2="14">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.382931" x2="171.382931" y1="10" y2="18">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="174.789934" x2="174.789934" y1="10" y2="18">
+     <rect class="@ce1485d1" height="14" rx="4" width="1.742375" x="172.324847" y="7">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="173.033131" x2="173.033131" y1="7" y2="21">
+    <g data-median="5065.51" data-testid="boxplot-box">
+     <text class="fill-fg-neutral-muted" font-size="11" x="0" y="45">
+      "canary-c"
+      <title>
+       "canary-c"
+     <line stroke="var(--color-series-2)" stroke-width="1.5" x1="170" x2="580" y1="42" y2="42">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="38" y2="46">
+     <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="38" y2="46">
+     <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="35">
+     <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="35" y2="49">
+    <text class="fill-fg-neutral-muted" font-size="11" x="170" y="68">
+     "-12.5"
+    <text class="fill-fg-neutral-muted" font-size="11" text-anchor="end" x="580" y="68">
+     "9422"
+  <ul class="sr-only" data-testid="boxplot-rows">
+   <li>
+    "web-a: lowest 19.3, first quartile 41.0, median 57.3, third quartile 81.1, highest 97.7, from 7 values"
+   <li>
+    "canary-c: lowest -12.5, first quartile 1558, median 5066, third quartile 6824, highest 9422, from 8 values"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+@@ 3
+-  <div class="@fb9b870a" data-boxes="3" data-testid="boxplot-panel">
++  <div class="@fb9b870a" data-boxes="2" data-testid="boxplot-panel">
+-    <svg aria-label="Box plot of 3 series" class="w-full" data-testid="boxplot-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 590 102">
+-     <g data-median="55.7105" data-testid="boxplot-box">
++    <svg aria-label="Box plot of 2 series" class="w-full" data-testid="boxplot-svg" preserveAspectRatio="xMinYMin meet" role="img" viewBox="0 0 590 74">
++     <g data-median="57.294" data-testid="boxplot-box">
+@@ 11
+-      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.256989" x2="174.789934" y1="14" y2="14">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.256989" x2="171.256989" y1="10" y2="18">
++      <line stroke="var(--color-series-1)" stroke-width="1.5" x1="171.382931" x2="174.789934" y1="14" y2="14">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="171.382931" x2="171.382931" y1="10" y2="18">
+-      <rect class="@ce1485d1" height="14" rx="4" width="2.339264" x="171.661379" y="7">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="172.964314" x2="172.964314" y1="7" y2="21">
+-     <g data-median="515.2365" data-testid="boxplot-box">
+-      <text class="fill-fg-neutral-muted" font-size="11" x="0" y="45">
+-       "web-b"
+-       <title>
+-        "web-b"
+-      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="179.963083" x2="204.370149" y1="42" y2="42">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="179.963083" x2="179.963083" y1="38" y2="46">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="204.370149" x2="204.370149" y1="38" y2="46">
+-      <rect class="@ce1485d1" height="14" rx="4" width="12.409602" x="187.534262" y="35">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="192.934546" x2="192.934546" y1="35" y2="49">
++      <rect class="@ce1485d1" height="14" rx="4" width="1.742375" x="172.324847" y="7">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="173.033131" x2="173.033131" y1="7" y2="21">
+-      <text class="fill-fg-neutral-muted" font-size="11" x="0" y="73">
++      <text class="fill-fg-neutral-muted" font-size="11" x="0" y="45">
+@@ 31
+-      <line stroke="var(--color-series-3)" stroke-width="1.5" x1="170" x2="580" y1="70" y2="70">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="66" y2="74">
+-      <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="66" y2="74">
+-      <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="63">
+-      <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="63" y2="77">
+-     <text class="fill-fg-neutral-muted" font-size="11" x="170" y="96">
++      <line stroke="var(--color-series-2)" stroke-width="1.5" x1="170" x2="580" y1="42" y2="42">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="170" x2="170" y1="38" y2="46">
++      <line class="text-fg-neutral-muted" stroke="currentColor" x1="580" x2="580" y1="38" y2="46">
++      <rect class="@ce1485d1" height="14" rx="4" width="228.826138" x="238.267755" y="35">
++      <line class="stroke-fg-neutral" stroke-width="2.5" x1="390.681829" x2="390.681829" y1="35" y2="49">
++     <text class="fill-fg-neutral-muted" font-size="11" x="170" y="68">
+-     <text class="fill-fg-neutral-muted" font-size="11" text-anchor="end" x="580" y="96">
++     <text class="fill-fg-neutral-muted" font-size="11" text-anchor="end" x="580" y="68">
+@@ 42
+-     "web-a: lowest 16.4 B, first quartile 25.7 B, median 55.7 B, third quartile 79.6 B, highest 97.7 B, from 8 values"
++     "web-a: lowest 19.3 B, first quartile 41.0 B, median 57.3 B, third quartile 81.1 B, highest 97.7 B, from 7 values"
+-     "web-b: lowest 3.61 min, first quartile 6.52 min, median 8.59 min, third quartile 11.28 min, highest 12.97 min, from 8 values"
+-    <li>
+@@ 49
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### classes
+@ce1485d1 fill-bg-neutral-weak stroke-fg-neutral-muted
+@fb9b870a flex h-full min-h-0 flex-col gap-1
+@ffc866f6 min-h-0 flex-1 overflow-auto

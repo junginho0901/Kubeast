@@ -1,0 +1,243 @@
+### absent
+== dom
+<div>
+ <div class="@646cd34c" data-testid="issues-panel">
+  <ul class="@d205bdf2">
+   <li class="@a34225ce" data-kind="Pod" data-severity="critical" data-testid="issues-row">
+    <span class="@0e3dbfac">
+     "Critical"
+    <span class="@dc380e6f" title="CrashLoopBackOff · restarting">
+     <button class="link-button" data-testid="issues-open" type="button">
+      "Pod"
+      "/"
+      "web-a"
+     <span class="text-fg-neutral-muted">
+      " ("
+      "shop"
+      ")"
+     <span class="text-fg-neutral-muted">
+      " · "
+      "CrashLoopBackOff · restarting"
+    <span class="text-fg-neutral-muted">
+   <li class="@a34225ce" data-kind="Node" data-severity="warning" data-testid="issues-row">
+    <span class="@383d9166">
+     "Warning"
+    <span class="@dc380e6f" title="MemoryPressure · memory low">
+     <button class="link-button" data-testid="issues-open" type="button">
+      "Node"
+      "/"
+      "node-1"
+     <span class="text-fg-neutral-muted">
+      " · "
+      "MemoryPressure · memory low"
+    <span class="text-fg-neutral-muted">
+  <p class="@a6465c25" data-testid="issues-source">
+   "Source: the console's issue check, the same rows the issues tool reads."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@646cd34c" data-testid="issues-panel">
+  <ul class="@d205bdf2">
+   <li class="@a34225ce" data-kind="Pod" data-severity="critical" data-testid="issues-row">
+    <span class="@0e3dbfac">
+     "Critical"
+    <span class="@dc380e6f" title="CrashLoopBackOff · restarting">
+     <button class="link-button" data-testid="issues-open" type="button">
+      "Pod"
+      "/"
+      "web-a"
+     <span class="text-fg-neutral-muted">
+      " ("
+      "shop"
+      ")"
+     <span class="text-fg-neutral-muted">
+      " · "
+      "CrashLoopBackOff · restarting"
+    <span class="text-fg-neutral-muted">
+   <li class="@a34225ce" data-kind="Node" data-severity="warning" data-testid="issues-row">
+    <span class="@383d9166">
+     "Warning"
+    <span class="@dc380e6f" title="MemoryPressure · memory low">
+     <button class="link-button" data-testid="issues-open" type="button">
+      "Node"
+      "/"
+      "node-1"
+     <span class="text-fg-neutral-muted">
+      " · "
+      "MemoryPressure · memory low"
+    <span class="text-fg-neutral-muted">
+  <p class="@a6465c25" data-testid="issues-source">
+   "Source: the console's issue check, the same rows the issues tool reads."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@646cd34c" data-testid="issues-panel">
+  <ul class="@d205bdf2">
+   <li class="@a34225ce" data-kind="Pod" data-severity="critical" data-testid="issues-row">
+    <span class="@0e3dbfac">
+     "Critical"
+    <span class="@dc380e6f" title="CrashLoopBackOff · restarting">
+     <button class="link-button" data-testid="issues-open" type="button">
+      "Pod"
+      "/"
+      "web-a"
+     <span class="text-fg-neutral-muted">
+      " ("
+      "shop"
+      ")"
+     <span class="text-fg-neutral-muted">
+      " · "
+      "CrashLoopBackOff · restarting"
+    <span class="text-fg-neutral-muted">
+   <li class="@a34225ce" data-kind="Node" data-severity="warning" data-testid="issues-row">
+    <span class="@383d9166">
+     "Warning"
+    <span class="@dc380e6f" title="MemoryPressure · memory low">
+     <button class="link-button" data-testid="issues-open" type="button">
+      "Node"
+      "/"
+      "node-1"
+     <span class="text-fg-neutral-muted">
+      " · "
+      "MemoryPressure · memory low"
+    <span class="text-fg-neutral-muted">
+  <p class="@a6465c25" data-testid="issues-source">
+   "Source: the console's issue check, the same rows the issues tool reads."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### maxItems=1 (against full)
+@@ 21
+-    <li class="@a34225ce" data-kind="Node" data-severity="warning" data-testid="issues-row">
+-     <span class="@383d9166">
+-      "Warning"
+-     <span class="@dc380e6f" title="MemoryPressure · memory low">
+-      <button class="link-button" data-testid="issues-open" type="button">
+-       "Node"
+-       "/"
+-       "node-1"
+-      <span class="text-fg-neutral-muted">
+-       " · "
+-       "MemoryPressure · memory low"
+-     <span class="text-fg-neutral-muted">
+@@ 35
++    <span data-testid="issues-more">
++     " "
++     "The first 1 of 2 are shown."
+### severity="critical" (against full)
+@@ 21
+-    <li class="@a34225ce" data-kind="Node" data-severity="warning" data-testid="issues-row">
+-     <span class="@383d9166">
+-      "Warning"
+-     <span class="@dc380e6f" title="MemoryPressure · memory low">
+-      <button class="link-button" data-testid="issues-open" type="button">
+-       "Node"
+-       "/"
+-       "node-1"
+-      <span class="text-fg-neutral-muted">
+-       " · "
+-       "MemoryPressure · memory low"
+-     <span class="text-fg-neutral-muted">
+### severity="warning" (against full)
+@@ 5
+-    <li class="@a34225ce" data-kind="Pod" data-severity="critical" data-testid="issues-row">
+-     <span class="@0e3dbfac">
+-      "Critical"
+-     <span class="@dc380e6f" title="CrashLoopBackOff · restarting">
+-      <button class="link-button" data-testid="issues-open" type="button">
+-       "Pod"
+-       "/"
+-       "web-a"
+-      <span class="text-fg-neutral-muted">
+-       " ("
+-       "shop"
+-       ")"
+-      <span class="text-fg-neutral-muted">
+-       " · "
+-       "CrashLoopBackOff · restarting"
+-     <span class="text-fg-neutral-muted">
+### severity="info" (against full)
+@@ 3
+-  <div class="@646cd34c" data-testid="issues-panel">
+-   <ul class="@d205bdf2">
+-    <li class="@a34225ce" data-kind="Pod" data-severity="critical" data-testid="issues-row">
+-     <span class="@0e3dbfac">
+-      "Critical"
+-     <span class="@dc380e6f" title="CrashLoopBackOff · restarting">
+-      <button class="link-button" data-testid="issues-open" type="button">
+-       "Pod"
+-       "/"
+-       "web-a"
+-      <span class="text-fg-neutral-muted">
+-       " ("
+-       "shop"
+-       ")"
+-      <span class="text-fg-neutral-muted">
+-       " · "
+-       "CrashLoopBackOff · restarting"
+-     <span class="text-fg-neutral-muted">
+-    <li class="@a34225ce" data-kind="Node" data-severity="warning" data-testid="issues-row">
+-     <span class="@383d9166">
+-      "Warning"
+-     <span class="@dc380e6f" title="MemoryPressure · memory low">
+-      <button class="link-button" data-testid="issues-open" type="button">
+-       "Node"
+-       "/"
+-       "node-1"
+-      <span class="text-fg-neutral-muted">
+-       " · "
+-       "MemoryPressure · memory low"
+-     <span class="text-fg-neutral-muted">
+-   <p class="@a6465c25" data-testid="issues-source">
+-    "Source: the console's issue check, the same rows the issues tool reads."
++  <div>
++   <div class="@4e1e9bde" data-size="small" data-testid="panel-notice">
++    <p class="state-title">
++     <span class="@2d3cc01d" data-testid="issues-none">
++      "No issue found."
++   <p class="@3d3c33fb">
+### namespace="shop" (against full)
+### classes
+@0e3dbfac badge badge-error justify-self-start
+@2d3cc01d flex items-start gap-1.5 text-xs font-normal [overflow-wrap:anywhere] text-fg-neutral-muted
+@383d9166 badge badge-warning justify-self-start
+@3d3c33fb pt-1 text-t1 text-fg-neutral-muted
+@4e1e9bde state  h-full min-h-0 gap-2 overflow-auto px-2 py-1 text-xs
+@646cd34c flex h-full min-h-0 flex-col
+@a34225ce grid min-h-8 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1
+@a6465c25 shrink-0 pt-1 text-t1 text-fg-neutral-muted
+@d205bdf2 min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs
+@dc380e6f min-w-0 truncate text-fg-neutral

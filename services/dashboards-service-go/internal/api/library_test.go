@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/importer/grafana"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/store"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
@@ -380,3 +382,99 @@ func TestAnExportWritesALinkedPanelAsAPlainOneAndSaysSo(t *testing.T) {
 }
 
 var _ = store.Shared
+
+// A save that renames to what another has says name_taken, as a create does.
+func TestASaveThatNamesWhatAnotherHasAnswersItsCode(t *testing.T) {
+	hs := newHarness(t)
+	hs.create(writer, doc("web"), "private")
+	api := hs.create(writer, doc("api"), "private").Dashboard
+	api.Metadata.Name = "web"
+	hs.createLibrary(writer, "cpu", "private", libPanel("up"))
+	lib := hs.createLibrary(writer, "mem", "private", libPanel("up"))
+	hs.createVariable(writer, "job", "c1", "private")
+	other := hs.createVariable(writer, "pod", "c1", "private")
+	hs.playlist(writer, map[string]any{"name": "wall", "cluster": "c1", "dashboards": []string{}})
+	pl := hs.playlist(writer, map[string]any{"name": "desk", "cluster": "c1", "dashboards": []string{}})
+	rename := variableReq("job", "c1", "private", queryVariable("up"))
+	rename["version"] = 1
+	for path, body := range map[string]any{
+		"/" + api.Metadata.ID:            map[string]any{"dashboard": api},
+		"/library-panels/" + lib.ID:      map[string]any{"name": "cpu", "cluster": "c1", "visibility": "private", "panel": libPanel("up"), "version": 1},
+		"/library-variables/" + other.ID: rename,
+		"/playlists/" + pl.ID:            map[string]any{"name": "wall", "cluster": "c1", "visibility": "private", "dashboards": []string{}, "version": 1},
+	} {
+		if rec := hs.do(writer, http.MethodPut, path, body); rec.Code != http.StatusConflict || codeOf(rec) != errNameTaken {
+			t.Errorf("%s = %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestALinkedPanelTakesTheLinesOfItsOwnCopyOutOfTheReport(t *testing.T) {
+	hs := newHarness(t)
+	rec := hs.do(writer, http.MethodPost, "/library-panels", map[string]any{"name": "logs", "uid": "lib-logs", "cluster": "c1", "visibility": "shared",
+		"panel": model.Panel{Title: "L", Kind: "logs", Queries: []model.Query{{RefID: "A", Store: model.StoreLoki, Expr: `{app="a"}`}}}})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	raw := `{"title": "d", "schemaVersion": 42, "panels": [{"id": 1, "type": "logs", "title": "L", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+		"libraryPanel": {"uid": "lib-logs", "name": "logs"}, "options": {"madeUp": 1}},
+		{"id": 2, "type": "status-history", "title": "s", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8}}]}`
+	rec = hs.do(writer, http.MethodPost, "/import/preview", map[string]any{"grafana": json.RawMessage(raw), "cluster": "c1"})
+	var answer struct{ Report importReport }
+	_ = json.Unmarshal(rec.Body.Bytes(), &answer)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "linked to library panel") {
+		t.Fatalf("preview = %d %s", rec.Code, rec.Body.String())
+	}
+	// the answer's dashboard holds the source file whole, so only the report is looked at
+	own := func(f grafana.Finding) bool { return strings.HasPrefix(f.Path, "panels.p1.options") }
+	if slices.ContainsFunc(answer.Report.Filled, own) || slices.ContainsFunc(answer.Report.Unsupported, own) {
+		t.Errorf("the report still speaks of the panel's own copy: %+v", answer.Report)
+	}
+	// a line under the copy's ext goes too, and another panel's stays
+	ofCopy := func(f grafana.Finding) bool { return strings.HasPrefix(f.Path, "panels.p1.") }
+	if slices.ContainsFunc(answer.Report.Filled, ofCopy) || !slices.ContainsFunc(answer.Report.Filled, func(f grafana.Finding) bool { return strings.HasPrefix(f.Path, "panels.p2.") }) {
+		t.Errorf("the filled lines of the linked copy stay, or the others went: %+v", answer.Report.Filled)
+	}
+}
+
+// What the report says is not drawn goes with the copy too.
+func TestALinkedCanvasTakesWhatIsNotDrawnOfItsOwnCopyOutOfTheReport(t *testing.T) {
+	hs := newHarness(t)
+	rec := hs.do(writer, http.MethodPost, "/library-panels", map[string]any{"name": "canvas", "uid": "lib-canvas", "cluster": "c1", "visibility": "shared",
+		"panel": model.Panel{Title: "L", Kind: "canvas"}})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	raw := `{"title": "d", "schemaVersion": 42, "panels": [{"id": 1, "type": "canvas", "title": "L", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+		"libraryPanel": {"uid": "lib-canvas", "name": "canvas"}, "options": {"root": {"elements": [{"type": "rectangle", "name": "a", "constraint": {"horizontal": "right"}}]}}}]}`
+	rec = hs.do(writer, http.MethodPost, "/import/preview", map[string]any{"grafana": json.RawMessage(raw), "cluster": "c1"})
+	var answer struct{ Report importReport }
+	_ = json.Unmarshal(rec.Body.Bytes(), &answer)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "linked to library panel") {
+		t.Fatalf("preview = %d %s", rec.Code, rec.Body.String())
+	}
+	if slices.ContainsFunc(answer.Report.Unsupported, func(f grafana.Finding) bool { return strings.Contains(f.Reason, "canvas element constraints") }) {
+		t.Errorf("the report still speaks of the panel's own copy: %+v", answer.Report.Unsupported)
+	}
+}
+
+// What the report says is not drawn goes with the copy too.
+func TestALinkedPanelTakesWhatIsNotDrawnOfItsOwnCopyOutOfTheReport(t *testing.T) {
+	hs := newHarness(t)
+	rec := hs.do(writer, http.MethodPost, "/library-panels", map[string]any{"name": "note", "uid": "lib-note", "cluster": "c1", "visibility": "shared",
+		"panel": model.Panel{Title: "L", Kind: "text", Options: json.RawMessage(`{"mode": "markdown", "content": "a"}`)}})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	raw := `{"title": "d", "schemaVersion": 42, "panels": [{"id": 1, "type": "text", "title": "L", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+		"libraryPanel": {"uid": "lib-note", "name": "note"}, "options": {"mode": "html", "content": "a"}}]}`
+	rec = hs.do(writer, http.MethodPost, "/import/preview", map[string]any{"grafana": json.RawMessage(raw), "cluster": "c1"})
+	var answer struct{ Report importReport }
+	_ = json.Unmarshal(rec.Body.Bytes(), &answer)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "linked to library panel") {
+		t.Fatalf("preview = %d %s", rec.Code, rec.Body.String())
+	}
+	if slices.ContainsFunc(answer.Report.Unsupported, func(f grafana.Finding) bool { return strings.Contains(f.Reason, "not drawn yet") }) {
+		t.Errorf("the report still speaks of the panel's own copy: %+v", answer.Report.Unsupported)
+	}
+}

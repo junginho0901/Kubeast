@@ -31,9 +31,13 @@ async def test_a_write_without_a_namespace_gets_no_card_and_is_not_run(rows, cas
     service = _service()
     out = await _chat_call(service, case["tool"], case["args"])
     answer = json.loads(out.llm_text)
-    assert answer["status"] == "namespace_required", answer
+    if "server" in case:  # refused before the namespace is looked at, in the words tool-server says too
+        assert answer["status"] == "invalid_arguments" and case["server"] in answer["message"], answer
+    else:
+        assert answer["status"] == "namespace_required", answer
     assert out.db.approvals == [] and service.executed == []
-    assert tool_calls.outcome_of(out.llm_text) == tool_calls.REFUSED
+    # a write refused for its arguments is a failed call, as write_args.refused says
+    assert tool_calls.outcome_of(out.llm_text) == (tool_calls.ERROR if "server" in case else tool_calls.REFUSED)
 
 
 @pytest.mark.parametrize("approval", ["true", "false"])

@@ -73,6 +73,20 @@ async def test_no_fault_of_a_namespace_needs_an_answer_that_holds_something(monk
     ("logfiles", json.dumps({"path": "/var/log/a", "content": "{\"status\": \"failed\"}"}), "something"),
     ("gitops_status", json.dumps({"applications": [], "matched": 0}), "nothing"),
     ("gitops_status", json.dumps({"applications": [], "matched": 0, "counts": {"sync": "x"}}), "nothing"),
+    ("applications", json.dumps({"applications_total": 0, "kinds_not_read": [], "applications": []}), "nothing"),
+    ("applications", json.dumps({"applications_total": 0, "kinds_not_read": [{"kinds": ["Pod"]}], "applications": []}), "unread"),
+    ("applications", json.dumps({"found": False, "application_not_read": 0, "kinds_not_read": []}), "nothing"),
+    ("applications", json.dumps({"found": False, "application_not_read": 2, "kinds_not_read": []}), "unread"),
+    ("applications", json.dumps({"applications_total": 2, "applications": [{"status": "none"}, {"status": "unknown"}]}), "unread"),
+    ("applications", json.dumps({"applications_total": 2, "applications": [{"status": "none"}, {"status": "error"}]}), "something"),
+    ("applications", json.dumps({"app_status": "none", "objects_total": 1, "objects": [{"kind": "ConfigMap"}]}), "unread"),
+    ("applications", json.dumps({"app_status": "healthy", "objects_total": 1, "objects": [{"state": "healthy"}]}), "something"),
+    ("applications", json.dumps({"app_status": "none", "stopped": [{"kind": "Deployment", "name": "billing", "why": "Scaled to 0"}]}), "something"),
+    ("applications", json.dumps({"applications": [{"status": "unknown", "stopped": [{"kind": "CronJob", "name": "sweep"}]},
+                                                  {"status": "unknown"}]}), "unread"),
+    ("applications", json.dumps({"applications": [{"status": "none", "stopped": [{"kind": "CronJob", "name": "sweep"}]},
+                                                  {"status": "unknown"}]}), "something"),
+    ("applications", json.dumps({"app_status": "none", "objects": [{"kind": "Deployment", "stopped": "Scaled to 0"}]}), "something"),
 ])
 def test_an_answer_that_only_looks_like_an_empty_one_holds_something(tool, raw, held):
     assert holds(tool, raw) == held

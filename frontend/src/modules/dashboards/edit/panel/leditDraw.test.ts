@@ -67,7 +67,7 @@ const TIPS: Case[] = [
   { id: 'tooltip.showTotal', kinds: ['timeseries'], chosen: true, written: true, read: (p) => tooltipOf(p).showTotal, got: true, dflt: false },
   { id: 'tooltip.showPercent', kinds: ['timeseries'], chosen: true, written: true, read: (p) => tooltipOf(p).showPercent, got: true, dflt: false },
   { id: 'tooltip.sharedMode', kinds: ['timeseries'], chosen: 'filtered', written: 'filtered', read: (p) => tooltipOf(p).sharedMode, got: 'filtered', dflt: 'all' },
-  { id: 'dist.tooltipMode', kinds: ['barchart', 'histogram', 'piechart', 'heatmap'], chosen: 'multi', written: 'multi', read: (p) => tipModeOf(p), got: 'multi', dflt: 'single' },
+  { id: 'dist.tooltipMode', kinds: ['barchart', 'histogram', 'piechart', 'heatmap', 'candlestick'], chosen: 'multi', written: 'multi', read: (p) => tipModeOf(p), got: 'multi', dflt: 'single' },
   { id: 'heat.tooltipHistogram', kinds: ['heatmap'], chosen: true, written: true, read: (p) => heatTipOf(p).yHistogram, got: true, dflt: false },
   { id: 'heat.tooltipScale', kinds: ['heatmap'], chosen: true, written: true, read: (p) => heatTipOf(p).colorScale, got: true, dflt: false },
 ]
@@ -87,7 +87,7 @@ describe('look, axes and tooltip options: changed in the editor, written in the 
     notOffered('bar.fill', ['barchart'])
     notOffered('bar.transform', ['barchart'])
     notOffered('hist.fill', ['histogram'])
-    notOffered('dist.tooltipMode', ['barchart', 'histogram', 'piechart', 'heatmap'])
+    notOffered('dist.tooltipMode', ['barchart', 'histogram', 'piechart', 'heatmap', 'candlestick'])
     notOffered('heat.tooltipHistogram', ['heatmap'])
     notOffered('tooltip.maxWidth', ['timeseries'])
     notOffered('tooltip.showTotal', ['timeseries'])
@@ -147,7 +147,8 @@ describe('look, axes and tooltip options: changed in the editor, written in the 
         expect(shown(p, id)).toEqual(chosen[id])
       }
     }
-    for (const id of ['axis.width', 'axis.gridShow', 'axis.borderShow', 'axis.colorMode']) notOffered(id, ['timeseries', 'trend'])
+    for (const id of ['axis.gridShow', 'axis.borderShow', 'axis.colorMode']) notOffered(id, ['timeseries', 'trend'])
+    notOffered('axis.width', ['timeseries', 'trend', 'barchart'])
     notOffered('draw.barWidth', ['timeseries'])
     // a grid line is on unless it is written off; the border and the width are off unless written
     expect(defOf('axis.gridShow').fallback).toBe(true)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { isShownUnit } from '@/utils/valueFormat'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/Badge'
 import { IconButton } from '@/components/ui/IconButton'
@@ -12,7 +13,7 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Hash, Maximize2, Type } 
 import { displayValue, tokenColor } from '../format'
 import { csvOfTable } from './csv'
 import type { PanelProps } from './common'
-import { cellStyleOf, columnFieldOf, columnValues, filterRows, findBoxShown, findRows, footerOf, footerSpecOf, inspectText, linkRowOf, nextSort, rowSelectOf, sortRowsBy, sparklinePath, splitRowItems, statusClass, STATUS_COLUMNS, tableOptionsOf, tableViewOf, type CellStyle, type SortKey, type TableColumn, type TableRow } from './table'
+import { cellStyleOf, clickSort, columnFieldOf, columnFooterLine, columnFooterOf, columnValues, fieldStyleOf, savedSortsOf, styleFieldOf, filterRows, findBoxShown, findRows, footerOf, footerSpecOf, inspectText, linkRowOf, nextSort, rowSelectOf, sortRowsBy, sparklinePath, splitRowItems, statusClass, STATUS_COLUMNS, tableOptionsOf, tableViewOf, type CellStyle, type SortKey, type TableColumn, type TableRow } from './table'
 import { anyColumnWidth, cellClassOf, clampWidth, columnLayoutOf, columnStyle, DEFAULT_COLUMN_WIDTH, draggedWidth, FIT_HEADER_PX, fitFooterPx, fitPageSize, FIXED_TABLE_CLASS, frozenCountOf, frozenOffsets, headClassOf, inspectOf, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, pageFitsHeight, pageStartOf, pickColumns, readWidths, rowClassOf, rowNumberOf, tableClassOf, tableLayoutOf, textColorOf, widthsKeyOf, writeWidths } from './tableLayout'
 import TableRows from './TableRows'
 import SuggestInput from '@/components/ui/SuggestInput'
@@ -93,7 +94,10 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
   const oneClickOfRow = (key: string) => { const items = itemsOfRow.get(key)?.rest; return navigate && items ? oneClickOf(items) : null }
   // with no grants, no links and no AI no row has a menu, so no row's items are made to find out
   const hasMenu = useMemo(() => (itemsFor === NO_VALUE_LINKS && !links && !ask ? false : rows.some((r) => itemCount(itemsOfRow.get(r.key)?.rest ?? { chips: [], links: [] }) > 0 || (!!ask && !!questions.get(r.key)))), [rows, itemsOfRow, itemsFor, links, ask, questions])
-  const [sorts, setSorts] = useState<SortKey[]>([])
+  // the viewer's own order; null draws the order the panel saved (options.sortBy)
+  const [own, setSorts] = useState<SortKey[] | null>(null)
+  const saved = useMemo(() => savedSortsOf(panel, columns), [panel, columns])
+  const sorts = own ?? saved
   // an opened group's nested table sorts by one of its fields, three steps as the header does
   const [nestedSort, setNestedSort] = useState<SortKey[]>([])
   const [filter, setFilter] = useState<Record<string, string>>({})
@@ -137,7 +141,9 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
     setBodyPx(el.clientHeight)
     return () => watch.disconnect()
   }, [fit, noMatch])
-  const footerPx = opts.footer.show ? fitFooterPx(fspec.calcs.length, fspec.countRows, layout.cellHeight) : 0
+  // the panel's footer, else the calculations written per column (custom.footer.reducers)
+  const perColumn = useMemo(() => (opts.footer.show ? null : columnFooterOf(panel, columns)), [opts.footer.show, panel, columns])
+  const footerPx = opts.footer.show ? fitFooterPx(fspec.calcs.length, fspec.countRows, layout.cellHeight) : perColumn && perColumn.calcs.length > 0 ? fitFooterPx(perColumn.calcs.length, false, layout.cellHeight) : 0
   const pageSize = fit && bodyPx > 0 ? fitPageSize(bodyPx - (opts.showHeader ? FIT_HEADER_PX : 0) - footerPx, layout.cellHeight) : opts.pageSize
   const pages = pageSize > 0 ? Math.max(1, Math.ceil(matched.length / pageSize)) : 1
   const at = Math.min(page, pages - 1)
@@ -151,7 +157,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
   const [inspected, setInspected] = useState<{ label: string; text: string } | null>(null)
   const inspectedText = useMemo(() => (inspected ? inspectText(inspected.text) : ''), [inspected])
   // a sort, a filter, a page, an opened row or an opened cell is the viewer's own: told to the frame, which then keeps this table drawn when it is far away
-  const touched = sorts.length > 0 || nestedSort.length > 0 || at > 0 || opened.size > 0 || inspected !== null || find !== '' || Object.values(filter).some((v) => v !== '')
+  const touched = own !== null || nestedSort.length > 0 || at > 0 || opened.size > 0 || inspected !== null || find !== '' || Object.values(filter).some((v) => v !== '')
   useEffect(() => { onDirty?.(touched) }, [touched, onDirty])
   useEffect(() => () => onDirty?.(false), [onDirty])
   // what the viewer typed in the find box is state for the floating chat, never the words
@@ -161,7 +167,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
   // the panel menu's CSV is the table as shown: visible columns in order, every row the find, the column filters and the sort leave (all pages)
   const csvInfo = useMemo(() => (c: TableColumn) => {
     const field = columnFieldOf(panel, c, result.frames)
-    return { unit: field?.unit, plain: field ? (n: number) => displayValue(n, field, panel.fieldDefaults?.noValue).text : undefined }
+    return { unit: field?.unit, shown: isShownUnit(field?.unit ?? ''), plain: field ? (n: number) => displayValue(n, field, panel.fieldDefaults?.noValue).text : undefined }
   }, [panel, result.frames])
   useEffect(() => {
     if (!csvRef) return
@@ -171,10 +177,10 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
   const inspectAll = inspectOf(panel)
   // the footer: a line for each calc, over the columns it is limited to (none: every value column)
   const footerColumns = useMemo(() => (fspec.fields.length > 0 ? columns.filter((c) => fspec.fields.includes(c.label)) : columns), [fspec, columns])
-  const footers = useMemo(() => (opts.footer.show ? fspec.calcs.map((calc) => footerOf(panel, result.frames, footerColumns, matched, calc)) : []), [opts.footer.show, fspec, panel, result.frames, footerColumns, matched])
+  const footers = useMemo(() => (perColumn ? perColumn.calcs.map((calc) => columnFooterLine(panel, result.frames, columns, matched, calc, perColumn.of)) : fspec.calcs.map((calc) => footerOf(panel, result.frames, footerColumns, matched, calc))), [perColumn, fspec, panel, result.frames, columns, footerColumns, matched])
   const footer = footers[0] ?? null
   // the lines the footer draws: one a calculation, and the count of rows
-  const footerLineCount = footer ? footers.length + (fspec.countRows ? 1 : 0) : 0
+  const footerLineCount = footer ? footers.length + (!perColumn && fspec.countRows ? 1 : 0) : 0
   // dragging a column's edge: every column first keeps the width it has now, so one moving does not move the others' widths
   const latest = useRef(dragged)
   latest.current = dragged
@@ -253,7 +259,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                       <LinkButton
                         tone="neutral"
                         className={`inline-flex items-center gap-1 px-1 hover:text-fg-neutral hover:no-underline ${layout.wrapHeader ? 'whitespace-normal break-words text-left' : ''}`}
-                        onClick={(e) => setSorts(nextSort(sorts, c.key, c.numeric, e.ctrlKey || e.metaKey || e.shiftKey))}
+                        onClick={(e) => setSorts(clickSort(own, saved, c.key, c.numeric, e.ctrlKey || e.metaKey || e.shiftKey))}
                       >
                         {layout.typeIcons && (c.numeric ? <Hash aria-hidden className="h-3 w-3" data-testid="table-type-icon" data-type="number" /> : <Type aria-hidden className="h-3 w-3" data-testid="table-type-icon" data-type="string" />)}
                         {c.config?.title ?? c.label}
@@ -324,7 +330,16 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                   const cell = token ? st.kind : 'auto'
                   const cl = columnLayoutOf(layout, c.config)
                   // a column whose override gives it links: its first link, followed from the cell
-                  const colLink = c.config?.links?.length && text !== undefined ? itemsFor(linkRowOf(r, allColumns), r.labels ?? {}, c.config.links).links[0] : undefined
+                  const colLink = st.kind !== 'data-links' && c.config?.links?.length && text !== undefined ? itemsFor(linkRowOf(r, allColumns), r.labels ?? {}, c.config.links).links[0] : undefined
+                  // a data links cell names the links instead of the value (only the addresses that may be followed come back,
+                  // and as plain text those with a name nothing filled)
+                  const cellItems = st.kind === 'data-links' ? itemsFor(linkRowOf(r, allColumns), r.labels ?? {}, c.config?.links ?? panel.fieldDefaults?.links) : undefined
+                  const cellLinks = cellItems?.links ?? []
+                  const cellUnfilled = cellItems?.unfilled ?? []
+                  // the column's link that cannot be followed: the cell stays text and says which name
+                  const colUnfilled = st.kind !== 'data-links' && c.config?.links?.length && !colLink ? itemsFor(linkRowOf(r, allColumns), r.labels ?? {}, c.config.links).unfilled?.[0] : undefined
+                  const styled = styleFieldOf(panel, c)
+                  const look = styled ? fieldStyleOf(r.cells[allColumns.find((x) => x.label === styled)?.key ?? '']) : {}
                   const inner = (
                     <>
                       {badge ? (
@@ -345,9 +360,16 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                           )}
                           {st.valueDisplay !== 'hidden' && text}
                         </span>
+                      ) : cellLinks.length + cellUnfilled.length > 0 ? (
+                        <span className="inline-flex flex-wrap gap-2" data-testid="table-cell-data-links">
+                          {cellUnfilled.map((l, k) => <span key={`u${k}`} title={l.name} data-testid="address-as-text">{l.title}</span>)}
+                          {cellLinks.map((link, k) => <LinkButton key={k} className="text-left" onClick={(e) => { e.stopPropagation(); if (navigate) followRowLink(link, navigate) }}>{link.title}</LinkButton>)}
+                        </span>
                       ) : colLink ? (
                         <LinkButton className="text-left" data-testid="table-column-link"
                           onClick={(e) => { e.stopPropagation(); if (navigate) followRowLink(colLink, navigate) }}>{text}</LinkButton>
+                      ) : colUnfilled ? (
+                        <span title={colUnfilled.name} data-testid="address-as-text">{text}</span>
                       ) : st.kind === 'sparkline' && (r.series?.[c.key]?.length ?? 0) >= 2 ? (
                         <span className="flex items-center justify-end gap-2" data-testid="table-cell-spark">
                           <svg aria-hidden width="64" height="16" viewBox="0 0 64 16" className="forced-color-adjust-none">
@@ -383,7 +405,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                     <td
                       key={c.key}
                       className={`${cellClassOf(cl, c.numeric)} ${offsets[ci] === undefined ? '' : 'bg-bg-layer-basement'}`}
-                      style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(ci), ...(cell === 'color-background' && token ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : {}), ...(cell === 'color-text' && token ? { color: textColorOf(token) } : {}) }}
+                      style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(ci), ...(cell === 'color-background' && token ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : {}), ...(cell === 'color-text' && token ? { color: textColorOf(token) } : {}), ...(look.background ? { background: `color-mix(in srgb, ${tokenColor(look.background)} 22%, transparent)` } : {}), ...(look.color ? { color: textColorOf(look.color) } : {}), ...(look.bold ? { fontWeight: 700 } : {}) }}
                       data-testid={cell === 'color-background' ? 'table-cell-tinted' : cell === 'color-text' ? 'table-cell-colored-text' : undefined}
                       title={tip}
                     >
@@ -432,13 +454,13 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                   {layout.rowNumbers && <td />}
                   {columns.map((c, i) => (
                     <td key={c.key} className={`${cellClassOf(columnLayoutOf(layout, c.config), c.numeric)} ${c.numeric ? '' : 'text-fg-neutral-muted'} ${offsets[i] === undefined ? '' : 'bg-bg-layer-default'}`} style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(i) }}>
-                      {c.numeric ? f.cells[c.key] ?? '' : i === 0 ? t(`dashboards.edit.optv.${f.calc}`, f.calc) : ''}
+                      {f.cells[c.key] ?? (!c.numeric && i === 0 ? t(`dashboards.edit.optv.${f.calc}`, f.calc) : '')}
                     </td>
                   ))}
                   {hasMenu && <td />}
                 </tr>
               ))}
-              {fspec.countRows && (
+              {!perColumn && fspec.countRows && (
                 <tr className="border-t border-stroke-neutral-muted" data-testid="table-footer-count" aria-rowindex={virtual ? ariaRowCountOf(shown.length, opts.showHeader, 0, openRows.length) + footers.length + 1 : undefined}>
                   {hasNested && <td />}
                   {layout.rowNumbers && <td />}

@@ -307,7 +307,7 @@ func (s *scan) contentHash(content []byte, pairs []string) string {
 func (s *scan) written(ctx context.Context, f provision.File, hash string, res store.ProvisionResult) {
 	doc := res.Dashboard.Doc
 	id, cluster := doc.Metadata.ID, doc.Metadata.Scope.Cluster
-	after := facts(doc, res.Dashboard.Visibility)
+	after := facts(doc, res.Dashboard.Visibility, res.Dashboard.EditAccess)
 	after["source"], after["file"], after["hash"] = s.source.Name, f.String(), hash
 	after["outcome"], after["trigger"] = res.Outcome, s.trigger
 	rec := systemRecord(ActionProvision, "dashboard", id, cluster)

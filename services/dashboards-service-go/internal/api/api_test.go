@@ -40,6 +40,9 @@ type memStore struct {
 	// jsonb gives a row's document back as PostgreSQL's jsonb does: each object's keys in jsonb's order (the shorter
 	// key first, then by bytes), in Get and in the row a write's check holds.
 	jsonb bool
+	// folders are the folder lists a write reads; released is the last write check's confirmation.
+	folders  *memFolders
+	released bool
 }
 
 // gone: the dashboard is deleted, or a temporary one whose end has passed (every read leaves both out).
@@ -75,6 +78,22 @@ func newMemStore() *memStore {
 	return &memStore{rows: map[string]*store.Dashboard{}, deleted: map[string]bool{}, versions: map[string]map[int]model.Dashboard{}, userTeam: map[string][]int{}}
 }
 
+// folderRow is the Postgres list's clause of a shared row (store's folderClause): its folder text is not a hidden one,
+// or it is stored as "folder" and its text is an opened one; the managers of its cluster see both.
+func (s *memStore) folderRow(d store.Dashboard, hidden, open []string, manage store.Clusters) bool {
+	if d.Visibility != store.Shared {
+		return false
+	}
+	folder := d.Doc.Metadata.Folder
+	if manage.Has(d.Doc.Metadata.Scope.Cluster) {
+		return true
+	}
+	if d.InFolder {
+		return slices.Contains(open, folder)
+	}
+	return !slices.Contains(hidden, folder)
+}
+
 // List finds by the rules the Postgres one holds in SQL (store's TestPostgres_TheListFindsWhatTheRulesFindAndPagesToTheEnd):
 // the visibility, the clusters and search.Match, the newest change first, then the id; its cursor is the last id of
 // the page, and a Limit of 0 is all of them.
@@ -84,7 +103,7 @@ func (s *memStore) List(_ context.Context, q store.ListQuery) ([]store.Summary, 
 	var found []store.Dashboard
 	for id, d := range s.rows {
 		doc := d.Doc
-		if !s.gone(id) && (d.Visibility == store.Shared || d.Owner == q.Viewer || s.teamSees(q, *d)) && (q.Author == "" || d.Owner == q.Author) && (q.UID == "" || (doc.Source != nil && doc.Source.UID == q.UID)) && q.Clusters.Has(doc.Metadata.Scope.Cluster) &&
+		if !s.gone(id) && (s.folderRow(*d, q.FolderHidden, q.FolderOpen, q.Manage) || d.Owner == q.Viewer || s.teamSees(q, *d) || s.given(*d, q.Viewer, q.ByTeam, q.Manage, "") || q.ByTeam && d.Visibility == store.Team && d.EditAccess == store.EditOwner && q.Manage.Has(doc.Metadata.Scope.Cluster)) && (q.Author == "" || d.Owner == q.Author) && (q.UID == "" || (doc.Source != nil && doc.Source.UID == q.UID)) && q.Clusters.Has(doc.Metadata.Scope.Cluster) &&
 			search.Match(&doc, q.Search) {
 			found = append(found, *d)
 		}
@@ -115,7 +134,7 @@ func (s *memStore) List(_ context.Context, q store.ListQuery) ([]store.Summary, 
 	for _, d := range found[start:end] {
 		m := d.Doc.Metadata
 		out = append(out, store.Summary{ID: m.ID, Name: m.Name, Title: m.Title, Folder: m.Folder, Tags: m.Tags, Scope: m.Scope,
-			Owner: d.Owner, Visibility: d.Visibility, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, ExpiresAt: d.ExpiresAt, Description: m.Description})
+			Owner: d.Owner, Visibility: d.Visibility, EditAccess: d.EditAccess, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, Grants: d.Grants, ExpiresAt: d.ExpiresAt, Description: m.Description, InFolder: d.InFolder})
 	}
 	if end < len(found) {
 		return out, found[end-1].Doc.Metadata.ID, nil
@@ -131,6 +150,7 @@ func (s *memStore) Get(_ context.Context, id string) (store.Dashboard, error) {
 		return store.Dashboard{}, store.ErrNotFound
 	}
 	out := *d
+	out.Recent = recent(d.Grants)
 	if s.jsonb {
 		out.Doc = viaJSONB(out.Doc)
 	}
@@ -144,7 +164,7 @@ func (s *memStore) Head(ctx context.Context, id string) (store.Summary, error) {
 	}
 	m := d.Doc.Metadata
 	return store.Summary{ID: m.ID, Name: m.Name, Title: m.Title, Folder: m.Folder, Tags: m.Tags, Scope: m.Scope, Owner: d.Owner,
-		Visibility: d.Visibility, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, ExpiresAt: d.ExpiresAt}, nil
+		Visibility: d.Visibility, EditAccess: d.EditAccess, Version: m.Version, UpdatedAt: d.UpdatedAt, Teams: d.Teams, Grants: d.Grants, ExpiresAt: d.ExpiresAt, InFolder: d.InFolder}, nil
 }
 
 // teamSees is the Postgres list's team clause: ByTeam, a dashboard of visibility team that names the viewer's team.
@@ -170,11 +190,24 @@ func (s *memStore) Create(_ context.Context, d store.Dashboard, _ string, _ stor
 	if s.taken(id, d.Owner, d.Doc) {
 		return store.Dashboard{}, store.ErrNameTaken
 	}
+	if s.folders != nil && d.Visibility == store.Shared {
+		lists := s.folders.snapshot()
+		if d.CheckPlace != nil {
+			if err := d.CheckPlace(lists); err != nil {
+				return store.Dashboard{}, err
+			}
+		}
+		d.InFolder = store.InFolder(lists, d.Doc.Metadata.Folder, d.Visibility, false, false)
+	}
+	d.CheckPlace = nil
 	d.Doc.Metadata.Version = 1
 	d.CreatedAt, d.UpdatedAt = time.Unix(1, 0), time.Unix(1, 0)
 	d.Teams = teamsNamed(store.TeamIDs(d.Teams))
 	if len(d.Teams) == 0 {
 		d.Teams = nil
+	}
+	if d.EditAccess == "" {
+		d.EditAccess = store.EditInherit // the column's default
 	}
 	s.rows[id] = &d
 	s.versions[id] = map[int]model.Dashboard{1: d.Doc}
@@ -188,9 +221,13 @@ func (s *memStore) held(id string, check store.Check) (*store.Dashboard, error) 
 		return nil, store.ErrNotFound
 	}
 	m := d.Doc.Metadata
+	s.released = false
 	if check != nil {
 		h := store.Held{Owner: d.Owner, Visibility: d.Visibility, Cluster: m.Scope.Cluster, Folder: m.Folder, Name: m.Name,
-			Version: m.Version, Teams: d.Teams}
+			Version: m.Version, Teams: d.Teams, EditAccess: d.EditAccess, Grants: d.Grants, InFolder: d.InFolder, Release: &s.released}
+		if s.folders != nil {
+			h.Lists = s.folders.snapshot()
+		}
 		if d.Doc.Locked() {
 			cur := d.Doc
 			if s.jsonb {
@@ -206,16 +243,20 @@ func (s *memStore) held(id string, check store.Check) (*store.Dashboard, error) 
 }
 
 func (s *memStore) Update(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, a, m string, k store.Retention, check store.Check) (store.Dashboard, error) {
-	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, nil, false)
+	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, nil, false, "")
 }
 
 // UpdateWithTeams saves and sets the names together, as the Postgres one does in one transaction: with teamsFail set
 // nothing is changed.
 func (s *memStore) UpdateWithTeams(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, a, m string, k store.Retention, check store.Check, teams []int) (store.Dashboard, error) {
-	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, teams, true)
+	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, teams, true, "")
 }
 
-func (s *memStore) update(_ context.Context, id string, asked int, doc model.Dashboard, visibility, _, _ string, _ store.Retention, check store.Check, teams []int, withTeams bool) (store.Dashboard, error) {
+func (s *memStore) UpdateWithAccess(ctx context.Context, id string, asked int, doc model.Dashboard, visibility, access, a, m string, k store.Retention, check store.Check, teams []int, withTeams bool) (store.Dashboard, error) {
+	return s.update(ctx, id, asked, doc, visibility, a, m, k, check, teams, withTeams, access)
+}
+
+func (s *memStore) update(_ context.Context, id string, asked int, doc model.Dashboard, visibility, _, _ string, _ store.Retention, check store.Check, teams []int, withTeams bool, access string) (store.Dashboard, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, err := s.held(id, check)
@@ -232,7 +273,13 @@ func (s *memStore) update(_ context.Context, id string, asked int, doc model.Das
 		return store.Dashboard{}, s.teamsFail
 	}
 	doc.Metadata.ID, doc.Metadata.Version = id, d.Doc.Metadata.Version+1
+	if s.folders != nil {
+		d.InFolder = store.InFolder(s.folders.snapshot(), doc.Metadata.Folder, visibility, d.InFolder, s.released)
+	}
 	d.Doc, d.Visibility = doc, visibility
+	if access != "" { // one that names none keeps it
+		d.EditAccess = access
+	}
 	if withTeams {
 		d.Teams = teamsNamed(teams)
 	}
@@ -274,11 +321,16 @@ func (s *memStore) VersionDocument(_ context.Context, id string, version int) (m
 type rows struct {
 	mu  sync.Mutex
 	got []audit.Record
+	// broken refuses every write, as a store that cannot take a row.
+	broken bool
 }
 
 func (r *rows) Write(_ context.Context, rec audit.Record) (int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.broken {
+		return 0, errors.New("the audit table takes no row")
+	}
 	r.got = append(r.got, rec)
 	return int64(len(r.got)), nil
 }
@@ -304,17 +356,19 @@ var (
 )
 
 type harness struct {
-	t     *testing.T
-	store *memStore
-	lib   *memLibrary
-	vars  *memVariables
-	ann   *memAnnotations
-	bin   *memTrash
-	pl    *memPlaylists
-	api   *API
-	rows  *rows
-	h     http.Handler
-	ids   int
+	t       *testing.T
+	store   *memStore
+	lib     *memLibrary
+	vars    *memVariables
+	ann     *memAnnotations
+	given   *memGrants
+	folders *memFolders
+	bin     *memTrash
+	pl      *memPlaylists
+	api     *API
+	rows    *rows
+	h       http.Handler
+	ids     int
 }
 
 func newHarness(t *testing.T) *harness {
@@ -332,7 +386,10 @@ func newHarnessWith(t *testing.T, set func(hs *harness, a *API)) *harness {
 	hs.ann = newMemAnnotations(hs.store)
 	hs.bin = newMemTrash(hs.store, hs.lib)
 	hs.pl = newMemPlaylists(hs.store)
-	a := &API{Store: hs.store, Library: hs.lib, LibraryVariables: hs.vars, Annotations: hs.ann, SavedViews: newMemSavedViews(), Trash: hs.bin, TrashKeepDays: 30, Playlists: hs.pl, Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: func() string {
+	hs.given = newMemGrants(hs.store, hs.vars)
+	hs.folders = newMemFolders(hs.store)
+	hs.folders.lib, hs.folders.vars = hs.lib, hs.vars
+	a := &API{Admin: newMemAdmin(hs.store, hs.given), Store: hs.store, Library: hs.lib, LibraryVariables: hs.vars, Annotations: hs.ann, Grants: hs.given, Folders: hs.folders, SavedViews: newMemSavedViews(), Trash: hs.bin, TrashKeepDays: 30, Playlists: hs.pl, Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: func() string {
 		hs.ids++
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", hs.ids)
 	}}
@@ -348,6 +405,12 @@ func newHarnessWith(t *testing.T, set func(hs *harness, a *API)) *harness {
 
 func (hs *harness) do(p auth.TokenPayload, method, path string, body any) *httptest.ResponseRecorder {
 	hs.t.Helper()
+	return hs.doContext(context.Background(), p, method, path, body)
+}
+
+// doContext is do with the request's context.
+func (hs *harness) doContext(ctx context.Context, p auth.TokenPayload, method, path string, body any) *httptest.ResponseRecorder {
+	hs.t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
 		if s, ok := body.(string); ok {
@@ -357,7 +420,7 @@ func (hs *harness) do(p auth.TokenPayload, method, path string, body any) *httpt
 		}
 	}
 	req := httptest.NewRequest(method, path, &buf)
-	req = req.WithContext(context.WithValue(req.Context(), auth.TokenPayloadContextKey(), p))
+	req = req.WithContext(context.WithValue(ctx, auth.TokenPayloadContextKey(), p))
 	rec := httptest.NewRecorder()
 	hs.h.ServeHTTP(rec, req)
 	return rec

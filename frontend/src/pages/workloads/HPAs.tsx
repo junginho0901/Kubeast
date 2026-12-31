@@ -18,6 +18,7 @@ import { applyHPAWatchEvent } from './hpas/hpaWatchNormalize'
 import { HPAFilters } from './hpas/HPAFilters'
 import { HPATable } from './hpas/HPATable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -45,7 +46,7 @@ export default function HPAs() {
     staleTime: 30000,
   })
 
-  const { data: hpas, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'hpas', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -54,6 +55,8 @@ export default function HPAs() {
         : api.getHPAs(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('horizontalpodautoscalers', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'hpas', selectedNamespace] })
+  const hpas = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.hpa.create') && !writesRefused(selectedNamespace)
@@ -132,7 +135,7 @@ export default function HPAs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -154,7 +157,8 @@ export default function HPAs() {
       source: 'base' as const,
       summary: `${nsLabel} HPA: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedHPAs as unknown as Record<string, unknown>[], {
           total: sortedHPAs.length,
@@ -169,14 +173,14 @@ export default function HPAs() {
         }),
       },
     }
-  }, [hpas, pagedHPAs, sortedHPAs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [hpas, pagedHPAs, sortedHPAs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'hpas', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'hpas', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllHPAs(true)
-      : api.getHPAs(selectedNamespace, true)))
+      : api.getHPAs(selectedNamespace, true))))
 
   const createHPAYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -239,7 +243,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('hpas.searchPlaceholder', 'Search HPAs by name, namespace or target…')}
         allNamespacesLabel={tr('hpas.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat className="whitespace-nowrap" label={tr('hpas.stats.total', 'Total')} value={cards.total} />
@@ -256,27 +263,29 @@ spec:
         </p>
       )}
 
-      <HPATable
-        pagedHPAs={pagedHPAs}
-        sortedHPAsLength={sortedHPAs.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <HPATable
+          pagedHPAs={pagedHPAs}
+          sortedHPAsLength={sortedHPAs.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

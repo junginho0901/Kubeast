@@ -21,10 +21,11 @@ import NamespaceInfo from '@/components/resource-detail/NamespaceInfo'
 import NodeInfo from '@/components/resource-detail/NodeInfo'
 import PodInfo from '@/components/resource-detail/PodInfo'
 import WorkloadInfo from '@/components/resource-detail/WorkloadInfo'
-import { applyEventFrame } from '@/components/resource-detail/useDrawerFollowsEvents'
+import { applyEventFrame, drawerEventSelector } from '@/components/resource-detail/useDrawerFollowsEvents'
 import { diagnosePod, diagnosisLayer } from '@/components/resource-detail/diagnosis/diagnose'
 import { PodDescribeTab } from '@/pages/cluster-view/PodDescribeTab'
 import { podWindowLayer } from '@/pages/cluster-view/podWindowLayer'
+import { applyNetworkPolicyToDrawer } from '@/pages/network/networkpolicies/networkPolicyWatchNormalize'
 
 // Events a drawer already shows stay when the next read of the same object could not read them in time, and are said to be
 // the ones read before; a refusal, another object, another cluster or another person keeps none.
@@ -123,6 +124,80 @@ describe('the answer of a read that could not read the events', () => {
     const next = applyEventFrame(kept, { type: 'MODIFIED', object: { ...ev, count: 3 } })
     expect(next.events).toHaveLength(1)
     expect(next.events_error).toBe(why)
+  })
+})
+
+describe('a NetworkPolicy made again under an open drawer', () => {
+  const t1 = '2026-01-01T00:00:00Z'
+  const t2 = '2026-01-02T00:00:00Z'
+  const old = { ...ev, reason: 'Old', last_timestamp: t1 }
+  // its writer's clock is behind the API server's: seen last before the new policy was made
+  const made = { ...ev, reason: 'New', first_timestamp: t1, last_timestamp: '2026-01-01T23:59:58Z' }
+  const key = ['networkpolicy-describe', 'ns', 'web']
+  const row = (uid: string) => ({ type: 'ADDED', object: { name: 'web', namespace: 'ns', uid, pod_selector: {}, policy_types: [], ingress: [], egress: [], created_at: uid === 'u1' ? t1 : t2 } })
+  const open = async (extra: object = {}) => {
+    const qc = appQueryClient()
+    await read(qc, { name: 'web', namespace: 'ns', uid: 'u1', created_at: t1, events: [old] }, key)
+    if (Object.keys(extra).length) await read(qc, { name: 'web', namespace: 'ns', uid: 'u1', created_at: t1, ...extra }, key)
+    const policy = (uid: string) => qc.setQueryData(key, (held) => applyNetworkPolicyToDrawer(held, row(uid), 'web'))
+    const event = (object: object) => qc.setQueryData(key, (held) => applyEventFrame(held, { type: 'ADDED', object }))
+    const data = () => qc.getQueryData(key) as any
+    const reasons = () => data().events?.map((e: any) => e.reason)
+    return { qc, policy, event, data, reasons }
+  }
+
+  it('shows the events of the new object, whatever time they say, and none of the old one\'s', async () => {
+    const { qc, policy, event, reasons, data } = await open()
+    policy('u2')
+    expect(reasons()).toEqual([])
+    expect(data().uid).toBe('u2')
+    event(made)
+    expect(reasons()).toEqual(['New'])
+    await read(qc, { name: 'web', namespace: 'ns', uid: 'u2', created_at: t2, events_error: why }, key)
+    expect(reasons()).toEqual(['New'])
+  })
+
+  it('does not say there are none when the old object\'s could not be read', async () => {
+    const { policy, data } = await open({ events_error: why })
+    policy('u2')
+    expect(data().events).toBeUndefined()
+    expect(data().events_error).toBe(why)
+    const html = renderToStaticMarkup(createElement(EventsSection, { events: data().events, error: data().events_error }))
+    expect(html).toContain(why)
+    expect(html).not.toContain('None')
+  })
+
+  it('leaves the events of the same object', async () => {
+    const { policy, reasons } = await open()
+    policy('u1')
+    expect(reasons()).toEqual(['Old'])
+  })
+
+  it('follows a watched object\'s uid, also one given as the API object', () => {
+    const answer = applyNetworkPolicyToDrawer(undefined, { type: 'ADDED', object: { metadata: { name: 'web', namespace: 'ns', uid: 'u9' }, spec: {} } }, 'web') as any
+    expect(answer.uid).toBe('u9')
+    expect(drawerEventSelector('NetworkPolicy', 'web', answer.uid)).toContain('involvedObject.uid=u9')
+  })
+})
+
+describe('whether a reason is a refusal, as the server says', () => {
+  const after = async (extra: object) => {
+    const qc = appQueryClient()
+    await read(qc, answer({ events: [ev] }))
+    return (await read(qc, answer(extra))).events
+  }
+
+  it('keeps nothing after a refusal in any words', async () => {
+    expect(await after({ events_error: 'unknown (get events)', events_refused: true })).toBeUndefined()
+  })
+
+  it('keeps the events when the server says it was no refusal', async () => {
+    expect(await after({ events_error: 'the proxy said: unauthorized upstream', events_refused: false })).toEqual([ev])
+  })
+
+  it('reads the words of a server that does not say', async () => {
+    expect(await after({ events_error: forbidden })).toBeUndefined()
+    expect(await after({ events_error: why })).toEqual([ev])
   })
 })
 

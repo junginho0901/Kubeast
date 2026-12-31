@@ -38,7 +38,7 @@ func TestMiddleware_RefusesAnOAuthTokenFromACookie(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	const hopSecret = "0123456789abcdef0123456789abcdef"
 	t.Setenv("INTERNAL_API_TOKEN", hopSecret)
-	mw := v.MiddlewareWithCookie("kubeast.token", ok)
+	mw := v.Middleware(ok)
 	call := func(cookie, authorization string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/namespaces", nil)
 		req.Header.Set(CSRFHeader, CSRFHeaderValue)

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import { bearer, login } from './dashboards-ui-support'
 import { runKind } from './kind-names'
+import { skipUnlessKit } from './kit-flag'
 
 // Alerts > Rules with chart alerting.mode b: a rule object is made, edited over the version read and deleted from the
 // screen. Skipped on an install in another mode, without the dashboards module or without the PrometheusRule CRD.
@@ -56,7 +57,7 @@ test.describe('the rule objects of a cluster', () => {
   })
 
   test.beforeEach(() => {
-    test.skip(!!skip, skip)
+    skipUnlessKit('E2E_ALERTING_B', skip)
   })
 
   test.afterAll(async ({ request }) => {

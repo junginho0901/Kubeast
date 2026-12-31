@@ -12,7 +12,7 @@ import (
 // but Go reads a cookie more loosely (quotes dropped, spaces around the name trimmed), so the service itself refuses
 // such a token from a cookie in every spelling it reads.
 func TestAnOAuthTokenInACookieIsRefusedInEverySpellingTheServiceReads(t *testing.T) {
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

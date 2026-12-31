@@ -1,0 +1,130 @@
+### no link key
+<section aria-labelledby="_id0_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id0_" title="CPU">
+   "CPU"
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id1_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### links empty
+<section aria-labelledby="_id2_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id2_" title="CPU">
+   "CPU"
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id3_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### one link
+<section aria-labelledby="_id4_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id4_" title="CPU">
+   "CPU"
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id5_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### no title
+<section aria-label="p1" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100" data-headless="true">
+  <h2 class="sr-only" id="_id6_" title="">
+   " "
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id7_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of p1" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### description
+<section aria-labelledby="_id8_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id8_" title="Per pod">
+   "CPU"
+  <button aria-expanded="false" aria-label="Per pod" class="inline-flex shrink-0 items-center justify-center rounded-full text-fg-neutral-muted hover:text-fg-neutral focus-visible:outline-2 focus-visible:outline-stroke-focus-ring hit-area-40" data-testid="panel-description-icon" type="button">
+   <svg aria-hidden="true" class="h-3.5 w-3.5" data-icon="info" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+    <g>
+     <path clip-rule="evenodd" d="M 12 1 C 5.93 1 1 5.93 1 12 C 1 18.07 5.93 23 12 23 C 18.07 23 23 18.07 23 12 C 23 5.93 18.08 1 12 1 Z M 12 6.01 C 12.76 6.01 13.38 6.63 13.38 7.39 C 13.38 8.15 12.76 8.77 12 8.77 C 11.24 8.77 10.62 8.15 10.62 7.39 C 10.62 6.63 11.24 6.01 12 6.01 Z M 13.2 17.78 H 10.8 C 10.25 17.78 9.8 17.33 9.8 16.78 C 9.8 16.23 10.25 15.78 10.8 15.78 H 11 V 12.48 H 10.8 C 10.25 12.48 9.8 12.03 9.8 11.48 C 9.8 10.93 10.25 10.48 10.8 10.48 H 12 C 12.55 10.48 13 10.93 13 11.48 V 15.78 H 13.2 C 13.75 15.78 14.2 16.23 14.2 16.78 C 14.2 17.33 13.75 17.78 13.2 17.78 Z" fill="currentColor" fill-rule="evenodd">
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id9_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <p class="sr-only">
+  "Per pod"
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### description as subtitle
+<section aria-labelledby="_id10_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id10_" title="Per pod">
+   "CPU"
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id11_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <p class="truncate px-3 text-xs text-fg-neutral-muted" data-testid="panel-subtitle" title="Per pod">
+  "Per pod"
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### own time
+<section aria-labelledby="_id12_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id12_" title="CPU">
+   "CPU"
+  <span class="flex-1">
+  <span class="min-w-0 max-w-[50%] truncate text-xs text-fg-neutral-muted" data-testid="panel-own-time" title="This panel has its own time, not the dashboard's: Last 6h">
+   "Last 6h"
+  <div>
+   <button aria-controls="_id13_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">
+### own time hidden
+<section aria-labelledby="_id14_" class="group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--ui-card-border) bg-bg-layer-default" data-kind="gauge" data-panel="p1" data-testid="dashboard-panel">
+ <header class="flex min-h-8 items-center gap-1.5 px-3 pt-1.5">
+  <h2 class="min-w-0 truncate text-sm font-bold text-fg-neutral" id="_id14_" title="CPU">
+   "CPU"
+  <span class="flex-1">
+  <div>
+   <button aria-controls="_id15_" aria-expanded="false" aria-haspopup="menu" aria-label="Menu of CPU" class="btn-icon btn-small" data-testid="panel-menu" type="button">
+    <svg aria-hidden="true" class="h-4 w-4" data-icon="ellipsis-vertical" data-seed-icon="true" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+     <g>
+      <g>
+       <path d="M 10.1 19.15 C 10.1 20.187 10.96 21 11.986 21 C 13.011 21 13.871 20.187 13.871 19.15 C 13.871 18.112 13.011 17.3 11.986 17.3 C 10.96 17.3 10.1 18.112 10.1 19.15 Z" fill="currentColor">
+       <path d="M 10.135 11.996 C 10.135 13.017 10.963 13.846 11.985 13.846 C 13.007 13.846 13.835 13.017 13.835 11.996 C 13.835 10.974 13.007 10.146 11.985 10.146 C 10.963 10.146 10.135 10.974 10.135 11.996 Z" fill="currentColor">
+       <path d="M 10.135 5 C 10.135 6.022 10.963 6.85 11.985 6.85 C 13.007 6.85 13.835 6.022 13.835 5 C 13.835 3.978 13.007 3.15 11.985 3.15 C 10.963 3.15 10.135 3.978 10.135 5 Z" fill="currentColor">
+ <div class="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">

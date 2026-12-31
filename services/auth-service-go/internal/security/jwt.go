@@ -39,6 +39,9 @@ type JWTManager struct {
 	Issuer         string
 	Audience       string
 	ExpiresMinutes int
+	// HostCookie says the install writes Secure session cookies (COOKIE_SECURE): sign-in tokens then carry
+	// auth.TokenUseHostCookie and a cookie holding one is taken under the __Host- name only.
+	HostCookie bool
 }
 
 // NewJWTManager creates a JWTManager. The private key is read from
@@ -48,7 +51,7 @@ type JWTManager struct {
 // file that exists but cannot be parsed is an error: silently generating a
 // new key would invalidate every issued token. So is a key, read or made,
 // under minRSAKeyBits (ErrSigningKeyTooSmall), whose message names its size.
-func NewJWTManager(keyDir, issuer, audience string, expiresMinutes int) (*JWTManager, error) {
+func NewJWTManager(keyDir, issuer, audience string, expiresMinutes int, hostCookie bool) (*JWTManager, error) {
 	privKeyPath := filepath.Join(keyDir, privateKeyFile)
 
 	privKey, err := loadPrivateKey(privKeyPath)
@@ -74,6 +77,7 @@ func NewJWTManager(keyDir, issuer, audience string, expiresMinutes int) (*JWTMan
 		Issuer:         issuer,
 		Audience:       audience,
 		ExpiresMinutes: expiresMinutes,
+		HostCookie:     hostCookie,
 	}, nil
 }
 
@@ -151,13 +155,27 @@ func (m *JWTManager) CreateToken(userID, email, roleName string, permissions aut
 // auth.GrantsByLookupClaim says so: every service then reads the grants from its token-version lookup, which auth-service
 // answers from the database (the size of the token no longer depends on how many clusters the person has).
 func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, authTime time.Time) (string, error) {
+	return m.CreateSessionToken(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, authTime, time.Time{})
+}
+
+// CreateSessionToken signs a person's session token and is the only one of the three the product calls: the caller says
+// when the sign-in began (zero = now) and when the person last proved who they are. A zero provedAt writes no
+// auth.ProvedAtClaim, which reads as not known; it is never filled in here.
+func (m *JWTManager) CreateSessionToken(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, authTime, provedAt time.Time) (string, error) {
 	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, authTime)
-	token, err := m.sign(claims)
+	if !provedAt.IsZero() {
+		claims[auth.ProvedAtClaim] = provedAt.Unix()
+	}
+	var header map[string]any
+	if m.HostCookie {
+		header = map[string]any{auth.TokenUseHeader: auth.TokenUseHostCookie}
+	}
+	token, err := m.signWith(claims, header)
 	if !errors.Is(err, ErrTokenTooLarge) {
 		return token, err
 	}
 	markWithoutGrants(claims)
-	return m.sign(claims)
+	return m.signWith(claims, header)
 }
 
 // CreateAPIKeyToken signs the token an API key is exchanged for: the same
@@ -166,7 +184,8 @@ func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions a
 func (m *JWTManager) CreateAPIKeyToken(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, apiKeyID string) (string, error) {
 	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, time.Time{})
 	claims["akid"] = apiKeyID
-	var header map[string]any
+	// an API key's token goes in the Authorization header only, and so does an OAuth grant's
+	header := map[string]any{auth.TokenUseHeader: auth.TokenUseHeaderOnly}
 	if strings.HasPrefix(apiKeyID, "oauth:") {
 		header = map[string]any{OAuthTokenHeader: OAuthTokenHeaderValue}
 	}
@@ -193,8 +212,8 @@ func markWithoutGrants(claims jwt.MapClaims) {
 // MCP address only. OAuthTokenGatewayPrefix is those characters: base64url of `{"Kubeast-Token-Use":"oauth","alg"`
 // less its last byte, which the chart's gateway matches (a test holds the two to a minted token).
 const (
-	OAuthTokenHeader        = "Kubeast-Token-Use"
-	OAuthTokenHeaderValue   = "oauth"
+	OAuthTokenHeader        = auth.TokenUseHeader
+	OAuthTokenHeaderValue   = auth.TokenUseOAuth
 	OAuthTokenGatewayPrefix = auth.OAuthTokenMarker
 )
 
@@ -212,7 +231,7 @@ func (m *JWTManager) CreateInvestigatorToken(clusterID, namespace string, readTo
 	claims := m.claims(InvestigatorSubject, auth.UserInvestigator, "read", auth.PermissionMatrix{clusterID: readTools}, nil, ns, 0, time.Time{})
 	claims["sys"] = auth.SystemInvestigator
 	claims["exp"] = time.Now().Add(ttl).Unix()
-	return m.sign(claims)
+	return m.signWith(claims, map[string]any{auth.TokenUseHeader: auth.TokenUseHeaderOnly})
 }
 
 // InvestigatorSubject is the "sub" of the investigator's token — the audit
@@ -227,10 +246,6 @@ const MaxTokenBytes = 3800
 
 // ErrTokenTooLarge is returned when a signed token passes MaxTokenBytes.
 var ErrTokenTooLarge = errors.New("token too large for a browser cookie")
-
-func (m *JWTManager) sign(claims jwt.MapClaims) (string, error) {
-	return m.signWith(claims, nil)
-}
 
 func (m *JWTManager) signWith(claims jwt.MapClaims, header map[string]any) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)

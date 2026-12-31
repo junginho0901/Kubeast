@@ -1,0 +1,815 @@
+### absent
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,4.00 14.29,16.87 28.57,15.93 42.86,27.14 57.14,8.00 71.43,24.62 85.71,9.81 100.00,28.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,4.00 14.29,16.87 28.57,15.93 42.86,27.14 57.14,8.00 71.43,24.62 85.71,9.81 100.00,28.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="16.4">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="16.4">
+      "16.4"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 16.4 to 97.7. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,20.86 28.57,14.38 42.86,4.72 57.14,20.45 71.43,4.00 85.71,9.56 100.00,16.11 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,20.86 28.57,14.38 42.86,4.72 57.14,20.45 71.43,4.00 85.71,9.56 100.00,16.11" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="495">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="495">
+      "495"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 217 to 778. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,17.53 14.29,4.00 28.57,27.97 42.86,28.00 57.14,22.68 71.43,12.63 85.71,4.71 100.00,12.57 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,17.53 14.29,4.00 28.57,27.97 42.86,28.00 57.14,22.68 71.43,12.63 85.71,4.71 100.00,12.57" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="6051">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="6051">
+      "6051"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range -12.5 to 9422. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-warn">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,4.00 14.29,4.00 28.57,4.00 42.86,28.00 57.14,4.00 71.43,28.00 85.71,4.00 100.00,28.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-warn) 12%, transparent)">
+     <polyline fill="none" points="0.00,4.00 14.29,4.00 28.57,4.00 42.86,28.00 57.14,4.00 71.43,28.00 85.71,4.00 100.00,28.00" stroke-width="1.5" style="stroke:var(--color-state-warn)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="No record">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-warn)" title="No record">
+      "No record"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 0.0 B to 1.0 B. State: warning."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-warn">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,28.00 28.57,4.00 42.86,4.00 57.14,28.00 71.43,4.00 85.71,4.00 100.00,28.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-warn) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,28.00 28.57,4.00 42.86,4.00 57.14,28.00 71.43,4.00 85.71,4.00 100.00,28.00" stroke-width="1.5" style="stroke:var(--color-state-warn)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="No record">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-warn)" title="No record">
+      "No record"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 0.0 B to 1.0 B. State: warning."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,4.00 28.57,28.00 42.86,4.00 57.14,4.00 71.43,4.00 85.71,28.00 100.00,4.00 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,4.00 28.57,28.00 42.86,4.00 57.14,4.00 71.43,4.00 85.71,28.00 100.00,4.00" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="Ready">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="Ready">
+      "Ready"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 0.0 B to 1.0 B. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a" data-testid="values-cut-frame">
+  <div class="min-h-0 flex-1">
+   <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+    <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+     <div class="@ebc94a22">
+      <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+       <span class="@b7886883" data-testid="stat-number" title="web-a">
+        "97.7"
+       <span class="@4eeeffdf" style="fontSize:40px">
+        " B"
+     <span class="sr-only" data-testid="stat-summary">
+      "State: ok."
+    <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+     <div class="@ebc94a22">
+      <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+       <span class="@b7886883" data-testid="stat-number" title="web-a">
+        "54.1"
+       <span class="@4eeeffdf" style="fontSize:40px">
+        " B"
+     <span class="sr-only" data-testid="stat-summary">
+      "State: ok."
+  <span class="@9abe3993" data-testid="values-cut">
+   "Showing 2 of 8 values."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### without value.values (against full)
+@@ 3
+-  <div class="@fb9b870a" data-testid="values-cut-frame">
+-   <div class="min-h-0 flex-1">
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+-      <div class="@ebc94a22">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+-      <span class="sr-only" data-testid="stat-summary">
+-       "State: ok."
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+-      <div class="@ebc94a22">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+-      <span class="sr-only" data-testid="stat-summary">
+-       "State: ok."
+-   <span class="@9abe3993" data-testid="values-cut">
+-    "Showing 2 of 8 values."
++  <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(1, minmax(0, 1fr))">
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@3b64d3d2">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "16.4"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++     <span class="@28a8243b" data-direction="down" data-testid="stat-change" data-token="state-ok" title="Change over the range: -83.2%.">
++      <span aria-hidden="true" class="text-xs" style="color:var(--color-state-ok)">
++       "▼"
++      "-83.2%"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
+### value.limit=1000 (against full)
+@@ 3
+-  <div class="@fb9b870a" data-testid="values-cut-frame">
+-   <div class="min-h-0 flex-1">
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+-      <div class="@ebc94a22">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+-      <span class="sr-only" data-testid="stat-summary">
+-       "State: ok."
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+-      <div class="@ebc94a22">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+-      <span class="sr-only" data-testid="stat-summary">
+-       "State: ok."
+-   <span class="@9abe3993" data-testid="values-cut">
+-    "Showing 2 of 8 values."
++  <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(8, minmax(0, 1fr))">
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "97.7"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "54.1"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "57.3"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "19.3"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "84.2"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "27.9"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "78.0"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "16.4"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
+### without value.limit (against full)
+@@ 3
+-  <div class="@fb9b870a" data-testid="values-cut-frame">
+-   <div class="min-h-0 flex-1">
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+-      <div class="@ebc94a22">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+-      <span class="sr-only" data-testid="stat-summary">
+-       "State: ok."
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
+-      <div class="@ebc94a22">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+-      <span class="sr-only" data-testid="stat-summary">
+-       "State: ok."
+-   <span class="@9abe3993" data-testid="values-cut">
+-    "Showing 2 of 8 values."
++  <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(8, minmax(0, 1fr))">
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "97.7"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "54.1"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "57.3"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "19.3"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "84.2"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "27.9"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "78.0"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
++   <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++    <div class="@ebc94a22">
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++      <span class="@b7886883" data-testid="stat-number" title="web-a">
++       "16.4"
++      <span class="@4eeeffdf" style="fontSize:40px">
++       " B"
++    <span class="sr-only" data-testid="stat-summary">
++     "State: ok."
+### without value.fields (against full)
+@@ 25
+-    "Showing 2 of 8 values."
++    "Showing 2 of 24 values."
+### value.orientation="vertical" (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:minmax(0, 1fr)">
+### without value.orientation (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+### without stat.justify (against full)
+@@ 7
+-      <div class="@ebc94a22">
++      <div class="@6d702713">
+@@ 16
+-      <div class="@ebc94a22">
++      <div class="@6d702713">
+### without stat.wide (against full)
+### without stat.percentChange (against full)
+### stat.percentChangeColor="same_as_value" (against full)
+### without stat.percentChangeColor (against full)
+### stat.calcs=["first"] (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="first" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### stat.calcs=["min"] (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="min" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### stat.calcs=["max"] (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="max" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### stat.calcs=["mean"] (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="mean" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### stat.calcs=["sum"] (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="sum" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### stat.calcs=["count"] (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="count" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### without stat.calcs (against full)
+@@ 5
+-    <ul class="@e60537f0" data-calc="last" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
++    <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(2, minmax(0, 1fr))">
+### stat.colorMode="none" (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" title="web-a">
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" title="web-a">
+### without stat.colorMode (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" title="web-a">
+@@ 9
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++        <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="web-a">
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" title="web-a">
+@@ 18
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++        <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="web-a">
+### without stat.graphMode (against full)
+### stat.textMode="value_and_name" (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)">
++      <span class="@7bfe0f0c" data-testid="stat-name" title="web-a">
++       "web-a"
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="97.7 B">
++        <span class="@b7886883" data-testid="stat-number" title="97.7 B">
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)">
++      <span class="@7bfe0f0c" data-testid="stat-name" title="web-a">
++       "web-a"
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="54.1 B">
++        <span class="@b7886883" data-testid="stat-number" title="54.1 B">
+### stat.textMode="name" (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="97.7 B">
++      <span class="@7bfe0f0c" data-testid="stat-name" title="web-a: 97.7 B">
++       "web-a"
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="54.1 B">
++      <span class="@7bfe0f0c" data-testid="stat-name" title="web-a: 54.1 B">
++       "web-a"
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+### stat.textMode="none" (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a: 97.7 B">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a: 54.1 B">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
+### without stat.textMode (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)">
++      <span class="@7bfe0f0c" data-testid="stat-name" title="web-a">
++       "web-a"
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="97.7 B">
++        <span class="@b7886883" data-testid="stat-number" title="97.7 B">
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)">
++      <span class="@7bfe0f0c" data-testid="stat-name" title="web-a">
++       "web-a"
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="54.1 B">
++        <span class="@b7886883" data-testid="stat-number" title="54.1 B">
+### field displayName (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a x">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a x">
++        <span class="@b7886883" data-testid="stat-number" title="web-a x">
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a x">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a x">
++        <span class="@b7886883" data-testid="stat-number" title="web-a x">
+### field mappings (against full)
+@@ 10
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
++         "Ready"
+@@ 19
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
++         "Ready"
+@@ 28
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-info" style="background:color-mix(in srgb, var(--color-state-info) 22%, transparent)" title="web-a">
+@@ 14
+-       "State: ok."
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-info" style="background:color-mix(in srgb, var(--color-state-info) 22%, transparent)" title="web-a">
+@@ 23
+-       "State: ok."
+### field color-thresholds (against full)
+### field color-scheme (against full)
+@@ 14
+-       "State: ok."
+@@ 23
+-       "State: ok."
+### field unit-percent (against full)
+@@ 10
+-         "97.7"
++         "9771.9"
+-         " B"
++         "%"
+@@ 19
+-         "54.1"
++         "5412.7"
+-         " B"
++         "%"
+### field unit-seconds (against full)
+@@ 10
+-         "97.7"
++         "1.6"
+-         " B"
++         " min"
+@@ 21
+-         " B"
++         " s"
+### field unit-text (against full)
+@@ 12
+-         " B"
++         " widgets"
+@@ 21
+-         " B"
++         " widgets"
+### field unit-si (against full)
+@@ 12
+-         " B"
++         " W"
+@@ 21
+-         " B"
++         " W"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 10
+-         "97.7"
++         "1.6"
+-         " B"
++         " min"
+@@ 21
+-         " B"
++         " s"
+### override decimals (against full)
+@@ 10
+-         "97.7"
++         "97.719"
+@@ 19
+-         "54.1"
++         "54.127"
+### override displayName (against full)
+@@ 6
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="renamed">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="renamed">
++        <span class="@b7886883" data-testid="stat-number" title="renamed">
+@@ 15
+-     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="web-a">
++     <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok" style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)" title="renamed">
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
+-        <span class="@b7886883" data-testid="stat-number" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="renamed">
++        <span class="@b7886883" data-testid="stat-number" title="renamed">
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 10
+-         "97.7"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
++         "Ready"
+@@ 19
+-         "54.1"
+-        <span class="@4eeeffdf" style="fontSize:40px">
+-         " B"
++         "Ready"
+@@ 28
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,4.00 14.29,17.35 28.57,16.38 42.86,28.00 57.14,8.15 71.43,25.38 85.71,10.03 85.71,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,4.00 14.29,17.35 28.57,16.38 42.86,28.00 57.14,8.15 71.43,25.38 85.71,10.03" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="78.0">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="78.0">
+      "78.0"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 19.3 to 97.7. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="series-2">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="-">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-series-2)" title="-">
+      "-"
+   <span class="sr-only" data-testid="stat-summary">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,17.53 14.29,4.00 28.57,27.97 42.86,28.00 57.14,22.68 71.43,12.63 85.71,4.71 100.00,12.57 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,17.53 14.29,4.00 28.57,27.97 42.86,28.00 57.14,22.68 71.43,12.63 85.71,4.71 100.00,12.57" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="6051">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="6051">
+      "6051"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range -12.5 to 9422. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+@@ 21
+-     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="-">
+-      <span class="@b7886883" data-testid="stat-number" style="color:var(--color-series-2)" title="-">
+-       "-"
++     <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="nothing">
++      <span class="@b7886883" data-testid="stat-number" style="color:var(--color-series-2)" title="nothing">
++       "nothing"
+### no value, full (against full)
+@@ 28
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### size.title=8 (against full)
+### size.title=200 (against full)
+### size.value=8 (against full)
+@@ 8
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:8px" title="web-a">
+@@ 11
+-        <span class="@4eeeffdf" style="fontSize:40px">
++        <span class="@4eeeffdf" style="fontSize:12px">
+@@ 17
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:8px" title="web-a">
+@@ 20
+-        <span class="@4eeeffdf" style="fontSize:40px">
++        <span class="@4eeeffdf" style="fontSize:12px">
+### size.value=200 (against full)
+@@ 8
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:170px" title="web-a">
+@@ 11
+-        <span class="@4eeeffdf" style="fontSize:40px">
++        <span class="@4eeeffdf" style="fontSize:68px">
+@@ 17
+-       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="web-a">
++       <span class="@9a81208f" data-testid="stat-figure" style="fontSize:170px" title="web-a">
+@@ 20
+-        <span class="@4eeeffdf" style="fontSize:40px">
++        <span class="@4eeeffdf" style="fontSize:68px">
+### size.percent=8 (against full)
+### size.percent=200 (against full)
+### classes
+@085d352d relative flex min-h-0 min-w-0 overflow-hidden rounded-xl px-2 pt-1 flex-col
+@236df797 pointer-events-none absolute inset-x-0 bottom-0 h-[45%] min-h-4 w-full
+@28a8243b relative flex items-center gap-1 text-xs tabular-nums text-fg-neutral
+@3b64d3d2 relative flex min-h-0 min-w-0 flex-1 items-center justify-center flex-col
+@4eeeffdf min-w-0 truncate font-medium
+@6d702713 relative flex min-h-0 min-w-0 flex-1 items-center justify-start 
+@7bfe0f0c relative truncate text-xs text-fg-neutral-muted text-center
+@7ed1ebb1 relative truncate text-xs text-fg-neutral-muted 
+@9a81208f flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-fg-neutral
+@9abe3993 shrink-0 text-xs text-fg-neutral-muted
+@b7886883 max-w-full shrink-0 truncate
+@e60537f0 grid h-full min-h-0 auto-rows-fr gap-2 overflow-auto
+@ebc94a22 relative flex min-h-0 min-w-0 flex-1 items-center justify-center 
+@fb9b870a flex h-full min-h-0 flex-col gap-1

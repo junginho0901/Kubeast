@@ -8,10 +8,10 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Any, AsyncIterator, Awaitable, Callable, Optional
 
-from sqlalchemy import and_, case, exists, func, or_, select, text, update
+from sqlalchemy import exists, func, select, text, update
 
 from app.database import AlertInboxItem, AlertInvestigation, utcnow
-from app.services.investigation import outcomes, skip_reasons
+from app.services.investigation import inbox, outcomes, skip_reasons
 
 # Rows a repeat of the same alert folds into (a skipped one may be tried again).
 _DEDUPE_STATUSES = ("queued", "running", "done", "failed")
@@ -296,22 +296,10 @@ async def queue_requested(
         await s.execute(select(AlertInboxItem.id).where(AlertInboxItem.id == item.id).with_for_update())
         q = (
             select(AlertInvestigation)
-            .where(
-                AlertInvestigation.cluster == item.cluster,
-                AlertInvestigation.fingerprint == item.fingerprint,
-                or_(
-                    AlertInvestigation.starts_at == item.starts_at,
-                    and_(
-                        or_(AlertInvestigation.starts_at.is_(None), AlertInvestigation.starts_at <= item.starts_at),
-                        or_(AlertInvestigation.received_at >= item.first_received_at, AlertInvestigation.last_seen_at >= item.first_received_at),
-                    ),
-                ),
-            )
-            # the one holding this firing's starts_at first (a NULL starts_at sorts with the others)
-            .order_by(case((AlertInvestigation.starts_at == item.starts_at, 0), else_=1), AlertInvestigation.received_at.desc())
-            .limit(1)
+            .where(AlertInvestigation.cluster == item.cluster, AlertInvestigation.fingerprint == item.fingerprint)
+            .order_by(AlertInvestigation.received_at.desc())
         )
-        current = (await s.execute(q)).scalars().first()
+        current = inbox.pick_investigation(list((await s.execute(q)).scalars().all()), item)
         if current is not None and current.status in BUSY_STATUSES and not (current.status == "done" and of_earlier_firing(current, item)):
             return current.id, False
         inv_id = f"inv-{uuid.uuid4().hex[:16]}"

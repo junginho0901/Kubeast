@@ -50,6 +50,11 @@ describe('the list beside the map', () => {
     expect(markup).toContain('HTTPRoute · shop')
   })
 
+  it('keeps the state of a row apart from its name, at the end of the row', () => {
+    // the name takes the row's room and the state follows it in the list part's suffix, the last thing in the row
+    expect(markup).toMatch(/<button [^>]*class="list-row [^"]*"[^>]*><span class="min-w-0 flex-1">(?:(?!<\/button>).)*<\/span><span class="inline-flex shrink-0 [^"]*"><span class="[^"]*">Unknown<\/span><\/span><\/button>/)
+  })
+
   it('keeps the place a selection is announced in, before anything is selected', () => {
     // the sections are parted by dividers now, so the empty box needs no negative margin
     expect(markup).toContain('<div aria-live="polite"></div>')

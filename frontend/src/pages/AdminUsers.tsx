@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Member, type BulkCreateAnswer } from '@/services/api'
 import { ChevronDown, Clock, Copy, Download, KeyRound, Lock, Plus, RotateCcw, Trash2, Unlock, Upload } from '@/components/ui/icons'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Box } from '@/components/ui/Box'
 import { Callout } from '@/components/ui/Callout'
@@ -29,11 +29,16 @@ import { formatTime } from '@/utils/time'
 import { pageOf } from '@/utils/listPages'
 import { useAdminUserData } from './admin-users/useAdminUserData'
 import { ReauthModal } from './admin-users/ReauthModal'
+import { useReconfirm } from '@/hooks/useReconfirm'
+import { keepForReauth, takeKept } from '@/services/identityConfirm'
+import { heldPerson } from '@/services/personStorage'
 import { CreateUserModal } from './admin-users/CreateUserModal'
 import { useConfirm } from '@/services/confirm'
 import { logoutSession } from '@/services/auth'
 import { useNavigate } from 'react-router-dom'
 import { UserDetailModal } from './admin-users/UserDetailModal'
+import { resetRefusal, userActionRefusal } from './admin-users/lastAdmin'
+import { adminsLeftNotice, MUST_CHANGE_BY_DEFAULT, resetResultNotice, tempPasswordBadge } from './admin-users/tempPassword'
 import { bulkRoleFailures, bulkRoleFailureText, readBulkRoleAnswer } from './admin-users/bulkRole'
 import { BULK_CSV_HEADER, bulkCreateFailureRows, bulkCreateFailures, bulkCreateSummary, bulkCsvTemplate, exampleBulkPassword, parseBulkCsv, readBulkCreateAnswer, type ParsedBulkCsv } from './admin-users/bulkCreate'
 import { failureText } from '@/utils/failureText'
@@ -64,7 +69,7 @@ export default function AdminUsers() {
   const roleAnchorRef = useRef<HTMLButtonElement | null>(null)
   const [reauthModalOpen, setReauthModalOpen] = useState(false)
   const [createModalOpen, setCreateModalOpen] = useState(false)
-  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role_id: 0, team: '' })
+  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role_id: 0, team: '', must_change_password: MUST_CHANGE_BY_DEFAULT })
 
   // Pending modal
   const [pendingModalOpen, setPendingModalOpen] = useState(false)
@@ -93,17 +98,45 @@ export default function AdminUsers() {
 
   const { teamOptions, roles, rolesError, rolesReading, readRolesAgain, me, users, isLoading, isError, error: usersError, readAgainFailed: usersReadAgainFailed } = useAdminUserData({ reauthModalOpen })
 
+  // making a way into an account or handing out an admin permission may ask who the person is again
+  const reconfirm = useReconfirm()
+  const createSentAgain = useRef(false)
+  // back from the identity provider: what was chosen is there again; passwords and a file are asked for anew
+  useEffect(() => {
+    const person = heldPerson()
+    const created = takeKept(person, 'adminCreateUser')
+    if (created) {
+      setNewUser({
+        name: String(created.name ?? ''), email: String(created.email ?? ''), password: '', role_id: Number(created.role_id) || 0,
+        team: String(created.team ?? ''), must_change_password: created.must_change_password !== false,
+      })
+      setCreateModalOpen(true)
+    }
+    const edited = takeKept(person, 'adminUserEdit')
+    if (edited) {
+      setDetailUserId(String(edited.userId ?? ''))
+      setDetailDraft({ name: String(edited.name ?? ''), team: String(edited.team ?? ''), role_id: Number(edited.role_id) || 0 })
+      setDetailEditing(true)
+    }
+    const pending = takeKept(person, 'adminPending')
+    if (pending) {
+      setPendingSelectedIds(new Set(Array.isArray(pending.ids) ? pending.ids.map(String) : []))
+      setPendingModalOpen(true)
+    }
+    if (takeKept(person, 'adminBulkUpload')) setBulkUploadModalOpen(true)
+  }, [])
+
   // A row action the server refuses says why: e.g. an account that holds more than this admin.
   const [actionError, setActionError] = useState<string | null>(null)
   const showActionError = (err: any) =>
-    setActionError(err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed. Try again in a moment.'))
+    setActionError(userActionRefusal(err, tr, tr('adminUsers.actionFailed', 'The action failed. Try again in a moment.')))
 
   const userLabel = (id: string, newName?: string) => {
     const u = users?.find((x) => x.id === id)
     return u ? `${newName ?? u.name} (${u.email})` : id
   }
   const updateRoleMutation = useMutation({
-    mutationFn: ({ userId, roleId }: { userId: string; roleId: number }) => api.adminUpdateUserRole(userId, roleId),
+    mutationFn: ({ userId, roleId }: { userId: string; roleId: number; sentAgain?: boolean }) => api.adminUpdateUserRole(userId, roleId),
     onMutate: () => { setActionError(null); clearDone() },
     onSuccess: (_data, vars) => {
       const roleName = roles.find((r) => r.id === vars.roleId)?.name
@@ -116,7 +149,7 @@ export default function AdminUsers() {
       announceDone(window.location.pathname, 'adminUsers.roleChanged', 'Role of {{user}}: {{role}}', { user: userLabel(vars.userId), role: roleName ?? vars.roleId })
     },
     onError: (err, vars) => {
-      showActionError(err)
+      if (!reconfirm.ask(err, vars.sentAgain, () => updateRoleMutation.mutate({ ...vars, sentAgain: true }))) showActionError(err)
       setRoleDrafts((prev) => {
         const next = { ...prev }
         delete next[vars.userId]
@@ -126,7 +159,7 @@ export default function AdminUsers() {
   })
 
   const bulkUpdateRoleMutation = useMutation({
-    mutationFn: async ({ userIds, roleId }: { userIds: string[]; roleId: number }) => readBulkRoleAnswer(await api.adminBulkUpdateRole(userIds, roleId)),
+    mutationFn: async ({ userIds, roleId }: { userIds: string[]; roleId: number; sentAgain?: boolean }) => readBulkRoleAnswer(await api.adminBulkUpdateRole(userIds, roleId)),
     onMutate: () => { setActionError(null); clearDone() },
     onSuccess: ({ failed }, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
@@ -141,6 +174,8 @@ export default function AdminUsers() {
       announceDone(window.location.pathname, 'adminUsers.bulkRoleChanged', 'Role of {{count}} account(s): {{role}}', { count: vars.userIds.length, role: roles.find((x) => x.id === vars.roleId)?.name ?? vars.roleId })
     },
     onError: (err, vars) => {
+      if (reconfirm.ask(err, vars.sentAgain, () => bulkUpdateRoleMutation.mutate({ ...vars, sentAgain: true }),
+        () => keepForReauth(heldPerson(), 'adminPending', { ids: vars.userIds }))) return
       const failed = bulkRoleFailures(err)
       if (failed.length > 0) setActionError(bulkRoleFailureText(t, vars.userIds.length, failed))
       else showActionError(err)
@@ -148,7 +183,7 @@ export default function AdminUsers() {
   })
 
   // 비번 재발급 결과 (1회용 평문) — 모달로 한 번 보여주고 닫히면 잊어버림
-  const [resetResult, setResetResult] = useState<{ targetLabel: string; password: string; self: boolean } | null>(null)
+  const [resetResult, setResetResult] = useState<{ targetLabel: string; password: string; self: boolean; expiresAt?: string; adminsLeft: number | undefined; latestSSO?: string } | null>(null)
   const [resetCopied, setResetCopied] = useState(false)
   // the password is shown only this once: a refused copy says so and stays
   const [resetCopyFailed, setResetCopyFailed] = useState(false)
@@ -179,27 +214,33 @@ export default function AdminUsers() {
     onError: (err) => setSweepMessage(tr('adminUsers.sweepFailed', 'The sweep failed: {{reason}}', { reason: failureText(err) })),
   })
   const unlockMutation = useMutation({
-    mutationFn: ({ userId }: { userId: string }) => api.adminUnlockUser(userId),
+    mutationFn: ({ userId }: { userId: string; sentAgain?: boolean }) => api.adminUnlockUser(userId),
     onMutate: () => { setActionError(null); clearDone() },
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       announceDone(window.location.pathname, 'adminUsers.unlocked', 'Unlocked {{user}}', { user: userLabel(vars.userId) })
     },
-    onError: showActionError,
+    onError: (err, vars) => {
+      if (!reconfirm.ask(err, vars.sentAgain, () => unlockMutation.mutate({ ...vars, sentAgain: true }))) showActionError(err)
+    },
   })
   const isLocked = (u: Member) => !!u.dormant_locked_at || (!!u.locked_until && new Date(u.locked_until).getTime() > Date.now())
 
   const resetPasswordMutation = useMutation({
-    mutationFn: ({ userId, targetLabel }: { userId: string; targetLabel: string }) =>
+    mutationFn: ({ userId, targetLabel }: { userId: string; targetLabel: string; sentAgain?: boolean }) =>
       api.adminResetUserPassword(userId).then((res) => ({ res, targetLabel })),
     onMutate: () => setActionError(null),
     onSuccess: ({ res, targetLabel }, { userId }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       setResetCopied(false)
       setResetCopyFailed(false)
-      setResetResult({ targetLabel, password: res.temporary_password, self: !!me?.id && userId === me.id })
+      setResetResult({ targetLabel, password: res.temporary_password, self: !!me?.id && userId === me.id,
+        expiresAt: res.temp_password_expires_at, adminsLeft: res.remaining_admins, latestSSO: res.latest_admin_sso_login_at })
     },
-    onError: showActionError,
+    onError: (err: any, vars) => {
+      if (reconfirm.ask(err, vars.sentAgain, () => resetPasswordMutation.mutate({ ...vars, sentAgain: true }))) return
+      setActionError(resetRefusal(err, t, vars.userId === me?.id, failureText(err)))
+    },
   })
 
   const deleteUserMutation = useMutation({
@@ -219,24 +260,44 @@ export default function AdminUsers() {
       password: newUser.password,
       role_id: newUser.role_id,
       team: newUser.team || undefined,
+      must_change_password: newUser.must_change_password,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       setCreateModalOpen(false)
       // the new account may sit on another page of the list: the line at the top of the page names it
       announceCreated(window.location.pathname, [{ kind: 'User', name: `${newUser.name} (${newUser.email})` }])
-      setNewUser({ name: '', email: '', password: '', role_id: 0, team: '' })
+      setNewUser({ name: '', email: '', password: '', role_id: 0, team: '', must_change_password: MUST_CHANGE_BY_DEFAULT })
+      createSentAgain.current = false
+    },
+    onError: (err: unknown) => {
+      const sentAgain = createSentAgain.current
+      createSentAgain.current = false
+      reconfirm.ask(err, sentAgain,
+        () => {
+          createSentAgain.current = true
+          createUserMutation.mutate()
+        },
+        () => keepForReauth(heldPerson(), 'adminCreateUser', {
+          name: newUser.name, email: newUser.email, role_id: newUser.role_id, team: newUser.team, must_change_password: newUser.must_change_password,
+        }),
+        () => createUserMutation.reset())
     },
   })
 
+  // ticked by default, as the form that creates one account
+  const [bulkMustChange, setBulkMustChange] = useState(MUST_CHANGE_BY_DEFAULT)
   const bulkCreateMutation = useMutation({
-    mutationFn: ({ users }: ParsedBulkCsv) => api.adminBulkCreateUsers(users),
+    mutationFn: ({ users }: ParsedBulkCsv & { sentAgain?: boolean }) => api.adminBulkCreateUsers(users.map((u) => ({ ...u, must_change_password: bulkMustChange }))),
     onSuccess: (result, { users, failed }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       const answer = readBulkCreateAnswer(result)
       setBulkUploadResult({ created: answer.created, failed: [...failed, ...answer.failed], total: users.length + failed.length })
     },
-    onError: (err: any, { users, failed }) => {
+    onError: (err: any, parsed) => {
+      const { users, failed } = parsed
+      if (reconfirm.ask(err, parsed.sentAgain, () => bulkCreateMutation.mutate({ ...parsed, sentAgain: true }),
+        () => keepForReauth(heldPerson(), 'adminBulkUpload', {}))) return
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
       const leftOut = bulkCreateFailures(err)
       setBulkUploadResult({
@@ -250,7 +311,7 @@ export default function AdminUsers() {
 
   const updateUserMutation = useMutation({
     onMutate: () => clearDone(),
-    mutationFn: ({ userId, payload }: { userId: string; payload: { name?: string; team?: string; role_id?: number } }) =>
+    mutationFn: ({ userId, payload }: { userId: string; payload: { name?: string; team?: string; role_id?: number }; sentAgain?: boolean }) =>
       api.adminUpdateUser(userId, payload),
     onSuccess: (_data, vars) => {
       const newRoleName = vars.payload.role_id != null
@@ -268,9 +329,11 @@ export default function AdminUsers() {
       setDetailError(null)
       announceDone(window.location.pathname, 'adminUsers.userSaved', 'Saved {{user}}', { user: userLabel(vars.userId, vars.payload.name) })
     },
-    onError: (err: any) => {
+    onError: (err: any, vars) => {
+      if (reconfirm.ask(err, vars.sentAgain, () => updateUserMutation.mutate({ ...vars, sentAgain: true }),
+        () => keepForReauth(heldPerson(), 'adminUserEdit', { userId: vars.userId, ...detailDraft }))) return
       // The server answers {detail}: e.g. a permission-ceiling refusal.
-      setDetailError(err?.response?.data?.detail || err?.response?.data?.error || err?.message || tr('adminUsers.updateFailed', 'Could not update the user. Try again in a moment.'))
+      setDetailError(userActionRefusal(err, tr, tr('adminUsers.updateFailed', 'Could not update the user. Try again in a moment.')))
     },
   })
 
@@ -547,6 +610,19 @@ export default function AdminUsers() {
                         {tr('adminUsers.lockedBadge', 'Locked')}
                       </Badge>
                     ) : null}
+                    {(() => {
+                      const temp = tempPasswordBadge(tr, u)
+                      return temp && (
+                        <Badge tone={temp.expired ? 'critical' : 'warning'} className="ml-2" data-testid="user-temp-password-badge" title={temp.title}>
+                          {temp.text}
+                        </Badge>
+                      )
+                    })()}
+                    {u.builtin_admin_off && (
+                      <Badge tone="warning" className="ml-2" data-testid="user-admin-off-badge" title={tr('adminUsers.offBadgeTitle', 'The built-in admin account is turned off (admin.enabled: false)')}>
+                        {tr('adminUsers.offBadge', 'Off')}
+                      </Badge>
+                    )}
                   </td>
                   <td className="px-4 py-3">{u.email ?? '-'}</td>
                   <td className="px-4 py-3 text-fg-neutral-muted">{u.team || '-'}</td>
@@ -865,6 +941,13 @@ export default function AdminUsers() {
               />
             </div>
 
+            <Checkbox
+              checked={bulkMustChange}
+              onCheckedChange={setBulkMustChange}
+              label={tr('adminUsers.form.mustChange', 'Ask for a new password at the first sign-in')}
+              data-testid="bulk-must-change"
+            />
+
             <Box>
               <p className="text-xs text-fg-neutral-subtle mb-1">{tr('adminUsers.bulkFormat', 'CSV format:')}</p>
               <code className="text-xs text-fg-neutral-muted break-all" data-testid="admin-users-bulk-format">{BULK_CSV_HEADER}</code>
@@ -906,9 +989,10 @@ export default function AdminUsers() {
         teamOptions={teamOptions}
         roles={roles}
         mutation={createUserMutation}
+        confirming={reconfirm.asking}
         onClose={() => {
           setCreateModalOpen(false)
-          setNewUser({ name: '', email: '', password: '', role_id: 0, team: '' })
+          setNewUser({ name: '', email: '', password: '', role_id: 0, team: '', must_change_password: MUST_CHANGE_BY_DEFAULT })
           // an empty form opened later is not refused yet
           createUserMutation.reset()
         }}
@@ -936,9 +1020,17 @@ export default function AdminUsers() {
           <p className="text-xs text-fg-neutral-muted mb-2">
             {tr(
               'adminUsers.resetResult.warning',
-              'Copy this temporary password now. It will not be shown again. Ask the user to change it after signing in.',
+              'Copy this temporary password now. It will not be shown again.',
             )}
           </p>
+          <p className="text-xs text-fg-neutral-muted mb-2" data-testid="reset-password-until">
+            {resetResultNotice(tr, resetResult.expiresAt)}
+          </p>
+          {adminsLeftNotice(tr, resetResult.adminsLeft, resetResult.latestSSO) && (
+            <p className="text-xs text-fg-neutral-muted mb-2" data-testid="reset-password-admins-left">
+              {adminsLeftNotice(tr, resetResult.adminsLeft, resetResult.latestSSO)}
+            </p>
+          )}
           {resetResult.self && (
             <p className="text-xs text-fg-warning-contrast mb-2" data-testid="reset-password-self">
               {tr('adminUsers.resetResult.self', 'This is your own account: closing this window signs you out. Sign in again with this password.')}
@@ -976,6 +1068,7 @@ export default function AdminUsers() {
       )}
 
       <ReauthModal open={reauthModalOpen} tr={tr} />
+      {reconfirm.dialog}
     </PageShell>
   )
 }

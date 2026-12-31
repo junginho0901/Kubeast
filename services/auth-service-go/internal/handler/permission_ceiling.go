@@ -74,7 +74,7 @@ func unknownPermissions(perms []string) []string {
 // globally or on that cluster. For a global object (clusterID "": authoring a
 // role, assigning a global role) it counts when held globally, and a
 // cluster-scoped one also when held on any cluster — the token's "*" entry
-// carries only "*" and admin.* (buildPermissionMatrix), so cluster-scoped
+// carries only "*" and admin.* (permissionMatrixOf), so cluster-scoped
 // permissions can only ever be held per cluster, and the grant that makes such
 // a role effective is ceiling-checked per cluster again. A global permission
 // counts from the "*" entry only: "*" granted on one cluster is that cluster's
@@ -210,7 +210,7 @@ func ceilingAccountError(email string, missing []string) error {
 // accountCeiling is the ceiling on becoming an account: a new password hands it
 // over, so the actor must hold all it holds. That is what its token would carry,
 // so the cluster keys of a global role, which give nothing
-// (buildPermissionMatrix), do not count. One's own account is within reach. A
+// (permissionMatrixOf), do not count. One's own account is within reach. A
 // refusal wraps errCeiling.
 func (h *AuthHandler) accountCeiling(ctx context.Context, actor auth.TokenPayload, target *model.User) error {
 	if target.ID == actor.UserID || auth.MatchAny(actor.Perms["*"], "*") {

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { bearer, login } from './dashboards-ui-support'
+import { skipUnlessKit } from './kit-flag'
 
 // Admin > Data sources (chart alerting.mode b): the alerting targets of a cluster are read, a refused value is said
 // beside its field, and a save shows in the table. Skipped on an install in another mode.
@@ -20,7 +21,7 @@ test.describe('the alerting targets of a cluster', () => {
   })
 
   test.beforeEach(() => {
-    test.skip(!!skip, skip)
+    skipUnlessKit('E2E_ALERTING_B', skip)
   })
 
   test.afterAll(async ({ request }) => {

@@ -69,6 +69,9 @@ var (
 	errNeedsLane   = fmt.Errorf("%w: a flame chart needs a cpu or thread_id label", ErrInvalidRequest)
 )
 
+// ErrFlameMoment is a store's data that no flame chart can be made of: not a failure of the store.
+var ErrFlameMoment = errFlameMoment
+
 // flameSteps are the steps a lane's time may be added up in, narrowest first. A range takes the ones that make 10 to
 // 180 of it, so a range under 10 seconds takes none.
 var flameSteps = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 15 * time.Second, 30 * time.Second, time.Minute}

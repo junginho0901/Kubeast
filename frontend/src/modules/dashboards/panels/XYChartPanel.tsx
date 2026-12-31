@@ -1,15 +1,17 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { formatValue, formattedText, tokenColor } from '../format'
-import { fieldFor, type PanelProps } from './common'
+import { formatField, formattedText, isPositionMode, tokenColor } from '../format'
+import type { FieldConfig } from '../model'
+import { drawOf, fieldFor, rangeOf, valueColouring, valueToken, type PanelProps } from './common'
 import { tooltipOf } from './timeseries'
-import { extentOf, xyLookFor, xySeries } from './xy'
+import { extentOf, sizeScale, xyLookFor, xySeries } from './xy'
 import XYPlot from './XYPlot'
 import XYMarks from './XYMarks'
 import XYNotes from './XYNotes'
 import type { ProbePoint, ProbeText } from './plotProbe'
-import { place } from './plotMath'
+import { niceTicks, place, thinTicks, xTicksOf, yTicksOf } from './plotMath'
+import { axisLookOf, YAxisContext } from './yAxisLook'
 import { seriesLinkRow } from './dataLinks'
 import { useClickMenu } from './useClickMenu'
 import { useXYLegend } from './useXYLegend'
@@ -35,7 +37,7 @@ function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pa
   const { xName, series, byTime } = pairs
   // each series' own draw options: the panel's custom field config with the overrides of that series on top
   const looks = series.map((s) => xyLookFor(panel, s.frame))
-  const legendNames = series.map((s) => ({ name: fieldFor(panel, s.frame, result.frames.indexOf(s.frame)).name, labels: s.frame.labels }))
+  const legendNames = series.map((s) => ({ name: s.label ?? fieldFor(panel, s.frame, result.frames.indexOf(s.frame)).name, labels: s.frame.labels }))
   const legendOff = new Set(looks.flatMap((l, i) => (l.hideLegend ? [i] : [])))
   const legend = useXYLegend(legendNames, onVisible, legendOff, new Set(looks.flatMap((l, i) => (l.hideViz ? [i] : []))))
   const layout = legendLayoutOf(panel)
@@ -47,54 +49,97 @@ function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pa
   }
   const xFrame = result.frames.find((f) => f.name === xName) ?? result.frames[0]
   const xField = fieldFor(panel, xFrame, 0)
-  const fields = series.map((s) => fieldFor(panel, s.frame, result.frames.indexOf(s.frame)))
+  const fields = series.map((s) => {
+    const field = fieldFor(panel, s.frame, result.frames.indexOf(s.frame))
+    return s.label ? { ...field, name: s.label } : field
+  })
   // a series the legend hides, or the panel settings hide from the drawing, is not drawn and the axes fit the others
   const shownSeries = series.filter((_, i) => !legend.gone.has(i))
   const xe = extentOf(shownSeries.flatMap((s) => s.points.map((p) => p.x)))
   const ye = extentOf(shownSeries.flatMap((s) => s.points.map((p) => p.y)),panel.fieldDefaults?.min, panel.fieldDefaults?.max)
-  const text = (v: number, unit?: string, decimals?: number | null) => formattedText(formatValue(v, unit, decimals))
+  const text = (v: number, field: FieldConfig | undefined) => formattedText(formatField(v, field))
   // each series' console resources and data links, with its last point as its value
   const links = rowEnv ? panel.fieldDefaults?.links : undefined
   const itemsOf = (i: number): ValueItems => {
     const last = series[i].points[series[i].points.length - 1]?.y ?? null
-    return itemsFor(seriesLinkRow(fields[i].name, series[i].frame.labels, last === null ? '' : text(last, fields[i].unit, fields[i].decimals), last), series[i].frame.labels, links)
+    return itemsFor(seriesLinkRow(fields[i].name, series[i].frame.labels, last === null ? '' : text(last, fields[i]), last), series[i].frame.labels, links)
   }
   const legendItems = series.map((_, i) => itemsOf(i))
   // every point is readable under the pointer, and a click on one opens the menu of its series
   const probePoints: ProbePoint[] = series.flatMap((s, i) => (looks[i].hideTooltip || looks[i].hideViz || legend.hidden.has(i) ? [] : s.points).map((p) => ({ s: i, x: place(p.x, xe.min, xe.max, false), y: place(p.y, ye.min, ye.max, true), vx: p.x, vy: p.y })))
   // worked out for the point the pointer is on, not for every point drawn
-  const describe = (p: ProbePoint): ProbeText => ({ label: t('dashboards.chart.pointRead', { name: fields[p.s].name, value: text(p.vy, fields[p.s].unit, fields[p.s].decimals), at: `${xName} ${text(p.vx, xField.unit, xField.decimals)}` }) })
+  const describe = (p: ProbePoint): ProbeText => ({ label: t('dashboards.chart.pointRead', { name: fields[p.s].name, value: text(p.vy, fields[p.s]), at: `${series[p.s].xName ?? xName} ${text(p.vx, xField)}` }) })
+  // a point's size and colour follow the series the mapping names for them: the range is the one of all the values drawn
+  const sizeValues = shownSeries.flatMap((s) => s.points.flatMap((p) => (p.size === undefined ? [] : [p.size])))
+  const sizeOf = sizeValues.length > 0 ? sizeScale(panel, sizeValues) : undefined
+  const panelColouring = valueColouring(panel, false)
+  const tintOf = (i: number): ((v: number) => string) | undefined => {
+    const frame = series[i].colorFrame
+    if (!frame) return undefined
+    const field = fieldFor(panel, frame, result.frames.indexOf(frame))
+    // only a mode that runs along the value tints a point; with any other the point keeps its own series' colour
+    const colouring = field.colouring ?? panelColouring
+    if (colouring !== 'thresholds' && !(colouring && isPositionMode(colouring))) return undefined
+    const { min, max } = rangeOf(field, frame.values)
+    return (v) => valueToken(field, v, min, max, panelColouring)
+  }
+  // switch axes: ticks, grid lines and the y title, instead of the two ends
+  const axesOn = drawOf(panel).axes === true
+  const ticks = axesOn ? {
+    y: yTicksOf(niceTicks(ye.min, ye.max), ye.min, ye.max, (v) => text(v, fields[0])),
+    x: thinTicks(xTicksOf(niceTicks(xe.min, xe.max), xe.min, xe.max, (v) => text(v, xField))),
+  } : undefined
   return (
     <>
     <div className="flex h-full min-h-0 flex-col gap-1">
     <div className="min-h-0 flex-1">
+    <YAxisContext.Provider value={axesOn ? axisLookOf(panel) : undefined}>
     <XYPlot
+      ticks={ticks}
       testId="xychart-panel"
       pick={legend}
       onDirty={onDirty}
       label={t('dashboards.chart.xy', { count: series.length, x: xName })}
-      legend={fields.map((f, i) => ({ name: f.name, token: f.token, labels: series[i].frame.labels, items: legendItems[i], cols: legendColsOf(legendNums[i] ?? [], f.unit, f.decimals) }))}
+      legend={fields.map((f, i) => ({ name: f.name, token: f.token, labels: series[i].frame.labels, items: legendItems[i], cols: legendColsOf(legendNums[i] ?? [], f) }))}
       heads={layout.calcs.map((c) => calcHeadOf(t, c))}
       layout={layout}
       off={legendOff}
       onPlotClick={series.length === 1 && !legend.hidden.has(0) && itemCount(legendItems[0]) > 0 ? (e) => click.show(e, () => itemsOf(0), fields[0].name) : undefined}
       probe={{ points: probePoints, describe, hideTip: tooltipOf(panel).mode === 'none', onPick: (e, p) => click.show(e, () => itemsOf(p.s), describe(p).label) }}
-      yTop={text(ye.max, fields[0]?.unit, fields[0]?.decimals)}
-      yBottom={text(ye.min, fields[0]?.unit, fields[0]?.decimals)}
-      xLeft={text(xe.min, xField.unit, xField.decimals)}
-      xRight={text(xe.max, xField.unit, xField.decimals)}
+      yTop={text(ye.max, fields[0])}
+      yBottom={text(ye.min, fields[0])}
+      xLeft={text(xe.min, xField)}
+      xRight={text(xe.max, xField)}
     >
       {series.map((s, i) => {
         if (legend.hidden.has(i)) return null
         const pts = s.points.map((p) => ({ x: place(p.x, xe.min, xe.max, false), y: place(p.y, ye.min, ye.max, true) }))
         const colour = tokenColor(fields[i].token)
+        const look = looks[i]
+        const tint = tintOf(i)
+        const varied = look.points && s.points.some((p) => (sizeOf && p.size !== undefined) || (tint && p.tint !== undefined))
+        // points of one size and colour are one path; a line stays one path in the series' colour
+        const groups = new Map<string, { size: number; token: string; pts: typeof pts }>()
+        if (varied) {
+          s.points.forEach((p, k) => {
+            const size = sizeOf && p.size !== undefined ? sizeOf(p.size) : look.size
+            const token = tint && p.tint !== undefined ? tint(p.tint) : fields[i].token
+            const key = `${size} ${token}`
+            const group = groups.get(key) ?? { size, token, pts: [] }
+            group.pts.push(pts[k])
+            groups.set(key, group)
+          })
+        }
         return (
           <g key={`${s.name}-${i}`} data-testid="xychart-series" opacity={legend.opacityOf(i)} data-token={fields[i].token} data-points={pts.length}>
-            {!looks[i].hideViz && <XYMarks pts={pts} colour={colour} look={looks[i]} />}
+            {!look.hideViz && !varied && <XYMarks pts={pts} colour={colour} look={look} />}
+            {!look.hideViz && varied && look.lines && <XYMarks pts={pts} colour={colour} look={{ ...look, points: false }} />}
+            {!look.hideViz && [...groups.values()].map((g) => <XYMarks key={`${g.size} ${g.token}`} pts={g.pts} colour={tokenColor(g.token)} look={{ ...look, lines: false, size: g.size }} />)}
           </g>
         )
       })}
     </XYPlot>
+    </YAxisContext.Provider>
     </div>
     <XYNotes pairs={pairs} />
     </div>

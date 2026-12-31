@@ -20,15 +20,19 @@ type TrashEntry struct {
 	DeletedAt time.Time
 }
 
-// TrashQuery asks the deleted dashboards Viewer may see by visibility (shared ones and their own) of the clusters
+// TrashQuery asks the deleted dashboards Viewer may see by visibility (shared ones, their own, their teams' and those
+// given to them to edit) of the clusters
 // Clusters holds, that are younger than KeepDays, the newest delete first, at most Limit of them.
 type TrashQuery struct {
 	Viewer   string
 	Clusters Clusters
-	KeepDays int
-	Limit    int
-	// ByTeam adds the dashboards kept from files of visibility team that name one of Viewer's teams: their owner is no
-	// person, so nobody else would see them.
+	// Manage is the clusters whose view-only dashboards Viewer brings back though another's; ByTeam adds their team ones.
+	Manage Clusters
+	// FolderHidden and FolderOpen are ListQuery's, for what Viewer edits.
+	FolderHidden, FolderOpen []string
+	KeepDays                 int
+	Limit                    int
+	// ByTeam adds the dashboards of visibility team that name one of Viewer's teams, and those given to one of them.
 	ByTeam bool
 }
 
@@ -62,13 +66,18 @@ func (s PG) TrashList(ctx context.Context, q TrashQuery) ([]TrashEntry, bool, er
 	if limit < 1 || limit > MaxTrashRead {
 		limit = MaxTrashRead
 	}
+	// the trash lists what a person could bring back, so of what is given to them only edit counts
+	edits := grantClause(q.ByTeam, s.TeamSync, "$2", manageSQL(8), LevelEdit)
 	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, deleted_at FROM dash_dashboards
 		WHERE deleted_at IS NOT NULL AND deleted_at > now() - make_interval(days => $1)
 		AND (expires_at IS NULL OR expires_at > now())
-		AND (visibility = 'shared' OR owner_user_id = $2`+provisionedTeamClause(q.ByTeam, s.TeamSync)+`)
+		AND (`+folderClause("$11", "$12", manageSQL(8))+` OR owner_user_id = $2`+teamClause(q.ByTeam, s.TeamSync, "$2")+`
+			OR ($7::bool AND visibility = 'team' AND edit_access = 'owner' AND `+manageSQL(8)+`)`+edits+`)
+		AND (edit_access = 'inherit' OR owner_user_id = $2 OR `+manageSQL(8)+edits+`)
 		AND (($3 AND scope_cluster <> ALL($4)) OR (NOT $3 AND scope_cluster = ANY($5)))
 		ORDER BY deleted_at DESC, id LIMIT $6`,
-		trashDays(q.KeepDays), q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), limit+1)
+		trashDays(q.KeepDays), q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), limit+1,
+		q.ByTeam, q.Manage.Every, textArray(q.Manage.Except), textArray(q.Manage.Only), textArray(q.FolderHidden), textArray(q.FolderOpen))
 	if err != nil {
 		return nil, false, err
 	}
@@ -90,50 +99,40 @@ func (s PG) TrashList(ctx context.Context, q TrashQuery) ([]TrashEntry, bool, er
 	if more {
 		out = out[:limit]
 	}
-	// teams are read for the rows kept from files alone: a person's line shows none, as before
-	var kept []Summary
-	var at []int
-	for i := range out {
-		if out[i].Provision != nil {
-			kept, at = append(kept, out[i].Summary), append(at, i)
-		}
-	}
-	if err := fillTeams(ctx, s.Pool, kept); err != nil {
-		return nil, false, err
-	}
-	for k, i := range at {
-		out[i].Summary = kept[k]
-	}
 	return out, more, nil
-}
-
-// provisionedTeamClause is teamClause for the trash, where the viewer is $2, and for the rows kept from files alone.
-func provisionedTeamClause(on, sync bool) string {
-	if !on {
-		return ""
-	}
-	return ` OR (provision_source IS NOT NULL AND visibility = 'team' AND EXISTS (SELECT 1 FROM dash_dashboard_teams t
-		WHERE t.dashboard_id = dash_dashboards.id AND t.team_id IN (` + viewerTeamIDs(sync, "$2") + `)))`
 }
 
 // holdTrashed is hold for a dashboard that is deleted and not yet past keepDays, and not a temporary one whose end has passed: its row locked for the rest of tx,
 // check run on it.
 func holdTrashed(ctx context.Context, tx pgx.Tx, id string, keepDays int, check Check) error {
-	var h Held
-	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, slug, version FROM dash_dashboards
-		WHERE id = $1 AND deleted_at IS NOT NULL AND deleted_at > now() - make_interval(days => $2)
-		AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE`,
-		id, trashDays(keepDays)).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
+	const trashed = ` FROM dash_dashboards WHERE id = $1 AND deleted_at IS NOT NULL AND deleted_at > now() - make_interval(days => $2)
+		AND (expires_at IS NULL OR expires_at > now())`
+	args := []any{id, trashDays(keepDays)}
+	h, err := heldInFolders(ctx, tx, `SELECT folder`+trashed, args, nil, func(tx pgx.Tx) (Held, error) {
+		var h Held
+		var teams []byte
+		err := tx.QueryRow(ctx, `SELECT owner_user_id, `+visibilityColumns("")+`, scope_cluster, folder, slug, version, edit_access, `+
+			teamsColumn("dash_dashboards")+trashed+` FOR UPDATE`, args...).Scan(&h.Owner, &h.Visibility, &h.InFolder, &h.Cluster, &h.Folder, &h.Name, &h.Version, &h.EditAccess, &teams)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Held{}, ErrNotFound
+		}
+		if err != nil {
+			return Held{}, err
+		}
+		if h.Teams, err = teamsRead(teams); err != nil {
+			return Held{}, err
+		}
+		if h.Visibility == Team {
+			// as hold: the names are read again after a wait for the lock
+			if h.Teams, err = teamsOf(ctx, tx, id); err != nil {
+				return Held{}, err
+			}
+		}
+		h.Grants, err = grantsOf(ctx, tx, id)
+		return h, err
+	})
 	if err != nil {
 		return err
-	}
-	if h.Visibility == Team {
-		if h.Teams, err = teamsOf(ctx, tx, id); err != nil {
-			return err
-		}
 	}
 	if check != nil {
 		return check(h)

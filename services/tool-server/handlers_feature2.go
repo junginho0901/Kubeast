@@ -534,6 +534,14 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	}
 	// the healthy pods of a large owner as one node, as the page draws them
 	q := url.Values{"group_pods": {"1"}}
+	byApp := false
+	if by := argString(args, "group_by", ""); by != "" {
+		if by != "app" {
+			return "", wrapBadRequest("group_by takes app only")
+		}
+		q.Set("group_by", by)
+		byApp = true
+	}
 	for _, inc := range argStringSlice(args, "include") {
 		if inc != "calls" {
 			return "", wrapBadRequest("include takes calls only")
@@ -554,6 +562,9 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	if len(scopedNamespaces(ctx)) > 0 {
 		ownVolumesOnly(reply)
 		reply["volumes_note"] = "Only the volumes and classes of this namespace's bound claims are listed; any other cannot be seen in this scope, which says nothing about whether it exists."
+	}
+	if byApp {
+		summarizeApps(reply) // after ownVolumesOnly: of the objects this caller gets
 	}
 	if nodes, ok := reply["nodes"].([]interface{}); ok {
 		counts := map[string]int{}
@@ -607,7 +618,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		reply["calls"] = json.RawMessage(ordered)
 	}
 	// the summary first, then the objects, the edges last
-	return marshalOrdered(reply, []string{"namespace", "volumes_note", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "edges_cut", "groups", "host_network_note", "calls_note", "calls"},
+	return marshalOrdered(reply, []string{"namespace", "volumes_note", "edge_gaps_note", "edge_gaps", "counts_by_kind", "applications_total", "no_application", "application_not_read", "applications", "nodes_total", "edges_total", "truncated", "edges_cut", "groups", "host_network_note", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
 }
 

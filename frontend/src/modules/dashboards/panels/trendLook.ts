@@ -3,7 +3,7 @@
 // there; the drawing itself is this panel's own (SVG, where the time series is uPlot). The legend is not read here.
 
 import type { Custom } from './timeseries'
-import { BAR_VALUE_MIN_PX, centeredRange, lineDashOf, roomyRange } from './timeseries'
+import { BAR_VALUE_MIN_PX, centeredRange, lineDashOf, roomyRange, lineWidthOf } from './timeseries'
 import { stackData, transformValues, type StackPlan } from './seriesDraw'
 import { spread, type XYSeries } from './xy'
 
@@ -34,7 +34,7 @@ export function trendLookOf(c: Custom): TrendLook {
   const op = typeof c.fillOpacity === 'number' && Number.isFinite(c.fillOpacity) ? Math.min(100, Math.max(0, c.fillOpacity)) / 100 : 0
   const bf = c.barWidthFactor
   return {
-    width: Math.min(2, Math.max(1.5, c.lineWidth ?? 1.5)),
+    width: lineWidthOf(c.lineWidth),
     pointsOnly: c.drawStyle === 'points',
     bars: c.drawStyle === 'bars',
     dots: c.showPoints === 'always',
@@ -87,12 +87,14 @@ export function bandPath(top: { x: number; y: number }[], bottom: { x: number; y
  * The runs a line is drawn in: along time a sample with no value (`gapBefore`) cuts the line, unless the series spans nulls
  * (true, or a number of milliseconds: a hole no longer than that is joined). Along another series' values there is no hole.
  */
-export function runsOf<T extends Pt>(points: T[], spanNulls: boolean | number, byTime: boolean): T[][] {
+export function runsOf<T extends Pt>(points: T[], spanNulls: boolean | number, byTime: boolean, insertNulls?: boolean | number): T[][] {
   const runs: T[][] = []
   points.forEach((p, i) => {
     const prev = points[i - 1]
     const joined = !byTime || spanNulls === true || (typeof spanNulls === 'number' && prev !== undefined && (p.x - prev.x) * 1000 <= spanNulls)
-    if (i === 0 || (p.gapBefore && !joined)) runs.push([p])
+    // Disconnect values: a hole longer than the limit breaks the line too
+    const apart = byTime && typeof insertNulls === 'number' && insertNulls > 0 && prev !== undefined && (p.x - prev.x) * 1000 > insertNulls && spanNulls !== true
+    if (i === 0 || apart || (p.gapBefore && !joined)) runs.push([p])
     else runs[runs.length - 1].push(p)
   })
   return runs

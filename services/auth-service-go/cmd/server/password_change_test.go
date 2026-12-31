@@ -19,11 +19,11 @@ func TestAWrongCurrentPasswordIsA403WithItsReasonAndChangesNothing(t *testing.T)
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("%d %s, want 403", w.Code, w.Body.String())
 	}
-	var body map[string]string
+	var body map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("%s: %v", w.Body.String(), err)
 	}
-	if want := map[string]string{"detail": "Invalid current password", "reason": "password_mismatch"}; !reflect.DeepEqual(body, want) {
+	if want := map[string]any{"detail": "Invalid current password", "reason": "password_mismatch", "attempts_left": float64(4)}; !reflect.DeepEqual(body, want) {
 		t.Errorf("body %v, want %v", body, want)
 	}
 	if cookies := w.Result().Cookies(); len(cookies) != 0 {

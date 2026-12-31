@@ -35,6 +35,7 @@ const WHERE: Record<string, string> = {
   '/custom-resources/instances': 'number-check-lists',
   // lists whose kinds self does not serve (policy kinds) or other specs expect it not to (PolicyReport): another cluster
   '/workloads/vpas': 'number-check-lists', '/security/policyreports': 'number-check-lists', '/gateway/policies': 'number-check-lists',
+  '/applications': 'number-check-applications',
   // summary screens
   '/': 'number-check-dashboard', '/cluster-view': 'number-check-cluster-view', '/infra-map': 'number-check-infra-map', '/helm/releases': 'number-check-lists', '/timeline': 'number-check-timeline', '/monitoring': 'number-check-monitoring', '/cluster/search': 'number-check-search',
   '/fleet': 'number-check-fleet', '/cluster/hygiene': 'number-check-hygiene', '/cluster/resource-graph': 'number-check-graph', '/cost': 'number-check-cost',

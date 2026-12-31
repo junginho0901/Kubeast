@@ -69,6 +69,15 @@ export function rotationCluster(): RotationCluster | null {
   return { admin: fs.readFileSync(admin, 'utf8'), limited: fs.readFileSync(limited, 'utf8'), limitedUser }
 }
 
+// Right after that cluster's registration: a 403 on the admin credential's read is the preparation left out (Kubeast
+// reads as the signed-in user, whose bindings the cluster does not have), said as that and not as a timed-out wait.
+export async function assertRotationPrepared(request: APIRequestContext, token: string, cluster: string) {
+  const res = await request.get(`/api/v1/nodes?cluster=${encodeURIComponent(cluster)}`, { headers: bearer(token), failOnStatusCode: false, timeout: 30_000 })
+  if (res.status() !== 403) return
+  throw new Error('the preparation is missing: the cluster refuses the admin credential (403). Apply helm/kubeast/files/impersonation-rbac.yaml '
+    + `to it (e2e/fault/README.md "A cluster for the credential change"): ${(await res.text()).slice(0, 300)}`)
+}
+
 // kubectl on another kind cluster (the one a test drains or registers), null when there is no such kind cluster.
 export function kindKubectl(kind: string): ((args: string[], input?: string) => string) | null {
   let kc: string

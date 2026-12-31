@@ -1,7 +1,7 @@
 import { hasPermission, type PermissionMatrix } from '@/utils/permissions'
 import type { AIState } from '@/utils/features'
 import { PROBLEM_CHECKS, type DashboardPlan } from '@/components/dashboardPlan'
-import { changesOn, type Grants } from '../../access'
+import { canEditOr, makesOn, type EditFacts, type Grants } from '../../access'
 import type { Dashboard } from '../../model'
 import { MAX_MESSAGE } from '../../writes'
 
@@ -39,13 +39,13 @@ export function draftOffered({ ai, modulesOn, matrix, me, cluster, panels }: Dra
   return ai === 'on'
     && modulesOn.includes('dashboards')
     && hasPermission(matrix, DRAFT_PERMISSION, cluster)
-    && changesOn(me, cluster)
+    && makesOn(me, cluster)
     && panels === 0
 }
 
 /** "Change with the AI" on a dashboard that has panels: as the box, and only on a dashboard of the console's cluster or of every cluster, where the queries are checked. */
-export function fixOffered({ dashboardCluster, panels, ...offer }: DraftOffer & { dashboardCluster: string }): boolean {
-  return panels > 0 && (dashboardCluster === '*' || dashboardCluster === offer.cluster) && draftOffered({ ...offer, panels: 0 })
+export function fixOffered({ dashboardCluster, dashboard, panels, ...offer }: DraftOffer & { dashboardCluster: string; dashboard?: EditFacts }): boolean {
+  return panels > 0 && (dashboardCluster === '*' || dashboardCluster === offer.cluster) && draftOffered({ ...offer, panels: 0 }) && canEditOr(dashboard, true)
 }
 
 export const hasPanels = (doc: Dashboard | undefined): boolean => Object.keys(doc?.spec.panels ?? {}).length > 0

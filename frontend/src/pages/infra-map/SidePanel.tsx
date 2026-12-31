@@ -175,7 +175,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, podL
               {t('infraMap.details', { defaultValue: 'Details' })}
             </ActionButton>
             {selected.kind === 'nodes' && (
-              <LinkButton size="sm" to={`/cluster-view?node=${encodeURIComponent(current.name)}`}>Open Cluster View</LinkButton>
+              <LinkButton size="sm" to={`/cluster-view?node=${encodeURIComponent(current.name)}`} className="inline-flex items-center">Open Cluster View</LinkButton>
             )}
             <LinkButton size="sm" onClick={() => onSelect(null)}>{t('infraMap.deselect', { defaultValue: 'Deselect' })}</LinkButton>
           </div>

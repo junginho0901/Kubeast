@@ -69,8 +69,8 @@ test.describe('non-admin UI notices', () => {
       // the Kubernetes kind name (re-QA #42), not "secrets"
       await expect(banner).toContainText('Secret')
       await expect(banner).not.toContainText('secrets')
-      // a built-in role acts as a group the chart binds: no custom-role hint
-      await expect(page.getByTestId('forbidden-custom-role-hint')).toHaveCount(0)
+      // the notice names no cluster group and no chart value
+      await expect(banner).not.toContainText(/kubeast:role:|auth\.impersonation/)
       // another page resets the banner; a page the viewer may read shows none
       await page.goto('/workloads/pods?cluster=self')
       await expect(page.getByRole('heading', { level: 1, name: /^(Pods|파드)$/ })).toBeVisible()
@@ -150,9 +150,9 @@ test.describe('non-admin UI notices', () => {
   })
 
   // A custom role acts on the cluster as kubeast:role:<slug>; the dev cluster
-  // neither allows nor binds that group, so every list is refused — the banner
-  // names the group and the chart setting instead of a bare "no permission".
-  test('a custom role without a cluster binding sees which group the cluster refuses', async ({ browser, request }) => {
+  // neither allows nor binds that group, so every list is refused. The banner
+  // says what was refused and to ask an administrator, with no group or chart value.
+  test('a custom role without a cluster binding is told to ask an administrator', async ({ browser, request }) => {
     const admin = await adminHeaders(request)
     const user = await createUser(request, admin, 'customrole')
     const roleName = `E2E Hint ${Date.now()}`
@@ -171,9 +171,9 @@ test.describe('non-admin UI notices', () => {
       expect(pods.status(), 'the cluster refuses the unbound group').toBe(403)
       await page.goto('/workloads/pods?cluster=self')
       await expect(page.getByTestId('forbidden-banner')).toBeVisible({ timeout: 20000 })
-      const hint = page.getByTestId('forbidden-custom-role-hint')
-      await expect(hint).toContainText(`kubeast:role:${roleName.toLowerCase().replace(/ /g, '-')}`)
-      await expect(hint).toContainText('auth.impersonation.customRoles')
+      const banner = page.getByTestId('forbidden-banner')
+      await expect(banner).toContainText(/administrator|관리자/)
+      await expect(banner).not.toContainText(/kubeast:role:|auth\.impersonation/)
       await ctx.close()
     } finally {
       await request.delete(`/api/v1/auth/admin/users/${user.id}`, { headers: admin })

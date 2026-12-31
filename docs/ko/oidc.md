@@ -87,6 +87,29 @@ auth:
   - 그 밖의 설치: "관리자가 역할을 부여하면 다시 로그인하세요"
   - 그룹에 따라 역할을 정하는 설치인지는 `GET /api/v1/auth/oidc/config`의 `roles_from_groups`에서 확인할 수 있습니다. `syncRoles`를 켜고 그룹 클레임을 제공하는 공급자를 사용하거나 Google에서 `googleGroups`를 켠 경우에 해당합니다.
 
+### 그룹에서 얹는 묶음 주기
+
+얹는 묶음(addon)은 한 사람의 한 클러스터 역할 위에 더하며 역할은 그대로입니다([기능](features.md) "얹는 묶음"). 지금은 `dashboard-write` 하나입니다. 그룹으로 줄 수 있어서, 어떤 클러스터에서 Read인 사람이 그 클러스터의 대시보드를 고칠 수 있습니다. 설정 둘은 기본이 비어 있습니다.
+
+이 설정에 적은 그룹에 들어갈 수 있는 사람은, 그 클러스터에 부여가 있으면 그 클러스터의 대시보드를 쓸 수 있습니다. 관리자만 만들고 채울 수 있는 그룹을 적고, 사람들이 스스로 만들거나 들어갈 수 있는 그룹은 적지 마세요.
+
+```yaml
+auth:
+  oidc:
+    clusterAddonGroupPrefix: "kubeast:addon:"  # 그룹 이름이 <접두><클러스터 id>:<묶음>이면 그 묶음
+    clusterAddonGroupMapping:                  # 그 밖의 그룹 이름. 한 그룹을 클러스터마다 한 줄씩 쓸 수 있음
+      - dev=alpha:dashboard-write
+      - dev=beta:dashboard-write
+```
+
+- **둘 다 비어 있으면** SSO는 묶음을 건드리지 않습니다. 역할은 그룹에서 받고 묶음은 관리자가 손으로 줍니다. SSO가 부여를 없애면 그 위의 묶음도 같이 없어집니다.
+- **하나라도 있고 `syncRoles: true`이면** 그룹이 정본입니다. 그룹이 온 로그인마다 역할을 맞춘 뒤 그 사람의 모든 부여의 묶음을 그룹대로 맞춥니다. 관리자가 손으로 준 것도 그룹에 없으면 다음 로그인 때 빠집니다.
+- **그룹에서 빼면 그룹이 온 다음 로그인 때 반영됩니다.** 역할과 같습니다. 그 로그인이 그 사람의 다른 세션을 끝냅니다. 그때까지는 가진 것이 남으므로 급하면 관리자가 손으로 뺍니다.
+- 부여가 없는 클러스터, 네임스페이스로 한정된 부여, 기한이 지난 임시 부여에는 그룹이 묶음을 주지 않습니다. auth-service가 경고를 남기고 로그인은 계속됩니다. 임시 부여는 역할은 그대로 두고 묶음은 그룹대로 맞춥니다.
+- 항목이 `<그룹>=<클러스터 id>:<묶음>` 꼴이 아니거나, 모르는 묶음이거나, 접두가 `clusterGroupPrefix`나 `teamSync.prefix`와 겹치거나, `teamSync.mapping`의 그룹이 그 접두로 시작하면 차트는 렌더를, auth-service는 시작을 거절합니다. 등록되지 않은 클러스터 id는 거절하지 않습니다. auth-service가 시작할 때 경고하고 로그인 때 건너뜁니다.
+- 묶음 접두의 그룹은 팀이 되지 않습니다. 매핑에 적은 그룹이 팀이 되는지는 매핑이 없을 때와 같습니다.
+- 바뀔 때마다 감사 행 `user.cluster_addon.set`에 앞뒤 목록과 `via: oidc`가 남습니다. 그룹이 정본인지는 `GET /api/v1/auth/oidc/config`의 `addons_from_groups`에 나오고, `GET /api/v1/auth/admin/oidc/groups?email=`은 그 사람의 그룹이 주는 묶음도 보여 줍니다(부여가 있는지는 보지 않습니다).
+
 ### 그룹에서 팀 만들기
 
 `auth.oidc.teamSync.enabled`(기본 꺼짐)를 켜면 로그인할 때마다 그 사람의 그룹이 그 사람의 팀이 됩니다. 이렇게 만든 팀은 SSO 팀이며 Teams 화면에 표시됩니다. 멤버는 공급자가 그 그룹에 넣은 사람이고, 대시보드를 팀과 공유할 때 쓰입니다([대시보드](dashboards.md)). 팀은 팀과 공유한 대시보드를 누가 보는지만 정합니다. 역할, 클러스터 권한, 토큰은 바뀌지 않습니다.
@@ -112,6 +135,18 @@ auth:
 ```
 
 ## 4. 공급자별
+
+### 본인 다시 확인
+
+API 키를 만들거나 MCP 클라이언트를 허락하기 전에, 본인임을 증명한 지 `auth.recentSignInMinutes`([설정](configuration.md))보다 오래된 사람에게 다시 확인합니다. SSO에서는 `max_age=60`과 `auth.oidc.reauthPrompt`의 `prompt`를 붙여 공급자에 한 번 다녀옵니다. 공급자가 `auth_time`을 `basic` 스코프로 보낸다면 그 스코프를 두세요.
+
+| 공급자 | `auth.oidc.reauthPrompt` | 알아 둘 것 |
+|---|---|---|
+| Keycloak | `auto`(기본, `login`을 보냄) | 클라이언트의 `basic` 스코프를 두세요. `auth_time`이 여기서 나옵니다. Keycloak 뒤에 다른 공급자를 두었으면 그 ID 공급자 설정의 **Prompt**를 `select_account`로 두세요. **Pass max_age**를 켰는데 위쪽 공급자가 `auth_time`을 안 주면 로그인이 실패합니다. |
+| Microsoft Entra ID | `auto`(기본, `login`을 보냄) | `auth_time`은 선택 클레임입니다. Token configuration에서 더하세요. |
+| Google | `auto`(기본, `select_account`를 보냄) | Google은 `prompt=login`을 받지 않고 `auth_time`도 보내지 않습니다. 계정을 고르는 것이 확인의 전부입니다. |
+
+마지막 수단으로 `auth.recentSignInMinutes: 0`이면 아무것도 묻지 않습니다.
 
 ### Keycloak
 
@@ -154,7 +189,7 @@ auth:
   - `auth.oidc.entraGroups.enabled`를 켜면(기본 꺼짐) Microsoft Graph에서 그룹을 조회해 로그인을 진행할 수 있습니다. 이 기능을 사용하지 않을 때는 다음 두 방법 중 하나로 설정하세요.
   - 애플리케이션에 할당한 그룹만 전송하려면 groups claim에서 **Groups assigned to the application**을 선택하세요(매니페스트의 `groupMembershipClaims: ApplicationGroup`). 매핑할 그룹을 엔터프라이즈 애플리케이션에 할당하세요. 중첩 그룹은 포함되지 않습니다.
   - 앱 역할을 사용하려면 앱 등록에서 역할을 만들어 사용자나 그룹에 할당하세요. `auth.oidc.claims.groups: roles`를 설정하고 `roleMapping`·`clusterGroupMapping`에는 그룹 대신 앱 역할 값을 지정하세요.
-- Microsoft Graph에서 그룹 읽기(`auth.oidc.entraGroups`): ID 토큰에 그룹 목록 없이 `_claim_names`에 클레임 이름만 있으면 auth-service가 로그인 시 받은 액세스 토큰으로 사용자 그룹을 조회합니다(`POST https://graph.microsoft.com/v1.0/me/getMemberGroups`). 조회한 그룹 중 `roleMapping`·`clusterGroupMapping`·`clusterGroupPrefix`에서 사용하는 그룹을 역할 매핑에 반영한 뒤 로그인을 계속합니다. 토큰에 그룹 목록이 들어 있으면 Graph를 조회하지 않습니다.
+- Microsoft Graph에서 그룹 읽기(`auth.oidc.entraGroups`): ID 토큰에 그룹 목록 없이 `_claim_names`에 클레임 이름만 있으면 auth-service가 로그인 시 받은 액세스 토큰으로 사용자 그룹을 조회합니다(`POST https://graph.microsoft.com/v1.0/me/getMemberGroups`). 조회한 그룹 중 `roleMapping`·`clusterGroupMapping`·`clusterGroupPrefix`·`clusterAddonGroupMapping`·`clusterAddonGroupPrefix`에서 사용하는 그룹을 역할 매핑에 반영한 뒤 로그인을 계속합니다. 토큰에 그룹 목록이 들어 있으면 Graph를 조회하지 않습니다.
   - Microsoft Graph에서 그룹을 조회하려면 액세스 토큰에 위임 권한 `User.Read`가 필요합니다. scope에 이 권한을 추가하세요(`auth.oidc.scopes: [openid, email, profile, User.Read]`).
   - `securityGroupsOnly: true`(기본)이면 groups claim의 **Security groups**와 같이 보안 그룹만 조회합니다. `false`이면 사용자가 속한 모든 그룹을 조회합니다.
   - `graphUrl`에는 Microsoft Graph 주소를 지정하세요. 국가별 클라우드를 사용하면 해당 클라우드의 주소를 지정합니다. auth-service는 리다이렉트를 따라가지 않으므로 토큰을 지정한 주소에만 전송합니다.
@@ -193,6 +228,7 @@ Kubeast는 impersonation으로 로그인한 사용자의 요청을 대상 클러
 | `oidc_exchange` | code를 토큰으로 교환하지 못했습니다 | client secret과 redirect URI가 등록값과 일치하는지 확인 |
 | `oidc_token` | ID 토큰 없음 또는 검증 실패(서명·audience·만료·nonce) | `clientId`, 시계, 2048비트 미만 공급자 키를 알리는 auth-service 로그(§1) |
 | `oidc_account_conflict` | 공급자가 보낸 사용자 이름이 이메일 주소 형식이 아니며 기존 비밀번호 계정의 이름과 일치합니다 | 공급자에서 사용자 이름을 바꾸거나 `claims.email`에 이메일 주소가 들어 있는 클레임을 지정하세요. 기존 계정은 계속 비밀번호로 로그인할 수 있습니다 |
+| `oidc_account_off` | 꺼 둔(`admin.enabled: false`) 기본 admin(`admin.email`)의 주소입니다. 계정을 만들거나 고치지 않습니다 | 다른 사람으로 로그인하거나 계정을 다시 켜세요([설정](configuration.md#기본-admin-끄기)) |
 | `oidc_no_email` | 이메일 클레임 없음 | scope `email`, `claims.email` |
 | `oidc_email_unverified` | `email_verified=false` | 공급자의 메일 확인 |
 | `oidc_domain` | 이메일 도메인이 `allowedDomains` 목록에 없습니다 | 허용 도메인 설정 |

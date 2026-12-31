@@ -123,8 +123,43 @@ func (h *Handler) GetPodPage(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("offset must be 0 or more and limit 1 to %d", k8s.PodPageMaxLimit))
 		return
 	}
+	q.Passive = queryParam(r, "passive", "") == "1"
+	q.App, q.AppRefresh = queryParam(r, "app", ""), queryParam(r, "refresh", "") == "1"
 	raw, err := h.svc.GetPodPageJSON(r.Context(), q)
+	if q.Passive && writePassiveListFailure(w, err) || q.App != "" && writeAppFilterFailure(w, err) {
+		return
+	}
 	h.writePodAnswer(w, r, raw, err)
+}
+
+// writePassiveListFailure answers the three failures of a passive page, each with a code a screen tells them by.
+func writePassiveListFailure(w http.ResponseWriter, err error) bool {
+	var tooMany *k8s.TooManyPodsError
+	var tooManyObjects *k8s.TooManyWorkloadsError
+	switch {
+	case errors.As(err, &tooMany):
+		body := map[string]any{"detail": tooMany.Error(), "code": "too_many_pods", "max": tooMany.Max}
+		if tooMany.About > 0 {
+			body["about"] = tooMany.About
+		}
+		response.JSON(w, http.StatusUnprocessableEntity, body)
+	case errors.As(err, &tooManyObjects):
+		body := map[string]any{"detail": tooManyObjects.Error(), "code": "too_many_objects", "max": tooManyObjects.Max}
+		if tooManyObjects.About > 0 {
+			body["about"] = tooManyObjects.About
+		}
+		response.JSON(w, http.StatusUnprocessableEntity, body)
+	case errors.Is(err, k8s.ErrPassiveBusy):
+		w.Header().Set("Retry-After", strconv.Itoa(int(k8s.PassiveBusyRetryAfter.Seconds())))
+		response.JSON(w, http.StatusServiceUnavailable, map[string]string{"detail": k8s.ErrPassiveBusy.Error(), "code": "busy"})
+	case errors.Is(err, k8s.ErrPodsSlow):
+		response.JSON(w, http.StatusGatewayTimeout, map[string]string{"detail": k8s.ErrPodsSlow.Error(), "code": "slow"})
+	case errors.Is(err, k8s.ErrWorkloadsSlow):
+		response.JSON(w, http.StatusGatewayTimeout, map[string]string{"detail": k8s.ErrWorkloadsSlow.Error(), "code": "slow"})
+	default:
+		return false
+	}
+	return true
 }
 
 // podNamespaceList is ?namespaces=a,b as the page takes it: names of namespaces, no repeat, sorted so the same choice in
@@ -163,6 +198,33 @@ func (h *Handler) GetPodNodeSummary(w http.ResponseWriter, r *http.Request) {
 // (namespace, revision).
 func (h *Handler) GetPodMap(w http.ResponseWriter, r *http.Request) {
 	raw, err := h.svc.GetPodMapJSON(r.Context(), queryParam(r, "namespace", ""), queryParam(r, "revision", ""))
+	h.writePodAnswer(w, r, raw, err)
+}
+
+// GetPodLabels handles GET /api/v1/pods/labels: the label names of the pods the caller may see, or with key= that
+// name's values (namespace or namespaces as pods/page takes them, q).
+func (h *Handler) GetPodLabels(w http.ResponseWriter, r *http.Request) {
+	q := k8s.PodLabelQuery{Key: queryParam(r, "key", ""), Search: queryParam(r, "q", "")}
+	if namespace := queryParam(r, "namespace", ""); namespace != "" {
+		q.Namespaces = []string{namespace}
+	}
+	if raw := queryParam(r, "namespaces", ""); raw != "" {
+		if len(q.Namespaces) > 0 {
+			response.Error(w, http.StatusBadRequest, "namespace and namespaces cannot both be given")
+			return
+		}
+		names, msg := podNamespaceList(raw)
+		if msg != "" {
+			response.Error(w, http.StatusBadRequest, msg)
+			return
+		}
+		q.Namespaces = names
+	}
+	if q.Key != "" && len(validation.IsQualifiedName(q.Key)) > 0 {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("key: %q is not a label name", q.Key))
+		return
+	}
+	raw, err := h.svc.GetPodLabelsJSON(r.Context(), q)
 	h.writePodAnswer(w, r, raw, err)
 }
 
@@ -559,7 +621,11 @@ func (h *Handler) retryStreamPodLogs(ctx context.Context, w http.ResponseWriter,
 		errMsg := err.Error()
 		if !logNotStartedYet(errMsg) || attempt >= maxRetries {
 			slog.Error("stream pod logs failed", "err", err)
-			fmt.Fprintf(w, "event: error\ndata: %s\n\n", escapeSSE(response.Public(err)))
+			reason := response.Public(err)
+			if body := credentialsRefusal(w, err); body != nil {
+				reason = fmt.Sprint(body["detail"])
+			}
+			fmt.Fprintf(w, "event: error\ndata: %s\n\n", escapeSSE(reason))
 			flusher.Flush()
 			return nil, err
 		}

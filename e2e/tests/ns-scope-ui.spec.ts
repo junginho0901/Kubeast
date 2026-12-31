@@ -63,7 +63,7 @@ test.describe('namespace-scoped grants in the UI', () => {
       await expect.poll(async () => {
         const grants = await (await request.get(`/api/v1/auth/admin/users/${userId}/cluster-grants`, { headers: bearer(admin) })).json()
         return (grants as { cluster_id: string; role: string; namespaces?: string[] }[]).find((g) => g.cluster_id === CLUSTER)
-      }, { timeout: 10_000 }).toEqual({ cluster_id: CLUSTER, role: 'Read', namespaces: ['api', 'web'] })
+      }, { timeout: 10_000 }).toEqual({ cluster_id: CLUSTER, role: 'Read', namespaces: ['api', 'web'], addons: [] })
       // The box shows the normalized list after the grant is read back.
       await expect(box).toHaveValue('api, web')
 

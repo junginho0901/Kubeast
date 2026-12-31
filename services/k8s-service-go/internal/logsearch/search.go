@@ -433,7 +433,8 @@ type QueryRequest struct {
 	// without it one is refused with ErrNotLogQuery.
 	Metric bool
 	Step   time.Duration
-	// Sources asks a Loki for categorized labels, so each line gives the answer its FieldSources.
+	// Sources asks for the lines' levels and labels (Result.Streams) and, of a Loki, its categorized labels, so each
+	// line gives the answer its FieldSources.
 	Sources bool
 	// Instant, with Metric, reads a metric query at End alone (/loki/api/v1/query, Result.ResultType "vector"); a
 	// log query is refused (ErrNotMetricQuery, or the store's 400).

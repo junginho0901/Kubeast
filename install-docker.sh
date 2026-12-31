@@ -224,7 +224,7 @@ echo "  Default account:"
 echo "    ID:       admin"
 ADMIN_PW_DISPLAY=$(grep '^DEFAULT_ADMIN_PASSWORD=' "$ROOT/.env" | cut -d= -f2-)
 echo -e "    Password: ${BOLD}${ADMIN_PW_DISPLAY}${NC}"
-echo -e "    ${YELLOW}!! Login 후 즉시 비밀번호를 변경하세요.${NC}"
+echo -e "    ${YELLOW}!! 첫 로그인에서 새 비밀번호를 정합니다.${NC}"
 echo ""
 echo "  Next steps:"
 echo "    1. Open the URL above"

@@ -245,3 +245,21 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: the values have no auth.clusterRegisterCodes
+  - it: stops values without auth.tempPasswordHours, which 0.9.3 added, as v0.9.2's published defaults are
+    set:
+      auth.tempPasswordHours: null
+    asserts:
+      - failedTemplate:
+          errorPattern: the values have no auth.tempPasswordHours
+  - it: stops values without auth.recentSignInMinutes, which 0.9.3 added
+    set:
+      auth.recentSignInMinutes: null
+    asserts:
+      - failedTemplate:
+          errorPattern: the values have no auth.recentSignInMinutes
+  - it: stops values without auth.oidc.reauthPrompt, which 0.9.3 added
+    set:
+      auth.oidc.reauthPrompt: null
+    asserts:
+      - failedTemplate:
+          errorPattern: the values have no auth.oidc.reauthPrompt

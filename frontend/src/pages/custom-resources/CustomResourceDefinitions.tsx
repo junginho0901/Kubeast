@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type CRDInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -15,6 +16,7 @@ import { useForbidden } from '@/services/forbiddenStore'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge } from '@/components/ui/Badge'
@@ -47,10 +49,12 @@ export default function CustomResourceDefinitions() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: crds, isLoading, error: crdsError, refetch: readAgain } = useQuery({
+  const { data: listedCrds, isLoading, error: crdsError, refetch: readAgain } = useQuery({
     queryKey: ['custom-resources', 'crds'],
     queryFn: rowsFirst(() => api.getCRDs(false)),
   })
+  const appFilter = useAppFilter('customresourcedefinitions', { namespace: 'all', rows: listedCrds, listKey: ['custom-resources', 'crds'] })
+  const crds = appFilter.rows
   const crdsRefused = useForbidden('crds')
   const canCreate = useCanCreate('resource.crd.create', { group: 'apiextensions.k8s.io', resource: 'customresourcedefinitions' })
 
@@ -130,7 +134,7 @@ export default function CustomResourceDefinitions() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -146,7 +150,8 @@ export default function CustomResourceDefinitions() {
       source: 'base' as const,
       summary: `CustomResourceDefinition: ${total}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -161,12 +166,12 @@ export default function CustomResourceDefinitions() {
         }),
       },
     }
-  }, [crds, pagedItems, sortedItems.length, currentPage, rowsPerPage, searchQuery])
+  }, [crds, pagedItems, sortedItems.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['custom-resources', 'crds'], () => api.getCRDs(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['custom-resources', 'crds'], () => api.getCRDs(true))))
 
   const createYamlTemplate = `apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
@@ -217,9 +222,14 @@ spec:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small" className="w-full" placeholder={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind…')} aria-label={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind…')} value={searchQuery} onValueChange={setSearchQuery} />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small" className="w-full" placeholder={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind…')} aria-label={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind…')} value={searchQuery} onValueChange={setSearchQuery} />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-3 gap-3 shrink-0">
         {summaryCards.map(([label, value]) => (
@@ -233,45 +243,47 @@ spec:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={900}>
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('crdPage.table.name', 'Name')}</Th>
-                <Th width={180} {...sortHead('group')} sort={sortKey === 'group' && sortDir}>{tr('crdPage.table.group', 'Group')}</Th>
-                <Th width={160} className="col-optional" {...sortHead('version')} sort={sortKey === 'version' && sortDir}>{tr('crdPage.table.versions', 'Versions')}</Th>
-                <Th width={120} {...sortHead('scope')} sort={sortKey === 'scope' && sortDir}>{tr('crdPage.table.scope', 'Scope')}</Th>
-                <Th width={150} {...sortHead('kind')} sort={sortKey === 'kind' && sortDir}>{tr('crdPage.table.kind', 'Kind')}</Th>
-                <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('crdPage.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedItems.map((crd, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={crd.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'CustomResourceDefinition', name: crd.name }))}>
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{crd.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{crd.group}</span></td>
-                  <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={crdVersionsText(crd)}>{crdVersionsText(crd)}</span></td>
-                  <td className="py-3 px-4 text-xs">
-                    <Badge>{crd.scope}</Badge>
-                  </td>
-                  <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{crd.kind}</span></td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(crd.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={900}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('crdPage.table.name', 'Name')}</Th>
+                  <Th width={180} {...sortHead('group')} sort={sortKey === 'group' && sortDir}>{tr('crdPage.table.group', 'Group')}</Th>
+                  <Th width={160} className="col-optional" {...sortHead('version')} sort={sortKey === 'version' && sortDir}>{tr('crdPage.table.versions', 'Versions')}</Th>
+                  <Th width={120} {...sortHead('scope')} sort={sortKey === 'scope' && sortDir}>{tr('crdPage.table.scope', 'Scope')}</Th>
+                  <Th width={150} {...sortHead('kind')} sort={sortKey === 'kind' && sortDir}>{tr('crdPage.table.kind', 'Kind')}</Th>
+                  <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('crdPage.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={6} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedItems.map((crd, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined} key={crd.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'CustomResourceDefinition', name: crd.name }))}>
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{crd.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{crd.group}</span></td>
+                    <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={crdVersionsText(crd)}>{crdVersionsText(crd)}</span></td>
+                    <td className="py-3 px-4 text-xs">
+                      <Badge>{crd.scope}</Badge>
+                    </td>
+                    <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{crd.kind}</span></td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(crd.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={6} label={t('common.loading')} />}
 
-              {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={6} resource="crds" searching={!!searchQuery.trim()} error={Array.isArray(crds) || crdsRefused ? undefined : crdsError} onRetry={() => void readAgain()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />
-          </Table>
-        </div>
+                {sortedItems.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={6} resource="crds" searching={!!searchQuery.trim() || !!appFilter.app} error={Array.isArray(crds) || crdsRefused ? undefined : crdsError} onRetry={() => void readAgain()} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />
+            </Table>
+          </div>
 
-        <ListPager columnsId="custom-resources/definitions" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+          <ListPager columnsId="custom-resources/definitions" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

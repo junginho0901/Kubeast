@@ -9,9 +9,11 @@ import { ResultSection } from '@/components/ui/ResultSection'
 import { Card } from '@/components/ui/Card'
 import { TextField } from '@/components/ui/TextField'
 import { useConfirm } from '@/services/confirm'
+import { canEditOr } from '../access'
 import { libraryPanelsApi, inUseCount, panelFromLibrary, type LibraryPanelRow } from '../libraryPanels'
 import type { Panel } from '../model'
 import { errorText } from '../variableState'
+import { refusedViewOnlyBy } from '../writes'
 import { useDebounced } from './useDebounced'
 
 interface Props {
@@ -52,7 +54,10 @@ export default function LibraryPicker({ onPick, onClose }: Props) {
       await queryClient.invalidateQueries({ queryKey: ['dashboards', 'library'] })
     } catch (err) {
       const n = inUseCount(err)
-      setError(n !== null ? t('dashboards.library.inUse', { count: n }) : t('dashboards.library.failed', { reason: errorText(err) }))
+      // "view only" turned on since the list was read: said in the console's words, and the list is read again
+      const viewOnly = refusedViewOnlyBy(err)
+      if (viewOnly) void queryClient.invalidateQueries({ queryKey: ['dashboards', 'library'] })
+      setError(n !== null ? t('dashboards.library.inUse', { count: n }) : t('dashboards.library.failed', { reason: viewOnly ? t('dashboards.viewOnly.libraryDelete') : errorText(err) }))
     } finally {
       setBusy('')
     }
@@ -85,7 +90,9 @@ export default function LibraryPicker({ onPick, onClose }: Props) {
                   <ActionButton size="xsmall" onClick={() => setOpen(open === row.id ? null : row.id)} aria-expanded={open === row.id}>{t('dashboards.library.usedBy')}</ActionButton>
                 )}
                 <ActionButton size="xsmall" onClick={() => void pick(row)} loading={busy === `use:${row.id}`} disabled={busy !== ''} data-testid="library-use">{t('dashboards.library.use')}</ActionButton>
-                <ActionButton size="xsmall" variant="criticalWeak" onClick={() => void remove(row)} loading={busy === `delete:${row.id}`} disabled={busy !== ''} data-testid="library-delete">{t('dashboards.library.delete')}</ActionButton>
+                {canEditOr(row, true) && (
+                  <ActionButton size="xsmall" variant="criticalWeak" onClick={() => void remove(row)} loading={busy === `delete:${row.id}`} disabled={busy !== ''} data-testid="library-delete">{t('dashboards.library.delete')}</ActionButton>
+                )}
               </div>
               {open === row.id && uses.data && (
                 <ul className="mt-2 list-disc pl-5 text-xs text-fg-neutral" data-testid="library-uses">

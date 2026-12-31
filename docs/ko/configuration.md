@@ -14,6 +14,7 @@ global:
 admin:
   email: admin
   password: ""          # 비우면 자동 생성(secret에서 확인)
+  enabled: true         # false면 이 계정을 끕니다(아래 "기본 admin 끄기")
 
 # JWT 서명 키 — 비우면 설치할 때 생성해 Secret(kubeast-auth-keys)에 보관하고 upgrade 때 다시 씁니다.
 # 직접 관리하는 Secret(키 이름 jwt_private.pem)이 있으면 지정하세요.
@@ -26,8 +27,18 @@ auth:
   allowRegistration: false
   bootstrapDemoUsers: false
   passwordMinLength: 12
+  # 임시 비밀번호로 로그인할 수 있는 시간(0 = 제한 없음).
+  tempPasswordHours: 72
+  # Kubeast가 본인인지 다시 묻는 자리에서 로그인이 인정되는 분(0이면 안 묻음).
+  recentSignInMinutes: 15
+  # 싱글 사인온(oidc.md). 클러스터의 역할 위에 묶음(addon)을 얹어 주는 그룹(oidc.md "그룹에서 얹는 묶음 주기").
+  # 그룹 이름이 <접두><클러스터 id>:<묶음>이거나 <그룹>=<클러스터 id>:<묶음>으로 적은 그룹. 둘 다 비면 SSO는 묶음을 건드리지 않습니다.
+  oidc:
+    clusterAddonGroupPrefix: ""  # "kubeast:addon:"
+    clusterAddonGroupMapping: []  # [dev=alpha:dashboard-write]
   # 세션 쿠키 Secure(HTTPS에서만 전송). TLS 뒤(Ingress, Gateway API)에서는 true로 두세요.
   # localhost가 아닌 주소를 plain http로 쓸 때만 false로 바꿉니다. 이때 true로 두면 로그인 쿠키가 버려집니다.
+  # true면 로그인 쿠키 이름이 __Host-kubeast.token, false면 kubeast.token입니다(security-audit.md).
   cookieSecure: true
   # 클러스터에는 로그인한 사용자 본인(이메일)으로 impersonation합니다.
   # 최종 판단은 클러스터 RBAC이 하고, K8s audit에 사용자가 남습니다.
@@ -296,7 +307,7 @@ ai:
     pii: false             # true면 이메일 주소와 전화·주민등록·카드 번호도 가립니다
     numbered: false        # (alpha) redaction.pii와 함께: 개인 값 네 종류를 채팅 답·조사마다 종류와 번호로(<PHONE_1>), 그 글자를 담은 쓰기는 거절.
                            # 물은 사람의 채팅 답에는 그 자리에 값이 보임. 끄면 한 글 안의 <EMAIL_n>과 <REDACTED:phone>·<REDACTED:rrn>·<REDACTED:card>, 값 안 보임
-    disable: []            # 뺄 규칙: key_name, private_key, url_credentials, authorization, jwt, aws_key, provider_key, email, phone, rrn, card.
+    disable: []            # 뺄 규칙: key_name, private_key, url_credentials, authorization, jwt, aws_key, provider_key, email, phone, rrn, card. private_key를 빼면 로그의 <REDACTED:pem> 줄(BEGIN 없이 키 본문 모양인 base64 줄, pem으로 셈)도 가리지 않습니다.
                            # 화면과 감사 로그의 오류 글, debugDump 줄은 enabled와 disable의 값과 상관없이 모든 자격 증명 규칙으로 가립니다
   timelineChanges: true   # (alpha) AI 도구 timeline의 changes 보기(기간 동안 바뀐 것, 값은 읽지 않음)와 그것을 먼저 보라는 채팅 지시를 켭니다
   timelineChangesMore: true # (alpha) 그 보기가 지정한 네임스페이스에서 만들어진 Job, NetworkPolicy·Service 쓰기, 레플리카 수 변경도 답합니다
@@ -539,7 +550,7 @@ postgresql:
   user: kubeast
   password: ""          # 비우면 설치 때 생성하고 업그레이드해도 유지합니다(secret에서 확인). 외부 DB(enabled: false)면 필수입니다
   database: kubeast
-  sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # 각 서비스가 연결한 뒤 SET으로 거는 PostgreSQL statement_timeout, lock_timeout, idle_in_transaction_session_timeout입니다(마이그레이션은 역할(role)에 걸려 있어도 앞의 둘 없이 돕니다). 0이면 걸지 않습니다. RDS Proxy 뒤에서는 SET이 세션을 고정(pinning)하니 0으로 두고 프록시의 초기화 쿼리나 데이터베이스 역할(role)에 거세요. PgBouncer는 session 풀링으로만 쓰세요. transaction 풀링은 트랜잭션 사이에 서버 연결을 다른 클라이언트에게 넘기므로 SET이나 세션 advisory lock(마이그레이션, 감사 디스패처, 보존 기간 정리, k8s-service 상태 확인 잠금)이 그것을 건 클라이언트에 남지 않습니다
+  sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # 각 서비스가 연결한 뒤 SET으로 거는 PostgreSQL statement_timeout, lock_timeout, idle_in_transaction_session_timeout입니다(마이그레이션은 역할(role)에 걸려 있어도 앞의 둘 없이 돕니다). 0이면 걸지 않습니다. RDS Proxy 뒤에서는 SET이 세션을 고정(pinning)하니 0으로 두고 프록시의 초기화 쿼리나 데이터베이스 역할(role)에 거세요. dashboards-service는 자기 연결에서 PostgreSQL의 JIT도 끕니다. 셋이 모두 0이면 아무것도 보내지 않으니 역할에 `jit = off`를 두고, 데이터베이스 URL에 `jit`가 적혀 있으면 그 값을 씁니다. PgBouncer는 session 풀링으로만 쓰세요. transaction 풀링은 트랜잭션 사이에 서버 연결을 다른 클라이언트에게 넘기므로 SET이나 세션 advisory lock(마이그레이션, 감사 디스패처, 보존 기간 정리, k8s-service 상태 확인 잠금)이 그것을 건 클라이언트에 남지 않습니다
   pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 }, dashboardsService: { maxConns: 5 }, k8sServiceQuery: { maxConns: 3 } }  # 파드 하나의 연결 수입니다. 차트의 PostgreSQL이면 파드들(롤아웃 때 하나 더, 오토스케일링의 maxReplicas 포함)이 maxConnections보다 많이 열 수 있을 때 설치가 멈추고, 외부 데이터베이스면 NOTES가 그 합을 보여 주니 그쪽 max_connections와 비교하세요. dashboardsService는 modules.dashboards.enabled일 때만, k8sServiceQuery는 그 queryPool까지 켜졌을 때만 셉니다(서비스마다 3대에 모듈을 켜면 306이니 maxConnections를 올리세요)
   maxConnections: 300   # 차트 PostgreSQL의 max_connections
 # 데이터베이스가 행을 보관하는 날 수. 서비스가 시작할 때 한 번, 그 뒤 날마다 지난 행을 지웁니다. 채팅은 session-service가, 나머지는 auth-service가 지웁니다. 0이면 계속 보관합니다(database-backup-restore.md "보존 기간")
@@ -797,7 +808,7 @@ serviceKnowledge:
 # 멀티클러스터 부하/장애 격리 튜닝
 multicluster:
   maxClusters: 20
-  maxClustersPerPanel: 10   # dashboards 모듈: `*` 대시보드의 패널 하나가 읽는 최대 클러스터 수. 화면의 한도이고 권한의 경계가 아님
+  maxClustersPerPanel: 10   # `*` 대시보드의 패널 하나(dashboards 모듈)와, Fleet의 Resources 탭이 있으면 그 탭이 각각 한 번에 읽는 최대 클러스터 수. Fleet의 Overview는 그 사람이 접근할 수 있는 클러스터를 모두 읽음. 모듈이 꺼져도 화면에 내려 줌. 권한의 경계가 아님
   healthcheckIntervalSec: 60   # 0 = 상태 점검 안 함. 이때 클러스터는 "healthy"가 아니라 "unknown"으로 보임
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # 클러스터 차단기를 여는, API 서버에 닿지 못한(어느 호출도 응답을 받지 못한) 연속 요청 수. 0 = 끔, 어떤 요청도 바로 실패시키지 않음
@@ -887,6 +898,65 @@ postgresql:
 
 - 모드를 바꾸면 ConfigMap이 바뀌므로, 그 체크섬을 쓰는 Deployment의 파드가 모두 다시 뜹니다.
 
+## 기본 admin 끄기
+
+`admin.enabled: false`(auth-service `DEFAULT_ADMIN_ENABLED`, Docker Compose도 같은 이름)는 주소가 `admin.email`과 글자까지 같은 계정 하나를 끕니다. 기본값은 `true`이고, `true`나 `false`가 아닌 값이면 렌더와 auth-service가 멈춥니다. 계정은 지우지 않습니다.
+
+꺼져 있는 동안 비밀번호 로그인은 틀린 비밀번호와 같은 답을 받고, 토큰 갱신과 API 키 교환은 거절되고, MCP 앱은 토큰을 받지 못하고, 같은 주소의 SSO 로그인은 거절되고(`oidc_account_off`), 관리자의 비밀번호 재설정도 거절되고, `--email` 없는 `reset-admin`은 거절되고, 이 계정이 주인인 알림 규칙은 주인이 잠겼다고 알립니다. auth-service는 시작할 때와 그 뒤 10분마다 이 계정이 이미 받은 토큰을 끝냅니다. 전에 연결한 MCP 앱은 다시 켠 뒤에 다시 연결해야 할 수 있습니다.
+
+쓸 수 있는 관리자는 계정 등급이 모든 권한(`*`, Admin 역할처럼)을 주는 다른 계정 가운데 휴면 잠금이 아니고 들어올 수 있는 계정입니다. `auth.passwordLogin`이 `on`이면 [임시](#임시-비밀번호)가 아닌 비밀번호로 들어올 수 있고, SSO는 지금 공급자로 들어온 적이 있어야 합니다(공급자가 만들었고 로그인 기록이 없는 계정도 셉니다). 공급자가 그 사람을 지웠거나 막았는지, 다음 그룹 맞추기로 관리 역할이 빠지는지는 Kubeast가 알 수 없습니다. 그룹에서 관리 역할을 받는 사람은 그룹부터 확인하세요. 기본 admin이 꺼져 있는 동안 다음과 같이 동작합니다.
+
+- `auth.passwordLogin: admin-only`이거나, `auth.oidc.enabled` 없이 `auth.passwordLogin: off`이면 렌더와 auth-service가 멈춥니다.
+- 쓸 수 있는 관리자가 없어지거나, `admin.users.update`를 가지고 들어올 수 있는 계정이 하나도 없어지는 변경은 거절합니다(409 `last_admin`). 계정 지우기, 계정 등급 바꾸기(한 명 · 여러 명), 역할의 권한 고치기, 비밀번호 재설정(자기 것과 남의 것)입니다. 계정 화면에서 자기 비밀번호를 바꾸는 일은 막지 않습니다.
+- `auth.oidc.roleMapping`이나 `auth.oidc.defaultRole`이 가리키는 역할은 이름을 바꾸거나 지울 수 없습니다(409 `sso_role_name`). 값을 먼저 고치세요.
+- 쓸 수 있는 관리자가 없으면 auth-service가 경고를 남깁니다. 시작은 합니다. 휴면 잠금과 SSO 역할 동기화는 막지 않습니다.
+
+끄는 순서는 이렇습니다. 다른 관리자를 만들고, 그 계정으로 들어가 사용자 관리가 열리는지 확인하고, 기본 admin의 API 키와 알림 규칙을 옮긴 뒤 값을 바꿉니다. SSO로만 로그인하는 설치는 계정을 켜 두고 `auth.passwordLogin: admin-only`로 두는 것을 먼저 권합니다. 끄기 전에 아래 명령을 돌릴 수 있는 사람이 있는지 확인하세요.
+
+| 상황 | 되돌아오는 길 |
+| --- | --- |
+| SSO가 고장 났고 비밀번호 관리자가 따로 있음 | 그 계정으로 로그인(`auth.passwordLogin: on`) |
+| SSO가 고장 났고 비밀번호 관리자가 없음 | `helm upgrade <release> <chart> -f <지금 값 파일> --set admin.enabled=true --set auth.passwordLogin=admin-only`. 값 파일이 없으면 `-f` 대신 `--reuse-values`. 비밀번호를 모르면 `reset-admin` |
+| GitOps가 값을 관리함 | 저장소의 값을 고칩니다. 급하면 자동 동기화를 먼저 멈추고 위 명령을 씁니다. 멈추지 않으면 바로 되돌려집니다 |
+| 값을 올릴 수 없음 | `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED=true PASSWORD_LOGIN=admin-only`. 값을 올린 뒤 `kubectl -n <namespace> set env deploy/auth-service DEFAULT_ADMIN_ENABLED- PASSWORD_LOGIN-`으로 지웁니다. 배포로는 지워지지 않고, 남아 있으면 `admin.enabled: false`여도 계정이 열려 있습니다 |
+| 관리자 역할을 가진 사람이 없고 SSO는 됨 | `reset-admin --email <SSO 계정>`(역할만 줍니다). `auth.oidc.syncRoles`(기본값)이고 공급자가 그룹을 보내면 다음 로그인 때 그룹의 역할로 돌아갑니다. 그룹이나 `auth.oidc.roleMapping`을 고치거나 기본 admin을 다시 켜세요 |
+| 관리자 역할을 가진 사람이 없고 `auth.passwordLogin`이 `on` | `reset-admin --email <비밀번호 계정>` |
+
+`admin.email`을 바꾸면 옛 계정은 보통 계정으로 남고 새 주소의 계정이 새로 만들어집니다. 0.9.3보다 옛 판은 이 값을 모르므로, 옛 판으로 되돌리면 기본 admin이 다시 열립니다.
+
+## 임시 비밀번호
+
+다른 사람이 정한 비밀번호는 임시 비밀번호입니다. 관리자의 비밀번호 재설정, `must_change_password`로 만든 계정(Users 화면은 기본으로 체크, API는 기본 꺼짐), 처음 시작할 때나 `reset-admin`이 만든 기본 admin의 비밀번호가 여기에 해당합니다. 임시 비밀번호로는 세션이 생기지 않습니다. `POST /api/v1/auth/login`은 403 `password_change_required`로 답하고, 같은 요청에 `new_password`를 담으면 본인의 비밀번호를 저장하고 로그인합니다. 로그인 화면은 두 번째 단계에서 새 비밀번호를 받습니다. 0.9.3 전부터 있던 계정은 임시가 아니며, 되돌린 옛 판이 쓴 비밀번호도 임시가 아닙니다.
+
+| 값 | auth-service 변수(Docker Compose도 같음) | 기본값 | 뜻 |
+| --- | --- | --- | --- |
+| `auth.tempPasswordHours` | `TEMP_PASSWORD_HOURS` | 72 | 임시 비밀번호로 로그인할 수 있는 시간, 0~720. `0`이면 제한 없음. `admin.email` 계정은 누가 비밀번호를 정했든 제한이 없습니다 |
+| `admin.changeAtFirstSignIn` | `DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN` | true | 기본 admin의 첫 비밀번호와 `reset-admin`이 만든 비밀번호를 임시로 둡니다. 스크립트가 Secret의 비밀번호로 로그인하는 설치는 `false` |
+
+| `POST /api/v1/auth/login`의 답 | 뜻 |
+| --- | --- |
+| 403 `password_change_required` | 임시 비밀번호가 맞습니다. `min_length`가 오고, 제한이 있으면 `expires_at`도 옵니다 |
+| 403 `temporary_password_expired` | 임시 비밀번호는 맞지만 기한이 지났습니다. 관리자가 다시 재설정합니다. 틀린 비밀번호는 보통의 401이므로 답으로 계정을 알 수 없습니다 |
+| 400 `password_unchanged` | `new_password`가 임시 비밀번호와 같습니다 |
+| 400 `password_*` | [비밀번호 규칙](security-audit.md)이 `new_password`를 거절했습니다 |
+| 400 `new_password_not_expected` | 임시가 아닌 비밀번호에 `new_password`를 보냈습니다 |
+| 500 `password_not_stored` | 새 비밀번호를 저장하지 못했습니다. 다시 해 주세요 |
+
+API로 계정을 만들거나 재설정한 뒤 그 비밀번호로 로그인하는 자동화는, 비밀번호가 임시이면 첫 로그인에 `new_password`를 보내야 합니다. 재설정은 API 키를 끝내지 않습니다. 임시 비밀번호는 SSO 로그인을 제한하지 않습니다.
+
+## 본인 다시 확인
+
+API 키를 만들 때와 MCP 클라이언트를 허락할 때는 최근에 본인을 증명했어야 합니다. 비밀번호나 SSO 로그인, 또는 확인이 `auth.recentSignInMinutes`보다 오래되지 않아야 합니다. 토큰 갱신, 비밀번호 변경, 자기 비밀번호 재설정은 마지막으로 증명한 때를 그대로 옮깁니다. 0.9.3보다 앞서 한 로그인에는 그 때가 없어 처음 요청할 때 묻습니다. 이미 있는 API 키와 MCP 클라이언트는 계속 동작합니다.
+
+관리자 일 가운데에도 묻는 것이 있습니다. 그 계정이 비밀번호로 로그인할 수 있을 때: 계정 만들기(한 명, 파일), 비밀번호 재설정, `Pending` 계정 승인, 잠금 풀기. 늘: 관리 권한(`*`, `admin.*`)이 있는 계정 만들기와 비밀번호 재설정, 관리 권한이 있는 역할로 올리기, 그런 역할 만들기와 이름 바꾸기, 역할에 관리 권한 더하기. 파일로 만들기와 여러 명의 역할 바꾸기는 무엇을 쓰기 전에 한 번 묻습니다. 내리기, 권한 빼기, 지우기, 클러스터 역할, 접근 요청은 묻지 않습니다. API 키와 MCP 토큰에는 관리 권한이 없어 이 길들에서 받지 않습니다.
+
+| 값 | auth-service 환경 변수(Docker Compose도 같음) | 기본값 | 뜻 |
+| --- | --- | --- | --- |
+| `auth.recentSignInMinutes` | `RECENT_SIGN_IN_MINUTES` | 15 | 증명이 인정되는 분, 0~1440. `0`이면 안 묻습니다 |
+| `auth.oidc.reauthPrompt` | `OIDC_REAUTH_PROMPT` | `auto` | 로그인한 사람을 공급자에게 보내 본인을 다시 증명하게 할 때의 `prompt`: `auto`(`login`, 구글은 `select_account`), `login`, `select_account`, 빈 값(`max_age=60`만 보냄. `auth_time`을 늘 주는 공급자에서만 씁니다). 다른 값은 시작과 렌더가 거절합니다. [SSO 문서](oidc.md) 참고 |
+
+거절한 요청의 답은 403 `recent_sign_in_required`이고 `proved_at`(모르면 null), `max_age_minutes`, `ways`(`password`, `oidc`), `needs_new_sign_in`이 함께 옵니다.
+
 ## 새 값의 단계
 
 0.7.8부터는 릴리스에서 값을 추가하거나 기존 값의 뜻을 바꿀 때 그 값의 단계를 아래 표와 `values.yaml` 주석에 표시합니다.
@@ -913,6 +983,10 @@ postgresql:
 | `streams.*` | 끔 | alpha | kind 개발 환경에서 미검증 |
 | `ai.providers.claudeCode.maxConcurrentTotal`, `queueWaitSeconds`, `memoryLimit` | 0, 60, 2Gi | alpha | 프로바이더를 켠 시험 환경에서의 동작 |
 | `gateway.preStopSeconds` | null: `podShutdown.preStopSeconds`, 파드 IP로 보내는 AWS ALB 뒤에서는 25, Ingress에 등록 해제 지연 20초 | beta | 돌려 봄: EKS 1.35(2026-11-25)에서 `alb.ingress.kubernetes.io/target-type: ip`만 지정하고 차트가 설정한 25초와 20초를 사용했습니다. 게이트웨이 파드를 18번 교체하고(파드 하나와 둘), 서비스마다 파드가 둘인 노드를 한 번 비웠습니다. HPA로 게이트웨이를 셋으로 늘렸다가 줄이는 과정까지 로드 밸런서를 거친 요청은 모두 성공했습니다. |
+| `admin.enabled` | true | alpha | 끈 채로 시험 설치 |
+| `admin.changeAtFirstSignIn`, `auth.tempPasswordHours` | true, 72 | alpha | 임시 비밀번호로 시험 설치 |
+| `auth.recentSignInMinutes` | 15 | alpha | 기본값으로 시험 설치 |
+| `auth.oidc.reauthPrompt` | `auto` | alpha | 실제 공급자에서 값마다 |
 | `gateway.accessLog.upstreamTimes` | false | alpha | 돌려 봄: kind 개발 환경에서 기능을 켜고 100명이 동시에 화면을 열었습니다(2026-11-17). 접근 로그의 각 줄에 여섯 필드가 추가됐습니다. |
 | `multicluster.breakerConsecutiveFails`(0.7.8부터 `0`이면 차단기 끔), `multicluster.breakerOpenSec`(0.7.8부터 읽음) | 5, 30 | beta | kind 개발 환경에서 클러스터 연결을 끊었을 때의 동작 |
 | `multicluster.clusterHeaderWaitSec` | 20 | beta | kind 개발 환경에서 클러스터 연결을 끊었을 때의 동작, 큰 클러스터에서 가장 큰 목록의 조회가 늦게 시작할 때 대기 시간을 줄인 결과 |
@@ -976,7 +1050,7 @@ postgresql:
 | `ai.windowValuesGaugeAverage` | true | alpha | 시험함: `ai.windowValuesScoped` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 줄만 바뀌며(평균으로 낸 순위, 물을 때만 최고점, 지금 값을 물으면 지금 값) 새 글에 숫자·고정 구간·지표 이름이 없고 도구 설명은 그대로이며 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.causeDefectNamed` | true | alpha | 시험함: 끈 채로는 규칙이 전과 같은 바이트이고, 켜면 호출을 대고 원인을 말하라는 줄 다음에 한 줄이 더해지며 `ai.causeMode` 없이는 아무것도 하지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.alertWhyOrder` | true | alpha | 시험함: 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 Prometheus 줄 바로 다음에 한 줄이 더해지며(`ai.windowValues`가 그 줄에 붙이는 글과는 따로), `ai.causeMode` 없이도 되고 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
-| `ai.issuesEndedByObject` | true | alpha | 시험함: 끈 채로는 이슈 점검의 행·JSON·질의가 전과 같은 바이트이고, `ai.causeDiscovery`와 함께 켜면 이벤트만 만든 행이 그 목록에 없는 객체에 대한 것이면 `gone`(timing.still no, background stopped), ReplicaSet 행은 `superseded`(더 새 리비전이 있고 모자란 파드가 없을 때) 또는 `scaled_to_zero`가 되며, 목록에 있는 파드, 같은 이유로 실패하는 새 파드, 1분이 안 된 이벤트가 가리키는 객체는 전과 같고, 읽을 수 없는 ReplicaSet 목록은 아무것도 바꾸지 않습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.issuesEndedByObject` | true | alpha | 시험함: 끈 채로는 이슈 점검의 행·JSON·질의가 전과 같은 바이트이고, `ai.causeDiscovery`와 함께 켜면 이벤트만 만든 행이 그 목록에 없는 객체에 대한 것이면 `gone`(timing.still no, background stopped), ReplicaSet 행은 `superseded`(더 새 리비전이 있고 모자란 파드가 없을 때) 또는 `scaled_to_zero`가 되며, 목록에 있는 파드, 같은 이유로 실패하는 새 파드, 1분이 안 된 이벤트가 가리키는 객체는 전과 같고, 읽을 수 없는 ReplicaSet 목록은 아무것도 바꾸지 않고, 목록은 Namespace 이름순으로 읽다가 5초에서 멈추며 못 읽은 Namespace를 `Collector` 행에 적습니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.silenceScopeAll` | true | alpha | 시험함: 끈 채로는 무음 답과 도구 설명이 전과 같은 바이트이고, 켜면 범위 all이나 pattern인 무음이 `this_cluster`에 세어지고(k8s-service는 pattern을 이 클러스터의 레이블 값이 맞을 때만 목록에 올립니다) 행마다 `applies_here`가 있으며 도구 설명이 범위 all·pattern 무음도 여기에 적용된다고 말합니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.alertWhyTiming` | true | alpha | 시험함: `ai.alertWhyOrder` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 그 줄 끝에 한 문장이 더해지며(새 줄 없음) 그 문장에 숫자가 없고 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.latencySourceFind` | false | alpha | 시험함: `ai.windowValuesScoped` 없이, 또는 그것을 켜고 이 값을 끈 채로는 프롬프트가 전과 같은 바이트이고, 켜면 추이 글 뒤에 한 문장이 더해지며 그 문장에 숫자·지표 이름·고정 구간이 없고 도구 설명은 그대로이며 원인 모드 프롬프트에도 실립니다(단위 시험). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |

@@ -70,7 +70,7 @@ var HygieneChecks = []HygieneCheck{
 	// Upgrade readiness (hygiene_upgrade.go): the target is the server minor + 1.
 	{"upgrade.removed-api.helm", HygieneCritical, "Deprecated API Migration Guide · Helm upgrade re-applies the stored manifest"},
 	{"upgrade.removed-api.crd", HygieneWarning, "CRD versioning: storage version migration"},
-	{"upgrade.deprecated-api.requests", HygieneWarning, "apiserver_requested_deprecated_apis · EKS upgrade insights"},
+	{"upgrade.deprecated-api.requests", HygieneWarning, "apiserver_requested_deprecated_apis (one API server's count) · EKS upgrade insights"},
 	{"upgrade.webhook.fail-closed", HygieneWarning, "Dynamic Admission Control: failurePolicy · KubePreflight WH-001/002/004"},
 	{"upgrade.pdb.blocks-drain", HygieneWarning, "Disruptions: PDB and drain · KubePreflight PDB-001"},
 	{"upgrade.node.skew", HygieneWarning, "Version Skew Policy: kubelet ≤ 3 minors behind, never newer"},
@@ -336,7 +336,12 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 		return HygieneReport{}, errNotLoaded
 	}
 	in := HygieneInput{Failed: map[string]bool{}}
+	// credentials the cluster stops taking while the lists are read: no report, so none can be signed
+	var refused error
 	ok := func(what string, err error) bool {
+		if apierrors.IsUnauthorized(err) {
+			refused = err
+		}
 		if err != nil {
 			in.Failed[what] = true
 			in.Collectors = append(in.Collectors, HygieneCollector{What: what, Error: response.Public(err)})
@@ -480,6 +485,9 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 		if m, err := opts.HelmManifests(ctx); ok("helm", err) {
 			in.HelmManifests = m
 		}
+	}
+	if refused != nil {
+		return HygieneReport{}, refused
 	}
 	return EvaluateHygiene(in, opts), nil
 }

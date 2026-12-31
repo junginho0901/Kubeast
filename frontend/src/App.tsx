@@ -22,6 +22,7 @@ const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
 // An AI agent's sign-in lands here (chart mcp.oauth.enabled); the page says "not found" while that is off.
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'))
+const Reauth = lazy(() => import('./pages/Reauth'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 // A route's own check of the person (ModuleRoute.allows): anyone it refuses goes where a refused page goes.
@@ -66,6 +67,7 @@ function App() {
           <Routes>
           <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><ScreenBoundary place="screen" at="/setup"><Setup /></ScreenBoundary></RequireAdmin></RequireAuth>} />
           <Route path="/login" element={<Login />} />
+          <Route path="/reauth" element={<ScreenBoundary place="screen" at="/reauth"><Reauth /></ScreenBoundary>} />
           <Route path="/oauth/consent" element={<RequireAuth><ScreenBoundary place="screen" at="/oauth/consent"><OAuthConsent /></ScreenBoundary></RequireAuth>} />
           <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
             {/* the screens and the old addresses of the modules (modules/registry), each drawn while its module is on */}

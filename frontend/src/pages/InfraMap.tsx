@@ -22,7 +22,7 @@ import { failureText } from '@/utils/failureText'
 import { formatTime } from '@/utils/time'
 import InfraMapCanvas from './infra-map/InfraMapCanvas'
 import { layoutInfraMap } from './infra-map/layout'
-import { unreadLayers, type LayerRead, type MapOverLimit } from './infra-map/model'
+import { mapProblems, unreadLayers, type LayerRead, type MapOverLimit } from './infra-map/model'
 import { pagePalette } from './infra-map/palette'
 import { probe3d, type Probe } from './infra-map/probe'
 import SidePanel from './infra-map/SidePanel'
@@ -30,6 +30,8 @@ import { buildMap, useInfraMap } from './infra-map/useInfraMap'
 import { findSelected, linesOf, relatedTo, type Found } from './infra-map/view'
 
 const OVER: Record<MapOverLimit['what'], string> = { pods: 'Pods', nodes: 'Nodes', services: 'Services', entries: 'Ingresses, HTTPRoutes' }
+
+const MOST_PROBLEMS = 8
 
 export default function InfraMap() {
   const { t } = useTranslation()
@@ -85,6 +87,9 @@ export default function InfraMap() {
   const count = (state: 'error' | 'warn') => (model ? (['nodes', 'pods', 'services', 'entries'] as const).reduce((n, k) => n + model[k].filter((o) => o.state === state).length, 0) : 0)
   const errors = count('error')
   const warnings = count('warn')
+  // the chat is told which objects those are, the first ones where there are many
+  const problems = model ? mapProblems(model) : []
+  const named = problems.slice(0, MOST_PROBLEMS)
   const summary = model
     ? t('infraMap.summary', { defaultValue: '{{nodes}} nodes, {{pods}} pods, {{errors}} errors, {{warnings}} warnings', nodes: model.nodes.length, pods: model.pods.length, errors, warnings })
     : ''
@@ -116,12 +121,12 @@ export default function InfraMap() {
       : overTitle
         ? { source: 'base' as const, summary: `${at}${overTitle} ${overLines.map((l) => l.text).join(' · ')}`, data: { over: map?.over } }
         : model
-          ? { source: 'base' as const, summary: `${at}${unread ? `not read, so not counted: ${unread} · ` : ''}${nodesUnread ? 'the node count is of the nodes the pods name · ' : ''}${summary}`, data: { selected: selected ? selectedId : null, errors, warnings, ...(unread ? { not_read: unread } : {}) } }
+          ? { source: 'base' as const, summary: `${at}${unread ? `not read, so not counted: ${unread} · ` : ''}${nodesUnread ? 'the node count is of the nodes the pods name · ' : ''}${summary}`, data: { selected: selected ? selectedId : null, errors, warnings, ...(named.length ? { problematic_items: named } : {}), ...(problems.length > named.length ? { problematic_scope: `the first ${named.length} only`, problematic_total: problems.length } : {}), ...(unread ? { not_read: unread } : {}) } }
           : null,
-    [summary, unread, nodesUnread, namespace, selectedId, !!selected, errorTitle, overTitle, overLines.map((l) => l.text).join()],
+    [summary, unread, nodesUnread, namespace, selectedId, !!selected, errorTitle, overTitle, overLines.map((l) => l.text).join(), JSON.stringify(named), problems.length],
   )
 
-  const openClusterView = <LinkButton size="sm" to="/cluster-view">Open Cluster View</LinkButton>
+  const openClusterView = <LinkButton size="sm" to="/cluster-view" className="inline-flex items-center">Open Cluster View</LinkButton>
   const description = t('infraMap.canvasLabel', { defaultValue: '3D map: {{summary}}. The list beside it has the same objects; Open Cluster View shows one node.', summary })
 
   return (

@@ -30,5 +30,5 @@ export function draftEnvelope(approval: Pick<ToolApproval, 'tool' | 'status' | '
     metadata: { ...metadata, id: '', version: 0, scope: { ...scope, cluster: scope.cluster || approval.cluster } },
   } as Dashboard
   const at = approval.created_at ?? new Date(0).toISOString()
-  return { dashboard, visibility: approval.args.visibility === 'shared' ? 'shared' : 'private', owner_user_id: '', created_at: at, updated_at: at }
+  return { dashboard, visibility: approval.args.visibility === 'shared' ? 'shared' : 'private', ...(approval.args.edit_access === 'owner' ? { edit_access: 'owner' as const } : {}), owner_user_id: '', created_at: at, updated_at: at }
 }

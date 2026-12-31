@@ -1,0 +1,663 @@
+### p1
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="3" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "3 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 3748%; web-b 3667%; canary-c 576252%."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@184f1d35" data-legend-side="below" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:76px;top:17px;width:499px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:76px;top:17px;width:499px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+      <div class="u-axis" style="height:50px;left:76px;top:150px;width:499px">
+      <div class="u-axis" style="height:133px;left:0px;top:17px;width:76px">
+   <p aria-live="polite" class="sr-only">
+   <div class="@e4a6ea41" data-testid="timeseries-legend-box">
+    <ul class="@113372a5" data-testid="timeseries-legend">
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",76,165
+fillText "1/15/26",76,183
+fillText "12:10am",159,165
+fillText "12:20am",242,165
+fillText "12:30am",326,165
+fillText "12:40am",409,165
+fillText "12:50am",492,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 76,150
+lineTo 76,160
+moveTo 159,150
+lineTo 159,160
+moveTo 242,150
+lineTo 242,160
+moveTo 326,150
+lineTo 326,160
+moveTo 409,150
+lineTo 409,160
+moveTo 492,150
+lineTo 492,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 76,17
+lineTo 76,150
+moveTo 159,17
+lineTo 159,150
+moveTo 242,17
+lineTo 242,150
+moveTo 326,17
+lineTo 326,150
+moveTo 409,17
+lineTo 409,150
+moveTo 492,17
+lineTo 492,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+textAlign="right"
+textBaseline="middle"
+fillText "0%",61,138
+fillText "250000%",61,102
+fillText "500000%",61,66
+fillText "750000%",61,30
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 76,138
+lineTo 66,138
+moveTo 76,102
+lineTo 66,102
+moveTo 76,66
+lineTo 66,66
+moveTo 76,30
+lineTo 66,30
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 76,138
+lineTo 575,138
+moveTo 76,102
+lineTo 575,102
+moveTo 76,66
+lineTo 575,66
+moveTo 76,30
+lineTo 575,30
+stroke 
+translate -0.5,-0.5
+translate 0.75,0.75
+strokeStyle="var(--color-series-1)"
+fillStyle="#0000"
+lineWidth=1.5
+save 
+clip path[rect 75.25,16.25,500.5,134.5]
+stroke path[lineTo 76,137;lineTo 118,138;lineTo 159,137;lineTo 201,138;lineTo 242,138;lineTo 284,138;lineTo 326,138;lineTo 367,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-2)"
+save 
+clip path[rect 75.25,16.25,500.5,134.5]
+clip path[rect 76,17,125,150;rect 326,12,249,160]
+stroke path[lineTo 76,136;lineTo 118,127;lineTo 159,133;lineTo 201,137;lineTo 326,125;lineTo 367,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-3)"
+save 
+clip path[rect 75.25,16.25,500.5,134.5]
+stroke path[lineTo 76,29;lineTo 118,112;lineTo 159,138;lineTo 201,139;lineTo 242,113;lineTo 284,74;lineTo 326,95;lineTo 367,55]
+restore 
+translate -0.75,-0.75
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(166px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(167px,122px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(167px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(167px,96px);width:6px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:178.333333px;maxWidth:min(28rem, calc(100vw - 10px));top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@e40c968d" data-pointed="true" data-series="2">
+      <span class="@b20605bc" style="background:var(--color-series-3)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "177142%"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-series-1)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "862%"
+== onMouseEnter on DIV  onMouseEnter
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;opacity:1;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,65.064,177.594,7559.405
+2026-01-15T00:05:00.000Z,30.767,797.954,1818.001
+2026-01-15T00:10:00.000Z,69.583,347.276,0
+2026-01-15T00:15:00.000Z,40.532,84.058,-12.5
+2026-01-15T00:20:00.000Z,8.623,,1771.421
+2026-01-15T00:25:00.000Z,14.267,,4484.725
+2026-01-15T00:30:00.000Z,1.755,937.073,3018.42
+2026-01-15T00:35:00.000Z,37.484,36.673,5762.515
+
+
+### p2
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="3" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "3 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 77.5; web-b 760; canary-c 3702."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@184f1d35" data-legend-side="below" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:52px;top:17px;width:523px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:52px;top:17px;width:523px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+      <div class="u-axis" style="height:50px;left:52px;top:150px;width:523px">
+      <div class="u-axis" style="height:133px;left:0px;top:17px;width:52px">
+   <p aria-live="polite" class="sr-only">
+   <div class="@e4a6ea41" data-testid="timeseries-legend-box">
+    <ul class="@113372a5" data-testid="timeseries-legend">
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",52,165
+fillText "1/15/26",52,183
+fillText "12:10am",139,165
+fillText "12:20am",226,165
+fillText "12:30am",314,165
+fillText "12:40am",401,165
+fillText "12:50am",488,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 52,150
+lineTo 52,160
+moveTo 139,150
+lineTo 139,160
+moveTo 226,150
+lineTo 226,160
+moveTo 314,150
+lineTo 314,160
+moveTo 401,150
+lineTo 401,160
+moveTo 488,150
+lineTo 488,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 52,17
+lineTo 52,150
+moveTo 139,17
+lineTo 139,150
+moveTo 226,17
+lineTo 226,150
+moveTo 314,17
+lineTo 314,150
+moveTo 401,17
+lineTo 401,150
+moveTo 488,17
+lineTo 488,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+textAlign="right"
+textBaseline="middle"
+fillText "0",37,139
+fillText "2500",37,107
+fillText "5000",37,75
+fillText "7500",37,44
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 52,139
+lineTo 42,139
+moveTo 52,107
+lineTo 42,107
+moveTo 52,75
+lineTo 42,75
+moveTo 52,44
+lineTo 42,44
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 52,139
+lineTo 575,139
+moveTo 52,107
+lineTo 575,107
+moveTo 52,75
+lineTo 575,75
+moveTo 52,44
+lineTo 575,44
+stroke 
+translate -0.5,-0.5
+translate 0.75,0.75
+strokeStyle="var(--color-series-1)"
+fillStyle="#0000"
+lineWidth=1.5
+save 
+clip path[rect 51.25,16.25,524.5,134.5]
+stroke path[lineTo 52,138;lineTo 96,138;lineTo 139,138;lineTo 183,137;lineTo 226,138;lineTo 270,138;lineTo 314,138;lineTo 357,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-2)"
+save 
+clip path[rect 51.25,16.25,524.5,134.5]
+clip path[rect 52,17,131,150;rect 314,12,261,160]
+stroke path[lineTo 52,127;lineTo 96,134;lineTo 139,136;lineTo 183,131;lineTo 314,130;lineTo 357,129]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-3)"
+save 
+clip path[rect 51.25,16.25,524.5,134.5]
+stroke path[lineTo 52,28;lineTo 96,78;lineTo 139,139;lineTo 183,139;lineTo 226,100;lineTo 270,63;lineTo 314,51;lineTo 357,92]
+restore 
+translate -0.75,-0.75
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(174px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(175px,122px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(175px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(175px,83px);width:6px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:186.333333px;maxWidth:min(28rem, calc(100vw - 10px));top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@e40c968d" data-pointed="true" data-series="2">
+      <span class="@b20605bc" style="background:var(--color-series-3)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "3064"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-series-1)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "40.5"
+== onMouseEnter on DIV  onMouseEnter
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;opacity:1;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,73.792,908.822,8700.214
+2026-01-15T00:05:00.000Z,46.5,361.087,4759.306
+2026-01-15T00:10:00.000Z,79.977,170.369,0
+2026-01-15T00:15:00.000Z,99.413,575.359,-12.5
+2026-01-15T00:20:00.000Z,40.502,,3064.086
+2026-01-15T00:25:00.000Z,73.863,,5970.647
+2026-01-15T00:30:00.000Z,74.078,687.525,6944.861
+2026-01-15T00:35:00.000Z,77.531,760.383,3702.297
+
+
+### p4
+== dom
+<div>
+ <div class="@fa9b8577" data-exemplars="0" data-series="3" data-testid="timeseries-panel">
+  <p class="sr-only" id="_id0_">
+   "3 series from 2026-01-15 00:00:00 to 2026-01-15 01:00:00. Latest: web-a 3748%; web-b 3667%; canary-c 576252%."
+   " "
+   "Left and right arrows move along the time; Escape hides the values."
+  <div class="@184f1d35" data-legend-side="below" data-testid="timeseries-body">
+   <div aria-describedby="_id0_" aria-label="Panel" class="@51708491" data-testid="timeseries-plot" role="group" tabindex="0">
+    <div class="uplot u-hz">
+     <div class="u-wrap" style="height:200px;width:600px">
+      <div class="u-under" style="height:133px;left:76px;top:17px;width:499px">
+      <canvas>
+      <div class="u-over" style="height:133px;left:76px;top:17px;width:499px">
+       <div class="u-cursor-x u-off" style="transform:translate(-10px,0px)">
+       <div class="u-cursor-y u-off" style="transform:translate(0px,-10px)">
+       <div class="u-select">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(-10px,-10px);width:6px">
+      <div class="u-axis" style="height:50px;left:76px;top:150px;width:499px">
+      <div class="u-axis" style="height:133px;left:0px;top:17px;width:76px">
+   <p aria-live="polite" class="sr-only">
+   <div class="@e4a6ea41" data-testid="timeseries-legend-box">
+    <ul class="@113372a5" data-testid="timeseries-legend">
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-a">
+        <span class="@9babac18" style="background:var(--color-series-1)">
+       <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+        <span class="truncate">
+         "web-a"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide web-b">
+        <span class="@9babac18" style="background:var(--color-series-2)">
+       <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+        <span class="truncate">
+         "web-b"
+     <li class="@ae86890f">
+      <div class="@8232644d">
+       <span class="@9229123c" data-testid="timeseries-legend-dot" title="Show or hide canary-c">
+        <span class="@9babac18" style="background:var(--color-series-3)">
+       <button aria-label="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" aria-pressed="true" class="@f9b086f3" data-testid="timeseries-legend-name" title="Show only canary-c (again: show all). Ctrl or Cmd: show or hide canary-c" type="button">
+        <span class="truncate">
+         "canary-c"
+== canvas
+clearRect 0,0,600,200
+fillStyle="var(--color-slate-400)"
+textAlign="center"
+textBaseline="top"
+fillText "12:00am",76,165
+fillText "1/15/26",76,183
+fillText "12:10am",159,165
+fillText "12:20am",242,165
+fillText "12:30am",326,165
+fillText "12:40am",409,165
+fillText "12:50am",492,165
+fillText "1:00am",575,165
+translate 0.5,0.5
+strokeStyle="var(--color-hairline)"
+fillStyle="var(--color-hairline)"
+lineWidth=1
+beginPath 
+moveTo 76,150
+lineTo 76,160
+moveTo 159,150
+lineTo 159,160
+moveTo 242,150
+lineTo 242,160
+moveTo 326,150
+lineTo 326,160
+moveTo 409,150
+lineTo 409,160
+moveTo 492,150
+lineTo 492,160
+moveTo 575,150
+lineTo 575,160
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 76,17
+lineTo 76,150
+moveTo 159,17
+lineTo 159,150
+moveTo 242,17
+lineTo 242,150
+moveTo 326,17
+lineTo 326,150
+moveTo 409,17
+lineTo 409,150
+moveTo 492,17
+lineTo 492,150
+moveTo 575,17
+lineTo 575,150
+stroke 
+translate -0.5,-0.5
+fillStyle="var(--color-slate-400)"
+textAlign="right"
+textBaseline="middle"
+fillText "0%",61,138
+fillText "250000%",61,102
+fillText "500000%",61,66
+fillText "750000%",61,30
+translate 0.5,0.5
+fillStyle="var(--color-hairline)"
+beginPath 
+moveTo 76,138
+lineTo 66,138
+moveTo 76,102
+lineTo 66,102
+moveTo 76,66
+lineTo 66,66
+moveTo 76,30
+lineTo 66,30
+stroke 
+translate -0.5,-0.5
+translate 0.5,0.5
+beginPath 
+moveTo 76,138
+lineTo 575,138
+moveTo 76,102
+lineTo 575,102
+moveTo 76,66
+lineTo 575,66
+moveTo 76,30
+lineTo 575,30
+stroke 
+translate -0.5,-0.5
+translate 0.75,0.75
+strokeStyle="var(--color-series-1)"
+fillStyle="#0000"
+lineWidth=1.5
+save 
+clip path[rect 75.25,16.25,500.5,134.5]
+stroke path[lineTo 76,137;lineTo 118,138;lineTo 159,137;lineTo 201,138;lineTo 242,138;lineTo 284,138;lineTo 326,138;lineTo 367,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-2)"
+save 
+clip path[rect 75.25,16.25,500.5,134.5]
+clip path[rect 76,17,125,150;rect 326,12,249,160]
+stroke path[lineTo 76,136;lineTo 118,127;lineTo 159,133;lineTo 201,137;lineTo 326,125;lineTo 367,138]
+restore 
+translate -0.75,-0.75
+translate 0.75,0.75
+strokeStyle="var(--color-series-3)"
+save 
+clip path[rect 75.25,16.25,500.5,134.5]
+stroke path[lineTo 76,29;lineTo 118,112;lineTo 159,138;lineTo 201,139;lineTo 242,113;lineTo 284,74;lineTo 326,95;lineTo 367,55]
+restore 
+translate -0.75,-0.75
+== pointer on chart 0
+       <div class="u-cursor-x" style="transform:translate(166px,0px)">
+       <div class="u-cursor-y" style="transform:translate(0px,67px)">
+       <div class="u-cursor-pt" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(167px,122px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(167px,-10px);width:6px">
+       <div class="u-cursor-pt" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;transform:translate(167px,96px);width:6px">
+    <div class="@8bec9295" data-testid="timeseries-readout" style="left:178.333333px;maxWidth:min(28rem, calc(100vw - 10px));top:12px">
+     <div class="text-fg-neutral-muted">
+      "2026-01-15 00:20:00"
+     <div class="@e40c968d" data-pointed="true" data-series="2">
+      <span class="@b20605bc" style="background:var(--color-series-3)">
+      <span class="truncate">
+       "canary-c"
+      <span class="ml-auto pl-2 font-mono">
+       "177142%"
+     <div class="@56bc0dd4" data-series="0">
+      <span class="@b20605bc" style="background:var(--color-series-1)">
+      <span class="truncate">
+       "web-a"
+      <span class="ml-auto pl-2 font-mono">
+       "862%"
+== onMouseEnter on DIV  onMouseEnter
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-1);borderColor:var(--color-series-1);height:6px;marginLeft:-3px;marginTop:-3px;opacity:1;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-2);borderColor:var(--color-series-2);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+       <div class="u-cursor-pt u-off" style="background:var(--color-series-3);borderColor:var(--color-series-3);height:6px;marginLeft:-3px;marginTop:-3px;opacity:0.3;transform:translate(-10px,-10px);width:6px">
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,65.064,177.594,7559.405
+2026-01-15T00:05:00.000Z,30.767,797.954,1818.001
+2026-01-15T00:10:00.000Z,69.583,347.276,0
+2026-01-15T00:15:00.000Z,40.532,84.058,-12.5
+2026-01-15T00:20:00.000Z,8.623,,1771.421
+2026-01-15T00:25:00.000Z,14.267,,4484.725
+2026-01-15T00:30:00.000Z,1.755,937.073,3018.42
+2026-01-15T00:35:00.000Z,37.484,36.673,5762.515
+
+
+### p5
+no body for unsupported
+
+### p7
+== dom
+<div>
+ <ul class="@e60537f0" data-calc="lastNotNull" data-testid="stat-panel" style="gridTemplateColumns:repeat(auto-fit, minmax(min(120px, 100%), 1fr))">
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,28.00 14.29,6.95 28.57,22.35 42.86,14.11 57.14,14.71 71.43,22.36 85.71,4.00 100.00,25.06 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,28.00 14.29,6.95 28.57,22.35 42.86,14.11 57.14,14.71 71.43,22.36 85.71,4.00 100.00,25.06" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-a">
+    "web-a"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="14.5 B">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="14.5 B">
+      "14.5"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " B"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 4.87 B to 83.4 B. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,4.00 14.29,28.00 28.57,10.03 42.86,8.23 57.14,22.15 71.43,6.17 85.71,23.76 100.00,27.45 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,4.00 14.29,28.00 28.57,10.03 42.86,8.23 57.14,22.15 71.43,6.17 85.71,23.76 100.00,27.45" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="web-b">
+    "web-b"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="64.3 B">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="64.3 B">
+      "64.3"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " B"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range 50.3 B to 660 B. State: ok."
+  <li class="@085d352d" data-layout="stacked" data-testid="stat-value" data-token="state-ok">
+   <svg aria-hidden="true" class="@236df797" data-testid="stat-sparkline" preserveAspectRatio="none" viewBox="0 0 100 30">
+    <g>
+     <polygon points="0.00,30 0.00,6.36 14.29,4.00 28.57,27.97 42.86,28.00 57.14,7.32 71.43,20.98 85.71,17.03 100.00,17.23 100.00,30" stroke="none" style="fill:color-mix(in srgb, var(--color-state-ok) 12%, transparent)">
+     <polyline fill="none" points="0.00,6.36 14.29,4.00 28.57,27.97 42.86,28.00 57.14,7.32 71.43,20.98 85.71,17.03 100.00,17.23" stroke-width="1.5" style="stroke:var(--color-state-ok)" vector-effect="non-scaling-stroke">
+   <span class="@7ed1ebb1" data-testid="stat-name" title="canary-c">
+    "canary-c"
+   <div class="@6d702713">
+    <span class="@9a81208f" data-testid="stat-figure" style="fontSize:100px" title="4.33 KiB">
+     <span class="@b7886883" data-testid="stat-number" style="color:var(--color-state-ok)" title="4.33 KiB">
+      "4.33"
+     <span class="@4eeeffdf" style="fontSize:40px">
+      " KiB"
+   <span class="sr-only" data-testid="stat-summary">
+    "Range -12.5 B to 9.66 KiB. State: ok."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,4.865,659.602,8915.838
+2026-01-15T00:05:00.000Z,73.742,50.259,9888.519
+2026-01-15T00:10:00.000Z,23.346,506.607,0
+2026-01-15T00:15:00.000Z,50.331,552.194,-12.5
+2026-01-15T00:20:00.000Z,48.375,198.842,8517.391
+2026-01-15T00:25:00.000Z,23.335,604.625,2883.429
+2026-01-15T00:30:00.000Z,83.412,157.883,4513.9
+2026-01-15T00:35:00.000Z,14.494,64.293,4429.54
+
+
+### classes
+@085d352d relative flex min-h-0 min-w-0 overflow-hidden rounded-xl px-2 pt-1 flex-col
+@113372a5 flex gap-x-3 gap-y-0.5 overflow-auto flex-wrap
+@184f1d35 flex min-h-0 min-w-0 flex-1 gap-2 flex-col
+@236df797 pointer-events-none absolute inset-x-0 bottom-0 h-[45%] min-h-4 w-full
+@4eeeffdf min-w-0 truncate font-medium
+@51708491 dash-plot relative min-h-0 min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-focus) 
+@56bc0dd4 flex items-center gap-1.5 whitespace-nowrap 
+@6d702713 relative flex min-h-0 min-w-0 flex-1 items-center justify-start 
+@7ed1ebb1 relative truncate text-xs text-fg-neutral-muted 
+@8232644d flex min-w-0 max-w-full items-center
+@8bec9295 hovercard pointer-events-none fixed z-20  z-30! w-max focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@9229123c flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40
+@9a81208f flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-fg-neutral
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@ae86890f group/vrow flex min-w-0 items-center gap-0.5
+@b20605bc inline-block h-2 w-2 shrink-0 rounded-full
+@b7886883 max-w-full shrink-0 truncate
+@e40c968d flex items-center gap-1.5 whitespace-nowrap font-semibold
+@e4a6ea41 flex min-h-0 flex-col text-xs text-fg-neutral-muted max-h-[35%]
+@e60537f0 grid h-full min-h-0 auto-rows-fr gap-2 overflow-auto
+@f9b086f3 flex min-h-6 min-w-6 max-w-full items-center rounded-sm px-1 hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@fa9b8577 flex h-full min-h-0 flex-col gap-2

@@ -16,9 +16,6 @@ import (
 // Fields of auth.TokenPayload this service's middleware leaves empty, and why
 // that does no harm. A new field is compared by default.
 var leftEmptyByTheMiddleware = map[string]string{
-	// The middleware compares "tv" itself and no handler reads the field: a token
-	// this service issues takes the version from the user's row.
-	"TokenVersion": "checked in the middleware, read by no handler",
 	// Only auth.LiveSessions reads it, for a connection held open past its token, and this service holds none.
 	"ExpiresAt": "this service holds no connection open past a token",
 }
@@ -26,7 +23,7 @@ var leftEmptyByTheMiddleware = map[string]string{
 // Both readers must see one token alike: a claim one of them forgets is a limit
 // the other services keep and this one drops.
 func TestAuthMiddlewareReadsATokenAsTheOtherServicesDo(t *testing.T) {
-	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +105,7 @@ func TestAuthMiddlewareReadsATokenAsTheOtherServicesDo(t *testing.T) {
 // A token from before the per-cluster format is refused by both, so neither
 // service treats it as a token with no permissions.
 func TestBothReadersRefuseAFlatPermissionClaim(t *testing.T) {
-	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	mgr, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +125,7 @@ func TestBothReadersRefuseAFlatPermissionClaim(t *testing.T) {
 
 func signed(t *testing.T, mgr *JWTManager, claims jwt.MapClaims) string {
 	t.Helper()
-	tok, err := mgr.sign(claims)
+	tok, err := mgr.signWith(claims, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

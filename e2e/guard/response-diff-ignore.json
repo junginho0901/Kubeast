@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "route": "^/api/v1/cluster/pods/(page|nodes)$",
+      "route": "^/api/v1/cluster/pods/(page|nodes|map)$",
       "cell": "^\\$\\.revision$",
       "why": "A token of the build's own informers that a poll sends back; each build has its own and no screen shows it.",
       "pr": "#651"
@@ -42,6 +42,18 @@
       "tailCopies": true,
       "why": "A lease's holder renews it on a timer: kube-apiserver its identity lease and the kubelet its node's lease every 10 seconds, Kyverno its kyverno-health lease, and leader election (kube-scheduler, kube-controller-manager, Kyverno's controllers) every 2 seconds. A build's first live frame stays open up to 15 seconds, so how many renewals fall inside it is timing, and one build's frames can hold a lease's events past the other build's last. Only those events are taken, whole, and only while all three frames hold the lease's first event; an event both builds' frames hold is still compared cell by cell, and so is a lease one frame lacks.",
       "pr": "#946"
-    }
+    },
+    {"route": "^/api/v1/cluster/applications$", "cell": "^(\\$status|\\$header\\.(content-type|x-kubeast-access)|\\$|\\$\\.(limited_to_namespaces|objects_read|read_at|not_read|kinds_not_read\\.\\$length|none\\.[A-Za-z]+|applications\\.\\$(length|order)|applications\\[.*))$", "newStatus": "^200$", "why": "The Applications read is new: the old build answers 404 page not found.", "pr": "e6a54fca51"},
+    {"route": "^(/api/v1/cluster/(namespaces/[^/]+/)?(ingresses|networkpolicies)(/all)?|live /api/v1/(namespaces/[^/]+/)?(ingresses|networkpolicies))$", "cell": "^\\$(\\.items)?\\[/[^\\]]+\\]\\.uid$", "why": "Ingress and NetworkPolicy rows carry their uid; no other cell of a row is taken.", "pr": "3822e44750"},
+    {"route": "^/api/v1/cluster/namespaces/[^/]+/(ingresses|networkpolicies)/[^/]+/describe$", "cell": "^\\$\\.uid$", "why": "The description of an Ingress or a NetworkPolicy carries its uid.", "pr": "3822e44750"},
+    {"route": "^/api/v1/auth/permissions$", "cell": "^\\$\\[Dashboards\\]\\.permissions(\\.\\$(length|order)$|\\[resource\\.dashboard\\.manage\\]\\.(key|description)$)", "addedRow": "resource.dashboard.manage", "why": "The catalog gains resource.dashboard.manage; the list cells pass only while the old list is the new one without it.", "pr": "9936b5fd4b"},
+    {"route": "^/api/v1/auth/permissions$", "cell": "^\\$\\[AI tools\\]\\.permissions(\\.\\$(length|order)$|\\[ai\\.tool\\.applications\\]\\.(key|description)$)", "addedRow": "ai.tool.applications", "why": "The catalog gains the applications read tool; the list cells pass only while the old list is the new one without it.", "pr": "d0b7c80301"},
+    {"route": "^/api/v1/auth/me$", "cell": "^\\$\\.(must_change_password|temp_password_expired)$", "why": "The signed-in user carries the temporary password state.", "pr": "ddb2ed9318"},
+    {"route": "^/api/v1/auth/me$", "cell": "^\\$\\.cluster_addons$", "why": "The signed-in user carries the add-on permissions held per cluster.", "pr": "137acfeedf"},
+    {"route": "^/api/v1/auth/admin/users$", "cell": "^\\$\\[[^\\]]+\\]\\.(must_change_password|temp_password_expired)$", "why": "The user list carries each account's temporary password state.", "pr": "ddb2ed9318"},
+    {"route": "^/api/v1/auth/admin/access-review$", "cell": "^\\$\\.cluster_roles\\[[^\\]]+\\]\\.addons\\.\\$length$", "why": "The access review lists the add-on permissions of each cluster role.", "pr": "56a4cc3a43"},
+    {"route": "^/api/v1/cluster/hygiene$", "cell": "^\\$\\.report\\.checks\\[upgrade\\.deprecated-api\\.requests\\]\\.refs$", "why": "The deprecated API request check says whose count it reads.", "pr": "b039335f89"},
+    {"route": "^/api/v1/cluster/hygiene$", "cell": "^\\$\\.report\\.findings\\[API/[^\\]]*\\]\\.message$", "why": "The deprecated API findings say whose requests were counted.", "pr": "939f90755b"},
+    {"route": "^/api/v1/cluster/features$", "cell": "^\\$\\.multiCluster\\.maxClustersPerPanel$", "why": "The features answer says how many clusters one panel may read.", "pr": "2c433a153b"}
   ]
 }

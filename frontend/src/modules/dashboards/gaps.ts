@@ -43,22 +43,25 @@ export function frameSteps(frames: readonly Frame[]): (number | undefined)[] {
 }
 
 /** The frames with an empty value at every step a series has no data for; a frame with no hole is the same object. */
-export function withGaps(frames: Frame[]): Frame[] {
+// `limits` are the holes (seconds), frame by frame, past which the line breaks whatever the step is (Disconnect values).
+export function withGaps(frames: Frame[], limits: readonly (number | undefined)[] = []): Frame[] {
   const steps = frameSteps(frames)
   return frames.map((given, k) => {
     const step = steps[k]
     if (!step || given.timeless || given.number || given.histograms) return given
     // rows sorted by a value or backwards are put in time order to find the holes; with none, they stay as they are
     const f = inTimeOrder(given)
-    if (!f.times.some((t, i) => i > 0 && t - f.times[i - 1] > step * GAP_STEPS)) return given
+    const limit = limits[k]
+    const broken = (t: number, before: number) => t - before > step * GAP_STEPS || (limit !== undefined && t - before > limit)
+    if (!f.times.some((t, i) => i > 0 && broken(t, f.times[i - 1]))) return given
     const times: number[] = []
     const values: (number | null)[] = []
     let left = FILL_MAX
     f.times.forEach((t, i) => {
       const before = f.times[i - 1]
-      if (i > 0 && t - before > step * GAP_STEPS) {
+      if (i > 0 && broken(t, before)) {
         const count = Math.ceil((t - before) / step - 0.5) - 1
-        if (count > left) {
+        if (count > left || count < 1) {
           times.push((before + t) / 2)
           values.push(null)
         } else {

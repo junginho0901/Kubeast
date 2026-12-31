@@ -61,6 +61,10 @@ type Levels struct {
 	Shapes *LineShapes `json:"shapes,omitempty"`
 	// Numbered is set where lines without a level the store keeps write one as a number.
 	Numbered *NumberedLevel `json:"numbered,omitempty"`
+	// StoredNumbers is set where values of Name are numbers of a known scale, which Filters then take too.
+	StoredNumbers *LevelNumbers `json:"stored_numbers,omitempty"`
+	// NoLevelNames are names like a level's that give none of the lines read one.
+	NoLevelNames []string `json:"no_level_names,omitempty"`
 	// Failed says why the lines were not read ("" = they were).
 	Failed string `json:"failed"`
 }
@@ -178,6 +182,9 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 				}
 			}
 		}
+		if count == 0 {
+			out.NoLevelNames = append(out.NoLevelNames, n)
+		}
 		if worded > best || (worded == best && (count > out.WithLevel || (count == out.WithLevel && count > 0 && kindRank[kind] < kindRank[out.Kind]))) {
 			out.Name, out.Kind, out.WithLevel, best = n, kind, count, worded
 		}
@@ -188,6 +195,7 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 		out.Numbered = s.numbered
 	}
 	if out.Name == "" {
+		numberFilters(out, vl)
 		return out, cut
 	}
 
@@ -210,9 +218,7 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 		return out.Values[i].Value < out.Values[j].Value
 	})
 	sort.Strings(out.Unclassified)
-	for class, words := range levelClasses() {
-		out.Filters[class] = nameFilter(vl, out.Name, words)
-	}
+	numberFilters(out, vl)
 	return out, cut
 }
 
@@ -231,11 +237,7 @@ func UnreadLevels(victoriaLogs bool, why string) *Levels {
 func emptyLevels(vl bool) *Levels {
 	out := &Levels{Values: []LevelValue{}, MetadataNames: []string{}, Filters: map[string]string{}, TextFilters: map[string]string{}, Unclassified: []string{}}
 	for class, words := range levelClasses() {
-		if vl {
-			out.TextFilters[class] = "_msg:~" + strconv.Quote(textPattern(words))
-		} else {
-			out.TextFilters[class] = "|~ " + strconv.Quote(textPattern(words))
-		}
+		out.TextFilters[class] = textFilter(vl, textPattern(words))
 	}
 	return out
 }

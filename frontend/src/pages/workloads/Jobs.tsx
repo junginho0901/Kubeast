@@ -26,6 +26,7 @@ import { applyJobWatchEvent } from './jobs/jobWatchNormalize'
 import { JobFilters } from './jobs/JobFilters'
 import { JobTable } from './jobs/JobTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -57,7 +58,7 @@ export default function Jobs() {
     staleTime: 30000,
   })
 
-  const { data: jobs, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'jobs', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -66,6 +67,8 @@ export default function Jobs() {
         : api.getJobs(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('jobs', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'jobs', selectedNamespace] })
+  const jobs = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.job.create') && !writesRefused(selectedNamespace)
@@ -154,7 +157,7 @@ export default function Jobs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -169,7 +172,7 @@ export default function Jobs() {
 
   const bulk = useBulkList<JobInfo>({
     kind: 'Job',
-    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter, appFilter.app),
     rows: sortedJobs,
     complete: Array.isArray(jobs),
     pageRows: pagedJobs,
@@ -187,7 +190,8 @@ export default function Jobs() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Job: ${stats.total} (completed ${stats.completed}, running ${stats.running}, suspended ${stats.suspended}, failed ${stats.failed})`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters, state: stateFilter ?? undefined },
+        ...appFilter.ai.data,
         stats,
         ...bulk.chat,
         ...summarizeList(pagedJobs as unknown as Record<string, unknown>[], {
@@ -206,14 +210,14 @@ export default function Jobs() {
         }),
       },
     }
-  }, [jobs, filteredJobs, pagedJobs, sortedJobs, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat])
+  }, [jobs, filteredJobs, pagedJobs, sortedJobs, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'jobs', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'jobs', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllJobs(true)
-      : api.getJobs(selectedNamespace, true)))
+      : api.getJobs(selectedNamespace, true))))
 
   const createJobYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -273,7 +277,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('jobs.searchPlaceholder', 'Search jobs by name, namespace, status, container or image…')}
         allNamespacesLabel={tr('jobs.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <StatCards
         cards={[
@@ -299,30 +306,32 @@ spec:
         </p>
       )}
 
-      {bulk.bar}
+      {!appFilter.failed && bulk.bar}
 
-      <JobTable
-        bulk={bulk.column}
-        pagedJobs={pagedJobs}
-        sortedJobsLength={sortedJobs.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <JobTable
+          bulk={bulk.column}
+          pagedJobs={pagedJobs}
+          sortedJobsLength={sortedJobs.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {bulk.dialog}
 

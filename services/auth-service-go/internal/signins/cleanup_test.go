@@ -13,6 +13,8 @@ type rows struct {
 	fail  error
 	keeps []time.Duration
 	sizes []int
+
+	countKeeps []time.Duration
 }
 
 func (r *rows) DeleteEndedSignIns(_ context.Context, keep time.Duration, batch int) (int64, error) {
@@ -24,6 +26,25 @@ func (r *rows) DeleteEndedSignIns(_ context.Context, keep time.Duration, batch i
 	n := min(r.old, int64(batch))
 	r.old -= n
 	return n, nil
+}
+
+func (r *rows) DeletePasswordConfirmFailures(_ context.Context, keep time.Duration) (int64, error) {
+	r.countKeeps = append(r.countKeeps, keep)
+	return 0, nil
+}
+
+func TestCleanupDeletesTheWrongConfirmationsToo(t *testing.T) {
+	store := &rows{}
+	Cleaner{Store: store, Keep: time.Hour, CountKeep: 9 * time.Hour}.RunOnce(context.Background())
+	if len(store.countKeeps) != 1 || store.countKeeps[0] != 9*time.Hour {
+		t.Fatalf("calls %v", store.countKeeps)
+	}
+	if got := KeepCountsFor(8*time.Hour, 15*time.Minute); got != 8*time.Hour+25*time.Minute {
+		t.Errorf("KeepCountsFor = %s", got)
+	}
+	if got := KeepCountsFor(0, 15*time.Minute); got != 30*24*time.Hour {
+		t.Errorf("KeepCountsFor without an absolute lifetime = %s", got)
+	}
 }
 
 func TestASignOutIsKeptForTheTokenLifetimeAndTheMargin(t *testing.T) {

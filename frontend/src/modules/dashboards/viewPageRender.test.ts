@@ -39,6 +39,7 @@ vi.mock('./api', () => ({ dashboardsApi: { get: async () => ({ dashboard: dashbo
 vi.mock('@/services/api', () => ({ api: { me: async () => seen.me } }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: seen.cluster }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [], isFetched: true }) }))
+vi.mock('./useGrafanaAnnotations', () => import('./noGrafanaAnnotations'))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }), useAIState: () => seen.ai }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
 vi.mock('./useDataProbes', () => ({ useDataProbes: (plan: { requests: Map<string, unknown> }) => { seen.plan = plan; return {} } }))

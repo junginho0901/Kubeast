@@ -58,6 +58,7 @@ vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: [], kno
 vi.mock('@/services/api', () => ({ api: { me: async () => ({ email: 'a@b.c' }) } }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'kind-a' }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: list, isFetched: true }) }))
+vi.mock('./useGrafanaAnnotations', () => import('./noGrafanaAnnotations'))
 const list = [{ id: 'kind-a', display_name: 'A' }, { id: 'kind-b', display_name: 'B' }]
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: seen.features }), useAIState: () => 'off' }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (layer: { data?: Record<string, unknown> } | null) => { seen.layers.push(layer) } }))

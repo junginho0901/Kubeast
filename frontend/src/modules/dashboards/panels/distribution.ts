@@ -5,11 +5,12 @@
 
 import { formatTime } from '../zoneTime'
 import type { Panel } from '../model'
-import { seriesToken } from '../format'
+import { displayValue, seriesToken, tokenOfGrafanaColor } from '../format'
+import { valueSet } from './valueOptions'
 import { heatmapCounts, labelsOf, sizeMs } from '../transforms/heatmap'
 import type { Frame } from '../queries'
 import { withGaps } from '../gaps'
-import { fieldFor, optionsOf, reduced, type PanelResult, type SeriesField } from './common'
+import { drawOf, fieldFor, optionsOf, rangeOf, reduced, valueColouring, valueToken, type PanelResult, type SeriesField } from './common'
 
 // A heatmap draws at most this many columns and rows; more are folded (summed rows, averaged columns), so the picture
 // stays a few thousand rectangles whatever the series count (the panel itself already holds at most SERIES_MAX).
@@ -371,9 +372,10 @@ export interface HeatAxis {
   // rows below min or above max are left out; a row across one is cut at it
   min: number | null
   max: number | null
-  // ordinal: rows stand equally tall (the default, and what linear and symlog scales draw); log: a row is as tall as the span of values it holds
-  scale: 'ordinal' | 'log'
+  // ordinal: rows stand equally tall (the default, and what a linear scale draws); log and symlog: a row is as tall as the span of values it holds
+  scale: 'ordinal' | 'log' | 'symlog'
   base: number
+  linearThreshold?: number
   // cells with a count at or below le, or at or above ge, are not drawn (Grafana's filterValues)
   hideLE: number | null
   hideGE: number | null
@@ -381,9 +383,9 @@ export interface HeatAxis {
 
 /**
  * The y axis options of a heatmap, at Grafana's JSON places: yAxis.min and max, filterValues.le and ge, and the scale from
- * calculation.yBuckets.scale when the panel calculates, else the field's custom.scaleDistribution ({ type, log }). A log scale
- * stands the rows by the span of their bounds; linear (Grafana's default, in every dashboard it exports) keeps the rows
- * equally tall as the panel drew them before, and symlog is drawn the same.
+ * calculation.yBuckets.scale when the panel calculates, else the field's custom.scaleDistribution ({ type, log }). A log or
+ * symlog scale stands the rows by the span of their bounds; linear (Grafana's default, in every dashboard it exports)
+ * keeps the rows equally tall as the panel drew them before.
  */
 export function heatAxisOf(panel: Panel): HeatAxis {
   const o = optionsOf(panel)
@@ -391,12 +393,13 @@ export function heatAxisOf(panel: Panel): HeatAxis {
   const f = (o.filterValues ?? {}) as Record<string, unknown>
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
   const calculated = o.calculate === true
-  const dist = (calculated ? ((o.calculation ?? {}) as { yBuckets?: { scale?: unknown } }).yBuckets?.scale : customOf(panel).scaleDistribution ?? undefined) as { type?: unknown; log?: unknown } | undefined
+  const dist = (calculated ? ((o.calculation ?? {}) as { yBuckets?: { scale?: unknown } }).yBuckets?.scale : customOf(panel).scaleDistribution ?? undefined) as { type?: unknown; log?: unknown; linearThreshold?: unknown } | undefined
   return {
     min: num(y.min),
     max: num(y.max),
-    scale: dist?.type === 'log' ? 'log' : 'ordinal',
+    scale: dist?.type === 'log' ? 'log' : dist?.type === 'symlog' ? 'symlog' : 'ordinal',
     base: dist?.log === 2 ? 2 : 10,
+    ...(dist?.type === 'symlog' && positive(dist.linearThreshold) ? { linearThreshold: dist.linearThreshold } : {}),
     hideLE: num(f.le),
     hideGE: num(f.ge),
   }
@@ -420,12 +423,13 @@ function clipRows(rows: HeatRow[], cells: (number | null)[][], axis: HeatAxis): 
 }
 
 /** How tall each row stands (shares of the height, bottom first, adding up to 1), or null where the rows stand equally tall or the bounds cannot place them (a row with no bound, a log axis at or below 0). */
-export function rowSpansOf(rows: readonly HeatRow[], axis: Pick<HeatAxis, 'min' | 'max' | 'scale' | 'base'>): number[] | null {
+export function rowSpansOf(rows: readonly HeatRow[], axis: Pick<HeatAxis, 'min' | 'max' | 'scale' | 'base' | 'linearThreshold'>): number[] | null {
   if (axis.scale === 'ordinal' || rows.length < 1) return null
   const uppers = rows.map((r) => r.upper)
   if (uppers.some((u) => u === null || Number.isNaN(u as number))) return null
-  const f = (v: number) => Math.log(v) / Math.log(axis.base)
-  const ok = (v: number) => v > 0
+  const sym = axis.scale === 'symlog'
+  const f = (v: number) => (sym ? Math.sign(v) * Math.log1p(Math.abs(v) / (axis.linearThreshold ?? 1)) : Math.log(v)) / Math.log(axis.base)
+  const ok = (v: number) => sym || v > 0
   const cut = uppers.map((u) => Math.min(u as number, axis.max ?? Infinity))
   const finiteEdges = cut.filter((u) => Number.isFinite(u))
   if (finiteEdges.length === 0 || !finiteEdges.every(ok)) return null
@@ -469,6 +473,35 @@ export interface HeatColor {
   min: number | null
   max: number | null
   reverse: boolean
+  // mode scheme: the theme colours of the scheme from low to high (one for a one-hue scheme); none draws one colour
+  ramp?: string[]
+  // mode opacity: the colour written in color.fill
+  fill?: string
+}
+
+// the schemes of one hue, and those of several as three or four steps of the theme's colours (the ones format.ts gives
+// its continuous colour modes), low to high by the scheme's name
+const HEAT_RAMPS: Record<string, string[]> = {
+  Blues: ['state-info'], Greens: ['state-ok'], Reds: ['state-crit'], Oranges: ['state-warn'], Purples: ['series-2'], Greys: ['neutral'],
+  RdYlGn: ['state-crit', 'state-warn', 'state-ok'], RdYlBu: ['state-crit', 'state-warn', 'state-info'], Spectral: ['state-crit', 'state-warn', 'state-info'],
+  RdBu: ['state-crit', 'neutral', 'state-info'], BuGn: ['state-info', 'state-ok', 'state-ok'], BuPu: ['state-info', 'series-2', 'series-2'],
+  GnBu: ['state-ok', 'state-info', 'state-info'], OrRd: ['state-warn', 'state-crit', 'state-crit'], PuBu: ['series-2', 'state-info', 'state-info'],
+  PuBuGn: ['series-2', 'state-info', 'state-ok'], PuRd: ['series-2', 'state-crit', 'state-crit'], RdPu: ['state-crit', 'series-2', 'series-2'],
+  YlGn: ['state-warn', 'state-ok', 'state-ok'], YlGnBu: ['state-warn', 'state-ok', 'state-info'], YlOrBr: ['state-warn', 'state-warn', 'state-crit'],
+  YlOrRd: ['state-warn', 'state-warn', 'state-crit'], Turbo: ['state-info', 'state-ok', 'state-warn', 'state-crit'],
+  Viridis: ['series-2', 'state-info', 'state-ok', 'state-warn'], Magma: ['series-2', 'state-crit', 'state-warn'],
+  Inferno: ['series-2', 'state-crit', 'state-warn'], Plasma: ['series-2', 'state-crit', 'state-warn'],
+  Cividis: ['state-info', 'neutral', 'state-warn'], Warm: ['series-2', 'state-crit', 'state-warn'], Cool: ['series-2', 'state-info', 'state-ok'],
+}
+export const HEAT_SCHEMES: readonly string[] = Object.keys(HEAT_RAMPS)
+
+/** A cell's theme colour and how strong it is drawn (0 to 1), for a strength of heatStrength. An unknown scheme is one colour, as before. */
+export function heatPaint(color: HeatColor, base: string, strength: number): { token: string; strength: number } {
+  const ramp = color.ramp
+  if (!ramp) return { token: color.fill ?? base, strength }
+  if (ramp.length === 1) return { token: ramp[0], strength }
+  const i = Math.min(ramp.length - 1, Math.floor(strength * ramp.length))
+  return { token: ramp[i], strength: 0.4 + 0.6 * Math.min(1, strength * ramp.length - i) }
 }
 
 /** Grafana's heatmap colour options; its default is the exponential scale at 0.5 over 64 steps, which keeps a small count of a long tail visible. */
@@ -482,6 +515,8 @@ export function heatColorOf(panel: Panel): HeatColor {
     min: typeof c.min === 'number' && Number.isFinite(c.min) ? c.min : null,
     max: typeof c.max === 'number' && Number.isFinite(c.max) ? c.max : null,
     reverse: c.reverse === true,
+    ...(c.mode === 'scheme' && typeof c.scheme === 'string' && Object.prototype.hasOwnProperty.call(HEAT_RAMPS, c.scheme) ? { ramp: HEAT_RAMPS[c.scheme] } : {}),
+    ...(c.mode === 'opacity' && typeof c.fill === 'string' && c.fill ? { fill: tokenOfGrafanaColor(c.fill) } : {}),
   }
 }
 
@@ -568,6 +603,8 @@ export interface HistLook {
   stacking: 'none' | 'normal' | 'percent'
   // custom.fillOpacity in percent; none keeps the bars as they were drawn
   fillOpacity: number | null
+  // custom.lineWidth in px, the bars' outline; none or 0 draws none
+  lineWidth: number | null
 }
 
 /**
@@ -579,7 +616,8 @@ export function histLookOf(panel: Panel): HistLook {
   const mode = ((customOf(panel).stacking ?? {}) as { mode?: unknown }).mode
   const s = mode ?? optionsOf(panel).stacking
   const f = numOr(customOf(panel).fillOpacity)
-  return { stacking: s === 'normal' || s === 'percent' ? s : 'none', fillOpacity: f === null ? null : Math.min(100, Math.max(0, f)) }
+  const w = numOr(customOf(panel).lineWidth)
+  return { stacking: s === 'normal' || s === 'percent' ? s : 'none', fillOpacity: f === null ? null : Math.min(100, Math.max(0, f)), lineWidth: w !== null && w > 0 ? Math.min(10, w) : null }
 }
 
 /** Where each series' bar runs in each bin, and the top of the axis: from zero (none), on the series before it (normal) or as a share of the bin's total (percent, the top 100). */
@@ -663,6 +701,8 @@ export interface BarCell {
   field: SeriesField
   // the labels of the series the cell is read from
   labels: Record<string, string>
+  // the colour the colorByField series gives the bars of this x
+  paint?: string
 }
 
 export interface BarModel {
@@ -677,6 +717,8 @@ export interface BarModel {
   colourByBar: boolean
   // options of the panel that are not drawn (bar chart note keys with the option's name)
   notes: { key: string; option: string }[]
+  // values the eachValue switch left out (past the limit or the most a panel draws)
+  cut?: number
 }
 
 const stackingOf = (panel: Panel): Stacking => {
@@ -690,7 +732,6 @@ const isTimeField = (x: unknown) => typeof x === 'string' && /^_?time$/i.test(x)
 function unsupportedBarOptions(o: Record<string, unknown>): { key: string; option: string }[] {
   const out: { key: string; option: string }[] = []
   if (typeof o.colorByField === 'string' && o.colorByField) out.push({ key: 'ignored', option: 'colorByField' })
-  if (typeof o.barRadius === 'number' && o.barRadius > 0) out.push({ key: 'ignored', option: 'barRadius' })
   return out
 }
 
@@ -721,6 +762,38 @@ export interface BarLook {
   softMin: number | null
   softMax: number | null
   centeredZero: boolean
+  // the corners as a share of the bar's thickness (barRadius, 0 to 0.5)
+  radius: number
+  // the value axis: its title and where that stands, its width in px, its grid lines and its scale
+  axisLabel: string
+  axisPlacement: 'left' | 'right' | 'hidden' | 'auto'
+  axisWidth: number | null
+  grid: boolean
+  scale: AxisScale
+}
+
+export interface AxisScale {
+  type: 'linear' | 'log' | 'symlog'
+  base: number
+  linearThreshold: number
+}
+
+export function logFloor(values: readonly number[], base: number): number {
+  const positive = values.filter((v) => v > 0)
+  const smallest = positive.length > 0 ? Math.min(...positive) : 1
+  // the power of the base under the smallest value, so that its bar has a length
+  return base ** (Math.ceil(Math.log(smallest) / Math.log(base) - 1e-9) - 1)
+}
+
+/** Where a value stands on an axis from min to max, 0 to 1 on a log or symlog scale (a linear one is not clamped here). A log scale starts at `floor` where min is not above 0. */
+export function axisShare(scale: AxisScale, min: number, max: number, floor: number, v: number): number {
+  if (scale.type === 'linear') return (v - min) / (max - min)
+  const lo = scale.type === 'log' ? (min > 0 ? min : floor) : min
+  const f = (x: number) => scale.type === 'log'
+    ? Math.log(Math.max(x, lo)) / Math.log(scale.base)
+    : (Math.sign(x) * Math.log1p(Math.abs(x) / scale.linearThreshold)) / Math.log(scale.base)
+  const span = f(max) - f(lo)
+  return span > 0 ? Math.min(1, Math.max(0, (f(v) - f(lo)) / span)) : 0
 }
 
 /** The bar chart's own looks: tick label length and spacing, full highlight, outline and fill, the value transform and the axis' soft ends and centred zero. */
@@ -740,6 +813,21 @@ export function barLookOf(panel: Panel): BarLook {
     softMin: numOr(c.axisSoftMin),
     softMax: numOr(c.axisSoftMax),
     centeredZero: c.axisCenteredZero === true,
+    radius: clampTo(numOr(o.barRadius), 0, 0.5) ?? 0,
+    axisLabel: typeof c.axisLabel === 'string' ? c.axisLabel : '',
+    axisPlacement: c.axisPlacement === 'left' || c.axisPlacement === 'right' || c.axisPlacement === 'hidden' ? c.axisPlacement : 'auto',
+    axisWidth: clampTo(numOr(c.axisWidth), 1, 1000),
+    grid: c.axisGridShow === true,
+    scale: axisScaleOf(c.scaleDistribution),
+  }
+}
+
+function axisScaleOf(raw: unknown): AxisScale {
+  const d = (raw ?? {}) as { type?: unknown; log?: unknown; linearThreshold?: unknown }
+  return {
+    type: d.type === 'log' || d.type === 'symlog' ? d.type : 'linear',
+    base: d.log === 2 ? 2 : 10,
+    linearThreshold: positive(d.linearThreshold) ? d.linearThreshold : 1,
   }
 }
 
@@ -789,6 +877,14 @@ function barModelBase(panel: Panel, frames: readonly Frame[]): BarModel {
     const cells = xs.map((_, g) => frames.map((f, i): BarCell | null => (counts[i][g] > 0 ? { value: sums[i][g] / counts[i][g], field: fields[i], labels: f.labels } : null)))
     return { xs, series, cells, stacking, timeX: true, colourByBar: false, notes }
   }
+  if (drawOf(panel).eachValue === true) {
+    // one bar a value, as All values draws tiles: at most the limit (25 unless written) and what a panel draws
+    const set = valueSet(panel, [...frames], true)
+    const each = set.entries.map(({ frame }, i) => fieldFor(panel, frame, i))
+    const names = eachNames(set.entries.map(({ frame }, i) => ({ name: (typeof o.xField === 'string' ? frame.labels[o.xField] : undefined) ?? each[i].name, time: frame.times[0] })))
+    const series = each.length > 0 ? [{ key: 'each', name: panel.title || each[0].name, token: seriesToken(0) }] : []
+    return { xs: names, series, cells: set.entries.map(({ frame, value }, i) => [{ value, field: each[i], labels: frame.labels }]), stacking, timeX: false, colourByBar: true, notes, cut: set.cut }
+  }
   const xField = typeof o.xField === 'string' ? o.xField : undefined
   const refIds: string[] = []
   frames.forEach((f) => { if (!refIds.includes(f.refId)) refIds.push(f.refId) })
@@ -816,6 +912,23 @@ function barModelBase(panel: Panel, frames: readonly Frame[]): BarModel {
     }
     cells[x][refIds.indexOf(f.refId)] = { value: reduced(panel, f), field: fields[i], labels: f.labels }
   })
+  // colorByField: the series of that name or query letter colours the bars of its x with its own colour
+  const by = typeof o.colorByField === 'string' ? o.colorByField : ''
+  const colouring = by ? frames.flatMap((f, i) => (fields[i].name === by || f.refId === by ? [{ f, field: fields[i] }] : [])) : []
+  const panelColouring = valueColouring(panel, false)
+  let painted = false
+  for (const { f, field } of colouring) {
+    // a series with the xField label colours that x only; one without it (and alone) colours every bar
+    const label = xField !== undefined ? f.labels[xField] : undefined
+    const value = reduced(panel, f)
+    const { min, max } = rangeOf(field, f.values)
+    const paint = displayValue(value, field, panel.fieldDefaults?.noValue).token ?? valueToken(field, value, min, max, panelColouring)
+    xs.forEach((n, x) => {
+      if (label !== undefined ? n !== label : n !== field.name && colouring.length !== 1) return
+      cells[x].forEach((c) => { if (c) { c.paint = paint; painted = true } })
+    })
+  }
+  if (painted) notes.splice(notes.findIndex((n) => n.option === 'colorByField'), 1)
   return { xs, series, cells, stacking, timeX: false, colourByBar: series.length === 1, notes }
 }
 
@@ -916,7 +1029,15 @@ export interface Slice {
 
 /** One slice a series with a positive value, in the order the series came (or by value with `sort`); angles in turns (0 to 1) from the top. */
 export function slicesOf(panel: Panel, frames: readonly Frame[]): Slice[] {
-  const items = frames.map((frame, i) => ({ field: fieldFor(panel, frame, i), value: reduced(panel, frame), labels: frame.labels, index: i }))
+  const each = drawOf(panel).eachValue === true
+  const set = valueSet(panel, [...frames], each)
+  const named = each ? eachNames(set.entries.map(({ frame }, i) => ({ name: fieldFor(panel, frame, i).name, time: frame.times[0] }))) : null
+  const items = set.entries.map(({ frame, value }, i) => {
+    // a slice a value takes its colour by its own place, a slice a series by the series'
+    const index = named ? i : frames.indexOf(frame)
+    const field = fieldFor(panel, frame, index)
+    return { field: named ? { ...field, name: named[i] } : field, value, labels: frame.labels, index }
+  })
   const real = items.filter((s): s is { field: SeriesField; value: number; labels: Record<string, string>; index: number } => finite(s.value) && s.value > 0)
   const o = optionsOf(panel)
   const sort = o.sort
@@ -925,7 +1046,7 @@ export function slicesOf(panel: Panel, frames: readonly Frame[]): Slice[] {
   // reduceOptions.limit keeps the first slices (after the sorting); the shares are of the ones kept
   // (Grafana reads the limit only for "All values", reduceOptions.values true)
   const reduce = (o.reduceOptions ?? {}) as { limit?: unknown; values?: unknown }
-  const limit = reduce.values === true ? numOr(reduce.limit) : null
+  const limit = reduce.values === true && !each ? numOr(reduce.limit) : null
   if (limit !== null && limit >= 1 && real.length > limit) real.length = Math.floor(limit)
   const total = real.reduce((a, s) => a + s.value, 0)
   let at = 0
@@ -953,6 +1074,24 @@ export function slicesWithout(slices: Slice[], gone: ReadonlySet<number>): { sli
     return s
   })
   return { slices: out, kept }
+}
+
+/** How many values the eachValue switch of a pie leaves out (0 without it). */
+export const pieCutOf = (panel: Panel, frames: readonly Frame[]): number => (drawOf(panel).eachValue === true ? valueSet(panel, [...frames], true).cut : 0)
+
+// values of one series share its name: each then says its moment too
+function eachNames(items: readonly { name: string; time: number | undefined }[]): string[] {
+  const seen = new Map<string, number>()
+  for (const { name } of items) seen.set(name, (seen.get(name) ?? 0) + 1)
+  return items.map(({ name, time }) => ((seen.get(name) ?? 0) > 1 && time !== undefined ? `${name} · ${formatTime(time * 1000)}` : name))
+}
+
+/** The order of an "all" tooltip's lines: tooltip.sort (asc, desc; else as they come) and tooltip.hideZeros. */
+export function tipRows<T>(panel: Panel, rows: readonly T[], valueOf: (row: T) => number | null): T[] {
+  const tooltip = (optionsOf(panel).tooltip ?? {}) as { sort?: unknown; hideZeros?: unknown }
+  const kept = tooltip.hideZeros === true ? rows.filter((r) => valueOf(r) !== 0) : [...rows]
+  const way = tooltip.sort === 'asc' ? 1 : tooltip.sort === 'desc' ? -1 : 0
+  return way === 0 ? kept : kept.sort((a, b) => way * ((valueOf(a) ?? 0) - (valueOf(b) ?? 0)))
 }
 
 /** Whether a donut writes the sum of its slices in the middle (showTotal; a plain pie has no middle). */

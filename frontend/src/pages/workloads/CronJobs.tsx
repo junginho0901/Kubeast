@@ -21,6 +21,7 @@ import { applyCronJobWatchEvent } from './cronjobs/cronJobWatchNormalize'
 import { CronJobFilters } from './cronjobs/CronJobFilters'
 import { CronJobTable } from './cronjobs/CronJobTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -51,7 +52,7 @@ export default function CronJobs() {
     staleTime: 30000,
   })
 
-  const { data: cronjobs, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'cronjobs', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -60,6 +61,8 @@ export default function CronJobs() {
         : api.getCronJobs(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('cronjobs', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'cronjobs', selectedNamespace] })
+  const cronjobs = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.cronjob.create') && !writesRefused(selectedNamespace)
@@ -147,7 +150,7 @@ export default function CronJobs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -171,7 +174,8 @@ export default function CronJobs() {
       source: 'base' as const,
       summary: `${nsLabel} CronJob: ${total} (running ${active}, suspended ${suspended})`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters, state: stateFilter ?? undefined },
+        ...appFilter.ai.data,
         stats: { total, active, suspended },
         ...summarizeList(pagedCronJobs as unknown as Record<string, unknown>[], {
           total: sortedCronJobs.length,
@@ -186,14 +190,14 @@ export default function CronJobs() {
         }),
       },
     }
-  }, [cronjobs, pagedCronJobs, sortedCronJobs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter])
+  }, [cronjobs, pagedCronJobs, sortedCronJobs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'cronjobs', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'cronjobs', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllCronJobs(true)
-      : api.getCronJobs(selectedNamespace, true)))
+      : api.getCronJobs(selectedNamespace, true))))
 
   const createCronJobYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -256,7 +260,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('cronjobs.searchPlaceholder', 'Search cronjobs by name, namespace, schedule, concurrency policy, container or image…')}
         allNamespacesLabel={tr('cronjobs.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <StatCards
         cards={[
@@ -281,27 +288,29 @@ spec:
         </p>
       )}
 
-      <CronJobTable
-        pagedCronJobs={pagedCronJobs}
-        sortedCronJobsLength={sortedCronJobs.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <CronJobTable
+          pagedCronJobs={pagedCronJobs}
+          sortedCronJobsLength={sortedCronJobs.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

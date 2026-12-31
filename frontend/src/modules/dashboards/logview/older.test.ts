@@ -5,7 +5,8 @@ vi.mock('@/services/api/client', () => ({ client: { get } }))
 
 import type { LogSearchLine } from '@/services/api/types'
 import { queryApi } from '../api'
-import type { PanelRequest } from '../queries'
+import { runRequest, type PanelRequest } from '../queries'
+import { clearQuiet } from '../logWindows'
 import { OLDER_MAX_LINES, mergeOlder, oldestMs, olderReader } from './older'
 
 const line = (ts: string, text = 'x', pod = 'p'): LogSearchLine => ({ ts, line: text, namespace: 'ns', pod, container: 'c' })
@@ -93,5 +94,25 @@ describe('holding the older lines', () => {
     const m = mergeOlder(held, [line('2026-12-10T00:00:00Z', 'n1'), line('2026-12-10T00:00:01Z', 'n2')])
     expect(m.lines).toHaveLength(OLDER_MAX_LINES)
     expect(m.added).toBe(1)
+  })
+})
+
+describe('the stream labels of an answer', () => {
+  // two answers that name the same two streams in the opposite order
+  const answer = (ts: string, order: string[]) => ({ data: { lines: order.map((app, i) => ({ ...line(ts, app), stream: i })), streams: order.map((app) => ({ app })), truncated: false } })
+  const ownLabels = (lines: LogSearchLine[]) => lines.map((l) => [l.line, l.streamLabels?.app])
+
+  it('stay with their line through the windows of one read', async () => {
+    clearQuiet()
+    get.mockResolvedValueOnce(answer('2026-12-11T09:50:00.000Z', ['a', 'b'])).mockResolvedValueOnce(answer('2026-12-11T08:00:00.000Z', ['b', 'a']))
+    const out = await runRequest(req({ start: '2026-12-11T07:00:00.000Z', expr: '{app="windows"}' }))
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(ownLabels(out.logs ?? [])).toEqual([['a', 'a'], ['b', 'b'], ['b', 'b'], ['a', 'a']])
+  })
+
+  it('are on the older lines too', async () => {
+    get.mockResolvedValue(answer('2026-12-11T09:30:00.000Z', ['b', 'a']))
+    const page = await olderReader([req()])!(Date.parse('2026-12-11T09:45:00.000Z'))
+    expect(ownLabels(page.lines)).toEqual([['b', 'b'], ['a', 'a']])
   })
 })

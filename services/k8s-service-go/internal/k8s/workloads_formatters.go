@@ -83,6 +83,8 @@ func setEvents(result map[string]interface{}, events *corev1.EventList, err erro
 		}
 		delete(result, "events")
 		result["events_error"] = reason
+		// the screens keep nothing of the events after a refusal, and go by this field, not the words
+		result["events_refused"] = apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err)
 		return
 	}
 	items := uids.keep(events.Items)

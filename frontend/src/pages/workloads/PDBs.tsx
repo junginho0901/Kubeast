@@ -18,6 +18,7 @@ import { applyPDBWatchEvent } from './pdbs/pdbWatchNormalize'
 import { PDBFilters } from './pdbs/PDBFilters'
 import { PDBTable } from './pdbs/PDBTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -45,7 +46,7 @@ export default function PDBs() {
     staleTime: 30000,
   })
 
-  const { data: pdbs, isLoading } = useQuery({
+  const { data: listed, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'pdbs', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -54,6 +55,8 @@ export default function PDBs() {
         : api.getPDBs(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('poddisruptionbudgets', { namespace: selectedNamespace, rows: listed, listKey: ['workloads', 'pdbs', selectedNamespace] })
+  const pdbs = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.pdb.create') && !writesRefused(selectedNamespace)
@@ -130,7 +133,7 @@ export default function PDBs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -154,7 +157,8 @@ export default function PDBs() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} PDB: ${total}${unhealthy ? ` (below target ${unhealthy})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, unhealthy },
         ...summarizeList(pagedPDBs as unknown as Record<string, unknown>[], {
           total: sortedPDBs.length,
@@ -173,14 +177,14 @@ export default function PDBs() {
         }),
       },
     }
-  }, [pdbs, pagedPDBs, sortedPDBs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [pdbs, pagedPDBs, sortedPDBs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['workloads', 'pdbs', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['workloads', 'pdbs', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllPDBs(true)
-      : api.getPDBs(selectedNamespace, true)))
+      : api.getPDBs(selectedNamespace, true))))
 
   const createPDBYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -234,7 +238,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('pdbs.searchPlaceholder', 'Search PDBs by name or namespace…')}
         allNamespacesLabel={tr('pdbs.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat className="whitespace-nowrap" label={tr('pdbs.stats.total', 'Total')} value={cards.total} />
@@ -251,27 +258,29 @@ spec:
         </p>
       )}
 
-      <PDBTable
-        pagedPDBs={pagedPDBs}
-        sortedPDBsLength={sortedPDBs.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <PDBTable
+          pagedPDBs={pagedPDBs}
+          sortedPDBsLength={sortedPDBs.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

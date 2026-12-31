@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { stubDefaultModel } from './stub-default-model'
 
 // Model config tier: with an enabled economy-tier config the floating assistant runs on it and the chat stays on
 // the active (default) config; each stream names its tier in model_info. The economy config here is an Ollama
@@ -31,6 +32,9 @@ async function modelInfo(request: APIRequestContext, headers: Record<string, str
 
 test.describe('AI model tier', () => {
   test.setTimeout(400_000)
+  let removeModel: Awaited<ReturnType<typeof stubDefaultModel>> | undefined
+  test.beforeAll(async ({ request }) => { removeModel = await stubDefaultModel(request) })
+  test.afterAll(async ({ request }) => { await removeModel?.(request) })
 
   test('the floating assistant runs on the economy config, the chat on the default one', async ({ request, page }) => {
     const admin = await adminHeaders(request)

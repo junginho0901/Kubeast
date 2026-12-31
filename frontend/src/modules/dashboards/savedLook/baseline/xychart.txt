@@ -1,0 +1,1257 @@
+### absent
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="xychart-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "778"
+       <span>
+        "16.4"
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+       <path class="@731909f3" d="M0.00 89.33h0M14.29 95.05h0M28.57 94.64h0M42.86 99.62h0M57.14 91.11h0M71.43 98.50h0M85.71 91.92h0M100.00 100.00h0" data-shape="circle" data-testid="xy-dots" fill="none" stroke="var(--color-series-2)" stroke-linecap="round" stroke-opacity="1" stroke-width="6" vector-effect="non-scaling-stroke">
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="1">
+       <path class="@731909f3" d="M0.00 73.71h0M14.29 51.80h0M28.57 31.87h0M42.86 2.22h0M57.14 50.53h0M71.43 0.00h0M85.71 17.08h0M100.00 37.20h0" data-shape="circle" data-testid="xy-dots" fill="none" stroke="var(--color-series-3)" stroke-linecap="round" stroke-opacity="1" stroke-width="6" vector-effect="non-scaling-stroke">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "0"
+      <span>
+       "70"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+          <span class="@9babac18" style="background:var(--color-series-2)">
+         <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+          <span class="min-w-0 truncate">
+           "web-a"
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-b" type="button">
+          <span class="@9babac18" style="background:var(--color-series-3)">
+         <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+          <span class="min-w-0 truncate">
+           "web-b"
+== onPointerMove on svg  onPointerMove
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <path class="stroke-fg-brand" d="M28.57 31.87h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+     <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:92px">
+      "web-b: 536 (x 20)"
+== onMouseEnter on LI xy-legend-row onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+== onMouseEnter on DIV  onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+== csv
+time,"x{pod=""x""}","web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}"
+2026-01-15T00:00:00.000Z,0,97.719,216.756
+2026-01-15T00:05:00.000Z,10,54.127,383.722
+2026-01-15T00:10:00.000Z,20,57.294,535.546
+2026-01-15T00:15:00.000Z,30,19.322,761.496
+2026-01-15T00:20:00.000Z,40,84.153,393.39
+2026-01-15T00:25:00.000Z,50,27.865,778.376
+2026-01-15T00:30:00.000Z,60,78.025,648.201
+2026-01-15T00:35:00.000Z,70,16.424,494.927
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="xychart-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "1000.0 B"
+       <span>
+        "0.0 B"
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+       <path class="@731909f3" d="M0.00 99.90h0M14.29 99.90h0M28.57 99.90h0M42.86 100.00h0M57.14 99.90h0M71.43 100.00h0M85.71 99.90h0M100.00 100.00h0" data-shape="circle" data-testid="xy-dots" fill="none" stroke="var(--color-series-2)" stroke-linecap="round" stroke-opacity="1" stroke-width="6" vector-effect="non-scaling-stroke">
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="1">
+       <path class="@731909f3" d="M0.00 100.00h0M14.29 100.00h0M28.57 99.90h0M42.86 99.90h0M57.14 100.00h0M71.43 99.90h0M85.71 99.90h0M100.00 100.00h0" data-shape="circle" data-testid="xy-dots" fill="none" stroke="var(--color-series-3)" stroke-linecap="round" stroke-opacity="1" stroke-width="6" vector-effect="non-scaling-stroke">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "0.0 B"
+      <span>
+       "70.0 B"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+          <span class="@9babac18" style="background:var(--color-series-2)">
+         <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+          <span class="min-w-0 truncate">
+           "web-a"
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-b" type="button">
+          <span class="@9babac18" style="background:var(--color-series-3)">
+         <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+          <span class="min-w-0 truncate">
+           "web-b"
+== onPointerMove on svg  onPointerMove
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <path class="stroke-fg-brand" d="M28.57 99.90h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+     <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+      "web-a: 1.0 B (x 20.0 B)"
+== onMouseEnter on LI xy-legend-row onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+== onMouseEnter on DIV  onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+== csv
+time,"x{pod=""x""}","web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}"
+2026-01-15T00:00:00.000Z,0,1,0
+2026-01-15T00:05:00.000Z,10,1,0
+2026-01-15T00:10:00.000Z,20,1,1
+2026-01-15T00:15:00.000Z,30,0,1
+2026-01-15T00:20:00.000Z,40,1,0
+2026-01-15T00:25:00.000Z,50,0,1
+2026-01-15T00:30:00.000Z,60,1,1
+2026-01-15T00:35:00.000Z,70,0,0
+
+
+### full
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@a99abeb3">
+    <div class="@9a602e03" data-testid="xychart-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "1000.0 B"
+       <span>
+        "0.0 B"
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+       <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="1">
+       <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "0.0 B"
+      <span>
+       "70.0 B"
+    <div class="flex min-h-0 shrink-0">
+     <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
+      <div class="@b5a806a1">
+       <table class="@39a2e0c8" data-testid="xy-legend">
+        <thead>
+         <tr>
+          <th class="px-1 py-0.5 font-medium" scope="col">
+           "Series"
+          <th aria-sort="descending" class="@dd3fe637" scope="col">
+           <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+            <span class="truncate">
+             "Max"
+            <span aria-hidden="true">
+             "▼"
+          <th aria-sort="none" class="@dd3fe637" scope="col">
+           <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+            <span class="truncate">
+             "Mean"
+            <span aria-hidden="true">
+          <th class="w-7 px-0" scope="col">
+           <span class="sr-only">
+            "Data links"
+        <tbody>
+         <tr class="@cdcf4747" data-testid="xy-legend-row">
+          <td class="@8faacb8d">
+           <div class="@8232644d">
+            <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+             <span class="@9babac18" style="background:var(--color-series-3)">
+            <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+             <span class="@828514a7">
+              "second"
+          <td class="@2bade620" data-testid="xy-legend-value">
+           "12.97 min"
+          <td class="@2bade620" data-testid="xy-legend-value">
+           "8.78 min"
+          <td class="w-7 px-0 text-right">
+         <tr class="@cdcf4747" data-testid="xy-legend-row">
+          <td class="@8faacb8d">
+           <div class="@8232644d">
+            <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+             <span class="@9babac18" style="background:var(--color-series-2)">
+            <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+             <span class="@828514a7">
+              "web-a"
+          <td class="@2bade620" data-testid="xy-legend-value">
+           "97.7 B"
+          <td class="@2bade620" data-testid="xy-legend-value">
+           "54.4 B"
+          <td class="w-7 px-0 text-right">
+== onPointerMove on svg  onPointerMove
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+     <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+      "web-a: 57.3 B (x 20.0 B)"
+== onMouseEnter on TR xy-legend-row onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+== onMouseEnter on DIV  onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+== csv
+time,"x{pod=""x""}","web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}"
+2026-01-15T00:00:00.000Z,0,97.719,216.756
+2026-01-15T00:05:00.000Z,10,54.127,383.722
+2026-01-15T00:10:00.000Z,20,57.294,535.546
+2026-01-15T00:15:00.000Z,30,19.322,761.496
+2026-01-15T00:20:00.000Z,40,84.153,393.39
+2026-01-15T00:25:00.000Z,50,27.865,778.376
+2026-01-15T00:30:00.000Z,60,78.025,648.201
+2026-01-15T00:35:00.000Z,70,16.424,494.927
+
+
+### legend.show=false (against full)
+@@ 26
+-     <div class="flex min-h-0 shrink-0">
+-      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
+-       <div class="@b5a806a1">
+-        <table class="@39a2e0c8" data-testid="xy-legend">
+-         <thead>
+-          <tr>
+-           <th class="px-1 py-0.5 font-medium" scope="col">
+-            "Series"
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+-           <th aria-sort="none" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Mean"
+-             <span aria-hidden="true">
+-           <th class="w-7 px-0" scope="col">
+-            <span class="sr-only">
+-             "Data links"
+-         <tbody>
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-              <span class="@828514a7">
+-               "second"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "12.97 min"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
+-           <td class="w-7 px-0 text-right">
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-              <span class="@828514a7">
+-               "web-a"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
+-           <td class="w-7 px-0 text-right">
+@@ 80
+- == onMouseEnter on TR xy-legend-row onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+- == onMouseEnter on DIV  onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+### without legend.mode (against full)
+### without legend.placement (against full)
+@@ 5
+-    <div class="@a99abeb3">
++    <div class="@058e6439">
+@@ 26
+-     <div class="flex min-h-0 shrink-0">
+-      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
++     <div class="@65cf1586">
++      <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+### legend.calcs=["last"] (against full)
+@@ 34
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 41
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Last (descending, ascending, then the answer's order)" type="button">
+-              "Mean"
++              "Last"
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
++            "16.4 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
++            "8.25 min"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### legend.calcs=["min"] (against full)
+@@ 34
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 41
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Min (descending, ascending, then the answer's order)" type="button">
+-              "Mean"
++              "Min"
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
++            "16.4 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
++            "3.61 min"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### legend.calcs=["max"] (against full)
+@@ 40
+-           <th aria-sort="none" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Mean"
+-             <span aria-hidden="true">
+@@ 59
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
+@@ 72
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
+### legend.calcs=["mean"] (against full)
+@@ 34
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
++            "54.4 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
++            "8.78 min"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### legend.calcs=["sum"] (against full)
+@@ 34
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+@@ 41
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
++            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Sum (descending, ascending, then the answer's order)" type="button">
+-              "Mean"
++              "Sum"
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
++            "434.9 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
++            "1.17 hour"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### without legend.calcs (against full)
+@@ 28
+-       <div class="@b5a806a1">
+-        <table class="@39a2e0c8" data-testid="xy-legend">
+-         <thead>
+-          <tr>
+-           <th class="px-1 py-0.5 font-medium" scope="col">
+-            "Series"
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Max (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Max"
+-             <span aria-hidden="true">
+-              "▼"
+-           <th aria-sort="none" class="@dd3fe637" scope="col">
+-            <button class="@0c514dcc" data-testid="xy-legend-sort" title="Sort the legend by Mean (descending, ascending, then the answer's order)" type="button">
+-             <span class="truncate">
+-              "Mean"
+-             <span aria-hidden="true">
+-           <th class="w-7 px-0" scope="col">
+-            <span class="sr-only">
+-             "Data links"
+-         <tbody>
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-              <span class="@828514a7">
+-               "second"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "12.97 min"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "8.78 min"
+-           <td class="w-7 px-0 text-right">
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-              <span class="@828514a7">
+-               "web-a"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
+-           <td class="w-7 px-0 text-right">
++       <ul class="@70110c61" data-testid="xy-legend">
++        <li class="@eefebce1" data-testid="xy-legend-row">
++         <div class="@8232644d">
++          <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++           <span class="@9babac18" style="background:var(--color-series-2)">
++          <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++           <span class="@828514a7">
++            "web-a"
++        <li class="@eefebce1" data-testid="xy-legend-row">
++         <div class="@8232644d">
++          <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++           <span class="@9babac18" style="background:var(--color-series-3)">
++          <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++           <span class="@828514a7">
++            "second"
+@@ 80
+- == onMouseEnter on TR xy-legend-row onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++ == onMouseEnter on LI xy-legend-row onMouseEnter
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### without legend.sortBy (against full)
+@@ 34
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
++           <th aria-sort="none" class="@dd3fe637" scope="col">
+@@ 39
+-              "▼"
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
++            "97.7 B"
+-            "8.78 min"
++            "54.4 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
++            "12.97 min"
+-            "54.4 B"
++            "8.78 min"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### without legend.sortDesc (against full)
+@@ 34
+-           <th aria-sort="descending" class="@dd3fe637" scope="col">
++           <th aria-sort="ascending" class="@dd3fe637" scope="col">
+@@ 39
+-              "▼"
++              "▲"
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
++            "97.7 B"
+-            "8.78 min"
++            "54.4 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
++            "12.97 min"
+-            "54.4 B"
++            "8.78 min"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+### without legend.width (against full)
+@@ 27
+-      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="width:40%">
++      <div class="@d77744a2" data-legend-side="right" data-testid="xy-legend-box" style="maxWidth:40%">
+### legend.limit=1000 (against full)
+### without legend.limit (against full)
+### without legend.overflow (against full)
+@@ 55
+-              <span class="@828514a7">
++              <span class="min-w-0 truncate">
+@@ 68
+-              <span class="@828514a7">
++              <span class="min-w-0 truncate">
+### tooltip.mode="none" (against full)
+@@ 77
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-      <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+-       "web-a: 57.3 B (x 20.0 B)"
+### without tooltip.mode (against full)
+### draw.lineStyle="dot" (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="1 6" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="1 6" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+### without draw.lineStyle (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-width="3" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-width="3" vector-effect="non-scaling-stroke">
+### xy.show="points+lines" (against full)
+@@ 19
++        <mask height="140" id="_id0_" maskUnits="userSpaceOnUse" width="140" x="-20" y="-20">
++         <path d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" fill="none" stroke="white" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++         <path d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" fill="none" stroke="black" stroke-linecap="square" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" data-testid="xy-ring" fill="none" mask="url(#_id0_)" stroke="var(--color-series-2)" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" data-shape="square" data-testid="xy-dots" fill="none" stroke="var(--color-series-2)" stroke-linecap="square" stroke-opacity="0.03" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 21
++        <mask height="140" id="_id1_" maskUnits="userSpaceOnUse" width="140" x="-20" y="-20">
++         <path d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" fill="none" stroke="white" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++         <path d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" fill="none" stroke="black" stroke-linecap="square" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" data-testid="xy-ring" fill="none" mask="url(#_id1_)" stroke="var(--color-series-3)" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" data-shape="square" data-testid="xy-dots" fill="none" stroke="var(--color-series-3)" stroke-linecap="square" stroke-opacity="0.03" stroke-width="3" vector-effect="non-scaling-stroke">
+### without xy.show (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <mask height="140" id="_id0_" maskUnits="userSpaceOnUse" width="140" x="-20" y="-20">
++         <path d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" fill="none" stroke="white" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++         <path d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" fill="none" stroke="black" stroke-linecap="square" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" data-testid="xy-ring" fill="none" mask="url(#_id0_)" stroke="var(--color-series-2)" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23h0M14.29 94.59h0M28.57 94.27h0M42.86 98.07h0M57.14 91.58h0M71.43 97.21h0M85.71 92.20h0M100.00 98.36h0" data-shape="square" data-testid="xy-dots" fill="none" stroke="var(--color-series-2)" stroke-linecap="square" stroke-opacity="0.03" stroke-width="3" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <mask height="140" id="_id1_" maskUnits="userSpaceOnUse" width="140" x="-20" y="-20">
++         <path d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" fill="none" stroke="white" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++         <path d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" fill="none" stroke="black" stroke-linecap="square" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" data-testid="xy-ring" fill="none" mask="url(#_id1_)" stroke="var(--color-series-3)" stroke-linecap="square" stroke-width="9" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32h0M14.29 61.63h0M28.57 46.45h0M42.86 23.85h0M57.14 60.66h0M71.43 22.16h0M85.71 35.18h0M100.00 50.51h0" data-shape="square" data-testid="xy-dots" fill="none" stroke="var(--color-series-3)" stroke-linecap="square" stroke-opacity="0.03" stroke-width="3" vector-effect="non-scaling-stroke">
+### without xy.pointShape (against full)
+### xy.pointSize=16 (against full)
+### without xy.pointSize (against full)
+### xy.pointStrokeWidth=0 (against full)
+### xy.pointStrokeWidth=6 (against full)
+### without xy.pointStrokeWidth (against full)
+### xy.lineWidth=8 (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="8" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="8" vector-effect="non-scaling-stroke">
+### without xy.lineWidth (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="1.5" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="1.5" vector-effect="non-scaling-stroke">
+### xy.fill=0 (against full)
+### xy.fill=100 (against full)
+### without xy.fill (against full)
+### xField="web-a" (against full)
+@@ 13
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++      <svg aria-label="XY chart of 2 series against web-a." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++       <g data-points="8" data-testid="xychart-series" data-token="series-1" opacity="1">
++        <path class="@731909f3" d="M0.00 93.00L3.56 97.00L14.07 95.00L46.38 99.00L50.27 98.00L75.77 94.00L83.31 96.00L100.00 100.00" data-testid="xy-line" fill="none" stroke="var(--color-series-1)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 50.51L3.56 23.85L14.07 22.16L46.38 61.63L50.27 46.45L75.77 35.18L83.31 60.66L100.00 78.32" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 23
+-        "0.0 B"
++        "16.4 B"
+-        "70.0 B"
++        "97.7 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide x" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide x" type="button">
++              <span class="@9babac18" style="background:var(--color-series-1)">
++             <button aria-label="Show only x (again: show all). Ctrl or Cmd: show or hide x" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only x (again: show all). Ctrl or Cmd: show or hide x" type="button">
+-               "web-a"
++               "x"
+-            "97.7 B"
++            "70.0 B"
+-            "54.4 B"
++            "35.0 B"
+- == onPointerMove on svg  onPointerMove
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-      <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+-       "web-a: 57.3 B (x 20.0 B)"
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-1" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-1" opacity="0.3">
+### field displayName (against full)
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++             <button aria-label="Show or hide web-a x" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a x" type="button">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show only web-a x (again: show all). Ctrl or Cmd: show or hide web-a x" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a x (again: show all). Ctrl or Cmd: show or hide web-a x" type="button">
+-               "web-a"
++               "web-a x"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a x: 57.3 B (x 20.0 B)"
+### field mappings (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 99.90L14.29 99.90L28.57 99.90L42.86 100.00L57.14 99.90L71.43 100.00L85.71 99.90L100.00 100.00" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 100.00L14.29 100.00L28.57 99.90L42.86 99.90L57.14 100.00L71.43 99.90L85.71 99.90L100.00 100.00" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
++            "1.0 B"
+-            "8.78 min"
++            "0.6 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
++            "1.00 s"
+-            "54.4 B"
++            "500.00 ms"
+@@ 77
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
++       <path class="stroke-fg-brand" d="M28.57 99.90h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 1.0 B (x 20.0 B)"
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+@@ 86
+- 2026-01-15T00:00:00.000Z,0,97.719,216.756
+- 2026-01-15T00:05:00.000Z,10,54.127,383.722
+- 2026-01-15T00:10:00.000Z,20,57.294,535.546
+- 2026-01-15T00:15:00.000Z,30,19.322,761.496
+- 2026-01-15T00:20:00.000Z,40,84.153,393.39
+- 2026-01-15T00:25:00.000Z,50,27.865,778.376
+- 2026-01-15T00:30:00.000Z,60,78.025,648.201
+- 2026-01-15T00:35:00.000Z,70,16.424,494.927
++ 2026-01-15T00:00:00.000Z,0,1,0
++ 2026-01-15T00:05:00.000Z,10,1,0
++ 2026-01-15T00:10:00.000Z,20,1,1
++ 2026-01-15T00:15:00.000Z,30,0,1
++ 2026-01-15T00:20:00.000Z,40,1,0
++ 2026-01-15T00:25:00.000Z,50,0,1
++ 2026-01-15T00:30:00.000Z,60,1,1
++ 2026-01-15T00:35:00.000Z,70,0,0
+### field noValue (against full)
+### field color-fixed (against full)
+@@ 17
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="1">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++       <g data-points="8" data-testid="xychart-series" data-token="state-info" opacity="1">
++        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-state-info)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++       <g data-points="8" data-testid="xychart-series" data-token="state-info" opacity="1">
++        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-state-info)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 53
+-              <span class="@9babac18" style="background:var(--color-series-3)">
++              <span class="@9babac18" style="background:var(--color-state-info)">
+@@ 66
+-              <span class="@9babac18" style="background:var(--color-series-2)">
++              <span class="@9babac18" style="background:var(--color-state-info)">
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="state-info" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="state-info" opacity="0.3">
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 10
+-         "1000.0 B"
++         "100000.0%"
+-         "0.0 B"
++         "0.0%"
+@@ 23
+-        "0.0 B"
++        "0.0%"
+-        "70.0 B"
++        "7000.0%"
+@@ 71
+-            "97.7 B"
++            "9771.9%"
+-            "54.4 B"
++            "5436.6%"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 5729.4% (x 2000.0%)"
+### field unit-seconds (against full)
+@@ 10
+-         "1000.0 B"
++         "16.7 min"
+-         "0.0 B"
++         "0 s"
+@@ 23
+-        "0.0 B"
++        "0 s"
+-        "70.0 B"
++        "1.2 min"
+@@ 71
+-            "97.7 B"
++            "1.6 min"
+-            "54.4 B"
++            "54.4 s"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 57.3 s (x 20.0 s)"
+### field unit-text (against full)
+@@ 10
+-         "1000.0 B"
++         "1000.0 widgets"
+-         "0.0 B"
++         "0.0 widgets"
+@@ 23
+-        "0.0 B"
++        "0.0 widgets"
+-        "70.0 B"
++        "70.0 widgets"
+@@ 71
+-            "97.7 B"
++            "97.7 widgets"
+-            "54.4 B"
++            "54.4 widgets"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 57.3 widgets (x 20.0 widgets)"
+### field unit-si (against full)
+@@ 10
+-         "1000.0 B"
++         "1.0 kW"
+-         "0.0 B"
++         "0.0 W"
+@@ 23
+-        "0.0 B"
++        "0.0 W"
+-        "70.0 B"
++        "70.0 W"
+@@ 71
+-            "97.7 B"
++            "97.7 W"
+-            "54.4 B"
++            "54.4 W"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 57.3 W (x 20.0 W)"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 10
+-         "1000.0 B"
++         "16.7 min"
+-         "0.0 B"
++         "0 s"
+@@ 71
+-            "97.7 B"
++            "1.6 min"
+-            "54.4 B"
++            "54.4 s"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 57.3 s (x 20.0 B)"
+### override decimals (against full)
+@@ 10
+-         "1000.0 B"
++         "1000.000 B"
+-         "0.0 B"
++         "0.000 B"
+@@ 71
+-            "97.7 B"
++            "97.719 B"
+-            "54.4 B"
++            "54.366 B"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 57.294 B (x 20.0 B)"
+### override displayName (against full)
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++             <button aria-label="Show or hide renamed" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide renamed" type="button">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show only renamed (again: show all). Ctrl or Cmd: show or hide renamed" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only renamed (again: show all). Ctrl or Cmd: show or hide renamed" type="button">
+-               "web-a"
++               "renamed"
+@@ 79
+-       "web-a: 57.3 B (x 20.0 B)"
++       "renamed: 57.3 B (x 20.0 B)"
+### override min (against full)
+### override max (against full)
+### override color (against full)
+@@ 17
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++       <g data-points="8" data-testid="xychart-series" data-token="state-crit" opacity="1">
++        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-state-crit)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 66
+-              <span class="@9babac18" style="background:var(--color-series-2)">
++              <span class="@9babac18" style="background:var(--color-state-crit)">
+@@ 81
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="state-crit" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="state-crit" opacity="0.3">
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++             <button aria-disabled="true" aria-label="web-a: hidden in the panel settings" aria-pressed="false" class="@efefceb7" data-testid="xy-legend-dot" title="web-a: hidden in the panel settings" type="button">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-disabled="true" aria-label="web-a: hidden in the panel settings" aria-pressed="false" class="@b07cc66f" data-testid="xy-legend-name" title="web-a: hidden in the panel settings" type="button">
+@@ 75
+- == onPointerMove on svg  onPointerMove
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-      <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+-       "web-a: 57.3 B (x 20.0 B)"
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 18
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 99.90L14.29 99.90L28.57 99.90L42.86 100.00L57.14 99.90L71.43 100.00L85.71 99.90L100.00 100.00" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+-        <path class="@731909f3" d="M0.00 78.32L14.29 61.63L28.57 46.45L42.86 23.85L57.14 60.66L71.43 22.16L85.71 35.18L100.00 50.51" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
++        <path class="@731909f3" d="M0.00 100.00L14.29 100.00L28.57 99.90L42.86 99.90L57.14 100.00L71.43 99.90L85.71 99.90L100.00 100.00" data-testid="xy-line" fill="none" stroke="var(--color-series-3)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 52
+-             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-3)">
+-             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
++             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
++              <span class="@9babac18" style="background:var(--color-series-2)">
++             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-               "second"
++               "web-a"
+-            "12.97 min"
++            "1.0 B"
+-            "8.78 min"
++            "0.6 B"
+@@ 65
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
++             <button aria-label="Show or hide second" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide second" type="button">
++              <span class="@9babac18" style="background:var(--color-series-3)">
++             <button aria-label="Show only second (again: show all). Ctrl or Cmd: show or hide second" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only second (again: show all). Ctrl or Cmd: show or hide second" type="button">
+-               "web-a"
++               "second"
+-            "97.7 B"
++            "1.00 s"
+-            "54.4 B"
++            "500.00 ms"
+@@ 77
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
++       <path class="stroke-fg-brand" d="M28.57 99.90h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-       "web-a: 57.3 B (x 20.0 B)"
++       "web-a: 1.0 B (x 20.0 B)"
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
++       <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+@@ 86
+- 2026-01-15T00:00:00.000Z,0,97.719,216.756
+- 2026-01-15T00:05:00.000Z,10,54.127,383.722
+- 2026-01-15T00:10:00.000Z,20,57.294,535.546
+- 2026-01-15T00:15:00.000Z,30,19.322,761.496
+- 2026-01-15T00:20:00.000Z,40,84.153,393.39
+- 2026-01-15T00:25:00.000Z,50,27.865,778.376
+- 2026-01-15T00:30:00.000Z,60,78.025,648.201
+- 2026-01-15T00:35:00.000Z,70,16.424,494.927
++ 2026-01-15T00:00:00.000Z,0,1,0
++ 2026-01-15T00:05:00.000Z,10,1,0
++ 2026-01-15T00:10:00.000Z,20,1,1
++ 2026-01-15T00:15:00.000Z,30,0,1
++ 2026-01-15T00:20:00.000Z,40,1,0
++ 2026-01-15T00:25:00.000Z,50,0,1
++ 2026-01-15T00:30:00.000Z,60,1,1
++ 2026-01-15T00:35:00.000Z,70,0,0
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@fb9b870a">
+  <div class="min-h-0 flex-1">
+   <div class="@058e6439">
+    <div class="@9a602e03" data-testid="xychart-panel" style="gridTemplateColumns:auto 1fr">
+     <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+      <div class="@d0fa9fdc">
+       <span>
+        "778"
+       <span>
+        "16.4"
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+      <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="100" y2="100">
+      <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+       <path class="@731909f3" d="M0.00 89.33h0M14.29 95.05h0M28.57 94.64h0M42.86 99.62h0M57.14 91.11h0M71.43 98.50h0M85.71 91.92h0M100.00 100.00h0" data-shape="circle" data-testid="xy-dots" fill="none" stroke="var(--color-series-2)" stroke-linecap="round" stroke-opacity="1" stroke-width="6" vector-effect="non-scaling-stroke">
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="1">
+       <path class="@731909f3" d="M0.00 73.71h0M14.29 51.80h0M28.57 31.87h0M42.86 2.22h0M57.14 50.53h0M71.43 0.00h0M85.71 17.08h0M100.00 37.20h0" data-shape="circle" data-testid="xy-dots" fill="none" stroke="var(--color-series-3)" stroke-linecap="round" stroke-opacity="1" stroke-width="6" vector-effect="non-scaling-stroke">
+     <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+      <span>
+       "0"
+      <span>
+       "70"
+    <div class="@65cf1586">
+     <div class="@980361f4" data-legend-side="below" data-testid="xy-legend-box">
+      <ul class="@8d85c921" data-testid="xy-legend">
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+          <span class="@9babac18" style="background:var(--color-series-2)">
+         <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+          <span class="min-w-0 truncate">
+           "web-a"
+       <li class="@eefebce1" data-testid="xy-legend-row">
+        <div class="@8232644d">
+         <button aria-label="Show or hide web-b" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-b" type="button">
+          <span class="@9babac18" style="background:var(--color-series-3)">
+         <button aria-label="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-b (again: show all). Ctrl or Cmd: show or hide web-b" type="button">
+          <span class="min-w-0 truncate">
+           "web-b"
+== onPointerMove on svg  onPointerMove
+     <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+      <path class="stroke-fg-brand" d="M28.57 31.87h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+     <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:92px">
+      "web-b: 536 (x 20)"
+== onMouseEnter on LI xy-legend-row onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+== onMouseEnter on DIV  onMouseEnter
+      <g data-points="8" data-testid="xychart-series" data-token="series-3" opacity="0.3">
+== csv
+time,"x{pod=""x""}","web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}"
+2026-01-15T00:00:00.000Z,0,97.719,216.756
+2026-01-15T00:05:00.000Z,10,54.127,383.722
+2026-01-15T00:10:00.000Z,20,57.294,535.546
+2026-01-15T00:15:00.000Z,30,19.322,761.496
+2026-01-15T00:20:00.000Z,40,84.153,393.39
+2026-01-15T00:25:00.000Z,50,27.865,778.376
+2026-01-15T00:30:00.000Z,60,78.025,648.201
+2026-01-15T00:35:00.000Z,70,16.424,494.927
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+### draw.axes=true (against full)
+@@ 7
+-      <div aria-hidden="true" class="flex min-w-0" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
+-       <div class="@d0fa9fdc">
+-        <span>
++      <div aria-hidden="true" class="@b4b8644f" data-testid="xy-y-axis" style="gridColumn:1;gridRow:1">
++       <div class="@4b7f7182" data-testid="xy-ticks">
++        <span class="@041a8e67">
+-        <span>
++        <span class="@0a5f2889" style="top:100%">
++        <span class="@b1646a56" style="top:80%">
++         "200.0 B"
++        <span class="@b1646a56" style="top:60%">
++         "400.0 B"
++        <span class="@b1646a56" style="top:40%">
++         "600.0 B"
++        <span class="@b1646a56" style="top:20%">
++         "800.0 B"
++        <span class="@1e79c4e4" style="top:0%">
++         "1000.0 B"
+-       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+-       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="50" y2="50">
+@@ 17
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="80" y2="80">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="60" y2="60">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="40" y2="40">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="20" y2="20">
++       <line class="@b25e0240" stroke-width="1" vector-effect="non-scaling-stroke" x1="0" x2="100" y1="0" y2="0">
+@@ 21
+-      <div aria-hidden="true" class="@d620fadc" style="gridColumn:2;gridRow:2">
+-       <span>
++      <div aria-hidden="true" class="relative h-4 font-mono" data-testid="xy-x-ticks" style="gridColumn:2;gridRow:2">
++       <span class="@41f24b67" style="left:0%">
+-       <span>
+-        "70.0 B"
++       <span class="@09adcda6" style="left:28.571429%">
++        "20.0 B"
++       <span class="@09adcda6" style="left:57.142857%">
++        "40.0 B"
++       <span class="@09adcda6" style="left:85.714286%">
++        "60.0 B"
+### axes.label="web-a" (against full)
+### axes.width=3 (against full)
+### axes.width=1000 (against full)
+### axes.gridShow=false (against full)
+### sizeField="web-a" (against full)
+@@ 10
+-         "1000.0 B"
++         "16.67 min"
+-         "0.0 B"
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++         "0 s"
++      <svg aria-label="XY chart of 1 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 62
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-              <span class="@828514a7">
+-               "web-a"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
+-           <td class="w-7 px-0 text-right">
+- == onPointerMove on svg  onPointerMove
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-      <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+-       "web-a: 57.3 B (x 20.0 B)"
+- == onMouseEnter on TR xy-legend-row onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+- == onMouseEnter on DIV  onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+### colorField="web-a" (against full)
+@@ 10
+-         "1000.0 B"
++         "16.67 min"
+-         "0.0 B"
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
++         "0 s"
++      <svg aria-label="XY chart of 1 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+@@ 17
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="1">
+-        <path class="@731909f3" d="M0.00 90.23L14.29 94.59L28.57 94.27L42.86 98.07L57.14 91.58L71.43 97.21L85.71 92.20L100.00 98.36" data-testid="xy-line" fill="none" stroke="var(--color-series-2)" stroke-dasharray="10 10" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke">
+@@ 62
+-          <tr class="@cdcf4747" data-testid="xy-legend-row">
+-           <td class="@8faacb8d">
+-            <div class="@8232644d">
+-             <button aria-label="Show or hide web-a" aria-pressed="true" class="@73e650b6" data-testid="xy-legend-dot" title="Show or hide web-a" type="button">
+-              <span class="@9babac18" style="background:var(--color-series-2)">
+-             <button aria-label="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" aria-pressed="true" class="@b07cc66f" data-testid="xy-legend-name" title="Show only web-a (again: show all). Ctrl or Cmd: show or hide web-a" type="button">
+-              <span class="@828514a7">
+-               "web-a"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "97.7 B"
+-           <td class="@2bade620" data-testid="xy-legend-value">
+-            "54.4 B"
+-           <td class="w-7 px-0 text-right">
+- == onPointerMove on svg  onPointerMove
+-      <svg aria-label="XY chart of 2 series against x." class="@d2fd7155" data-track="true" preserveAspectRatio="none" role="img" style="cursor:pointer;gridColumn:2;gridRow:1" viewBox="0 0 100 100">
+-       <path class="stroke-fg-brand" d="M28.57 94.27h0" data-testid="xy-probe-dot" fill="none" stroke-linecap="round" stroke-width="9" vector-effect="non-scaling-stroke">
+-      <div class="@bb8f4717" data-testid="xy-probe-tip" role="tooltip" style="left:212px;position:fixed;top:250px">
+-       "web-a: 57.3 B (x 20.0 B)"
+- == onMouseEnter on TR xy-legend-row onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+- == onMouseEnter on DIV  onMouseEnter
+-       <g data-points="8" data-testid="xychart-series" data-token="series-2" opacity="0.3">
+### classes
+@041a8e67 invisible whitespace-nowrap
+@058e6439 flex h-full min-h-0 gap-1.5 flex-col
+@09adcda6 absolute top-0 whitespace-nowrap -translate-x-1/2
+@0a5f2889 absolute whitespace-nowrap right-0 -translate-y-full
+@0c514dcc -my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@1e79c4e4 absolute whitespace-nowrap right-0 
+@2bade620 whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral
+@39a2e0c8 w-full text-xs text-left
+@41f24b67 absolute top-0 whitespace-nowrap 
+@4b7f7182 relative min-h-0 font-mono text-right
+@65cf1586 flex max-h-[30%] min-h-0 flex-col gap-1
+@70110c61 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-col 
+@731909f3 forced-color-adjust-none
+@73e650b6 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)
+@8232644d flex min-w-0 max-w-full items-center
+@828514a7 whitespace-normal [overflow-wrap:anywhere] text-left
+@8d85c921 flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted flex-wrap 
+@8faacb8d w-full min-w-[8ch] max-w-0 px-1
+@980361f4 flex flex-col gap-1 min-h-0
+@9a602e03 grid min-h-0 min-w-0 flex-1 grid-rows-[1fr_auto] gap-x-2 gap-y-1 text-xs text-fg-neutral-muted
+@9babac18 inline-block h-2 w-2 rounded-full forced-color-adjust-none
+@a99abeb3 flex h-full min-h-0 gap-1.5 flex-row
+@b07cc66f flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50
+@b1646a56 absolute whitespace-nowrap right-0 -translate-y-1/2
+@b25e0240 stroke-stroke-neutral-muted
+@b4b8644f flex min-w-0 gap-1 justify-end border-r pr-1 border-transparent
+@b5a806a1 overflow-auto text-xs text-fg-neutral-muted 
+@bb8f4717 hovercard pointer-events-none absolute z-20 z-50 max-w-xs whitespace-pre-line
+@cdcf4747 group/vrow border-t border-stroke-neutral-muted
+@d0fa9fdc flex flex-col justify-between font-mono text-right
+@d2fd7155 h-full min-h-0 w-full overflow-visible
+@d620fadc flex justify-between font-mono
+@d77744a2 flex flex-col gap-1 max-h-full min-h-0 min-w-0 shrink-0
+@dd3fe637 whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium
+@eefebce1 group/vrow flex min-w-0 items-center gap-1
+@efefceb7 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) opacity-50
+@fb9b870a flex h-full min-h-0 flex-col gap-1

@@ -15,7 +15,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FileUp, LayoutGrid, Plus, RefreshCw, Star, X } from '@/components/ui/icons'
+import { FileUp, LayoutGrid, Lock, Plus, RefreshCw, Star, X } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -29,12 +29,16 @@ import { pageOf } from '@/utils/listPages'
 import { formatTime, utcTitle } from '@/utils/time'
 import './strings'
 import { readList } from './api'
-import { changesSomewhere } from './access'
+import { changesSomewhere, managesOn, managesSomewhere } from './access'
+import { canonicalFolder, foldersApi, foldersKey } from './folders'
+import FolderPermissionsDialog from './FolderPermissionsDialog'
+import { visibilityLabel } from './visibilityLabel'
 import { listLayer, listRefusedLayer } from './listLayer'
 import { errorText } from './variableState'
 import { libraryPanelsApi } from './libraryPanels'
 import { tabOf, visibleTabs, type ListTabId } from './listTabs'
 import LibraryPanelsTab from './LibraryPanelsTab'
+import ManageTab from './ManageTab'
 import LibraryVariablesTab from './LibraryVariablesTab'
 import ProvisioningTab from './ProvisioningTab'
 import { libraryVariablesApi } from './libraryVariables'
@@ -69,7 +73,7 @@ const COLUMNS = 7
 
 // The body of each tab but the first, which is the list below. A later tab (recently deleted, playlists)
 // adds its entry here and in listTabs.
-const BODIES: Partial<Record<ListTabId, () => ReactElement>> = { library: LibraryPanelsTab, recent: RecentTab, templates: TemplatesTab, playlists: PlaylistsTab, trash: TrashTab, 'library-variables': LibraryVariablesTab, provisioned: ProvisioningTab }
+const BODIES: Partial<Record<ListTabId, () => ReactElement>> = { library: LibraryPanelsTab, recent: RecentTab, templates: TemplatesTab, playlists: PlaylistsTab, trash: TrashTab, 'library-variables': LibraryVariablesTab, provisioned: ProvisioningTab, manage: ManageTab }
 
 // The dashboards the person may read (dashboards-service filters them: shared ones and their own, on clusters where
 // they hold resource.dashboard.read), searched by title with Grafana's rules and narrowed by tags, as the service
@@ -81,6 +85,7 @@ export default function DashboardListPage() {
   const [mine, setMine] = useState(false)
   const [folder, setFolder] = useState('')
   const [onlyStarred, setOnlyStarred] = useState(false)
+  const [permissionsOf, setPermissionsOf] = useState('')
   const [page, setPage] = useState(1)
   const q = useDeferredValue(search.trim())
   // import and create are offered to a person who may write dashboards on some cluster by a grant not limited to
@@ -100,6 +105,12 @@ export default function DashboardListPage() {
   const stars = useQuery({ queryKey: ['dashboards', 'starred'], queryFn: ({ signal }) => readStarredIds(signal), retry: false, staleTime: 15_000 })
   const recent = useQuery({ queryKey: ['dashboards', 'recent'], queryFn: ({ signal }) => starsApi.recent(signal), retry: false, staleTime: 15_000 })
   const starred = stars.data
+  // the folders with a permission list the person is told of: the marks and the button, the service judges
+  const folderLists = useQuery({ queryKey: foldersKey, queryFn: ({ signal }) => foldersApi.list(signal), retry: false, staleTime: 30_000 })
+  const listed = useMemo(() => new Set((folderLists.data ?? []).map((f) => f.path)), [folderLists.data])
+  const folderAdmin = managesOn(me.data, '*')
+  // an administrator always, one who keeps a folder's list where it has one; not where the service serves no lists
+  const mayOpenFolder = !!folder && folderLists.data !== null && (folderAdmin || !!folderLists.data?.some((f) => f.path === canonicalFolder(folder) && f.can_change))
   const toggleStar = useMutation({
     mutationFn: ({ id, on }: { id: string; on: boolean }) => (on ? starsApi.star(id) : starsApi.unstar(id)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['dashboards', 'starred'] }),
@@ -150,7 +161,7 @@ export default function DashboardListPage() {
   const matrix = useMemo(() => parsePermissions(me.data?.permissions_matrix), [me.data])
   const modulesOn = useModulesOn()
   const provisioningOn = modulesOn.names.includes('dashboards-provisioning') && hasPermission(matrix, 'admin.dashboards.provisioning')
-  const tabCtx = { provisioningOn, libraryCount: library.data ? library.data.items.length : null, libraryVariableCount: libraryVariables.data ? libraryVariables.data.items.length : null, playlistCount: playlists.data ? playlists.data.items.length : null, mayWrite, recentCount: recent.data ? recent.data.items.length : null }
+  const tabCtx = { provisioningOn, managesSomewhere: managesSomewhere(me.data), libraryCount: library.data ? library.data.items.length : null, libraryVariableCount: libraryVariables.data ? libraryVariables.data.items.length : null, playlistCount: playlists.data ? playlists.data.items.length : null, mayWrite, recentCount: recent.data ? recent.data.items.length : null }
   const tabs = visibleTabs(tabCtx)
   const tab = tabOf(`?${params.toString()}`, tabCtx)
   const chooseTab = (id: ListTabId) => {
@@ -251,6 +262,9 @@ export default function DashboardListPage() {
             <X aria-hidden className="h-3 w-3" />
           </ActionButton>
         )}
+        {mayOpenFolder && (
+          <ActionButton size="xsmall" onClick={() => setPermissionsOf(folder)} data-testid="dashboards-folder-permissions">{t('dashboards.folders.title')}</ActionButton>
+        )}
         {tags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="dashboards-tag-filter">
             <span className="text-xs text-fg-neutral-muted">{t('dashboards.list.tags')}</span>
@@ -264,6 +278,7 @@ export default function DashboardListPage() {
         )}
       </div>
 
+      {folderLists.isError && <p role="alert" className="text-xs text-fg-warning-contrast" data-testid="dashboards-folders-unread">{t('dashboards.folders.unread', { reason: errorText(folderLists.error) })}</p>}
       {list.data && list.error && status !== 403 && status !== 404 && <RefreshFailure failure={failureOf(list.error, list.errorUpdatedAt)} />}
       {status === 403 || status === 404 ? (
         <ResultSection
@@ -306,6 +321,7 @@ export default function DashboardListPage() {
                     <td className="px-4 py-3 font-medium">
                       <LinkButton to={`/dashboards/${encodeURIComponent(d.id)}`}>{d.title}</LinkButton>
                       {d.provisioned && <Badge className="ml-2" title={d.provisioned.missing ? t('dashboards.provisioning.gone') : t('dashboards.provisioning.managedBy', { source: d.provisioned.source })} data-testid="dashboards-row-provisioned">{d.provisioned.missing ? t('dashboards.provisioning.gone') : t('dashboards.provisioning.rowMark')}</Badge>}
+                      {d.edit_access === 'owner' && <Badge className="ml-2" title={t('dashboards.viewOnly.hint')} data-testid="dashboards-row-view-only">{t('dashboards.viewOnly.mark')}</Badge>}
                       {d.expires_at && <Badge className="ml-2" title={utcTitle(d.expires_at)} data-testid="dashboards-row-temporary">{t('dashboards.temporary.tag')} · {t('dashboards.temporary.ends', { time: formatTime(d.expires_at) })}</Badge>}
                     </td>
                     <td className="px-4 py-3 text-fg-neutral-muted">
@@ -315,6 +331,12 @@ export default function DashboardListPage() {
                             <span key={i} className="flex items-center gap-x-1">
                               {i > 0 && <span aria-hidden>/</span>}
                               <LinkButton onClick={() => { setFolder(folderPrefix(d.folder, i + 1)); setPage(1) }}>{name}</LinkButton>
+                              {listed.has(folderPrefix(d.folder, i + 1)) && (
+                                <span title={t('dashboards.folders.hasList')} data-testid="dashboards-folder-listed">
+                                  <Lock aria-hidden className="h-3 w-3" />
+                                  <span className="sr-only">{t('dashboards.folders.hasList')}</span>
+                                </span>
+                              )}
                             </span>
                           ))}
                         </span>
@@ -332,7 +354,10 @@ export default function DashboardListPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
-                    <td className="px-4 py-3 text-fg-neutral-muted">{d.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted" data-testid="dashboards-row-visibility">
+                      {/* another's private one is listed because it was given or an administrator opened it; an older service says neither */}
+                      {d.visibility === 'private' && !!me.data?.id && d.owner_user_id !== me.data.id && (d.given ?? true) ? t('dashboards.permissions.sharedWithYou') : visibilityLabel(t, d.visibility, d.teams)}
+                    </td>
                     <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(d.updated_at)}>{formatTime(d.updated_at)}</td>
                   </tr>
                 ))}
@@ -354,6 +379,7 @@ export default function DashboardListPage() {
         </Card>
       )}
       </>)}
+      {permissionsOf && <FolderPermissionsDialog path={permissionsOf} admin={folderAdmin} onClose={() => setPermissionsOf('')} />}
     </PageShell>
   )
 }

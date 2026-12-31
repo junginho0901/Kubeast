@@ -16,6 +16,9 @@ export interface HandAnnotation {
   tags: string[]
   author_user_id: string
   created_at: string
+  // who changed the note last and when: left out for one nobody changed
+  updated_by_user_id?: string
+  updated_at?: string
 }
 
 export interface HandAnnotationList {
@@ -54,6 +57,9 @@ export const handAnnotationsApi = {
     (await client.get(base(id), { params: { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() }, signal })).data,
   // POST: a dashboard.annotation.create row
   create: async (id: string, body: HandAnnotationBody): Promise<HandAnnotation> => (await client.post(base(id), body)).data,
+  // PUT: a dashboard.annotation.update row
+  update: async (id: string, annotationId: string, body: HandAnnotationBody): Promise<HandAnnotation> =>
+    (await client.put(`${base(id)}/${encodeURIComponent(annotationId)}`, body)).data,
   // DELETE: a dashboard.annotation.delete row
   remove: async (id: string, annotationId: string): Promise<void> => {
     await client.delete(`${base(id)}/${encodeURIComponent(annotationId)}`)

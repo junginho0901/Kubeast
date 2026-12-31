@@ -17,7 +17,7 @@ import PlaylistEditor from './PlaylistEditor'
 
 // Searching for a dashboard to add reads the list once the text has stayed the same for a moment, not on each key.
 
-const draw = () => fakeRender(() => PlaylistEditor({ playlist: null, cluster: 'c1', ownerOnlyLocked: false, onSave: vi.fn(), onClose: vi.fn() }))
+const draw = () => fakeRender(() => PlaylistEditor({ playlist: null, cluster: 'c1', ownerOnlyLocked: false, maySetAccess: false, onSave: vi.fn(), onClose: vi.fn() }))
 const search = () => (elementsOf(draw(), () => true) as Array<{ props: Record<string, unknown> }>).find((e) => e.props['data-testid'] === 'playlist-search')!
 const type = (text: string) => (search().props.onChange as (e: unknown) => void)({ target: { value: text } })
 

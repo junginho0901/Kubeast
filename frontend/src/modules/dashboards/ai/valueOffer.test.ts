@@ -48,11 +48,13 @@ describe('the values offered for a filter the store does not have', () => {
     api.labels.mockResolvedValue({ available: true, values, truncated: true })
     api.logLabels.mockResolvedValue({ values, truncated: true })
     for (const [store, expr] of [['prometheus', 'up{pod="zz-real"}'], ['loki', '{pod="zz-real"}']] as const) {
-      const source = completionSource({ store, cluster: 'c', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_key, read) => read() })
+      const now = Date.now()
+      const source = completionSource({ store, cluster: 'c', fromMs: now - 3_600_000, toMs: now, read: (_key, read) => read() })
       expect(await offerValues(source, 'A', expr)).toEqual([])
     }
     api.labels.mockResolvedValue({ available: true, values: ['aa-1'] })
-    const whole = completionSource({ store: 'prometheus', cluster: 'c', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_key, read) => read() })
+    const now = Date.now()
+    const whole = completionSource({ store: 'prometheus', cluster: 'c', fromMs: now - 3_600_000, toMs: now, read: (_key, read) => read() })
     expect(await offerValues(whole, 'A', 'up{pod="zz-real"}')).toHaveLength(1)
   })
 })
@@ -74,9 +76,13 @@ describe('what a fix of an empty query is told of its filter values', () => {
     ['pod', 'web-old', 'up{pod="web-old"}', 8, 'the last 7 days of the time range shown'],
     ['code', '500', 'up{code="500"}', 7, 'the time range shown'],
   ])('names the days the values were read of: %s=%s over %s', async (label, value, expr, days, read) => {
+    let tick = 1_700_000_000_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => tick++)
+    const now = Date.now()
     api.labels.mockResolvedValue({ available: true, values: ['other'] })
-    const source = completionSource({ store: 'prometheus', cluster: 'c', fromMs: Date.now() - days * 86_400_000, toMs: Date.now(), read: (_key, run) => run() })
+    const source = completionSource({ store: 'prometheus', cluster: 'c', fromMs: now - days * 86_400_000, toMs: now, read: (_key, run) => run() })
     expect(await emptyValuesWhy(source, expr)).toBe(`${label}="${value}" is not among the values of ${label} in ${read}. It may be right and have had no data yet.`)
+    clock.mockRestore()
   })
   it('says nothing for a value that is there, or one too long to say whole', async () => {
     expect(await emptyValuesWhy(of({ app: ['kelp'] }), 'up{app="kelp"}')).toBe('')

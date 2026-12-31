@@ -63,7 +63,9 @@ export type FlowEvent =
 
 export function truncateText(text: string | undefined, max = TEXT_MAX): string {
   const s = text ?? ''
-  return s.length > max ? `${s.slice(0, max)}…` : s
+  // by code points: a cut in the middle of a pair leaves half a character, which no request can be written with
+  const chars = [...s]
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : s
 }
 
 export function reduce(state: FlowState, ev: FlowEvent): FlowState {

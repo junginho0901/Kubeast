@@ -108,6 +108,7 @@ Argo CD가 배포한 객체에는 추적 어노테이션(`argocd.argoproj.io/tra
   - 먼저 경로 권한을 확인합니다. 권한이 없으면 403을 반환하고 Application 이름을 공개하지 않으며 `k8s.gitops.refuse`도 기록하지 않습니다.
 
 추적 어노테이션은 현재 객체를 가리킬 때만 유효합니다. 파드 템플릿에서 복사된 어노테이션은 무시합니다.
+네임스페이스가 없는 객체(ClusterRole, StorageClass, PersistentVolume)도 해당합니다. Argo CD는 어노테이션에 Application의 대상 네임스페이스를 적으며, 이 부분은 비교하지 않습니다. Argo CD는 CRD에 어노테이션을 붙이지 않으므로 CRD는 관리 대상이 아닌 것으로 봅니다.
 라벨로 추적하는 설치에서는 `instanceLabel`에 추적 키를 지정하세요. `app.kubernetes.io/instance` 또는 `argocd-cm`의 `application.instanceLabelKey`가 설정한 키를 사용합니다.
 Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노드의 cordon, uncordon, drain은 Argo CD가 그 Node를 관리하면 다른 쓰기처럼 거절됩니다.
 
@@ -150,7 +151,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - 워크로드별 비용을 집계할 때는 OpenCost에 `namespace,controller` 기준으로 요청하므로 각 행에서 Namespace를 확인할 수 있습니다.
   - Namespace 범위로 권한을 받은 사용자는 허용된 Namespace의 행만 볼 수 있습니다. 합계도 표시된 행만으로 계산합니다(`scoped: true`).
   - 비용 할당 조회는 로그인한 사용자를 impersonate하므로 대상 클러스터의 RBAC이 허용해야 합니다.
-    - 기본 `kubeast:viewer`(Read)는 `view`+`kubeast:cluster-reader`뿐이라 `services/proxy`가 없어서 클러스터가 403으로 거부합니다(Prometheus 프록시도 같음).
+    - 기본 `kubeast:viewer`(Read)는 `view`+`kubeast:cluster-reader`뿐이라 `services/proxy`가 없어서 클러스터가 403으로 거부합니다(Prometheus 프록시도 같음). 거절 글은 클러스터가 쓴 그대로 보입니다. 관리자가 어느 저장소를 열어야 하는지 알 수 있게 그 저장소의 Service 이름, 포트, Namespace가 나옵니다. 저장소의 주소나 데이터는 없습니다.
     - `kubeast:operator`(Write, `edit`)부터 읽을 수 있습니다.
     - Read에게 열어 주려면 차트 값 `auth.impersonation.viewerProxyServices`에 그 클러스터의 OpenCost·Prometheus Service를 적고 Role을 렌더링해 적용하세요(그 Namespace에서 `<service>:<port>` GET만 허용).
   - 조회 결과는 사용자 식별자별로 60초간 캐시합니다. OpenCost Service를 찾을 때는 개요 캐시 식별자를 사용합니다. 발견한 Service는 10분간 기억하고 발견하지 못한 결과는 5분간 기억합니다.

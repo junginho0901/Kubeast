@@ -455,6 +455,48 @@ async def test_two_presses_that_both_passed_the_check_queue_one_investigation(sq
     assert (await store.list_rows(sqlite_db))[1] == 1
 
 
+@pytest.mark.asyncio
+async def test_a_running_investigation_without_a_start_comes_before_a_failed_one_of_this_firing(sqlite_db):
+    row = await an_alert(sqlite_db)
+    failed = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", starts_at=row.starts_at, received_at=PRESSED_AT)
+    await store.finish(sqlite_db, failed, status="failed", error="timed out")
+    running = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="running", received_at=PRESSED_AT)
+
+    async def record(inv_id):
+        return True
+
+    assert (await inbox.investigations_for(sqlite_db, [row]))[row.id].id == running
+    assert await store.queue_requested(sqlite_db, row, requested_by="a@x", now=PRESSED_AT, record=record) == (running, False)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_second_investigation_of_a_firing_is_shown_over_the_done_first_one(sqlite_db):
+    row = await an_alert(sqlite_db)
+    done = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", starts_at=row.starts_at, received_at=NOW)
+    await store.finish(sqlite_db, done, status="done")
+    failed = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", starts_at=row.starts_at, received_at=PRESSED_AT)
+    await store.finish(sqlite_db, failed, status="failed", error="timed out")
+
+    async def record(inv_id):
+        return True
+
+    assert (await inbox.investigations_for(sqlite_db, [row]))[row.id].id == failed
+    queued, started = await store.queue_requested(sqlite_db, row, requested_by="a@x", now=PRESSED_AT, record=record)
+    assert started and queued not in (done, failed)
+
+
+@pytest.mark.asyncio
+async def test_a_resolved_row_keeps_its_failed_investigation_over_a_later_one_without_a_start(sqlite_db):
+    row = await an_alert(sqlite_db)
+    failed = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", starts_at=row.starts_at, received_at=NOW)
+    await store.finish(sqlite_db, failed, status="failed", error="timed out")
+    await put(sqlite_db, firing=False, now=PRESSED_AT)
+    await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", received_at=PRESSED_AT)
+    row = (await rows_of(sqlite_db))[0][0]
+    assert row.state == inbox.RESOLVED
+    assert (await inbox.investigations_for(sqlite_db, [row]))[row.id].id == failed
+
+
 async def an_alert_of(db, fp):
     await put(db, fp=fp)
     return next(r for r in (await rows_of(db))[0] if r.fingerprint == fp)

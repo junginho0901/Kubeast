@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import type { SessionDetail } from '@/services/api/types'
 import type { UseMutationResult } from '@tanstack/react-query'
 import { failureText, responseFailure } from '@/utils/failureText'
 import type { TFunction } from 'i18next'
@@ -59,6 +60,9 @@ interface Params {
   attachments?: { limits: AttachmentLimits; state: AttachmentState }
   t: TFunction
 }
+
+// the questions asked on this page, per query cache: conversation and words
+const askedHere = new WeakMap<object, Set<string>>()
 
 export function useChatHandlers({
   input,
@@ -221,8 +225,19 @@ export function useChatHandlers({
     const files = attachments ? attachments.state.latest() : []
     if (files.length > 0) attachments?.state.clear()
 
+    // the newest saved message this conversation is known to have, so the screen can tell this turn's saved copy from an
+    // earlier one with the same words; a new conversation has none
+    const known = existingRealSessionId ? queryClient.getQueryData<SessionDetail>(['session', existingRealSessionId])?.messages : []
+    const savedUpTo = known ? known.reduce((newest, m) => Math.max(newest, m.id), 0) : null
+
     const begin = (sessionIdToUse: string) => {
-      if (!attachments) return chatStreamManager.startSessionChat(sessionIdToUse, userMessage)
+      // words asked here before may be saved above the newest message known, so that number would not tell the two apart
+      const asked = askedHere.get(queryClient) ?? new Set<string>()
+      askedHere.set(queryClient, asked)
+      const key = `${sessionIdToUse}\n${userMessage}`
+      const mark = asked.has(key) ? null : savedUpTo
+      asked.add(key)
+      if (!attachments) return chatStreamManager.startSessionChat(sessionIdToUse, userMessage, undefined, 0, undefined, mark)
       const keep = files.length > 0 ? keepFilesOf(sessionIdToUse, files) : undefined
       return chatStreamManager.startSessionChat(
         sessionIdToUse,
@@ -238,6 +253,7 @@ export function useChatHandlers({
             return at < 0 ? prev : prev.map((m, i) => (i === at ? { ...m, content: savedQuestion } : m))
           })
         }),
+        mark,
       )
     }
 

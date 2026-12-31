@@ -1,0 +1,111 @@
+### absent
+== dom
+<div>
+ <div class="@646cd34c" data-testid="annolist-panel">
+  <ul class="@d205bdf2">
+   <li data-kind="event" data-testid="annolist-row" data-tone="warning">
+    <button class="@2ed935cb" data-testid="annolist-pick" type="button">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@383d9166">
+         "Warning"
+        <span class="@dc380e6f" title="Back-off restarting failed container">
+         "BackOff"
+         <span class="text-fg-neutral-muted">
+          " · "
+        <span class="text-fg-neutral-muted">
+         "50m"
+  <p class="@a6465c25" data-testid="annolist-source">
+   "Source: the cluster's events and rollouts. Annotation tags are not used."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@646cd34c" data-testid="annolist-panel">
+  <ul class="@d205bdf2">
+   <li data-kind="event" data-testid="annolist-row" data-tone="warning">
+    <button class="@2ed935cb" data-testid="annolist-pick" type="button">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@383d9166">
+         "Warning"
+        <span class="@dc380e6f" title="Back-off restarting failed container">
+         "BackOff"
+         <span class="text-fg-neutral-muted">
+          " · "
+        <span class="text-fg-neutral-muted">
+         "50m"
+  <p class="@a6465c25" data-testid="annolist-source">
+   "Source: the cluster's events and rollouts. Annotation tags are not used."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@646cd34c" data-testid="annolist-panel">
+  <ul class="@d205bdf2">
+   <li data-kind="event" data-testid="annolist-row" data-tone="warning">
+    <button class="@2ed935cb" data-testid="annolist-pick" type="button">
+     <span class="min-w-0 flex-1">
+      <span class="block">
+       <span class="@093321a7">
+        <span class="@383d9166">
+         "Warning"
+        <span class="@dc380e6f" title="Back-off restarting failed container">
+         "BackOff"
+         <span class="text-fg-neutral-muted">
+          " · "
+        <span class="text-fg-neutral-muted">
+         "50m"
+  <p class="@a6465c25" data-testid="annolist-source">
+   "Source: the cluster's events and rollouts. Annotation tags are not used."
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### limit=1 (against full)
+### onlyInTimeRange=true (against full)
+### type="Warning" (against full)
+### type="Normal" (against full)
+### showRollouts=false (against full)
+### navigateBefore="1h" (against full)
+### navigateAfter="1h" (against full)
+### classes
+@093321a7 grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2
+@2ed935cb list-row min-h-8 px-2 py-1 text-xs
+@383d9166 badge badge-warning justify-self-start
+@646cd34c flex h-full min-h-0 flex-col
+@a6465c25 shrink-0 pt-1 text-t1 text-fg-neutral-muted
+@d205bdf2 min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs
+@dc380e6f min-w-0 truncate text-fg-neutral

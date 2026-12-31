@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { colorMode, commonChecks, edgedWords, insideViewport, noSideScroll, onTop, tabTo, WIDTHS } from './a11y-common'
 import { CLUSTER, bearer, createDashboard, dashboardOf, login, moduleOff, prom, removeDashboard, stamp } from './dashboards-ui-support'
 
@@ -33,8 +33,9 @@ test.describe('dashboard screens by keyboard and at 390 px', () => {
         states: { kind: 'state-timeline', title: 'States', queries: [prom('A', 'vector(1)')] },
         heat: { kind: 'heatmap', title: 'Heat', queries: [prom('A', 'vector(1)')] },
         bare: { kind: 'timeseries', title: 'No legend', queries: [prom('A', 'up')], options: { legend: { showLegend: false } } },
+        linked: { kind: 'timeseries', title: 'Linked', queries: [prom('A', 'vector(1)')], fieldDefaults: { links: [{ title: 'Runbook', url: 'https://example.com/a' }] } },
       },
-      layout: { items: ['big', 'bars', 'flame', 'graph', 'hosts', 'states', 'heat', 'bare'].map((panel, i) => ({ panel, x: (i % 2) * 12, y: Math.floor(i / 2) * 8, w: 12, h: 8 })) },
+      layout: { items: ['big', 'bars', 'flame', 'graph', 'hosts', 'states', 'heat', 'bare', 'linked'].map((panel, i) => ({ panel, x: (i % 2) * 12, y: Math.floor(i / 2) * 8, w: 12, h: 8 })) },
     }), 'e2e a11y screens')
     id = made.id
   })
@@ -284,13 +285,43 @@ test.describe('dashboard screens by keyboard and at 390 px', () => {
     const first = page.getByTestId('panel-menu-list').locator('button, a').first()
     await expect(first).toBeVisible()
     expect(await onTop(first), 'the panel menu is under the drawer').toBe(true)
+  })
+
+  // A drawer's panels list nothing for a value (no dashboard around them), so the value menus are looked at in the
+  // window of an enlarged panel: it offers no filters there, so its series has a data link to list.
+  test('step 8: the value menus of an enlarged panel are over its window and give the keyboard back', async ({ page }) => {
+    await page.goto(view('&viewPanel=linked'))
+    const large = page.getByTestId('dashboard-panel-large')
+    const plot = large.getByTestId('timeseries-plot')
+    await expect(plot).toBeVisible({ timeout: 30_000 })
+    const inMenu = (list: Locator) => expect.poll(() => list.evaluate((el) => el.contains(document.activeElement)), { message: 'the focus is in the menu' }).toBe(true)
+
+    // the legend's menu, by keyboard
+    const button = large.getByTestId('timeseries-row-menu').first()
+    await button.focus()
+    await page.keyboard.press('Enter')
+    const row = page.getByRole('menu', { name: 'Value actions', exact: true })
+    await expect(row).toBeVisible()
+    await inMenu(row)
+    expect(await onTop(row.getByRole('menuitem').first()), 'the legend menu is under the window').toBe(true)
     await page.keyboard.press('Escape')
-    await related.getByTestId('timeseries-plot').click()
+    await expect(row).toBeHidden()
+    await expect(button).toBeFocused()
+
+    // the menu of a point, opened by a click
+    // the hint says the pointer is over a point with something to list
+    await plot.hover()
+    await expect(large.getByTestId('timeseries-point-hint')).toBeVisible()
+    await plot.click()
     const value = page.getByTestId('timeseries-point-menu')
-    const opened = await value.waitFor({ timeout: 5_000 }).then(() => true, () => false)
-    // the panel menu was checked above; the run says it did not get as far as the value menu
-    test.skip(!opened, 'no value menu opens on this plot (nothing to offer): look by hand')
-    expect(await onTop(value.getByRole('menuitem').first()), 'the value menu is under the drawer').toBe(true)
+    await expect(value).toBeVisible()
+    await expect(value).toHaveAccessibleName('Value actions')
+    await inMenu(value)
+    expect(await onTop(value.getByRole('menuitem').first()), 'the value menu is under the window').toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(value).toBeHidden()
+    await expect(plot).toBeFocused()
+    await expect(large, 'Escape closed the window with the menu').toBeVisible()
   })
 })
 

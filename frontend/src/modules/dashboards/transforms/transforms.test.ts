@@ -296,13 +296,15 @@ describe('as Grafana 13.4 reads and computes them', () => {
     expect(tableOfTables(out).rows.map((r) => r.cells['field:Trend #A'])).toEqual(['3', '6'])
   })
 
-  it('prepare time series: wide joins on time; multi, long and a table with text columns are not run', () => {
+  it('prepare time series: wide joins on time, long is one table; multi and a table with text columns are not run', () => {
     const a = frame('x', 'A', [1, 2], { pod: 'a' })
     const b = frame('x', 'B', [3, 4], { pod: 'b' })
     const wide = runTransforms(framesToTables([a, b]), [{ id: 'prepareTimeSeries', options: { format: 'wide' } }])
     expect(wide.tables).toHaveLength(1)
     expect(wide.tables[0].fields).toHaveLength(3)
-    for (const format of ['multi', 'many', 'long']) expect(runTransforms(framesToTables([a, b]), [{ id: 'prepareTimeSeries', options: { format } }]).notRun).toEqual(['prepareTimeSeries'])
+    const asLong = runTransforms(framesToTables([a, b]), [{ id: 'prepareTimeSeries', options: { format: 'long' } }])
+    expect(asLong.tables.map((t) => t.fields[0].values.length)).toEqual([4])
+    for (const format of ['multi', 'many']) expect(runTransforms(framesToTables([a, b]), [{ id: 'prepareTimeSeries', options: { format } }]).notRun).toEqual(['prepareTimeSeries'])
     const longTable: Table = { fields: [{ name: 'Time', type: 'time', values: [1] }, { name: 'pod', type: 'string', values: ['a'] }, { name: 'v', type: 'number', values: [1] }] }
     expect(runTransforms([longTable], [{ id: 'prepareTimeSeries', options: { format: 'wide' } }]).notRun).toEqual(['prepareTimeSeries'])
   })

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ActionCard } from '@/components/ui/ActionCard'
 
 import type { Panel } from '../../model'
+import { drawnPanel } from '../../drawnPanel'
 import { PANEL_BODIES } from '../../panels/bodies'
 import type { PanelResult } from '../../panels/common'
 import { suggestionsFor } from './shape'
@@ -21,6 +22,8 @@ interface Props {
   // the person's pick (Apply of the suggestion): the kind changes, nothing is read
   onPick: (kind: string) => void
   instant?: boolean
+  // the zone the dashboard writes its times in
+  timezone?: string
   // the sources of the cluster: a kind that reads a store the cluster lacks is not suggested (the kind in use stays)
   sources?: ObsSources
 }
@@ -38,8 +41,9 @@ export default function Suggestions(props: Props) {
   )
 }
 
-function Suggested({ panel, result, fromMs, toMs, kind, onPick, instant, sources }: Props) {
+function Suggested({ panel: written, result, fromMs, toMs, kind, onPick, instant, timezone, sources }: Props) {
   const { t } = useTranslation()
+  const panel = useMemo(() => drawnPanel(written, timezone, Date.now(), result?.frames), [written, timezone, result])
   const list = useMemo(() => suggestionsFor(result, { instant }).filter((s) => !sources || s.kind === kind || kindThere(sources, s.kind)), [result, instant, sources, kind])
   if (!result) return <p className="text-xs text-fg-neutral-muted" data-testid="suggest-empty">{t('dashboards.edit.wb.suggestWaiting')}</p>
   if (list.length === 0) return <p className="text-xs text-fg-neutral-muted" data-testid="suggest-empty">{t('dashboards.edit.wb.suggestNone')}</p>

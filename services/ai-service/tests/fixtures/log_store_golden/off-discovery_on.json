@@ -1,5 +1,5 @@
 {
- "all_sha256": "cf99403754174fda42740b7ae42f0d706347876cd93eb1cc723d24263a52173c",
+ "all_sha256": "252cf54d9e4aad62ced6fbaf4239b667bdd2dbe3c618657548d1f461ba83b34f",
  "log_tools": {},
  "names": [
   "k8s_get_resources",
@@ -28,6 +28,7 @@
   "k8s_jq_query",
   "k8s_tabular_query",
   "k8s_count",
-  "gitops_status"
+  "gitops_status",
+  "applications"
  ]
 }

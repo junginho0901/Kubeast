@@ -743,6 +743,11 @@ func TestEveryPodPageQueryFieldIsInTheShareKey(t *testing.T) {
 	typ := reflect.TypeOf(PodPageQuery{})
 	for i := 0; i < typ.NumField(); i++ {
 		field := typ.Field(i)
+		// AppRefresh only has the table read again, which gives the revision another table's number; appKeep is made from
+		// App and that table inside the build
+		if field.Name == "AppRefresh" || field.Name == "appKeep" {
+			continue
+		}
 		q := PodPageQuery{}
 		v := reflect.ValueOf(&q).Elem().Field(i)
 		switch v.Kind() {
@@ -795,6 +800,9 @@ func TestEveryPodPageQueryFieldIsInTheShareKey(t *testing.T) {
 	// revision is not in the key
 	for i := 0; i < typ.NumField(); i++ {
 		field := typ.Field(i)
+		if !field.IsExported() {
+			continue
+		}
 		q := PodPageQuery{}
 		v := reflect.ValueOf(&q).Elem().Field(i)
 		switch v.Kind() {

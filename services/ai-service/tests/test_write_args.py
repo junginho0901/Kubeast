@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.ai import module_ai_tools, write_args
+from app.services.ai import module_ai_tools, screen_permissions, write_args, write_namespace
 from app.services.ai.tools import K8S_WRITE_TOOLS
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
@@ -94,3 +94,43 @@ def test_a_cluster_beside_a_change_of_a_saved_dashboard_is_refused_before_the_ca
     assert "takes no argument cluster" in write_args.refusal("dashboards_restore", {"id": "1", "version": 1, "cluster": "prod"}, "prod")
     assert write_args.refusal("dashboards_import_grafana", {"grafana": {}, "cluster": "prod"}, "prod") is None
     assert "'staging'" in write_args.refusal("dashboards_import_grafana", {"grafana": {}, "cluster": "staging"}, "prod")
+
+
+CATEGORIES = ["all", "ALL", "api-extensions", "Api-Extensions", "gateway-api", "pods,all", "services,gateway-api,pods",
+              "api-extensions,customresourcedefinitions"]
+
+
+@pytest.mark.parametrize("namespace", ["shop", ""])
+@pytest.mark.parametrize("by_name", [False, True], ids=["every", "by-name"])
+@pytest.mark.parametrize("resource_type", CATEGORIES)
+def test_a_delete_of_a_category_is_refused_before_the_card(resource_type, by_name, namespace):
+    args = {"resource_type": resource_type, "namespace": namespace, **({"resource_name": "x"} if by_name else {"all": True})}
+    for stored in (False, True):
+        said = write_args.refusal("k8s_delete_resource", args, "prod", stored=stored)
+        assert said.startswith("nothing was run: ") and "is a kubectl category" in said and "such as " in said
+
+
+# a word the cluster does not list passes here: tool-server asks the cluster about it
+@pytest.mark.parametrize("namespace", ["shop", ""])
+@pytest.mark.parametrize("by_name", [False, True], ids=["every", "by-name"])
+@pytest.mark.parametrize("resource_type", ["pods", "pods,services", "karpenter"])
+def test_a_delete_of_types_is_not_taken_for_a_category(resource_type, by_name, namespace):
+    args = {"resource_type": resource_type, "namespace": namespace, **({"resource_name": "x"} if by_name else {"all": True})}
+    assert write_args.refusal("k8s_delete_resource", args, "prod") is None
+    asked = write_namespace.refusal("k8s_delete_resource", args)
+    assert (asked is not None) == (not namespace and resource_type != "karpenter")
+
+
+@pytest.mark.parametrize("namespace", ["shop", ""])
+@pytest.mark.parametrize("tool,more", [
+    ("k8s_patch_resource", {"patch": {"a": "b"}}), ("k8s_scale", {"replicas": 0}),
+    ("k8s_label_resource", {"labels": {"a": "b"}}), ("k8s_remove_label", {"keys": ["a"]}),
+    ("k8s_annotate_resource", {"annotations": {"a": "b"}}), ("k8s_remove_annotation", {"keys": ["a"]}),
+    ("k8s_rollout", {"action": "restart"})])
+def test_every_write_by_type_refuses_a_category(tool, more, namespace):
+    args = {"resource_type": "all", "resource_name": "x", "namespace": namespace, **more}
+    assert "is a kubectl category" in write_args.refusal(tool, args, "prod")
+
+
+def test_the_refused_categories_are_the_permission_tables():
+    assert set(write_args.CATEGORY_TYPES) == screen_permissions._KUBECTL_CATEGORIES

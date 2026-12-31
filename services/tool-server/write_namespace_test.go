@@ -25,6 +25,7 @@ type writeNamespaceCase struct {
 	Outcome string                 `json:"outcome"` // refused, server-refused (the chat still shows its card), run, probe (a kind of unknown scope), discovered (the cluster says)
 	Tool    string                 `json:"tool"`
 	Args    map[string]interface{} `json:"args"`
+	Server  string                 `json:"server"` // tool-server's refusal, where it is not the namespace
 }
 
 func writeNamespaceCases(t *testing.T) []writeNamespaceCase {
@@ -45,7 +46,7 @@ func writeNamespaceCases(t *testing.T) []writeNamespaceCase {
 	return file.Cases
 }
 
-// listKinds makes the cluster list every word of resourceType as one kind, to the discovery a custom word asks; the
+// listKinds makes the cluster list every word of resourceType as one kind of the group it names, to the discovery a custom word asks; the
 // calls of that read are not among the rig's.
 func listKinds(t *testing.T, resourceType interface{}) {
 	t.Helper()
@@ -54,8 +55,11 @@ func listKinds(t *testing.T, resourceType interface{}) {
 	table := "NAME SHORTNAMES APIVERSION NAMESPACED KIND\n"
 	said, _ := resourceType.(string)
 	for _, word := range strings.Split(strings.ToLower(said), ",") {
-		word, _, _ = strings.Cut(word, ".")
-		table += word + " example.com/v1 false " + word + "\n"
+		word, group, _ := strings.Cut(word, ".")
+		if group == "" {
+			group = "example.com"
+		}
+		table += word + " " + group + "/v1 false " + word + "\n"
 	}
 	run := kubectlExec
 	kubectlExec = func(ctx context.Context, args []string, stdin *string) ([]byte, error) {
@@ -78,7 +82,11 @@ func TestAWriteWithoutANamespace(t *testing.T) {
 			rec := callMaskedWrite(t, c.Tool, c.Args)
 			switch c.Outcome {
 			case "refused", "server-refused":
-				if len(*calls) != 0 || rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no namespace was given") {
+				said := c.Server // tool-server's own words, where it refuses for another reason first
+				if said == "" {
+					said = "no namespace was given"
+				}
+				if len(*calls) != 0 || rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), said) {
 					t.Fatalf("status %d, kubectl %+v: %s", rec.Code, *calls, rec.Body)
 				}
 			case "run", "probe":
@@ -139,6 +147,7 @@ func TestAWriteSaysItsNamespace(t *testing.T) {
 func TestACustomKindOfANamespaceAsks(t *testing.T) {
 	for _, answer := range []string{"No resources found\n", ""} {
 		fakeKubectl(t, func([]string) (string, error) { return answer, nil })
+		listKinds(t, "widgets")
 		_, err := buildToolRegistry()["k8s_delete_resource"].Handler(context.Background(),
 			map[string]interface{}{"resource_type": "widgets", "all": true}, http.Header{})
 		if err == nil || !strings.Contains(err.Error(), "no namespace was given") {

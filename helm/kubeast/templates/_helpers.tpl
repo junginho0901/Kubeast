@@ -670,6 +670,56 @@ true
 {{- end }}
 
 {{/*
+"true" when groups give cluster addons (auth.oidc.clusterAddonGroupPrefix, clusterAddonGroupMapping). A setting that
+cannot work stops the render: turned off instead, the addon of a person taken out of a group would stay. The addon
+names are auth-service's (internal/model/addons.go). A cluster is not checked: clusters are registered while running.
+*/}}
+{{- define "kubeast.clusterAddonGroups" -}}
+{{- with .Values.auth.oidc -}}
+{{- $p := .clusterAddonGroupPrefix | default "" -}}
+{{- $m := .clusterAddonGroupMapping | default (list) -}}
+{{- if and .enabled (or $p $m) -}}
+{{- $entries := $m -}}
+{{- if kindIs "string" $m -}}
+{{- $entries = splitList "," $m -}}
+{{- end -}}
+{{- range $entries -}}
+{{- $parts := splitList "=" (toString .) -}}
+{{- $k := $parts | first | trim -}}
+{{- $v := (join "=" (rest $parts)) | trim -}}
+{{- $grant := splitList ":" $v -}}
+{{- if or (lt (len $parts) 2) (not $k) (lt (len $grant) 2) (not (first $grant)) (contains "," (toString .)) -}}
+{{- fail (printf "auth.oidc.clusterAddonGroupMapping entry %q: want <group>=<cluster-id>:<addon>, with no comma (the service reads the list split at commas)" .) -}}
+{{- end -}}
+{{- if not (has (join ":" (rest $grant)) (list "dashboard-write")) -}}
+{{- fail (printf "auth.oidc.clusterAddonGroupMapping entry %q: unknown addon (there is dashboard-write)" .) -}}
+{{- end -}}
+{{- end -}}
+{{- if $p -}}
+{{- $cg := .clusterGroupPrefix | default "" -}}
+{{- if and $cg (or (hasPrefix $cg $p) (hasPrefix $p $cg)) -}}
+{{- fail (printf "auth.oidc.clusterAddonGroupPrefix %q overlaps auth.oidc.clusterGroupPrefix %q" $p $cg) -}}
+{{- end -}}
+{{- $t := default dict .teamSync -}}
+{{- if dig "enabled" false $t -}}
+{{- $tp := dig "prefix" "" $t | default "" -}}
+{{- if and $tp (or (hasPrefix $tp $p) (hasPrefix $p $tp)) -}}
+{{- fail (printf "auth.oidc.clusterAddonGroupPrefix %q overlaps auth.oidc.teamSync.prefix %q" $p $tp) -}}
+{{- end -}}
+{{- range (dig "mapping" (list) $t) -}}
+{{- $k := splitList "=" (toString .) | first | trim -}}
+{{- if hasPrefix $p $k -}}
+{{- fail (printf "auth.oidc.teamSync.mapping group %q starts with auth.oidc.clusterAddonGroupPrefix %q" $k $p) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 The name of the upstream of a module's api entry with routes: mod-<service>-<port>.
 */}}
 {{- define "kubeast.moduleUpstreamName" -}}

@@ -43,7 +43,7 @@ func TestSetEvents(t *testing.T) {
 
 	out = map[string]interface{}{"events": []map[string]interface{}{}}
 	setEvents(out, nil, errors.New(`events is forbidden: User "u" cannot list resource "events"`), about())
-	if raw, _ := json.Marshal(out); string(raw) != `{"events_error":"events is forbidden: User \"u\" cannot list resource \"events\""}` {
+	if raw, _ := json.Marshal(out); string(raw) != `{"events_error":"events is forbidden: User \"u\" cannot list resource \"events\"","events_refused":false}` {
 		t.Errorf("refused: %s, want the reason and no list", raw)
 	}
 
@@ -52,6 +52,22 @@ func TestSetEvents(t *testing.T) {
 	setEvents(out, nil, &apierrors.StatusError{ErrStatus: metav1.Status{Status: metav1.StatusFailure, Reason: metav1.StatusReasonForbidden, Code: 403}}, about())
 	if out["events_error"] != "events could not be listed: Forbidden" {
 		t.Errorf("refused without a message: events_error %#v", out["events_error"])
+	}
+	for name, c := range map[string]struct {
+		err     error
+		refused bool
+	}{
+		"403":            {apierrors.NewForbidden(corev1.Resource("events"), "", errors.New("no")), true},
+		"401":            {apierrors.NewUnauthorized("Unauthorized"), true},
+		"403, no status": {apierrors.NewGenericServerResponse(403, "get", corev1.Resource("events"), "", "", 0, true), true},
+		"too slow":       {ErrEventsNotRead, false},
+		"503":            {apierrors.NewServiceUnavailable("forbidden upstream"), false},
+	} {
+		out = map[string]interface{}{}
+		setEvents(out, nil, c.err, about())
+		if out["events_refused"] != c.refused {
+			t.Errorf("%s: events_refused %#v, want %v", name, out["events_refused"], c.refused)
+		}
 	}
 
 	out = map[string]interface{}{}

@@ -87,12 +87,12 @@ export default function NodeTopUsageCard({
                 <div className="mt-3 space-y-2">
                   <div className="text-xs text-fg-neutral-muted flex items-center justify-between">
                     <span>CPU</span>
-                    <span className="font-medium text-fg-neutral">{node.cpu_percent}</span>
+                    <span className="font-medium text-fg-neutral">{node.cpu_percent ?? '-'}</span>
                   </div>
                   <ProgressBar aria-label={`CPU ${node.name}`} value={cpuPercent} tone={cpuPercent >= 80 ? 'critical' : cpuPercent >= 60 ? 'warning' : 'brand'} className="w-full" />
                   <div className="text-xs text-fg-neutral-muted flex items-center justify-between">
                     <span>MEM</span>
-                    <span className="font-medium text-fg-neutral">{node.memory_percent}</span>
+                    <span className="font-medium text-fg-neutral">{node.memory_percent ?? '-'}</span>
                   </div>
                   <ProgressBar aria-label={`MEM ${node.name}`} value={memPercent} tone={memPercent >= 80 ? 'critical' : memPercent >= 60 ? 'warning' : 'brand'} className="w-full" />
                 </div>

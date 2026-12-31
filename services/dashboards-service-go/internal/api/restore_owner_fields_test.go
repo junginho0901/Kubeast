@@ -44,7 +44,7 @@ func TestAnotherWriterRestoresAVersionOfTheSameClusterSavedUnderTheOldName(t *te
 	}
 }
 
-// The owner restoring the same version brings back its name and folder too, as before.
+// The owner restoring the same version brings back its name; the folder stays the current one, as for everyone.
 func TestTheOwnerRestoresAVersionWithItsNameAndFolder(t *testing.T) {
 	hs := newHarness(t)
 	created := hs.create(writer, doc("web"), "shared")
@@ -64,7 +64,7 @@ func TestTheOwnerRestoresAVersionWithItsNameAndFolder(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if m := got.Dashboard.Metadata; m.Name != "web" || m.Folder != "team-a" {
-		t.Errorf("the owner's restore gave name %q folder %q, want version 1's web and team-a", m.Name, m.Folder)
+	if m := got.Dashboard.Metadata; m.Name != "web" || m.Folder != "team-b" {
+		t.Errorf("the owner's restore gave name %q folder %q, want version 1's web and the current folder team-b", m.Name, m.Folder)
 	}
 }

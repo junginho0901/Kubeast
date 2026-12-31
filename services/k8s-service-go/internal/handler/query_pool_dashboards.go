@@ -177,18 +177,14 @@ func bearerOf(r *http.Request, cookie string) string {
 			return strings.TrimSpace(token)
 		}
 	}
-	if cookie != "" {
-		if c, err := r.Cookie(cookie); err == nil {
-			return c.Value
-		}
-	}
-	return ""
+	token, _ := auth.SessionCookieToken(r, cookie)
+	return token
 }
 
 // authCookieName is the session cookie's name the sign-in check reads (AUTH_COOKIE_NAME).
 func (h *Handler) authCookieName() string {
 	if h == nil || h.cfg.AuthCookieName == "" {
-		return "kubeast.token"
+		return auth.DefaultSessionCookie
 	}
 	return h.cfg.AuthCookieName
 }

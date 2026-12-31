@@ -108,7 +108,7 @@ func TestInvestigatorReadMiddleware(t *testing.T) {
 	}{
 		{"the investigator's token", withBearer(investigator), true, http.StatusOK, auth.SystemInvestigator},
 		{"with investigation off", withBearer(investigator), false, http.StatusForbidden, ""},
-		{"from the session cookie", inCookie, true, http.StatusForbidden, ""},
+		{"from the session cookie", inCookie, true, http.StatusUnauthorized, ""},
 		{"another kind of system token", withBearer(signed(t, m, systemClaims(InvestigatorSubject, "other"))), true, http.StatusForbidden, ""},
 		{"the claim on another subject", withBearer(signed(t, m, systemClaims("u1", auth.SystemInvestigator))), true, http.StatusForbidden, ""},
 		{"signed with another key", withBearer(fromAnotherKey), true, http.StatusUnauthorized, ""},

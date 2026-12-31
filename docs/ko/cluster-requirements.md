@@ -89,6 +89,7 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
 - Admin → Clusters → Check를 연 관리자의 신원으로: Read · Write · Admin 그룹, `kubeast:cache`, 자격 증명이 무엇을 할 수 있는지 묻는 `SubjectAccessReview`(효과가 없는 질문이며, `subjectaccessreviews`의 `create`가 필요한데 `kubeast:admin`의 cluster-admin에 있습니다), 저장소 Service 네임스페이스의 `kubeast:viewer-proxy` Role과 FlowSchema 읽기, 그리고 Prometheus · OpenCost · Loki · Tempo를 각 화면이 읽는 것과 같은 방식으로 읽습니다.
 - 고정 신원 `kubeast:cache`는 §1의 `view` 권한으로 다음을 읽습니다.
   - 개요 informer에 쓰는 데이터와 목록을 볼 수 있는 사용자들이 공유하는 데이터입니다. 공유 대상은 객체 이벤트, 타임라인과 이벤트 API의 네임스페이스 또는 클러스터 전체 이벤트, 타임라인 롤아웃의 Deployment · ReplicaSet · ControllerRevision, 노드의 파드입니다.
+  - Applications 화면의 목록입니다. 대상은 Deployment, StatefulSet, DaemonSet, CronJob, Job, Service, Ingress, PersistentVolumeClaim, 제공되는 곳의 Rollout, 파드에 필요할 때의 ReplicaSet입니다. 클러스터 전체나 네임스페이스를 한 번 읽어 각자가 볼 수 있는 것만 남기며, 네임스페이스로 제한된 사용자의 요청도 같습니다. 앱 필터의 표도 같은 종류로 만들며, 나중에 읽는 소유자와 StatefulSet은 접근 검토가 허락한 곳만 읽습니다.
   - Kubeast가 실행 중인 클러스터를 식별할 때는 `kube-system` UID를 읽습니다. `metrics.k8s.io` 그룹을 확인하거나 Prometheus·OpenCost Service를 찾을 때도 같은 신원을 사용합니다.
   - 여러 사용자가 동시에 타임라인을 열 때는 `kubeast:cache`로 이벤트를 읽을 수 있어야 공유가 가능합니다. 읽을 수 없으면 사용자별로 조회하고 첫 페이지 이후부터 `multicluster.bigReadConcurrency`의 빈 자리를 기다립니다. 동시 사용자가 많으면 마지막 요청은 몇 분 동안 대기할 수 있습니다. 대기 중 continue 토큰이 만료되면 조회는 410으로 끝납니다.
 - `features.sharedWatch.clusterScoped`(alpha, 기본 꺼짐)를 켜면 클러스터 범위 리소스의 실시간 목록이 열려 있는 동안 watch를 공유합니다. `kubeast:cache` 신원으로 항목 하나짜리 목록을 읽고 watch를 엽니다. 같은 k8s-service 파드에서 같은 종류의 목록을 보는 사용자들은 이 watch 하나를 공유합니다. 대상은 PersistentVolume, StorageClass, VolumeAttachment, IngressClass · PriorityClass · RuntimeClass · GatewayClass · DeviceClass, ResourceSlice, CRD, webhook 설정, ClusterRole과 바인딩입니다. 읽기 권한은 `kubeast:cluster-reader`에 있습니다. 읽기에 실패한 종류는 사용자별 watch로 돌아가고 5분 뒤에 공유를 다시 시도합니다.
@@ -380,6 +381,8 @@ AI 도구가 추가로 읽는 경로: Prometheus 찾기 도구는 질의와 같�
 
 prom-label-proxy와 OpenShift 모니터링도 같은 전제로 질의를 네임스페이스에 묶습니다.
 
+권한이 읽는 시리즈의 다른 라벨은 다른 네임스페이스의 이름까지 저장소에 있는 그대로 보입니다. [기능](features.md#역할과-권한--기본-역할이-무엇을-할-수-있고-클러스터에는-누구로-가나)을 보세요.
+
 ### Exemplar (대시보드의 exemplar 점)
 
 대시보드의 time series 패널은 Exemplars를 켠 질의의 exemplar를 트레이스를 여는 점으로 그립니다. 클러스터의 신호 연결이 켜져 있을 때만입니다([대시보드 — Exemplar](dashboards.md#exemplar)). 질의 풀은 패널의 범위로 `/api/v1/query_exemplars`를 그 사람으로 읽고, 다른 읽기처럼 한정된 권한의 네임스페이스에 묶습니다. 대상 쪽에는 세 가지가 있어야 합니다.
@@ -543,6 +546,7 @@ Kubeast는 사용자 신원으로 `pods/exec`를 호출해 `ls`와 `tail`만 실
 
 "폐기 예정 API를 아직 부른다" 항목은 API 서버의 `/metrics`(`apiserver_requested_deprecated_apis`)를 읽습니다.
 여기에는 비리소스 URL 권한(`nonResourceURLs: ["/metrics"]`, `get`)이 필요하므로 cluster-admin(Kubeast Admin)으로 점검할 때만 값이 채워집니다. 권한이 없으면 그 항목만 수집 실패로 표시됩니다.
+이 값은 읽기에 답한 API 서버 한 대가 센 것입니다. API 서버가 여럿인 클러스터에서는 지적이 없어도 폐기 API를 부르는 클라이언트가 없다는 뜻이 아닙니다.
 
 kube-proxy 설정 점검은 `kube-system`의 ConfigMap `kube-proxy`와 `kube-proxy-config`, 그리고 그곳 `kube-proxy` Pod의 `--proxy-mode` 플래그를 읽습니다. k3s는 kube-proxy를 자기 프로세스 안에서 돌립니다. k3s에서는 각 Node의 `k3s.io/node-args` 어노테이션에 있는 `--kube-proxy-arg proxy-mode=ipvs`를 읽습니다. 세 곳 어디에서도 모드를 알 수 없으면 지적이 없어도 ipvs를 쓰지 않는다는 뜻이 아닙니다.
 

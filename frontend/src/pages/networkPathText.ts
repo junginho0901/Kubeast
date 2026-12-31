@@ -56,6 +56,7 @@ const NOTES: Record<string, string> = {
   routes_unreadable: 'You cannot list {{kind}} objects, so routes of that kind are missing.',
   no_routes_attached: 'No route you can read is attached to this Gateway and sends traffic to a backend.',
   route_refs_unresolved: 'Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.',
+  routes_list_unfinished: 'The {{kind}} list could not be read to the end, so routes of that kind are missing.',
   routes_list_capped: 'More {{kind}} objects exist than were read; some routes may be missing.',
   listener_skipped: 'Gateway {{gateway}}: listener {{listener}} was skipped ({{reason}}); another listener takes the route.',
   listener_skipped_unreported: 'Gateway {{gateway}}: listener {{listener}} was skipped (the controller has not reported on it); another listener takes the route.',

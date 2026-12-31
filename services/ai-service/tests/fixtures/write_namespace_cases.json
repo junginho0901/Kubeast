@@ -379,6 +379,7 @@
   {
    "name": "delete all without a namespace",
    "outcome": "refused",
+   "server": "is a kubectl category",
    "tool": "k8s_delete_resource",
    "args": {
     "resource_type": "all",

@@ -1,13 +1,17 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { api, type PodListRow, type PodPage, type PodPageParams } from './api'
+import { untilRead } from './appReading'
 
 // A poll sends the revision it holds: while no row it may see changed the server answers "unchanged" before it sorts anything, and the rows on hand stay.
 // `ofWindow`: a drawer's read, whose refusal and failure the drawer says itself and the Pods list behind it does not hear.
-export async function readPodPageSince(client: QueryClient, key: QueryKey, params: PodPageParams, ofWindow = false): Promise<PodPage> {
+export async function readPodPageSince(client: QueryClient, key: QueryKey, params: PodPageParams, ofWindow = false, signal?: AbortSignal): Promise<PodPage> {
   const held = client.getQueryData<PodPage>(key)
-  const next = await api.getPodPage({ ...params, revision: held?.revision || undefined }, ofWindow)
+  const next = await untilRead(() => api.getPodPage({ ...params, revision: held?.revision || undefined }, ofWindow), stillReading, signal)
   return next.unchanged && held ? held : next
 }
+
+// A 202 carries no rows and is never kept as a page: the ones on hand stay while the application filter's table is read.
+export const stillReading = (page: PodPage): boolean => !!page.reading
 
 // How often a screen that follows a page of pods reads it again: less often past ten thousand pods, and listed rows (no revision) cost the cluster a list.
 export function podPagePollEvery(page: PodPage | undefined): number | false {

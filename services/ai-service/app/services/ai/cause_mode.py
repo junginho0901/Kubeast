@@ -425,6 +425,7 @@ TOOL_AXES: dict[str, Reads] = {
     "timeline": Reads((CHANGES,)),
     "helm_read": Reads((CHANGES, CONFIG)),
     "gitops_status": Reads((CHANGES,)),
+    "applications": Reads(),
     "audit_search": Reads((CHANGES,)),
     # the request's way
     "k8s_check_service_connectivity": Reads((SERVICE,)),

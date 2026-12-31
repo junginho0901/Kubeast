@@ -61,9 +61,10 @@ func syncVariableUses(ctx context.Context, tx pgx.Tx, d Dashboard) error {
 	tag, err := tx.Exec(ctx, `INSERT INTO dash_library_variable_uses (dashboard_id, variable_name, library_variable_id)
 		SELECT $1, u.n, v.id FROM unnest($2::text[], $3::uuid[]) AS u(n, i)
 		JOIN dash_library_variables v ON v.id = u.i AND v.deleted_at IS NULL
-			AND (v.visibility = 'shared' OR ($4 = 'private' AND v.owner_user_id = $6))
+			AND (v.visibility IN ('shared', 'folder') OR ($4 = 'private' AND v.owner_user_id = $6 AND NOT EXISTS (SELECT 1 FROM dash_dashboard_grants g
+				WHERE g.dashboard_id = $7::uuid AND g.origin <> 'admin' AND (g.expires_at IS NULL OR g.expires_at > now()))))
 			AND (v.scope_cluster = '*' OR v.scope_cluster = $5)
-		FOR SHARE OF v`, id, names, ids, d.Visibility, d.Doc.Metadata.Scope.Cluster, d.Owner)
+		FOR SHARE OF v`, id, names, ids, d.Visibility, d.Doc.Metadata.Scope.Cluster, d.Owner, id)
 	if err != nil {
 		return err
 	}
@@ -77,6 +78,8 @@ func syncVariableUses(ctx context.Context, tx pgx.Tx, d Dashboard) error {
 type VariableUser struct {
 	Visibility, Owner, Cluster string
 	Names, Links               []string // of its variables, in the order of its list; Links is empty for one of its own
+	// Given says a person or a team besides the owner is given the dashboard.
+	Given bool
 }
 
 // Blockers is how many of users a change of library variable id from old to next would break: one that others read when
@@ -98,7 +101,7 @@ func Blockers(id string, old, next LibraryVariable, users []VariableUser) int {
 	newAll = slices.DeleteFunc(newAll, func(n string) bool { return slices.Contains(oldAll, n) })
 	blocked := 0
 	for _, u := range users {
-		breaks := lowered && (u.Visibility != Private || u.Owner != old.Owner) || moved && u.Cluster != next.Cluster || clusterKind
+		breaks := lowered && (u.Visibility != Private || u.Owner != old.Owner || u.Given) || moved && u.Cluster != next.Cluster || clusterKind
 		for i, link := range u.Links {
 			if link != id {
 				continue
@@ -120,8 +123,9 @@ func checkUsers(ctx context.Context, tx pgx.Tx, id string, next LibraryVariable)
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT d.id::text, d.visibility, d.owner_user_id, d.scope_cluster, COALESCE(e.x ->> 'name', ''),
-		COALESCE(e.x #>> '{libraryVariable,id}', '')
+	rows, err := tx.Query(ctx, `SELECT d.id::text, CASE d.visibility WHEN 'folder' THEN 'shared' ELSE d.visibility END, d.owner_user_id, d.scope_cluster, COALESCE(e.x ->> 'name', ''),
+		COALESCE(e.x #>> '{libraryVariable,id}', ''), EXISTS (SELECT 1 FROM dash_dashboard_grants g WHERE g.dashboard_id = d.id
+			AND g.origin <> 'admin' AND (g.expires_at IS NULL OR g.expires_at > now()))
 		FROM dash_dashboards d CROSS JOIN LATERAL jsonb_array_elements(d.spec -> 'variables') WITH ORDINALITY AS e(x, n)
 		WHERE d.id IN (SELECT dashboard_id FROM dash_library_variable_uses WHERE library_variable_id = $1)
 		ORDER BY d.id, e.n`, id)
@@ -133,11 +137,12 @@ func checkUsers(ctx context.Context, tx pgx.Tx, id string, next LibraryVariable)
 	last := ""
 	for rows.Next() {
 		var dashboard, visibility, owner, cluster, name, link string
-		if err := rows.Scan(&dashboard, &visibility, &owner, &cluster, &name, &link); err != nil {
+		var given bool
+		if err := rows.Scan(&dashboard, &visibility, &owner, &cluster, &name, &link, &given); err != nil {
 			return err
 		}
 		if dashboard != last {
-			users, last = append(users, VariableUser{Visibility: visibility, Owner: owner, Cluster: cluster}), dashboard
+			users, last = append(users, VariableUser{Visibility: visibility, Owner: owner, Cluster: cluster, Given: given}), dashboard
 		}
 		u := &users[len(users)-1]
 		u.Names, u.Links = append(u.Names, name), append(u.Links, link)

@@ -13,7 +13,7 @@ import type { Ext } from './model'
 const EMPTY: AnnotationMark[] = []
 
 /** The marks each time series panel draws, the same lists again while the marks, the panels and the layers switched off are the same. */
-export function usePanelMarks(marks: AnnotationMark[], panels: Record<string, { kind?: string; ext?: Ext }>, off: ReadonlySet<AnnotationKind>): PanelMarks {
+export function usePanelMarks(marks: AnnotationMark[], panels: Record<string, { kind?: string; ext?: Ext; options?: unknown }>, off: ReadonlySet<AnnotationKind>): PanelMarks {
   const memo = useMemo(() => panelMarksMemo(), [])
   return memo(marks, panels, off)
 }

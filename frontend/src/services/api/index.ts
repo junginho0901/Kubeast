@@ -14,6 +14,7 @@ import { aiApi } from './ai'
 import { apiKeysApi } from './api_keys'
 import { oauthApi } from './oauth'
 import { recordingsApi } from './recordings'
+import { applicationsApi } from './applications'
 import { authApi } from './auth'
 import { clusterApi } from './cluster'
 import { clustersApi } from './clusters'
@@ -56,6 +57,7 @@ export const api = {
   ...networkApi,
   ...gatewayApi,
   ...gitopsApi,
+  ...applicationsApi,
   ...storageApi,
   ...securityApi,
   ...configurationApi,
@@ -85,6 +87,7 @@ export type {
 // `import { PodInfo } from '@/services/api'`.
 export * from './types'
 export type { GitopsItem, GitopsKind, GitopsList, GitopsStage, GitopsToolId } from './gitops'
+export type { AppMember, AppMembers, AppReading, ApplicationList, ApplicationObjects, AppKindNotRead, AppObject, AppObjectRef, AppRow, AppStatus, AppStoppedWhy } from './applications'
 
 // Re-export Helm-specific types that lived in api.ts originally.
 export type {

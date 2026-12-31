@@ -22,21 +22,27 @@ var errGrantsUserGone = errors.New("user not found")
 // refresh, OIDC, a new token after a password change, /auth/me and SignInGrants all read them here, so a token and the
 // lookup for it can not give different people.
 func (h *AuthHandler) userGrants(ctx context.Context, user *model.User) ([]string, auth.TokenGrants, error) {
+	permissions, grants, _, err := h.userGrantsAndAddons(ctx, user)
+	return permissions, grants, err
+}
+
+// userGrantsAndAddons is userGrants with the addons stored on the grants, from the same read.
+func (h *AuthHandler) userGrantsAndAddons(ctx context.Context, user *model.User) ([]string, auth.TokenGrants, map[string][]string, error) {
 	permissions, err := h.repo.GetPermissionsByRoleID(ctx, user.RoleID)
 	if err != nil {
-		return nil, auth.TokenGrants{}, err
+		return nil, auth.TokenGrants{}, nil, err
 	}
 	// the matrix, the cluster roles and the namespaces come from one statement: a temporary grant that ends between
 	// separate reads would keep its permissions and lose its namespace limit
 	set, err := h.repo.ListUserClusterGrantSet(ctx, user.ID)
 	if err != nil {
-		return nil, auth.TokenGrants{}, err
+		return nil, auth.TokenGrants{}, nil, err
 	}
 	matrix, roles, namespaces := permissionMatrixOf(permissions, set.Perms), set.Roles, set.Namespaces
 	if matrix == nil {
 		matrix = auth.PermissionMatrix{}
 	}
-	return permissions, auth.TokenGrants{Perms: matrix, Roles: roles, Namespaces: namespaces}, nil
+	return permissions, auth.TokenGrants{Perms: matrix, Roles: roles, Namespaces: namespaces}, set.Addons, nil
 }
 
 // SignInGrants is the grants of userID as userGrants reads them, for the token-version answer of a marked sign-in token

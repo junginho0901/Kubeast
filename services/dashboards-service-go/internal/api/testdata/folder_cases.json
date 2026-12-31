@@ -1,0 +1,14 @@
+{
+  "lists": ["team", "team/web", "ops/db"],
+  "cases": [
+    { "folder": "", "canonical": "", "governing": null },
+    { "folder": "team", "canonical": "team", "governing": "team" },
+    { "folder": "/team//web/", "canonical": "team/web", "governing": "team/web" },
+    { "folder": "team/web/front", "canonical": "team/web/front", "governing": "team/web" },
+    { "folder": "team/api", "canonical": "team/api", "governing": "team" },
+    { "folder": "team2", "canonical": "team2", "governing": null },
+    { "folder": "Team", "canonical": "Team", "governing": null },
+    { "folder": "ops", "canonical": "ops", "governing": null },
+    { "folder": "ops/db/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "canonical": "ops/db/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "governing": "ops/db" }
+  ]
+}
