@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -44,6 +45,9 @@ func (s *lineSim) ask(class turnClass, again bool) *turnWaiter {
 	return s.l.arrive(s.now, again, class)
 }
 
+// screenWaited is the line as after a screen's request waited in it.
+func (s *lineSim) screenWaited() { s.l.reserveUntil = s.now.Add(reserveFor) }
+
 // run hands out tokens until until, or no one waits.
 func (s *lineSim) run(until time.Duration) {
 	end := s.start.Add(until)
@@ -64,6 +68,7 @@ func (s *lineSim) run(until time.Duration) {
 // With hundreds of requests waiting behind it a screen's request still goes at once: they leave it half the burst.
 func TestRequestsBehindDoNotHoldUpAScreen(t *testing.T) {
 	s := newLineSim(100, 200)
+	s.screenWaited()
 	s.ask(turnFront, false)
 	for range 1000 {
 		s.ask(turnBehind, false)
@@ -101,6 +106,110 @@ func TestRequestsBehindAreNotSlowerOnAQuietCluster(t *testing.T) {
 	s.run(time.Minute)
 	if atOnce != 200 || s.given[last] > 2100*time.Millisecond {
 		t.Fatalf("%d went at once and the last after %v, want 200 and 2 s", atOnce, s.given[last])
+	}
+}
+
+// Half the burst is kept for the screens from when one of their requests waited more than reserveAfterWait, for
+// reserveFor after it.
+func TestTheReserveIsKeptOnlyAfterAScreenWaited(t *testing.T) {
+	// behindAtOnce is how many of a burst's requests behind go at once when the bucket is full again, at at.
+	behindAtOnce := func(s *lineSim, at time.Duration) (n int) {
+		s.now = s.start.Add(at)
+		for range 200 {
+			if s.ask(turnBehind, false) == nil {
+				n++
+			}
+		}
+		s.run(time.Hour)
+		return n
+	}
+	for _, c := range []struct{ screen, kept int }{{219, 200}, {222, 100}} {
+		s := newLineSim(100, 200)
+		var last *turnWaiter
+		for range c.screen {
+			last = s.ask(turnFront, false)
+		}
+		s.run(time.Hour)
+		came := s.given[last]
+		if n := behindAtOnce(s, came+10*time.Second); n != c.kept {
+			t.Errorf("after a screen waited %v: %d behind went at once, want %d", came, n, c.kept)
+		}
+		if c.kept == 200 {
+			continue
+		}
+		if n := behindAtOnce(s, came+reserveFor-time.Second); n != 100 {
+			t.Errorf("a second before reserveFor ends %d went at once, want 100", n)
+		}
+		if n := behindAtOnce(s, came+reserveFor+10*time.Second); n != 200 {
+			t.Errorf("after reserveFor %d went at once, want 200", n)
+		}
+	}
+}
+
+// With screens asking 40 a second, which none waits for, a large graph and three at once end as soon as they did when
+// every request stood in one line.
+func TestLargeGraphsAreNotSlowerWithNoScreenWaiting(t *testing.T) {
+	const serve, warm = 30 * time.Millisecond, 2 * time.Second
+	// a graph is its pod pages one after another beside its other lists, 18 side by side
+	end := func(graphs int, pages, lists turnClass) time.Duration {
+		type stream struct {
+			class turnClass
+			left  *int
+			free  time.Duration
+		}
+		var streams []*stream
+		total := 0
+		for range graphs {
+			p, l := 103, 160
+			total += p + l
+			streams = append(streams, &stream{class: pages, left: &p, free: warm})
+			for range 18 {
+				streams = append(streams, &stream{class: lists, left: &l, free: warm})
+			}
+		}
+		s := newLineSim(100, 200)
+		waiting := map[*turnWaiter]*stream{}
+		var now, last time.Duration
+		done := 0
+		went := func(st *stream) {
+			done++
+			last, st.free = now+serve, now+serve
+		}
+		for next := time.Duration(0); done < total && now < 10*time.Minute; now += time.Millisecond {
+			s.now = s.start.Add(now)
+			for ; next <= now; next += time.Second / 40 {
+				s.ask(turnFront, false)
+			}
+			for _, st := range streams {
+				if st.free < 0 || st.free > now || *st.left == 0 {
+					continue
+				}
+				*st.left--
+				st.free = -1
+				if w := s.ask(st.class, false); w != nil {
+					waiting[w] = st
+				} else {
+					went(st)
+				}
+			}
+			for s.l.waiting() > 0 && s.l.hold(s.now) == 0 && s.l.bucket.TokensAt(s.now) >= 1 {
+				r, _, _ := s.l.take(s.now)
+				if st := waiting[s.l.give(r, s.now)]; st != nil {
+					went(st)
+				}
+			}
+		}
+		if done != total {
+			t.Fatalf("%d of %d requests went", done, total)
+		}
+		return last - warm
+	}
+	for _, graphs := range []int{1, 3} {
+		before, after := end(graphs, turnFront, turnFront), end(graphs, turnGraphPages, turnBehind)
+		t.Logf("%d graphs: %v in one line, %v behind", graphs, before, after)
+		if after > before+100*time.Millisecond {
+			t.Errorf("%d graphs ended after %v, %v in one line", graphs, after, before)
+		}
 	}
 }
 
@@ -197,34 +306,52 @@ func TestARequestBehindThatLeavesIsOutOfTheLine(t *testing.T) {
 	}
 }
 
-// A screen's request that comes while those behind wait for spare tokens does not wait with them, and they end.
+// A screen's request that comes to an empty bucket while the line sleeps for one behind has the next token.
 func TestAScreenWakesTheLine(t *testing.T) {
-	l := newTurnLimiter(10, 10, clientWait.forLimiter(limiterUser))
-	if err := l.Wait(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	var done sync.WaitGroup
-	for range 12 {
-		done.Add(1)
-		go func() {
-			defer done.Done()
-			if err := l.Wait(behind(context.Background(), turnBehind)); err != nil {
-				t.Error(err)
-			}
-		}()
-	}
-	time.Sleep(50 * time.Millisecond)
-	// the reserve, five, is the screen's
-	start := time.Now()
-	for range 5 {
+	l := newTurnLimiter(20, 4, clientWait.forLimiter(limiterUser))
+	l.reserveUntil = time.Now().Add(reserveFor)
+	for range 4 {
 		if err := l.Wait(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if took := time.Since(start); took > 80*time.Millisecond {
-		t.Errorf("five requests of a screen took %v with the reserve kept for them", took)
+	// the one behind waits for three tokens, 150 ms; one is 50 ms
+	ctx, leave := context.WithCancel(behind(context.Background(), turnBehind))
+	var done sync.WaitGroup
+	done.Add(1)
+	go func() { defer done.Done(); _ = l.Wait(ctx) }()
+	time.Sleep(10 * time.Millisecond)
+	start := time.Now()
+	if err := l.Wait(context.Background()); err != nil {
+		t.Fatal(err)
 	}
+	if took := time.Since(start); took > 90*time.Millisecond {
+		t.Errorf("a screen's request took %v while the line slept for one behind", took)
+	}
+	leave()
 	done.Wait()
+}
+
+// One behind that screens' requests went past counts as passed over, though none of them waited.
+func TestABehindRequestPassedByScreensThatDidNotWaitIsCounted(t *testing.T) {
+	passed := 0
+	waits := clientWait.forLimiter(limiterUser)
+	waits.passedOver = prometheus.ObserverFunc(func(float64) { passed++ })
+	s := newLineSim(100, 200)
+	s.l.waits = waits
+	s.screenWaited()
+	for range 100 {
+		s.ask(turnFront, false)
+	}
+	s.ask(turnBehind, false)
+	s.now = s.now.Add(time.Millisecond)
+	for range 40 {
+		s.ask(turnFront, false)
+	}
+	s.run(time.Minute)
+	if passed != 1 {
+		t.Errorf("%d counted as passed over, want 1", passed)
+	}
 }
 
 // A person's own question from a screen does not join the same question waiting behind the line for an applications' read.
@@ -278,7 +405,8 @@ func TestAScreensCheckDoesNotWaitWithTheSameCheckBehind(t *testing.T) {
 	wg.Wait()
 }
 
-// Every request of the applications' screens to the cluster as the person waits behind the screens.
+// Every request of the applications' screens to the cluster as the person waits behind the screens; of a list of pods
+// kept to one application, what the filter needs does. Pod rows listed as the person never wait behind.
 func TestTheApplicationsAskBehind(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
@@ -323,10 +451,41 @@ func TestTheApplicationsAskBehind(t *testing.T) {
 		err := read()
 		mu.Lock()
 		t.Logf("%s: asked by class %v (%v)", name, seen, err)
-		if seen[turnBehind] == 0 || seen[turnFront] != 0 || seen[turnGraphPages] != 0 {
-			t.Errorf("%s: asked by class %v, want all behind", name, seen)
+		// the one request in front is the pod rows' list, made where the watch of them has not synced
+		if seen[turnBehind] == 0 || seen[turnFront] > 1 || seen[turnGraphPages] != 0 {
+			t.Errorf("%s: asked by class %v, want all but the pod rows behind", name, seen)
 		}
 		mu.Unlock()
+	}
+	// pod rows listed as the person, the watch of them not yet synced
+	mu.Lock()
+	clear(seen)
+	mu.Unlock()
+	s = &Service{cache: cache.New("", 0, 0, ""), podSyncWait: time.Nanosecond}
+	fresh, err := buildClientBundle(cluster.Info{ID: "default", KubeconfigBlob: strings.Replace(testKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.defaultBundle.Store(fresh)
+	set, err := s.callerPodRowsIn(behind(ctx, turnBehind), nil, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.done()
+	mu.Lock()
+	if seen[turnFront] == 0 {
+		t.Errorf("pod rows as the person: asked by class %v, want the list in front", seen)
+	}
+	clear(seen)
+	mu.Unlock()
+	s = &Service{cache: cache.New("", 0, 0, "")}
+	s.defaultBundle.Store(b)
+	_, err = s.GetPodPageJSON(ctx, PodPageQuery{App: appKeyNone})
+	mu.Lock()
+	defer mu.Unlock()
+	t.Logf("pods of an application: asked by class %v (%v)", seen, err)
+	if err != nil || seen[turnBehind] == 0 || seen[turnFront] > 1 || seen[turnGraphPages] != 0 {
+		t.Errorf("pods of an application: asked by class %v (%v), want the filter's checks behind", seen, err)
 	}
 }
 
@@ -394,5 +553,131 @@ func TestALargeGraphAsksBehindAndTakesTurns(t *testing.T) {
 		if slices.ContainsFunc(classes, func(c turnClass) bool { return c != turnFront }) {
 			t.Errorf("%s of a small graph asked as %v", kind, classes)
 		}
+	}
+}
+
+// An application's screen reading a list of more than a page holds the big read's place, which a screen's read of two
+// pages waits for: that read ends no later than with every request in one line, as it was before there were classes.
+func TestAnApplicationsPageHoldingAPlaceDoesNotSlowAScreen(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			writeJSON(w, map[string]any{"apiVersion": "authorization.k8s.io/v1", "kind": "SelfSubjectAccessReview", "status": map[string]any{"allowed": true}})
+			return
+		}
+		meta := map[string]any{}
+		if r.URL.Query().Get("continue") == "" {
+			meta["continue"] = "1"
+		}
+		if strings.HasSuffix(r.URL.Path, "/configmaps") {
+			writeJSON(w, map[string]any{"apiVersion": "meta.k8s.io/v1", "kind": "PartialObjectMetadataList", "metadata": meta, "items": []any{}})
+			return
+		}
+		writeJSON(w, map[string]any{"apiVersion": "v1", "kind": "PodList", "metadata": meta, "items": []any{}})
+	}))
+	t.Cleanup(srv.Close)
+	impersonationEnabled, clientRates = true, rates{qps: 20, burst: 4}
+	t.Cleanup(func() { impersonationEnabled, clientRates = false, rates{} })
+	bigReadShare.registered(2) // one place for this cluster, as with two clusters registered
+	t.Cleanup(func() { bigReadShare.registered(1) })
+	screen := func(app func(context.Context) context.Context) time.Duration {
+		b, err := buildClientBundle(cluster.Info{ID: "default", KubeconfigBlob: strings.Replace(testKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := &Service{cache: cache.New("", 0, 0, "")}
+		s.defaultBundle.Store(b)
+		ctx, stop := context.WithCancel(wideCaller("reader@example.com"))
+		var wg sync.WaitGroup
+		defer wg.Wait()
+		defer stop()
+		ask := func(ctx context.Context, namespace string) {
+			wg.Add(1)
+			go func() { defer wg.Done(); _, _ = s.mayList(ctx, b, "pods", namespace) }()
+		}
+		held := make(chan struct{})
+		var once sync.Once
+		placeTaken = func() {
+			once.Do(func() {
+				// 100 access checks of the applications' screens come before the next page is asked
+				for i := range 100 {
+					ask(app(ctx), "app-"+strconv.Itoa(i))
+				}
+				time.Sleep(150 * time.Millisecond)
+				close(held)
+			})
+		}
+		defer func() { placeTaken = nil }()
+		// screens ask 12 a second of the 20
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; ctx.Err() == nil; i++ {
+				ask(ctx, "screen-"+strconv.Itoa(i))
+				time.Sleep(83 * time.Millisecond)
+			}
+		}()
+		time.Sleep(300 * time.Millisecond)
+		r := s.newTableRead()
+		ended := make(chan error, 1)
+		go func() {
+			ended <- readAppKinds(app(ctx), r, []appKind{appMetadata(b.clientset, []string{"api", "v1"}, "", "ConfigMap", "configmaps", func(*metav1.ObjectMeta) {})}, []string{""},
+				func(string) error { return nil })
+		}()
+		<-held
+		start := time.Now()
+		if err := eachPod(ctx, b.clientset.CoreV1(), "", metav1.ListOptions{}, func(*corev1.Pod) {}); err != nil {
+			t.Fatal(err)
+		}
+		took := time.Since(start)
+		if err := <-ended; err != nil {
+			t.Error(err)
+		}
+		return took
+	}
+	oneLine := screen(func(ctx context.Context) context.Context { return ctx })
+	classes := screen(func(ctx context.Context) context.Context { return behind(ctx, turnBehind) })
+	t.Logf("a screen's read of two pages: %v in one line, %v with the classes", oneLine.Round(100*time.Millisecond), classes.Round(100*time.Millisecond))
+	if classes > oneLine {
+		t.Errorf("a screen's read of two pages took %v, %v with every request in one line", classes, oneLine)
+	}
+}
+
+// The pages of an applications' list past the first stand with a large graph's pods, apart from the access checks, and
+// give their place up every yieldPages pages.
+func TestAnApplicationsLongListTakesTurns(t *testing.T) {
+	var mu sync.Mutex
+	var asked []turnClass
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("continue"))
+		meta := map[string]any{}
+		if page < 3 {
+			meta["continue"] = strconv.Itoa(page + 1)
+		}
+		writeJSON(w, map[string]any{"apiVersion": "meta.k8s.io/v1", "kind": "PartialObjectMetadataList", "metadata": meta, "items": []any{}})
+	}))
+	t.Cleanup(srv.Close)
+	cs, err := kubernetes.NewForConfig(&rest.Config{Host: srv.URL, QPS: -1, WrapTransport: func(rt http.RoundTripper) http.RoundTripper {
+		return roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+			mu.Lock()
+			asked = append(asked, classOf(r.Context()))
+			mu.Unlock()
+			return rt.RoundTrip(r)
+		})
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := yieldPages
+	taken := 0
+	yieldPages, placeTaken = 1, func() { taken++ }
+	t.Cleanup(func() { yieldPages, placeTaken = old, nil })
+	s := &Service{cache: cache.New("", 0, 0, "")}
+	err = readAppKinds(behind(context.Background(), turnBehind), s.newTableRead(), []appKind{appMetadata(cs, []string{"api", "v1"}, "", "ConfigMap", "configmaps", func(*metav1.ObjectMeta) {})}, []string{""},
+		func(string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []turnClass{turnBehind, turnGraphPages, turnGraphPages, turnGraphPages}; !slices.Equal(asked, want) || taken != 3 {
+		t.Errorf("pages asked as %v with %d places taken, want %v and 3", asked, taken, want)
 	}
 }

@@ -26,8 +26,9 @@ func isAskedAgain(ctx context.Context) bool {
 }
 
 // turnClass is where a request stands in the line. The front is every screen's request, a check asked again among them.
-// Behind it, taking turns with each other, wait the pages a large graph reads holding its place among the big reads,
-// and the rest: the applications' access checks and a large graph's other lists. A screen of its own so no longer
+// Behind it, taking turns with each other, wait the pages read holding a place among the big reads (a large graph's
+// pods, an applications' list past its first page), and the rest: the applications' access checks and first pages and a
+// large graph's other lists. A screen of its own so no longer
 // waits behind the hundreds of requests one of these makes.
 type turnClass int
 
@@ -53,9 +54,10 @@ var (
 	// backEvery: while the front keeps the line full, one token in this many still goes behind it, so that nothing
 	// waits for ever. At 100 a second that is 2 a second: a graph's 160 requests take 80 s at the very worst.
 	backEvery = 50
-	// frontQuiet: with no request of the front for this long, those behind may use the whole burst, so a graph on a
-	// quiet cluster is read as fast as before. Within it they leave half the burst for the screen that comes next.
-	frontQuiet = time.Second
+	// Once a request of the front waited longer than reserveAfterWait, those behind leave it half the burst for reserveFor.
+	// A line with room for everyone holds nothing back.
+	reserveAfterWait = 200 * time.Millisecond
+	reserveFor       = 3 * time.Minute
 )
 
 // turnLimiter is client-go's token bucket at the same rate and burst that gives a token to checks asked again only when nothing else waits or they waited passOverLimit,
@@ -70,9 +72,9 @@ type turnLimiter struct {
 	// backNext is the class behind whose turn it is; passed, the tokens the front got while one behind waited.
 	backNext int
 	passed   int
-	// frontAt is when the front last asked.
-	frontAt time.Time
-	reserve int // tokens left for the front while it is not quiet
+	// reserveUntil is until when reserve tokens are left for the front.
+	reserveUntil time.Time
+	reserve      int
 	// wake ends serve's wait when a request of the front queues.
 	wake    chan struct{}
 	serving bool
@@ -178,10 +180,12 @@ func (l *turnLimiter) serve() {
 // arrive takes a token at once when its turn would be next and the bucket has one (nil), else queues the request. l.mu held.
 func (l *turnLimiter) arrive(now time.Time, again bool, class turnClass) *turnWaiter {
 	if class == turnFront {
-		l.frontAt = now
 		if l.waitingFront() == 0 && !l.backDue() && l.bucket.AllowN(now, 1) {
 			if l.waitingBack() > 0 {
 				l.passed++
+			}
+			if !again {
+				l.lastFirst = now // one behind that came before now was passed over
 			}
 			l.waits.inTurn.Observe(0)
 			return nil
@@ -215,17 +219,17 @@ func (l *turnLimiter) queue(w *turnWaiter) *[]*turnWaiter {
 // backDue says one behind has been passed by enough of the front that the next token is its own. l.mu held.
 func (l *turnLimiter) backDue() bool { return l.waitingBack() > 0 && l.passed >= backEvery-1 }
 
-// backWait is how long a request behind still waits for tokens to be spare: none with the front quiet or more than the
+// backWait is how long a request behind still waits for tokens to be spare: none with nothing reserved or more than the
 // reserve in the bucket. l.mu held.
 func (l *turnLimiter) backWait(now time.Time) time.Duration {
-	quiet := frontQuiet - now.Sub(l.frontAt)
+	left := l.reserveUntil.Sub(now)
 	spare := float64(l.reserve+1) - l.bucket.TokensAt(now)
-	if quiet <= 0 || spare <= 0 {
+	if left <= 0 || spare <= 0 {
 		return 0
 	}
 	d := time.Duration(spare / float64(l.qps) * float64(time.Second))
-	if quiet < d {
-		d = quiet
+	if left < d {
+		d = left
 	}
 	if d < time.Millisecond {
 		d = time.Millisecond
@@ -272,7 +276,11 @@ func (l *turnLimiter) observe(w *turnWaiter, now time.Time) {
 	if (w.again || w.class != turnFront) && l.lastFirst.After(w.since) {
 		o = l.waits.passedOver
 	}
-	o.Observe(now.Sub(w.since).Seconds())
+	waited := now.Sub(w.since)
+	if w.class == turnFront && waited > reserveAfterWait {
+		l.reserveUntil = now.Add(reserveFor)
+	}
+	o.Observe(waited.Seconds())
 	l.waits.waited.Inc()
 }
 

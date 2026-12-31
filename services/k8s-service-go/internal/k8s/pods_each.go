@@ -47,8 +47,9 @@ type pageWeightKey struct{}
 type yieldKey struct{}
 
 // yielding marks a read that takes turns for its place: the Timeline's read made again of the whole cluster and the
-// applications' read of it, both made once for everyone. The Timeline's first read, and a read of a namespace or as a
-// person, keeps its place to its end.
+// applications' read of it, both made once for everyone, a large graph's pods, and an applications' list as a person past
+// its first page. The Timeline's first read keeps its place to its end, as does any other read of a namespace or as a
+// person.
 func yielding(ctx context.Context) context.Context { return context.WithValue(ctx, yieldKey{}, true) }
 
 type placeWaitKey struct{}

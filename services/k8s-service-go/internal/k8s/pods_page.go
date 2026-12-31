@@ -467,6 +467,8 @@ func (s *Service) callerPodRowsWithin(ctx context.Context, chosen []string, revi
 	if err != nil {
 		return nil, err
 	}
+	// pod rows are what every Pods screen reads, under a place the others wait for
+	ctx = behind(ctx, turnFront)
 	release, err := podRowLists.take(ctx, b.id)
 	if err != nil {
 		return nil, err
