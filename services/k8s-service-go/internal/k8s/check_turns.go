@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/util/flowcontrol"
 )
 
@@ -98,6 +99,16 @@ var _ flowcontrol.RateLimiter = (*turnLimiter)(nil)
 
 func newTurnLimiter(qps float32, burst int, waits turnWaits) *turnLimiter {
 	return &turnLimiter{qps: qps, bucket: rate.NewLimiter(rate.Limit(qps), max(burst, 1)), reserve: burst / 2, wake: make(chan struct{}, 1), waits: waits}
+}
+
+// graphBehind says whether a large graph now stands behind: its requests behind the front and its place among the big
+// reads given up in turn; if not, in one line with the screens and its place kept to its end.
+func (l *turnLimiter) graphBehind() bool { return true }
+
+// graphStandsBehind asks the line of rc's requests; a client with another limiter has no front to stand behind.
+func graphStandsBehind(rc rest.Interface) bool {
+	l, ok := rc.GetRateLimiter().(*turnLimiter)
+	return !ok || l.graphBehind()
 }
 
 func (l *turnLimiter) QPS() float32 { return l.qps }

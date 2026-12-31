@@ -110,11 +110,15 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 		client := s.clientsetCtx(podCtx).CoreV1().Pods(ns)
 		// once the graph has its place its pages wait behind the other screens' requests (turnClass), and it gives its
 		// place among the big reads to the next one in line once it held it for yieldHeld
-		asked := podCtx
-		if place.release != nil {
-			asked = behind(podCtx, turnGraphPages)
+		stands := graphStandsBehind(s.clientsetCtx(podCtx).CoreV1().RESTClient())
+		asked, placed := podCtx, podCtx
+		if stands {
+			placed = yielding(behind(podCtx, turnGraphPages))
+			if place.release != nil {
+				asked = behind(podCtx, turnGraphPages)
+			}
 		}
-		err = eachPageAfter(yielding(behind(podCtx, turnGraphPages)), metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
+		err = eachPageAfter(placed, metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
 			return client.List(asked, o)
 		}, func(l *corev1.PodList) {
 			for i := range l.Items {
@@ -131,7 +135,9 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 			if err := place.take(podCtx); err != nil {
 				return err
 			}
-			asked = behind(podCtx, turnGraphPages)
+			if stands {
+				asked = behind(podCtx, turnGraphPages)
+			}
 			return nil
 		})
 		if err != nil {
@@ -144,7 +150,7 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 	})
 	<-sized
 	// a graph of more than a page asks the rest behind the other screens too; a small one stands with them
-	if place.release != nil {
+	if place.release != nil && graphStandsBehind(s.clientsetCtx(ctx).CoreV1().RESTClient()) {
 		ctx = behind(ctx, turnBehind)
 	}
 
