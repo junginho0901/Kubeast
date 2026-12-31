@@ -155,6 +155,17 @@ func (c *Cache) Get(ctx context.Context, key string, dest interface{}) bool {
 	return true
 }
 
+// GetEncoded is Get without the decoding: the JSON kept under key, for an answer sent as it was stored. The caller
+// does not change the bytes, which the in-memory cache goes on holding.
+func (c *Cache) GetEncoded(ctx context.Context, key string) ([]byte, bool) {
+	data, _ := c.read(ctx, key)
+	if data == nil || !json.Valid(data) {
+		return nil, false
+	}
+	accesstrail.Cached(ctx, "cache "+cacheName(key))
+	return data, true
+}
+
 // Peek reads key as Get does without noting a hit, for the cache's own bookkeeping, which no answer came from.
 func (c *Cache) Peek(ctx context.Context, key string, dest interface{}) bool {
 	hit, _ := c.get(ctx, key, dest)
@@ -168,17 +179,23 @@ func (c *Cache) PeekRead(ctx context.Context, key string, dest interface{}) (hit
 }
 
 func (c *Cache) get(ctx context.Context, key string, dest interface{}) (hit, read bool) {
+	data, read := c.read(ctx, key)
+	return data != nil && json.Unmarshal(data, dest) == nil, read
+}
+
+// read is the bytes kept under key, nil when there are none, and whether the cache was read at all.
+func (c *Cache) read(ctx context.Context, key string) (data []byte, read bool) {
 	if rdb := c.rdb.Load(); rdb != nil {
 		if !c.ready(rdb) {
-			return false, false
+			return nil, false
 		}
 		data, err := rdb.Get(ctx, Prefix+key).Bytes()
 		c.answered(ctx, err)
 		if err != nil {
 			var fromRedis redis.Error
-			return false, errors.As(err, &fromRedis)
+			return nil, errors.As(err, &fromRedis)
 		}
-		return json.Unmarshal(data, dest) == nil, true
+		return data, true
 	}
 
 	c.mu.RLock()
@@ -190,9 +207,9 @@ func (c *Cache) get(ctx context.Context, key string, dest interface{}) (hit, rea
 			delete(c.mem, key)
 			c.mu.Unlock()
 		}
-		return false, true
+		return nil, true
 	}
-	return json.Unmarshal(entry.data, dest) == nil, true
+	return entry.data, true
 }
 
 // Set keeps value under key for ttl; a ttl that is not positive keeps it for MaxTTL.
@@ -211,6 +228,15 @@ func (c *Cache) set(ctx context.Context, key string, value interface{}, ttl time
 	if err != nil {
 		return
 	}
+	c.store(ctx, key, data, ttl, mark)
+}
+
+// SetEncoded is Set for a value the caller has already encoded as JSON and does not change afterwards.
+func (c *Cache) SetEncoded(ctx context.Context, key string, data []byte, ttl time.Duration) {
+	c.store(ctx, key, data, ttl, false)
+}
+
+func (c *Cache) store(ctx context.Context, key string, data []byte, ttl time.Duration, mark bool) {
 	if ttl <= 0 {
 		ttl = MaxTTL
 		c.noTTL.Do(func() {

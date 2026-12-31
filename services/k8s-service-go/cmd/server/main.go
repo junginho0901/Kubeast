@@ -437,6 +437,7 @@ func main() {
 	}
 
 	// Init WebSocket multiplexer
+	k8s.GraphMemoryFrom(ws.HeldAndLimit)
 	wsMux := ws.NewMultiplexer(k8sSvc)
 	wsMux.MaxSubscriptions = cfg.WSMaxSubscriptions
 	wsMux.MaxSubscriptionsPerConn = cfg.WSMaxSubscriptionsPerConn
