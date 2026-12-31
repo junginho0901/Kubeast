@@ -202,7 +202,8 @@ func TestAWatchedRowCountsTheGPUsAsTheListedPod(t *testing.T) {
 	overhead.Spec.Overhead = one
 	whole := gpuPodObj("whole", "a", corev1.PodRunning, nil, gpuBox("app", "cpu", "1"))
 	whole.Spec.Resources = &corev1.ResourceRequirements{Requests: one}
-	for _, p := range append(watchedPods(), overhead, whole) {
+	first := gpuPodObj("first", "a", corev1.PodRunning, []corev1.Container{gpuBox("i", "nvidia.com/gpu", "1")}, gpuBox("app", "cpu", "1"))
+	for _, p := range append(watchedPods(), overhead, whole, first) {
 		want := getPodGPURequests(&p)
 		row := toPodRow(&p, newInterner())
 		if got := row.common().gpus.byVendor(); sumVendors(got) != sumVendors(want) || gpuAnswer(t, got) != gpuAnswer(t, gpuCountsOf(&p).byVendor()) {
