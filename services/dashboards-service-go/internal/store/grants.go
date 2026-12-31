@@ -170,8 +170,8 @@ func grantsOf(ctx context.Context, q queryer, id string) ([]Grant, error) {
 
 // grantClause is the part of a list's rule that adds the dashboards given to the viewer (the argument user names) or,
 // with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone. level
-// keeps the rows of one level ("" any). Written as IN rather than EXISTS: the viewer's rows are then read once for a
-// list, also by a plan made for any arguments, where EXISTS may be asked again for every row.
+// keeps the rows of one level ("" any). Written as IN rather than EXISTS: the same rows, with less to plan and run
+// for each list.
 func grantClause(byTeam, sync bool, user, manage, level string) string {
 	to := `(g.kind = 'user' AND g.principal = ` + user + `)`
 	if byTeam {

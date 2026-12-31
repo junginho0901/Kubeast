@@ -142,14 +142,14 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 		byUID = fmt.Sprintf(` AND length(source->>'uid') <= %d AND source->>'uid' = $20`, model.MaxSourceUID)
 		args = append(args, q.UID)
 	}
-	// a question that narrows by no value of its own is answered by one plan whatever its arguments hold
-	plain := len(text) == 0 && len(q.Search.Tags) == 0 && len(q.Search.Folders) == 0 && len(q.Search.Metrics) == 0 &&
-		q.Author == "" && !q.Starred && q.UID == "" &&
-		len(q.FolderHidden) == 0 && len(q.FolderOpen) == 0
-	out, err := s.listRows(ctx, plain, `SELECT `+listColumns+`, `+starredColumn+` FROM dash_dashboards
+	rows, err := s.Pool.Query(ctx, `SELECT `+listColumns+`, `+starredColumn+` FROM dash_dashboards
 		WHERE `+listFilter(q.ByTeam, s.TeamSync)+`
 		AND (NOT $9 OR updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))`+byUID+`
 		ORDER BY updated_at DESC, id LIMIT $12`, args...)
+	if err != nil {
+		return nil, "", err
+	}
+	out, err := scanSummaries(rows)
 	if err != nil {
 		return nil, "", err
 	}
@@ -159,36 +159,6 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	out = out[:q.Limit]
 	last := out[len(out)-1]
 	return out, cursor{set: true, at: last.UpdatedAt, id: last.ID}.String(), nil
-}
-
-// listRows reads a list. With generic, PostgreSQL does not plan the statement again for these arguments: left to
-// choose, it plans the list every time, which was about a fifth of the read. The setting is of this batch's own
-// transaction, sent with the statement in one round trip.
-func (s PG) listRows(ctx context.Context, generic bool, sql string, args ...any) ([]Summary, error) {
-	if !generic {
-		rows, err := s.Pool.Query(ctx, sql, args...)
-		if err != nil {
-			return nil, err
-		}
-		return scanSummaries(rows)
-	}
-	batch := &pgx.Batch{}
-	batch.Queue(`SELECT set_config('plan_cache_mode', 'force_generic_plan', true)`)
-	batch.Queue(sql, args...)
-	answers := s.Pool.SendBatch(ctx, batch)
-	defer func() { _ = answers.Close() }()
-	if _, err := answers.Exec(); err != nil {
-		return nil, err
-	}
-	rows, err := answers.Query()
-	if err != nil {
-		return nil, err
-	}
-	out, err := scanSummaries(rows)
-	if err != nil {
-		return nil, err
-	}
-	return out, answers.Close()
 }
 
 // listFilter is what a list keeps before its order and its page: $1 the viewer, $2 to $4 the clusters, $5 the title
