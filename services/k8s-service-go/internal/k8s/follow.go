@@ -198,6 +198,18 @@ func (f *followers) ask(ctx context.Context, age *readAge, src followSource, sta
 	}
 }
 
+// any says whether a list is followed whole.
+func (f *followers) any() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, w := range f.kinds {
+		if w.table != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // underWay is the first read of kind, if one is being made: closed once it ended, and how far it is.
 func (f *followers) underWay(kind string) (ready <-chan struct{}, progress func() *readProgress) {
 	f.mu.Lock()

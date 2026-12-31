@@ -25,6 +25,13 @@ type clusterCheck struct {
 	ok      bool // set before done closes
 }
 
+// keepPagesWhileFollowing has the Timeline's one-page lists kept for late readers while a list of the cluster is
+// followed: they answer for a cluster that stops answering.
+func (b *clientBundle) keepPagesWhileFollowing() {
+	b.keptEvents.keepPage, b.keptDeployments.keepPage = b.follows.any, b.follows.any
+	b.keptReplicaSets.keepPage, b.keptRevisions.keepPage = b.follows.any, b.follows.any
+}
+
 // confirm notes the cluster answered at at.
 func (f *followers) confirm(at time.Time) {
 	f.mu.Lock()

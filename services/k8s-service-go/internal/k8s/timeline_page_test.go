@@ -1,0 +1,85 @@
+package k8s
+
+import (
+	"testing"
+	"time"
+)
+
+// followingEvents is following with the events in a table and the rollouts' lists of one page, kept.
+func followingEvents(t *testing.T) *followSetup {
+	t.Helper()
+	l := following(t, 900)
+	keptLateAge = 2 * time.Minute // following puts it back
+	l.api.anyApps = true
+	l.same(t)
+	l.read(t, l.s, wideCaller("f@example.com"), "", 24)
+	return l
+}
+
+func TestASilentClusterIsAnsweredWithItsOnePageLists(t *testing.T) {
+	l := followingEvents(t)
+	l.clock.advance(11 * time.Second)
+	l.silence(t)
+	was := l.clock.read()
+	l.api.mu.Lock()
+	asked := l.api.asked
+	l.api.mu.Unlock()
+	for range 6 {
+		res, err := l.askClock(t, WithProgressReads(WithLateReads(wideCaller("f@example.com"))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Summary["read_at"] == nil || res.Summary["newer_not_ready"] != true || res.Summary["rollouts_error"] != nil {
+			t.Fatalf("summary %v", res.Summary)
+		}
+		l.clock.advance(4 * time.Second)
+	}
+	if first := l.clock.read().Sub(was); first < 24*time.Second {
+		t.Fatalf("only %v passed", first)
+	}
+	l.api.mu.Lock()
+	defer l.api.mu.Unlock()
+	if n := l.api.asked - asked; n > 3 {
+		t.Errorf("%d requests of a silent cluster, want one a kind at a time", n)
+	}
+}
+
+func TestAClusterWithNoTableKeepsNoOnePageList(t *testing.T) {
+	l := following(t, 10)
+	l.api.anyApps = true
+	l.read(t, l.s, wideCaller("f@example.com"), "", 24)
+	l.read(t, l.s, wideCaller("f@example.com"), "", 24)
+	if n := keptRoom.places.InUse(); n != 0 {
+		t.Errorf("%d places held", n)
+	}
+}
+
+func TestAOnePageListTakesNoRoomFromAListOfMore(t *testing.T) {
+	keptSettings(t, 2, 1<<20, time.Minute)
+	keptLateAge = 5 * time.Minute // keptSettings puts it back
+	clock := newKeptClock()
+	var k keptWindows[int]
+	held := func(key string) bool {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		return k.held[key] != nil
+	}
+	k.put("a", 1, clock.read(), 1)
+	k.put("b", 2, clock.read(), 1)
+	clock.advance(61 * time.Second) // both past their time, held for late readers
+	k.putAs("page", 3, clock.read(), 1, true)
+	if !held("a") || !held("b") || held("page") {
+		t.Fatalf("a %v b %v page %v", held("a"), held("b"), held("page"))
+	}
+	k.forget("a")
+	k.forget("b")
+	k.putAs("p1", 1, clock.read(), 1, true)
+	k.putAs("p2", 2, clock.read(), 1, true)
+	k.put("more", 3, clock.read(), 1)
+	if !held("more") || held("p1") == held("p2") {
+		t.Errorf("more %v p1 %v p2 %v", held("more"), held("p1"), held("p2"))
+	}
+	k.forget("more")
+	k.forget("p1")
+	k.forget("p2")
+}

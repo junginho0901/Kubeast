@@ -56,6 +56,7 @@ type followAPI struct {
 
 	silent   chan struct{} // while set no request is answered; closed, they are dropped
 	bigApps  bool          // the apps lists take two pages, so they are followed, and may be listed by everyone
+	anyApps  bool          // the apps lists may be listed by everyone, of one page
 	appsCode int           // the apps lists are answered with it while set
 	ownCode  bool          // appsCode as from in front of the API server: without its Audit-ID
 	slow     time.Duration // lists of one item wait it
@@ -184,7 +185,7 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.reviews = append(a.reviews, strings.Join([]string{user, ra.Verb, ra.Group, ra.Resource, ra.Namespace}, " "))
 		a.mu.Unlock()
 		a.mu.Lock()
-		apps := a.bigApps && ra.Group == "apps"
+		apps := (a.bigApps || a.anyApps) && ra.Group == "apps"
 		a.mu.Unlock()
 		review.Status.Allowed = (ra.Resource == "events" || apps) && may(user, ra.Namespace)
 		writeJSON(w, review)
@@ -386,6 +387,7 @@ func following(t *testing.T, events int) *followSetup {
 		p := clientOf(person)
 		b := &clientBundle{clientset: p, authz: p.AuthorizationV1(), cacheClient: clientOf(cache)}
 		b.follows.on = on
+		b.keepPagesWhileFollowing()
 		s := &Service{}
 		s.defaultBundle.Store(b)
 		return s
