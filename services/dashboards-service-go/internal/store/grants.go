@@ -107,11 +107,19 @@ type GrantStore interface {
 var _ GrantStore = PG{}
 
 // grantsColumn reads the live rows of a dashboard of the table (or alias) named, with the row itself.
-func grantsColumn(table string) string {
+func grantsColumn(table string) string { return grantsOfColumn(table, "") }
+
+// viewerGrantsColumn is grantsColumn without the rows of other people: a row's rules look for the viewer (the argument
+// user names) and their teams alone, and a list reads it for each of its rows.
+func viewerGrantsColumn(table, user string) string {
+	return grantsOfColumn(table, ` AND (dg.kind = 'team' OR dg.principal = `+user+`)`)
+}
+
+func grantsOfColumn(table, only string) string {
 	return `(SELECT coalesce(json_agg(json_build_object('kind', dg.kind, 'principal', dg.principal, 'origin', dg.origin,
 		'level', dg.level, 'expires_at', dg.expires_at, 'created_by', dg.created_by, 'created_at', dg.created_at)
 		ORDER BY dg.kind, dg.principal, dg.origin), '[]'::json) FROM dash_dashboard_grants dg
-		WHERE dg.dashboard_id = ` + table + `.id AND (dg.expires_at IS NULL OR dg.expires_at > now()))`
+		WHERE dg.dashboard_id = ` + table + `.id AND (dg.expires_at IS NULL OR dg.expires_at > now())` + only + `)`
 }
 
 // RecentDays is how long the owner is told of an administrator's access and of a transfer over the title.
@@ -162,14 +170,15 @@ func grantsOf(ctx context.Context, q queryer, id string) ([]Grant, error) {
 
 // grantClause is the part of a list's rule that adds the dashboards given to the viewer (the argument user names) or,
 // with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone. level
-// keeps the rows of one level ("" any).
+// keeps the rows of one level ("" any). Written as IN rather than EXISTS: the viewer's rows are then read once for a
+// list, also by a plan made for any arguments, where EXISTS may be asked again for every row.
 func grantClause(byTeam, sync bool, user, manage, level string) string {
 	to := `(g.kind = 'user' AND g.principal = ` + user + `)`
 	if byTeam {
 		to += ` OR (g.kind = 'team' AND g.principal IN (SELECT mine.id::text FROM (` + viewerTeamIDs(sync, user) + `) mine))`
 	}
-	q := ` OR (EXISTS (SELECT 1 FROM dash_dashboard_grants g WHERE g.dashboard_id = dash_dashboards.id
-		AND (g.expires_at IS NULL OR g.expires_at > now()) AND (` + to + `) AND g.origin <> 'admin'`
+	q := ` OR (dash_dashboards.id IN (SELECT g.dashboard_id FROM dash_dashboard_grants g
+		WHERE (g.expires_at IS NULL OR g.expires_at > now()) AND (` + to + `) AND g.origin <> 'admin'`
 	admin := strings.Replace(q, `g.origin <> 'admin'`, `g.origin = 'admin'`, 1)
 	if level != "" {
 		q += ` AND g.level = '` + level + `'`

@@ -70,7 +70,7 @@ func TestPostgres_GrantsAreReadWithEveryRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("Head", head.Grants)
-	rows, _, _ := s.List(ctx, ListQuery{Viewer: "u1", Clusters: every, Limit: 10})
+	rows, _, _ := s.List(ctx, ListQuery{Viewer: "u2", Clusters: every, Limit: 10}) // a list reads the viewer's rows and the teams'
 	check("List", rows[0].Grants)
 	if err := s.RecentTouch(ctx, "u2", id); err != nil {
 		t.Fatal(err)

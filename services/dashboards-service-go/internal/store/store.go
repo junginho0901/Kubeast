@@ -142,7 +142,8 @@ type Summary struct {
 	Starred bool
 	// Teams are the teams a row of visibility team is shared with, nil for any other.
 	Teams []TeamRef
-	// Grants are the live rows that give the dashboard to people and teams, nil for none.
+	// Grants are the live rows that give the dashboard to people and teams, nil for none; a row of List has those of
+	// teams and of its viewer alone, what a list's rules ask.
 	Grants []Grant
 	// ExpiresAt is when a temporary dashboard ends; nil for any other.
 	ExpiresAt *time.Time

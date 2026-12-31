@@ -142,14 +142,14 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 		byUID = fmt.Sprintf(` AND length(source->>'uid') <= %d AND source->>'uid' = $20`, model.MaxSourceUID)
 		args = append(args, q.UID)
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, `+starredColumn+` FROM dash_dashboards
+	// a question that narrows by no value of its own is answered by one plan whatever its arguments hold
+	plain := len(text) == 0 && len(q.Search.Tags) == 0 && len(q.Search.Folders) == 0 && len(q.Search.Metrics) == 0 &&
+		q.Author == "" && !q.Starred && q.UID == "" &&
+		len(q.FolderHidden) == 0 && len(q.FolderOpen) == 0
+	out, err := s.listRows(ctx, plain, `SELECT `+listColumns+`, `+starredColumn+` FROM dash_dashboards
 		WHERE `+listFilter(q.ByTeam, s.TeamSync)+`
 		AND (NOT $9 OR updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))`+byUID+`
 		ORDER BY updated_at DESC, id LIMIT $12`, args...)
-	if err != nil {
-		return nil, "", err
-	}
-	out, err := scanSummaries(rows)
 	if err != nil {
 		return nil, "", err
 	}
@@ -159,6 +159,36 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	out = out[:q.Limit]
 	last := out[len(out)-1]
 	return out, cursor{set: true, at: last.UpdatedAt, id: last.ID}.String(), nil
+}
+
+// listRows reads a list. With generic, PostgreSQL does not plan the statement again for these arguments: left to
+// choose, it plans the list every time, which was about a fifth of the read. The setting is of this batch's own
+// transaction, sent with the statement in one round trip.
+func (s PG) listRows(ctx context.Context, generic bool, sql string, args ...any) ([]Summary, error) {
+	if !generic {
+		rows, err := s.Pool.Query(ctx, sql, args...)
+		if err != nil {
+			return nil, err
+		}
+		return scanSummaries(rows)
+	}
+	batch := &pgx.Batch{}
+	batch.Queue(`SELECT set_config('plan_cache_mode', 'force_generic_plan', true)`)
+	batch.Queue(sql, args...)
+	answers := s.Pool.SendBatch(ctx, batch)
+	defer func() { _ = answers.Close() }()
+	if _, err := answers.Exec(); err != nil {
+		return nil, err
+	}
+	rows, err := answers.Query()
+	if err != nil {
+		return nil, err
+	}
+	out, err := scanSummaries(rows)
+	if err != nil {
+		return nil, err
+	}
+	return out, answers.Close()
 }
 
 // listFilter is what a list keeps before its order and its page: $1 the viewer, $2 to $4 the clusters, $5 the title
@@ -228,7 +258,7 @@ func (s PG) listStarsFirst(ctx context.Context, q ListQuery) ([]Summary, string,
 		textArray(q.Search.Tags), textArray(q.Search.Folders), textArray(q.Search.Metrics),
 		after.set, after.at, after.id, q.Limit + 1, q.Author, q.Starred}
 	args = append(append(args, manageArgs(q)...), textArray(q.FolderHidden), textArray(q.FolderOpen), after.group)
-	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, starred FROM (
+	rows, err := s.Pool.Query(ctx, `SELECT `+listColumns+`, starred FROM (
 		SELECT *, EXISTS (SELECT 1 FROM dash_stars m WHERE m.user_id = $1 AND m.dashboard_id = dash_dashboards.id) AS starred
 		FROM dash_dashboards WHERE `+listFilter(q.ByTeam, s.TeamSync)+`) dash_dashboards
 		WHERE (NOT $9 OR starred::int < $20 OR (starred::int = $20 AND (updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))))
@@ -288,9 +318,15 @@ func starsCursorOf(s string) (starsCursor, error) {
 }
 
 // summaryColumns are what a list's row and a Head read: the metadata, never the spec or the source.
-var summaryColumns = `id::text, slug, title, tags, folder, scope_cluster, scope_namespaces, owner_user_id, ` + visibilityColumns("") + `, version,
+var summaryColumns = summaryFields + `, ` + grantsColumn("dash_dashboards")
+
+// listColumns is summaryColumns for the rows of a list, whose viewer is $1: their grants are those that can name them.
+var listColumns = summaryFields + `, ` + viewerGrantsColumn("dash_dashboards", "$1")
+
+// summaryFields is summaryColumns before the grants.
+var summaryFields = `id::text, slug, title, tags, folder, scope_cluster, scope_namespaces, owner_user_id, ` + visibilityColumns("") + `, version,
 	updated_at, expires_at, left(description, ` + strconv.Itoa(SummaryDescriptionMax) + `),
-	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards") + `, ` + grantsColumn("dash_dashboards")
+	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards")
 
 func scanSummary(row scanner, extra ...any) (Summary, error) {
 	var d Summary
