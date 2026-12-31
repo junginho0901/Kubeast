@@ -75,6 +75,24 @@ func TestAOnePageListTakesNoRoomFromAListOfMore(t *testing.T) {
 	k.forget("b")
 	k.putAs("p1", 1, clock.read(), 1, true)
 	k.putAs("p2", 2, clock.read(), 1, true)
+	k.putAs("p3", 3, clock.read(), 1, true)
+	if !held("p3") {
+		t.Error("a page takes no room from a page")
+	}
+	k.forget("p1")
+	k.forget("p2")
+	k.forget("p3")
+	k.put("old", 1, clock.read(), 1)
+	clock.advance(61 * time.Second)
+	k.putAs("p1", 1, clock.read(), 1, true)
+	k.put("new", 2, clock.read(), 1)
+	if !held("old") || !held("new") || held("p1") {
+		t.Errorf("old %v new %v p1 %v: the page goes first", held("old"), held("new"), held("p1"))
+	}
+	k.forget("old")
+	k.forget("new")
+	k.putAs("p1", 1, clock.read(), 1, true)
+	k.putAs("p2", 2, clock.read(), 1, true)
 	k.put("more", 3, clock.read(), 1)
 	if !held("more") || held("p1") == held("p2") {
 		t.Errorf("more %v p1 %v p2 %v", held("more"), held("p1"), held("p2"))

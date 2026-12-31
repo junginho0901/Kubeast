@@ -16,6 +16,10 @@ import (
 // targetCheckWait is how long an asking that may be told since when waits for the check, and how long its answer holds.
 const targetCheckWait = 2 * time.Second
 
+// checkEnd ends a check when reads have no wait of their own (clusterReadWait 0): one that never ends would be every
+// later request's check.
+const checkEnd = 20 * time.Second
+
 // ErrClusterUnreached is a Timeline whose lists are too old to answer while the cluster does not answer.
 var ErrClusterUnreached = errors.New("is currently unreachable")
 
@@ -97,7 +101,11 @@ func (f *followers) checked(ctx context.Context, toEnd bool, check func(context.
 			plain, calls = WithClusterCalls(plain, clusterOf(ctx), func() {})
 		}
 		apart, cancel := context.WithCancel(plain)
-		stop := keptAfter(clusterReadWait, cancel)
+		limit := clusterReadWait
+		if limit <= 0 {
+			limit = checkEnd
+		}
+		stop := keptAfter(limit, cancel)
 		go func() {
 			defer close(c.done)
 			defer cancel()
@@ -162,10 +170,11 @@ func (s *Service) sayWhen(ctx context.Context, age *readAge) error {
 	if age.usedOlder() || b.follows.heardLately() {
 		return nil
 	}
-	// a request whose reads already waited out the cluster is not made to wait again. One that cannot be told since
-	// when (no late reads) waits for the check's end, as a slow server is not a silent one.
+	// a request whose reads already waited out the cluster waits no longer than targetCheckWait for the check. Else one
+	// that cannot be told since when (no late reads) waits for its end, as a slow server is not a silent one.
 	calls, _ := ctx.Value(clusterCallsKey{}).(*ClusterCalls)
-	if (calls == nil || !calls.WaitedOut()) && b.follows.checked(ctx, !age.takesLate, b.checkTarget) {
+	toEnd := !age.takesLate && (calls == nil || !calls.WaitedOut())
+	if b.follows.checked(ctx, toEnd, b.checkTarget) {
 		return nil
 	}
 	if err := ctx.Err(); err != nil {

@@ -127,6 +127,10 @@ func TestTheTimelineOfAClusterMarkedUnreachableIsAnsweredFromMemory(t *testing.T
 	if code, body := c.ask(two, "/api/v1/timeline"); code != http.StatusOK {
 		t.Fatalf("two namespaces: %d %s", code, body)
 	}
+	// with the breaker closed, what is held is not what is answered
+	if code, body := c.ask(all, paths[0]); code != http.StatusOK || strings.Contains(body, `"cluster_unreachable"`) { // read_at: a stored answer says when it was read
+		t.Errorf("breaker closed: %d %s", code, body)
+	}
 	c.h.svc.MarkClusterDown("c")
 	if !c.h.svc.ClusterDown("c") {
 		t.Fatal("the breaker did not open")

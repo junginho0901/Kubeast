@@ -2,6 +2,9 @@ package k8s
 
 import (
 	"context"
+	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -103,6 +106,102 @@ func TestTheTimelineFromMemoryLeavesOutRolloutsItMayNotOrDoesNotHold(t *testing.
 	res, ok := l.memory(ctx, "", false)
 	if !ok || res.Summary["rollouts_error"] == nil || len(res.RolloutHistory) != 0 || len(res.Events) == 0 {
 		t.Fatalf("ok %v %v", ok, res)
+	}
+}
+
+func TestTheTimelineFromMemoryKeepsTheTypeAskedFor(t *testing.T) {
+	l := followingAll(t)
+	ctx := wideCaller("f@example.com")
+	want, err := l.s.GetNamespaceTimeline(ctx, "", 24, 500, "Warning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := l.read(t, l.s, ctx, "", 24)
+	l.silence(t)
+	res, ok := l.s.TimelineFromMemory(ctx, "", 24, 500, "Warning", false)
+	if !ok || shown(t, res) != shown(t, want) || shown(t, res) == shown(t, all) {
+		t.Fatalf("ok %v", ok)
+	}
+}
+
+// The tables are held for who read them; one right of the three missing leaves the rollouts out.
+func TestTheTimelineFromMemoryWithoutOneRightOfTheRolloutsHasNone(t *testing.T) {
+	l := followingAll(t)
+	for _, resource := range rolloutResources {
+		l.api.mu.Lock()
+		l.api.noRight = resource
+		l.api.mu.Unlock()
+		ctx := wideCaller("without-" + resource + "@example.com")
+		l.read(t, l.s, ctx, "", 24)
+		res, ok := l.memory(ctx, "", false)
+		if !ok || res.Summary["rollouts_error"] == nil || len(res.RolloutHistory) != 0 || len(res.Events) == 0 {
+			t.Errorf("without %s: ok %v %v", resource, ok, res)
+		}
+	}
+}
+
+// A right of the rollouts alone dropped while the answer is made gives nothing.
+func TestTheTimelineFromMemoryLooksAtTheRolloutsRightsAgain(t *testing.T) {
+	l := followingAll(t)
+	ctx := wideCaller("f@example.com")
+	a := &l.s.accessAnswers
+	was := memoryAnswerMade
+	t.Cleanup(func() { memoryAnswerMade = was })
+	a.mu.RLock()
+	kept := maps.Clone(a.kept)
+	a.mu.RUnlock()
+	restore := func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.kept = maps.Clone(kept)
+	}
+	ofRollouts := 0
+	for key := range kept {
+		drop := func() {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			delete(a.kept, key)
+		}
+		memoryAnswerMade = was
+		restore()
+		drop()
+		res, ok := l.memory(ctx, "", false)
+		if !ok || res.Summary["rollouts_error"] == nil {
+			continue // not one of the rollouts' rights
+		}
+		ofRollouts++
+		restore()
+		memoryAnswerMade = drop
+		if _, ok := l.memory(ctx, "", false); ok {
+			t.Error("answered with a right of the rollouts dropped meanwhile")
+		}
+	}
+	if ofRollouts != len(rolloutResources) {
+		t.Errorf("%d rights of the rollouts", ofRollouts)
+	}
+}
+
+func TestTheTimelineFromMemoryIsOfOnePageOfEventsAtMost(t *testing.T) {
+	l := followingAll(t)
+	ctx := wideCaller("f@example.com")
+	if _, ok := l.s.TimelineFromMemory(ctx, "", 24, eventPageSize+1, "", false); ok || l.s.TimelineInMemory(ctx, "", eventPageSize+1, false) {
+		t.Error("answered more events than a page")
+	}
+}
+
+type countedRequests int
+
+func (c *countedRequests) RoundTrip(*http.Request) (*http.Response, error) {
+	*c++
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody}, nil
+}
+
+func TestAMarkedRequestIsNotSent(t *testing.T) {
+	var sent countedRequests
+	req := httptest.NewRequest(http.MethodGet, "http://c/api", nil)
+	_, err := answerNotice{base: &sent}.RoundTrip(req.WithContext(WithTimelineFromMemory(context.Background())))
+	if err == nil || sent != 0 {
+		t.Errorf("%v, %d sent", err, sent)
 	}
 }
 

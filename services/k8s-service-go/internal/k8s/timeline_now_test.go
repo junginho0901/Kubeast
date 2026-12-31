@@ -230,37 +230,62 @@ func TestASlowClusterIsNotASilentOne(t *testing.T) {
 	}
 }
 
-// A request whose reads already waited the cluster out is told since when without being made to wait for the check.
-func TestARequestThatWaitedTheClusterOutChecksNothing(t *testing.T) {
+// A request whose reads already waited the cluster out waits no longer than the check wait for a silent cluster.
+func TestARequestThatWaitedTheClusterOutWaitsNoLongerThanTheCheckWait(t *testing.T) {
 	l := followingAll(t)
-	l.clock.advance(3 * time.Second)
-	drop := l.silence(t)
-	l.api.mu.Lock()
-	was := l.api.checks
-	l.api.mu.Unlock()
-	ctx, calls := WithClusterCalls(WithLateReads(wideCaller("f@example.com")), clusterOf(wideCaller("f@example.com")), func() {})
+	l.clock.advance(31 * time.Second)
+	l.silence(t)
+	was := l.clock.read()
+	ctx, calls := WithClusterCalls(wideCaller("f@example.com"), clusterOf(wideCaller("f@example.com")), func() {})
 	calls.waitedOut.Store(true)
-	got := make(chan *TimelineResult, 1)
-	go func() {
-		res, err := l.s.GetNamespaceTimeline(ctx, "", 24, 500, "")
-		if err != nil {
-			t.Error(err)
-		}
-		got <- res
-	}()
-	select {
-	case res := <-got:
-		if res != nil && res.Summary["read_at"] == nil {
-			t.Errorf("summary %v", res.Summary)
-		}
-	case <-time.After(5 * time.Second):
-		t.Error("it waited for a check")
-		drop()
-		<-got
+	if res, err := l.askClock(t, ctx); !errors.Is(err, ErrClusterUnreached) {
+		t.Errorf("%v %v", res, err)
 	}
+	if d := l.clock.read().Sub(was); d > 10*time.Second {
+		t.Errorf("%v on the clock", d)
+	}
+}
+
+// One read that ran out its wait does not make a cluster that answers the check a silent one.
+func TestARequestThatWaitedAReadOutIsAnsweredByAClusterThatAnswers(t *testing.T) {
+	l := followingAll(t)
+	l.clock.advance(31 * time.Second)
+	ctx, calls := WithClusterCalls(wideCaller("f@example.com"), clusterOf(wideCaller("f@example.com")), func() {})
+	calls.waitedOut.Store(true)
+	res, err := l.askClock(t, ctx)
+	if err != nil || res.Summary["read_at"] != nil {
+		t.Errorf("%v %v", res, err)
+	}
+}
+
+// With no wait for reads set (MC_CLUSTER_HEADER_WAIT_SEC=0) the check is not ended at once.
+func TestTheCheckHasAnEndWithNoReadWait(t *testing.T) {
+	l := followingAll(t)
+	shortReadWait(t, 0)
+	l.clock.advance(31 * time.Second)
 	l.api.mu.Lock()
-	defer l.api.mu.Unlock()
-	if l.api.checks != was {
-		t.Error("checked")
+	l.api.slow = 1500 * time.Millisecond // the clock moves while the check is under way
+	l.api.mu.Unlock()
+	res, err := l.askClock(t, wideCaller("f@example.com"))
+	if err != nil || res.Summary["read_at"] != nil {
+		t.Errorf("%v %v", res, err)
+	}
+}
+
+// The check is made for an answer: with no one asking, the cluster is asked nothing by it.
+func TestNoCheckWhileNoOneOpensTheTimeline(t *testing.T) {
+	l := followingAll(t)
+	checks := func() int {
+		l.api.mu.Lock()
+		defer l.api.mu.Unlock()
+		return l.api.checks
+	}
+	was := checks()
+	for range 100 {
+		l.clock.advance(6 * time.Second)
+		time.Sleep(5 * time.Millisecond)
+	}
+	if n := checks() - was; n != 0 {
+		t.Errorf("%d checks", n)
 	}
 }

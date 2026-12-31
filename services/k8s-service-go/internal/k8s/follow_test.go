@@ -59,6 +59,7 @@ type followAPI struct {
 	anyApps  bool          // the apps lists may be listed by everyone, of one page
 	appsCode int           // the apps lists are answered with it while set
 	ownCode  bool          // appsCode as from in front of the API server: without its Audit-ID
+	noRight  string        // the resource the reviews refuse to everyone
 	slow     time.Duration // lists of one item wait it
 	checks   int           // lists of one item (checkTarget)
 	asked    int           // requests received
@@ -181,13 +182,13 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ra := review.Spec.ResourceAttributes
 		review.APIVersion, review.Kind = "authorization.k8s.io/v1", "SelfSubjectAccessReview"
 		a.mu.Lock()
-		may := a.may
+		may, noRight := a.may, a.noRight
 		a.reviews = append(a.reviews, strings.Join([]string{user, ra.Verb, ra.Group, ra.Resource, ra.Namespace}, " "))
 		a.mu.Unlock()
 		a.mu.Lock()
 		apps := (a.bigApps || a.anyApps) && ra.Group == "apps"
 		a.mu.Unlock()
-		review.Status.Allowed = (ra.Resource == "events" || apps) && may(user, ra.Namespace)
+		review.Status.Allowed = (ra.Resource == "events" || apps) && ra.Resource != noRight && may(user, ra.Namespace)
 		writeJSON(w, review)
 		return
 	}
