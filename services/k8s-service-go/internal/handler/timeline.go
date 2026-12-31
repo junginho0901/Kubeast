@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -43,6 +44,10 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 	if queryParamBool(r, "late_ok", false) {
 		ctx = k8s.WithLateReads(ctx)
 	}
+	// the screen asks again while the first read of a long list goes on
+	if queryParamBool(r, "progress_ok", false) {
+		ctx = k8s.WithProgressReads(ctx)
+	}
 
 	// read as the caller, so kept per identity: another user's answer is never served
 	cacheKey := h.svc.IdentityCacheKey(ctx, "timeline|ns|"+namespace+"|"+r.URL.RawQuery)
@@ -54,6 +59,11 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 	}
 
 	result, err := h.svc.GetNamespaceTimeline(ctx, namespace, hours, limit, timelineEventType(r))
+	var reading *k8s.StillReading
+	if errors.As(err, &reading) {
+		response.JSON(w, http.StatusOK, map[string]any{"reading": reading}) // no list, and not kept
+		return
+	}
 	if err != nil {
 		h.handleError(w, err)
 		return
@@ -79,6 +89,8 @@ func timelineKeepFor(result *k8s.TimelineResult, withEnded bool, now time.Time) 
 		keep = 5 * time.Second
 	}
 	switch {
+	case result.Live && !withEnded:
+		return 0
 	case result.FreshUntil.IsZero():
 		return keep
 	case !withEnded && !result.ReadAnew:

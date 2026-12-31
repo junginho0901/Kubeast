@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"runtime"
@@ -27,12 +28,16 @@ func turns(t *testing.T, pages int) {
 	t.Cleanup(func() { yieldPages, bigReadShare = wasPages, wasShare })
 }
 
-// sixPageEvents is windowEvents with as many again in a namespace of its own: six pages across the cluster.
+// sixPageEvents is windowEvents with six times as many again in namespaces of their own: six pages across the cluster,
+// 500 then 2 000 each.
 func sixPageEvents() []corev1.Event {
 	events := bulkEvents()
-	for _, e := range bulkEvents() {
-		e.Name, e.Namespace, e.InvolvedObject.Namespace = "other."+e.Name, "other", "other"
-		events = append(events, e)
+	for i := range 6 {
+		for _, e := range bulkEvents() {
+			ns := fmt.Sprintf("other%d", i)
+			e.Name, e.Namespace, e.InvolvedObject.Namespace = ns+"."+e.Name, ns, ns
+			events = append(events, e)
+		}
 	}
 	return events
 }
@@ -49,7 +54,7 @@ type bulkWhileAgain struct {
 // namespace's read that has nothing kept waiting for the place.
 func readBulkWhileTheClusterIsReadAgain(t *testing.T) *bulkWhileAgain {
 	t.Helper()
-	turns(t, 2)
+	turns(t, 8) // two later pages of the cluster's a turn, each counting as four
 	b := &bulkWhileAgain{l: lateReads(t, sixPageEvents(), nil)}
 	b.l.api.onNextPage = func(r *http.Request) {
 		name := "cluster"

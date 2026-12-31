@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -34,6 +35,8 @@ type TimelineResult struct {
 	FreshUntil time.Time `json:"-"`
 	// ReadAnew says it also holds a read that is not kept, made again at the next asking.
 	ReadAnew bool `json:"-"`
+	// Live says it holds a followed list (follow.go): the next asking is answered anew.
+	Live bool `json:"-"`
 }
 
 // GetNamespaceTimeline returns events and rollout history for a namespace within the given time window; eventType
@@ -48,6 +51,24 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	var eventsErr, rolloutsErr error
 
 	ctx, age := withReadAge(ctx)
+	ctx = s.askTimelineChecks(ctx, namespace, limit)
+	severalNamespaces := namespace == "" && len(scopeFromCtx(ctx)) > 1
+	// with a review that would not be answered again at the next asking, this request waits for its reads to their end
+	// a list longer than a page is not kept, so it would be read again at every asking
+	if age.progress && (limit > eventPageSize || !s.timelineReviewsHold(ctx, namespace)) {
+		age.progress = false
+	}
+	if age.progress && severalNamespaces {
+		age.scoped, age.wait = true, keptFirstWaitScoped
+	} else if age.progress {
+		read := namespace
+		if scope := scopeFromCtx(ctx); read == "" && len(scope) == 1 {
+			read = scope[0]
+		}
+		if err := s.awaitReading(ctx, age, read); err != nil {
+			return nil, err
+		}
+	}
 	wg.Add(2)
 	eventsCtx, eventsLeft := noteRefusedNamespaces(ctx)
 	rolloutsCtx, rolloutsLeft := noteRefusedNamespaces(ctx)
@@ -61,8 +82,18 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	}()
 	wg.Wait()
 
-	if eventsErr != nil {
+	// a read still under way is neither a list that could not be read nor a part of an answer
+	var eventsReading, rolloutsReading *StillReading
+	switch {
+	case errors.As(eventsErr, &eventsReading):
+		if severalNamespaces {
+			eventsReading = &StillReading{} // of one namespace, not of all
+		}
+		return nil, eventsReading
+	case eventsErr != nil:
 		return nil, eventsErr
+	case errors.As(rolloutsErr, &rolloutsReading):
+		return nil, &StillReading{}
 	}
 	res := buildTimelineResult(events, counts, rollouts, rolloutsErr, cutoff, eventType)
 	// what some namespaces of a limited grant refused is in neither the counts nor the lists
@@ -78,6 +109,7 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	if len(partly) > 0 {
 		res.Summary["not_read_in"] = partly
 	}
+	res.Live = age.isLive()
 	readAt, until, anew := age.when()
 	if !readAt.IsZero() {
 		res.Summary["read_at"] = readAt.UTC().Format(time.RFC3339)
@@ -89,6 +121,60 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 		}
 	}
 	return res, nil
+}
+
+// timelineChecksAtOnce bounds the access checks one Timeline has in flight at a time.
+const timelineChecksAtOnce = 40
+
+// failedChecksKey holds in a Timeline's ctx the errors of the checks askTimelineChecks asked (a *sync.Map).
+type failedChecksKey struct{}
+
+// mayListAsked is mayListGroup, but a check that already failed for this Timeline fails again without being asked.
+func (s *Service) mayListAsked(ctx context.Context, b *clientBundle, group, resource, namespace string) (bool, error) {
+	if failed, ok := ctx.Value(failedChecksKey{}).(*sync.Map); ok {
+		if err, found := failed.Load(resource + "\x00" + namespace); found {
+			return false, err.(error)
+		}
+	}
+	return s.mayListGroup(ctx, b, group, resource, namespace)
+}
+
+// askTimelineChecks asks, all at once, the access checks the reads of a limited grant's namespaces make for each of
+// them (eventReviews, rolloutWindow), which then find the answers remembered: asked as those reads ask them, a few
+// namespaces at a time, they wait their turn over and over when the cluster's checks are busy. An answer is not used
+// here; a check that failed is noted in the returned ctx and not asked again (mayListAsked).
+func (s *Service) askTimelineChecks(ctx context.Context, namespace string, limit int) context.Context {
+	scope := scopeFromCtx(ctx)
+	b := s.bundleForCtx(ctx)
+	if namespace != "" || len(scope) < 2 || b == nil || b.cacheClient == nil {
+		return ctx
+	}
+	failed := &sync.Map{}
+	var wg sync.WaitGroup
+	places := make(chan struct{}, timelineChecksAtOnce)
+	ask := func(group, resource, ns string) {
+		places <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { <-places }()
+			if _, err := s.mayListGroup(ctx, b, group, resource, ns); err != nil {
+				failed.Store(resource+"\x00"+ns, err)
+			}
+		}()
+	}
+	for _, ns := range scope {
+		if limit > 0 && !eventsRefusedTo(b, ns) {
+			ask("", "events", ns)
+		}
+		for _, resource := range []string{"deployments", "replicasets", "controllerrevisions"} {
+			if !rolloutsRefusedTo(b, resource, ns) {
+				ask("apps", resource, ns)
+			}
+		}
+	}
+	wg.Wait()
+	return context.WithValue(ctx, failedChecksKey{}, failed)
 }
 
 // GetResourceTimeline returns events and rollout history for a specific resource.

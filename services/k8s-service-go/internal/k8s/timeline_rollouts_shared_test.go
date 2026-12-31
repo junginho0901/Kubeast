@@ -2,11 +2,14 @@ package k8s
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,8 +45,22 @@ type rolloutCluster struct {
 	// first pages of the rollout kinds until closed
 	cacheRefused map[string]bool
 	reviewFails  bool
-	hold         chan struct{}
-	released     sync.Once
+	// reviewFailsFor answers that one review 500
+	reviewFailsFor func(resource, namespace string) bool
+	hold           chan struct{}
+	released       sync.Once
+	// holdFollow holds kubeast:cache's first pages of the whole cluster until closed
+	holdFollow chan struct{}
+	// holdRest holds the later pages of the whole cluster's lists until closed, and they are cut from the objects as
+	// they were at the first page
+	holdRest chan struct{}
+	asFirst  map[string]any
+	// watches counts the watches opened; cut ends them and refuses new ones
+	watches int
+	cut     chan struct{}
+	noWatch bool
+	// changes are the watch events a kind's open watch is sent, one JSON document each
+	changes map[string]chan []byte
 
 	deploys []appsv1.Deployment
 	sets    []appsv1.ReplicaSet
@@ -91,6 +108,30 @@ func (a *rolloutCluster) pagesByCallers() int {
 	return n
 }
 
+// changesOf is called with a.mu held.
+func (a *rolloutCluster) changesOf(resource string) chan []byte {
+	if a.changes == nil {
+		a.changes = map[string]chan []byte{}
+	}
+	if a.changes[resource] == nil {
+		a.changes[resource] = make(chan []byte, 64)
+	}
+	return a.changes[resource]
+}
+
+// notify sends resource's watch one change of object, which carries its kind.
+func (a *rolloutCluster) notify(t *testing.T, resource, change string, object runtime.Object) {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"type": change, "object": object})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mu.Lock()
+	ch := a.changesOf(resource)
+	a.mu.Unlock()
+	ch <- body
+}
+
 func (a *rolloutCluster) serve(w http.ResponseWriter, r *http.Request) {
 	user := r.Header.Get(auth.HeaderImpersonateUser)
 	if r.Method == http.MethodPost && r.URL.Path == "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews" {
@@ -104,7 +145,7 @@ func (a *rolloutCluster) serve(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		a.reviews++
 		a.mu.Unlock()
-		if a.reviewFails {
+		if a.reviewFails || (a.reviewFailsFor != nil && a.reviewFailsFor(ra.Resource, ra.Namespace)) {
 			writeStatus(w, http.StatusInternalServerError, "InternalError", "the review could not be answered")
 			return
 		}
@@ -127,6 +168,35 @@ func (a *rolloutCluster) serve(w http.ResponseWriter, r *http.Request) {
 		namespace, resource = ns, kind
 	}
 	q := r.URL.Query()
+	if q.Get("watch") == "true" { // nothing changes; the watch stays open
+		a.mu.Lock()
+		if a.cut == nil {
+			a.cut = make(chan struct{})
+		}
+		cut, down := a.cut, a.noWatch
+		changes := a.changesOf(path.Base(r.URL.Path))
+		if !down {
+			a.watches++
+		}
+		a.mu.Unlock()
+		if down {
+			writeStatus(w, http.StatusServiceUnavailable, "ServiceUnavailable", "no watch")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.(http.Flusher).Flush()
+		for {
+			select {
+			case event := <-changes:
+				_, _ = w.Write(event)
+				w.(http.Flusher).Flush()
+			case <-r.Context().Done():
+				return
+			case <-cut:
+				return
+			}
+		}
+	}
 	first := q.Get("continue") == ""
 	a.mu.Lock()
 	if a.pages == nil {
@@ -145,6 +215,51 @@ func (a *rolloutCluster) serve(w http.ResponseWriter, r *http.Request) {
 		case <-a.hold:
 		case <-r.Context().Done():
 			return
+		}
+	}
+	if user == overviewCacheUser && first && namespace == "" && a.holdFollow != nil {
+		select {
+		case <-a.holdFollow:
+		case <-r.Context().Done():
+			return
+		}
+	}
+	// the objects this page is cut from
+	a.mu.Lock()
+	deploys, sets, revs := a.deploys, a.sets, a.revs
+	a.mu.Unlock()
+	if user == overviewCacheUser && namespace == "" && a.holdRest != nil {
+		if first {
+			a.mu.Lock()
+			if a.asFirst == nil {
+				a.asFirst = map[string]any{}
+			}
+			switch resource {
+			case "deployments":
+				a.asFirst[resource] = slices.Clone(deploys)
+			case "replicasets":
+				a.asFirst[resource] = slices.Clone(sets)
+			case "controllerrevisions":
+				a.asFirst[resource] = slices.Clone(revs)
+			}
+			a.mu.Unlock()
+		} else {
+			select {
+			case <-a.holdRest:
+			case <-r.Context().Done():
+				return
+			}
+			a.mu.Lock()
+			held := a.asFirst[resource]
+			a.mu.Unlock()
+			switch resource {
+			case "deployments":
+				deploys = held.([]appsv1.Deployment)
+			case "replicasets":
+				sets = held.([]appsv1.ReplicaSet)
+			case "controllerrevisions":
+				revs = held.([]appsv1.ControllerRevision)
+			}
 		}
 	}
 	allowed := !a.cacheRefused[resource]

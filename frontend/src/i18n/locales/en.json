@@ -4793,6 +4793,7 @@
     }
   },
   "timeline": {
+    "reading": "Reading the events: {{read}} of {{of}}.",
     "showChanges": "Show changes from the revision before",
     "hideChanges": "Hide changes",
     "title": "Change History",
