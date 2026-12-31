@@ -56,8 +56,8 @@ func TestEveryKeyOfAnAnswerInTheCacheSaysWhoAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found < 9 {
-		t.Errorf("%d places that keep an answer in the cache found, want at least 9", found)
+	if found < 11 {
+		t.Errorf("%d places that keep an answer in the cache found, want at least 11", found)
 	}
 }
 
