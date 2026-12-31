@@ -229,3 +229,38 @@ func TestASlowClusterIsNotASilentOne(t *testing.T) {
 		t.Errorf("%v %v", res, err)
 	}
 }
+
+// A request whose reads already waited the cluster out is told since when without being made to wait for the check.
+func TestARequestThatWaitedTheClusterOutChecksNothing(t *testing.T) {
+	l := followingAll(t)
+	l.clock.advance(3 * time.Second)
+	drop := l.silence(t)
+	l.api.mu.Lock()
+	was := l.api.checks
+	l.api.mu.Unlock()
+	ctx, calls := WithClusterCalls(WithLateReads(wideCaller("f@example.com")), clusterOf(wideCaller("f@example.com")), func() {})
+	calls.waitedOut.Store(true)
+	got := make(chan *TimelineResult, 1)
+	go func() {
+		res, err := l.s.GetNamespaceTimeline(ctx, "", 24, 500, "")
+		if err != nil {
+			t.Error(err)
+		}
+		got <- res
+	}()
+	select {
+	case res := <-got:
+		if res != nil && res.Summary["read_at"] == nil {
+			t.Errorf("summary %v", res.Summary)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("it waited for a check")
+		drop()
+		<-got
+	}
+	l.api.mu.Lock()
+	defer l.api.mu.Unlock()
+	if l.api.checks != was {
+		t.Error("checked")
+	}
+}

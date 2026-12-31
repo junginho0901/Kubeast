@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 
@@ -26,6 +27,7 @@ type outageCluster struct {
 	h        *Handler
 	router   http.Handler
 	requests atomic.Int32
+	down     atomic.Bool // every new request's connection is dropped; the watches open stay
 }
 
 func newOutageCluster(t *testing.T, opts k8s.ServiceOptions) *outageCluster {
@@ -38,6 +40,9 @@ func newOutageCluster(t *testing.T, opts k8s.ServiceOptions) *outageCluster {
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c.requests.Add(1)
+		if c.down.Load() {
+			panic(http.ErrAbortHandler)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews") {
 			body, _ := io.ReadAll(r.Body)
@@ -159,6 +164,56 @@ func TestTheTimelineOfAClusterMarkedUnreachableIsAnsweredFromMemory(t *testing.T
 	}
 	if code, body := c.ask(two, "/api/v1/namespaces/z/timeline"); strings.Contains(body, `"namespace":"a"`) || code == http.StatusOK {
 		t.Errorf("outside the grant: %d %s", code, body)
+	}
+}
+
+func refusals(t *testing.T, svc *k8s.Service) float64 {
+	t.Helper()
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(k8s.BreakerCollectors(svc)...)
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range families {
+		if f.GetName() == "kubeast_k8s_cluster_breaker_refusals_total" {
+			return f.GetMetric()[0].GetCounter().GetValue()
+		}
+	}
+	t.Fatal("no refusals counter")
+	return 0
+}
+
+// The breaker opened by the cluster's own failures: the Timeline is the last list with when it was read, not a 503, and
+// only the askers answered 503 are counted as refused.
+func TestATimelineOfAClusterThatStoppedAnsweringIsNotA503(t *testing.T) {
+	c := newOutageCluster(t, k8s.ServiceOptions{BreakerFails: 1, BreakerOpen: time.Hour})
+	all := reader("all")
+	if code, body := c.ask(all, "/api/v1/timeline"); code != http.StatusOK {
+		t.Fatalf("%d %s", code, body)
+	}
+	c.down.Store(true)
+	for i := 0; i < 5 && !c.h.svc.ClusterDown("c"); i++ {
+		c.ask(reader("new"), "/api/v1/timeline")
+	}
+	if !c.h.svc.ClusterDown("c") {
+		t.Fatal("the failures did not open the breaker")
+	}
+	was := refusals(t, c.h.svc)
+	for range 10 {
+		code, body := c.ask(all, "/api/v1/timeline?late_ok=true")
+		if code != http.StatusOK || !strings.Contains(body, `"cluster_unreachable":true`) || !strings.Contains(body, `"read_at"`) || !strings.Contains(body, `"namespace":"a"`) {
+			t.Fatalf("%d %s", code, body)
+		}
+	}
+	if n := refusals(t, c.h.svc) - was; n != 0 {
+		t.Errorf("%v refusals counted for answers from memory", n)
+	}
+	if code, body := c.ask(reader("new"), "/api/v1/timeline"); code != http.StatusServiceUnavailable {
+		t.Fatalf("%d %s", code, body)
+	}
+	if n := refusals(t, c.h.svc) - was; n != 1 {
+		t.Errorf("%v refusals counted for one 503", n)
 	}
 }
 
