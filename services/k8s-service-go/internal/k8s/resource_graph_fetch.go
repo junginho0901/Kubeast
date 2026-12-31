@@ -109,12 +109,12 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 		var pods []rgPod
 		client := s.clientsetCtx(podCtx).CoreV1().Pods(ns)
 		// once the graph has its place its pages wait behind the other screens' requests (turnClass), and it gives its
-		// place among the big reads to the next one in line every yieldPages pages, as the other long reads do
+		// place among the big reads to the next one in line every yieldPages pages, or after one when a screen waits
 		asked := podCtx
 		if place.release != nil {
 			asked = behind(podCtx, turnGraphPages)
 		}
-		err = eachPageAfter(yielding(podCtx), metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
+		err = eachPageAfter(yielding(behind(podCtx, turnGraphPages)), metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
 			return client.List(asked, o)
 		}, func(l *corev1.PodList) {
 			for i := range l.Items {

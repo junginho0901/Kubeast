@@ -408,7 +408,11 @@ func TestAScreensCheckDoesNotWaitWithTheSameCheckBehind(t *testing.T) {
 // Every request of the applications' screens to the cluster as the person waits behind the screens; of a list of pods
 // kept to one application, what the filter needs does. Pod rows listed as the person never wait behind.
 func TestTheApplicationsAskBehind(t *testing.T) {
+	var podLists atomic.Int64 // pod rows' lists as the person
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.Header.Get("Impersonate-User") == "reader@example.com" && strings.HasSuffix(r.URL.Path, "/pods") {
+			podLists.Add(1)
+		}
 		if r.Method == http.MethodPost {
 			writeJSON(w, map[string]any{"apiVersion": "authorization.k8s.io/v1", "kind": "SelfSubjectAccessReview", "status": map[string]any{"allowed": true}})
 			return
@@ -445,14 +449,15 @@ func TestTheApplicationsAskBehind(t *testing.T) {
 	} {
 		mu.Lock()
 		clear(seen)
+		podLists.Store(0)
 		mu.Unlock()
 		s = &Service{cache: cache.New("", 0, 0, "")}
 		s.defaultBundle.Store(b)
 		err := read()
 		mu.Lock()
 		t.Logf("%s: asked by class %v (%v)", name, seen, err)
-		// the one request in front is the pod rows' list, made where the watch of them has not synced
-		if seen[turnBehind] == 0 || seen[turnFront] > 1 || seen[turnGraphPages] != 0 {
+		// in front are only the pod rows' lists, made where the watch of them has not synced
+		if seen[turnBehind] == 0 || int64(seen[turnFront]) != podLists.Load() || seen[turnGraphPages] != 0 {
 			t.Errorf("%s: asked by class %v, want all but the pod rows behind", name, seen)
 		}
 		mu.Unlock()
@@ -460,6 +465,7 @@ func TestTheApplicationsAskBehind(t *testing.T) {
 	// pod rows listed as the person, the watch of them not yet synced
 	mu.Lock()
 	clear(seen)
+	podLists.Store(0)
 	mu.Unlock()
 	s = &Service{cache: cache.New("", 0, 0, ""), podSyncWait: time.Nanosecond}
 	fresh, err := buildClientBundle(cluster.Info{ID: "default", KubeconfigBlob: strings.Replace(testKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)})
@@ -477,6 +483,7 @@ func TestTheApplicationsAskBehind(t *testing.T) {
 		t.Errorf("pod rows as the person: asked by class %v, want the list in front", seen)
 	}
 	clear(seen)
+	podLists.Store(0)
 	mu.Unlock()
 	s = &Service{cache: cache.New("", 0, 0, "")}
 	s.defaultBundle.Store(b)
@@ -484,7 +491,7 @@ func TestTheApplicationsAskBehind(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	t.Logf("pods of an application: asked by class %v (%v)", seen, err)
-	if err != nil || seen[turnBehind] == 0 || seen[turnFront] > 1 || seen[turnGraphPages] != 0 {
+	if err != nil || seen[turnBehind] == 0 || int64(seen[turnFront]) != podLists.Load() || seen[turnGraphPages] != 0 {
 		t.Errorf("pods of an application: asked by class %v (%v), want the filter's checks behind", seen, err)
 	}
 }
@@ -679,5 +686,78 @@ func TestAnApplicationsLongListTakesTurns(t *testing.T) {
 	}
 	if want := []turnClass{turnBehind, turnGraphPages, turnGraphPages, turnGraphPages}; !slices.Equal(asked, want) || taken != 3 {
 		t.Errorf("pages asked as %v with %d places taken, want %v and 3", asked, taken, want)
+	}
+}
+
+// A read behind the screens on the request line gives its place up after one page while a screen's read waits for it,
+// and keeps it for yieldPages pages while none does. With screens' reads always waiting it still gets a page in turn.
+func TestAReadBehindGivesItsPlaceToAWaitingScreenAfterOnePage(t *testing.T) {
+	bigReadShare.registered(2) // one place for this cluster
+	taken := 0
+	placeTaken = func() { taken++ }
+	t.Cleanup(func() { bigReadShare.registered(1); placeTaken = nil })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	long := yielding(behind(ctx, turnGraphPages))
+
+	var alone pagedRead
+	for range 10 {
+		if err := alone.nextPage(long); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alone.done()
+	if taken != 1 {
+		t.Fatalf("with no one waiting the place was taken %d times in 10 pages, want once", taken)
+	}
+
+	var held pagedRead
+	defer held.done()
+	if err := held.nextPage(long); err != nil {
+		t.Fatal(err)
+	}
+	var screens sync.WaitGroup
+	var read atomic.Int64
+	stop := make(chan struct{})
+	for range 2 {
+		screens.Add(1)
+		go func() {
+			defer screens.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				var one pagedRead
+				if one.nextPage(ctx) != nil {
+					return
+				}
+				read.Add(1)
+				time.Sleep(time.Millisecond)
+				one.done()
+			}
+		}()
+	}
+	for screensWaiting.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	before := read.Load()
+	taken = 0
+	const pages = 30
+	for range pages {
+		for screensWaiting.Load() == 0 && ctx.Err() == nil {
+			time.Sleep(100 * time.Microsecond)
+		}
+		if err := held.nextPage(long); err != nil {
+			t.Fatalf("a page was not had: %v", err)
+		}
+	}
+	got := read.Load() - before
+	close(stop)
+	held.done()
+	screens.Wait()
+	if got < pages {
+		t.Errorf("screens read %d times while %d pages were read, want one between every two pages", got, pages)
 	}
 }

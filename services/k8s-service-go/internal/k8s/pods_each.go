@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -70,6 +71,11 @@ var errPlaceWaited = apierrors.NewServiceUnavailable("Another large list of this
 // placeTaken is told of each place a read takes; for the tests.
 var placeTaken func()
 
+// screensWaiting counts the reads not marked by yielding that wait for a place among bigReadSlots. While any does, a
+// read behind the screens on the request line (turnGraphPages) gives its place up after the page it is on: its pages
+// may be slow to come.
+var screensWaiting atomic.Int64
+
 // pagedRead is one read's place among bigReadSlots; a reader defers done.
 type pagedRead struct {
 	release func()
@@ -85,7 +91,8 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 		weight = 1
 	}
 	if r.release != nil {
-		if r.pages < yieldPages || ctx.Value(yieldKey{}) == nil {
+		early := classOf(ctx) == turnGraphPages && screensWaiting.Load() > 0
+		if ctx.Value(yieldKey{}) == nil || (r.pages < yieldPages && !early) {
 			r.pages += weight
 			return nil
 		}
@@ -108,6 +115,10 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 		defer cancel()
 	}
 	start := time.Now()
+	if ctx.Value(yieldKey{}) == nil {
+		screensWaiting.Add(1)
+		defer screensWaiting.Add(-1)
+	}
 	release, err := bigReadShare.take(waitCtx, id)
 	waited := time.Since(start)
 	bigReadWaited.Observe(waited.Seconds())

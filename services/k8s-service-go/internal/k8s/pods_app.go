@@ -143,7 +143,7 @@ func (s *Service) appPodPageOnce(ctx context.Context, q PodPageQuery, chosen []s
 	if set.revision != "" {
 		set.revision += suffix
 	}
-	defer s.fetchPending(ctx, key, namespace)
+	defer s.fetchPending(asked, key, namespace)
 	filtered := func(q PodPageQuery) PodPageQuery {
 		apps := s.newPodApps(table, func(o gitops.Owner) { s.appTables.want(key, table, o) })
 		q.appKeep = func(r *podRow) bool {
