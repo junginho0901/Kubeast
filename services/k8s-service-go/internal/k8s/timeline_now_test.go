@@ -289,3 +289,32 @@ func TestNoCheckWhileNoOneOpensTheTimeline(t *testing.T) {
 		t.Errorf("%d checks", n)
 	}
 }
+
+// With no read wait set, a check that is never answered is ended at 20 s.
+func TestTheCheckWithNoReadWaitEndsAt20Seconds(t *testing.T) {
+	l := followingAll(t)
+	shortReadWait(t, 0)
+	f := &l.s.defaultBundle.Load().follows
+	l.clock.advance(3 * time.Second)
+	started, ended := make(chan struct{}), make(chan struct{})
+	go f.checked(wideCaller("f@example.com"), true, func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+		close(ended)
+		return ctx.Err()
+	})
+	<-started
+	l.clock.advance(19 * time.Second)
+	select {
+	case <-ended:
+		t.Fatal("ended before 20 s")
+	case <-time.After(100 * time.Millisecond):
+	}
+	l.clock.advance(time.Second)
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Error("not ended at 20 s")
+		l.clock.advance(48 * time.Hour)
+	}
+}
