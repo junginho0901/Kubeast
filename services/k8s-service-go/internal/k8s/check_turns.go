@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
-	"k8s.io/client-go/rest"
 	"k8s.io/client-go/util/flowcontrol"
 )
 
@@ -26,17 +25,28 @@ func isAskedAgain(ctx context.Context) bool {
 	return again
 }
 
-// turnClass is where a request stands in the line. The front is every screen's request, a check asked again among them.
-// Behind it, taking turns with each other, wait the pages read holding a place among the big reads (a large graph's
-// pods, an applications' list past its first page), and the rest: the applications' access checks and first pages and a
-// large graph's other lists. A screen of its own so no longer
-// waits behind the hundreds of requests one of these makes.
+// turnClass is what a request is in the line. The front is every screen's request, a check asked again among them. The
+// applications' access checks (turnBehind) and the pages past the first of a list they read as a person (turnAppPages)
+// always wait behind it, so a screen does not wait behind the hundreds of them. A large graph's pods' pages and other
+// lists wait behind too only while those of the applications fill the line (standsBehind); else they are in the front,
+// all in the order they came. Behind, the pages read holding a place and the rest take turns.
 type turnClass int
 
 const (
 	turnFront turnClass = iota
 	turnGraphPages
+	turnGraphLists
+	turnAppPages
 	turnBehind
+	turnClasses
+)
+
+// appsOn and appsOff: large graphs stand behind once the applications' requests come at more than appsOn a second to the
+// cluster on the mean of the last appsWindow seconds, and until they come at less than appsOff.
+const (
+	appsWindow = 60
+	appsOn     = 10.0
+	appsOff    = 5.0
 )
 
 type turnClassKey struct{}
@@ -69,8 +79,14 @@ type turnLimiter struct {
 	bucket *rate.Limiter
 	first  []*turnWaiter // in arrival order, as again
 	again  []*turnWaiter
-	back   [2][]*turnWaiter // by class, turnGraphPages first
-	// backNext is the class behind whose turn it is; passed, the tokens the front got while one behind waited.
+	back   [turnClasses][]*turnWaiter // by class, turnFront's unused
+	// apps counts the applications' requests of each of the last seconds up to sec; behindNow, whether large graphs
+	// stand behind.
+	apps      [appsWindow + 1]int
+	sec       int64
+	behindNow bool
+	// backNext is the group behind whose turn it is, the pages or the rest; passed, the tokens the front got while one
+	// behind waited.
 	backNext int
 	passed   int
 	// reserveUntil is until when reserve tokens are left for the front.
@@ -99,16 +115,6 @@ var _ flowcontrol.RateLimiter = (*turnLimiter)(nil)
 
 func newTurnLimiter(qps float32, burst int, waits turnWaits) *turnLimiter {
 	return &turnLimiter{qps: qps, bucket: rate.NewLimiter(rate.Limit(qps), max(burst, 1)), reserve: burst / 2, wake: make(chan struct{}, 1), waits: waits}
-}
-
-// graphBehind says whether a large graph now stands behind: its requests behind the front and its place among the big
-// reads given up in turn; if not, in one line with the screens and its place kept to its end.
-func (l *turnLimiter) graphBehind() bool { return true }
-
-// graphStandsBehind asks the line of rc's requests; a client with another limiter has no front to stand behind.
-func graphStandsBehind(rc rest.Interface) bool {
-	l, ok := rc.GetRateLimiter().(*turnLimiter)
-	return !ok || l.graphBehind()
 }
 
 func (l *turnLimiter) QPS() float32 { return l.qps }
@@ -190,7 +196,12 @@ func (l *turnLimiter) serve() {
 
 // arrive takes a token at once when its turn would be next and the bucket has one (nil), else queues the request. l.mu held.
 func (l *turnLimiter) arrive(now time.Time, again bool, class turnClass) *turnWaiter {
-	if class == turnFront {
+	l.tick(now)
+	if class == turnAppPages || class == turnBehind {
+		l.apps[l.sec%int64(len(l.apps))]++
+	}
+	front := l.inFront(class, l.standsBehind(now))
+	if front {
 		if l.waitingFront() == 0 && !l.backDue() && l.bucket.AllowN(now, 1) {
 			if l.waitingBack() > 0 {
 				l.passed++
@@ -208,7 +219,7 @@ func (l *turnLimiter) arrive(now time.Time, again bool, class turnClass) *turnWa
 	w := &turnWaiter{again: again, class: class, since: now, ready: make(chan struct{})}
 	q := l.queue(w)
 	*q = append(*q, w)
-	if class == turnFront {
+	if front {
 		select {
 		case l.wake <- struct{}{}:
 		default:
@@ -217,10 +228,51 @@ func (l *turnLimiter) arrive(now time.Time, again bool, class turnClass) *turnWa
 	return w
 }
 
+// tick moves the count of the applications' requests to now's second.
+func (l *turnLimiter) tick(now time.Time) {
+	s := now.Unix()
+	if s-l.sec >= int64(len(l.apps)) {
+		l.apps, l.sec = [appsWindow + 1]int{}, s
+	}
+	for l.sec < s {
+		l.sec++
+		l.apps[l.sec%int64(len(l.apps))] = 0
+	}
+}
+
+// standsBehind says whether large graphs stand behind now, by the applications' requests of the appsWindow seconds
+// before this one. l.mu held.
+func (l *turnLimiter) standsBehind(now time.Time) bool {
+	l.tick(now)
+	n := -l.apps[l.sec%int64(len(l.apps))]
+	for _, c := range l.apps {
+		n += c
+	}
+	switch rate := float64(n) / appsWindow; {
+	case rate > appsOn:
+		l.behindNow = true
+	case rate < appsOff:
+		l.behindNow = false
+	}
+	return l.behindNow
+}
+
+// graphsBehind is standsBehind now, for a large graph between its pages.
+func (l *turnLimiter) graphsBehind() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.standsBehind(time.Now())
+}
+
+// inFront says whether class is in the front while large graphs stand behind or not.
+func (l *turnLimiter) inFront(class turnClass, behind bool) bool {
+	return class == turnFront || !behind && (class == turnGraphPages || class == turnGraphLists)
+}
+
 func (l *turnLimiter) queue(w *turnWaiter) *[]*turnWaiter {
 	switch {
 	case w.class != turnFront:
-		return &l.back[w.class-turnGraphPages]
+		return &l.back[w.class]
 	case w.again:
 		return &l.again
 	}
@@ -250,6 +302,7 @@ func (l *turnLimiter) backWait(now time.Time) time.Duration {
 
 // hold is how long serve waits before it takes a token: only while none but requests behind wait. l.mu held.
 func (l *turnLimiter) hold(now time.Time) time.Duration {
+	l.standsBehind(now)
 	if l.waitingFront() > 0 || l.waitingBack() == 0 || l.backDue() {
 		return 0
 	}
@@ -274,7 +327,7 @@ func (l *turnLimiter) give(r *rate.Reservation, now time.Time) *turnWaiter {
 	}
 	w.took = r
 	l.observe(w, now)
-	if !w.again && w.class == turnFront {
+	if !w.again && l.inFront(w.class, l.behindNow) {
 		l.lastFirst = w.since
 	}
 	close(w.ready)
@@ -295,23 +348,44 @@ func (l *turnLimiter) observe(w *turnWaiter, now time.Time) {
 	l.waits.waited.Inc()
 }
 
+// oldest is of the queues of classes the one whose first request came first, nil with all empty. l.mu held.
+func (l *turnLimiter) oldest(q *[]*turnWaiter, classes ...turnClass) *[]*turnWaiter {
+	for _, c := range classes {
+		if b := &l.back[c]; len(*b) > 0 && (q == nil || len(*q) == 0 || (*b)[0].since.Before((*q)[0].since)) {
+			q = b
+		}
+	}
+	return q
+}
+
 // next takes, of the front, the oldest request not asked again, unless the oldest check asked again came first and
-// waited passOverLimit; one behind when the front does not wait or one is due, its two classes taking turns. l.mu held.
+// waited passOverLimit; one behind when the front does not wait or one is due, its pages and the rest taking turns.
+// l.mu held.
 func (l *turnLimiter) next(now time.Time) *turnWaiter {
 	var q *[]*turnWaiter
+	behind := l.standsBehind(now)
 	if l.waitingBack() > 0 && (l.waitingFront() == 0 || l.backDue()) {
+		var two [2]*[]*turnWaiter
+		if behind {
+			two = [2]*[]*turnWaiter{l.oldest(nil, turnGraphPages, turnAppPages), l.oldest(nil, turnGraphLists, turnBehind)}
+		} else {
+			two = [2]*[]*turnWaiter{l.oldest(nil, turnAppPages), l.oldest(nil, turnBehind)}
+		}
 		i := l.backNext
-		if len(l.back[i]) == 0 {
+		if two[i] == nil {
 			i = 1 - i
 		}
-		q, l.backNext, l.passed = &l.back[i], 1-i, 0
+		q, l.backNext, l.passed = two[i], 1-i, 0
 	} else {
 		q = &l.first
+		if !behind {
+			q = l.oldest(q, turnGraphPages, turnGraphLists)
+		}
 		switch {
 		case len(l.again) == 0:
-		case len(l.first) == 0:
+		case len(*q) == 0:
 			q = &l.again
-		case now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before(l.first[0].since):
+		case now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before((*q)[0].since):
 			q = &l.again
 		}
 		if len(*q) == 0 {
@@ -327,11 +401,24 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 	return w
 }
 
-func (l *turnLimiter) waitingFront() int { return len(l.first) + len(l.again) }
+// waitingFront and waitingBack count by where the classes stood when standsBehind was last asked. l.mu held.
+func (l *turnLimiter) waitingFront() int {
+	n := len(l.first) + len(l.again)
+	if !l.behindNow {
+		n += len(l.back[turnGraphPages]) + len(l.back[turnGraphLists])
+	}
+	return n
+}
 
-func (l *turnLimiter) waitingBack() int { return len(l.back[0]) + len(l.back[1]) }
+func (l *turnLimiter) waitingBack() int { return l.waiting() - l.waitingFront() }
 
-func (l *turnLimiter) waiting() int { return l.waitingFront() + l.waitingBack() }
+func (l *turnLimiter) waiting() int {
+	n := len(l.first) + len(l.again)
+	for _, q := range l.back {
+		n += len(q)
+	}
+	return n
+}
 
 // leave takes w out of its queue. l.mu held.
 func (l *turnLimiter) leave(w *turnWaiter) {

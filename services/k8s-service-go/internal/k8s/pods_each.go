@@ -12,6 +12,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	corev1client "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/rest"
 
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
@@ -46,8 +47,20 @@ type pageWeightKey struct{}
 
 type yieldKey struct{}
 
-// yieldHeld is how long a yielding read behind the screens on the request line (turnGraphPages: a large graph's pods,
-// an applications' list as a person) holds its place before the next in line has its turn, whatever it read; yieldClock
+type placeGivenKey struct{}
+
+// graphPagesPlace marks a large graph's pods: their place is given up by time, and only while rc's line has large
+// graphs behind (turnLimiter.standsBehind), asked before each page; else it is kept to the end.
+func graphPagesPlace(ctx context.Context, rc rest.Interface) context.Context {
+	ctx = yielding(behind(ctx, turnGraphPages))
+	if l, ok := rc.GetRateLimiter().(*turnLimiter); ok {
+		ctx = context.WithValue(ctx, placeGivenKey{}, l.graphsBehind)
+	}
+	return ctx
+}
+
+// yieldHeld is how long a yielding read behind the screens on the request line (a large graph's pods, an
+// applications' list as a person) holds its place before the next in line has its turn, whatever it read; yieldClock
 // is the time it is measured by. Its pages are slow only while the line is full, and giving the place up sooner costs it
 // a turn in the line of places for nothing.
 var (
@@ -97,9 +110,12 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 	}
 	if r.release != nil {
 		keep := ctx.Value(yieldKey{}) == nil || r.pages < yieldPages
-		byTime := ctx.Value(yieldKey{}) != nil && classOf(ctx) == turnGraphPages
+		byTime := ctx.Value(yieldKey{}) != nil && (classOf(ctx) == turnGraphPages || classOf(ctx) == turnAppPages)
 		if byTime {
 			keep = yieldClock().Sub(r.since) < yieldHeld
+			if behind, ok := ctx.Value(placeGivenKey{}).(func() bool); ok && !behind() {
+				keep = true
+			}
 		}
 		if keep {
 			r.pages += weight

@@ -466,7 +466,7 @@ func readAppKinds(ctx context.Context, r *appRead, kinds []appKind, targets []st
 	}
 	// the pages past the first hold a place among the big reads, which other screens wait for: not behind the access checks
 	if classOf(ctx) != turnFront {
-		ctx = yielding(behind(ctx, turnGraphPages))
+		ctx = yielding(behind(ctx, turnAppPages))
 	}
 	var all pagedRead
 	defer all.done()

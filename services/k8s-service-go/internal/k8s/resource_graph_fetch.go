@@ -108,17 +108,13 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 		// podListChunk at a time, each page cut to rgPod, so a large cluster is never held whole
 		var pods []rgPod
 		client := s.clientsetCtx(podCtx).CoreV1().Pods(ns)
-		// once the graph has its place its pages wait behind the other screens' requests (turnClass), and it gives its
-		// place among the big reads to the next one in line once it held it for yieldHeld
-		stands := graphStandsBehind(s.clientsetCtx(podCtx).CoreV1().RESTClient())
-		asked, placed := podCtx, podCtx
-		if stands {
-			placed = yielding(behind(podCtx, turnGraphPages))
-			if place.release != nil {
-				asked = behind(podCtx, turnGraphPages)
-			}
+		// once the graph has its place its pages are turnGraphPages: in the line with the other screens', or behind them
+		// while the applications' screens fill it, and then its place is given up by time (graphPagesPlace)
+		asked := podCtx
+		if place.release != nil {
+			asked = behind(podCtx, turnGraphPages)
 		}
-		err = eachPageAfter(placed, metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
+		err = eachPageAfter(graphPagesPlace(podCtx, s.clientsetCtx(podCtx).CoreV1().RESTClient()), metav1.ListOptions{Limit: podListChunk}, func(o metav1.ListOptions) (*corev1.PodList, error) {
 			return client.List(asked, o)
 		}, func(l *corev1.PodList) {
 			for i := range l.Items {
@@ -135,9 +131,7 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 			if err := place.take(podCtx); err != nil {
 				return err
 			}
-			if stands {
-				asked = behind(podCtx, turnGraphPages)
-			}
+			asked = behind(podCtx, turnGraphPages)
 			return nil
 		})
 		if err != nil {
@@ -149,9 +143,9 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 		return nil
 	})
 	<-sized
-	// a graph of more than a page asks the rest behind the other screens too; a small one stands with them
-	if place.release != nil && graphStandsBehind(s.clientsetCtx(ctx).CoreV1().RESTClient()) {
-		ctx = behind(ctx, turnBehind)
+	// a graph of more than a page asks the rest as a large graph too; a small one stands with the other screens
+	if place.release != nil {
+		ctx = behind(ctx, turnGraphLists)
 	}
 
 	fetch("Service", func(ns string) error {

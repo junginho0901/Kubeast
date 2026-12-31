@@ -48,6 +48,15 @@ func (s *lineSim) ask(class turnClass, again bool) *turnWaiter {
 // screenWaited is the line as after a screen's request waited in it.
 func (s *lineSim) screenWaited() { s.l.reserveUntil = s.now.Add(reserveFor) }
 
+// appsBusy is the line as after a minute of the applications' requests filling it: large graphs stand behind.
+func (s *lineSim) appsBusy() {
+	s.l.tick(s.now)
+	for i := range s.l.apps {
+		s.l.apps[i] = 100
+	}
+	s.l.apps[s.l.sec%int64(len(s.l.apps))] = 0
+}
+
 // run hands out tokens until until, or no one waits.
 func (s *lineSim) run(until time.Duration) {
 	end := s.start.Add(until)
@@ -69,6 +78,7 @@ func (s *lineSim) run(until time.Duration) {
 func TestRequestsBehindDoNotHoldUpAScreen(t *testing.T) {
 	s := newLineSim(100, 200)
 	s.screenWaited()
+	s.appsBusy()
 	s.ask(turnFront, false)
 	for range 1000 {
 		s.ask(turnBehind, false)
@@ -168,6 +178,7 @@ func TestLargeGraphsAreNotSlowerWithNoScreenWaiting(t *testing.T) {
 			}
 		}
 		s := newLineSim(100, 200)
+		s.appsBusy()
 		waiting := map[*turnWaiter]*stream{}
 		var now, last time.Duration
 		done := 0
@@ -205,7 +216,7 @@ func TestLargeGraphsAreNotSlowerWithNoScreenWaiting(t *testing.T) {
 		return last - warm
 	}
 	for _, graphs := range []int{1, 3} {
-		before, after := end(graphs, turnFront, turnFront), end(graphs, turnGraphPages, turnBehind)
+		before, after := end(graphs, turnFront, turnFront), end(graphs, turnGraphPages, turnGraphLists)
 		t.Logf("%d graphs: %v in one line, %v behind", graphs, before, after)
 		if after > before+100*time.Millisecond {
 			t.Errorf("%d graphs ended after %v, %v in one line", graphs, after, before)
@@ -217,6 +228,7 @@ func TestLargeGraphsAreNotSlowerWithNoScreenWaiting(t *testing.T) {
 // and each in the order it came.
 func TestRequestsBehindEndUnderAFullLine(t *testing.T) {
 	s := newLineSim(100, 1)
+	s.appsBusy()
 	s.ask(turnFront, false)
 	var front []*turnWaiter
 	for range 3000 {
@@ -542,7 +554,7 @@ func TestALargeGraphAsksBehindAndTakesTurns(t *testing.T) {
 		t.Errorf("the pods' pages asked as %v, want %v", asked["pods"], want)
 	}
 	for kind, classes := range asked {
-		if kind != "pods" && slices.ContainsFunc(classes, func(c turnClass) bool { return c != turnBehind }) {
+		if kind != "pods" && slices.ContainsFunc(classes, func(c turnClass) bool { return c != turnGraphLists }) {
 			t.Errorf("%s of a large graph asked as %v", kind, classes)
 		}
 	}
@@ -684,7 +696,7 @@ func TestAnApplicationsLongListTakesTurns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []turnClass{turnBehind, turnGraphPages, turnGraphPages, turnGraphPages}; !slices.Equal(asked, want) || taken != 3 {
+	if want := []turnClass{turnBehind, turnAppPages, turnAppPages, turnAppPages}; !slices.Equal(asked, want) || taken != 3 {
 		t.Errorf("pages asked as %v with %d places taken, want %v and 3", asked, taken, want)
 	}
 }
@@ -802,5 +814,182 @@ func TestAReadBehindGivesItsPlaceUpByTime(t *testing.T) {
 	if !next.got.Load() {
 		t.Fatal("a Timeline's read kept its place past yieldPages")
 	}
+	next.wg.Wait()
+}
+
+// With no request of the applications' screens, a large graph's requests are given their tokens in the order of a line
+// with no classes, as 0.9.2 gave them.
+func TestWithNoApplicationsScreensTheLineIsAsWithoutClasses(t *testing.T) {
+	order := func(classes [3]turnClass) (got []int) {
+		s := newLineSim(100, 5)
+		came := map[*turnWaiter]int{}
+		for i := range 600 {
+			s.now = s.now.Add(time.Microsecond) // no two come at once
+			// of the screens' own requests some are checks asked again
+			if w := s.ask(classes[i%3], i%3 == 0 && i%7 == 3); w != nil {
+				came[w] = i
+			} else {
+				got = append(got, i)
+			}
+			if i%3 == 0 {
+				s.now = s.now.Add(20 * time.Millisecond)
+				for s.l.waiting() > 0 && s.l.hold(s.now) == 0 && s.l.bucket.TokensAt(s.now) >= 1 {
+					r, _, _ := s.l.take(s.now)
+					got = append(got, came[s.l.give(r, s.now)])
+				}
+			}
+		}
+		s.order = nil
+		s.run(time.Hour)
+		for _, w := range s.order {
+			got = append(got, came[w])
+		}
+		return got
+	}
+	want := order([3]turnClass{turnFront, turnFront, turnFront})
+	got := order([3]turnClass{turnFront, turnGraphPages, turnGraphLists})
+	if len(want) != 600 || !slices.Equal(got, want) {
+		t.Fatalf("%d and %d given, or not in the order of a line with no classes", len(got), len(want))
+	}
+}
+
+// Large graphs stand behind from more than appsOn of the applications' requests a second on the mean of a minute, until
+// under appsOff, each cluster's line by its own.
+func TestLargeGraphsStandBehindByTheApplicationsRequests(t *testing.T) {
+	s, other := newLineSim(100, 200), newLineSim(100, 200)
+	at := s.start.Truncate(time.Second)
+	// asks sends n of the applications' requests a second to the first line for the seconds from from
+	asks := func(from, seconds, n int) {
+		for i := range seconds {
+			s.now = at.Add(time.Duration(from+i) * time.Second)
+			for k := range n {
+				s.ask([]turnClass{turnBehind, turnAppPages}[k%2], false)
+			}
+			s.l.first, s.l.again, s.l.back = nil, nil, [turnClasses][]*turnWaiter{}
+		}
+	}
+	behind := func(second int, l *turnLimiter) bool {
+		return l.standsBehind(at.Add(time.Duration(second) * time.Second))
+	}
+	asks(0, 1, 600)
+	if behind(1, s.l) {
+		t.Fatal("on at 10 a second")
+	}
+	asks(1, 1, 1)
+	if !behind(2, s.l) {
+		t.Fatal("not on over 10 a second")
+	}
+	if behind(2, other.l) {
+		t.Fatal("another cluster's line is on")
+	}
+	if !behind(60, s.l) {
+		t.Fatal("off within the window")
+	}
+	// the first second leaves the window: 1 request in the minute
+	if behind(61, s.l) {
+		t.Fatal("on a minute after the requests")
+	}
+	asks(200, 60, 11)
+	if !behind(260, s.l) {
+		t.Fatal("not on at 11 a second")
+	}
+	asks(260, 60, 5)
+	if !behind(320, s.l) {
+		t.Fatal("off at 5 a second, having been on")
+	}
+	asks(320, 1, 4)
+	if behind(381, s.l) || behind(380, other.l) {
+		t.Fatal("on under 5 a second")
+	}
+	s.l.apps, s.l.behindNow = [appsWindow + 1]int{}, false
+	asks(500, 60, 9)
+	if behind(560, s.l) {
+		t.Fatal("on at 9 a second, having been off")
+	}
+}
+
+// What a large graph has waiting behind when its line goes off is given in the order it came among the screens'.
+func TestAGraphsRequestsBehindAreInTheFrontByArrivalOnceOff(t *testing.T) {
+	s := newLineSim(100, 1)
+	s.appsBusy()
+	s.ask(turnFront, false)
+	ask := func(class turnClass) *turnWaiter {
+		s.now = s.now.Add(time.Microsecond)
+		return s.ask(class, false)
+	}
+	screen1 := ask(turnFront)
+	page := ask(turnGraphPages)
+	screen2 := ask(turnFront)
+	list := ask(turnGraphLists)
+	screen3 := ask(turnFront)
+	s.l.apps = [appsWindow + 1]int{}
+	s.run(time.Second)
+	if want := []*turnWaiter{screen1, page, screen2, list, screen3}; !slices.Equal(s.order, want) {
+		var got []turnClass
+		for _, w := range s.order {
+			got = append(got, w.class)
+		}
+		t.Fatalf("%d given, as %v", len(got), got)
+	}
+}
+
+// A large graph keeps its place to its end while its line has graphs in front, and gives it up by time while behind,
+// whatever the line was when it took it.
+func TestAGraphsPlaceFollowsTheLineAsItIsNow(t *testing.T) {
+	turns(t, 20) // one place
+	now := time.Unix(1000, 0)
+	yieldClock = func() time.Time { return now }
+	t.Cleanup(func() { yieldClock = time.Now })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	l := newTurnLimiter(100, 200, clientWait.forLimiter(limiterUser))
+	rc, err := rest.RESTClientFor(&rest.Config{Host: "http://127.0.0.1:1", APIPath: "/api", RateLimiter: l,
+		ContentConfig: rest.ContentConfig{GroupVersion: &corev1.SchemeGroupVersion, NegotiatedSerializer: scheme.Codecs}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	busy := func(on bool) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.tick(time.Now())
+		n := 0
+		if on {
+			n = 100
+		}
+		for i := range l.apps {
+			l.apps[i] = n
+		}
+	}
+	graph := graphPagesPlace(ctx, rc)
+	var held pagedRead
+	defer held.done()
+	page := func() {
+		if err := held.nextPage(graph); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page()
+	var w waiter
+	w.start(t)
+	now = now.Add(2 * yieldHeld)
+	page()
+	if w.got.Load() {
+		t.Fatal("taken with the line off, the place was given up")
+	}
+	busy(true)
+	page()
+	if !w.got.Load() {
+		t.Fatal("taken with the line off, the place was kept once it was on")
+	}
+	w.wg.Wait()
+	busy(false) // taken back while on
+	var next waiter
+	next.start(t)
+	now = now.Add(2 * yieldHeld)
+	page()
+	if next.got.Load() {
+		t.Fatal("taken with the line on, the place was given up once it was off")
+	}
+	held.done()
 	next.wg.Wait()
 }
