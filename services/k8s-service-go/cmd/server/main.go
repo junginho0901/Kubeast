@@ -199,6 +199,7 @@ func main() {
 		SharedReadChecksExclude: cfg.SharedReadChecksExclude,
 		SharedNodeFeed:          shareLimits.Nodes && role.ServesAPI(),
 		SharedNamespaceFeed:     shareLimits.ClusterScoped && role.ServesAPI(),
+		NoTimelineFollow:        os.Getenv("TIMELINE_FOLLOW") == "false",
 	})
 	startCancel()
 	if err != nil {
@@ -439,6 +440,7 @@ func main() {
 	// Init WebSocket multiplexer
 	k8s.GraphMemoryFrom(ws.HeldAndLimit)
 	wsMux := ws.NewMultiplexer(k8sSvc)
+	k8s.SetFollowMemoryCheck(wsMux.MemoryShort)
 	wsMux.MaxSubscriptions = cfg.WSMaxSubscriptions
 	wsMux.MaxSubscriptionsPerConn = cfg.WSMaxSubscriptionsPerConn
 	wsMux.MaxWatchStarts = cfg.WSWatchStartConcurrency

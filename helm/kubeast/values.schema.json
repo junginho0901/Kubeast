@@ -1542,6 +1542,7 @@
         "wsWatchOpeningConcurrency": {"$ref": "#/definitions/wholeNumber"},
         "wsWatchStreamWindowKiB": {"$ref": "#/definitions/wholeNumber"},
         "bigReadConcurrency": {"$ref": "#/definitions/wholeNumber"},
+        "timelineFollow": {"$ref": "#/definitions/switch"},
         "eventListConcurrency": {"$ref": "#/definitions/wholeNumber"},
         "flowSchemas": {
           "type": ["object", "null"],

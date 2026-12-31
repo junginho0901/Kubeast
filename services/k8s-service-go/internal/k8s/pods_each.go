@@ -41,6 +41,9 @@ func bigReadConcurrency() int {
 // yieldPages is how many pages a read marked by yielding asks before the next in line has its turn.
 var yieldPages = 20
 
+// pageWeightKey is how many of those one page of a read counts as, when its pages hold more (1 without).
+type pageWeightKey struct{}
+
 type yieldKey struct{}
 
 // yielding marks a read that takes turns for its place: the Timeline's read made again of the whole cluster and the
@@ -69,22 +72,27 @@ var placeTaken func()
 // pagedRead is one read's place among bigReadSlots; a reader defers done.
 type pagedRead struct {
 	release func()
-	pages   int // asked with the place held
+	pages   int // asked with the place held, by weight
 }
 
 // nextPage waits for the read's place, which it keeps until done or, for a yielding read, for yieldPages pages; the
 // wait is observed whether it got a place or its context ended first.
 func (r *pagedRead) nextPage(ctx context.Context) error {
 	id := clusterOf(ctx)
+	weight, ok := ctx.Value(pageWeightKey{}).(int)
+	if !ok {
+		weight = 1
+	}
 	if r.release != nil {
 		if r.pages < yieldPages || ctx.Value(yieldKey{}) == nil {
-			r.pages++
+			r.pages += weight
 			return nil
 		}
 		r.done()
 		// none in line: taken back at once, and no wait to observe
 		if release, ok := bigReadShare.tryTake(id); ok {
 			r.took(release)
+			r.pages = weight
 			return nil
 		}
 	}
@@ -112,6 +120,7 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 		return err
 	}
 	r.took(release)
+	r.pages = weight
 	return nil
 }
 

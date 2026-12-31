@@ -14,6 +14,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
@@ -23,6 +25,11 @@ import (
 // namespace or the cluster are found by reading all of them; 500 at a time holds one page, not the whole list (a
 // cluster of 50 000 pods had 107 000 events, which took k8s-service past 512 Mi as one list).
 const eventPageSize = 500
+
+// wholeEventPageSize: the events read per request after the first of a read of every event of the cluster. Each page of
+// the API server's counts what is left, so fewer pages take about half the time (138 000 events: 500 at a time 5 s,
+// 2 000 at a time 2.8 s).
+const wholeEventPageSize = 4 * eventPageSize
 
 // eachEvent calls fn for every event of namespace ("" for all, each of a limited grant's namespaces in turn) that opts
 // selects, a page at a time as the caller (eachEventPage).
@@ -37,9 +44,20 @@ func (s *Service) eachEvent(ctx context.Context, namespace string, opts metav1.L
 // A later page's expired continue token is an error, never one full list.
 func eachEventPage(ctx context.Context, client kubernetes.Interface, namespace string, opts metav1.ListOptions, fn func(*corev1.Event)) error {
 	opts.Limit = eventPageSize
+	count, _ := ctx.Value(readProgressKey{}).(*readProgress)
+	whole := namespace == "" && opts.FieldSelector == "" && opts.LabelSelector == ""
+	if whole {
+		ctx = context.WithValue(ctx, pageWeightKey{}, wholeEventPageSize/eventPageSize)
+	}
 	return eachPage(ctx, opts, func(o metav1.ListOptions) (*corev1.EventList, error) {
+		if whole && o.Continue != "" {
+			o.Limit = wholeEventPageSize
+		}
 		return client.CoreV1().Events(namespace).List(ctx, o)
 	}, func(l *corev1.EventList) {
+		if count != nil {
+			count.page(len(l.Items), l.ListMeta)
+		}
 		for i := range l.Items {
 			fn(&l.Items[i])
 		}
@@ -279,7 +297,7 @@ func (s *Service) eventReviews(ctx context.Context, namespaces []string, limit i
 		if eventsRefusedTo(b, namespaces[i]) {
 			return
 		}
-		ok, err := s.mayList(ctx, b, "events", namespaces[i])
+		ok, err := s.mayListAsked(ctx, b, "", "events", namespaces[i])
 		allowed[i] = err == nil && ok
 	})
 	for i, ns := range namespaces {
@@ -297,9 +315,22 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 	if !may || b == nil || b.cacheClient == nil || limit < 1 || eventsRefusedTo(b, namespace) {
 		return nil, false, nil
 	}
+	if readAgeOf(ctx).spent() {
+		return nil, false, &StillReading{}
+	}
 	// an allow asked before the reads is asked again, so its kept answer still ends within the minute (accessCheckTTL)
 	if ok, err := s.mayList(ctx, b, "events", namespace); err != nil || !ok {
 		return nil, false, nil
+	}
+	// the Timeline's list with no selector is made of the followed events where they are (follow.go)
+	if age := readAgeOf(ctx); age != nil && limit <= eventPageSize && opts.FieldSelector == "" && opts.LabelSelector == "" {
+		w, followed, err := s.followedEventWindow(ctx, b, age, namespace, eventType)
+		if err != nil {
+			return nil, false, err
+		}
+		if followed {
+			return w, true, nil
+		}
 	}
 	var w *eventWindow
 	var err error
@@ -317,7 +348,49 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 	if err != nil {
 		return nil, false, err
 	}
+	if namespace == "" && len(w.seen) > eventPageSize {
+		b.follows.grown(followEventsKind)
+	}
 	return w, true, nil
+}
+
+// followedEventWindow is namespace's events ("" for all) from the followed table, for a caller whose review passed.
+// followed false says to read them as without it: nothing is followed here. A read of the whole cluster starts one.
+func (s *Service) followedEventWindow(ctx context.Context, b *clientBundle, age *readAge, namespace, eventType string) (w *eventWindow, followed bool, err error) {
+	if b.cacheClient == nil {
+		return nil, false, nil
+	}
+	t, readAt, off, err := b.follows.ask(ctx, age, b.eventSource(), namespace == "")
+	if err != nil || off {
+		return nil, false, err
+	}
+	w = t.(*eventTable).window(namespace)
+	age.followed(readAt)
+	w, err = eventWindowRead(ctx, namespace, w, nil)
+	return w.of(eventType), true, err
+}
+
+// eventSource is the events of the cluster as follow.go reads them, as kubeast:cache.
+func (b *clientBundle) eventSource() followSource {
+	client := b.cacheClient
+	return followSource{
+		kind: followEventsKind,
+		page: func(ctx context.Context, o metav1.ListOptions) ([]runtime.Object, metav1.ListMeta, error) {
+			l, err := client.CoreV1().Events("").List(ctx, o)
+			if err != nil {
+				return nil, metav1.ListMeta{}, err
+			}
+			items := make([]runtime.Object, len(l.Items))
+			for i := range l.Items {
+				items[i] = &l.Items[i]
+			}
+			return items, l.ListMeta, nil
+		},
+		watch: func(ctx context.Context, o metav1.ListOptions) (watch.Interface, error) {
+			return client.CoreV1().Events("").Watch(ctx, o)
+		},
+		table: newEventTable,
+	}
 }
 
 // sharedEventWindow is readEventWindow as kubeast:cache, one at a time per namespace, selector, type and limit for

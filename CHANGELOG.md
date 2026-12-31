@@ -43,6 +43,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Timeline: a long first read of events no longer ends in a timeout for a screen that asks again (`progress_ok=true`): k8s-service goes on reading and answers how many events are read. The Timeline of several namespaces asks its access checks at once.
+- Timeline: on a cluster with more than 500 events, Deployments, ReplicaSets or ControllerRevisions, opening it no longer reads every one of them again: k8s-service reads such a list once and follows it with a watch as `kubeast:cache` while the Timeline is used (`multicluster.timelineFollow`, on; one switch for the events and the rollout lists). Reads of every event take 2 000 a page after the first.
 - Resource Graph: several people opening large graphs at once could run k8s-service out of memory; at most two large graphs are read and built at a time, one while memory is short, and the others wait. Only what the graph uses of each ReplicaSet is held, what was read is let go before the answer is encoded, and the answer is encoded once: a cached graph is sent as it was stored.
 - Resource Graph: the legend says that yellow is **Pending / Warning**, so a suspended CronJob's border is in it.
 - Infra Map: the words of **Open Cluster View**, in the header and in the box of a selected node, are level with those of the controls beside it.

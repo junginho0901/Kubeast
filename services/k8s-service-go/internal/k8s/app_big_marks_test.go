@@ -28,6 +28,7 @@ func TestAppBigTimelineReadsAreMarked(t *testing.T) {
 	keptLateAge = 2 * time.Minute
 	clock := newKeptClock()
 	events := keptEventsCluster(func(string, string) bool { return true })
+	events.events = sixPageEvents() // several pages past the first of the cluster's
 	s, _ := events.start(t)
 	taken := appTakes(t, 1)
 	timelineOf(t, s, wideCaller("a@x"), "")

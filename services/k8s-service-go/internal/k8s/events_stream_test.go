@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -116,7 +118,7 @@ func someEvents(n int, now time.Time) []corev1.Event {
 
 func TestNewestEventsAreReadAPageAtATime(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
-	api := &pagedAPI{events: someEvents(1234, now)}
+	api := &pagedAPI{events: someEvents(2600, now)}
 	s := api.serve(t)
 	// the newest 100 of the last 600 minutes (events 0 … 599 are inside)
 	got, counts, err := s.newestEventsSince(context.Background(), "", metav1.ListOptions{}, now.Add(-599*time.Minute-time.Second), 100, "")
@@ -132,33 +134,41 @@ func TestNewestEventsAreReadAPageAtATime(t *testing.T) {
 	if counts.Total != 600 || counts.Warning != 200 {
 		t.Fatalf("counts %+v, want 600 in the window, 200 of them Warning", counts)
 	}
-	// three pages of at most 500, never one list without a limit
+	// three pages, 500 then 2 000 each, never one list without a limit
 	if len(api.asked) != 3 {
 		t.Fatalf("requests %+v", api.asked)
 	}
-	for _, a := range api.asked {
-		if a.limit != eventPageSize {
-			t.Fatalf("a request without the page limit: %+v", a)
+	for i, a := range api.asked {
+		want := eventPageSize
+		if i > 0 {
+			want = wholeEventPageSize
+		}
+		if a.limit != want {
+			t.Fatalf("a request without its page limit: %+v", a)
 		}
 	}
 	// no limit: all of the window
 	all, _, err := s.newestEventsSince(context.Background(), "", metav1.ListOptions{}, time.Time{}, 0, "")
-	if err != nil || len(all) != 1234 {
+	if err != nil || len(all) != 2600 {
 		t.Fatalf("no limit: %d, %v", len(all), err)
 	}
 }
 
 func TestAnExpiredPageIsAnErrorNotOneFullList(t *testing.T) {
-	api := &pagedAPI{events: someEvents(1600, time.Now()), expireAfter: 500}
+	// three pages (the whole cluster's later ones are wholeEventPageSize): the second is given, the third token is too old
+	api := &pagedAPI{events: someEvents(eventPageSize+wholeEventPageSize+600, time.Now()), expireAfter: eventPageSize}
 	s := api.serve(t)
-	_, _, err := s.newestEventsSince(context.Background(), "", metav1.ListOptions{}, time.Time{}, 10, "")
-	if err == nil {
-		t.Fatal("an expired continue token must be an error")
+	events, counts, err := s.newestEventsSince(context.Background(), "", metav1.ListOptions{}, time.Time{}, 10, "")
+	if !apierrors.IsResourceExpired(err) || len(events) != 0 || counts.Total != 0 {
+		t.Fatalf("an expired continue token must be the error and no part of the list: %d rows of %d, %v", len(events), counts.Total, err)
 	}
-	for _, a := range api.asked {
-		if a.limit == 0 {
-			t.Fatalf("fell back to one full list: %+v", api.asked)
-		}
+	want := []listCall{
+		{path: "/api/v1/events", limit: eventPageSize},
+		{path: "/api/v1/events", limit: wholeEventPageSize, cont: strconv.Itoa(eventPageSize)},
+		{path: "/api/v1/events", limit: wholeEventPageSize, cont: strconv.Itoa(eventPageSize + wholeEventPageSize)}, // 410
+	}
+	if !slices.Equal(api.asked, want) {
+		t.Fatalf("asked %+v, want %+v: no list again and never one full list", api.asked, want)
 	}
 }
 

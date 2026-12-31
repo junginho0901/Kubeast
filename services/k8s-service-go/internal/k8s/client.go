@@ -115,6 +115,8 @@ type clientBundle struct {
 	keptDeployments keptWindows[map[string]bool]
 	keptReplicaSets keptWindows[[]rolloutRS]
 	keptRevisions   keptWindows[[]rolloutCR]
+	// follows are the kinds of this cluster the Timeline reads once and then follows (follow.go)
+	follows followers
 	// metricsServed is this cluster's answer to whether it serves metrics.k8s.io and when it was taken; metricsServedRead
 	// is one read of it for everyone asking (metrics.go)
 	metricsServed     atomic.Pointer[metricsVerdict]
@@ -167,6 +169,7 @@ type clientBundle struct {
 // Close stops the bundle's informers (LRU eviction, kubeconfig rotation) and keeps any from starting on it again.
 func (b *clientBundle) Close() error {
 	b.stopGrants()
+	b.follows.close()
 	b.infMu.Lock()
 	defer b.infMu.Unlock()
 	b.closed = true
@@ -298,6 +301,9 @@ type ServiceOptions struct {
 	// SharedNamespaceFeed is SharedNodeFeed for the namespace lists and the overview informer's namespaces (chart
 	// features.sharedWatch.clusterScoped, shared_kinds.go).
 	SharedNamespaceFeed bool
+	// NoTimelineFollow has the Timeline read its lists again instead of following them (chart
+	// multicluster.timelineFollow, follow.go).
+	NoTimelineFollow bool
 }
 
 // impersonationEnabled and execCommands are read by buildClientBundle (set once
@@ -309,6 +315,7 @@ var (
 	informersOff         bool
 	sharedNodeFeed       bool
 	sharedNamespaceFeed  bool
+	timelineFollowOff    bool
 )
 
 // rates are ServiceOptions' client rates, read by buildClientBundle.
@@ -323,6 +330,7 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 	clientRates = rates{opts.ClientQPS, opts.ClientBurst, opts.ReviewQPS, opts.ReviewBurst}
 	installNamespace, nodeShellNamespace = opts.InstallNamespace, opts.NodeShellNamespace
 	informersOff = opts.NoInformers
+	timelineFollowOff = opts.NoTimelineFollow
 	clusterReadWait = opts.ClusterHeaderWait
 	sharedNodeFeed = opts.SharedNodeFeed
 	sharedNamespaceFeed = opts.SharedNamespaceFeed
@@ -502,6 +510,7 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		protected:     protected,
 		cacheClient:   cacheClient,
 		noInformers:   informersOff,
+		follows:       followers{on: !informersOff && !timelineFollowOff, cluster: info.ID},
 	}
 	if impersonationEnabled {
 		listDyn, err := dynamic.NewForConfig(cacheCfg)

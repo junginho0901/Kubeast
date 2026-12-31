@@ -196,3 +196,51 @@ func TestOnlyATimelineAskedWithLateOKIsGivenAListPastItsTime(t *testing.T) {
 		}
 	}
 }
+
+// A first read under way is answered with nothing but that it is read, which is not kept for the person.
+func TestATimelineStillReadAnswersOnlyThatAndKeepsNothing(t *testing.T) {
+	t.Cleanup(k8s.SetFirstWaitForTest(10 * time.Millisecond))
+	api := &pagedEventsAPI{}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	blob := strings.Replace(middlewareKubeconfig, "https://127.0.0.1:6443", srv.URL, 1)
+	mr := miniredis.RunT(t)
+	port, err := strconv.Atoi(mr.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := k8s.NewService(context.Background(), canIRegistry{blob: blob}, false, cache.New(mr.Host(), port, 0, ""), k8s.ServiceOptions{Impersonation: true, NoInformers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{svc: svc}
+	ask := func() map[string]interface{} {
+		rec := askAs(h.GetClusterTimeline, "/api/v1/timeline?hours=24&limit=500&late_ok=true&progress_ok=true", person("a"))
+		var out map[string]interface{}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%d %v", rec.Code, err)
+		}
+		return out
+	}
+	free := api.hold()
+	t.Cleanup(free) // before the first wait goes back, which waits for the read
+	got := ask()
+	if _, ok := got["reading"]; !ok || len(got) != 1 {
+		t.Fatalf("answered %v, want reading alone", got)
+	}
+	for _, key := range mr.Keys() {
+		if value, _ := mr.Get(key); strings.Contains(value, `"reading"`) {
+			t.Errorf("kept %s", key)
+		}
+	}
+	free()
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		got = ask()
+		if _, ok := got["summary"]; ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("still %v", got)
+		}
+	}
+}

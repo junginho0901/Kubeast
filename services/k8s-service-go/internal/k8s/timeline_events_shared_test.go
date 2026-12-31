@@ -47,6 +47,11 @@ type windowCluster struct {
 	reviewsTogether int
 	events          []corev1.Event
 	cacheFails      atomic.Int32 // the status kubeast:cache's reads are answered with while set
+	// appsAllowed lets everyone list the rollouts' kinds, onApps runs as each is asked; remaining says how many events
+	// follow a page
+	appsAllowed bool
+	onApps      func(r *http.Request)
+	remaining   bool
 
 	mu          sync.Mutex
 	pages       map[string]int // every page of events asked, by user
@@ -140,12 +145,16 @@ func (a *windowCluster) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		review.APIVersion, review.Kind = "authorization.k8s.io/v1", "SelfSubjectAccessReview"
-		review.Status.Allowed = ra.Verb == "list" && ra.Resource == "events" && a.may(user, ra.Namespace)
+		review.Status.Allowed = ra.Verb == "list" && ra.Resource == "events" && a.may(user, ra.Namespace) ||
+			a.appsAllowed && ra.Verb == "list" && ra.Group == "apps"
 		writeJSON(w, review)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/apis/apps/v1/") {
 		kind := map[string]string{"deployments": "DeploymentList", "replicasets": "ReplicaSetList", "controllerrevisions": "ControllerRevisionList"}[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]]
+		if a.onApps != nil {
+			a.onApps(r)
+		}
 		writeJSON(w, map[string]interface{}{"apiVersion": "apps/v1", "kind": kind, "metadata": map[string]string{}, "items": []interface{}{}})
 		return
 	}
@@ -224,6 +233,9 @@ func (a *windowCluster) serve(w http.ResponseWriter, r *http.Request) {
 	if limit > 0 && from+limit < to {
 		to = from + limit
 		meta.Continue = strconv.Itoa(to)
+		if left := int64(len(picked) - to); a.remaining {
+			meta.RemainingItemCount = &left
+		}
 	}
 	writeJSON(w, &corev1.EventList{TypeMeta: metav1.TypeMeta{Kind: "EventList", APIVersion: "v1"}, ListMeta: meta, Items: picked[from:to]})
 }

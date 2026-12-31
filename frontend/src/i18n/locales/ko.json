@@ -4893,6 +4893,7 @@
     }
   },
   "timeline": {
+    "reading": "이벤트를 읽는 중입니다. {{of}}개 가운데 {{read}}개를 읽었습니다.",
     "showChanges": "이전 리비전과 달라진 점 보기",
     "hideChanges": "달라진 점 숨기기",
     "title": "Change History",

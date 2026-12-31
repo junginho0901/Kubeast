@@ -51,5 +51,5 @@ var grantWatchUp = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 
 // AccessReviewCollectors are the access review counts, for the service's registry.
 func AccessReviewCollectors() []prometheus.Collector {
-	return []prometheus.Collector{accessReviews.sent, accessAnswersDropped, grantWatchUp}
+	return []prometheus.Collector{accessReviews.sent, accessAnswersDropped, grantWatchUp, followEnds, followGauges{}}
 }

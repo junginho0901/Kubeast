@@ -10,6 +10,8 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight"
@@ -189,7 +191,10 @@ func since[T any](items []T, created func(*T) time.Time, cutoff time.Time) []T {
 func (s *Service) rolloutDeployments(ctx context.Context, namespace string) (map[string]bool, error) {
 	b := s.bundleForCtx(ctx)
 	reads, kept := b.deploymentWindowsOf()
-	keys, shared, err := rolloutWindow(ctx, s, b, reads, kept, deploymentKeysBytes, "deployments", namespace, readRolloutDeployments)
+	keys, shared, err := rolloutWindow(ctx, s, b, reads, kept, deploymentKeysBytes, "deployments", namespace, readRolloutDeployments,
+		func(t followTable, namespace string) map[string]bool {
+			return deploymentKeys(t.(*rolloutTable[string]), namespace)
+		})
 	if err != nil || shared {
 		return keys, err
 	}
@@ -205,7 +210,7 @@ func (s *Service) rolloutReplicaSets(ctx context.Context, namespace string, cuto
 	all, shared, err := rolloutWindow(ctx, s, b, reads, kept, replicaSetBytes, "replicasets", namespace,
 		func(ctx context.Context, client kubernetes.Interface, namespace string) ([]rolloutRS, error) {
 			return readRolloutReplicaSets(ctx, client, namespace, time.Time{})
-		})
+		}, func(t followTable, namespace string) []rolloutRS { return t.(*rolloutTable[rolloutRS]).rows(namespace) })
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +229,7 @@ func (s *Service) rolloutRevisions(ctx context.Context, namespace string, cutoff
 	all, shared, err := rolloutWindow(ctx, s, b, reads, kept, revisionBytes, "controllerrevisions", namespace,
 		func(ctx context.Context, client kubernetes.Interface, namespace string) ([]rolloutCR, error) {
 			return readRolloutRevisions(ctx, client, namespace, time.Time{})
-		})
+		}, func(t followTable, namespace string) []rolloutCR { return t.(*rolloutTable[rolloutCR]).rows(namespace) })
 	if err != nil {
 		return nil, err
 	}
@@ -263,14 +268,34 @@ func (b *clientBundle) revisionWindowsOf() (*flight.Group[[]rolloutCR], *keptWin
 // refuses or fails, or kubeast:cache refused resource there within the last minute. The Timeline's may be answered by a
 // read of the last while (kept).
 func rolloutWindow[T any](ctx context.Context, s *Service, b *clientBundle, reads *flight.Group[T], kept *keptWindows[T], size func(T) int64, resource, namespace string,
-	read func(ctx context.Context, client kubernetes.Interface, namespace string) (T, error)) (T, bool, error) {
+	read func(ctx context.Context, client kubernetes.Interface, namespace string) (T, error), followed func(t followTable, namespace string) T) (T, bool, error) {
 	var none T
 	if b == nil || b.cacheClient == nil || (namespace == "" && len(scopeFromCtx(ctx)) > 0) || rolloutsRefusedTo(b, resource, namespace) {
 		return none, false, nil
 	}
+	if readAgeOf(ctx).spent() {
+		return none, false, &StillReading{}
+	}
 	// a review the cluster did not answer says nothing of the caller's rights: its own read answers, as before the review
-	if may, err := s.mayListGroup(ctx, b, "apps", resource, namespace); err != nil || !may {
+	if may, err := s.mayListAsked(ctx, b, "apps", resource, namespace); err != nil || !may {
 		return none, false, nil
+	}
+	where := "the cluster"
+	if namespace != "" {
+		where = "namespace " + namespace
+	}
+	note := func() { accesstrail.Cached(ctx, resource+" of "+where+" (read as "+overviewCacheUser+")") }
+	if age := readAgeOf(ctx); age != nil {
+		// only a question of the whole cluster starts a follow; one namespace is answered from one that runs
+		t, readAt, off, err := b.follows.ask(ctx, age, b.rolloutSource(resource), namespace == "")
+		if err != nil {
+			return none, false, fmt.Errorf("%s not listed: %w", resource, err)
+		}
+		if !off {
+			age.followed(readAt)
+			note()
+			return followed(t, namespace), true, nil
+		}
 	}
 	var w T
 	var err error
@@ -298,12 +323,48 @@ func rolloutWindow[T any](ctx context.Context, s *Service, b *clientBundle, read
 		}
 		return none, false, err
 	}
-	where := "the cluster"
-	if namespace != "" {
-		where = "namespace " + namespace
-	}
-	accesstrail.Cached(ctx, resource+" of "+where+" (read as "+overviewCacheUser+")")
+	note()
 	return w, true, nil
+}
+
+// rolloutSource is resource of the cluster as follow.go reads it, as kubeast:cache.
+func (b *clientBundle) rolloutSource(resource string) followSource {
+	apps := b.cacheClient.AppsV1()
+	switch resource {
+	case "deployments":
+		return followedKind(resource, apps.Deployments("").List, apps.Deployments("").Watch,
+			func(l *appsv1.DeploymentList) []appsv1.Deployment { return l.Items }, func() followTable { return newDeploymentTable() })
+	case "replicasets":
+		return followedKind(resource, apps.ReplicaSets("").List, apps.ReplicaSets("").Watch,
+			func(l *appsv1.ReplicaSetList) []appsv1.ReplicaSet { return l.Items }, func() followTable { return newReplicaSetTable() })
+	default:
+		return followedKind(resource, apps.ControllerRevisions("").List, apps.ControllerRevisions("").Watch,
+			func(l *appsv1.ControllerRevisionList) []appsv1.ControllerRevision { return l.Items }, func() followTable { return newRevisionTable() })
+	}
+}
+
+func followedKind[L metav1.ListInterface, T any, P interface {
+	*T
+	runtime.Object
+}](kind string, list func(context.Context, metav1.ListOptions) (L, error), follow func(context.Context, metav1.ListOptions) (watch.Interface, error),
+	items func(L) []T, table func() followTable) followSource {
+	return followSource{
+		kind: kind,
+		page: func(ctx context.Context, o metav1.ListOptions) ([]runtime.Object, metav1.ListMeta, error) {
+			l, err := list(ctx, o)
+			if err != nil {
+				return nil, metav1.ListMeta{}, err
+			}
+			all := items(l)
+			out := make([]runtime.Object, len(all))
+			for i := range all {
+				out[i] = P(&all[i])
+			}
+			return out, metav1.ListMeta{ResourceVersion: l.GetResourceVersion(), Continue: l.GetContinue(), RemainingItemCount: l.GetRemainingItemCount()}, nil
+		},
+		watch: follow,
+		table: table,
+	}
 }
 
 // rolloutsRefusedTo says whether kubeast:cache was refused resource in namespace within the last minute.
