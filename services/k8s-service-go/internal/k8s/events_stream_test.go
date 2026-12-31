@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -153,16 +155,20 @@ func TestNewestEventsAreReadAPageAtATime(t *testing.T) {
 }
 
 func TestAnExpiredPageIsAnErrorNotOneFullList(t *testing.T) {
-	api := &pagedAPI{events: someEvents(1600, time.Now()), expireAfter: 500}
+	// three pages (the whole cluster's later ones are wholeEventPageSize): the second is given, the third token is too old
+	api := &pagedAPI{events: someEvents(eventPageSize+wholeEventPageSize+600, time.Now()), expireAfter: eventPageSize}
 	s := api.serve(t)
-	_, _, err := s.newestEventsSince(context.Background(), "", metav1.ListOptions{}, time.Time{}, 10, "")
-	if err == nil {
-		t.Fatal("an expired continue token must be an error")
+	events, counts, err := s.newestEventsSince(context.Background(), "", metav1.ListOptions{}, time.Time{}, 10, "")
+	if !apierrors.IsResourceExpired(err) || len(events) != 0 || counts.Total != 0 {
+		t.Fatalf("an expired continue token must be the error and no part of the list: %d rows of %d, %v", len(events), counts.Total, err)
 	}
-	for _, a := range api.asked {
-		if a.limit == 0 {
-			t.Fatalf("fell back to one full list: %+v", api.asked)
-		}
+	want := []listCall{
+		{path: "/api/v1/events", limit: eventPageSize},
+		{path: "/api/v1/events", limit: wholeEventPageSize, cont: strconv.Itoa(eventPageSize)},
+		{path: "/api/v1/events", limit: wholeEventPageSize, cont: strconv.Itoa(eventPageSize + wholeEventPageSize)}, // 410
+	}
+	if !slices.Equal(api.asked, want) {
+		t.Fatalf("asked %+v, want %+v: no list again and never one full list", api.asked, want)
 	}
 }
 

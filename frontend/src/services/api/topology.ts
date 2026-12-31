@@ -2,7 +2,7 @@
 // the per-namespace / per-resource event timeline.
 
 import { client } from './client'
-import { AxiosError, type AxiosRequestConfig } from 'axios'
+import { AxiosError, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 import type { ResourceGraphOptions, ResourceGraphResponse, TimelineResult, TimelineStillReading, TopologyGraph } from './types'
 
 // The first read of a large cluster's timeline takes longer than the client's 10 s; 60 s is what the gateway waits.
@@ -20,7 +20,7 @@ export interface TimelineWatch {
 // Without watch, one request. With it the server may answer that it is still reading (progress_ok); then it is asked
 // again, until the whole list comes. A server that does not know progress_ok answers the list at once.
 // Each caller writes its own client.get, so that gatewayRoutes.test.ts reads the path.
-async function readTimelineList(get: (config: AxiosRequestConfig) => ReturnType<typeof client.get>, params: object, watch?: TimelineWatch): Promise<TimelineResult> {
+async function readTimelineList(get: (config: AxiosRequestConfig) => Promise<AxiosResponse>, params: object, watch?: TimelineWatch): Promise<TimelineResult> {
   if (!watch) return (await get({ params, timeout: TIMELINE_TIMEOUT_MS })).data
   const deadline = Date.now() + TIMELINE_READ_LIMIT_MS
   const timedOut = () => new AxiosError(`timeout of ${TIMELINE_READ_LIMIT_MS}ms exceeded`, AxiosError.ECONNABORTED)
