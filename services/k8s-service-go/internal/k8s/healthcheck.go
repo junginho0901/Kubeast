@@ -265,6 +265,9 @@ type answerNotice struct {
 }
 
 func (t answerNotice) RoundTrip(req *http.Request) (*http.Response, error) {
+	if TimelineFromMemoryOnly(req.Context()) {
+		return nil, errors.New("a request answered from memory asks the cluster nothing")
+	}
 	calls, ok := req.Context().Value(clusterCallsKey{}).(*ClusterCalls)
 	if !ok || calls.id != t.id {
 		return t.base.RoundTrip(req)

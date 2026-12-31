@@ -136,7 +136,7 @@ func (f *followers) ask(ctx context.Context, age *readAge, src followSource, sta
 
 		if table != nil {
 			now := keptNow()
-			if broken.IsZero() || (!healed.IsZero() && now.Sub(healed) >= followSettle) {
+			if joined(broken, healed, now) {
 				if waited {
 					age.answered(nil)
 				}
@@ -208,6 +208,33 @@ func (f *followers) any() bool {
 		}
 	}
 	return false
+}
+
+// joined says whether a watch that last broke off at broken and came on again at healed is on.
+func joined(broken, healed, now time.Time) bool {
+	return broken.IsZero() || !healed.IsZero() && now.Sub(healed) >= followSettle
+}
+
+// peek is kind's whole table and since when it is known, asking the cluster nothing and starting nothing: the later of
+// the cluster's last answer and the table's last change, and not after its watch broke off while it is off.
+func (f *followers) peek(kind string) (followTable, time.Time, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w := f.kinds[kind]
+	if w == nil || w.table == nil {
+		return nil, time.Time{}, false
+	}
+	at := f.confirmed
+	if w.wholeAt.After(at) {
+		at = w.wholeAt
+	}
+	if n := w.heard.Load(); n != 0 && time.Unix(0, n).After(at) {
+		at = time.Unix(0, n)
+	}
+	if !joined(w.broken, w.healed, keptNow()) && w.broken.Before(at) {
+		at = w.broken
+	}
+	return w.table, at, true
 }
 
 // underWay is the first read of kind, if one is being made: closed once it ended, and how far it is.

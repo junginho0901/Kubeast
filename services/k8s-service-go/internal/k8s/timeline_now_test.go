@@ -41,7 +41,11 @@ func (l *followSetup) silence(t *testing.T) (drop func()) {
 	l.api.silent = silent
 	l.api.mu.Unlock()
 	drop = sync.OnceFunc(func() { close(silent) })
-	t.Cleanup(drop)
+	// the reads made apart from a request end before the test's settings are put back
+	t.Cleanup(func() {
+		drop()
+		keptAgains.Wait()
+	})
 	return drop
 }
 

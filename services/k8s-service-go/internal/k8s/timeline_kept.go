@@ -231,6 +231,17 @@ func (k *keptWindows[T]) get(key string) (keptRead[T], bool) {
 	return keptRead[T]{}, false
 }
 
+// peek is what is held for key and when it was read, while a late reader may still be given it; nothing is read.
+func (k *keptWindows[T]) peek(key string) (v T, readAt time.Time, ok bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	h := k.held[key]
+	if h == nil || !keptNow().Before(h.lateUntil) {
+		return v, readAt, false
+	}
+	return h.v, h.readAt, true
+}
+
 // put keeps v, read since readAt, when there is room; else what it gives says nothing is kept. What was kept before
 // goes first, whether v gets a place or not.
 func (k *keptWindows[T]) put(key string, v T, readAt time.Time, size int64) keptRead[T] {

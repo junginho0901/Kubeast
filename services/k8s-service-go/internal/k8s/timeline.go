@@ -296,16 +296,20 @@ func (s *Service) getTimelineEvents(ctx context.Context, namespace, kind, name s
 		return nil, eventCounts{}, fmt.Errorf("list timeline events: %w", err)
 	}
 	if from != nil {
-		// the read's own rows, for the answer to write; cut to their length so an append copies
-		n := len(filtered)
-		return from.timelineRows()[:n:n], counts, nil
+		return windowRows(from, len(filtered)), counts, nil
 	}
+	return eventRows(filtered), counts, nil
+}
 
-	result := make([]map[string]interface{}, 0, len(filtered))
-	for i := range filtered {
-		result = append(result, timelineEventRow(&filtered[i]))
+// windowRows is the newest n of w's own rows, for the answer to write; cut to their length so an append copies.
+func windowRows(w *eventWindow, n int) []map[string]interface{} { return w.timelineRows()[:n:n] }
+
+func eventRows(events []corev1.Event) []map[string]interface{} {
+	result := make([]map[string]interface{}, 0, len(events))
+	for i := range events {
+		result = append(result, timelineEventRow(&events[i]))
 	}
-	return result, counts, nil
+	return result
 }
 
 // timelineEventRow is an event as the Timeline lists it; the object it names carries its apiVersion, so the page

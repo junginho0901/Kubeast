@@ -153,6 +153,7 @@ export default function Timeline() {
           rollouts_error: timeline.summary.rollouts_error,
           read_at: timeline.summary.read_at,
           newer_not_ready: timeline.summary.newer_not_ready,
+          cluster_unreachable: timeline.summary.cluster_unreachable,
           not_read_in: timeline.summary.not_read_in,
         },
         // the line about old events, where the screen draws it
@@ -295,8 +296,10 @@ export default function Timeline() {
         </p>
       )}
       {held?.summary.read_at && (
-        <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-read-at" title={absoluteTitle(held.summary.read_at)}>
-          {held.summary.newer_not_ready
+        <p className={`shrink-0 text-xs ${held.summary.cluster_unreachable ? 'text-fg-warning' : 'text-fg-neutral-muted'}`} data-testid="timeline-read-at" title={absoluteTitle(held.summary.read_at)}>
+          {held.summary.cluster_unreachable
+            ? t('timeline.readAtUnreached', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. The cluster cannot be reached now, so what happened after that is not here.' })
+            : held.summary.newer_not_ready
             ? t('timeline.readAtLate', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A newer list is not ready yet. Press Refresh in a moment.' })
             : t('timeline.readAt', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A list this large is read once in 30 seconds.' })}
         </p>
