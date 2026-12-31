@@ -497,7 +497,7 @@ func TestTheApplicationsAskBehind(t *testing.T) {
 }
 
 // A graph of more than a page asks its later pods behind the screens and takes its place among the big reads again
-// every yieldPages pages, its other lists behind too; a graph of one page asks as any screen does.
+// once it held it for yieldHeld, its other lists behind too; a graph of one page asks as any screen does.
 func TestALargeGraphAsksBehindAndTakesTurns(t *testing.T) {
 	var mu sync.Mutex
 	asked := map[string][]turnClass{}
@@ -529,10 +529,10 @@ func TestALargeGraphAsksBehindAndTakesTurns(t *testing.T) {
 	}
 	s := &Service{cache: cache.New("", 0, 0, "")}
 	s.defaultBundle.Store(&clientBundle{clientset: cs})
-	old := yieldPages
+	old := yieldHeld
 	taken := 0
-	yieldPages, placeTaken = 1, func() { taken++ }
-	t.Cleanup(func() { yieldPages, placeTaken = old, nil })
+	yieldHeld, placeTaken = 0, func() { taken++ }
+	t.Cleanup(func() { yieldHeld, placeTaken = old, nil })
 
 	if _, err := s.GetResourceGraph(context.Background(), []string{"big"}, ResourceGraphOptions{}); err != nil {
 		t.Fatal(err)
@@ -650,7 +650,7 @@ func TestAnApplicationsPageHoldingAPlaceDoesNotSlowAScreen(t *testing.T) {
 }
 
 // The pages of an applications' list past the first stand with a large graph's pods, apart from the access checks, and
-// give their place up every yieldPages pages.
+// give their place up once they held it for yieldHeld.
 func TestAnApplicationsLongListTakesTurns(t *testing.T) {
 	var mu sync.Mutex
 	var asked []turnClass
@@ -674,10 +674,10 @@ func TestAnApplicationsLongListTakesTurns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := yieldPages
+	old := yieldHeld
 	taken := 0
-	yieldPages, placeTaken = 1, func() { taken++ }
-	t.Cleanup(func() { yieldPages, placeTaken = old, nil })
+	yieldHeld, placeTaken = 0, func() { taken++ }
+	t.Cleanup(func() { yieldHeld, placeTaken = old, nil })
 	s := &Service{cache: cache.New("", 0, 0, "")}
 	err = readAppKinds(behind(context.Background(), turnBehind), s.newTableRead(), []appKind{appMetadata(cs, []string{"api", "v1"}, "", "ConfigMap", "configmaps", func(*metav1.ObjectMeta) {})}, []string{""},
 		func(string) error { return nil })
@@ -689,75 +689,118 @@ func TestAnApplicationsLongListTakesTurns(t *testing.T) {
 	}
 }
 
-// A read behind the screens on the request line gives its place up after one page while a screen's read waits for it,
-// and keeps it for yieldPages pages while none does. With screens' reads always waiting it still gets a page in turn.
-func TestAReadBehindGivesItsPlaceToAWaitingScreenAfterOnePage(t *testing.T) {
-	bigReadShare.registered(2) // one place for this cluster
-	taken := 0
-	placeTaken = func() { taken++ }
-	t.Cleanup(func() { bigReadShare.registered(1); placeTaken = nil })
+// A large graph's pods keep their place for yieldHeld whatever they read, then give it up to a read that waits, and
+// keep it when none does: one that comes to wait then has it before the next page. A read made again of the Timeline
+// still takes turns by pages.
+func TestAReadBehindGivesItsPlaceUpByTime(t *testing.T) {
+	turns(t, 20) // one place
+	now := time.Unix(1000, 0)
+	yieldClock = func() time.Time { return now }
+	t.Cleanup(func() { yieldClock = time.Now })
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	long := yielding(behind(ctx, turnGraphPages))
-
-	var alone pagedRead
-	for range 10 {
-		if err := alone.nextPage(long); err != nil {
+	var held pagedRead
+	defer held.done()
+	of := yielding(behind(ctx, turnGraphPages))
+	page := func() {
+		if err := held.nextPage(of); err != nil {
 			t.Fatal(err)
 		}
 	}
-	alone.done()
-	if taken != 1 {
-		t.Fatalf("with no one waiting the place was taken %d times in 10 pages, want once", taken)
+	// waits says whether a read that comes to wait now has the place before the next page
+	waits := func() bool {
+		var w waiter
+		w.start(t)
+		page()
+		got := w.got.Load()
+		if !got {
+			held.done()
+		}
+		w.wg.Wait()
+		return got
 	}
 
-	var held pagedRead
-	defer held.done()
-	if err := held.nextPage(long); err != nil {
+	page()
+	var w waiter
+	w.start(t)
+	now = now.Add(yieldHeld - time.Millisecond)
+	for range 30 {
+		page()
+	}
+	if w.got.Load() {
+		t.Fatal("the place was given up before yieldHeld")
+	}
+	now = now.Add(time.Millisecond)
+	page()
+	if !w.got.Load() {
+		t.Fatal("the place was not given up to the read that waited past yieldHeld")
+	}
+	w.wg.Wait()
+
+	// counted again from the place taken back
+	if waits() {
+		t.Fatal("given up at once after it was taken back")
+	}
+	page()
+	now = now.Add(yieldHeld)
+	page()
+	if _, ok := bigReadShare.tryTake(""); ok {
+		t.Fatal("with no one waiting the place was given up")
+	}
+	if !waits() {
+		t.Fatal("a read that came to wait past yieldHeld did not have the place before the next page")
+	}
+
+	// a read waiting for the place again that ends leaves none taken
+	held.done()
+	page()
+	now = now.Add(yieldHeld)
+	other := make(chan func(), 1)
+	go func() {
+		give, err := bigReadShare.all.Take(context.Background())
+		if err != nil {
+			t.Error(err)
+		}
+		other <- give
+	}()
+	if !eventually(t, 5*time.Second, func() bool { return waitingForAPlace() == 1 }) {
+		t.Fatal("nothing waits for the place")
+	}
+	ending, end := context.WithTimeout(of, 50*time.Millisecond)
+	defer end()
+	if err := held.nextPage(ending); err == nil {
+		t.Fatal("the place was had while another held it")
+	}
+	(<-other)()
+	held.done()
+	give, ok := bigReadShare.tryTake("")
+	if !ok {
+		t.Fatal("the place was lost")
+	}
+	give()
+
+	timeline := yielding(ctx)
+	var read pagedRead
+	defer read.done()
+	if err := read.nextPage(timeline); err != nil {
 		t.Fatal(err)
 	}
-	var screens sync.WaitGroup
-	var read atomic.Int64
-	stop := make(chan struct{})
-	for range 2 {
-		screens.Add(1)
-		go func() {
-			defer screens.Done()
-			for {
-				select {
-				case <-stop:
-					return
-				default:
-				}
-				var one pagedRead
-				if one.nextPage(ctx) != nil {
-					return
-				}
-				read.Add(1)
-				time.Sleep(time.Millisecond)
-				one.done()
-			}
-		}()
-	}
-	for screensWaiting.Load() == 0 {
-		time.Sleep(time.Millisecond)
-	}
-	before := read.Load()
-	taken = 0
-	const pages = 30
-	for range pages {
-		for screensWaiting.Load() == 0 && ctx.Err() == nil {
-			time.Sleep(100 * time.Microsecond)
-		}
-		if err := held.nextPage(long); err != nil {
-			t.Fatalf("a page was not had: %v", err)
+	var next waiter
+	next.start(t)
+	now = now.Add(2 * yieldHeld)
+	for range 19 {
+		if err := read.nextPage(timeline); err != nil {
+			t.Fatal(err)
 		}
 	}
-	got := read.Load() - before
-	close(stop)
-	held.done()
-	screens.Wait()
-	if got < pages {
-		t.Errorf("screens read %d times while %d pages were read, want one between every two pages", got, pages)
+	if next.got.Load() {
+		t.Fatal("a Timeline's read gave its place up before its pages")
 	}
+	if err := read.nextPage(timeline); err != nil {
+		t.Fatal(err)
+	}
+	if !next.got.Load() {
+		t.Fatal("a Timeline's read kept its place past yieldPages")
+	}
+	next.wg.Wait()
 }
