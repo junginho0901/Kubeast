@@ -2,7 +2,7 @@
 // the per-namespace / per-resource event timeline.
 
 import { client } from './client'
-import { AxiosError } from 'axios'
+import { AxiosError, type AxiosRequestConfig } from 'axios'
 import type { ResourceGraphOptions, ResourceGraphResponse, TimelineResult, TimelineStillReading, TopologyGraph } from './types'
 
 // The first read of a large cluster's timeline takes longer than the client's 10 s; 60 s is what the gateway waits.
@@ -19,13 +19,14 @@ export interface TimelineWatch {
 
 // Without watch, one request. With it the server may answer that it is still reading (progress_ok); then it is asked
 // again, until the whole list comes. A server that does not know progress_ok answers the list at once.
-async function readTimelineList(url: string, params: object, watch?: TimelineWatch): Promise<TimelineResult> {
-  if (!watch) return (await client.get(url, { params, timeout: TIMELINE_TIMEOUT_MS })).data
+// Each caller writes its own client.get, so that gatewayRoutes.test.ts reads the path.
+async function readTimelineList(get: (config: AxiosRequestConfig) => ReturnType<typeof client.get>, params: object, watch?: TimelineWatch): Promise<TimelineResult> {
+  if (!watch) return (await get({ params, timeout: TIMELINE_TIMEOUT_MS })).data
   const deadline = Date.now() + TIMELINE_READ_LIMIT_MS
   const timedOut = () => new AxiosError(`timeout of ${TIMELINE_READ_LIMIT_MS}ms exceeded`, AxiosError.ECONNABORTED)
   for (;;) {
     const askedAt = Date.now()
-    const { data } = await client.get(url, {
+    const { data } = await get({
       params: { ...params, progress_ok: true },
       timeout: Math.max(1, Math.min(TIMELINE_TIMEOUT_MS, deadline - askedAt)),
       signal: watch.signal,
@@ -56,10 +57,10 @@ export const topologyApi = {
   // shared: a dashboard's annotations take one read made for everyone who may list what the timeline reads
   // lateOk: the caller shows when the list was read, so it may be given one past its time while the next takes long
   getClusterTimeline: async (hours: number = 24, limit: number = 500, type?: string, shared?: boolean, lateOk?: boolean, watch?: TimelineWatch): Promise<TimelineResult> =>
-    readTimelineList('/cluster/timeline', { hours, limit, type, shared, late_ok: lateOk }, watch),
+    readTimelineList((config) => client.get('/cluster/timeline', config), { hours, limit, type, shared, late_ok: lateOk }, watch),
 
   getNamespaceTimeline: async (namespace: string, hours: number = 24, limit: number = 500, type?: string, shared?: boolean, lateOk?: boolean, watch?: TimelineWatch): Promise<TimelineResult> =>
-    readTimelineList(`/cluster/namespaces/${namespace}/timeline`, { hours, limit, type, shared, late_ok: lateOk }, watch),
+    readTimelineList((config) => client.get(`/cluster/namespaces/${namespace}/timeline`, config), { hours, limit, type, shared, late_ok: lateOk }, watch),
 
   getResourceTimeline: async (namespace: string, kind: string, name: string, hours: number = 24, limit: number = 500): Promise<TimelineResult> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/timeline/${kind}/${name}`, {

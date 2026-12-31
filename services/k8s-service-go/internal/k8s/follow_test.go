@@ -51,6 +51,8 @@ type followAPI struct {
 	reviews    []string // user, resource and namespace of each
 	noApps     bool     // the apps lists are refused
 	hangWatch  bool     // watches are not answered at all
+
+	onList func(user, namespace string) // called as a list is asked from its start
 }
 
 type followChange struct {
@@ -178,6 +180,12 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		namespace = parts[4]
 	}
 	q := r.URL.Query()
+	a.mu.Lock()
+	onList := a.onList
+	a.mu.Unlock()
+	if onList != nil && q.Get("watch") != "true" && q.Get("continue") == "" {
+		onList(user, namespace)
+	}
 	a.mu.Lock()
 	allowed := user == overviewCacheUser || a.may(user, namespace)
 	a.mu.Unlock()
@@ -1188,5 +1196,96 @@ func TestATableWithNoWatchOpenIsNotNow(t *testing.T) {
 	res = l.read(t, l.s, lateCaller("f@example.com"), "", 48)
 	if res.Live || shown(t, res) != shown(t, l.read(t, l.plain(), wideCaller("p@example.com"), "", 48)) && res.Summary["read_at"] == nil {
 		t.Errorf("five minutes without a watch: live %v, %v", res.Live, res.Summary)
+	}
+}
+
+// Both namespaces of a grant pass the first review; the right to the second is gone while the first is read. The review
+// asked again before each namespace's read (eventWindowFor) is what keeps its rows and count out of the answer.
+func TestARightLostWhileAnEarlierNamespaceIsReadIsNotReadAfter(t *testing.T) {
+	// hold arms what stops the read of namespace a, and returns once it is called
+	for name, way := range map[string]struct {
+		followed bool
+		hold     func(t *testing.T, l *followSetup, s *Service, stop func())
+	}{
+		"read as before": {false, func(_ *testing.T, l *followSetup, _ *Service, stop func()) {
+			l.api.mu.Lock()
+			defer l.api.mu.Unlock()
+			l.api.onList = func(_, namespace string) {
+				if namespace == "a" {
+					stop()
+				}
+			}
+		}},
+		"followed": {true, func(t *testing.T, l *followSetup, s *Service, stop func()) {
+			// the table of a is asked for under followers.mu, which reads the clock: the first such reading is a's
+			f, was := followerOf(s), keptNow
+			keptNow = func() time.Time {
+				if f.mu.TryLock() {
+					f.mu.Unlock()
+				} else {
+					stop()
+				}
+				return was()
+			}
+			t.Cleanup(func() { keptNow = was })
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := following(t, 900)
+			s := l.s
+			if way.followed {
+				l.read(t, s, wideCaller("first@example.com"), "", 48)
+			} else {
+				s = l.plain()
+			}
+			ctx := grantCaller("grant@example.com", "a", "c")
+			reached, gone := make(chan struct{}), make(chan struct{})
+			var once sync.Once
+			way.hold(t, l, s, func() {
+				once.Do(func() {
+					close(reached)
+					<-gone
+				})
+			})
+			got := make(chan *TimelineResult, 1)
+			go func() {
+				res, err := s.GetNamespaceTimeline(ctx, "", 48, 500, "")
+				if err != nil {
+					t.Error(err)
+				}
+				got <- res
+			}()
+			select {
+			case <-reached:
+			case <-time.After(10 * time.Second):
+				close(gone)
+				t.Fatal("the read of a was not reached")
+			}
+			l.api.mu.Lock()
+			l.api.may = func(_, namespace string) bool { return namespace != "c" }
+			l.api.mu.Unlock()
+			s.accessAnswers.clear() // as a minute on
+			close(gone)
+			res := <-got
+			if res == nil {
+				return
+			}
+			for _, row := range res.Events {
+				if row["resource"].(map[string]interface{})["namespace"] == "c" {
+					t.Errorf("a row of c after the right was gone: %v", row)
+					break
+				}
+			}
+			if res.Summary["total_events"] != 300 {
+				t.Errorf("counted %v, want the 300 of a alone", res.Summary["total_events"])
+			}
+			partly, _ := res.Summary["not_read_in"].(map[string]string)
+			if !strings.Contains(partly["events"], "c") {
+				t.Errorf("c not said to be refused: %v", res.Summary["not_read_in"])
+			}
+			if res.Live != way.followed {
+				t.Errorf("live %v: not the way this case is of", res.Live)
+			}
+		})
 	}
 }
