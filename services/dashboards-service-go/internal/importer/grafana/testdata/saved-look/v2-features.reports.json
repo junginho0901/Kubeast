@@ -1,0 +1,107 @@
+{
+  "classic": {
+    "adjusted": [
+      {
+        "path": "v2:",
+        "reason": "6 v2-only values (tabs, auto grids, sub headers, conditional rendering…) have no classic place: carried under their v2 paths, which Grafana's classic dashboard ignores and an import restores"
+      }
+    ]
+  },
+  "classic-shared": {
+    "inputs": [
+      "DS_LOKI",
+      "DS_PROMETHEUS",
+      "VAR_REGION"
+    ],
+    "adjusted": [
+      {
+        "path": "panel 7",
+        "reason": "library panel Shared CPU (lib-uid-1) is referenced, not included: the importing Grafana needs it"
+      },
+      {
+        "path": "v2:",
+        "reason": "6 v2-only values (tabs, auto grids, sub headers, conditional rendering…) have no classic place: carried under their v2 paths, which Grafana's classic dashboard ignores and an import restores"
+      }
+    ]
+  },
+  "v2": {
+    "adjusted": [
+      {
+        "path": "metadata.annotations",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.creationTimestamp",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.generation",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.labels",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.namespace",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.resourceVersion",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.uid",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "status",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      }
+    ]
+  },
+  "v2-shared": {
+    "adjusted": [
+      {
+        "path": "metadata.annotations",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.creationTimestamp",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.generation",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.labels",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.namespace",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.resourceVersion",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "metadata.uid",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      },
+      {
+        "path": "spec",
+        "reason": "15 data source references labelled for the importing Grafana to choose its own (grafana.app/export-label)"
+      },
+      {
+        "path": "spec.elements.lib",
+        "reason": "library panel Shared CPU (lib-uid-1) stays a reference: the importing Grafana needs it"
+      },
+      {
+        "path": "status",
+        "reason": "the Grafana instance's record of the dashboard, left out"
+      }
+    ]
+  }
+}

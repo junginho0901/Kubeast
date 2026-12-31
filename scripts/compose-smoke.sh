@@ -55,6 +55,8 @@ esac
 
 cd "$WORK"
 show_logs() { docker compose ps -a; docker compose logs --no-color --tail 60; }
+# The sign-in below uses the installer's password as it is: not a temporary one (the shell's value wins over .env).
+export DEFAULT_ADMIN_CHANGE_AT_FIRST_SIGN_IN=false
 ./install-docker.sh --port "$PORT" > install.log 2>&1 || { sed -e '/Password:/d' install.log; show_logs; exit 1; }
 
 # Sign in as the admin the installer created (the password stays in .env, never printed, nor in curl's arguments, which

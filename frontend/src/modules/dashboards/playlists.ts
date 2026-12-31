@@ -3,6 +3,7 @@
 // the person may not read (hidden) and the ones deleted since (gone), and each write leaves an audit row.
 
 import { client } from '@/services/api/client'
+import type { EditAccess } from './access'
 
 export type PlaylistVisibility = 'private' | 'shared'
 
@@ -16,6 +17,9 @@ export interface PlaylistRow {
   items: number
   version: number
   updated_at: string
+  // "owner": view only for others; an older service leaves both out
+  edit_access?: EditAccess
+  can_edit?: boolean
 }
 
 export interface Playlist {
@@ -29,6 +33,8 @@ export interface Playlist {
   items: Array<{ dashboard_id: string; title: string; folder: string }>
   hidden: number
   gone: number
+  edit_access?: EditAccess
+  can_edit?: boolean
   created_at: string
   updated_at: string
 }
@@ -41,6 +47,8 @@ export interface PlaylistBody {
   dashboards: string[]
   // an update: the version the playlist was read at
   version?: number
+  // sent by its owner or an administrator; left out keeps it
+  edit_access?: EditAccess
 }
 
 const base = '/dashboards/playlists'

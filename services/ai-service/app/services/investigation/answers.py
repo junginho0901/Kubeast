@@ -45,16 +45,16 @@ NO_SYMPTOM = frozenset({
 # The read tools whose answer lists what was found, so that an empty list is nothing found. Others answer about the one
 # thing asked (what a network policy allows, a release), where an empty list says something.
 _LISTS = frozenset({
-    "alerts_inbox", "alerts_list", "anomaly_rank", "get_pod_metrics", "gitops_status", "issues", "k8s_count", "k8s_get_events",
+    "alerts_inbox", "alerts_list", "anomaly_rank", "applications", "get_pod_metrics", "gitops_status", "issues", "k8s_count", "k8s_get_events",
     "k8s_get_resources", "k8s_jq_query", "k8s_tabular_query", "logfiles", "logsearch", "logs_patterns", "logs_query",
     "network_drops", "network_flows", "network_top_flows", "policy_reports", "metrics_query", "resource_graph",
     "storage_summary", "timeline", "traces_compare", "traces_get", "traces_metrics", "traces_search",
 })
 # Keys of such an answer whose lists are about the call: what was searched, not read or may be meant, where to look.
-_ABOUT = frozenset({"cluster_ids", "clusters", "columns", "console_links", "kinds", "namespaces", "not_read", "not_run", "not_served", "notes",
-                    "partial", "refused", "scope", "searched", "similar", "similar_kinds", "skipped", "sources", "store_infos", "store_warnings", "warnings"})
+_ABOUT = frozenset({"cluster_ids", "clusters", "columns", "console_links", "kinds", "kinds_not_read", "namespaces", "not_read", "not_run", "not_served", "notes",
+                    "partial", "refused", "scope", "searched", "searched_namespaces", "similar", "similar_kinds", "skipped", "sources", "store_infos", "store_warnings", "warnings"})
 # Its counts of what was found (a nil list is null in JSON, its count 0).
-_COUNTS = ("count", "items_total", "matches_found", "returned", "rows_total", "series", "seriesTotal", "shown", "total", "traces")
+_COUNTS = ("applications_total", "count", "items_total", "matches_found", "objects_total", "returned", "rows_total", "series", "seriesTotal", "shown", "total", "traces")
 
 _NONE_IN_TABLE = re.compile(r"^No resources found", re.M)
 # kubectl's answer of no object without a table (-o name) is (ai.toolResultDetails) the one line that says why.
@@ -120,11 +120,29 @@ def log_text(tool: str, text: str) -> str:
 def unread(tool: str, raw: Any, status: Optional[str]) -> Optional[str]:
     """The status of an answer that read nothing, None for one that read. A kubectl object's own status is none of
     these. `status`: the answer's, by tool_outcome or raw_outcome."""
+    if tool == "applications" and status is None:
+        return "unknown" if _no_status_seen(parsed(raw) or {}) else None
     if status == "failed" and tool == "logfiles":  # its command ran and could not read the file
         return status
     if status not in UNREAD or "apiVersion" in (parsed(raw) or {}):
         return None
     return status
+
+
+def _no_status_seen(data: dict) -> bool:
+    """Whether an answer of the applications tool, which has no status of its own, gives only "none" or "unknown" for what
+    it found and names nothing stopped, or found nothing where something was not read. A list row or candidate names
+    something stopped only where its status is "none"."""
+    states, rows = [data.get("app_status")], [data]
+    for key, field in (("applications", "status"), ("candidates", "status"), ("objects", "state")):
+        part = [row for row in data.get(key) or () if isinstance(row, dict)]
+        states = states + [row.get(field) for row in part]
+        rows += part if key == "objects" else [row for row in part if row.get(field) == "none"]
+    if any(row.get("stopped") for row in rows):  # what is stopped was read, and may be the cause
+        return False
+    if {"error", "warning", "healthy"}.intersection(s for s in states if isinstance(s, str)):
+        return False
+    return any(states) or bool(data.get("kinds_not_read") or data.get("application_not_read"))
 
 
 def unread_detail(tool: str, raw: Any) -> str:
@@ -174,6 +192,8 @@ def empty(tool: str, raw: Any) -> bool:
     if not isinstance(data, dict) or tool not in _LISTS or isinstance(data.get("metadata"), dict) and not str(data.get("kind")).endswith("List"):
         return False
     if isinstance(data.get("empty_reason"), str) and data["empty_reason"]:
+        return True
+    if tool == "applications" and data.get("found") is False:
         return True
     if tool == "logfiles" and isinstance(data.get("content"), str):
         return not data["content"].strip()

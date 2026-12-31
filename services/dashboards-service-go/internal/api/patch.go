@@ -59,7 +59,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if stored := current.Doc.Metadata.Version; body.Version != stored {
-		row.store(facts(current.Doc, current.Visibility), map[string]any{"asked": body.Version, "current": stored}, errVersionConflict)
+		row.store(facts(current.Doc, current.Visibility, current.EditAccess), map[string]any{"asked": body.Version, "current": stored}, errVersionConflict)
 		writeError(w, http.StatusConflict, fmt.Sprintf("The dashboard is at version %d, not %d: read it again", stored, body.Version))
 		return
 	}

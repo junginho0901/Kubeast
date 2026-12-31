@@ -3,7 +3,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
 
 import type { ExemplarPoint } from '../exemplars'
-import { formatValue, formattedText } from '../format'
+import { formatField, formattedText } from '../format'
 import { formatTime } from '../zoneTime'
 import type { SeriesField } from './common'
 
@@ -28,7 +28,7 @@ export default function ExemplarTable({ points, field, caption, openTrace }: { p
             <tr key={`${p.refId}-${p.t}-${i}`} className="border-t border-stroke-neutral-muted">
               <td className="whitespace-nowrap px-2 py-1">{formatTime(p.t * 1000)}</td>
               <th scope="row" className="max-w-[16rem] truncate px-2 py-1 font-normal" title={p.seriesName}>{p.seriesName}</th>
-              <td className="px-2 py-1 text-right font-mono">{formattedText(formatValue(p.v, field?.unit, field?.decimals))}</td>
+              <td className="px-2 py-1 text-right font-mono">{formattedText(formatField(p.v, field))}</td>
               <td className="px-2 py-1 font-mono">
                 {!p.traceId ? '-'
                   : openTrace

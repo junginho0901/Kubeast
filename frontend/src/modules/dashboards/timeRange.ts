@@ -218,7 +218,7 @@ export const panelsLive = (refreshSecs: number, paused: boolean): boolean => ref
 
 // the second part of a dashboard query key, by what the Refresh button asks again: the queries, logs and variables, and
 // the panels that read a console route for themselves (their own timer is off when the refresh is off)
-const REFRESH_PRESS_PARTS = ['query', 'logs', 'variable', 'variables', 'alertlist', 'dashlist', 'annolist', 'nodegraph', 'issues', 'annotations', 'annotation-queries', 'notes', 'alert-lane']
+const REFRESH_PRESS_PARTS = ['query', 'logs', 'variable', 'variables', 'alertlist', 'dashlist', 'recent', 'annolist', 'nodegraph', 'issues', 'annotations', 'annotation-queries', 'notes', 'alert-lane']
 
 /**
  * The end of a relative range rounded to a unit that has passed (`to` with a "/", such as "yesterday"), else 0. Such a

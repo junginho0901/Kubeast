@@ -1,0 +1,442 @@
+{
+  "apiVersion": "kubeast.io/dashboards/v1alpha1",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "made-in-kubeast",
+    "title": "Made in Kubeast",
+    "description": "Rate, errors and duration of one HTTP service, with its error logs.",
+    "tags": [
+      "red",
+      "http"
+    ],
+    "scope": {
+      "cluster": "c1",
+      "namespaces": [
+        "web"
+      ]
+    },
+    "id": "00000000-0000-4000-8000-000000000007",
+    "version": 7,
+    "folder": "team-a"
+  },
+  "spec": {
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "30s",
+    "cursorSync": "shared",
+    "variables": [
+      {
+        "name": "cluster",
+        "label": "Cluster",
+        "kind": "cluster",
+        "store": "prometheus"
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "kind": "query",
+        "store": "prometheus",
+        "query": {
+          "fn": "label_values",
+          "expr": "kube_pod_info",
+          "label": "namespace"
+        },
+        "refresh": "load"
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "kind": "query",
+        "store": "prometheus",
+        "query": {
+          "fn": "label_values",
+          "expr": "http_requests_total{namespace=\"$namespace\"}",
+          "label": "service"
+        },
+        "refresh": "timeRange"
+      }
+    ],
+    "panels": {
+      "error-ratio": {
+        "title": "Errors (5xx share)",
+        "kind": "stat",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum(rate(http_requests_total{namespace=\"$namespace\",service=\"$service\",code=~\"5..\"}[$__rate_interval])) / sum(rate(http_requests_total{namespace=\"$namespace\",service=\"$service\"}[$__rate_interval]))"
+          }
+        ],
+        "fieldDefaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "state-ok"
+              },
+              {
+                "value": 0.01,
+                "color": "state-warn"
+              },
+              {
+                "value": 0.05,
+                "color": "state-crit"
+              }
+            ]
+          }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "area",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ]
+          }
+        }
+      },
+      "req-rate": {
+        "title": "Requests per second",
+        "kind": "timeseries",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (route) (rate(http_requests_total{namespace=\"$namespace\",service=\"$service\"}[$__rate_interval]))",
+            "legend": "{{route}}"
+          }
+        ],
+        "fieldDefaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          }
+        }
+      },
+      "latency": {
+        "title": "Latency",
+        "kind": "timeseries",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"$namespace\",service=\"$service\"}[$__rate_interval])))",
+            "legend": "p95"
+          },
+          {
+            "refId": "B",
+            "store": "prometheus",
+            "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"$namespace\",service=\"$service\"}[$__rate_interval])))",
+            "legend": "p50"
+          }
+        ],
+        "fieldDefaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "token": "series-4"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "kind": "byRefId",
+              "value": "A"
+            },
+            "set": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "state-warn"
+              }
+            }
+          }
+        ]
+      },
+      "error-logs": {
+        "title": "Error logs",
+        "kind": "logs",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "loki",
+            "expr": "{namespace=\"$namespace\", app=\"$service\"} |= \"error\""
+          }
+        ]
+      },
+      "pods": {
+        "title": "Pods",
+        "kind": "table",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (pod) (up)",
+            "legend": "{{pod}}"
+          }
+        ],
+        "overrides": [
+          {
+            "matcher": {
+              "kind": "byName",
+              "value": "web-a"
+            },
+            "set": {
+              "unit": "bytes",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Down"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "cpu": {
+        "title": "CPU",
+        "kind": "gauge",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total[5m]))",
+            "legend": "{{pod}}"
+          }
+        ],
+        "fieldDefaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "state-ok"
+              },
+              {
+                "value": 100,
+                "color": "state-warn"
+              }
+            ]
+          }
+        }
+      },
+      "last-success": {
+        "title": "Last success",
+        "kind": "stat",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "max by (pod) (kube_job_status_completion_time) * 1000",
+            "legend": "{{pod}}"
+          }
+        ],
+        "fieldDefaults": {
+          "unit": "dateTimeAsIso",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No record"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "limits": {
+        "title": "Limits",
+        "kind": "timeseries",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (pod) (memory)",
+            "legend": "{{pod}}"
+          }
+        ],
+        "fieldDefaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "state-ok"
+              },
+              {
+                "value": 100,
+                "color": "state-warn"
+              }
+            ]
+          }
+        },
+        "ext": {
+          "fieldConfig.defaults.custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "options": {
+          "tooltip": {
+            "mode": "multi"
+          }
+        }
+      },
+      "share": {
+        "title": "Share",
+        "kind": "piechart",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (pod) (rate(http_requests_total[5m]))",
+            "legend": "{{pod}}"
+          }
+        ]
+      },
+      "bars": {
+        "title": "Bars",
+        "kind": "barchart",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (pod) (kube_pod_container_status_restarts_total)",
+            "legend": "{{pod}}"
+          }
+        ]
+      },
+      "buckets": {
+        "title": "Buckets",
+        "kind": "heatmap",
+        "queries": [
+          {
+            "refId": "A",
+            "store": "prometheus",
+            "expr": "sum by (le) (rate(http_request_duration_seconds_bucket[5m]))",
+            "legend": "{{pod}}"
+          }
+        ]
+      },
+      "notes": {
+        "title": "Notes",
+        "kind": "text",
+        "options": {
+          "mode": "markdown",
+          "content": "# Runbook\n\n- step **one**"
+        }
+      }
+    },
+    "layout": {
+      "items": [
+        {
+          "panel": "error-ratio",
+          "x": 0,
+          "y": 0,
+          "w": 6,
+          "h": 8
+        },
+        {
+          "panel": "req-rate",
+          "x": 6,
+          "y": 0,
+          "w": 18,
+          "h": 8
+        },
+        {
+          "panel": "latency",
+          "x": 0,
+          "y": 8,
+          "w": 24,
+          "h": 8
+        },
+        {
+          "panel": "error-logs",
+          "x": 0,
+          "y": 16,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "panel": "pods",
+          "x": 0,
+          "y": 26,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "cpu",
+          "x": 0,
+          "y": 34,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "last-success",
+          "x": 0,
+          "y": 42,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "limits",
+          "x": 0,
+          "y": 50,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "share",
+          "x": 0,
+          "y": 58,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "bars",
+          "x": 0,
+          "y": 66,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "buckets",
+          "x": 0,
+          "y": 74,
+          "w": 12,
+          "h": 8
+        },
+        {
+          "panel": "notes",
+          "x": 0,
+          "y": 82,
+          "w": 12,
+          "h": 8
+        }
+      ]
+    },
+    "annotations": [
+      {
+        "name": "Rollouts",
+        "store": "prometheus",
+        "expr": "changes(kube_deployment_status_observed_generation{namespace=\"$namespace\",deployment=\"$service\"}[2m]) > 0",
+        "color": "state-info",
+        "enable": true
+      }
+    ]
+  }
+}

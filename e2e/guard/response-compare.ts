@@ -11,11 +11,12 @@ const NAME_FIELDS = ['metadata.uid', 'uid', 'uuid', 'id', 'ID', 'fingerprint', '
 const at = (o: Record<string, unknown>, dotted: string): unknown =>
   dotted.split('.').reduce<unknown>((v, k) => (v && typeof v === 'object' ? (v as Record<string, unknown>)[k] : undefined), o)
 
-function nameOf(row: Record<string, unknown>): string | null {
+function nameOf(row: Record<string, unknown>, skip?: Set<string>): string | null {
   // an event is named by its object, reason and message: its times are what a change moves, and rows of one second have no order
   const object = row.involved_object as Record<string, unknown> | undefined
   if (object && typeof object === 'object') return [object.kind, object.namespace, object.name, row.reason, row.message].join('/')
   for (const f of NAME_FIELDS) {
+    if (skip?.has(f)) continue
     const v = at(row, f)
     if (typeof v === 'string' || typeof v === 'number') return String(v)
   }
@@ -29,12 +30,12 @@ function nameOf(row: Record<string, unknown>): string | null {
   return [typeof kind === 'string' ? kind : '', typeof ns === 'string' ? ns : '', named, ...revision].join('/')
 }
 
-function rowNames(rows: unknown[]): string[] | null {
+function rowNames(rows: unknown[], skip?: Set<string>): string[] | null {
   if (rows.length === 0) return null
   // a list of plain values is named by the values: another order is one cell, not a difference at each position
   const plain = rows.every((r) => typeof r === 'string' || typeof r === 'number')
   if (!plain && !rows.every((r) => r && typeof r === 'object' && !Array.isArray(r))) return null
-  const names = rows.map((r) => (plain ? String(r) : nameOf(r as Record<string, unknown>)))
+  const names = rows.map((r) => (plain ? String(r) : nameOf(r as Record<string, unknown>, skip)))
   if (names.some((n) => n === null)) return null
   if (new Set(names).size === names.length) return names as string[]
   if (plain) return null
@@ -47,24 +48,56 @@ function rowNames(rows: unknown[]): string[] | null {
   })
 }
 
-export function flatten(value: unknown, path = '$', out: Cells = new Map()): Cells {
+// The name fields only some of the answers' rows have, by list ("$.items[].ports"). A field one build added or dropped
+// cannot name that list's rows: the same row would be two, and every cell of it added and removed.
+export type OneSided = Map<string, Set<string>>
+
+function oneSided(answers: Answer[]): OneSided {
+  const sides = answers.map((a) => {
+    const lists = new Map<string, Set<string>>()
+    const walk = (value: unknown, list: string): void => {
+      if (Array.isArray(value)) {
+        for (const row of value) {
+          if (row && typeof row === 'object' && !Array.isArray(row)) {
+            const has = lists.get(list) ?? new Set<string>()
+            lists.set(list, has)
+            for (const f of NAME_FIELDS) if (at(row as Record<string, unknown>, f) !== undefined) has.add(f)
+          }
+          walk(row, `${list}[]`)
+        }
+      } else if (value && typeof value === 'object') {
+        for (const [k, v] of Object.entries(value)) walk(v, `${list}.${k}`)
+      }
+    }
+    walk(a.body, '$')
+    return lists
+  })
+  const out: OneSided = new Map()
+  for (const list of new Set(sides.flatMap((s) => [...s.keys()]))) {
+    const held = sides.map((s) => s.get(list)).filter((s): s is Set<string> => !!s)
+    out.set(list, new Set(NAME_FIELDS.filter((f) => held.some((s) => s.has(f)) && !held.every((s) => s.has(f)))))
+  }
+  return out
+}
+
+export function flatten(value: unknown, path = '$', out: Cells = new Map(), skip: OneSided = new Map(), list = '$'): Cells {
   if (Array.isArray(value)) {
-    const names = rowNames(value)
+    const names = rowNames(value, skip.get(list))
     out.set(`${path}.$length`, String(value.length))
     if (names) out.set(`${path}.$order`, names.join(' '))
-    value.forEach((v, i) => flatten(v, names ? `${path}[${names[i]}]` : `${path}[${i}]`, out))
+    value.forEach((v, i) => flatten(v, names ? `${path}[${names[i]}]` : `${path}[${i}]`, out, skip, `${list}[]`))
   } else if (value && typeof value === 'object') {
     const keys = Object.keys(value)
     if (keys.length === 0) out.set(path, '{}')
-    for (const k of keys) flatten((value as Record<string, unknown>)[k], `${path}.${k}`, out)
+    for (const k of keys) flatten((value as Record<string, unknown>)[k], `${path}.${k}`, out, skip, `${list}.${k}`)
   } else {
     out.set(path, JSON.stringify(value) ?? 'undefined')
   }
   return out
 }
 
-export function cellsOf(a: Answer): Cells {
-  const out = flatten(a.body)
+export function cellsOf(a: Answer, skip?: OneSided): Cells {
+  const out = flatten(a.body, '$', new Map(), skip)
   out.set('$status', String(a.status))
   for (const [k, v] of Object.entries(a.headers ?? {})) out.set(`$header.${k}`, v)
   return out
@@ -75,9 +108,10 @@ export type Difference = { cell: string; kind: Kind; old: string | null; new: st
 export type Sorted = { cells: number; real: Difference[]; noise: string[] }
 
 export function sortCells(old1: Answer, fresh: Answer, old2: Answer): Sorted {
-  const a = cellsOf(old1)
-  const n = cellsOf(fresh)
-  const b = cellsOf(old2)
+  const skip = oneSided([old1, fresh, old2])
+  const a = cellsOf(old1, skip)
+  const n = cellsOf(fresh, skip)
+  const b = cellsOf(old2, skip)
   const real: Difference[] = []
   const noise: string[] = []
   const all = new Set([...a.keys(), ...n.keys(), ...b.keys()])
@@ -106,19 +140,19 @@ export function rowsLeftOut(old1: Answer, fresh: Answer, old2: Answer): boolean 
 }
 
 // Each named row's path in an answer, and for a later row of a name (`[name#2]`, `[name#3]` …) the path of its first.
-function rowPaths(value: unknown, path = '$', out = new Map<string, string | null>()): Map<string, string | null> {
+function rowPaths(value: unknown, skip: OneSided, path = '$', list = '$', out = new Map<string, string | null>()): Map<string, string | null> {
   if (Array.isArray(value)) {
-    const names = rowNames(value)
+    const names = rowNames(value, skip.get(list))
     value.forEach((v, i) => {
       const at = names ? `${path}[${names[i]}]` : `${path}[${i}]`
       if (names) {
-        const own = v && typeof v === 'object' && !Array.isArray(v) ? nameOf(v as Record<string, unknown>) : String(v)
+        const own = v && typeof v === 'object' && !Array.isArray(v) ? nameOf(v as Record<string, unknown>, skip.get(list)) : String(v)
         out.set(at, own !== null && own !== names[i] ? `${path}[${own}]` : null)
       }
-      rowPaths(v, at, out)
+      rowPaths(v, skip, at, `${list}[]`, out)
     })
   } else if (value && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) rowPaths(v, `${path}.${k}`, out)
+    for (const [k, v] of Object.entries(value)) rowPaths(v, skip, `${path}.${k}`, `${list}.${k}`, out)
   }
   return out
 }
@@ -126,7 +160,8 @@ function rowPaths(value: unknown, path = '$', out = new Map<string, string | nul
 // The cells of a name's later rows that one side holds past the other's last: both old answers hold the row and the
 // new one does not, or the new one holds it and neither old one does, while all three hold the name's first row.
 export function tailCopies(old1: Answer, fresh: Answer, old2: Answer): (cell: string) => boolean {
-  const [a, n, b] = [old1, fresh, old2].map((x) => rowPaths(x.body))
+  const skip = oneSided([old1, fresh, old2])
+  const [a, n, b] = [old1, fresh, old2].map((x) => rowPaths(x.body, skip))
   const tails: string[] = []
   for (const [row, first] of new Map([...a, ...n, ...b])) {
     if (!first || !(a.has(first) && b.has(first) && n.has(first))) continue

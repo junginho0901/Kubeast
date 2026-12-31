@@ -69,7 +69,8 @@ type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => str
 // and sign-off snapshots); a snapshot from before the keys shows the English text.
 function findingText(tr: Tr, f: HygieneFinding): string {
   if (!f.message_key) return f.message
-  const text = tr(`clusterHygiene.message.${f.message_key}`, f.message, f.message_args)
+  const counted = f.message_args?.pods ?? f.message_args?.expected ?? f.message_args?.days
+  const text = tr(`clusterHygiene.message.${f.message_key}`, f.message, counted === undefined ? f.message_args : { ...f.message_args, count: Number(counted) })
   return f.exempt_no_reason
     ? `${text} ${tr('clusterHygiene.exemptNoReason', '(kubeast.io/hygiene-exempt without kubeast.io/hygiene-exempt-reason)')}`
     : text

@@ -161,7 +161,10 @@ func TestTheImportStoresEachFormGrafanaWrites(t *testing.T) {
 		if got.Dashboard.Source == nil || got.Dashboard.Source.Kind != c.kind {
 			t.Errorf("%s: source %+v, want kind %s", c.name, got.Dashboard.Source, c.kind)
 		}
-		_, rep, err := grafana.Import(c.raw)
+		doc, rep, err := grafana.Import(c.raw)
+		if err == nil {
+			err = grafana.Fill(doc, rep)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -351,9 +354,12 @@ func TestAnExportImportsBackAsTheDashboard(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, _, err := grafana.Import(libOut)
+			want, wantRep, err := grafana.Import(libOut)
 			if err != nil {
 				t.Fatalf("%s %s: the exporter's export does not import: %v", name, format, err)
+			}
+			if err := grafana.Fill(want, wantRep); err != nil {
+				t.Fatalf("%s %s: the exporter's export is not filled: %v", name, format, err)
 			}
 			if diff := differ(t, asImported(again.Dashboard), asImported(*want)); len(diff) > 0 {
 				t.Errorf("%s %s: imports back other than the exporter's export at %v", name, format, diff)
@@ -688,7 +694,7 @@ func TestTheImportRowHoldsCountsAndNoTextOfTheDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := map[string]bool{"name": true, "title": true, "folder": true, "scope": true, "visibility": true, "version": true,
-		"panels": true, "source_kind": true, "schema_version": true, "report": true, "renamed_from": true}
+		"panels": true, "source_kind": true, "schema_version": true, "report": true, "renamed_from": true, "edit_access": true}
 	for k := range keys {
 		if !allowed[k] {
 			t.Errorf("the row holds %q: %s", k, after)

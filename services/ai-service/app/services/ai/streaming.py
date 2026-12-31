@@ -1279,6 +1279,11 @@ async def _session_chat_turn(
                     except Exception:  # the saved calls could not be read: the new card says its own change alone
                         service.dashboard_told = []
                     service.dashboard_base, service.dashboard_visibility = held, visibility
+                    try:
+                        service.dashboard_edit_access = await dashboard_draft.waiting_edit_access(
+                            db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
+                    except Exception:  # as above: the card then holds what its own call says
+                        service.dashboard_edit_access = None
                     change_line = dashboard_draft.CHANGE_LINE
                     masked = dashboard_draft.base_block(held, getattr(getattr(service, "tool_server", None), "numbers", None))
                     base_block = wrap_untrusted_context(masked)

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { formatTime } from '../../zoneTime'
-import { formattedText, formatValue } from '../../format'
+import { formattedText } from '../../format'
+import { formatValue } from '@/utils/valueFormat'
 import type { TraceRow } from '../traceSearch'
 import { scatterOf } from './scatterModel'
 

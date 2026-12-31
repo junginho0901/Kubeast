@@ -191,6 +191,25 @@ func TestPathNetworkPolicyWithSender(t *testing.T) {
 	}
 }
 
+func TestPathReadsTheSenderOnceForAllLegs(t *testing.T) {
+	r, cs := pathReaderOf(nil)
+	r.from = &NetpolRef{Kind: "pod", Namespace: "edge", Name: "envoy-1"}
+	for _, to := range [][2]string{{"shop", "web"}, {"other", "api"}} {
+		if _, err := r.serviceHops(context.Background(), to[0], to[1], "http", 80, corev1.ProtocolTCP); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := 0
+	for _, a := range cs.Actions() {
+		if get, ok := a.(k8stesting.GetAction); ok && a.GetResource().Resource == "pods" && get.GetName() == "envoy-1" {
+			read++
+		}
+	}
+	if read != 1 {
+		t.Errorf("the sender was read %d times", read)
+	}
+}
+
 func listener(name, proto, host, from string) map[string]interface{} {
 	l := map[string]interface{}{"name": name, "protocol": proto, "port": int64(80), "allowedRoutes": map[string]interface{}{"namespaces": map[string]interface{}{"from": from}}}
 	if host != "" {
@@ -340,5 +359,27 @@ func TestPathNetworkPolicyWithOtherPolicyKindsIsUnknown(t *testing.T) {
 	leg := traceOf(t, r, "ingress/shop/site", "").Legs[0]
 	if last := leg.Hops[len(leg.Hops)-1]; last.Status != PathUnknown || last.Code != "netpol_other_policies" {
 		t.Fatalf("%+v", last)
+	}
+}
+
+// GRPCRoutes that end in a 404 on a later page are said to be unread, and the HTTPRoute paths stay.
+func TestPathGatewayStartKeepsHTTPRoutesWhenGRPCRoutesEndOnALaterPage(t *testing.T) {
+	r, _ := pathReaderOf(nil, gatewayOf("edge", "gw", "True", listener("http", "HTTP", "", "All")),
+		routeOf("shop", "r", nil, "", "True"))
+	pages := 0
+	r.dyn.(*fakedynamic.FakeDynamicClient).PrependReactor("list", "grpcroutes", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if pages++; pages > 1 {
+			return true, nil, apierrors.NewNotFound(schema.GroupResource{Resource: "grpcroutes"}, "")
+		}
+		l := &unstructured.UnstructuredList{Object: map[string]interface{}{"apiVersion": "gateway.networking.k8s.io/v1", "kind": "GRPCRouteList"}}
+		l.SetContinue("2")
+		return true, l, nil
+	})
+	res := traceOf(t, r, "gateway/edge/gw", "")
+	if len(res.Legs) != 1 || res.Legs[0].Hops[1].Name != "r" {
+		t.Fatalf("%+v", res.Legs)
+	}
+	if len(res.Notes) != 1 || res.Notes[0].Code != "routes_list_unfinished" || res.Notes[0].Params["kind"] != "GRPCRoute" {
+		t.Fatalf("%+v", res.Notes)
 	}
 }

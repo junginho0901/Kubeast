@@ -70,8 +70,9 @@ func TestALockedDashboardTakesNoWriteButAnUnlock(t *testing.T) {
 			method, path, body := hs.writeCall(id, action)
 			rec := hs.do(p, method, path, body)
 			row := one(t, hs.rows.take())
-			// what only the owner changes is refused as before for another person, the lock or not
-			ownerAlone := p.UserID != writer.UserID && (action == "rename" || action == "move" || action == "visibility")
+			// what only the owner changes is refused as before for another person, the lock or not; the cluster's
+			// administrator renames and moves another's shared one, so meets the lock there
+			ownerAlone := p.UserID != writer.UserID && (action == "visibility" || p.UserID != admin.UserID && (action == "rename" || action == "move"))
 			if ownerAlone {
 				if rec.Code != http.StatusForbidden {
 					t.Errorf("%s by %s = %d, want 403", action, p.UserID, rec.Code)
@@ -165,19 +166,19 @@ func TestTheLockIsDecidedOnTheRowTheWriteHolds(t *testing.T) {
 	held := store.Held{Owner: "u", Visibility: store.Shared, Cluster: "c1", Locked: true, Current: &d}
 	locked := lockedDoc(d, true)
 	held.Current = &locked
-	if e := lockRefusal(store.Held{Owner: "u"}, &d, "shared", nil); e != nil {
+	if e := lockRefusal(store.Held{Owner: "u"}, &d, "shared", nil, ""); e != nil {
 		t.Fatalf("a row that is not locked refuses: %v", e)
 	}
-	if e := lockRefusal(held, &d, store.Shared, nil); e != nil {
+	if e := lockRefusal(held, &d, store.Shared, nil, ""); e != nil {
 		t.Fatalf("a save that only unlocks was refused: %v", e)
 	}
 	changed := d
 	changed.Metadata.Title = "x"
 	for name, e := range map[string]*refusal{
-		"other change": lockRefusal(held, &changed, store.Shared, nil),
-		"visibility":   lockRefusal(held, &d, store.Private, nil),
-		"delete":       lockRefusal(held, nil, "", nil),
-		"still locked": lockRefusal(held, &locked, store.Shared, nil),
+		"other change": lockRefusal(held, &changed, store.Shared, nil, ""),
+		"visibility":   lockRefusal(held, &d, store.Private, nil, ""),
+		"delete":       lockRefusal(held, nil, "", nil, ""),
+		"still locked": lockRefusal(held, &locked, store.Shared, nil, ""),
 	} {
 		if e == nil || e.status != http.StatusConflict || e.code != errLocked {
 			t.Errorf("%s: %+v", name, e)

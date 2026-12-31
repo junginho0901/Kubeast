@@ -1,6 +1,8 @@
 package model
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"time"
 
@@ -40,10 +42,44 @@ type User struct {
 	LockedUntil     *time.Time `json:"-"`
 	AuthSource      string     `json:"auth_source"`       // "password" or "oidc" (made by the provider, or a self sign-up it took over)
 	SelfSignedUp    bool       `json:"-"`                 // made by the sign-up form (Register); GetUserByEmail and GetUserByID read it
+	LastSSOLoginAt  *time.Time `json:"-"`                 // last sign-in through the provider; GetUserByEmail and GetUserByID read it
 	LastLoginAt     *time.Time `json:"last_login_at"`     // last successful sign-in; nil = never
 	DormantLockedAt *time.Time `json:"dormant_locked_at"` // set by the dormant-account sweeper; nil = not locked
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+	// A password someone else set: when, and PasswordMark of the hash it was set as (TemporaryPassword).
+	TempPasswordSetAt *time.Time `json:"-"`
+	TempPasswordOf    *string    `json:"-"`
+}
+
+// PasswordMark names a stored password hash without being a copy of it: the SHA-256 of the hash, in hex. The hash
+// holds 16 random bytes of salt, so two stored passwords never share a mark.
+func PasswordMark(passwordHash string) string {
+	sum := sha256.Sum256([]byte(passwordHash))
+	return hex.EncodeToString(sum[:])
+}
+
+// TemporaryPassword says whether the account's password is one someone else set and the person has not replaced. The
+// mark is bound to the hash: a password written without it (the release before, during a rolling upgrade or after a
+// rollback) is not temporary.
+func (u *User) TemporaryPassword() bool {
+	return u.TempPasswordSetAt != nil && u.TempPasswordOf != nil && *u.TempPasswordOf == PasswordMark(u.PasswordHash)
+}
+
+// SetTemporary marks the password the account holds now as temporary from at.
+func (u *User) SetTemporary(at time.Time) {
+	mark := PasswordMark(u.PasswordHash)
+	u.TempPasswordSetAt, u.TempPasswordOf = &at, &mark
+}
+
+// TempPasswordDeadline is when the temporary password stops signing in, nil when it is not temporary or has no end
+// (hours 0, or noLimit: the chart's admin account).
+func (u *User) TempPasswordDeadline(hours int, noLimit bool) *time.Time {
+	if !u.TemporaryPassword() || hours <= 0 || noLimit {
+		return nil
+	}
+	end := u.TempPasswordSetAt.UTC().Add(time.Duration(hours) * time.Hour)
+	return &end
 }
 
 const (
@@ -73,6 +109,13 @@ type UserResponse struct {
 	LastLoginAt     *time.Time `json:"last_login_at"`
 	LockedUntil     *time.Time `json:"locked_until,omitempty"`
 	DormantLockedAt *time.Time `json:"dormant_locked_at,omitempty"`
+	// MustChangePassword marks a temporary password; its end (absent when it has none) and whether it has passed, by
+	// this server's clock.
+	MustChangePassword    bool       `json:"must_change_password"`
+	TempPasswordExpiresAt *time.Time `json:"temp_password_expires_at,omitempty"`
+	TempPasswordExpired   bool       `json:"temp_password_expired"`
+	// BuiltinAdminOff marks the chart's admin account while admin.enabled is false.
+	BuiltinAdminOff bool `json:"builtin_admin_off,omitempty"`
 }
 
 func (u *User) ToResponse() UserResponse {
@@ -91,6 +134,8 @@ func (u *User) ToResponse() UserResponse {
 		LastLoginAt:     u.LastLoginAt,
 		LockedUntil:     u.LockedUntil,
 		DormantLockedAt: u.DormantLockedAt,
+
+		MustChangePassword: u.TemporaryPassword(),
 	}
 }
 
@@ -108,6 +153,9 @@ func (u *User) ToResponseWithPermissions(permissions []string) UserResponse {
 type AdminResetPasswordResponse struct {
 	UserResponse
 	TemporaryPassword string `json:"temporary_password"`
+	// Filled while the built-in admin is off: the admins who can still get in and the newest sign-in through single
+	// sign-on among them, for a person to judge (a provider can have removed them).
+	*AdminsLeft
 }
 
 // AuditLog represents an auth_audit_logs row.
@@ -156,6 +204,27 @@ type RegisterRequest struct {
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// NewPassword replaces a temporary password, sent with it.
+	NewPassword string `json:"new_password,omitempty"`
+}
+
+// Why a sign-in with the right password opened no session, the code of a LoginRefusal. A new password the rules refuse
+// answers as a change does (PasswordRefusal).
+const (
+	LoginPasswordChangeRequired   = "password_change_required"
+	LoginTemporaryPasswordExpired = "temporary_password_expired"
+	LoginNewPasswordNotExpected   = "new_password_not_expected"
+	LoginPasswordUnchanged        = "password_unchanged"
+	LoginPasswordNotStored        = "password_not_stored"
+)
+
+// LoginRefusal is that answer. ExpiresAt is the temporary password's end, when it has one, and MinLength the minimum
+// the rules apply to the new one.
+type LoginRefusal struct {
+	Detail    string     `json:"detail"`
+	Code      string     `json:"code"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	MinLength int        `json:"min_length,omitempty"`
 }
 
 type ChangePasswordRequest struct {
@@ -181,6 +250,8 @@ type AdminCreateUserRequest struct {
 	Password string  `json:"password"`
 	RoleID   int     `json:"role_id"`
 	Team     *string `json:"team,omitempty"`
+	// MustChangePassword makes the password temporary. The console's forms send it ticked; a call without it does not.
+	MustChangePassword bool `json:"must_change_password,omitempty"`
 }
 
 type BulkUpdateRoleRequest struct {
@@ -193,6 +264,7 @@ const (
 	BulkRoleFailedChange   = "failed"
 	BulkRoleFailedNotFound = "not_found"
 	BulkRoleFailedSelf     = "self"
+	BulkRoleFailedLast     = "last_admin"
 )
 
 type BulkRoleFailure struct {
@@ -455,4 +527,10 @@ type ClusterConnectionResult struct {
 type ClusterSwitchRequest struct {
 	PreviousCluster string `json:"previous_cluster"`
 	NewCluster      string `json:"new_cluster"`
+}
+
+// AdminsLeft is what an answer says of the usable admins while the built-in admin is off.
+type AdminsLeft struct {
+	RemainingAdmins     int        `json:"remaining_admins"`
+	LatestAdminSSOLogin *time.Time `json:"latest_admin_sso_login_at,omitempty"`
 }

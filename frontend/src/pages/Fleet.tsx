@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { RefreshCw } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
@@ -23,6 +24,8 @@ import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { clusterNodeQueries } from '@/utils/nodeMetrics'
 import { alertsCell, countCell, failureState, percentCell, type Cell } from './fleet/cells'
+import FleetResources from './fleet/FleetResources'
+import { FleetTabs } from './fleet/FleetTabs'
 
 // Fleet: one line per cluster the person reaches. Each cell is its own read of its own cluster, so a cluster that does
 // not answer holds up no other line. Read when the screen opens or Refresh is pressed, never on a timer.
@@ -30,7 +33,13 @@ import { alertsCell, countCell, failureState, percentCell, type Cell } from './f
 const queries = clusterNodeQueries()
 const once = { staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false } as const
 
+// Two tabs: Overview (this table) and Resources (fleet/FleetResources); only the one on screen reads its clusters.
 export default function Fleet() {
+  const [params] = useSearchParams()
+  return params.get('tab') === 'resources' ? <FleetResources /> : <Overview />
+}
+
+function Overview() {
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, opts?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...opts })
   const queryClient = useQueryClient()
@@ -144,6 +153,7 @@ export default function Fleet() {
           </ActionButton>
         }
       />
+      <FleetTabs value="overview" />
       {list.isError && (
         <Callout tone="critical">{tr('fleet.unreadable', 'Could not read the cluster list: {{reason}}', { reason: failureText(list.error) })}</Callout>
       )}

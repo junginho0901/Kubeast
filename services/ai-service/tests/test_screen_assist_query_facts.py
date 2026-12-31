@@ -363,11 +363,12 @@ def test_a_name_that_looks_like_a_secret_is_masked_and_still_that_query(monkeypa
 
 
 @pytest.mark.parametrize("name, parser, filters, said", [
-    ("level", "json", {"error": '|~ "E"'}, "filter on that number after | json."),
-    ("severity", "logfmt", {"error": '_msg:~"E"'}, "filter on that number after | unpack_logfmt."),
+    ("level", "json", {"error": '|~ "E"'}, "To filter on a number, write it after | json."),
+    ("severity", "logfmt", {"error": '_msg:~"E"'}, "To filter on a number, write it after | unpack_logfmt."),
 ])
 def test_a_numbered_level_is_told_with_how_to_filter_it(name, parser, filters, said):
-    levels = {"lines": 9, "with_level": 0, "name": "", "text_filters": filters, "numbered": {"name": name, "in": parser, "lines": 7}}
+    levels = {"lines": 9, "with_level": 0, "name": "", "text_filters": filters,
+              "numbered": {"name": name, "in": parser, "lines": 7, "values": [{"value": "900", "lines": 7}]}}
     lines = facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"])
     (told,) = [line for line in lines if line.startswith("- 7 of the newest 9 lines write their level as a number in ")]
     assert name in told and said in told
@@ -385,5 +386,24 @@ def test_a_numbered_level_is_told_beside_a_stored_one(name, parser):
               "filters": {"error": "| F"}, "text_filters": {"error": "|~ \"E\""},
               "numbered": {"name": name, "in": parser, "lines": 3}}
     lines = "\n".join(facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"]))
-    assert "| F" in lines and "The other 5 lines carry none" in lines
+    assert "| F" in lines and "The other 2 lines carry none" in lines  # the 3 numbered ones are not among them
     assert "3 of the newest 9 lines write their level as a number in " in lines
+
+
+@pytest.mark.parametrize("name, parser", [("level", "json"), ("severity", "logfmt")])
+@pytest.mark.parametrize("carried", [0, 4])
+def test_the_numbered_level_is_told_before_what_is_said_of_the_other_lines(name, parser, carried):
+    levels = {"lines": 9, "with_level": carried, "name": "detected_level" if carried else "",
+              "values": [{"value": "info", "lines": carried}] if carried else [], "filters": {"error": "| F"} if carried else {},
+              "text_filters": {"error": '|~ "E"'}, "numbered": {"name": name, "in": parser, "lines": 3}}
+    lines = facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"])
+    at = lambda words: next(n for n, line in enumerate(lines) if words in line)
+    assert at("write their level as a number") < at('|~ "E"')
+
+
+@pytest.mark.parametrize("name, parser", [("level", "json"), ("severity", "logfmt")])
+def test_no_text_search_is_offered_when_every_other_line_has_a_numbered_level(name, parser):
+    levels = {"lines": 9, "with_level": 4, "name": "detected_level", "values": [{"value": "info", "lines": 4}],
+              "filters": {"error": "| F"}, "text_filters": {"error": '|~ "E"'}, "numbered": {"name": name, "in": parser, "lines": 5}}
+    lines = "\n".join(facts_mod._level_lines(facts_mod.clean({"levels": levels})["levels"]))
+    assert "write their level as a number" in lines and "lines carry none" not in lines and '|~ "E"' not in lines

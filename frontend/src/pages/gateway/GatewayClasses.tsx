@@ -10,6 +10,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -44,10 +45,12 @@ export default function GatewayClasses() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: gatewayClasses, isLoading } = useQuery({
+  const { data: listedGatewayClasses, isLoading } = useQuery({
     queryKey: ['gateway', 'gatewayclasses'],
     queryFn: () => api.getGatewayClasses(false),
   })
+  const appFilter = useAppFilter('gatewayclasses', { namespace: 'all', rows: listedGatewayClasses, listKey: ['gateway', 'gatewayclasses'] })
+  const gatewayClasses = appFilter.rows
   const served = useKindServed('gatewayclasses')
   const canCreateHere = useCanCreate('resource.gatewayclass.create', { group: 'gateway.networking.k8s.io', resource: 'gatewayclasses' })
   const canCreate = canCreateHere && served
@@ -138,7 +141,7 @@ export default function GatewayClasses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -158,7 +161,8 @@ export default function GatewayClasses() {
       source: 'base' as const,
       summary: `${broken.mark}GatewayClass: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGatewayClasses as unknown as Record<string, unknown>[], {
           total: sortedGatewayClasses.length,
@@ -174,12 +178,12 @@ export default function GatewayClasses() {
         }),
       },
     }
-  }, [gatewayClasses, pagedGatewayClasses, sortedGatewayClasses.length, currentPage, rowsPerPage, searchQuery])
+  }, [gatewayClasses, pagedGatewayClasses, sortedGatewayClasses.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['gateway', 'gatewayclasses'], () => api.getGatewayClasses(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['gateway', 'gatewayclasses'], () => api.getGatewayClasses(true))))
 
   const createGatewayClassYamlTemplate = useMemo(() => {
     return `apiVersion: gateway.networking.k8s.io/v1
@@ -225,7 +229,10 @@ spec:
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         searchPlaceholder={tr('gatewayClassesPage.searchPlaceholder', 'Search gateway classes by name, controller, status or parameters…')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('gatewayClassesPage.stats.total', 'Total')} value={cards.total} />
@@ -243,26 +250,28 @@ spec:
         </p>
       )}
 
-      <GatewayClassTable
-        pagedGatewayClasses={pagedGatewayClasses}
-        sortedGatewayClassesLength={sortedGatewayClasses.length}
-        isLoading={isLoading}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <GatewayClassTable
+          pagedGatewayClasses={pagedGatewayClasses}
+          sortedGatewayClassesLength={sortedGatewayClasses.length}
+          isLoading={isLoading || appFilter.reading}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

@@ -9,18 +9,24 @@ import { useTranslation } from 'react-i18next'
 import { widthBesideSplit } from '@/components/ui/anchored'
 import { LayerContext } from '@/hooks/menuLayer'
 import HoverCard from '@/components/ui/HoverCard'
-import type { ResourceGraphNode } from '@/services/api'
+import type { ResourceGraphGroupName, ResourceGraphNode } from '@/services/api'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
-import { kindIcon, nodeColor } from './constants'
+import { kindIcon, LABEL_GROUP_BYS, nodeColor, type GroupBy } from './constants'
+import { appGroupHint, groupKeyOf } from './groupKey'
+import { appSourceText, groupValue } from '@/utils/appNames'
 
 interface Props {
   node: ResourceGraphNode | null
+  // what the graph drawn is grouped by, and the applications of its answer
+  groupBy?: GroupBy
+  appNames?: Record<string, string>
+  apps?: Record<string, ResourceGraphGroupName>
   position: { x: number; y: number; left?: number }
   onMouseEnter?: () => void
   onMouseLeave?: () => void
 }
 
-export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
+export function Glance({ node, groupBy, appNames, apps, position, onMouseEnter, onMouseLeave }: Props) {
   const { t } = useTranslation()
   const colorMode = baseColorMode(useColorMode())
   const onPage = useContext(LayerContext) === null
@@ -30,6 +36,10 @@ export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
   // to the node's left when the widest card (300px) would leave the window on the right
   const leftEdge = position.left
   const flip = leftEdge !== undefined && typeof window !== 'undefined' && position.x + 16 + 300 > widthBesideSplit(leftEdge, onPage)
+  const markKey = groupBy && (groupBy === 'app' || LABEL_GROUP_BYS.has(groupBy)) ? groupKeyOf(node, groupBy, '') : ''
+  const appKey = groupBy === 'app' ? markKey : ''
+  const hint = markKey ? appGroupHint(markKey, groupBy!) : undefined
+  const app = appKey ? apps?.[appKey] : undefined
 
   return (
     <HoverCard
@@ -56,7 +66,9 @@ export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
         {node.ownerKind && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.owner', 'Owner')}</span><span className="text-fg-neutral">{node.group ? `${node.ownerKind}/${node.ownerName}` : node.ownerKind}</span></div>}
         {node.group && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.members', 'In this box')}</span><span className="text-fg-neutral">{node.count}</span></div>}
         {node.group && (node.restarted ?? 0) > 0 && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.restarted', 'Restarted')}</span><span className="text-fg-neutral">{node.restarted}</span></div>}
-        {node.instanceLabel && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.instance', 'Instance')}</span><span className="text-fg-neutral">{node.instanceLabel}</span></div>}
+        {node.instanceLabel && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.instance', 'instance')}</span><span className="text-fg-neutral">{node.instanceLabel}</span></div>}
+        {appKey && <div className="flex justify-between gap-2"><span className="text-fg-neutral-muted">{t('resourceGraph.groupBy.app', 'Application')}</span><span className="text-fg-neutral" data-testid="glance-app">{groupValue(appKey, 'app', appNames)}{app && ` · ${appSourceText(app.source)}`}</span></div>}
+        {hint && <p className="text-fg-neutral-muted break-normal">{hint}</p>}
       </div>
     </HoverCard>
   )

@@ -54,20 +54,20 @@ type grantOn struct {
 func accountRules(id string, roleID int, roleName string, grants ...grantOn) []pgRule {
 	account := pgRule{
 		match: fmt.Sprintf("u.role_id WHERE u.id =  '%s'", id),
-		oids:  []uint32{textOID, textOID, textOID, textOID, integerOID, textOID, textOID, integerOID, textOID, stampOID, stampOID, stampOID, stampOID, stampOID, booleanOID},
-		rows:  [][]any{{id, id, id + "@example.com", nil, roleID, roleName, "x", 0, "password", pgNow(), pgNow(), nil, nil, nil, "f"}},
+		oids:  []uint32{textOID, textOID, textOID, textOID, integerOID, textOID, textOID, integerOID, textOID, stampOID, stampOID, stampOID, stampOID, stampOID, booleanOID, stampOID},
+		rows:  [][]any{{id, id, id + "@example.com", nil, roleID, roleName, "x", 0, "password", pgNow(), pgNow(), nil, nil, nil, "f", nil}},
 	}
 	matrix := pgRule{match: fmt.Sprintf("namespaces FROM user_cluster_roles WHERE user_id =  '%s'", id), oids: []uint32{textOID, integerOID, listOID}}
 	scoped := pgRule{match: fmt.Sprintf("user_id =  '%s'  AND namespaces IS NOT NULL", id), oids: []uint32{textOID, listOID}}
 	// the grants with their role's name, namespaces and permissions, as the one read of them answers (a role with none is one row with no permission)
-	joined := pgRule{match: fmt.Sprintf("ucr.user_id =  '%s'  AND (ucr.expires_at", id), oids: []uint32{textOID, textOID, listOID, textOID}}
+	joined := pgRule{match: fmt.Sprintf("ucr.user_id =  '%s'  AND (ucr.expires_at", id), oids: []uint32{textOID, textOID, listOID, textOID, listOID}}
 	for _, g := range grants {
 		matrix.rows = append(matrix.rows, []any{g.cluster, g.roleID, g.namespaces})
 		if perms := fixturePerms[g.roleID]; len(perms) == 0 {
-			joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, nil})
+			joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, nil, nil})
 		} else {
 			for _, p := range perms {
-				joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, p})
+				joined.rows = append(joined.rows, []any{g.cluster, fixtureRoleNames[g.roleID], g.namespaces, p, nil})
 			}
 		}
 		if g.namespaces != nil {
@@ -75,6 +75,14 @@ func accountRules(id string, roleID int, roleName string, grants ...grantOn) []p
 		}
 	}
 	return []pgRule{account, matrix, joined, scoped}
+}
+
+// withAddon gives the account's grants the dashboard-write addon in the one read of them.
+func withAddon(rules []pgRule) []pgRule {
+	for _, row := range rules[2].rows {
+		row[4] = "{dashboard-write}"
+	}
+	return rules
 }
 
 // fixturePerms is what each fixture role holds, which permsRule answers for a role on its own and the one read of a
@@ -140,6 +148,7 @@ func accountFixture() []pgRule {
 		accountRules("team-a-reader", roleMember, "Member", grantOn{"c", roleRead, "{team-a}"}),
 		accountRules("global-cluster-keys", roleClusterKeys, "ClusterKeys"),
 		accountRules("actor", roleAdmin, "Admin"),
+		withAddon(accountRules("addon-reader", roleMember, "Member", grantOn{"c", roleRead, nil})),
 	} {
 		rules = append(rules, a...)
 	}
@@ -215,6 +224,7 @@ func TestPasswordResetStaysWithinWhatTheActorHolds(t *testing.T) {
 		{"an account with nothing", "plain", userAdmin, nil, true},
 		{"an account with the actor's own permissions", "peer", userAdmin, nil, true},
 		{"a grant the actor holds on that cluster", "reader", userAdmin, nil, true},
+		{"the same grant with an addon the actor lacks", "addon-reader", userAdmin, nil, false},
 		{"a grant within the actor's namespaces", "team-a-reader", userAdmin, namespaceLimited, true},
 		{"cluster keys in a global role, which give nothing", "global-cluster-keys", userAdmin, nil, true},
 		{"Admin on a cluster, by that cluster's admin", "cluster-admin", clusterAdmin, nil, true},

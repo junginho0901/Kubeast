@@ -1,0 +1,5 @@
+403
+Content-Type: application/json
+Retry-After: 
+
+{"detail":"list pods: pods is forbidden: User \"a@example.com\" cannot list resource \"pods\""}

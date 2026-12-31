@@ -52,13 +52,14 @@ export function csvOf(result: PanelResult | null | undefined): string | null {
 /**
  * The table as it is shown, as CSV: the visible columns in order, every row given (all pages), the header the shown name and a number column's unit
  * after it. A number cell is the number itself unless its shown text is not the plain display of it (a value mapping, an override), which stays the shown text.
- * `plain` says what a number column shows for a number when nothing maps it.
+ * `plain` says what a number column shows for a number when nothing maps it; a column that is `shown` (a date, a duration
+ * or a clock unit) keeps the shown text, and its header no unit.
  */
-export function csvOfTable(columns: readonly TableColumn[], rows: readonly TableRow[], info: (c: TableColumn) => { unit?: string; plain?: (n: number) => string } = () => ({})): string {
+export function csvOfTable(columns: readonly TableColumn[], rows: readonly TableRow[], info: (c: TableColumn) => { unit?: string; shown?: boolean; plain?: (n: number) => string } = () => ({})): string {
   const infos = columns.map((c) => (c.numeric ? info(c) : {}))
   const seen = new Set<string>()
   const heads = columns.map((c, i) => {
-    const u = infos[i].unit
+    const u = infos[i].shown ? undefined : infos[i].unit
     const base = `${c.config?.title ?? c.label}${c.numeric && u && u !== 'none' ? ` (${u})` : ''}`
     let out = base
     for (let n = 2; seen.has(out); n++) out = `${base} (${n})`
@@ -68,7 +69,7 @@ export function csvOfTable(columns: readonly TableColumn[], rows: readonly Table
   const body = rows.map((r) => line(columns.map((c, i) => {
     const text = r.cells[c.key] ?? ''
     const n = r.numbers[c.key]
-    if (c.numeric && n !== null && n !== undefined && Number.isFinite(n) && infos[i].plain?.(n) === text) return n
+    if (c.numeric && n !== null && n !== undefined && Number.isFinite(n) && !infos[i].shown && infos[i].plain?.(n) === text) return n
     return text
   })))
   return [line(heads), ...body].join('\r\n') + '\r\n'

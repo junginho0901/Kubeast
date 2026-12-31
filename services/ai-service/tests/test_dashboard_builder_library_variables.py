@@ -165,6 +165,13 @@ async def test_a_change_that_adds_a_private_variable_of_another_than_the_owner_g
     assert any("is private" in m for _p, m in _problems(made))
 
 
+async def test_a_change_of_a_given_private_dashboard_takes_no_private_variable(modules_on, gateway):
+    _saved(gateway, NAMESPACE, others_read=True)
+    _library(gateway, POD_ID, visibility="private", **_definition("pod"))
+    made = await _patch({"op": "add", "path": "/spec/variables/-", "value": _link("pod", POD_ID)})
+    assert any("is private" in m for _p, m in _problems(made))
+
+
 def _selector_read(gateway, label):
     (read,) = [r for r in reads(gateway, dashboard_builder.METRIC_NAMES_PATH) if r.url.params.get("label") == label]
     return read.url.params["selector"]

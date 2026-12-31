@@ -53,12 +53,15 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/nodes/{name}/debug-shell/ws": scopeWholeCluster,
 
 	// Reads across namespaces
-	"GET /api/v1/events":           scopeQuery,
-	"GET /api/v1/resource-graph":   scopeQueryList,
-	"GET /api/v1/networktraffic":   scopeSelfChecked,
-	"GET /api/v1/timeline":         scopeNarrowed,
-	"GET /api/v1/timeline/changes": scopeNarrowed,
-	"GET /api/v1/topology/storage": scopeNarrowed,
+	"GET /api/v1/events":               scopeQuery,
+	"GET /api/v1/resource-graph":       scopeQueryList,
+	"GET /api/v1/applications":         scopeQueryBoth,
+	"GET /api/v1/applications/members": scopeAppMembers,
+	"GET /api/v1/applications/objects": scopeQueryBoth,
+	"GET /api/v1/networktraffic":       scopeSelfChecked,
+	"GET /api/v1/timeline":             scopeNarrowed,
+	"GET /api/v1/timeline/changes":     scopeNarrowed,
+	"GET /api/v1/topology/storage":     scopeNarrowed,
 
 	// Any kind by name
 	"GET /api/v1/resources":               scopeResourceList,
@@ -109,6 +112,12 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/pods/nodes":   scopeQuery,
 	"GET /api/v1/pods/on-node": scopeQuery,
 	"GET /api/v1/pods/map":     scopeQuery,
+	"GET /api/v1/pods/labels":  scopeQueryBoth,
+
+	// Workloads by the rows, as the caller
+	"GET /api/v1/deployments/page":  scopeQuery,
+	"GET /api/v1/statefulsets/page": scopeQuery,
+	"GET /api/v1/daemonsets/page":   scopeQuery,
 
 	// Stores that answer for the whole cluster refuse a grant limited to namespaces themselves
 	"GET /api/v1/gpu/dashboard":                         scopeNarrowed,

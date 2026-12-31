@@ -7,6 +7,8 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { sessionToken } from './session-token'
 import { runKind } from './kind-names'
 
+const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
+
 // The Pods list is paged by k8s-service (pods_page.go): the browser gets one block of rows, the count, the cards and a
 // revision, never every pod. What it shows must still be what the cluster has — compared here with kubectl on cluster
 // self — and follow the cluster within a poll; a namespace-scoped reader is paged its namespaces only.
@@ -42,7 +44,7 @@ const byPhase = (p: KPod) => !namesError(p) && !p.metadata.deletionTimestamp
 const rows = (page: Page) => page.locator('table tbody tr.cursor-pointer')
 const card = async (page: Page, label: RegExp) =>
   Number(await page.locator('main').getByText(label, { exact: true }).locator('xpath=parent::*[self::div or self::button][count(*)=2]/*[2]').innerText())
-const search = (page: Page) => page.getByPlaceholder(/Search pods|파드/i)
+const search = (page: Page) => page.getByPlaceholder(EN.pods.searchPlaceholder)
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
   const res = await request.post('/api/v1/auth/login', { data: { email, password } })

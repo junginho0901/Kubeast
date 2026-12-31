@@ -102,9 +102,10 @@ export function traceNamespaceAttribute(obs: ObsSources, store: QueryStore): str
 }
 
 /** The namespaces the words name, where a trace query written for them picks no namespace. */
-export function traceNamespaceLeft(words: string, namespaces: readonly string[] | undefined, expr: string, attribute?: string): string[] {
+export function traceNamespaceLeft(words: string, namespaces: readonly string[] | undefined, expr: string, attribute?: string, grant?: readonly string[]): string[] {
   if (!namespaces || readsNamespace(expr, attribute)) return []
-  return namesIn(words, namespaces).filter((name) => !otherThing(words, name))
+  const only = grant?.length === 1 ? grant[0] : undefined // the server reads a grant of one namespace narrowed to it
+  return namesIn(words, namespaces).filter((name) => name !== only && !otherThing(words, name))
 }
 
 // what a name that is no namespace is called: written before it (`app shop`), or after it (`shop app`). `shop pods` says

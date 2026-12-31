@@ -113,8 +113,8 @@ func maskLogLines(ctx context.Context, lines []interface{}) {
 		}
 		stream := fmt.Sprint(row["namespace"], "/", row["pod"], "/", row["container"])
 		if raw, began := keys.line(stream, []byte(text)); string(raw) != text {
-			if began {
-				countReadStats(ctx, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
+			if began != "" {
+				countReadStats(ctx, redact.Stats{Count: 1, Kinds: map[string]int{began: 1}})
 			}
 			row["line"] = string(raw)
 			continue
@@ -285,6 +285,8 @@ type keyBlock struct {
 	// mention: words follow the BEGIN mark on its line, so it may only be named; then a line is masked only when it
 	// holds a part of a key. Otherwise every line up to END or keyBlockLines is, however the body is folded.
 	mention bool
+	// fragment: a body line came with no BEGIN mark, so the read starts inside the block
+	fragment bool
 }
 
 // nextField: `name=` as a log record's next field is written.
@@ -341,15 +343,146 @@ func (b *keyBlock) body(raw []byte) bool {
 	return false
 }
 
-// line gives raw, or the placeholder for a line of a key block; began says a block started here.
-func (k logKeys) line(container string, raw []byte) (out []byte, began bool) {
+// keyLineAlone is a line that holds base64 and nothing else, behind the pod and time kubectl may put before it.
+var keyLineAlone = regexp.MustCompile(`^(?:\[pod/[^\]]*\] )?(?:\d{4}-\d\d-\d\dT\S+Z )?[ \t]*([A-Za-z0-9+/]+={0,2})[ \t\r]*$`)
+
+// keyBodyLength: a PEM body line is 64 characters (OpenSSH writes 70). A shorter one is a body's last.
+const keyBodyLength = 60
+
+// keyShape says whether raw is a full body line of a key, or could be the short last one. A full one has upper and lower
+// case letters and a digit, which a hex digest, a lower-case path and a run of words do not.
+func keyShape(raw []byte) (full, last bool) {
+	m := keyLineAlone.FindSubmatch(raw)
+	if m == nil {
+		return false, false
+	}
+	word := m[1]
+	upper := bytes.ContainsAny(word, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	lower := bytes.ContainsAny(word, "abcdefghijklmnopqrstuvwxyz")
+	if len(word) >= keyBodyLength {
+		return upper && lower && bytes.ContainsAny(word, "0123456789"), false
+	}
+	return false, len(word)%4 == 0 && (upper && lower || bytes.HasSuffix(word, []byte("=")))
+}
+
+// mayStartFragment is false for the lines that cannot begin one, which is nearly every line of a log, so that they are
+// not run through keyLineAlone: it has no END mark, and its last word is no full body line.
+func mayStartFragment(raw []byte) bool {
+	word := bytes.TrimRight(raw, " \t\r")
+	word = word[bytes.LastIndexAny(word, " \t")+1:]
+	return len(word) >= keyBodyLength && bytes.ContainsAny(word, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") || bytes.Contains(raw, []byte("-----END "))
+}
+
+// fragment masks the lines of a key read without its BEGIN mark: every line shaped as a body line, the short last one
+// right after them, and a line that holds a part of the body before an END mark. ok false: raw is none of these.
+func (k logKeys) fragment(container string, raw []byte) (began, ok bool) {
+	if !redactOpts.Enabled || redactOpts.Disabled["private_key"] {
+		return false, false
+	}
+	open := k[container]
+	if open != nil && !open.fragment || open == nil && !mayStartFragment(raw) {
+		return false, false
+	}
+	full, last := keyShape(raw)
+	begin, end := bytes.Contains(raw, []byte("-----BEGIN ")), bytes.Contains(raw, []byte("PRIVATE KEY-----")) && bytes.Contains(raw, []byte("-----END "))
+	switch {
+	case full:
+		k[container] = &keyBlock{fragment: true}
+		return open == nil, true
+	case open != nil && last:
+		delete(k, container)
+		return false, true
+	}
+	if open != nil {
+		delete(k, container)
+	}
+	if end && !begin && base64Run.Match(raw) {
+		return open == nil, true
+	}
+	return false, false
+}
+
+// fragmentMark stands for a line masked by its shape alone: with no BEGIN mark it may be of a private key, of a
+// certificate or of something else in base64, so it is not called, nor counted as, a private key.
+const fragmentMark = "<REDACTED:pem>"
+
+// wholeKeyBlock is pkg/redact's private key rule: a block with both marks in one text.
+var wholeKeyBlock = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
+
+// maskKeyFragments is fragment over a log held as one text, for the reads that do not follow blocks line by line: the
+// whole-text rule masks a block only where both of its marks were read. Those blocks are masked first, and the lines
+// shaped like a key's body after a BEGIN mark with no end are the private key's, which is counted when one is masked;
+// a short last line is taken only right after a full one, so that a line that only names the mark covers no word.
+func maskKeyFragments(ctx context.Context, text string) string {
+	if !redactOpts.Enabled || redactOpts.Disabled["private_key"] {
+		return text
+	}
+	count := func(kind string, n int) {
+		if n > 0 {
+			countReadStats(ctx, redact.Stats{Count: n, Kinds: map[string]int{kind: n}})
+		}
+	}
+	if strings.Contains(text, "PRIVATE KEY") {
+		count("private_key", len(wholeKeyBlock.FindAllStringIndex(text, -1)))
+		text = wholeKeyBlock.ReplaceAllString(text, "<REDACTED:private_key>")
+	}
+	keys := logKeys{}
+	type unended struct {
+		lines         int // the lines the block still covers
+		full, counted bool
+	}
+	begun := map[string]*unended{} // by pod
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		pod := ""
+		if strings.HasPrefix(line, "[pod/") {
+			pod, _, _ = strings.Cut(line, "] ")
+		}
+		named := strings.Contains(line, "PRIVATE KEY-----")
+		if open := begun[pod]; open != nil && open.lines > 0 {
+			open.lines--
+			full, last := keyShape([]byte(line))
+			last = last && open.full
+			open.full = full
+			if full || last {
+				if !open.counted {
+					open.counted = true
+					count("private_key", 1)
+				}
+				lines[i] = "<REDACTED:private_key>"
+				continue
+			}
+		}
+		if named && strings.Contains(line, "-----BEGIN ") && !strings.Contains(line, "-----END ") {
+			begun[pod] = &unended{lines: keyBlockLines}
+			continue
+		}
+		if began, ok := keys.fragment(pod, []byte(line)); ok {
+			if began {
+				count("pem", 1)
+			}
+			lines[i] = fragmentMark
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// line gives raw, or the placeholder for a line of a key block or fragment; began is the kind to count where one
+// starts here, else "".
+func (k logKeys) line(container string, raw []byte) (out []byte, began string) {
 	const placeholder = "<REDACTED:private_key>"
 	if !redactOpts.Enabled || redactOpts.Disabled["private_key"] {
-		return raw, false
+		return raw, ""
 	}
 	has := func(mark string) bool {
 		i := bytes.Index(raw, []byte(mark))
 		return i >= 0 && bytes.Contains(raw[i:], []byte("PRIVATE KEY-----"))
+	}
+	if began, ok := k.fragment(container, raw); ok {
+		if began {
+			return []byte(fragmentMark), "pem"
+		}
+		return []byte(fragmentMark), ""
 	}
 	if open := k[container]; open != nil {
 		open.lines--
@@ -358,18 +491,18 @@ func (k logKeys) line(container string, raw []byte) (out []byte, began bool) {
 			delete(k, container)
 		}
 		if end || !open.mention || open.body(raw) {
-			return []byte(placeholder), false
+			return []byte(placeholder), ""
 		}
-		return raw, false
+		return raw, ""
 	}
 	if has("-----BEGIN ") && !has("-----END ") {
 		at := bytes.Index(raw, []byte("-----BEGIN "))
 		k[container] = &keyBlock{lines: keyBlockLines, mention: onlyNamed(raw[at:])}
 		// the mark with no body behind it tells nothing, and the line is often the one that says what failed
 		if !base64Run.Match(raw[at:]) {
-			return raw, true
+			return raw, "private_key"
 		}
-		return []byte(placeholder), true
+		return []byte(placeholder), "private_key"
 	}
-	return raw, false
+	return raw, ""
 }

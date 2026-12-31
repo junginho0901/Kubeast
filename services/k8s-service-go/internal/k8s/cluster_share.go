@@ -67,7 +67,11 @@ func (c *clusterShare) tryTake(id cluster.ID) (func(), bool) {
 }
 
 // Registered says how many clusters the registry holds, at each read of it (internal/clustersync): bigReadShare goes by it.
-func (s *Service) Registered(clusters int) { bigReadShare.registered(clusters) }
+func (s *Service) Registered(clusters int) {
+	for _, share := range []*clusterShare{bigReadShare, appReadShare, appOwnShare, appViewShare, graphReadShare} {
+		share.registered(clusters)
+	}
+}
 
 // clusterOf is the cluster ctx's read is of: the one ctx targets, else the one of the request the read is made for,
 // which a read once for everyone carries without the rest of the request (carryClusterCalls).

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type SecretInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -20,6 +21,7 @@ import { Plus, RefreshCw } from '@/components/ui/icons'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { NamespacePicker } from '@/components/NamespacePicker'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Card } from '@/components/ui/Card'
@@ -57,7 +59,7 @@ export default function Secrets() {
     staleTime: 30000,
   })
 
-  const { data: secrets, isLoading, error: secretsError } = useQuery({
+  const { data: listedSecrets, isLoading, error: secretsError } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['configuration', 'secrets', selectedNamespace],
     queryFn: () =>
@@ -65,6 +67,8 @@ export default function Secrets() {
         ? api.getAllSecrets(false)
         : api.getSecrets(selectedNamespace, false),
   })
+  const appFilter = useAppFilter('secrets', { namespace: selectedNamespace, rows: listedSecrets, listKey: ['configuration', 'secrets', selectedNamespace] })
+  const secrets = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.secret.create') && !writesRefused(selectedNamespace)
@@ -161,7 +165,7 @@ export default function Secrets() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -182,7 +186,8 @@ export default function Secrets() {
       source: 'base' as const,
       summary: `${nsLabel} Secret: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, by_type: byType },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -197,14 +202,14 @@ export default function Secrets() {
         }),
       },
     }
-  }, [secrets, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [secrets, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['configuration', 'secrets', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['configuration', 'secrets', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllSecrets(true)
-      : api.getSecrets(selectedNamespace, true)))
+      : api.getSecrets(selectedNamespace, true))))
 
   const createYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -244,17 +249,22 @@ stringData:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="lg:col-span-2">
+      <ListFilterRow
+        search={
           <SearchInput size="small" className="w-full" placeholder={tr('secretsPage.searchPlaceholder', 'Search by name, namespace, or type…')} aria-label={tr('secretsPage.searchPlaceholder', 'Search by name, namespace, or type…')} value={searchQuery} onValueChange={setSearchQuery} />
-        </div>
-        <NamespacePicker
-          namespaces={namespaces}
-          selected={selectedNamespaces}
-          onChange={setSelectedNamespace}
-          allLabel={tr('secretsPage.allNamespaces', 'All namespaces')}
-        />
-      </div>
+        }
+        namespace={
+          <NamespacePicker
+            namespaces={namespaces}
+            selected={selectedNamespaces}
+            onChange={setSelectedNamespace}
+            allLabel={tr('secretsPage.allNamespaces', 'All namespaces')}
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         {summaryCards.map(([label, value]) => (
@@ -268,56 +278,59 @@ stringData:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={700}>
-            <TableHead ref={theadRef}>
-              <tr>
-                {showNamespaceColumn && (
-                  <Th low width={180} {...sortHead('namespace')} sort={sortKey === 'namespace' && sortDir}>{tr('secretsPage.table.namespace', 'Namespace')}</Th>
-                )}
-                <Th {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('secretsPage.table.name', 'Name')}</Th>
-                <Th width={220} {...sortHead('type')} sort={sortKey === 'type' && sortDir}>{tr('secretsPage.table.type', 'Type')}</Th>
-                <Th width={80} {...sortHead('data')} sort={sortKey === 'data' && sortDir}>{tr('secretsPage.table.data', 'Data')}</Th>
-                <Th low width={120} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('secretsPage.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedItems.map((secret, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={`${secret.namespace}/${secret.name}`} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'Secret', name: secret.name, namespace: secret.namespace }))}>
-                  {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={secret.namespace}>{secret.namespace}</td>}
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{secret.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono truncate">{secret.type}</td>
-                  <td className="py-3 px-4 text-xs font-mono">{secret.data_count}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(secret.created_at)}</td>
+      {/* a refused list says why in the table */}
+      {(!appFilter.failed || secretsForbidden) && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={700}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  {showNamespaceColumn && (
+                    <Th low width={180} {...sortHead('namespace')} sort={sortKey === 'namespace' && sortDir}>{tr('secretsPage.table.namespace', 'Namespace')}</Th>
+                  )}
+                  <Th {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('secretsPage.table.name', 'Name')}</Th>
+                  <Th width={220} {...sortHead('type')} sort={sortKey === 'type' && sortDir}>{tr('secretsPage.table.type', 'Type')}</Th>
+                  <Th width={80} {...sortHead('data')} sort={sortKey === 'data' && sortDir}>{tr('secretsPage.table.data', 'Data')}</Th>
+                  <Th low width={120} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('secretsPage.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 5 : 4} label={t('common.loading')} />}
-
-              {sortedItems.length === 0 && !isLoading && (
-                secretsForbidden ? (
-                  <tr>
-                    <td colSpan={showNamespaceColumn ? 5 : 4}>
-                      <ResultSection size="small"
-                        data-testid="secrets-forbidden"
-                        title={isProtectedNamespaceError(secretsError)
-                          ? tr('secretsPage.protected', "This namespace holds Kubeast's own credentials, so only a global admin can read its Secrets.")
-                          : tr('secretsPage.forbidden', 'You do not have permission to view Secrets in this cluster. Ask an administrator for access.')}
-                      />
-                    </td>
+              </TableHead>
+              <TableBody>
+                {pagedItems.map((secret, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined} key={`${secret.namespace}/${secret.name}`} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'Secret', name: secret.name, namespace: secret.namespace }))}>
+                    {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={secret.namespace}>{secret.namespace}</td>}
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{secret.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono truncate">{secret.type}</td>
+                    <td className="py-3 px-4 text-xs font-mono">{secret.data_count}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(secret.created_at)}</td>
                   </tr>
-                ) : (
-                  <TableEmptyRow colSpan={showNamespaceColumn ? 5 : 4} resource="secrets" searching={!!searchQuery.trim()} />
-                )
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
-          </Table>
-        </div>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={showNamespaceColumn ? 5 : 4} label={t('common.loading')} />}
 
-        <ListPager columnsId="configuration/secrets" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+                {sortedItems.length === 0 && !isLoading && !appFilter.reading && (
+                  secretsForbidden ? (
+                    <tr>
+                      <td colSpan={showNamespaceColumn ? 5 : 4}>
+                        <ResultSection size="small"
+                          data-testid="secrets-forbidden"
+                          title={isProtectedNamespaceError(secretsError)
+                            ? tr('secretsPage.protected', "This namespace holds Kubeast's own credentials, so only a global admin can read its Secrets.")
+                            : tr('secretsPage.forbidden', 'You do not have permission to view Secrets in this cluster. Ask an administrator for access.')}
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    <TableEmptyRow colSpan={showNamespaceColumn ? 5 : 4} resource="secrets" searching={!!searchQuery.trim() || !!appFilter.app} />
+                  )
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
+            </Table>
+          </div>
+
+          <ListPager columnsId="configuration/secrets" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

@@ -14,6 +14,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({}),
   useMutation: () => ({ isPending: false }),
 }))
+vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, permissions: {} }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_: string, o?: { defaultValue?: string; reason?: string }) => (o?.defaultValue ?? _).replace('{{reason}}', o?.reason ?? '') }) }))
 

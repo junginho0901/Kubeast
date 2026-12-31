@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // A screen's call has to reach a service through the gateway (helm/kubeast/files/nginx.conf, which docker compose mounts
 // too), and the service has to have that route. A call no location routes meets `location /api/` (a JSON 404) or the
@@ -11,7 +12,6 @@ import { describe, expect, it } from 'vitest'
 
 const FRONTEND = process.cwd()
 const REPO = resolve(FRONTEND, '..')
-const SRC = join(FRONTEND, 'src')
 
 type Location = { kind: '=' | '^~' | '~' | '~*' | ''; path: string; upstream?: string; passUri?: string; rewrites: { re: RegExp; to: string }[]; returns?: boolean }
 
@@ -109,15 +109,6 @@ const ROUTES = serverRoutes()
 
 type Call = { file: string; method: string; path: string; dynamic: boolean }
 
-function walk(dir: string, out: string[] = []): string[] {
-  for (const n of readdirSync(dir)) {
-    const p = join(dir, n)
-    if (statSync(p).isDirectory()) walk(p, out)
-    else if (/\.(ts|tsx)$/.test(n) && !/\.test\.(ts|tsx)$/.test(n)) out.push(p)
-  }
-  return out
-}
-
 // A literal or template literal starting at `i` (a quote); returns its alternatives with ${...} as one segment `x`
 // (a conditional of two strings expands to both).
 function readLiteral(src: string, i: number): { alts: string[]; end: number } | undefined {
@@ -193,10 +184,8 @@ function pathsOf(expr: string, src: string, depth = 0): string[] | undefined {
   return d && pathsOf(d.rhs, d.src, depth + 1)
 }
 
-function callsOf(file: string): Call[] {
-  const src = readFileSync(file, 'utf8')
+function callsOf({ rel, text: src }: { rel: string; text: string }): Call[] {
   const out: Call[] = []
-  const rel = file.slice(SRC.length + 1)
   const verbs = /\b(?:client|apiClient)\.(get|post|put|patch|delete)(?:<[^()]*?>)?\(\s*/g
   let m: RegExpExecArray | null
   while ((m = verbs.exec(src))) {
@@ -228,10 +217,11 @@ function normalised(p: string): string {
   return p.replace(/\/+/g, '/').replace(/\/$/, '')
 }
 
-const SOURCES = walk(SRC).map((f) => readFileSync(f, 'utf8'))
+const FILES = srcSources().filter((f) => /\.tsx?$/.test(f.rel))
+const SOURCES = FILES.map((f) => f.text)
 
 describe('every path a screen calls reaches a service through the gateway', () => {
-  const calls = walk(SRC).flatMap(callsOf).filter((c) => !c.dynamic)
+  const calls = FILES.flatMap(callsOf).filter((c) => !c.dynamic)
   const unique = new Map<string, Call>()
   for (const c of calls) unique.set(`${c.method} ${normalised(c.path)}`, c)
 
@@ -248,7 +238,7 @@ describe('every path a screen calls reaches a service through the gateway', () =
 
   // a call this file cannot read is a call nothing here checks
   it('reads the path of every call, also one built apart from the call', () => {
-    expect(walk(SRC).flatMap(callsOf).filter((c) => c.dynamic)).toEqual([])
+    expect(FILES.flatMap(callsOf).filter((c) => c.dynamic)).toEqual([])
     for (const k of ['GET /api/v1/traces/tags', 'GET /api/v1/obs/traces/search', 'GET /api/v1/cluster/pods/map']) expect(unique.has(k)).toBe(true)
   })
 

@@ -49,4 +49,16 @@ describe('the searchable list by keyboard', () => {
     await m.click(m.find('pick'))
     expect(active()).toBe('0')
   })
+
+  it('stays open after a row that opens other rows, and closes after another', async () => {
+    const onPick = vi.fn()
+    const { m, press } = await show({ onPick, keeps: (value: string) => value === 'm0' })
+    await press('Enter')
+    expect(onPick).toHaveBeenLastCalledWith('m0')
+    expect(m.find('pick-search')).toBeTruthy()
+    await press('ArrowDown')
+    await press('Enter')
+    expect(onPick).toHaveBeenLastCalledWith('m1')
+    expect(m.find('pick-search')).toBeFalsy()
+  })
 })

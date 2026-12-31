@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, type RuntimeClassInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -12,6 +13,7 @@ import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -58,10 +60,12 @@ export default function RuntimeClasses() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: runtimeClasses, isLoading } = useQuery({
+  const { data: listedRuntimeClasses, isLoading } = useQuery({
     queryKey: ['cluster', 'runtimeclasses'],
     queryFn: rowsFirst(() => api.getRuntimeClasses(false)),
   })
+  const appFilter = useAppFilter('runtimeclasses', { namespace: 'all', rows: listedRuntimeClasses, listKey: ['cluster', 'runtimeclasses'] })
+  const runtimeClasses = appFilter.rows
   const canCreate = useCanCreate('resource.runtimeclass.create', { group: 'node.k8s.io', resource: 'runtimeclasses' })
 
   useKubeWatchList({
@@ -136,7 +140,7 @@ export default function RuntimeClasses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -157,7 +161,8 @@ export default function RuntimeClasses() {
       source: 'base' as const,
       summary: `RuntimeClass: ${total}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedRCs as unknown as Record<string, unknown>[], {
           total: sortedRCs.length,
@@ -172,12 +177,12 @@ export default function RuntimeClasses() {
         }),
       },
     }
-  }, [runtimeClasses, pagedRCs, sortedRCs.length, currentPage, rowsPerPage, searchQuery])
+  }, [runtimeClasses, pagedRCs, sortedRCs.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', 'runtimeclasses'], () => api.getRuntimeClasses(true)))
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', 'runtimeclasses'], () => api.getRuntimeClasses(true))))
 
   const createRCYamlTemplate = `apiVersion: node.k8s.io/v1
 kind: RuntimeClass
@@ -215,15 +220,20 @@ handler: runc
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="shrink-0">
-        <SearchInput size="small"
-          aria-label={tr('runtimeClasses.searchPlaceholder', 'Search runtime classes by name or handler…')}
-          placeholder={tr('runtimeClasses.searchPlaceholder', 'Search runtime classes by name or handler…')}
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-          className="w-full"
-        />
-      </div>
+      <ListFilterRow
+        search={
+          <SearchInput size="small"
+            aria-label={tr('runtimeClasses.searchPlaceholder', 'Search runtime classes by name or handler…')}
+            placeholder={tr('runtimeClasses.searchPlaceholder', 'Search runtime classes by name or handler…')}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            className="w-full"
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         <Stat label={tr('runtimeClasses.stats.total', 'Total')} value={cards.total} />
@@ -239,44 +249,46 @@ handler: runc
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={600}>
-            <TableHead ref={theadRef}>
-              <tr>
-                <Th width={300} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('runtimeClasses.table.name', 'Name')}</Th>
-                <Th width={250} sort={sortKey === 'handler' && sortDir} onSort={() => handleSort('handler')} data-col="handler">{tr('runtimeClasses.table.handler', 'Handler')}</Th>
-                <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('runtimeClasses.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedRCs.map((rc, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined}
-                  key={rc.name}
-                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
-                  {...openOnPress(() => openDetail({
-                    kind: 'RuntimeClass',
-                    name: rc.name,
-                    rawJson: runtimeClassToRawJson(rc),
-                  }))}
-                >
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{rc.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{rc.handler}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(rc.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={600}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  <Th width={300} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('runtimeClasses.table.name', 'Name')}</Th>
+                  <Th width={250} sort={sortKey === 'handler' && sortDir} onSort={() => handleSort('handler')} data-col="handler">{tr('runtimeClasses.table.handler', 'Handler')}</Th>
+                  <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('runtimeClasses.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={3} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedRCs.map((rc, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined}
+                    key={rc.name}
+                    className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
+                    {...openOnPress(() => openDetail({
+                      kind: 'RuntimeClass',
+                      name: rc.name,
+                      rawJson: runtimeClassToRawJson(rc),
+                    }))}
+                  >
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{rc.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{rc.handler}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(rc.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={3} label={t('common.loading')} />}
 
-              {sortedRCs.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={3} resource="runtimeclasses" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedRCs.length} columnCount={3} />
-          </Table>
-        </div>
-        <ListPager columnsId="cluster/runtime-classes" currentPage={currentPage} totalPages={totalPages} total={sortedRCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+                {sortedRCs.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={3} resource="runtimeclasses" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedRCs.length} columnCount={3} />
+            </Table>
+          </div>
+          <ListPager columnsId="cluster/runtime-classes" currentPage={currentPage} totalPages={totalPages} total={sortedRCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

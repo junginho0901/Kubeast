@@ -20,12 +20,14 @@ import { renameUses, variableUses, withRowVariables, type DocParts, type Use } f
 
 // the parts of the dashboard a rename may rewrite
 // (the dashboard's own variables too, which a row's rename reports back since this editor holds the row's list)
-export type RenamedParts = Pick<DocParts, 'panels' | 'layout' | 'links'> & { variables?: Variable[] }
+export type VariableDoc = Pick<DocParts, 'panels' | 'layout' | 'links' | 'annotations'> & { variables?: Variable[] }
+// what a rename hands back: the annotations are always named (undefined where there are none), so none is left behind
+export type RenamedParts = Pick<DocParts, 'panels' | 'layout' | 'links'> & { variables?: Variable[]; annotations: DocParts['annotations'] }
 
 // The variables tab: the dashboard's variables in the order they are worked out (each may name the ones before it),
 // moved up and down with buttons, added, edited and removed. Given the dashboard's panels, a rename or a removal first
 // lists the places that read the name; a rename rewrites the ones left ticked in the same change.
-export default function VariablesEditor({ variables, onChange, cluster, doc, row, onOpenChange }: { variables: Variable[]; onChange: (vars: Variable[], parts?: RenamedParts) => void; cluster: string; doc?: RenamedParts; row?: number; onOpenChange?: (open: boolean) => void }) {
+export default function VariablesEditor({ variables, onChange, cluster, doc, row, onOpenChange }: { variables: Variable[]; onChange: (vars: Variable[], parts?: RenamedParts) => void; cluster: string; doc?: VariableDoc; row?: number; onOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [picking, setPicking] = useState(false)
@@ -147,10 +149,10 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
               const swapped = variables.map((x, i) => (i === impact.index ? (impact.next as Variable) : x))
               if (row === undefined) {
                 const out = renameUses(impact.uses, chosen, variables[impact.index].name, impact.next.name, { ...doc, variables: swapped })
-                onChange(out.variables, { panels: out.panels, layout: out.layout, links: out.links })
+                onChange(out.variables, { panels: out.panels, layout: out.layout, links: out.links, annotations: out.annotations })
               } else {
                 const out = renameUses(impact.uses, chosen, variables[impact.index].name, impact.next.name, { ...doc, variables: doc.variables ?? [], layout: withRowVariables(doc.layout, row, swapped) })
-                onChange(out.layout.rows?.[row]?.variables ?? [], { panels: out.panels, layout: out.layout, links: out.links, variables: out.variables })
+                onChange(out.layout.rows?.[row]?.variables ?? [], { panels: out.panels, layout: out.layout, links: out.links, variables: out.variables, annotations: out.annotations })
               }
             }
             setImpact(null)

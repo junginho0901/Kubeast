@@ -117,8 +117,8 @@ func (b *beforeRun) take(r *wholeLogRead, line []byte) {
 		b.keys = logKeys{}
 	}
 	raw, began := b.keys.line("", raw)
-	if began {
-		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
+	if began != "" {
+		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{began: 1}})
 	}
 	text := string(raw)
 	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)

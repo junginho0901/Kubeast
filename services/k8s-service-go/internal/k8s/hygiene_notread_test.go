@@ -166,3 +166,32 @@ func TestHygiene_RefusedCredentialsAreTheError(t *testing.T) {
 		t.Fatalf("err %v, %d checks", err, len(rep.Checks))
 	}
 }
+
+// Credentials refused after the first lists were read are the report's error too.
+func TestHygiene_CredentialsRefusedPartWayAreTheError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/version" || r.URL.Path == "/api/v1/pods" {
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Unauthorized","message":"Unauthorized","code":401}`))
+	}))
+	defer srv.Close()
+	rc := &rest.Config{Host: srv.URL}
+	cs, err := kubernetes.NewForConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dyn, err := dynamic.NewForConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{clientset: cs, dynamic: dyn, discovery: cs.Discovery(), restConfig: rc})
+	rep, err := s.CollectHygiene(context.Background(), HygieneOptions{})
+	if !apierrors.IsUnauthorized(err) || len(rep.Checks) != 0 {
+		t.Fatalf("err %v, %d checks", err, len(rep.Checks))
+	}
+}

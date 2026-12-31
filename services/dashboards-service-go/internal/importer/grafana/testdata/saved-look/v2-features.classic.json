@@ -1,0 +1,697 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "uid": "-- Grafana --",
+          "type": "grafana"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "enable": true,
+        "filter": {
+          "ids": [
+            2,
+            3
+          ],
+          "exclude": false
+        },
+        "hide": false,
+        "iconColor": "blue",
+        "name": "Rollouts",
+        "step": "60s",
+        "target": {
+          "expr": "changes(kube_deployment_status_observed_generation[2m]) \u003e 0"
+        },
+        "titleFormat": "rollout"
+      }
+    ]
+  },
+  "description": "every v2-only feature",
+  "editable": true,
+  "fiscalYearStartMonth": 3,
+  "graphTooltip": 2,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "doc",
+      "includeVars": true,
+      "keepTime": true,
+      "placement": "inControlsMenu",
+      "tags": [],
+      "targetBlank": true,
+      "title": "Runbook",
+      "tooltip": "rb",
+      "type": "link",
+      "url": "https://example.invalid/runbook"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [
+        "kubeast-v2-sample"
+      ],
+      "targetBlank": false,
+      "title": "Related",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "liveNow": true,
+  "panels": [
+    {
+      "annotations": [
+        {
+          "kind": "AnnotationQuery",
+          "spec": {
+            "hide": false,
+            "name": "Section deploys",
+            "query": {
+              "kind": "DataQuery",
+              "spec": {
+                "expr": "changes(up[5m]) \u003e 0"
+              },
+              "group": "prometheus",
+              "version": "v0",
+              "datasource": {
+                "name": "prometheus"
+              }
+            },
+            "enable": true,
+            "iconColor": "red"
+          }
+        }
+      ],
+      "collapsed": false,
+      "conditionalRendering": {
+        "kind": "ConditionalRenderingGroup",
+        "spec": {
+          "items": [
+            {
+              "kind": "ConditionalRenderingVariable",
+              "spec": {
+                "value": "prod",
+                "operator": "equals",
+                "variable": "env"
+              }
+            }
+          ],
+          "condition": "and",
+          "visibility": "show"
+        }
+      },
+      "fillScreen": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 9,
+      "kubeast:show": {
+        "visibility": "show",
+        "match": "and",
+        "conditions": [
+          {
+            "kind": "variable",
+            "variable": "env",
+            "operator": "equals",
+            "value": "prod"
+          }
+        ]
+      },
+      "panels": [],
+      "title": "Section",
+      "type": "row",
+      "variables": [
+        {
+          "kind": "TextVariable",
+          "spec": {
+            "hide": "dontHide",
+            "name": "section_note",
+            "query": "x",
+            "current": {
+              "text": "x",
+              "value": "x"
+            },
+            "skipUrlSync": false
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "description": "desc",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "id": 1,
+      "links": [],
+      "options": {},
+      "pluginVersion": "13.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          },
+          "expr": "up",
+          "refId": "A"
+        }
+      ],
+      "title": "Subtitle and transparent",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "hideTimeOverride": true,
+      "id": 2,
+      "interval": "1m",
+      "links": [],
+      "maxDataPoints": 500,
+      "options": {},
+      "pluginVersion": "13.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          },
+          "expr": "sum(rate(http_requests_total[5m]))",
+          "legendFormat": "rps",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          },
+          "expr": "up",
+          "hide": true,
+          "refId": "B"
+        }
+      ],
+      "timeFrom": "1h",
+      "timeShift": "1d",
+      "title": "Custom element name",
+      "transformations": [
+        {
+          "disabled": true,
+          "filter": {
+            "id": "byRefId",
+            "options": "A"
+          },
+          "id": "reduce",
+          "options": {
+            "reducers": [
+              "last"
+            ]
+          },
+          "topic": "series"
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 7
+      },
+      "id": 5,
+      "links": [],
+      "maxPerRow": 2,
+      "options": {},
+      "pluginVersion": "13.3.0",
+      "repeat": "env",
+      "repeatDirection": "v",
+      "targets": [
+        {
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          },
+          "expr": "up",
+          "refId": "A"
+        }
+      ],
+      "title": "Repeated item",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "id": 10,
+      "kubeast:auto": {
+        "maxColumns": 2,
+        "columnWidthMode": "standard",
+        "rowHeightMode": "standard",
+        "fillScreen": true
+      },
+      "panels": [],
+      "title": "More",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "uid": "loki",
+        "type": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "id": 3,
+      "links": [],
+      "options": {},
+      "pluginVersion": "13.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "uid": "loki",
+            "type": "loki"
+          },
+          "expr": "{app=\"web\"} |= \"error\"",
+          "refId": "A"
+        }
+      ],
+      "title": "Loki logs",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "uid": "-- Mixed --",
+        "type": "mixed"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 4,
+      "links": [],
+      "options": {},
+      "pluginVersion": "13.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          },
+          "expr": "up",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "uid": "loki",
+            "type": "loki"
+          },
+          "expr": "count_over_time({app=\"web\"}[5m])",
+          "refId": "B"
+        }
+      ],
+      "title": "Mixed sources",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "id": 7,
+      "libraryPanel": {
+        "uid": "lib-uid-1",
+        "name": "Shared CPU"
+      },
+      "title": "Library"
+    },
+    {
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "id": 6,
+      "kubeast:show": {
+        "visibility": "show",
+        "match": "and",
+        "conditions": [
+          {
+            "kind": "variable",
+            "variable": "env",
+            "operator": "equals",
+            "value": "prod"
+          }
+        ]
+      },
+      "links": [],
+      "options": {},
+      "pluginVersion": "13.3.0",
+      "targets": [
+        {
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          },
+          "expr": "up",
+          "refId": "A"
+        }
+      ],
+      "title": "Conditional",
+      "type": "timeseries"
+    }
+  ],
+  "preload": false,
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": [
+    "kubeast-v2-sample"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allowCustomValue": true,
+        "current": {
+          "text": "prod",
+          "value": "prod"
+        },
+        "name": "env",
+        "options": [
+          {
+            "selected": true,
+            "text": "prod",
+            "value": "prod"
+          },
+          {
+            "selected": false,
+            "text": "stage",
+            "value": "stage"
+          }
+        ],
+        "query": "prod,stage",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "allowCustomValue": true,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "definition": "label_values(up, job)",
+        "hide": 1,
+        "name": "job",
+        "query": "label_values(up, job)",
+        "refresh": 1,
+        "regex": "/(.*)/",
+        "skipUrlSync": false,
+        "sort": 4,
+        "type": "query"
+      },
+      {
+        "allowCustomValue": true,
+        "current": {
+          "text": "prometheus",
+          "value": "prometheus"
+        },
+        "name": "ds",
+        "query": "prometheus",
+        "refresh": 1,
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "auto": true,
+        "auto_count": 30,
+        "auto_min": "10s",
+        "current": {
+          "text": "5m",
+          "value": "5m"
+        },
+        "name": "interval",
+        "options": [
+          {
+            "selected": false,
+            "text": "1m",
+            "value": "1m"
+          },
+          {
+            "selected": true,
+            "text": "5m",
+            "value": "5m"
+          },
+          {
+            "selected": false,
+            "text": "10m",
+            "value": "10m"
+          }
+        ],
+        "query": "1m,5m,10m",
+        "skipUrlSync": false,
+        "type": "interval"
+      },
+      {
+        "current": {
+          "text": "ap-northeast-2",
+          "value": "ap-northeast-2"
+        },
+        "hide": 2,
+        "name": "region",
+        "query": "ap-northeast-2",
+        "skipUrlSync": false,
+        "type": "constant"
+      },
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "name": "search",
+        "skipUrlSync": false,
+        "type": "textbox"
+      },
+      {
+        "current": {
+          "text": "false",
+          "value": "false"
+        },
+        "name": "debug",
+        "options": [
+          {
+            "selected": false,
+            "text": "true",
+            "value": "true"
+          },
+          {
+            "selected": true,
+            "text": "false",
+            "value": "false"
+          }
+        ],
+        "skipUrlSync": false,
+        "type": "switch"
+      },
+      {
+        "allowCustomValue": true,
+        "baseFilters": [],
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "defaultKeys": [],
+        "filters": [
+          {
+            "key": "namespace",
+            "value": "web",
+            "operator": "="
+          }
+        ],
+        "name": "filters",
+        "skipUrlSync": false,
+        "type": "adhoc"
+      },
+      {
+        "current": {
+          "text": "job",
+          "value": "job"
+        },
+        "datasource": {
+          "uid": "prometheus",
+          "type": "prometheus"
+        },
+        "multi": true,
+        "name": "groupby",
+        "skipUrlSync": false,
+        "type": "groupby"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true,
+    "nowDelay": "1m",
+    "quick_ranges": [
+      {
+        "to": "now",
+        "from": "now-2h",
+        "display": "Last 2 hours"
+      }
+    ],
+    "refresh_intervals": [
+      "10s",
+      "30s",
+      "1m"
+    ]
+  },
+  "timezone": "utc",
+  "title": "Features",
+  "uid": "v2-features",
+  "v2:spec.elements.panel-1.spec.subtitle": "a subtitle",
+  "v2:spec.elements.panel-8": {
+    "kind": "Panel",
+    "spec": {
+      "id": 8,
+      "data": {
+        "kind": "QueryGroup",
+        "spec": {
+          "queries": [
+            {
+              "kind": "PanelQuery",
+              "spec": {
+                "query": {
+                  "kind": "DataQuery",
+                  "spec": {
+                    "expr": "up"
+                  },
+                  "group": "prometheus",
+                  "version": "v0",
+                  "datasource": {
+                    "name": "prometheus"
+                  }
+                },
+                "refId": "A",
+                "hidden": false
+              }
+            }
+          ],
+          "queryOptions": {},
+          "transformations": []
+        }
+      },
+      "links": [],
+      "title": "Not placed anywhere",
+      "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+          "options": {},
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        "group": "timeseries",
+        "version": "13.3.0"
+      }
+    }
+  },
+  "v2:spec.layout.spec.rows[1].spec.layout.spec.columnWidthMode": "standard",
+  "v2:spec.layout.spec.rows[1].spec.layout.spec.fillScreen": true,
+  "v2:spec.layout.spec.rows[1].spec.layout.spec.items[3].spec.conditionalRendering": {
+    "kind": "ConditionalRenderingGroup",
+    "spec": {
+      "items": [
+        {
+          "kind": "ConditionalRenderingVariable",
+          "spec": {
+            "value": "prod",
+            "operator": "equals",
+            "variable": "env"
+          }
+        }
+      ],
+      "condition": "and",
+      "visibility": "show"
+    }
+  },
+  "v2:spec.layout.spec.rows[1].spec.layout.spec.matchRowHeights": false,
+  "weekStart": "monday"
+}

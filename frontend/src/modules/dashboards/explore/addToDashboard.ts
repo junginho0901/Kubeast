@@ -3,6 +3,7 @@
 // cluster and leave a dashboard.dashboard.create or .update row) — no route of its own. An existing dashboard is read again right before the save and saved at the
 // version it was read at, so a change someone made between is never written over (409, said as the service says it).
 
+import { canEditOr } from '../access'
 import { dashboardsApi } from '../api'
 import type { Dashboard, DashboardEnvelope, DashboardSummary, Panel } from '../model'
 import { newDashboard, slugOf, withPanelOnTop } from './explorePanel'
@@ -45,12 +46,12 @@ export async function addToDashboard(target: AddTarget, panel: Panel, message: s
 
 /**
  * The dashboards a panel of `cluster` may go to: those of that cluster or of the cluster each viewer picks (*), on
- * which the person holds resource.dashboard.write — the service's own rule for an update, read beforehand so the list
- * offers none it would refuse.
+ * which the person may make the update — the service's can_edit of each row, or its write on that cluster where the
+ * server answers none — so the list offers none it would refuse.
  */
 export function targetsFor(items: DashboardSummary[], cluster: string, mayWrite: (cluster: string) => boolean): DashboardSummary[] {
   return items
-    .filter((d) => !d.provisioned && (d.scope.cluster === cluster || d.scope.cluster === '*') && mayWrite(d.scope.cluster))
+    .filter((d) => !d.provisioned && (d.scope.cluster === cluster || d.scope.cluster === '*') && canEditOr(d, mayWrite(d.scope.cluster)))
     .sort((a, b) => a.title.localeCompare(b.title))
 }
 

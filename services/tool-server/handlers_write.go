@@ -95,11 +95,6 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 		if err != nil {
 			return "", err
 		}
-		if all && namespace != "" && namespace != noNamespace {
-			if err := everyOfNamespace(ctx, headers, resourceType, namespace); err != nil {
-				return "", err
-			}
-		}
 		cmdArgs := []string{"delete", resourceType}
 		if resourceName != "" {
 			cmdArgs = append(cmdArgs, resourceName)

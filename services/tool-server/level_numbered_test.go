@@ -6,13 +6,16 @@ import (
 	"testing"
 )
 
+// values as a k8s-service sends them for a level whose scale it does not know
+const threeOf900 = `"values":[{"value":"900","lines":3}]`
+
 // Lines that write their level as a number are not said to have no level field, and are not left to a text filter, which
 // finds no number.
 func TestANumberedLevelIsSaidWithHowToFilterIt(t *testing.T) {
 	for _, c := range []struct{ name, in string }{{"level", "json"}, {"severity", "logfmt"}} {
-		levels := `{"lines":4,"name":"",` + textF + `,"numbered":{"name":"` + c.name + `","in":"` + c.in + `","lines":3},"failed":""}`
+		levels := `{"lines":4,"name":"",` + textF + `,"numbered":{"name":"` + c.name + `","in":"` + c.in + `","lines":3,` + threeOf900 + `},"failed":""}`
 		want := "3 of 4 of "
-		how := "write their level as a number in " + c.name + ": filter on that number after | " + c.in + ". "
+		how := "write their level as a number in " + c.name + " (900 3). Which of these numbers are errors is not known"
 
 		m, _ := labelsAnswer(t, `,"levels":`+levels, map[string]interface{}{})
 		check := emptyCheckOf(t, `{app="a"} | level="error"`, `{"levels":`+levels+`}`)
@@ -28,7 +31,7 @@ func TestANumberedLevelIsSaidWithHowToFilterIt(t *testing.T) {
 		}
 		words, _ := decode(t, out)["counted_by"].(string)
 		for where, said := range map[string]string{"labels": note(m), "empty check": check, "word search": words} {
-			if !strings.Contains(said, want) || !strings.Contains(said, how) {
+			if !strings.Contains(said, want) || !strings.Contains(said, how) || !strings.Contains(said, "write it after | "+c.in+".") {
 				t.Errorf("%s: %q", where, said)
 			}
 			if strings.Contains(said, "lines read has a level field") || strings.Contains(said, "lines has a level field") || strings.Contains(said, "has a level field, so") {
@@ -43,7 +46,7 @@ func TestANumberedLevelOfSomeLinesLeavesTheOthersTheirFilters(t *testing.T) {
 	for _, c := range []struct{ name, in, parser, backend string }{
 		{"level", "json", "| json", "loki"}, {"severity", "logfmt", "| unpack_logfmt", "victorialogs"},
 	} {
-		numbered := `"numbered":{"name":"` + c.name + `","in":"` + c.in + `","lines":1}`
+		numbered := `"numbered":{"name":"` + c.name + `","in":"` + c.in + `","lines":1,` + threeOf900 + `}`
 		how := "1 of 4 of "
 		for _, stored := range []bool{false, true} {
 			levels := `{"lines":4,"name":"",` + textF + `,` + numbered + `,"failed":""}`
@@ -54,10 +57,10 @@ func TestANumberedLevelOfSomeLinesLeavesTheOthersTheirFilters(t *testing.T) {
 			m, _ := labelsAnswer(t, `,"levels":`+levels, map[string]interface{}{})
 			said := []string{note(m), emptyCheckOf(t, `{app="a"} | level="error"`, `{"backend":"`+c.backend+`","levels":`+levels+`}`)}
 			for i, s := range said {
-				if !strings.Contains(s, how) || !strings.Contains(s, c.name+": filter on that number after ") {
+				if !strings.Contains(s, how) || !strings.Contains(s, c.name+" (900 3). ") {
 					t.Errorf("stored=%v %d: %q", stored, i, s)
 				}
-				if i == 1 && !strings.Contains(s, c.parser+". ") {
+				if i == 1 && !strings.Contains(s, c.parser+".") {
 					t.Errorf("stored=%v parser: %q", stored, s)
 				}
 				if i == 0 && !strings.Contains(s, "text_filters") || i == 1 && !strings.Contains(s, `"E"`) {

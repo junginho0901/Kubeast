@@ -237,7 +237,7 @@ type cutFailure struct {
 	status string
 }
 
-// kubectlPrinted is what one kubectl run printed; a run that failed is its error.
+// kubectlPrinted is what one kubectl run printed; a run that failed is its error, beside what it had printed.
 func kubectlPrinted(ctx context.Context, input *string, args []string) ([]byte, error) {
 	argv, done, err := kubectlCommand(ctx, args)
 	if err != nil {
@@ -251,9 +251,9 @@ func kubectlPrinted(ctx context.Context, input *string, args []string) ([]byte, 
 			errText = err.Error()
 		}
 		if len(output) > outputMaxBytes {
-			return nil, cutFailure{error: kubectlFailed(errText), status: err.Error()}
+			return output, cutFailure{error: kubectlFailed(errText), status: err.Error()}
 		}
-		return nil, kubectlFailed(errText)
+		return output, kubectlFailed(errText)
 	}
 	return output, nil
 }

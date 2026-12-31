@@ -25,6 +25,7 @@ import { ReferenceGrantFilters } from './referencegrants/ReferenceGrantFilters'
 import { ReferenceGrantTable } from './referencegrants/ReferenceGrantTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -53,7 +54,7 @@ export default function ReferenceGrants() {
     staleTime: 30000,
   })
 
-  const { data: referenceGrants, isLoading } = useQuery({
+  const { data: listedReferenceGrants, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['gateway', 'referencegrants', selectedNamespace],
     queryFn: () => (
@@ -62,6 +63,8 @@ export default function ReferenceGrants() {
         : api.getReferenceGrants(selectedNamespace, false)
     ),
   })
+  const appFilter = useAppFilter('referencegrants', { namespace: selectedNamespace, rows: listedReferenceGrants, listKey: ['gateway', 'referencegrants', selectedNamespace] })
+  const referenceGrants = appFilter.rows
   const served = useKindServed('referencegrants')
   const canCreate = useCanCreate('resource.referencegrant.create', { group: 'gateway.networking.k8s.io', resource: 'referencegrants', namespace: selectedNamespace }) && served
 
@@ -154,7 +157,7 @@ export default function ReferenceGrants() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -174,7 +177,8 @@ export default function ReferenceGrants() {
       source: 'base' as const,
       summary: `${nsLabel} ReferenceGrant: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedReferenceGrants as unknown as Record<string, unknown>[], {
           total: sortedReferenceGrants.length,
@@ -189,14 +193,14 @@ export default function ReferenceGrants() {
         }),
       },
     }
-  }, [referenceGrants, pagedReferenceGrants, sortedReferenceGrants.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [referenceGrants, pagedReferenceGrants, sortedReferenceGrants.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['gateway', 'referencegrants', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['gateway', 'referencegrants', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllReferenceGrants(true)
-      : api.getReferenceGrants(selectedNamespace, true)))
+      : api.getReferenceGrants(selectedNamespace, true))))
 
   const createReferenceGrantYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -258,7 +262,10 @@ spec:
         namespaces={namespaces}
         searchPlaceholder={tr('referenceGrantsPage.searchPlaceholder', 'Search ReferenceGrants by name, namespace, from or to…')}
         allNamespacesLabel={tr('referenceGrantsPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         <Stat label={tr('referenceGrantsPage.stats.total', 'Total')} value={cards.total} />
@@ -276,27 +283,29 @@ spec:
         </p>
       )}
 
-      <ReferenceGrantTable
-        pagedReferenceGrants={pagedReferenceGrants}
-        sortedReferenceGrantsLength={sortedReferenceGrants.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <ReferenceGrantTable
+          pagedReferenceGrants={pagedReferenceGrants}
+          sortedReferenceGrantsLength={sortedReferenceGrants.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

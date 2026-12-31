@@ -11,6 +11,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -43,10 +44,12 @@ export default function PersistentVolumes() {
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const { data: pvs, isLoading } = useQuery({
+  const { data: listedPvs, isLoading } = useQuery({
     queryKey: ['storage', 'pvs'],
     queryFn: rowsFirst(() => api.getPVs()),
   })
+  const appFilter = useAppFilter('persistentvolumes', { namespace: 'all', rows: listedPvs, listKey: ['storage', 'pvs'] })
+  const pvs = appFilter.rows
   const canCreate = useCanCreate('resource.pv.create', { group: '', resource: 'persistentvolumes' })
 
   useKubeWatchList({
@@ -157,7 +160,7 @@ export default function PersistentVolumes() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery])
+  }, [searchQuery, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -179,7 +182,8 @@ export default function PersistentVolumes() {
       source: 'base' as const,
       summary: `${prefix}PV: ${total}${released ? `, Released ${released}` : ''}${failed ? `, Failed ${failed}` : ''}`,
       data: {
-        filters: { search: searchQuery || undefined },
+        filters: { search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, released, failed },
         ...summarizeList(pagedPVs as unknown as Record<string, unknown>[], {
           total: sortedPVs.length,
@@ -198,12 +202,12 @@ export default function PersistentVolumes() {
         }),
       },
     }
-  }, [pvs, pagedPVs, sortedPVs.length, currentPage, rowsPerPage, searchQuery])
+  }, [pvs, pagedPVs, sortedPVs.length, currentPage, rowsPerPage, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['storage', 'pvs'], () => api.getPVs()))
+    appFilter.refresh(() => refreshList(queryClient, ['storage', 'pvs'], () => api.getPVs())))
 
   const createPvYamlTemplate = useMemo(() => {
     return `apiVersion: v1
@@ -252,7 +256,10 @@ spec:
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         searchPlaceholder={tr('pvs.searchPlaceholder', 'Search PVs by name, status, StorageClass, reclaim policy, capacity, volume mode, source, driver, node affinity, claim or access mode…')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 shrink-0">
         <Stat className="whitespace-nowrap" label={tr('pvs.stats.total', 'Total')} value={cards.total} />
@@ -271,26 +278,28 @@ spec:
         </p>
       )}
 
-      <PVTable
-        pagedPVs={pagedPVs}
-        sortedPVsLength={sortedPVs.length}
-        isLoading={isLoading}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <PVTable
+          pagedPVs={pagedPVs}
+          sortedPVsLength={sortedPVs.length}
+          isLoading={isLoading || appFilter.reading}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

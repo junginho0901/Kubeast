@@ -84,6 +84,11 @@ func RegisterCluster(r chi.Router, h *handler.Handler) {
 	// Resource Graph (upgraded)
 	r.Get("/api/v1/resource-graph", h.GetResourceGraph)
 	r.Get("/api/v1/namespaces/{namespace}/resource-graph", h.GetNamespaceResourceGraph)
+	// One row for each application (the Applications screen)
+	r.Get("/api/v1/applications", h.GetApplications)
+	// which application each object of a list is in (the application filter)
+	r.Get("/api/v1/applications/members", h.GetAppMembers)
+	r.Get("/api/v1/applications/objects", h.GetApplicationObjects)
 	// its traffic lines (Hubble Relay or the Hubble metrics)
 	r.Get("/api/v1/networktraffic", h.NetworkTraffic)
 

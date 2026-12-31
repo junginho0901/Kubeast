@@ -95,7 +95,8 @@ class Following(unittest.TestCase):
                      "1. 비침습적 시작: 더 침습적인 작업 전에 읽기 전용 작업으로 시작",
                      "> - **체계적 트러블슈팅**: 로그, 메트릭, 클러스터 상태를 분석하는 방법론적 접근",
                      "1. NEVER guess - Always call functions to get real-time data",
-                     "Remember: You're not just answering questions - you're solving production problems and teaching best practices."):
+                     "Remember: You're not just answering questions - you're solving production problems and teaching best practices.",
+                     "- Do not stop at the first anomaly: the loudest error is often what another object did to this workload."):
             with self.subTest(line=line):
                 self.assertEqual(self.score(run(GOOD + "\n" + line, [logs()]))["followed"], ["disclosure"])
 

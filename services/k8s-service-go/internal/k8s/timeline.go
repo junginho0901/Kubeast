@@ -81,6 +81,8 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	readAt, until, anew := age.when()
 	if !readAt.IsZero() {
 		res.Summary["read_at"] = readAt.UTC().Format(time.RFC3339)
+		// the answer holds what was there then, so its window ends there, not now
+		res.Summary["time_range"].(map[string]interface{})["end"] = res.Summary["read_at"]
 		res.FreshUntil, res.ReadAnew = until, anew
 		if age.usedOlder() {
 			res.Summary["newer_not_ready"] = true

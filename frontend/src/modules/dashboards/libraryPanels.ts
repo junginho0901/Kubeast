@@ -3,12 +3,15 @@
 // library panel reaches every dashboard that uses it. The calls are the person's, and each write leaves an audit row.
 
 import { client } from '@/services/api/client'
+import type { EditAccess, EditFacts } from './access'
 import { variableAsLink } from './libraryVariables'
 import type { Dashboard, LibraryRef, Panel } from './model'
 
 export type LibraryVisibility = 'private' | 'shared'
 
-export interface LibraryPanelRow {
+export interface LibraryPanelRow extends EditFacts {
+  // the person may give it another owner; an older service leaves it out
+  can_transfer?: boolean
   id: string
   uid?: string
   name: string
@@ -22,7 +25,7 @@ export interface LibraryPanelRow {
   updated_at: string
 }
 
-export interface LibraryPanelEnvelope {
+export interface LibraryPanelEnvelope extends EditFacts {
   id: string
   uid?: string
   name: string
@@ -50,6 +53,8 @@ export interface LibraryBody {
   panel: Panel
   // an update: the version the library panel was read at
   version?: number
+  // named only when the person changes it: a server without "view only" refuses a field it does not know
+  edit_access?: EditAccess
 }
 
 const base = '/dashboards/library-panels'

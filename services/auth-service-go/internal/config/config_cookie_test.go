@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // COOKIE_SECURE decides the Secure attribute of the session and OIDC state
 // cookies. It is a deployment fact, not something to infer from a header a
@@ -33,4 +36,28 @@ func TestLoadCookieSecure(t *testing.T) {
 			t.Fatal("COOKIE_SECURE=false must win")
 		}
 	})
+}
+
+// A browser drops a prefixed cookie that is not Secure, so auth-service does not start with the two together.
+func TestAPrefixedCookieNameNeedsASecureCookie(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		secure bool
+		ok     bool
+	}{
+		{"kubeast.token", false, true},
+		{"kubeast.token", true, true},
+		{"__Host-kubeast.token", true, true},
+		{"__Secure-kubeast.token", true, true},
+		{"__Host-kubeast.token", false, false},
+		{"__Secure-kubeast.token", false, false},
+	} {
+		err := Config{PasswordLogin: "on", AuthCookieName: c.name, CookieSecure: c.secure}.Validate()
+		if (err == nil) != c.ok {
+			t.Errorf("%s, secure %v: %v", c.name, c.secure, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "AUTH_COOKIE_NAME") {
+			t.Errorf("the refusal does not name the setting: %v", err)
+		}
+	}
 }

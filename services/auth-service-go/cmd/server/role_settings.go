@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -68,6 +69,42 @@ func roleSettingNotes(cfg config.Config, roles []model.Role) []roleSettingNote {
 		}
 	}
 	return notes
+}
+
+// unregisteredAddonClusters is the clusters auth.oidc.clusterAddonGroupMapping names that are not in ids.
+func unregisteredAddonClusters(cfg config.Config, ids []string) []string {
+	var out []string
+	if !cfg.OIDC.Enabled {
+		return out
+	}
+	for _, grants := range cfg.OIDC.ClusterAddonGroupMapping {
+		for _, grant := range grants {
+			cluster, _, _ := strings.Cut(grant, ":")
+			if !slices.Contains(ids, cluster) && !slices.Contains(out, cluster) {
+				out = append(out, cluster)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// warnAddonClusters logs each once at start. The service starts either way: a cluster can be registered later.
+func warnAddonClusters(ctx context.Context, repo *repository.Repository, cfg config.Config) {
+	if handler.AddonGroupsWithoutEffect(cfg.OIDC) {
+		slog.Warn("auth.oidc.clusterAddonGroupPrefix and clusterAddonGroupMapping have no effect: they need syncRoles and a provider that sends groups")
+	}
+	if len(cfg.OIDC.ClusterAddonGroupMapping) == 0 {
+		return
+	}
+	ids, err := repo.ListClusterIDs(ctx)
+	if err != nil {
+		slog.Warn("addon groups: could not read the clusters to check the chart's cluster ids", "error", err)
+		return
+	}
+	for _, cluster := range unregisteredAddonClusters(cfg, ids) {
+		slog.Warn("auth.oidc.clusterAddonGroupMapping names a cluster that is not registered; its addon is skipped at sign-in", "cluster", cluster)
+	}
 }
 
 func sortedKeys(m map[string]string) []string {

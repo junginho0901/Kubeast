@@ -42,6 +42,8 @@ export interface OptionDef {
   min?: number
   max?: number
   // the section it is listed under
+  /** The value may be written as an object holding it under `fixed` (an XY chart's point size). */
+  fixedIn?: boolean
   group: 'legend' | 'tooltip' | 'draw' | 'axis' | 'thresholds' | 'value' | 'display' | 'columns' | 'lines'
   // the control is there only while another option stands at one of these values (what the other option shows, so its default counts),
   // or while a key the table has no control for (one of the pane's own switches) holds one of them (`dflt` where nothing is written)
@@ -63,7 +65,7 @@ const TRENDED: OptionKind[] = [...DRAWN, 'trend']
 export const OPTION_DEFS: OptionDef[] = [
   // a pie chart has its own switch for this one among the pie options
   { id: 'legend.show', kinds: [...DRAWN, ...LEGENDED], home: 'options', path: ['legend', 'showLegend'], type: 'bool', fallback: true, group: 'legend' },
-  { id: 'legend.mode', kinds: LEGEND_KINDS, home: 'options', path: ['legend', 'displayMode'], type: 'choice', choices: ['list', 'table'], fallback: 'list', group: 'legend' },
+  { id: 'legend.mode', kinds: [...LEGEND_KINDS, 'bargauge'], home: 'options', path: ['legend', 'displayMode'], type: 'choice', choices: ['list', 'table'], fallback: 'list', group: 'legend' },
   { id: 'legend.placement', kinds: [...DRAWN, ...LEGENDED], home: 'options', path: ['legend', 'placement'], type: 'choice', choices: ['bottom', 'right'], fallback: 'bottom', group: 'legend' },
   { id: 'pie.legendPlacement', kinds: ['piechart'], home: 'options', path: ['legend', 'placement'], type: 'choice', choices: ['bottom', 'right'], fallback: 'right', group: 'legend' },
   { id: 'legend.calcs', kinds: [...DRAWN, ...LEGENDED], home: 'options', path: ['legend', 'calcs'], type: 'calcs', choices: ['last', 'min', 'max', 'mean', 'sum'], fallback: '', group: 'legend' },
@@ -71,12 +73,13 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'legend.sortBy', kinds: [...DRAWN, ...LEGENDED], home: 'options', path: ['legend', 'sortBy'], type: 'text', fallback: '', group: 'legend' },
   { id: 'legend.sortDesc', kinds: [...DRAWN, ...LEGENDED], home: 'options', path: ['legend', 'sortDesc'], type: 'bool', fallback: false, group: 'legend' },
   // a number is px, a text is a CSS width such as "20%"
-  { id: 'legend.width', kinds: LEGEND_KINDS, home: 'options', path: ['legend', 'width'], type: 'text', fallback: '', group: 'legend' },
-  { id: 'legend.limit', kinds: LEGEND_KINDS, home: 'options', path: ['legend', 'limit'], type: 'number', min: 1, max: 1000, fallback: '', group: 'legend' },
-  { id: 'legend.overflow', kinds: LEGEND_KINDS, home: 'options', path: ['legend', 'overflow'], type: 'choice', choices: ['truncate', 'wrap'], fallback: 'truncate', group: 'legend' },
+  { id: 'legend.width', kinds: [...LEGEND_KINDS, 'bargauge'], home: 'options', path: ['legend', 'width'], type: 'text', fallback: '', group: 'legend' },
+  { id: 'legend.limit', kinds: [...LEGEND_KINDS, 'bargauge'], home: 'options', path: ['legend', 'limit'], type: 'number', min: 1, max: 1000, fallback: '', group: 'legend' },
+  { id: 'legend.overflow', kinds: [...LEGEND_KINDS, 'bargauge'], home: 'options', path: ['legend', 'overflow'], type: 'choice', choices: ['truncate', 'wrap'], fallback: 'truncate', group: 'legend' },
   // Grafana's bar gauge hides the legend until it is switched on, and puts it at the bottom
   { id: 'bargauge.legendShow', kinds: ['bargauge'], home: 'options', path: ['legend', 'showLegend'], type: 'bool', fallback: false, group: 'legend' },
   { id: 'bargauge.legendPlacement', kinds: ['bargauge'], home: 'options', path: ['legend', 'placement'], type: 'choice', choices: ['bottom', 'right'], fallback: 'bottom', group: 'legend' },
+  { id: 'bargauge.legendValues', kinds: ['bargauge'], home: 'options', path: ['legend', 'values'], type: 'calcs', choices: ['value', 'percent'], fallback: '', group: 'legend' },
   { id: 'tooltip.mode', kinds: [...TRENDED, 'xychart'], home: 'options', path: ['tooltip', 'mode'], type: 'choice', choices: ['multi', 'single', 'none'], fallback: 'multi', group: 'tooltip' },
   { id: 'tooltip.sort', kinds: DRAWN, home: 'options', path: ['tooltip', 'sort'], type: 'choice', choices: ['desc', 'asc', 'none'], fallback: 'desc', group: 'tooltip' },
   { id: 'tooltip.hideZeros', kinds: DRAWN, home: 'options', path: ['tooltip', 'hideZeros'], type: 'bool', fallback: false, group: 'tooltip' },
@@ -85,7 +88,7 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'draw.lineWidth', kinds: TRENDED, home: 'custom', path: ['lineWidth'], type: 'number', min: 1.5, max: 2, fallback: 1.5, group: 'draw' },
   { id: 'draw.fill', kinds: TRENDED, home: 'custom', path: ['fillOpacity'], type: 'number', min: 0, max: 100, fallback: 0, group: 'draw' },
   { id: 'draw.points', kinds: DRAWN, home: 'custom', path: ['showPoints'], type: 'choice', choices: ['auto', 'always', 'never'], fallback: 'auto', group: 'draw' },
-  { id: 'draw.pointSize', kinds: TRENDED, home: 'custom', path: ['pointSize'], type: 'number', min: 1, max: 20, fallback: 5, group: 'draw' },
+  { id: 'draw.pointSize', kinds: TRENDED, home: 'custom', path: ['pointSize'], type: 'number', min: 1, max: 40, fallback: 5, group: 'draw' },
   { id: 'draw.lineStyle', kinds: [...TRENDED, 'xychart'], home: 'custom', path: ['lineStyle', 'fill'], type: 'choice', choices: ['solid', 'dash', 'dot'], fallback: 'solid', group: 'draw' },
   { id: 'draw.barAlign', kinds: DRAWN, home: 'custom', path: ['barAlignment'], type: 'choice', choices: ['before', 'center', 'after'], codes: { before: -1, center: 0, after: 1 }, fallback: 'center', group: 'draw' },
   { id: 'draw.showValues', kinds: DRAWN, home: 'custom', path: ['showValues'], type: 'bool', fallback: false, group: 'draw' },
@@ -96,11 +99,14 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'hist.stack', kinds: ['histogram'], home: 'custom', path: ['stacking', 'mode'], type: 'choice', choices: ['none', 'normal', 'percent'], fallback: 'none', group: 'draw', alsoRead: { home: 'options', path: ['stacking'] } },
   { id: 'draw.nulls', kinds: [...TRENDED, 'state-timeline'], home: 'custom', path: ['spanNulls'], type: 'nullsGap', fallback: false, group: 'draw' },
   { id: 'draw.thresholds', kinds: DRAWN, home: 'custom', path: ['thresholdsStyle', 'mode'], type: 'choice', choices: ['off', 'line', 'area', 'line+area'], fallback: 'off', group: 'thresholds' },
-  { id: 'axis.scale', kinds: TRENDED, home: 'custom', path: ['scaleDistribution', 'type'], type: 'choice', choices: ['linear', 'log', 'symlog'], fallback: 'linear', group: 'axis' },
-  { id: 'axis.logBase', kinds: TRENDED, home: 'custom', path: ['scaleDistribution', 'log'], type: 'choice', choices: ['10', '2'], codes: { 10: 10, 2: 2 }, fallback: '10', group: 'axis', when: { id: 'axis.scale', is: ['log'] } },
-  { id: 'axis.linearThreshold', kinds: TRENDED, home: 'custom', path: ['scaleDistribution', 'linearThreshold'], type: 'number', min: 0.000001, fallback: 1, group: 'axis', when: { id: 'axis.scale', is: ['symlog'] } },
+  // Kubeast's own switches: without the key the panel draws as before
+  { id: 'draw.thresholdLine', kinds: ['timeseries', 'trend'], home: 'options', path: ['kubeast.draw', 'thresholdLine'], type: 'choice', choices: ['dashed', 'solid'], fallback: 'dashed', group: 'thresholds' },
+  { id: 'draw.axisText', kinds: ['timeseries', 'trend'], home: 'options', path: ['kubeast.draw', 'axisText'], type: 'choice', choices: ['number', 'mapped'], fallback: 'number', group: 'draw' },
+  { id: 'axis.scale', kinds: [...TRENDED, 'barchart'], home: 'custom', path: ['scaleDistribution', 'type'], type: 'choice', choices: ['linear', 'log', 'symlog'], fallback: 'linear', group: 'axis' },
+  { id: 'axis.logBase', kinds: [...TRENDED, 'barchart'], home: 'custom', path: ['scaleDistribution', 'log'], type: 'choice', choices: ['10', '2'], codes: { 10: 10, 2: 2 }, fallback: '10', group: 'axis', when: { id: 'axis.scale', is: ['log'] } },
+  { id: 'axis.linearThreshold', kinds: [...TRENDED, 'barchart'], home: 'custom', path: ['scaleDistribution', 'linearThreshold'], type: 'number', min: 0.000001, fallback: 1, group: 'axis', when: { id: 'axis.scale', is: ['symlog'] } },
   // a fixed width of the axis in px, its grid lines (on unless off), its border line and the colour of its text
-  { id: 'axis.width', kinds: TRENDED, home: 'custom', path: ['axisWidth'], type: 'number', min: 1, max: 1000, fallback: '', group: 'axis' },
+  { id: 'axis.width', kinds: [...TRENDED, 'barchart'], home: 'custom', path: ['axisWidth'], type: 'number', min: 1, max: 1000, fallback: '', group: 'axis' },
   { id: 'axis.gridShow', kinds: TRENDED, home: 'custom', path: ['axisGridShow'], type: 'bool', fallback: true, group: 'axis' },
   { id: 'axis.borderShow', kinds: TRENDED, home: 'custom', path: ['axisBorderShow'], type: 'bool', fallback: false, group: 'axis' },
   { id: 'axis.colorMode', kinds: TRENDED, home: 'custom', path: ['axisColorMode'], type: 'choice', choices: ['text', 'series'], fallback: 'text', group: 'axis' },
@@ -114,24 +120,30 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'tooltip.showPercent', kinds: DRAWN, home: 'ext', path: ['kubeast.tooltip', 'showPercent'], type: 'bool', fallback: false, group: 'tooltip' },
   { id: 'tooltip.sharedMode', kinds: DRAWN, home: 'ext', path: ['kubeast.tooltip', 'sharedMode'], type: 'choice', choices: ['all', 'filtered'], fallback: 'all', group: 'tooltip' },
   // what the distribution kinds' tooltip says (a heatmap's can draw the column's histogram and the colour scale)
-  { id: 'dist.tooltipMode', kinds: ['barchart', 'histogram', 'piechart', 'heatmap'], home: 'options', path: ['tooltip', 'mode'], type: 'choice', choices: ['single', 'multi', 'none'], fallback: 'single', group: 'tooltip' },
+  { id: 'dist.tooltipMode', kinds: ['barchart', 'histogram', 'piechart', 'heatmap', 'candlestick'], home: 'options', path: ['tooltip', 'mode'], type: 'choice', choices: ['single', 'multi', 'none'], fallback: 'single', group: 'tooltip' },
+  { id: 'dist.tooltipSort', kinds: ['barchart', 'piechart'], home: 'options', path: ['tooltip', 'sort'], type: 'choice', choices: ['none', 'desc', 'asc'], fallback: 'none', group: 'tooltip' },
+  { id: 'dist.hideZeros', kinds: ['barchart', 'piechart'], home: 'options', path: ['tooltip', 'hideZeros'], type: 'bool', fallback: false, group: 'tooltip' },
+  { id: 'heat.tooltipWidth', kinds: ['heatmap'], home: 'options', path: ['tooltip', 'maxWidth'], type: 'number', min: 1, max: 2000, fallback: '', group: 'tooltip' },
+  { id: 'heat.tooltipHeight', kinds: ['heatmap'], home: 'options', path: ['tooltip', 'maxHeight'], type: 'number', min: 1, max: 2000, fallback: '', group: 'tooltip' },
   { id: 'heat.tooltipHistogram', kinds: ['heatmap'], home: 'options', path: ['tooltip', 'yHistogram'], type: 'bool', fallback: false, group: 'tooltip' },
   { id: 'heat.tooltipScale', kinds: ['heatmap'], home: 'options', path: ['tooltip', 'showColorScale'], type: 'bool', fallback: false, group: 'tooltip' },
   // XY chart: how a point and its line are drawn (fieldConfig.defaults.custom)
   { id: 'xy.show', kinds: ['xychart'], home: 'custom', path: ['show'], type: 'choice', choices: ['points', 'lines', 'points+lines'], fallback: 'points', group: 'draw' },
   { id: 'xy.pointShape', kinds: ['xychart'], home: 'custom', path: ['pointShape'], type: 'choice', choices: ['circle', 'square'], fallback: 'circle', group: 'draw' },
-  { id: 'xy.pointSize', kinds: ['xychart'], home: 'custom', path: ['pointSize'], type: 'number', min: 3, max: 16, fallback: 6, group: 'draw' },
+  { id: 'xy.pointSize', kinds: ['xychart'], home: 'custom', path: ['pointSize'], type: 'number', min: 3, max: 16, fallback: 6, group: 'draw', fixedIn: true },
   { id: 'xy.pointStrokeWidth', kinds: ['xychart'], home: 'custom', path: ['pointStrokeWidth'], type: 'number', min: 0, max: 6, fallback: 0, group: 'draw' },
   { id: 'xy.lineWidth', kinds: ['xychart'], home: 'custom', path: ['lineWidth'], type: 'number', min: 0.5, max: 8, fallback: 1.5, group: 'draw' },
   { id: 'xy.fill', kinds: ['xychart'], home: 'custom', path: ['fillOpacity'], type: 'number', min: 0, max: 100, fallback: 100, group: 'draw' },
   // state timeline and status history: the fill under the words and the outline (what a state is drawn with is held to what stays readable)
   { id: 'state.fill', kinds: ['state-timeline', 'status-history'], home: 'custom', path: ['fillOpacity'], type: 'number', min: 10, max: 40, fallback: 40, group: 'draw' },
   { id: 'state.lineWidth', kinds: ['state-timeline', 'status-history'], home: 'custom', path: ['lineWidth'], type: 'number', min: 1, max: 2, fallback: 1, group: 'draw' },
+  { id: 'state.cells', kinds: ['status-history'], home: 'options', path: ['kubeast.draw', 'cells'], type: 'choice', choices: ['capped', 'width'], fallback: 'capped', group: 'display' },
   { id: 'state.perPage', kinds: ['state-timeline', 'status-history'], home: 'options', path: ['perPage'], type: 'number', min: 1, max: 50, fallback: 20, group: 'display' },
   // bar chart and histogram: the outline, the fill (none keeps a solid bar) and the value transform
   { id: 'bar.lineWidth', kinds: ['barchart'], home: 'custom', path: ['lineWidth'], type: 'number', min: 0, max: 10, fallback: '', group: 'draw' },
   { id: 'bar.fill', kinds: ['barchart'], home: 'custom', path: ['fillOpacity'], type: 'number', min: 0, max: 100, fallback: '', group: 'draw' },
   { id: 'bar.transform', kinds: ['barchart'], home: 'custom', path: ['transform'], type: 'choice', choices: ['none', 'negative-Y', 'constant'], fallback: 'none', group: 'draw' },
+  { id: 'hist.lineWidth', kinds: ['histogram'], home: 'custom', path: ['lineWidth'], type: 'number', min: 0, max: 10, fallback: '', group: 'draw' },
   { id: 'hist.fill', kinds: ['histogram'], home: 'custom', path: ['fillOpacity'], type: 'number', min: 0, max: 100, fallback: '', group: 'draw' },
   // the colour of a time series' line under a scheme that runs along the value: of its last, lowest or highest value; the colours group of the pane holds it (no `kinds`: the group of its kind does not list it)
   { id: 'colour.seriesBy', kinds: [], home: 'ext', path: ['fieldConfig.defaults.color', 'seriesBy'], type: 'choice', choices: ['last', 'min', 'max'], fallback: 'last', group: 'display' },
@@ -160,11 +172,29 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'pie.values', kinds: ['piechart'], home: 'options', path: ['reduceOptions', 'values'], type: 'bool', fallback: false, group: 'value' },
   { id: 'pie.limit', kinds: ['piechart'], home: 'options', path: ['reduceOptions', 'limit'], type: 'number', min: 1, max: 1000, fallback: '', group: 'value', when: { id: 'pie.values', is: [true] } },
   { id: 'pie.showTotal', kinds: ['piechart'], home: 'options', path: ['showTotal'], type: 'bool', fallback: false, group: 'display', when: { home: 'options', path: ['pieType'], is: ['donut'], dflt: 'pie' } },
+  { id: 'pie.sort', kinds: ['piechart'], home: 'options', path: ['sort'], type: 'choice', choices: ['none', 'desc', 'asc'], fallback: 'none', group: 'value' },
+  // one bar or slice per value of each series instead of one figure per series
+  { id: 'draw.eachValue', kinds: ['piechart', 'barchart'], home: 'options', path: ['kubeast.draw', 'eachValue'], type: 'bool', fallback: false, group: 'value' },
+  { id: 'bar.limit', kinds: ['barchart'], home: 'options', path: ['reduceOptions', 'limit'], type: 'number', min: 1, max: 1000, fallback: 25, group: 'value', when: { id: 'draw.eachValue', is: [true] } },
+  { id: 'bar.autoValues', kinds: ['barchart'], home: 'options', path: ['kubeast.draw', 'autoValues'], type: 'choice', choices: ['count', 'width'], fallback: 'count', group: 'display' },
+  { id: 'bar.radius', kinds: ['barchart'], home: 'options', path: ['barRadius'], type: 'number', min: 0, max: 0.5, fallback: 0, group: 'draw' },
+  { id: 'bar.colorByField', kinds: ['barchart'], home: 'options', path: ['colorByField'], type: 'text', fallback: '', group: 'display' },
+  { id: 'bar.gridShow', kinds: ['barchart'], home: 'custom', path: ['axisGridShow'], type: 'bool', fallback: false, group: 'axis' },
+  // text sizes in pixels; left empty the text is fitted to the tile
+  { id: 'size.title', kinds: ['stat', 'gauge', 'bargauge', 'barchart'], home: 'options', path: ['text', 'titleSize'], type: 'number', min: 8, max: 200, fallback: '', group: 'display' },
+  { id: 'size.value', kinds: ['stat', 'gauge', 'bargauge', 'barchart'], home: 'options', path: ['text', 'valueSize'], type: 'number', min: 8, max: 200, fallback: '', group: 'display' },
+  { id: 'size.percent', kinds: ['stat'], home: 'options', path: ['text', 'percentSize'], type: 'number', min: 8, max: 200, fallback: '', group: 'display', when: { id: 'stat.percentChange', is: [true] } },
+  { id: 'gauge.gradient', kinds: ['gauge'], home: 'options', path: ['effects', 'gradient'], type: 'bool', fallback: false, group: 'display' },
+  { id: 'heat.colorMode', kinds: ['heatmap'], home: 'options', path: ['color', 'mode'], type: 'choice', choices: ['opacity', 'scheme'], fallback: 'opacity', group: 'display' },
+  { id: 'heat.scheme', kinds: ['heatmap'], home: 'options', path: ['color', 'scheme'], type: 'text', fallback: '', group: 'display', when: { id: 'heat.colorMode', is: ['scheme'] } },
+  { id: 'heat.yPlacement', kinds: ['heatmap'], home: 'options', path: ['yAxis', 'axisPlacement'], type: 'choice', choices: ['left', 'right', 'hidden'], fallback: 'left', group: 'axis' },
+  { id: 'heat.yWidth', kinds: ['heatmap'], home: 'options', path: ['yAxis', 'axisWidth'], type: 'number', min: 1, max: 1000, fallback: '', group: 'axis' },
+  { id: 'heat.yLabel', kinds: ['heatmap'], home: 'options', path: ['yAxis', 'axisLabel'], type: 'text', fallback: '', group: 'axis' },
   // stat, gauge and bar gauge: one tile a value (up to the limit) or one a series, and the tiles' direction
   { id: 'value.values', kinds: ['stat', 'gauge', 'bargauge'], home: 'options', path: ['reduceOptions', 'values'], type: 'bool', fallback: false, group: 'value' },
   { id: 'value.limit', kinds: ['stat', 'gauge', 'bargauge'], home: 'options', path: ['reduceOptions', 'limit'], type: 'number', min: 1, max: 1000, fallback: 25, group: 'value', when: { id: 'value.values', is: [true] } },
   // a series' name, or /expression/ for the ones whose name matches
-  { id: 'value.fields', kinds: ['stat', 'gauge', 'bargauge'], home: 'options', path: ['reduceOptions', 'fields'], type: 'text', fallback: '', group: 'value' },
+  { id: 'value.fields', kinds: ['stat', 'gauge', 'bargauge', 'piechart'], home: 'options', path: ['reduceOptions', 'fields'], type: 'text', fallback: '', group: 'value' },
   { id: 'value.orientation', kinds: ['stat', 'gauge', 'bargauge'], home: 'options', path: ['orientation'], type: 'choice', choices: ['auto', 'horizontal', 'vertical'], fallback: 'auto', group: 'display' },
   { id: 'stat.justify', kinds: ['stat'], home: 'options', path: ['justifyMode'], type: 'choice', choices: ['auto', 'center'], fallback: 'auto', group: 'display' },
   { id: 'stat.wide', kinds: ['stat'], home: 'options', path: ['wideLayout'], type: 'bool', fallback: true, group: 'display', when: { id: 'stat.textMode', is: ['value_and_name'] } },
@@ -184,22 +214,22 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'gauge.minHeight', kinds: ['gauge'], home: 'options', path: ['minVizHeight'], type: 'number', min: 1, max: 2000, fallback: 75, group: 'display', when: [{ id: 'gauge.sizing', is: ['manual'] }, { id: 'value.orientation', is: ['horizontal'] }] },
   { id: 'bargauge.minWidth', kinds: ['bargauge'], home: 'options', path: ['minVizWidth'], type: 'number', min: 1, max: 2000, fallback: 8, group: 'display', when: [{ id: 'bargauge.sizing', is: ['manual'] }, { id: 'value.orientation', is: ['vertical'] }] },
   { id: 'bargauge.minHeight', kinds: ['bargauge'], home: 'options', path: ['minVizHeight'], type: 'number', min: 1, max: 2000, fallback: 16, group: 'display', when: [{ id: 'bargauge.sizing', is: ['manual'] }, { id: 'value.orientation', is: ['auto', 'horizontal'] }] },
-  { id: 'bargauge.namePlacement', kinds: ['bargauge'], home: 'options', path: ['namePlacement'], type: 'choice', choices: ['left', 'top', 'hidden'], fallback: 'left', group: 'display' },
+  { id: 'bargauge.namePlacement', kinds: ['bargauge'], home: 'options', path: ['namePlacement'], type: 'choice', choices: ['auto', 'left', 'top', 'hidden'], fallback: 'left', group: 'display' },
   { id: 'bargauge.showUnfilled', kinds: ['bargauge'], home: 'options', path: ['showUnfilled'], type: 'bool', fallback: true, group: 'display' },
-  { id: 'bargauge.valueMode', kinds: ['bargauge'], home: 'options', path: ['valueMode'], type: 'choice', choices: ['color', 'hidden'], fallback: 'color', group: 'display' },
-  { id: 'axis.label', kinds: DRAWN, home: 'custom', path: ['axisLabel'], type: 'text', fallback: '', group: 'axis' },
+  { id: 'bargauge.valueMode', kinds: ['bargauge'], home: 'options', path: ['valueMode'], type: 'choice', choices: ['text', 'color', 'hidden'], fallback: 'text', group: 'display' },
+  { id: 'axis.label', kinds: [...DRAWN, 'barchart'], home: 'custom', path: ['axisLabel'], type: 'text', fallback: '', group: 'axis' },
   { id: 'axis.softMin', kinds: [...TRENDED, 'barchart'], home: 'custom', path: ['axisSoftMin'], type: 'number', fallback: '', group: 'axis' },
   { id: 'axis.softMax', kinds: [...TRENDED, 'barchart'], home: 'custom', path: ['axisSoftMax'], type: 'number', fallback: '', group: 'axis' },
   { id: 'draw.centerZero', kinds: [...DRAWN, 'barchart'], home: 'custom', path: ['axisCenteredZero'], type: 'bool', fallback: false, group: 'axis' },
-  { id: 'axis.placement', kinds: DRAWN, home: 'custom', path: ['axisPlacement'], type: 'choice', choices: ['auto', 'left', 'right', 'hidden'], fallback: 'auto', group: 'axis' },
+  { id: 'axis.placement', kinds: [...DRAWN, 'barchart'], home: 'custom', path: ['axisPlacement'], type: 'choice', choices: ['auto', 'left', 'right', 'hidden'], fallback: 'auto', group: 'axis' },
   { id: 'stat.calcs', kinds: ['stat', 'gauge', 'bargauge'], home: 'options', path: ['reduceOptions', 'calcs'], type: 'calc1', choices: [...CALCS], fallback: 'lastNotNull', group: 'value' },
-  { id: 'stat.colorMode', kinds: ['stat'], home: 'options', path: ['colorMode'], type: 'choice', choices: ['value', 'background', 'none'], fallback: 'value', group: 'display' },
+  { id: 'stat.colorMode', kinds: ['stat'], home: 'options', path: ['colorMode'], type: 'choice', choices: ['value', 'background', 'background_solid', 'none'], fallback: 'value', group: 'display' },
   { id: 'stat.graphMode', kinds: ['stat'], home: 'options', path: ['graphMode'], type: 'choice', choices: ['area', 'none'], fallback: 'area', group: 'display' },
   { id: 'stat.textMode', kinds: ['stat'], home: 'options', path: ['textMode'], type: 'choice', choices: ['auto', 'value', 'value_and_name', 'name', 'none'], fallback: 'auto', group: 'display' },
   { id: 'gauge.shape', kinds: ['gauge'], home: 'options', path: ['shape'], type: 'choice', choices: ['gauge', 'circle'], fallback: 'gauge', group: 'display' },
   { id: 'gauge.barWidth', kinds: ['gauge'], home: 'options', path: ['barWidthFactor'], type: 'number', min: 0.1, max: 1, fallback: 1, group: 'display' },
   { id: 'gauge.markers', kinds: ['gauge'], home: 'options', path: ['showThresholdMarkers'], type: 'bool', fallback: true, group: 'display' },
-  { id: 'bar.mode', kinds: ['bargauge'], home: 'options', path: ['displayMode'], type: 'choice', choices: ['basic', 'lcd'], fallback: 'basic', group: 'display' },
+  { id: 'bar.mode', kinds: ['bargauge'], home: 'options', path: ['displayMode'], type: 'choice', choices: ['basic', 'lcd', 'gradient'], fallback: 'basic', group: 'display' },
   { id: 'table.header', kinds: ['table'], home: 'options', path: ['showHeader'], type: 'bool', fallback: true, group: 'columns' },
   { id: 'table.footer', kinds: ['table'], home: 'options', path: ['footer', 'show'], type: 'bool', fallback: false, group: 'columns' },
   { id: 'table.footerCalc', kinds: ['table'], home: 'options', path: ['footer', 'reducer'], type: 'calcs', choices: [...CALCS], fallback: 'sum', group: 'columns' },
@@ -231,7 +261,7 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'logs.prettify', kinds: ['logs'], home: 'options', path: ['prettifyLogMessage'], type: 'bool', fallback: false, group: 'lines' },
   { id: 'logs.dedup', kinds: ['logs'], home: 'options', path: ['dedupStrategy'], type: 'choice', choices: ['none', 'exact', 'numbers', 'signature'], fallback: 'none', group: 'lines' },
   { id: 'logs.resolution', kinds: ['logs'], home: 'options', path: ['timestampResolution'], type: 'choice', choices: ['none', 'ms', 'ns'], fallback: 'none', group: 'lines' },
-  { id: 'logs.level', kinds: ['logs'], home: 'options', path: ['showLogLevel'], type: 'bool', fallback: true, group: 'lines' },
+  { id: 'logs.level', kinds: ['logs'], home: 'options', path: ['showLevel'], type: 'bool', fallback: true, group: 'lines', alsoRead: { home: 'options', path: ['showLogLevel'] } },
   { id: 'logs.fontSize', kinds: ['logs'], home: 'options', path: ['fontSize'], type: 'choice', choices: ['default', 'small'], fallback: 'default', group: 'lines' },
   // without the key every line shows all its labels; with it (true or false) the labels column holds the ones the lines do not share, and true adds the shared ones above
   { id: 'logs.labelRule', kinds: ['logs'], home: 'options', path: ['showCommonLabels'], type: 'tri', choices: ['all', 'unique', 'common'], fallback: 'all', group: 'lines' },
@@ -241,6 +271,17 @@ export const OPTION_DEFS: OptionDef[] = [
   { id: 'logs.details', kinds: ['logs'], home: 'options', path: ['enableLogDetails'], type: 'bool', fallback: true, group: 'lines' },
   { id: 'logs.detailsMode', kinds: ['logs'], home: 'options', path: ['detailsMode'], type: 'choice', choices: ['sidebar', 'inline'], fallback: 'sidebar', group: 'lines', when: { id: 'logs.details', is: [true] } },
   { id: 'logs.order', kinds: ['logs'], home: 'options', path: ['sortOrder'], type: 'choice', choices: ['Descending', 'Ascending'], fallback: 'Descending', group: 'lines' },
+  { id: 'logs.controls', kinds: ['logs'], home: 'options', path: ['showControls'], type: 'bool', fallback: true, group: 'lines' },
+  // switches: ticks, grid lines and a titled y axis (and the axis settings below, which these kinds read only with it); marks on a candlestick
+  { id: 'draw.axes', kinds: ['histogram', 'candlestick', 'xychart', 'trend'], home: 'options', path: ['kubeast.draw', 'axes'], type: 'bool', fallback: false, group: 'axis' },
+  { id: 'draw.marks', kinds: ['candlestick'], home: 'options', path: ['kubeast.draw', 'marks'], type: 'bool', fallback: false, group: 'draw' },
+  { id: 'axes.label', kinds: ['histogram', 'candlestick', 'xychart', 'trend'], home: 'custom', path: ['axisLabel'], type: 'text', fallback: '', group: 'axis', when: { id: 'draw.axes', is: [true] } },
+  { id: 'axes.width', kinds: ['histogram', 'candlestick', 'xychart'], home: 'custom', path: ['axisWidth'], type: 'number', min: 1, max: 1000, fallback: '', group: 'axis', when: { id: 'draw.axes', is: [true] } },
+  { id: 'axes.gridShow', kinds: ['histogram', 'candlestick', 'xychart'], home: 'custom', path: ['axisGridShow'], type: 'bool', fallback: true, group: 'axis', when: { id: 'draw.axes', is: [true] } },
+  // Kubeast's own switches: each changes what a key above draws, and without it the panel draws as before
+  { id: 'logs.streamLabels', kinds: ['logs'], home: 'options', path: ['kubeast.draw', 'labels'], type: 'choice', choices: ['fixed', 'unique'], fallback: 'fixed', group: 'lines', when: { id: 'logs.labels', is: [true] } },
+  { id: 'logs.fieldsOnly', kinds: ['logs'], home: 'options', path: ['kubeast.draw', 'fieldsOnly'], type: 'bool', fallback: false, group: 'lines' },
+  { id: 'logs.dedupRule', kinds: ['logs'], home: 'options', path: ['kubeast.draw', 'dedup'], type: 'choice', choices: ['console', 'grafana'], fallback: 'console', group: 'lines', when: { id: 'logs.dedup', is: ['exact', 'signature'] } },
 ]
 
 export const optionsFor = (kind: string): OptionDef[] => OPTION_DEFS.filter((d) => (d.kinds as string[]).includes(kind))
@@ -286,6 +327,15 @@ export function optionsBag(text: string): Bag | null {
 }
 
 /** The form with one option written: into the options text or the draw settings, whichever holds it; null where the options text is not an object. */
+export function writeOption(form: PanelForm, def: OptionDef, value: unknown): Partial<PanelForm> | null {
+  const change = withOption(form, def, value)
+  // formatting lines wraps them too: turning wrap off turns off the formatting the import wrote for it, else the switch would seem dead
+  const bag = optionsBag(form.options)
+  if (!change || def.id !== 'logs.wrap' || value === true || !form.formattingWritten || bag?.wrapLogMessage !== true || bag.prettifyLogMessage !== true) return change
+  const next = { ...form, ...change }
+  return { ...change, ...withOption(next, OPTION_DEFS.find((d) => d.id === 'logs.prettify')!, false) }
+}
+
 export function withOption(form: PanelForm, def: OptionDef, value: unknown): Partial<PanelForm> | null {
   if (def.alsoRead) {
     // the place the drawing falls back to is taken out, so what the control shows is what is drawn
@@ -295,6 +345,7 @@ export function withOption(form: PanelForm, def: OptionDef, value: unknown): Par
     const rest = withOption({ ...form, ...own }, { ...def, alsoRead: undefined, home: other.home, path: other.path }, undefined)
     return rest ? { ...own, ...rest } : own
   }
+  if (def.fixedIn && isBag(readAt(form.custom, def.path))) return { custom: writeAt(form.custom, [...def.path, 'fixed'], value) }
   if (def.home === 'custom') return { custom: writeAt(form.custom, def.path, value) }
   if (def.home === 'ext') return { extra: writeAt(form.extra, def.path, value) }
   const bag = optionsBag(form.options)
@@ -326,6 +377,10 @@ export function rawIn(form: PanelForm, def: OptionDef): unknown {
   if (def.alsoRead) {
     const own = rawIn(form, { ...def, alsoRead: undefined })
     return own !== undefined ? own : rawIn(form, { ...def, alsoRead: undefined, home: def.alsoRead.home, path: def.alsoRead.path })
+  }
+  if (def.fixedIn) {
+    const raw = readAt(form.custom, def.path)
+    return isBag(raw) ? raw.fixed : raw
   }
   if (def.home === 'custom') return readAt(form.custom, def.path)
   if (def.home === 'ext') return readAt(form.extra, def.path)

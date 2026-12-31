@@ -34,6 +34,8 @@ export interface ClusterUserRole {
   expires_at?: string
   // A namespace-scoped grant's list; absent = the whole cluster.
   namespaces?: string[]
+  // Stored addons (utils/clusterAddons), in effect or not; older servers omit it.
+  addons?: string[] | null
 }
 
 // One of a user's grants, with its scope and expiry (GET …/cluster-grants).
@@ -42,6 +44,7 @@ export interface UserClusterGrant {
   role: string
   expires_at?: string
   namespaces?: string[]
+  addons?: string[] | null
 }
 
 // GET /auth/admin/users answers at most 200 users a page, newest first, with no total and no next-page mark,
@@ -88,7 +91,7 @@ export const adminApi = {
     await client.delete(`/auth/admin/organizations/${id}`)
   },
 
-  adminCreateUser: async (request: { name: string; email: string; password: string; role_id: number; team?: string }): Promise<Member> => {
+  adminCreateUser: async (request: { name: string; email: string; password: string; role_id: number; team?: string; must_change_password?: boolean }): Promise<Member> => {
     const { data } = await client.post('/auth/admin/users', request)
     return data
   },
@@ -100,7 +103,7 @@ export const adminApi = {
   },
 
   // 200 when everyone was created, 207 when someone was not; a failed write that left nobody created is 500 with the same lists.
-  adminBulkCreateUsers: async (users: Array<{ name: string; email: string; password: string; role_id: number; team?: string }>): Promise<BulkCreateAnswer> => {
+  adminBulkCreateUsers: async (users: Array<{ name: string; email: string; password: string; role_id: number; team?: string; must_change_password?: boolean }>): Promise<BulkCreateAnswer> => {
     const { data } = await client.post('/auth/admin/users/bulk', { users })
     return data
   },
@@ -180,8 +183,14 @@ export const adminApi = {
 
   // namespaces limits the grant to those namespaces (at most 50); omitted or
   // empty = the whole cluster.
-  setUserClusterRole: async (userId: string, clusterId: string, role: string, namespaces?: string[]): Promise<void> => {
-    await client.put(`/auth/admin/users/${userId}/cluster-roles/${clusterId}`, { role, namespaces: namespaces ?? [] })
+  setUserClusterRole: async (userId: string, clusterId: string, role: string, namespaces?: string[]): Promise<{ addons?: string[] | null }> => {
+    const { data } = await client.put(`/auth/admin/users/${userId}/cluster-roles/${clusterId}`, { role, namespaces: namespaces ?? [] })
+    return data ?? {}
+  },
+
+  // Replaces the addons of a grant; [] removes all. The user signs in again.
+  setUserClusterAddons: async (userId: string, clusterId: string, addons: string[]): Promise<void> => {
+    await client.put(`/auth/admin/users/${userId}/cluster-addons/${clusterId}`, { addons })
   },
 
   getUserClusterGrants: async (userId: string): Promise<UserClusterGrant[]> => {

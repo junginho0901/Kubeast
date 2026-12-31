@@ -307,8 +307,12 @@ func credentialsRefusal(w http.ResponseWriter, err error) map[string]any {
 	return map[string]any{
 		"code":    codeClusterCredentials,
 		"cluster": id,
-		"detail":  "cluster " + id + " refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)",
+		"detail":  credentialsDetail(id),
 	}
+}
+
+func credentialsDetail(id string) string {
+	return "cluster " + id + " refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)"
 }
 
 // handleError sends an appropriate error response based on the error message.

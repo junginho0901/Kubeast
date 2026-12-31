@@ -64,7 +64,7 @@ export function patchWithPreset(panel: Panel, patch: QuickPatch, style: PanelSty
 /** Whether a patch changes anything of the panel. */
 export const quickEditChanged = (panel: Panel, patch: QuickPatch): boolean => quickEditApply(panel, patch) !== panel
 
-export type QuickSave = { kind: 'saved' } | { kind: 'conflict'; reason: string } | { kind: 'refused'; reason: string }
+export type QuickSave = { kind: 'saved' } | { kind: 'conflict'; reason: string } | { kind: 'refused'; reason: string; viewOnly?: boolean }
 
 /**
  * Writes the panel into the dashboard through the dashboard's own save (the check first, the update at the version read,
@@ -80,7 +80,7 @@ export async function saveQuickEdit(
   const result: SaveOutcome = await saveDashboard(api, { id: i.id, dashboard, visibility: i.visibility, message: `Quick edit: ${i.name}` })
   if (result.kind === 'saved') return { kind: 'saved' }
   if (result.kind === 'conflict') return { kind: 'conflict', reason: result.reason }
-  return { kind: 'refused', reason: result.kind === 'invalid' ? result.problems.map((x) => x.message).join('; ') : result.reason }
+  return { kind: 'refused', reason: result.kind === 'invalid' ? result.problems.map((x) => x.message).join('; ') : result.reason, ...(result.kind === 'refused' && result.viewOnly ? { viewOnly: true } : {}) }
 }
 
 type Bag = Record<string, unknown>

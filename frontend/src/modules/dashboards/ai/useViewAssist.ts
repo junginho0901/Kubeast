@@ -7,7 +7,7 @@ import { useAIState } from '@/hooks/usePrometheusQuery'
 import { api } from '@/services/api'
 import { hasPermission, parsePermissions } from '@/utils/permissions'
 import { uiLang } from '@/utils/uiLang'
-import { changesOn } from '../access'
+import { changesDashboard, type EditFacts } from '../access'
 import { panelForm } from '../edit/draft'
 import type { Panel } from '../model'
 import type { PanelShown } from '../panelState'
@@ -30,12 +30,12 @@ export interface ViewAssistAccess {
   fix: boolean
 }
 
-export function useViewAssistAccess(cluster: string, scopeCluster: string): ViewAssistAccess {
+export function useViewAssistAccess(cluster: string, scopeCluster: string, dashboard?: EditFacts): ViewAssistAccess {
   const ai = useAIState()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
   const matrix = parsePermissions(me.data?.permissions_matrix)
   const explain = ai === 'on' && !!cluster && hasPermission(matrix, TOOL_PERMISSION, cluster) && hasPermission(matrix, READ_PERMISSION, cluster)
-  return { explain, fix: explain && changesOn(me.data, scopeCluster) }
+  return { explain, fix: explain && changesDashboard(me.data, dashboard, scopeCluster) }
 }
 
 export interface ExplainInput {

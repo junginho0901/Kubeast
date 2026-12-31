@@ -190,6 +190,10 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 			if changesCluster(req.Name, req.Arguments) {
 				said = "so the call failed and its message was not sent; check with a read before running it again"
 			}
+			var cut cutFailure
+			if errors.As(err, &cut) {
+				said += "; kubectl ended with " + cut.status
+			}
 			answerWithoutPlace(w, r.Context(), len(message), said, &access, trailOf(rec))
 			return
 		}

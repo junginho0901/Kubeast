@@ -6,11 +6,11 @@
 
 import type { dashboardsApi } from './api'
 import type { Dashboard } from './model'
-import { DASHBOARD_LOCKED, failureOf } from './writes'
+import { DASHBOARD_LOCKED, DASHBOARD_VIEW_ONLY, failureOf } from './writes'
 
 export const unlockOperation = { op: 'add', path: '/spec/ext/editable', value: true } as const
 
-export type UnlockOutcome = { ok: true } | { ok: false; reason: string; locked: boolean }
+export type UnlockOutcome = { ok: true } | { ok: false; reason: string; locked: boolean; viewOnly?: boolean }
 
 /** Sends the one operation at the version the dashboard was read at. A 409 that is the lock's own is told from a version conflict by its code. */
 export async function unlockDashboard(api: Pick<typeof dashboardsApi, 'patch'>, d: Pick<Dashboard, 'metadata'>): Promise<UnlockOutcome> {
@@ -19,6 +19,6 @@ export async function unlockDashboard(api: Pick<typeof dashboardsApi, 'patch'>, 
     return { ok: true }
   } catch (err) {
     const f = failureOf(err)
-    return { ok: false, reason: f.reason, locked: f.code === DASHBOARD_LOCKED }
+    return { ok: false, reason: f.reason, locked: f.code === DASHBOARD_LOCKED, ...(f.code === DASHBOARD_VIEW_ONLY ? { viewOnly: true } : {}) }
   }
 }

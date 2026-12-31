@@ -720,3 +720,68 @@ describe('the panel options of how a line looks', () => {
     expect(all('logs-field-stats-list')[0].textContent).toContain('web-1')
   })
 })
+
+describe('a panel with its controls hidden', () => {
+  const rows = [mk(1, 'level=error boom'), mk(2, 'level=info fine', { pod: 'web-2' })]
+
+  it('draws no control but still says the list was cut and reads older lines, and says when that read fails', async () => {
+    const readOlder = vi.fn().mockRejectedValue(new Error('no'))
+    await show(rows, { kind: 'logs', options: { showControls: false } } as Panel, { result: { frames: [], moreSeries: 0, logs: rows, logsTruncated: true }, readOlder })
+    for (const id of ['logs-toolbar', 'logs-volume', 'logs-first', 'logs-last', 'logs-end']) expect(all(id), id).toHaveLength(0)
+    expect(container.textContent).toContain(i18n.t('dashboards.panel.logsTruncated', { count: 2 }))
+    await call(one('logs-older'), 'onClick')
+    expect(all('logs-older-failed')).toHaveLength(1)
+  })
+
+  it('lets every line through whatever was picked or typed before, and offers no filter in the details', async () => {
+    container = (document as unknown as { container: () => FakeNode }).container()
+    root = createRoot(container as unknown as Element)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const draw = (options: Record<string, unknown>) => act(async () => {
+      const el = createElement(LogsPanel, { panel: { kind: 'logs', options } as Panel, title: 'x', result: { frames: [], moreSeries: 0, logs: rows, logsTruncated: false } as never, fromMs: T0, toMs: T0 + 600_000 })
+      root!.render(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, el))))
+    })
+    await draw({})
+    await call(one('logs-density-error'), 'onClick')
+    await call(one('logs-find'), 'onChange', { target: { value: 'boom' } })
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)) })
+    expect(texts()).toHaveLength(1)
+    await draw({ showControls: false })
+    expect(texts()).toHaveLength(2)
+    expect(all('logs-panel-line').map((n) => n.attributes['data-found'])).toEqual([undefined, undefined])
+    await call(all('logs-panel-open')[0], 'onClick')
+    await call(one('logs-drawer-tab-fields'), 'onClick')
+    expect(all('logs-drawer-field').length).toBeGreaterThan(0)
+    expect(all('logs-field-keep')).toHaveLength(0)
+    expect(all('logs-field-drop')).toHaveLength(0)
+  })
+})
+
+describe('the labels of a line', () => {
+  const streamLabels = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`l${i}`, `v${i}`]))
+
+  it('writes six in the column and counts the others', async () => {
+    const others = Object.fromEntries(Object.keys(streamLabels).map((k) => [k, 'w']))
+    await show([mk(2, 'a', { streamLabels }), mk(1, 'b', { streamLabels: others })], { kind: 'logs', options: { showLabels: true, 'kubeast.draw': { labels: 'unique' } } } as Panel)
+    expect(all('logs-panel-labels')[0].textContent).toMatch(/^l0=v0 .*l5=v5 \+2$/)
+  })
+
+  it('says labels were left out, and offers no copy of a cut value', async () => {
+    await show([mk(1, 'a', { streamLabels: { long: `${'x'.repeat(5000)}…` }, labelsCut: true })])
+    await call(all('logs-panel-open')[0], 'onClick')
+    await call(one('logs-drawer-tab-fields'), 'onClick')
+    expect(all('logs-drawer-labels-cut')).toHaveLength(1)
+    const group = one('logs-drawer-streamLabels')
+    expect(walk(group).filter((n) => n.nodeName === 'BUTTON')).toHaveLength(0)
+  })
+
+  it('leaves the numbers strategy as it was under the grafana dedup switch', async () => {
+    const lines = [mk(2, 'took 12 ms'), mk(1, 'took 34 ms')]
+    await show(lines, { kind: 'logs', options: { dedupStrategy: 'numbers' } } as Panel)
+    const plain = texts()
+    await act(async () => root!.unmount())
+    root = null
+    await show(lines, { kind: 'logs', options: { dedupStrategy: 'numbers', 'kubeast.draw': { dedup: 'grafana' } } } as Panel)
+    expect(texts()).toEqual(plain)
+  })
+})

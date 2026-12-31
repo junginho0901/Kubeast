@@ -293,7 +293,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
   // a stream the server did not open (too many followed logs) or ended with the sign-in read nothing: no word on the log
   else if (view.stopped && held.length === 0) body = null
   else if (held.length === 0) body = tr('clusterView.logs.empty', 'No logs available.')
-  else if (shown.length === 0) body = tr('logs.noMatch', 'No line here matches. {{hidden}} lines are hidden by the level filter.', { hidden: held.length.toLocaleString() })
+  else if (shown.length === 0) body = tr('logs.noMatch', 'No line here matches. {{hidden}} lines are hidden by the level filter.', { hidden: held.length.toLocaleString(), count: held.length })
 
   // a reason is told whatever the phase: a stream that could not start (a container waiting, an image not pulled) stays
   // "open" for the browser, and "No logs" would say it is only quiet

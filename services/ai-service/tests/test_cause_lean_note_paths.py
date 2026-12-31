@@ -17,20 +17,20 @@ SETS = {"mode": ("AI_CAUSE_MODE",), "a14": A14}
 # "saved" written again when a saved answer got the cluster it read (ai/history_notes.py); only that hash changed.
 SUBSCRIPTION = {
     ("mode", "draft"): {"claude_code": "866acc03e803c2339b5e5264473a2d305229ea6b8f8a89b019361962b9ed4b10",
-                        "events": "a7b5a7d97b93c41c0256c62f0b27d4c152ef2f112cfd422973eddba77d17c77b",
-                        "rows": "93541302b1228197144894bb21bae7cbe00463ab6e83ffd865336292834940d7",
+                        "events": "acb23c310f570e4874f852559492606af427a4684ae7ad26245e7eaeaf2e4c22",
+                        "rows": "384831584e5f8bdb2a242ff1922bc6522729cbd3b6ea918e54507757b99f911c",
                         "saved": "06d233d3796a25adcecad27ab1e1381e77097d6ee088b1797ffc7f687a6f3125"},
     ("mode", "closed"): {"claude_code": "8e3c1017c241006c7db6b969dd769ea1a917933232dfa992c95a0e2f35ddef87",
-                         "events": "eeef300579e5b0257bf00f37b22b1d7bd288ef70298a23d8b8d228d2848e5be7",
-                         "rows": "73e97e44fb9ac70c7f56c1a4554f2452378f4da69b9a6a30e8ba1c2751b855e5",
+                         "events": "0961a18b2c4895464d6283a591c6c654edf288861cfe164e5647c6ee039b4dfe",
+                         "rows": "f8da4eb46a346631d3904ca1b77649161e23d56a216a8d12ea588e9b00c95685",
                          "saved": "065881e60840d118ea55920db227f4f6da91662294e8a16e20f73cfe4f0986ad"},
     ("a14", "draft"): {"claude_code": "19bded3a2c72c1c6c1ff56f083a2ecdd3020553fac632c87ed56a1c0b93211a0",
-                       "events": "97c6ff84fbf25c45ff1dabed065840ca415723f3efe532d6345d23a7d19196d3",
-                       "rows": "2687639e47a5aaa4a0edbaa3e19abdd9c48ac3cfd9ffe1dfc7d3cb076f60e57e",
+                       "events": "0c1231e7ad6be4fcc4c5364570c4b729038021edcb75b16427ea4be9eb7e7197",
+                       "rows": "ca9e129b8c187ee9a8ff3ff4d4abb80440ea0840391652e5f71c39224f3f8870",
                        "saved": "c2572a49520a53410eb539e2da7354cf7df00972c6de06261911473181214d53"},
     ("a14", "closed"): {"claude_code": "863c979c1613e109e7171b98a44a0bc7067768118e1de0f12f5bba85d41a64b9",
-                        "events": "4497511e87b0cb8c2dc3860175a54fd9344569c3cecb6cb1b7239a9c2f6343b1",
-                        "rows": "c2199c74995412b7c9cba19d49abdf0723d2052704314f1ca65051b3ea4de604",
+                        "events": "a34492e4aed8e4eb2b97357339456f565603d28806336397dd25079c9ec62a1f",
+                        "rows": "0f86f10c61e975f05f91e44add800012c488e46c3afd9596330eff3db524422e",
                         "saved": "6341313608e161284574c0b95b35511c1802367be799201bd4f7badceb6b0303"},
 }
 # v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.
@@ -38,11 +38,12 @@ SUBSCRIPTION = {
 # labelled for this cluster, and the description no longer says they may cover every cluster); no other line changed.
 # 12-27: taken anew, the investigator's tools no longer offer a graph (charts.without_graphs); no other byte changed.
 # 12-29: taken anew for the descriptions of metrics_query and metrics_names; no other line changed.
+# 12-30: taken anew for the read_at sentence of the Timeline tool's description; no other line changed.
 INVESTIGATION = {
-    ("mode", "s"): "67a412fbf6d74696099ec9a18e66dfa2d28de1afd1828f2618eeb86d8565ce84",
-    ("a14", "s"): "3c35f1a6747b19d01b33340149a3a6dfa670807fadd3beb919da62fa37472d22",
-    ("mode", "requests to app-1 return 503 and time out"): "c3c899e4ca470f2cc9c37fe7ae76dd53f43da224e931e145b51f2a769ef231c5",
-    ("a14", "requests to app-1 return 503 and time out"): "7fdf315ff2ac43935671b3227cff554a688bd207ee590d8924b60d19fba9d6b8",
+    ("mode", "s"): "15cd232aa4ccda9f592af7676e31e21fc73e970fcf9970ff3697267fc9803c9a",
+    ("a14", "s"): "12c6afbc2b473bf82cf21ebd95838f68d5e05b07a97c31bf29a745d72e0084f2",
+    ("mode", "requests to app-1 return 503 and time out"): "3eaebc420b616382371da65aa65b794fb4ba76947e4aa21f6d64439e808b5a63",
+    ("a14", "requests to app-1 return 503 and time out"): "f14de899b450dd20cff5d389192715f221f8f16f419ed4fe800fad27ef93885d",
 }
 
 

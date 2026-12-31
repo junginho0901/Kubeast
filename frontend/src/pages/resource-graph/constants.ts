@@ -141,4 +141,8 @@ export const ALL_EDGE_TYPES: ResourceGraphEdgeType[] = [
   'bound_to', 'provisions', 'hpa_targets', 'network_policy', 'endpoint_of', 'sa_used_by', 'tls',
 ]
 
-export type GroupBy = 'none' | 'namespace' | 'node' | 'instance'
+// what the graph can be grouped by, in the order the header lists them; the address holds these words too
+export const GROUP_BYS = ['none', 'namespace', 'node', 'app', 'part-of', 'instance', 'name'] as const
+export type GroupBy = (typeof GROUP_BYS)[number]
+// the three that are a label of app.kubernetes.io/
+export const LABEL_GROUP_BYS: ReadonlySet<GroupBy> = new Set<GroupBy>(['part-of', 'instance', 'name'])

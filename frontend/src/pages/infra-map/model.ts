@@ -1,4 +1,5 @@
 // The Infra Map's objects and the links between them, from the five reads. No React, no three.
+import { truncateText } from '@/pages/admin/registerCodeFlow'
 import type { HTTPRouteInfo, IngressInfo, PodMap, ServiceInfo } from '@/services/api/types'
 import { nodeCordoned, nodeReadiness } from '@/utils/nodeStatus'
 
@@ -240,6 +241,44 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
   })
 
   return { pods, nodes, services, entries }
+}
+
+export interface MapProblem {
+  kind: 'Node' | 'Pod' | 'Service' | 'Ingress' | 'HTTPRoute'
+  name: string
+  /** "" for a node */
+  namespace: string
+  state: 'error' | 'warn'
+  reason: string
+}
+
+const inTrouble = <T extends { state: MapState }>(o: T): o is T & { state: 'error' | 'warn' } => o.state === 'error' || o.state === 'warn'
+
+// eight rows of this length and the longest names stay within a layer of the chat's context
+const MOST_NAMED = 3
+const REASON_MAX = 500
+
+/** What the map counts as errors and warnings, named, errors first: each with why, in what the reads say. */
+export function mapProblems(model: InfraMapModel): MapProblem[] {
+  // an entry in error is so by a Service behind it: a backend that is not there only warns, and is said after
+  const behind = (e: MapEntry, state: 'error' | 'warn') => {
+    const more = e.missing.length > MOST_NAMED ? ` and ${e.missing.length - MOST_NAMED} more` : ''
+    const missing = e.missing.length > 0 ? `backend not found: ${e.missing.slice(0, MOST_NAMED).join(', ')}${more}` : ''
+    if (state === 'warn') return missing || 'a Service behind it is in warning'
+    return ['a Service behind it is in error', missing].filter(Boolean).join('; ')
+  }
+  const found: MapProblem[] = [
+    ...model.nodes.filter(inTrouble).map((n) => ({ kind: 'Node' as const, name: n.name, namespace: '', state: n.state, reason: n.status })),
+    ...model.pods.filter(inTrouble).map((p) => ({ kind: 'Pod' as const, name: p.name, namespace: p.namespace, state: p.state, reason: p.reason })),
+    ...model.services.filter(inTrouble).map((s) => ({
+      kind: 'Service' as const, name: s.name, namespace: s.namespace, state: s.state,
+      reason: s.why === 'noPods' ? 'no pod matches its selector' : `a pod it selects is in ${s.state === 'warn' ? 'warning' : 'error'}`,
+    })),
+    ...model.entries.filter(inTrouble).map((e) => ({ kind: e.kind, name: e.name, namespace: e.namespace, state: e.state, reason: behind(e, e.state) })),
+  ]
+  return found
+    .map((p) => ({ ...p, reason: truncateText(p.reason, REASON_MAX) }))
+    .sort((a, b) => Number(b.state === 'error') - Number(a.state === 'error'))
 }
 
 const LAYER_NAMES = { nodes: 'Nodes', services: 'Services', ingresses: 'Ingresses', routes: 'HTTPRoutes' } as const

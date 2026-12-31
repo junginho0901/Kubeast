@@ -33,7 +33,9 @@
       "type": ["object", "null"],
       "properties": {
         "email": {"$ref": "#/definitions/text"},
-        "password": {"$ref": "#/definitions/text"}
+        "password": {"$ref": "#/definitions/text"},
+        "enabled": {"$ref": "#/definitions/switch"},
+        "changeAtFirstSignIn": {"$ref": "#/definitions/switch"}
       }
     },
     "secrets": {
@@ -56,6 +58,8 @@
         "allowRegistration": {"$ref": "#/definitions/switch"},
         "bootstrapDemoUsers": {"$ref": "#/definitions/switch"},
         "passwordMinLength": {"$ref": "#/definitions/wholeNumber"},
+        "tempPasswordHours": {"$ref": "#/definitions/wholeNumber"},
+        "recentSignInMinutes": {"$ref": "#/definitions/wholeNumber"},
         "cookieSecure": {"$ref": "#/definitions/switch"},
         "passwordLogin": {"$ref": "#/definitions/text"},
         "oidc": {
@@ -68,6 +72,7 @@
             "clientSecret": {"$ref": "#/definitions/text"},
             "existingSecret": {"$ref": "#/definitions/text"},
             "redirectUrl": {"$ref": "#/definitions/text"},
+            "reauthPrompt": {"$ref": "#/definitions/text"},
             "scopes": {"$ref": "#/definitions/listOrText"},
             "claims": {
               "type": ["object", "null"],
@@ -83,6 +88,8 @@
             "syncRoles": {"$ref": "#/definitions/switch"},
             "clusterGroupPrefix": {"$ref": "#/definitions/text"},
             "clusterGroupMapping": {"$ref": "#/definitions/listOrText"},
+            "clusterAddonGroupPrefix": {"$ref": "#/definitions/text"},
+            "clusterAddonGroupMapping": {"$ref": "#/definitions/listOrText"},
             "googleGroups": {
               "type": ["object", "null"],
               "properties": {

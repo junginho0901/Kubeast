@@ -155,9 +155,44 @@ export function logoutSession({ asked }: { asked: boolean } = { asked: true }): 
 // revocations apply at the next refresh at the latest.
 let refreshInFlight: Promise<boolean> | null = null
 
+// A confirmation and a refresh each set the session cookie, and the later answer wins: one waits for the other, so an
+// old refresh cannot put back a cookie from before the confirmation.
+let confirmInFlight: Promise<ConfirmAnswer> | null = null
+
+export interface ConfirmAnswer {
+  ok: boolean
+  status: number // 0: no answer
+  body: Record<string, unknown>
+}
+
+/** Proves with the password that it is still the person (POST /auth/confirm); one request at a time. */
+export function confirmIdentity(password: string): Promise<ConfirmAnswer> {
+  if (confirmInFlight) return confirmInFlight
+  const send = () =>
+    fetch('/api/v1/auth/confirm', {
+      method: 'POST',
+      headers: { ...CSRF_HEADER, 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ password }),
+    })
+  confirmInFlight = (refreshInFlight ? refreshInFlight.then(send) : send())
+    .then(async (res) => {
+      if (res.status === 401) handleUnauthorized()
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      return { ok: res.ok, status: res.status, body }
+    })
+    .catch(() => ({ ok: false, status: 0, body: {} }))
+    .finally(() => {
+      confirmInFlight = null
+    })
+  return confirmInFlight
+}
+
 // Resolves to whether the token was re-issued.
 export function refreshSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight
+  // the confirmation sets a fresh cookie; a failed one leaves the refresh to the next tick
+  if (confirmInFlight) return confirmInFlight.then((answer) => answer.ok)
   refreshInFlight = fetch('/api/v1/auth/refresh', {
     method: 'POST',
     headers: CSRF_HEADER,

@@ -333,7 +333,8 @@ def values_of(doc: Any) -> Dict[str, Optional[Value]]:
 
 _NAME = r"[A-Za-z_]\w*"
 # ASCII, as the screens' and the save's reference: in "$namespace에서" the name ends before the Korean letters
-_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})", re.A)
+# A format is read up to 256 characters, as the screens' reference reads it, so that a long text of unclosed ones is not slow to read
+_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]{{0,256}})?\}}|\[\[(?P<b>{_NAME})(?::[^\]]{{0,256}})?\]\]|\$(?P<c>{_NAME})", re.A)
 # A matcher whose whole value is one variable (namespace="$namespace"); not LogQL's line filter |= "…", whose = is not a
 # matcher's.
 _MATCHER_REF = re.compile(
@@ -975,6 +976,8 @@ def failing(rows: Sequence[Panel]) -> List[str]:
 _STRINGS = r""""(?:\\.|[^"\\])*(?:"|\\?$)|'(?:\\.|[^'\\])*(?:'|\\?$)|`[^`]*(?:`|$)"""
 _TOKEN = re.compile(_STRINGS + r"|=~|!~|!=|[\w.$*:-]+|\S", re.S)
 _LOGSQL_TOKEN = re.compile(_STRINGS + r"|=~|!~|!=|:=|[\w.$*-]+|\S", re.S)
+# namespace, exported_namespace, k8s.namespace.name; not another label with the word in it (label_namespace_team)
+_NAMESPACE_LABEL = re.compile(r"namespace(?:[._]name)?$")
 
 
 def _namespace_apart(expr: str, logsql: bool) -> Tuple[list, list]:
@@ -983,7 +986,7 @@ def _namespace_apart(expr: str, logsql: bool) -> Tuple[list, list]:
     operators = ("=", "=~", "!~", "!=", ":", ":=") if logsql else ("=", "=~", "!~", "!=")
     values = []
     for n in range(2, len(tokens)):
-        if tokens[n - 1] in operators and "namespace" in tokens[n - 2].lower() and (logsql or tokens[n][0] in "\"'`"):
+        if tokens[n - 1] in operators and _NAMESPACE_LABEL.search(tokens[n - 2].strip("\"'`").lower()) and (logsql or tokens[n][0] in "\"'`"):
             values.append(tokens[n])
             tokens[n] = "?"
     return tokens, values
@@ -1106,7 +1109,8 @@ def field_value(value: Any) -> Dict[str, Any]:
     return shown
 
 
-def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None) -> Tuple[List[Dict[str, Any]], int]:
+def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None,
+              edit_access: Optional[str] = None) -> Tuple[List[Dict[str, Any]], int]:
     """What a write sets or changes besides its panels and variables, and how many more fields it leaves out: for a
     create (before None), the visibility and each member the document sets; for a change of a saved dashboard, each
     member whose value differs from the saved one, added, changed or removed, with its value before and after."""
@@ -1116,6 +1120,8 @@ def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None)
     rows: List[Dict[str, Any]] = []
     if before is None and visibility is not None:
         rows.append({"field": "visibility", "after": field_value(visibility)})
+    if before is None and edit_access == "owner":
+        rows.append({"field": "edit_access", "after": field_value(edit_access)})
     for path in [p for _name, p in FIELDS] + others:
         name, after = known.get(path, ".".join(path)), _at(doc, path)
         if before is None:
@@ -1176,7 +1182,7 @@ def links_to_read(doc: Any, before: Any = None) -> Tuple[List[str], Optional[Dic
     return new, None
 
 
-_FIELD_REF = re.compile(r"\$\{([A-Za-z_]\w*)[.\[][^}]*\}")
+_FIELD_REF = re.compile(r"\$\{([A-Za-z_]\w*)[.\[][^}]{0,256}\}")
 
 
 def _read_names(text: Any) -> List[str]:

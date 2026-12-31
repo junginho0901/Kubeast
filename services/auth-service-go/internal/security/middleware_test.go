@@ -16,7 +16,7 @@ import (
 
 func newTestManager(t *testing.T) *JWTManager {
 	t.Helper()
-	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

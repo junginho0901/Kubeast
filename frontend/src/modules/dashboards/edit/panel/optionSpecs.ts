@@ -75,26 +75,29 @@ const XY_Y = { matcher: { id: 'byType', options: 'number' } }
 
 // an XY chart names its x series as Grafana's manual mapping does (Grafana 11.1 and later): series[0].x = {matcher: {id: 'byName', options}};
 // the frame and y matchers beside it stay as they were, and an x written as plain text by an older Kubeast is read too
-const xyX = {
-  get: (o: Opts) => nameOf((Array.isArray(o.series) ? (o.series[0] as { x?: unknown } | undefined) : undefined)?.x) ?? '',
+// one dimension of the first manual series (x, size, color), written as Grafana's manual mapping does
+const xyDim = (key: 'x' | 'size' | 'color') => ({
+  get: (o: Opts) => nameOf((Array.isArray(o.series) ? (o.series[0] as Opts | undefined) : undefined)?.[key]) ?? '',
   set: (o: Opts, name: string): Opts => {
     const rest = Array.isArray(o.series) ? o.series.slice(1) : []
     const first = { ...(((Array.isArray(o.series) ? o.series[0] : undefined) ?? {}) as Opts) }
     if (name) {
-      first.x = { matcher: { id: 'byName', options: name } }
+      first[key] = { matcher: { id: 'byName', options: name } }
       // Grafana drops a manual series without a frame and a y matcher (xychart/utils.ts): the first frame, every other number field
       first.frame ??= XY_FRAME
       first.y ??= XY_Y
     } else {
-      // blank = Auto: take away x and the frame and y written beside it, unless they are ones a Grafana import kept
-      delete first.x
-      if (JSON.stringify(first.frame) === JSON.stringify(XY_FRAME)) delete first.frame
-      if (JSON.stringify(first.y) === JSON.stringify(XY_Y)) delete first.y
+      delete first[key]
+      // blank = Auto: with no x, size or colour left, take away the frame and y written beside them, unless they are ones a Grafana import kept
+      if (first.x === undefined && first.size === undefined && first.color === undefined) {
+        if (JSON.stringify(first.frame) === JSON.stringify(XY_FRAME)) delete first.frame
+        if (JSON.stringify(first.y) === JSON.stringify(XY_Y)) delete first.y
+      }
     }
     const series = name || Object.keys(first).length > 0 ? [first, ...rest] : rest
     return series.length > 0 ? { ...o, mapping: 'manual', series } : without(without(o, 'series'), 'mapping')
   },
-}
+})
 
 export const KIND_OPTIONS: Record<string, OptionSpec[]> = {
   'state-timeline': [
@@ -111,7 +114,11 @@ export const KIND_OPTIONS: Record<string, OptionSpec[]> = {
     legend(),
   ],
   trend: [{ id: 'xField', type: 'series', role: 'xField', ...named('xField') }],
-  xychart: [{ id: 'xField', type: 'series', role: 'xField', ...xyX }],
+  xychart: [
+    { id: 'xField', type: 'series', role: 'xField', ...xyDim('x') },
+    { id: 'sizeField', type: 'series', role: 'sizeField', ...xyDim('size') },
+    { id: 'colorField', type: 'series', role: 'colorField', ...xyDim('color') },
+  ],
   candlestick: [
     {
       id: 'mode', type: 'choice', ...text('mode', 'candles+volume'),
@@ -120,6 +127,7 @@ export const KIND_OPTIONS: Record<string, OptionSpec[]> = {
     { id: 'candleStyle', type: 'choice', ...text('candleStyle', 'candles'), choices: [{ value: 'candles', key: 'body' }, { value: 'ohlcbars', key: 'bars' }] },
     { id: 'colorStrategy', type: 'choice', ...text('colorStrategy', 'open-close'), choices: [{ value: 'open-close', key: 'openClose' }, { value: 'close-close', key: 'closeClose' }] },
     ...(['open', 'high', 'low', 'close', 'volume'] as const).map((r): OptionSpec => ({ id: r, type: 'series', role: r, ...roleField(r) })),
+    { id: 'includeAllFields', type: 'toggle', ...flag('includeAllFields', false) },
   ],
 }
 
@@ -132,7 +140,7 @@ export function visibleSpecs(kind: string, o: Opts): OptionSpec[] {
   if (kind !== 'candlestick') return specs
   const mode = typeof o.mode === 'string' ? o.mode : 'candles+volume'
   return specs.filter((s) => {
-    if (mode === 'volume') return !['high', 'low', 'candleStyle'].includes(s.id)
+    if (mode === 'volume') return !['high', 'low', 'candleStyle', 'includeAllFields'].includes(s.id)
     if (mode === 'candles') return s.id !== 'volume'
     return true
   })

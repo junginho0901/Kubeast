@@ -31,6 +31,7 @@ type linkProvider struct {
 	mgr    *security.JWTManager
 	auth   *handler.AuthHandler
 	router http.Handler
+	answer *httptest.ResponseRecorder // the last callback's
 }
 
 func storedLinkAccount(email, source string, roleName string) pgRule {
@@ -40,12 +41,18 @@ func storedLinkAccount(email, source string, roleName string) pgRule {
 func storedLinkAccountHolding(passwordHash, email, source, roleName string) pgRule {
 	return pgRule{
 		match: "WHERE u.email =",
-		oids:  []uint32{textOID, textOID, textOID, textOID, integerOID, textOID, textOID, integerOID, textOID, stampOID, stampOID, integerOID, stampOID, stampOID, stampOID, stampOID, booleanOID},
-		rows:  [][]any{{"stored", "Stored", email, nil, roleAdmin, roleName, passwordHash, 0, source, pgNow(), pgNow(), 0, nil, nil, nil, nil, "f"}},
+		oids:  []uint32{textOID, textOID, textOID, textOID, integerOID, textOID, textOID, integerOID, textOID, stampOID, stampOID, integerOID, stampOID, stampOID, stampOID, stampOID, booleanOID, stampOID},
+		rows:  [][]any{{"stored", "Stored", email, nil, roleAdmin, roleName, passwordHash, 0, source, pgNow(), pgNow(), 0, nil, nil, nil, nil, "f", nil}},
 	}
 }
 
 func startLinkProvider(t *testing.T, settings func(*config.OIDCConfig), rules ...pgRule) *linkProvider {
+	t.Helper()
+	return startLinkProviderWith(t, settings, config.Config{}, rules...)
+}
+
+// startLinkProviderWith is startLinkProvider with the handler made from cfg.
+func startLinkProviderWith(t *testing.T, settings func(*config.OIDCConfig), cfg config.Config, rules ...pgRule) *linkProvider {
 	t.Helper()
 	db, pool := startFakePG(t, append(rules,
 		sessionState(0),
@@ -54,7 +61,7 @@ func startLinkProvider(t *testing.T, settings func(*config.OIDCConfig), rules ..
 			oids: []uint32{integerOID, textOID, textOID, booleanOID, stampOID, stampOID},
 			rows: [][]any{{roleMember, "Member", "", "t", pgNow(), pgNow()}}},
 	)...)
-	p := startLinkProviderOn(t, pool, settings, config.Config{})
+	p := startLinkProviderOn(t, pool, settings, cfg)
 	p.db = db
 	return p
 }
@@ -92,10 +99,10 @@ func startLinkProviderOn(t *testing.T, pool *pgxpool.Pool, settings func(*config
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
 	var err error
-	if p.keys, err = security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5); err != nil {
+	if p.keys, err = security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.mgr, err = security.NewJWTManager(t.TempDir(), "iss", "aud", 5); err != nil {
+	if p.mgr, err = security.NewJWTManager(t.TempDir(), "iss", "aud", 5, cfg.CookieSecure); err != nil {
 		t.Fatal(err)
 	}
 	oidc := config.OIDCConfig{
@@ -134,6 +141,7 @@ func (p *linkProvider) signIn(claims map[string]any) (string, bool) {
 	}
 	w := httptest.NewRecorder()
 	p.router.ServeHTTP(w, req)
+	p.answer = w
 	if w.Code != http.StatusFound {
 		p.t.Fatalf("callback: %d %s", w.Code, w.Body.String())
 	}

@@ -35,7 +35,7 @@ func TestMiddleware_TakesAnOAuthTokenOnlyWithTheInternalToken(t *testing.T) {
 	oauthTok := markedToken(t, s)
 	plainTok := sign(t, s.key, "kid-a")
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mw := v.MiddlewareWithCookie("kubeast.token", ok)
+	mw := v.Middleware(ok)
 	call := func(token string, hop ...string) int {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/namespaces", nil)
 		req.Header.Set("Authorization", "Bearer "+token)

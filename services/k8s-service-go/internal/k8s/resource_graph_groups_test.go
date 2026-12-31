@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -50,7 +49,7 @@ func labelled(k, v string) podOpt { return func(p *corev1.Pod) { p.Labels[k] = v
 // webGraph: a ReplicaSet's n pods on two nodes, the Service and NetworkPolicy that select app=web.
 func webGraph(n int, opts ...func(i int) []podOpt) *rgResources {
 	res := &rgResources{
-		replicaSets: []appsv1.ReplicaSet{{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "web-rs"}}},
+		replicaSets: []rgReplicaSet{{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "web-rs"}}},
 		services: []corev1.Service{{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "web"},
 			Spec: corev1.ServiceSpec{Selector: map[string]string{"app": "web"}}}},
 		networkPolicies: []networkingv1.NetworkPolicy{{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "web-only"},

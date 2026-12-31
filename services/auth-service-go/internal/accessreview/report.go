@@ -94,6 +94,7 @@ type ClusterRoleRow struct {
 	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
 	RestoreRole string     `json:"restore_role,omitempty"`
 	Flags       []string   `json:"flags"`
+	Addons      []string   `json:"addons"` // permission sets added on top of the role
 }
 
 type APIKeyRow struct {
@@ -279,7 +280,7 @@ func Build(now time.Time, s Settings, since time.Time, in Input) *Report {
 	rep.Summary.Users = len(rep.Users)
 
 	for _, g := range in.Grants {
-		row := ClusterRoleRow{UserEmail: g.UserEmail, Cluster: g.ClusterName, Role: g.Role, Namespaces: g.Namespaces, GrantedVia: "permanent", ExpiresAt: utcPtr(g.ExpiresAt), Flags: []string{}}
+		row := ClusterRoleRow{UserEmail: g.UserEmail, Cluster: g.ClusterName, Role: g.Role, Namespaces: g.Namespaces, Addons: append([]string{}, g.Addons...), GrantedVia: "permanent", ExpiresAt: utcPtr(g.ExpiresAt), Flags: []string{}}
 		if g.RequestID != nil && *g.RequestID != "" {
 			row.GrantedVia = "request:" + *g.RequestID
 		}

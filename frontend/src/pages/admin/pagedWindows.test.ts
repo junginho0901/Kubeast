@@ -14,6 +14,7 @@ import type { Member } from '@/services/api/types'
 // A window and a section of the Settings page page their rows ten at a time, as a drawer's tables do: the first
 // page and the pager that reaches the rest, never every row at once.
 
+vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
 // the window's overlay is a portal into the page, which a static render has not got
 vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 

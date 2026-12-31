@@ -1,0 +1,44 @@
+{
+  "states": [
+    {"note": "a rollout past its deadline keeps its old pods", "kind": "deployments", "status": "Failed", "desired": 3, "available": 3, "state": "unavailable", "health": "error"},
+    {"note": "none wanted, available condition", "kind": "deployments", "status": "Available", "desired": 0, "available": 0, "state": "healthy", "health": "ok"},
+    {"note": "none wanted, progressing", "kind": "deployments", "status": "Progressing", "desired": 0, "available": 0, "state": "degraded", "health": "warn"},
+    {"note": "wants some and has none available", "kind": "deployments", "status": "Progressing", "desired": 3, "available": 0, "state": "unavailable", "health": "error"},
+    {"note": "available condition but none available", "kind": "deployments", "status": "Available", "desired": 2, "available": 0, "state": "unavailable", "health": "error"},
+    {"note": "rolling out", "kind": "deployments", "status": "Progressing", "desired": 3, "available": 2, "state": "degraded", "health": "warn"},
+    {"note": "rolled out", "kind": "deployments", "status": "Available", "desired": 3, "available": 3, "state": "healthy", "health": "ok"},
+    {"note": "healthy", "kind": "statefulsets", "status": "Healthy", "desired": 3, "available": 3, "state": "healthy", "health": "ok"},
+    {"note": "none wanted", "kind": "statefulsets", "status": "Idle", "desired": 0, "available": 0, "state": "idle", "health": "ok"},
+    {"note": "fewer ready", "kind": "statefulsets", "status": "Degraded", "desired": 3, "available": 2, "state": "degraded", "health": "warn"},
+    {"note": "none available", "kind": "statefulsets", "status": "Unavailable", "desired": 3, "available": 0, "state": "unavailable", "health": "error"},
+    {"note": "healthy", "kind": "daemonsets", "status": "Healthy", "desired": 3, "available": 3, "state": "healthy", "health": "ok"},
+    {"note": "none wanted", "kind": "daemonsets", "status": "Idle", "desired": 0, "available": 0, "state": "idle", "health": "ok"},
+    {"note": "fewer ready", "kind": "daemonsets", "status": "Degraded", "desired": 3, "available": 2, "state": "degraded", "health": "warn"},
+    {"note": "none available", "kind": "daemonsets", "status": "Unavailable", "desired": 3, "available": 0, "state": "unavailable", "health": "error"}
+  ],
+  "rows": [
+    {"namespace": "a", "name": "web", "status": "Healthy", "desired": 3, "ready": 3, "updated": 3, "available": 3, "image": "nginx:2", "created_at": "2026-12-25T00:00:00Z", "health": "ok"},
+    {"namespace": "b", "name": "web", "status": "Degraded", "desired": 4, "ready": 2, "updated": 4, "available": 2, "image": "Nginx:1", "created_at": "2026-12-26T00:00:00Z", "health": "warn"},
+    {"namespace": "a", "name": "idle", "status": "Idle", "desired": 0, "ready": 0, "updated": 0, "available": 0, "image": "busybox", "created_at": "", "health": "ok"},
+    {"namespace": "a", "name": "down", "status": "Unavailable", "desired": 2, "ready": 0, "updated": 1, "available": 0, "image": "redis", "created_at": "2026-12-24T00:00:00Z", "health": "error"},
+    {"namespace": "a-b", "name": "web", "status": "Degraded", "desired": 2, "ready": 1, "updated": 2, "available": 1, "image": "nginx:2", "created_at": "2026-12-26T00:00:00Z", "health": "warn"}
+  ],
+  "sorts": [
+    {"sort": "health", "dir": "asc", "want": ["a/down", "a-b/web", "b/web", "a/idle", "a/web"]},
+    {"sort": "health", "dir": "desc", "want": ["a/idle", "a/web", "a-b/web", "b/web", "a/down"]},
+    {"sort": "name", "dir": "asc", "want": ["a/down", "a/idle", "a-b/web", "a/web", "b/web"]},
+    {"sort": "name", "dir": "desc", "want": ["a-b/web", "a/web", "b/web", "a/idle", "a/down"]},
+    {"sort": "ready", "dir": "asc", "want": ["a/down", "a-b/web", "b/web", "a/idle", "a/web"]},
+    {"sort": "ready", "dir": "desc", "want": ["a/idle", "a/web", "a-b/web", "b/web", "a/down"]},
+    {"sort": "updated", "dir": "asc", "want": ["a/idle", "a/down", "a-b/web", "a/web", "b/web"]},
+    {"sort": "updated", "dir": "desc", "want": ["b/web", "a/web", "a-b/web", "a/down", "a/idle"]},
+    {"sort": "available", "dir": "asc", "want": ["a/down", "a/idle", "a-b/web", "b/web", "a/web"]},
+    {"sort": "available", "dir": "desc", "want": ["a/web", "b/web", "a-b/web", "a/down", "a/idle"]},
+    {"sort": "status", "dir": "asc", "want": ["a-b/web", "b/web", "a/web", "a/idle", "a/down"]},
+    {"sort": "status", "dir": "desc", "want": ["a/down", "a/idle", "a/web", "a-b/web", "b/web"]},
+    {"sort": "image", "dir": "asc", "want": ["a/idle", "b/web", "a-b/web", "a/web", "a/down"]},
+    {"sort": "image", "dir": "desc", "want": ["a/down", "a-b/web", "a/web", "b/web", "a/idle"]},
+    {"sort": "age", "dir": "asc", "want": ["a/idle", "a-b/web", "b/web", "a/web", "a/down"]},
+    {"sort": "age", "dir": "desc", "want": ["a/down", "a/web", "a-b/web", "b/web", "a/idle"]}
+  ]
+}

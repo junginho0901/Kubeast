@@ -12,6 +12,8 @@ import ClusterRoleMatrix from './ClusterRoleMatrix'
 import { refusalText } from './clusterAccessRefusal'
 import type { ClusterMeta } from '@/services/api/clusters'
 
+// the question before a grant save is askBeforeGrantSave's (utils/clusterAddons.test.ts)
+vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
 // the window's overlay is a portal into the page, which a static render has not got
 vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 
@@ -108,12 +110,15 @@ describe('the cluster\'s access window', () => {
 // A refused change happens on a click, which a static render cannot make: number-check-cluster-access.spec.ts presses it.
 describe('a refused change', () => {
   for (const file of ['./ClusterRoleMatrix.tsx', './ClusterAccessModal.tsx']) {
-    it(`${file} keeps the reason of both its changes`, () => {
+    it(`${file} keeps the reason of each of its changes`, () => {
       const src = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
       // a grant's refusal goes through grantRefusal, which names a role_same_group answer and gives any other the server's reason
       expect(src.match(/onError: \(err\) => setRefusal\((refusalText|grantRefusal)\(err\)\)/g)?.length).toBe(2)
       if (src.includes('setRefusal(grantRefusal(err))')) expect(src).toMatch(/const grantRefusal = [\s\S]*?: refusalText\(err\)\n {2}\}/)
-      expect(src.match(/onMutate: \(\) => \{ setRefusal\(null\); setChanged\(null\) \}/g)?.length).toBe(2)
+      // the matrix has a third change, the addons
+      const addons = src.match(/onError: \(err\) => setRefusal\(addonRefusalText\(err\)\)/g)?.length ?? 0
+      expect(addons).toBe(file.includes('Matrix') ? 1 : 0)
+      expect(src.match(/onMutate: \(\) => \{ setRefusal\(null\); setChanged\(null\) \}/g)?.length).toBe(2 + addons)
     })
   }
 })

@@ -6,7 +6,31 @@
 
 Password sign-in checks only the password. Kubeast doesn't offer one-time codes or passkeys as a second factor for password sign-in. If you require a second factor, use your identity provider ([OIDC](oidc.md)) and set `auth.passwordLogin` to `admin-only` or `off` ([OIDC](oidc.md#2-common-steps), step 6). The provider's policy determines which factors to check. Kubeast doesn't read `acr` or `amr` to find out which ones the provider used.
 
-Sign-in and refresh responses carry the session token only in the `HttpOnly` cookie. Neither response includes it in the body. Scripts and CI use an API key. A script that signs in with a password can instead read the token from the `Set-Cookie` header of the sign-in response. The cookie is `kubeast.token` unless the install sets `AUTH_COOKIE_NAME` on auth-service.
+Sign-in and refresh responses carry the session token only in the `HttpOnly` cookie. Neither response includes it in the body. Scripts and CI use an API key. A script that signs in with a password can instead read the token from the `Set-Cookie` header of the sign-in response. With `auth.cookieSecure: true` (the default) the cookie is `__Host-kubeast.token`; with `false` it is `kubeast.token`.
+
+### The session cookie's name
+
+A browser keeps a `__Host-` cookie only when it is Secure, has `Path=/` and no `Domain`, so a page on another host of the same site cannot set or replace it. The single sign-on state cookie takes the same prefix (`__Host-kubeast.oidc`).
+
+- The services still read `kubeast.token`, for a browser that signed in before the upgrade, but only for a token issued before the upgrade. A token issued since is refused under that name.
+- A token exchanged for an API key, the alert investigator's token and an MCP OAuth token are taken from the `Authorization` header only, never from a cookie.
+- With `auth.cookieSecure: false` (plain http) the name has no prefix, and nothing stops another host of the same site from planting a cookie.
+- In a compose or hand-made deployment, `AUTH_COOKIE_NAME` changes the name. Set the same value on all five services that read the cookie: auth, k8s, session, dashboards and ai. A name that starts with `__Host-` or `__Secure-` needs Secure cookies; auth-service does not start otherwise. `__Secure-` does not stop another host from setting the cookie. The Helm chart has no value for this name.
+
+The chart's `admin` account can be turned off with `admin.enabled: false` ([Configuration](configuration.md#turning-off-the-built-in-admin)). Make another admin and sign in as them before you set it. Kubeast then refuses a change that would leave no other admin with every permission able to sign in. It does not check this when you turn the account off, and it cannot know that the identity provider has removed or blocked that person.
+
+### Asking again who you are
+
+Making an API key, allowing an MCP client, and the administration that opens a way into another account or moves an admin permission ([Configuration](configuration.md#asking-again-who-you-are)) ask for a recent proof of who you are (`auth.recentSignInMinutes`, default 15 minutes): a sign-in, or a confirmation with the password (`POST /api/v1/auth/confirm`) or at the identity provider. It stops a request that no person has to answer. It does not stop everything:
+
+- A malicious script running in the page can read the password a person types to confirm.
+- A password confirmation does not meet ASVS 7.2.4: the earlier token is not ended. It lives to its own end, and a copied cookie can be refreshed until the absolute session limit. Ending it would cut open terminals and logs at every confirmation, and a copied cookie gains nothing from a confirmation.
+- A stolen cookie shares the sign-in's count of wrong passwords. Each time the person confirms correctly, the count starts again.
+- Confirmations sent at once from one sign-in can end it even with the right password. The screens send one at a time.
+- With a provider that sends no `auth_time`, or sends it only when asked with `max_age`, Kubeast cannot tell whether the provider asked the person again or let its live session through. Have the provider always send it (Keycloak: the `basic` scope, Entra ID: the optional claim).
+- With Google, choosing the account is enough; no password is asked.
+- On an install over plain http nothing stops another host from planting a cookie.
+- A global admin can read the Secret holding the signing key where the cluster Kubeast runs in is registered in Kubeast, and with that key make a token for any account. Reading it is recorded as `k8s.secret.reveal`.
 
 ## API keys (automation)
 
@@ -51,6 +75,7 @@ Kubeast limits sign-in traffic at the gateway and password attempts per account.
 - Each gateway pod allows 10 requests per second per client address, with a burst of 20. This applies to `login`, `register`, `oidc/login` and the API key exchange `token` under `/api/v1/auth/`. Excess requests get 429. Behind an Ingress or load balancer, set `gateway.trustedProxies` to the proxy addresses. Otherwise all clients share the proxy's limit.
 - Five wrong passwords on the same account lock password sign-in for 15 minutes if each attempt came within 15 minutes of the previous one. auth-service uses `LOGIN_MAX_FAILURES` and `LOGIN_LOCKOUT_MINUTES`. The chart has no values for these settings. During the lock, even the right password is refused. Further attempts don't extend it. Locked accounts, wrong passwords and unknown addresses all get the same 401, and unknown addresses take the same hashing time. The audit log records `user.login.failed` with the reason and records `user.login.locked` for the lock.
 - The lock ends by itself after 15 minutes. A successful sign-in clears the count, and an admin's **Unlock** in Admin → User Management or a password reset ends the lock at once.
+- A signed-in person asked for the current password (Change password) has 5 tries in that sign-in; the fifth wrong one ends it. An account has 20 wrong tries in 24 hours across its sign-ins; after that the password of a signed-in person is not checked until the 24 hours end. Where the password form is open to the account, signing in with the password opens it at once. Neither count locks the password sign-in, and the two counts are not settings.
 
 Someone who knows an account's address can keep its password sign-in locked by sending five wrong passwords every 15 minutes. They cannot tell that it is locked, and the lock does not touch the account's single sign-on, its API keys or its open sessions. Where that matters, set `auth.passwordLogin: "admin-only"` or `"off"` once single sign-on works ([SSO setup](oidc.md)).
 
@@ -75,7 +100,7 @@ In Admin → Access review, five tables show who currently has access and what t
 | Section | Contents | Flags |
 |---|---|---|
 | Users | email, team, global role, auth source, created date, **last login** (`auth_users.last_login_at`, recorded on every successful login, backfilled from the audit log), counts of cluster roles, API keys and temporary grants | `global_admin` (the global role carries `*` or any `admin.*` permission — the card "With admin permissions"; the name is kept for stored sign-offs), `never_logged_in`, `dormant` (no sign-in and no API key use for `dormantDays` — the activity the dormant lock reads: the later of the last sign-in and the newest use of any of the account's keys, each counted from creation when missing), `api_key_only` (no sign-in within `dormantDays`, or none, but a key used since — not dormant), `lock_exempt` (dormant, and the lock leaves it alone as an admin), `locked` |
-| Cluster roles | cluster and role per user, permanent/via request, expiry and the role it reverts to | `temporary`, `admin_role`, `sensitive_access` |
+| Cluster roles | cluster and role per user, permanent/via request, expiry and the role it reverts to, the addons on top of the role (`addons`, the last column of the CSV) | `temporary`, `admin_role`, `sensitive_access` |
 | API keys | owner, name, prefix, cluster, role ceiling, created, expires, last used | `expired`, `expiring_30d`, `unused_30d` |
 | Temporary access history | access requests since the last review: requester, cluster, role, duration, reason, approver, decision, end (the newest 5,000; past that the tab says how many there are) | — |
 | Roles | name, system or not, permission list, number of users/bindings using it | `has_admin_permissions`, `sensitive_access`, `unused` |
@@ -114,6 +139,8 @@ A password is checked when it is chosen: at sign-up (`auth.allowRegistration`), 
 - A password holding a word of this product, in any case, with separators between its letters or with a stand-in for a letter (`0` o, `1` and `!` i, `3` e, `4` and `@` a, `5` and `$` s, `7` t): `kubeast`, `auth-service`, `ai-service`, `k8s-service`, `session-service`, `tool-server`. So `Kube-4st` and `t00l $erver` are refused. `ai-service` is refused only with no letter a to z right before it, so `thai-service-9` is taken.
 
 The refusal names the rule in English (`password is too common`, `password must not contain "kubeast"`), and the admin's windows put it after "the password does not meet the policy". A refused password leaves one failure row with `error` = `password_rule` and neither the password, its length nor the rule's words: `user.create` with `reason: password` for an admin's creation, `user.register` at sign-up and `user.password.change` on one's own change.
+
+A password someone else set (an admin's reset, a creation that asks for a change, the built-in admin's first one) is [temporary](configuration.md#temporary-passwords): it opens no session until the person's own replaces it, the new one must differ from it, and it stops signing in after `auth.tempPasswordHours` (72), except the built-in admin's.
 
 Not checked:
 

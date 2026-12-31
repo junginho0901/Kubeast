@@ -37,6 +37,7 @@ vi.mock('./api', () => ({ dashboardsApi: { get: async () => ({ dashboard: dashbo
 vi.mock('@/services/api', () => ({ api: { me: async () => ({ email: 'a@b.c' }), getClusterTimeline: async () => { throw Object.assign(new Error('x'), { response: { status: 403, data: { detail: 'events is forbidden' } } }) } } }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'kind-a' }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [], isFetched: true }) }))
+vi.mock('./useGrafanaAnnotations', () => import('./noGrafanaAnnotations'))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }), useAIState: () => 'off' }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (layer: { data?: Record<string, unknown> } | null) => { seen.layers.push(layer) } }))
 vi.mock('./useDataProbes', () => ({ useDataProbes: () => ({}) }))

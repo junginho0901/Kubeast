@@ -24,6 +24,7 @@ import { LimitRangeFilters } from './limitranges/LimitRangeFilters'
 import { LimitRangeTable } from './limitranges/LimitRangeTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -51,7 +52,7 @@ export default function LimitRanges() {
     staleTime: 30000,
   })
 
-  const { data: limitRanges, isLoading } = useQuery({
+  const { data: listedLimitRanges, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['cluster', 'limitranges', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -60,6 +61,8 @@ export default function LimitRanges() {
         : api.getLimitRanges(selectedNamespace)
     )),
   })
+  const appFilter = useAppFilter('limitranges', { namespace: selectedNamespace, rows: listedLimitRanges, listKey: ['cluster', 'limitranges', selectedNamespace] })
+  const limitRanges = appFilter.rows
   const canCreate = useCanCreate('resource.limitrange.create', { group: '', resource: 'limitranges', namespace: selectedNamespace })
 
   useKubeWatchList({
@@ -144,7 +147,7 @@ export default function LimitRanges() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -166,7 +169,8 @@ export default function LimitRanges() {
       source: 'base' as const,
       summary: `${nsLabel} LimitRange: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedLimitRanges as unknown as Record<string, unknown>[], {
           total: sortedLimitRanges.length,
@@ -181,14 +185,14 @@ export default function LimitRanges() {
         }),
       },
     }
-  }, [limitRanges, pagedLimitRanges, sortedLimitRanges.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [limitRanges, pagedLimitRanges, sortedLimitRanges.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', 'limitranges', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', 'limitranges', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllLimitRanges(true)
-      : api.getLimitRanges(selectedNamespace, true)))
+      : api.getLimitRanges(selectedNamespace, true))))
 
   const createLimitRangeYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -254,7 +258,10 @@ spec:
         onNamespaceChange={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat label={tr('limitRanges.stats.total', 'Total')} value={cards.total} />
@@ -271,30 +278,32 @@ spec:
         </p>
       )}
 
-      <LimitRangeTable
-        pagedLimitRanges={pagedLimitRanges}
-        sortedLimitRangesLength={sortedLimitRanges.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        sortDir={sortDir}
-        onSort={handleSort}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        onPageChange={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        onOpenDetail={(lr) => openDetail({
-          kind: 'LimitRange',
-          name: lr.name,
-          namespace: lr.namespace,
-          rawJson: limitRangeToRawJson(lr),
-        })}
-        containerRef={tableContainerRef}
-        bodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-      />
+      {!appFilter.failed && (
+        <LimitRangeTable
+          pagedLimitRanges={pagedLimitRanges}
+          sortedLimitRangesLength={sortedLimitRanges.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={handleSort}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          onOpenDetail={(lr) => openDetail({
+            kind: 'LimitRange',
+            name: lr.name,
+            namespace: lr.namespace,
+            rawJson: limitRangeToRawJson(lr),
+          })}
+          containerRef={tableContainerRef}
+          bodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

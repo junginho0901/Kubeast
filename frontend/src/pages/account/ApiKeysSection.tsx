@@ -27,6 +27,9 @@ import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { formatScope } from './apiKeyFormat'
 import { useMCPConfig } from './accountReady'
 import { Divider } from '@/components/ui/Divider'
+import { IdentityConfirm } from '@/components/IdentityConfirm'
+import { afterRefusal, keepForReauth, keepReauthReturn, takeKept, type RecentSignInRefusal } from '@/services/identityConfirm'
+import { heldPerson } from '@/services/personStorage'
 import { ReadFailed } from '@/components/ReadFailed'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 
@@ -75,6 +78,18 @@ export default function ApiKeysSection() {
     if (created) createdRef.current?.scrollIntoView({ block: 'nearest' })
   }, [created])
 
+  const [asking, setAsking] = useState<RecentSignInRefusal | null>(null)
+  // back from the identity provider: the window opens again with what was chosen
+  useEffect(() => {
+    const kept = takeKept(heldPerson(), 'apiKey')
+    if (!kept) return
+    setName(String(kept.name ?? ''))
+    setDaysText(String(kept.daysText ?? '30'))
+    setSelected(Array.isArray(kept.selected) ? kept.selected.map(String) : [])
+    setCeiling(CEILINGS.includes(String(kept.ceiling)) ? String(kept.ceiling) : 'Read')
+    setOpen(true)
+  }, [])
+
   const openModal = () => {
     setName('')
     setDaysText(String(Math.min(30, maxDays)))
@@ -84,7 +99,8 @@ export default function ApiKeysSection() {
     setOpen(true)
   }
 
-  const create = useMutation({
+  // the variable says whether this is the second send, after the person confirmed who they are
+  const create = useMutation<CreatedAPIKey, unknown, boolean>({
     mutationFn: () =>
       api.createAPIKey({
         name: name.trim(),
@@ -100,7 +116,11 @@ export default function ApiKeysSection() {
       setRevokedName(null)
       queryClient.invalidateQueries({ queryKey: ['api-keys', 'mine'] })
     },
-    onError: (err: unknown) => setError(`${tr('apiKeys.failed', 'The key was not created.')} ${failureText(err)}`),
+    onError: (err: unknown, sentAgain) => {
+      const refusal = afterRefusal(err, sentAgain)
+      if (refusal) setAsking(refusal)
+      else setError(`${tr('apiKeys.failed', 'The key was not created.')} ${failureText(err)}`)
+    },
   })
   const revoke = useMutation({
     mutationFn: (id: string) => api.deleteAPIKey(id),
@@ -283,7 +303,7 @@ export default function ApiKeysSection() {
                 data-testid="api-key-submit"
                 loading={create.isPending}
                 disabled={create.isPending || name.trim() === '' || !daysOk}
-                onClick={() => create.mutate()}
+                onClick={() => create.mutate(false)}
               >
                 {tr('apiKeys.issue', 'Issue key')}
               </ActionButton>
@@ -380,6 +400,18 @@ export default function ApiKeysSection() {
               {error && <p className="text-sm text-fg-critical-contrast" data-testid="api-key-error">{error}</p>}
             </div>
         </Dialog>
+      )}
+
+      {asking && (
+        <IdentityConfirm
+          refusal={asking}
+          onClose={() => setAsking(null)}
+          onConfirmed={() => { setAsking(null); create.mutate(true) }}
+          onLeave={() => {
+            keepForReauth(heldPerson(), 'apiKey', { name, daysText, selected, ceiling })
+            keepReauthReturn(window.location.pathname + window.location.search)
+          }}
+        />
       )}
     </Card>
   )

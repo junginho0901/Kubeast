@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	authorizationv1 "k8s.io/api/authorization/v1"
+	"k8s.io/client-go/kubernetes/scheme"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/config"
@@ -281,6 +284,9 @@ func standInObject(gv, plural string, k kindInfo, namespace, name string) map[st
 	}
 	obj := map[string]interface{}{"apiVersion": gv, "kind": k.kind, "metadata": meta}
 	switch plural {
+	case "deployments":
+		// one application in each namespace, so an answer cut wrongly names what is outside
+		meta["labels"] = map[string]string{"app.kubernetes.io/name": "web"}
 	case "events":
 		obj["type"] = "Normal"
 		obj["reason"] = "Seen"
@@ -450,10 +456,15 @@ type scopeRig struct {
 // newScopeRig wires the protected group as main.go does; the group is inline, so its middleware sees the matched route.
 func newScopeRig(t *testing.T, payload auth.TokenPayload, extra func(chi.Router)) *scopeRig {
 	t.Helper()
+	return newScopeRigWith(t, payload, extra, k8s.ServiceOptions{Impersonation: true})
+}
+
+func newScopeRigWith(t *testing.T, payload auth.TokenPayload, extra func(chi.Router), options k8s.ServiceOptions) *scopeRig {
+	t.Helper()
 	t.Setenv("PROMETHEUS_ENABLED", "false")
 	api := newStandIn(t)
 	blob := strings.Replace(standInKubeconfig, "SERVER", api.srv.URL, 1)
-	svc, err := k8s.NewService(context.Background(), standInRegistry{blob: blob}, false, cache.New("", 0, 0, ""), k8s.ServiceOptions{Impersonation: true})
+	svc, err := k8s.NewService(context.Background(), standInRegistry{blob: blob}, false, cache.New("", 0, 0, ""), options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,9 +552,18 @@ func TestScopedGrantIsRefusedOutsideItsNamespacesOnEveryWay(t *testing.T) {
 		{"pods per node by query", "GET", "/api/v1/pods/nodes?namespace=" + outside, ""},
 		{"pods on a node by query", "GET", "/api/v1/pods/on-node?node=n1&namespace=" + outside, ""},
 		{"pod map by query", "GET", "/api/v1/pods/map?namespace=" + outside, ""},
+		{"pod labels by query", "GET", "/api/v1/pods/labels?namespace=" + outside, ""},
+		{"pod label values by query list", "GET", "/api/v1/pods/labels?key=app&namespaces=" + inside + "," + outside, ""},
 		{"policy report summary by query", "GET", "/api/v1/policyreports/summary?namespace=" + outside, ""},
 		{"policy report rows by query", "GET", "/api/v1/policyreports/results?namespace=" + outside, ""},
 		{"resource graph by query list", "GET", "/api/v1/resource-graph?namespaces=" + inside + "," + outside, ""},
+		{"applications by query list", "GET", "/api/v1/applications?namespaces=" + inside + "," + outside, ""},
+		{"an application's objects beyond the grant", "GET", "/api/v1/applications/objects?app=" + outside + "%2Fweb&namespaces=" + inside + "," + outside, ""},
+		{"applications by query", "GET", "/api/v1/applications?namespace=" + outside, ""},
+		{"application members by name", "GET", "/api/v1/applications/members?resource=configmaps&names=" + outside + "/tls", ""},
+		{"application members by a name that is not there", "GET", "/api/v1/applications/members?resource=configmaps&names=" + outside + "/none", ""},
+		{"application members by two names", "GET", "/api/v1/applications/members?resource=configmaps&names=" + inside + "/a," + outside + "/tls", ""},
+		{"application members by query", "GET", "/api/v1/applications/members?resource=configmaps&namespace=" + outside, ""},
 		{"helm list by query", "GET", "/api/v1/helm/releases?namespace=" + outside, ""},
 		{"helm stream by query", "GET", "/api/v1/helm/releases/stream?namespace=" + outside, ""},
 		{"helm release by path", "GET", "/api/v1/helm/releases/" + outside + "/rel", ""},
@@ -624,6 +644,8 @@ func TestScopedGrantKeepsItsOwnNamespaces(t *testing.T) {
 		{"helm release by path", "GET", "/api/v1/helm/releases/" + inside + "/rel-" + inside, "", "GET /api/v1/namespaces/" + inside + "/secrets"},
 		{"namespace topology by path", "GET", "/api/v1/topology/namespace/" + inside, "", "GET /api/v1/namespaces/" + inside + "/pods"},
 		{"resource graph by query list", "GET", "/api/v1/resource-graph?namespaces=" + inside, "", "GET /api/v1/namespaces/" + inside + "/pods"},
+		{"applications by query list", "GET", "/api/v1/applications?namespaces=" + inside, "", "GET /apis/apps/v1/deployments"},
+		{"an application whose key names a namespace outside", "GET", "/api/v1/applications/objects?app=" + outside + "%2Fweb&namespaces=" + inside + "&refresh=1", "", "GET /apis/apps/v1/deployments"},
 		{"a cluster-scoped custom resource", "GET", "/api/v1/custom-resources/example.com/v1/clusterwidgets/-/w/describe", "", "GET /apis/example.com/v1/clusterwidgets/w"},
 		{"a namespaced custom resource", "GET", "/api/v1/custom-resources/example.com/v1/widgets/" + inside + "/w/describe", "", "GET /apis/example.com/v1/namespaces/" + inside + "/widgets/w"},
 		{"delete of a cluster-scoped custom resource", "DELETE", "/api/v1/custom-resources/example.com/v1/clusterwidgets/-/w", "", "DELETE /apis/example.com/v1/clusterwidgets/w"},
@@ -654,6 +676,23 @@ func TestScopedGrantKeepsItsOwnNamespaces(t *testing.T) {
 			}
 			if reached := namespacesReached(rig.api.callerReads()); reached[outside] {
 				t.Errorf("reached the namespace outside: %+v", rig.api.callerReads())
+			}
+			// the applications are cut from the cluster's read as kubeast:cache, so what is outside must not be told
+			if body := w.Body.String(); strings.HasPrefix(tc.target, "/api/v1/applications") &&
+				(strings.Contains(body, "-"+outside) || strings.Contains(body, `"namespace":"`+outside+`"`)) {
+				t.Errorf("the namespace outside is in the answer: %.400s", body)
+			}
+			if strings.HasPrefix(tc.target, "/api/v1/applications") {
+				for _, ns := range reviewedNamespaces(t, rig.api) {
+					if ns != inside {
+						t.Errorf("reviewed namespace %q", ns)
+					}
+				}
+				for ns := range namespacesReached(rig.api.cacheCalls()) {
+					if ns != inside {
+						t.Errorf("kubeast:cache reached %s", ns)
+					}
+				}
 			}
 		})
 	}
@@ -741,6 +780,89 @@ func TestScopedListsNarrowToTheGrant(t *testing.T) {
 				t.Errorf("listed across namespaces: %v", wide)
 			}
 		})
+	}
+}
+
+// appsForEveryone is the lists the Applications screen makes once as kubeast:cache across the cluster.
+var appsForEveryone = regexp.MustCompile(`^(/api/v1/(services|persistentvolumeclaims)|/apis/apps/v1/(deployments|statefulsets|daemonsets|replicasets)|/apis/batch/v1/(cronjobs|jobs)|/apis/networking\.k8s\.io/v1/ingresses|/apis/argoproj\.io/[^/]+/rollouts)$`)
+
+// cacheCalls are the calls that went out as kubeast:cache.
+func (a *standIn) cacheCalls() []apiCall {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []apiCall
+	for _, c := range a.calls {
+		if c.user == "kubeast:cache" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// reviewedNamespaces are the namespaces of the access reviews asked, "" for the whole cluster.
+func reviewedNamespaces(t *testing.T, a *standIn) (out []string) {
+	t.Helper()
+	for _, body := range a.reviews() {
+		review := &authorizationv1.SelfSubjectAccessReview{}
+		if _, _, err := scheme.Codecs.UniversalDeserializer().Decode([]byte(body), nil, review); err != nil || review.Spec.ResourceAttributes == nil {
+			t.Fatalf("review %q: %v", body, err)
+		}
+		out = append(out, review.Spec.ResourceAttributes.Namespace)
+	}
+	return out
+}
+
+// Two people of one role and different namespaces: each reads and is told only their own.
+func TestApplicationsStayInTheAskersNamespaces(t *testing.T) {
+	for own, other := range map[string]string{inside: second, second: inside} {
+		// the pods are listed as the caller: the stand-in's watches never fill an informer, and waiting for one outlasts
+		// the request. TestApplicationsFromInformersStayInTheAskersNamespaces has the informers.
+		rig := newScopeRigWith(t, payloadFor(own), nil, k8s.ServiceOptions{Impersonation: true, NoInformers: true})
+		w := rig.do("GET", "/api/v1/applications", "")
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"limited_to_namespaces":true`) {
+			t.Fatalf("%s: status %d: %.300s", own, w.Code, w.Body)
+		}
+		if !slices.ContainsFunc(rig.api.callerReads(), func(c apiCall) bool { return c.path == "/api/v1/namespaces/"+own+"/pods" }) {
+			t.Errorf("%s: its pods were not listed: %+v", own, rig.api.callerReads())
+		}
+		if reached := namespacesReached(rig.api.callerReads()); !reached[own] || reached[other] || reached[outside] {
+			t.Errorf("%s: reached %v", own, reached)
+		}
+		if wide := wideLists(rig.api.callerCalls()); len(wide) != 0 {
+			t.Errorf("%s: listed across namespaces: %v", own, wide)
+		}
+		for _, path := range wideLists(rig.api.cacheCalls()) {
+			if !appsForEveryone.MatchString(path) {
+				t.Errorf("%s: kubeast:cache listed %s across namespaces", own, path)
+			}
+		}
+		// one object of each of the eight kinds is the asker's, the Deployment in the one application
+		var told k8s.ApplicationList
+		if err := json.Unmarshal(w.Body.Bytes(), &told); err != nil {
+			t.Fatal(err)
+		}
+		none := map[string]int{"CronJob": 1, "DaemonSet": 1, "Ingress": 1, "Job": 1, "PersistentVolumeClaim": 1, "Pod": 1, "Service": 1, "StatefulSet": 1}
+		if told.ObjectsRead != 8 || !maps.Equal(told.None, none) || len(told.NotRead) != 0 ||
+			len(told.Applications) != 1 || told.Applications[0].Key != own+"/web" {
+			t.Errorf("%s: %.600s", own, w.Body)
+		}
+		for _, ns := range reviewedNamespaces(t, rig.api) {
+			if ns != own {
+				t.Errorf("%s: reviewed namespace %q", own, ns)
+			}
+		}
+		for ns := range namespacesReached(rig.api.cacheCalls()) {
+			if ns != own {
+				t.Errorf("%s: kubeast:cache reached %s", own, ns)
+			}
+		}
+		rig.api.reset()
+		if w := rig.do("GET", "/api/v1/applications?namespaces="+other, ""); w.Code != http.StatusForbidden {
+			t.Errorf("%s asking %s: status %d: %.300s", own, other, w.Code, w.Body)
+		}
+		if len(rig.api.callerReads()) != 0 || len(rig.api.cacheCalls()) != 0 {
+			t.Errorf("%s asking %s: asked the cluster: %+v %+v", own, other, rig.api.callerReads(), rig.api.cacheCalls())
+		}
 	}
 }
 

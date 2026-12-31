@@ -100,8 +100,10 @@ def test_the_unit_rules_follow_the_editors_name_rules():
     for suffix in ("_bytes", "_seconds", "_milliseconds", "_ratio", "_utilization", "_percent", "_celsius", "_hertz"):
         # units.ts writes some of them as one pattern, `_(ratio|utilization|utilisation)$`
         assert suffix.lstrip("_") in source and suffix in dashboard_builder.LAYOUT_KEYS, suffix
+    table = json.loads((DASH.parents[1] / "utils" / "units.json").read_text())
+    units = {row["id"] for row in table["units"]}
     for unit in ("binBps", "ops", "reqps", "percentunit", "celsius", "hertz"):
-        assert f"id: '{unit}'" in source, unit
+        assert unit in units, unit
         assert unit in dashboard_builder.NOTE_BASE, unit
 
 
@@ -197,7 +199,7 @@ def test_the_legend_line_names_every_panel_kind_that_reads_the_legend_options_an
         if "legendLayoutOf" in p.read_text()
     }
     # the panel files are named BarChartPanel, PieChartPanel, XYChartPanel ...: the kind names are the same words in lower case
-    assert {"barchart", "piechart", "histogram", "trend", "xychart", "candlestick", "timeseries"} == reading
+    assert {"barchart", "bargauge", "piechart", "histogram", "trend", "xychart", "candlestick", "timeseries"} == reading
     assert named == reading
     assert "width (" in line and "limit (" in line
 

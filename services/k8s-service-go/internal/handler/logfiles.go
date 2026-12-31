@@ -81,14 +81,18 @@ func (h *Handler) runContainerCommand(ctx context.Context, namespace, pod, conta
 // screen can explain.
 type logFileError struct {
 	status int
-	reason string // disabled, namespace, path, lines, forbidden, not_found (pod), no_file, tool_missing, unreadable, failed
+	reason string // disabled, namespace, path, lines, credentials, forbidden, not_found (pod), no_file, tool_missing, unreadable, failed
 	detail string
 }
 
 func (e *logFileError) Error() string { return e.detail }
 
 func writeLogFileError(w http.ResponseWriter, e *logFileError) {
-	response.JSON(w, e.status, map[string]string{"detail": e.detail, "reason": e.reason})
+	body := map[string]string{"detail": e.detail, "reason": e.reason}
+	if id := reachedCluster(w); e.reason == "credentials" && id != "" {
+		body["code"], body["cluster"], body["detail"] = codeClusterCredentials, id, credentialsDetail(id)
+	}
+	response.JSON(w, e.status, body)
 }
 
 // logFileGate runs the checks every log files route shares, before any
@@ -119,6 +123,10 @@ func classifyCommandError(err error, stderr string) *logFileError {
 	lower := strings.ToLower(msg + " " + err.Error())
 	var exit utilexec.CodeExitError
 	switch {
+	// the exec upgrade's refusal of the credentials may come as words only; "Internal error occurred" is the API server's own
+	// refusal by a kubelet, not of Kubeast
+	case apierrors.IsUnauthorized(err), strings.Contains(lower, "unable to upgrade") && strings.HasSuffix(lower, ": unauthorized") && !strings.Contains(lower, "internal error occurred"):
+		return &logFileError{http.StatusBadGateway, "credentials", "the cluster refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)"}
 	case apierrors.IsForbidden(err):
 		return &logFileError{http.StatusForbidden, "forbidden", "Kubernetes refused pods/exec for your account in this namespace"}
 	case apierrors.IsNotFound(err):

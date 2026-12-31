@@ -7,7 +7,7 @@
 import type { LogSearchLine } from '@/services/api/types'
 import { queryApi } from '../api'
 import type { PanelRequest } from '../queries'
-import { mergeSources, tagSources } from './drawer'
+import { attachLabels, mergeSources, tagSources } from './drawer'
 
 /** The most lines a panel holds after reading older ones (the first read's included). */
 export const OLDER_MAX_LINES = 5000
@@ -31,6 +31,7 @@ export function olderReader(requests: PanelRequest[]): OlderRead | undefined {
     const end = new Date(beforeMs + 1).toISOString()
     const a = await queryApi.logql(r.cluster, r.expr, r.start, end, r.limit, signal, r.dashboard, r.namespace, r.origin, r.source, true)
     const lines = a.lines ?? []
+    attachLabels(lines, a.streams, a.labelsCut)
     tagSources(lines, mergeSources(undefined, a.fieldSources))
     return { lines, truncated: !!a.truncated }
   }

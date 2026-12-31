@@ -48,8 +48,9 @@ async function openLogsTab(page: Page) {
   await expect(page.getByRole('heading', { name: /클러스터 뷰|Cluster view/i })).toHaveText(/클러스터 뷰|Cluster view/i, { timeout: 15_000 })
   await page.getByPlaceholder(/Search pod name|Pod 이름/i).fill(POD)
   await page.getByTestId('cluster-view-node').locator('button').filter({ hasText: POD }).first().click()
-  const area = page.locator('pre.whitespace-pre-wrap').first()
-  await expect(area).toContainText('seq-3', { timeout: 20_000 })
+  const area = page.getByTestId('pod-log-box').first()
+  // the tab opens on the last lines only, so which numbers it shows depends on the pod's age
+  await expect.poll(async () => (await seqShown(area)).length, { message: 'numbered lines on the Logs tab', timeout: 20_000 }).toBeGreaterThan(3)
   return area
 }
 

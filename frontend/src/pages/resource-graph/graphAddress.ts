@@ -1,4 +1,4 @@
-import { ALL_EDGE_TYPES, ALL_KINDS, DEFAULT_KINDS, type GroupBy } from './constants'
+import { ALL_EDGE_TYPES, ALL_KINDS, DEFAULT_KINDS, GROUP_BYS, type GroupBy } from './constants'
 
 // What the graph keeps in the address, so a copied link opens the same graph. `view` (traffic) and "Expand all" are
 // left out: a link must not start a Relay read, which is audited, or skip the confirmation of a large graph.
@@ -18,7 +18,7 @@ export interface GraphAddress {
 export const MAX_ADDRESS_NAMESPACES = 30
 export const MAX_ADDRESS_QUERY = 100
 
-const GROUPS = new Set<string>(['namespace', 'node', 'instance'])
+const GROUPS = new Set<string>(GROUP_BYS.filter((g) => g !== 'none'))
 type Key = 'namespace' | 'namespaces_over' | 'group' | 'status' | 'q' | 'related' | 'kinds' | 'edges'
 
 const listOf = (raw: string) => raw.split(',').map((s) => s.trim()).filter(Boolean)

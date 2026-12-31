@@ -3,7 +3,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Browser, type Page, type Response } from '@playwright/test'
 
 import {
-  ADM, ADMIN_EMAIL, ADMIN_PASSWORD, BASE, CLUSTER, CR_GROUP, DRAWER, DRAWER_KINDS, DRAWERS, MENUS, NOT_SERVED_ON_SELF, NS_A, NS_B, PW, RBAC, ROLES, SIDEBAR, TEST2, TEST2_DRAWERS,
+  ADM, ADMIN_EMAIL, ADMIN_PASSWORD, BASE, CLUSTER, CR_GROUP, DRAWER, DRAWER_KINDS, DRAWERS, MENUS, NOT_SERVED_ON_SELF, NOWHERE, NS_A, NS_B, PAUSE, PW, RBAC, ROLES, SIDEBAR, TEST2, TEST2_DRAWERS,
   applyFixtures, applyTest2Fixtures, bearer, drawerTargets, kubectl, login, loginUI, openCluster, quiet, removeFixtures, removeTest2Fixtures, roleTable, source, tr, track,
   type DrawerRow, type DrawerTarget, type Role, type Tracker,
 } from './shared'
@@ -59,7 +59,9 @@ type Beyond = { resource: string; named: string; unavailable?: string }
 type Limited =
   | { rule: 'narrowed'; beyond?: Beyond[]; may?: string[]; shows?: string }
   | { rule: 'closed'; why: string; named: string[]; may?: string[] }
-type SummaryScreen = { type: 'summary'; reads: string[]; limited: Limited; forbiddenId?: string; cards?: true; menuRead?: string; crRows?: true; inNamespace?: GraphRead[] }
+// map: the screen also lists the namespaces of the pods it draws with their number, says which of its other reads it was
+// refused, and is opened on the other namespace (compareMap).
+type SummaryScreen = { type: 'summary'; map?: true; reads: string[]; limited: Limited; forbiddenId?: string; cards?: true; menuRead?: string; crRows?: true; inNamespace?: GraphRead[]; kindLines?: string; mayName?: GraphRead[] }
 // what the Resource Graph lists for its chosen namespaces (k8s-service internal/k8s/resource_graph_fetch.go: fetch,
 // fetchCluster), each kind it may not list named in forbidden_kinds
 const GRAPH_READS: GraphRead[] = [
@@ -73,13 +75,24 @@ const GRAPH_READS: GraphRead[] = [
   { kind: 'PersistentVolume', resource: 'persistentvolumes', namespaced: false },
   { kind: 'StorageClass', resource: 'storageclasses.storage.k8s.io', namespaced: false },
 ]
+// what the Applications list reads in a namespace (k8s-service internal/k8s/applications_read.go). ReplicaSets are
+// apart (mayName): they are read only where a pod's owner asks for it, so a refusal of them is not always named.
+const APPLICATION_READS: GraphRead[] = ([
+  ['Deployment', 'deployments.apps'], ['StatefulSet', 'statefulsets.apps'], ['DaemonSet', 'daemonsets.apps'], ['CronJob', 'cronjobs.batch'],
+  ['Job', 'jobs.batch'], ['Service', 'services'], ['Ingress', 'ingresses.networking.k8s.io'],
+  ['PersistentVolumeClaim', 'persistentvolumeclaims'], ['Pod', 'pods'],
+] as const).map(([kind, resource]) => ({ kind, resource, namespaced: true }))
 // wholeCluster: the page reads the whole cluster, so the cluster's own key opens it only on a grant with no namespace
 // limit. globalOnly: what its all-cluster keys add, an element of the page and the API that answers with the key.
 type AdminScreen = {
   type: 'admin'; probe?: string; wholeCluster?: true
   globalOnly?: { key: string; testId: string; probe: { method: 'GET' | 'POST'; path: string } }[]
 }
-type Screen = ListScreen | SummaryScreen | AdminScreen | { type: 'account' } | { type: 'skip'; why: string }
+// Fleet: a line per cluster the person reaches, each refusal said in its own cell with no notice above (compareFleet).
+// Its menu entry is for whoever reaches more than one cluster; these users are granted one. The entry and two lines are
+// seen by the global admin in tests/multicluster.spec.ts.
+type FleetScreen = { type: 'fleet' }
+type Screen = ListScreen | SummaryScreen | FleetScreen | AdminScreen | { type: 'account' } | { type: 'skip'; why: string }
 const list = (resource: string, kind: string, namespaced: boolean, create: string | null, more: Partial<ListScreen> = {}): ListScreen =>
   ({ type: 'list', resource, kind, namespaced, create, ...more })
 const NODES = { resource: 'nodes', named: 'Node' }
@@ -94,8 +107,11 @@ const SCREENS: Record<string, Screen> = {
   '/alerts': { type: 'summary', reads: ['pods'], forbiddenId: 'alert-inbox-forbidden', menuRead: 'pods', limited: { rule: 'closed', why: 'an alert\'s labels are not bounded by a namespace: for whoever reads the cluster as a whole', named: [] } },
   '/cost': { type: 'skip', why: 'OpenCost runs on the second cluster only; on self the page is off (costEnabled) and only its menu entry is compared' },
   '/ai-chat': { type: 'skip', why: 'a chat: opening it reads no cluster list; what the AI tools may read is the AI symmetry test (2-2)' },
+  '/fleet': { type: 'fleet' },
+  '/infra-map': { type: 'summary', reads: ['pods', 'nodes', 'services', 'ingresses.networking.k8s.io'], map: true, limited: { rule: 'narrowed', beyond: [NODES] } },
   // limited: compared in one namespace like any other grant (inNamespace)
   '/cluster/resource-graph': { type: 'summary', reads: [], forbiddenId: 'resource-graph-forbidden', inNamespace: GRAPH_READS, limited: { rule: 'narrowed' } },
+  '/applications': { type: 'summary', reads: [], forbiddenId: 'applications-refused', kindLines: 'applications-kind-not-read', inNamespace: APPLICATION_READS, mayName: [{ kind: 'ReplicaSet', resource: 'replicasets.apps', namespaced: true }], limited: { rule: 'narrowed' } },
   '/cluster/network-path': { type: 'skip', why: 'the address is NotFound unless the chart has features.networkPath on, and it reads nothing until Trace is pressed; what a role may read through it is k8s-service\'s network_path tests (a refused object shows as not visible)' },
   '/timeline': { type: 'summary', reads: ['events'], forbiddenId: 'timeline-forbidden', limited: { rule: 'narrowed', shows: `guard event in ${NS_A}` } },
   '/cluster/search': { type: 'skip', why: 'reads nothing until a search is typed; search results per grant are number-check-search and ns-scope-api' },
@@ -189,6 +205,8 @@ const TEST2_SCREENS: Record<string, Screen> = Object.fromEntries(
     .map((p) => [p, SCREENS[p]]),
 )
 type Target = { cluster: string; screens: Record<string, Screen>; drawers: Record<string, DrawerRow>; minCells: number; title: string; attachment: string; prepare: () => Promise<string>; cleanUp: () => void }
+// the guard namespace made on the Fleet cluster below, to be removed only if it was made
+let fleetNamespace = false
 const TARGETS: Target[] = [
   {
     cluster: CLUSTER, screens: SCREENS, drawers: DRAWERS, minCells: 150, title: 'permission matrix — what each role is shown is what the cluster allows it', attachment: 'permission-matrix',
@@ -209,6 +227,23 @@ const TARGETS: Target[] = [
       return missing.length ? `test2 does not serve ${missing.join(', ')}` : ''
     },
     cleanUp: () => removeTest2Fixtures(),
+  },
+  // Fleet once more on the cluster registered as `default` (kind kubeast-b), which has the Prometheus: only there do the
+  // CPU and memory cells show whether a grant limited to namespaces is refused them
+  {
+    cluster: 'default', screens: { '/fleet': SCREENS['/fleet'] }, drawers: {}, minCells: 12, title: 'permission matrix on the cluster with a Prometheus — Fleet', attachment: 'permission-matrix-prometheus',
+    prepare: async () => {
+      const why = openCluster('kubeast-b')
+      if (why !== '') return `Fleet on the cluster with a Prometheus not checked (kind cluster kubeast-b): ${why}`
+      fleetNamespace = true
+      kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items: [
+        { apiVersion: 'v1', kind: 'Namespace', metadata: { name: NS_A, labels: { 'kubeast.io/e2e': 'guard' } } },
+        { apiVersion: `${RBAC}/v1`, kind: 'RoleBinding', metadata: { name: 'guard-fleet-view', namespace: NS_A }, roleRef: { apiGroup: RBAC, kind: 'ClusterRole', name: 'view' }, subjects: [{ apiGroup: RBAC, kind: 'Group', name: 'kubeast:role:read' }] },
+        { apiVersion: 'v1', kind: 'Pod', metadata: { name: 'guard-pod', namespace: NS_A, labels: { 'kubeast.io/e2e': 'guard' } }, spec: { nodeSelector: NOWHERE, containers: [PAUSE] } },
+      ] }))
+      return ''
+    },
+    cleanUp: () => { if (fleetNamespace) kubectl(['delete', 'namespace', NS_A, '--ignore-not-found', '--wait=false'], undefined, true) },
   },
 ]
 let on: Target = TARGETS[0]
@@ -265,6 +300,10 @@ function permMatches(pattern: string, perm: string): boolean {
 const holds = (perms: string[], perm: string) => perms.some((p) => permMatches(p, perm))
 
 
+// A loading placeholder (TableSkeletonRows) is no row of the list: tr.skeleton-row whose cells hold no text but the
+// loading label for screen readers. One with any other text is counted. Each page function below keeps its own copy:
+// it is sent to the page as its source.
+
 // Every state a page's main area passes through after a load (rows, a refusal, the banner's text), so a refusal that
 // first showed rows — or rows that first showed a refusal — is seen, not waited away.
 const FORBIDDEN_IDS = ['table-forbidden', 'secrets-forbidden', 'helm-forbidden', 'timeline-forbidden', 'resource-graph-forbidden', 'alert-inbox-forbidden']
@@ -280,7 +319,12 @@ function recorder(ids: string[]) {
     if (!main) return
     const banner = document.querySelector<HTMLElement>('[data-testid="forbidden-banner"]')
     const f = ids.some((id) => main.querySelector(`[data-testid="${id}"]`) !== null)
-    const r = [...main.querySelectorAll('table tbody:not([aria-hidden="true"]) > tr')].filter((tr) => !tr.querySelector('td[colspan]') && tr.querySelectorAll('td').length > 1).length
+    const blank = (tr: Element) => tr.classList.contains('skeleton-row') && [...tr.childNodes].every((td) => {
+      const cell = td.cloneNode(true) as Element
+      cell.querySelectorAll('span.sr-only[role="status"]').forEach((l) => l.remove())
+      return !cell.textContent?.trim()
+    })
+    const r = [...main.querySelectorAll('table tbody:not([aria-hidden="true"]) > tr')].filter((tr) => !tr.querySelector('td[colspan]') && tr.querySelectorAll('td').length > 1 && !blank(tr)).length
     const state = { b: banner ? banner.innerText : null, f, r }
     const key = JSON.stringify(state)
     if (key !== last) {
@@ -305,7 +349,12 @@ async function readList(page: Page, signs: ListSigns): Promise<ListRead> {
     const banner = document.querySelector<HTMLElement>('[data-testid="forbidden-banner"]')
     const has = (id: string) => !!main?.querySelector(`[data-testid="${id}"]`)
     const trs = [...(main?.querySelectorAll('table tbody:not([aria-hidden="true"]) > tr') ?? [])]
-    const data = trs.filter((tr) => !tr.querySelector('td[colspan]') && tr.querySelectorAll('td').length > 1)
+    const blank = (tr: Element) => tr.classList.contains('skeleton-row') && [...tr.childNodes].every((td) => {
+      const cell = td.cloneNode(true) as Element
+      cell.querySelectorAll('span.sr-only[role="status"]').forEach((l) => l.remove())
+      return !cell.textContent?.trim()
+    })
+    const data = trs.filter((tr) => !tr.querySelector('td[colspan]') && tr.querySelectorAll('td').length > 1 && !blank(tr))
     const heads = [...(main?.querySelectorAll('table thead th') ?? [])].map((th) => (th as HTMLElement).innerText.trim())
     const column = (re: RegExp) => {
       const at = heads.findIndex((h) => re.test(h))
@@ -575,6 +624,10 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
           want = c.ok
           basis += ` · for whoever reads the whole cluster: ${c.basis}`
         }
+        if (s.type === 'fleet') {
+          want = false
+          basis += ' · for whoever reaches more than one cluster: this user is granted one'
+        }
         add({ screen: p, view: '', check: 'menu', kubeast: menu.has(p) ? 'shown' : 'hidden', cluster: want ? 'shown' : 'hidden', basis })
       }
 
@@ -584,6 +637,10 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
         await compareList(p, s)
       } else if (s.type === 'summary') {
         await step(p, '', () => compareSummary(p, s))
+        if (s.map) await step(p, 'map', () => compareMap(p))
+      } else if (s.type === 'fleet') {
+        await step(p, '', () => compareFleet(p))
+        await step(p, 'resources', () => compareFleetResources(p))
       } else if (s.type === 'admin') {
         await step(p, '', () => compareAdmin(p, s))
       } else {
@@ -691,6 +748,125 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
       add({ screen: p, view: v.view, check: 'create buttons the table does not know', kubeast: creates.join(', ') || 'none', cluster: 'none', basis: 'a create button on a list is compared only when the table names it' })
     }
 
+    // Infra Map: the namespaces listed with their pods, the reads it says it was refused, and the other namespace
+    async function compareMap(p: string) {
+      const section = page.getByTestId('infra-map-namespaces')
+      const listed = () => section.locator('li').evaluateAll((lis) => lis.map((li) => `${li.querySelector('span[title]')?.getAttribute('title')}=${(li as HTMLElement).innerText.match(/(\d[\d,]*)\s*pods?\s*$/)?.[1]?.replace(/,/g, '')}`))
+      const inCluster = (namespace: string | null) => {
+        const n = new Map<string, number>()
+        const out = kubectl(['get', 'pods', ...(namespace ? ['-n', namespace] : ['-A']), '-o', 'jsonpath={range .items[*]}{.metadata.namespace}{"\\n"}{end}'])
+        for (const name of out.split('\n').filter(Boolean)) n.set(name, (n.get(name) ?? 0) + 1)
+        // a namespace with no pod is listed too, with 0, for the entries and Services the user reads there
+        for (const resource of ['services', 'ingresses.networking.k8s.io', 'httproutes.gateway.networking.k8s.io']) {
+          if ((resource.startsWith('httproutes') && !served.has(resource)) || !canI(who, 'list', resource, namespace).ok) continue
+          const with_ = kubectl(['get', resource, ...(namespace ? ['-n', namespace] : ['-A']), '-o', 'jsonpath={range .items[*]}{.metadata.namespace}{"\\n"}{end}'])
+          for (const name of with_.split('\n').filter(Boolean)) n.set(name, n.get(name) ?? 0)
+        }
+        return [...n].map(([name, count]) => `${name}=${count}`).sort().join(',')
+      }
+      for (const v of [{ view: 'map', namespace: undefined, scope: role.scoped ? NS_A : null }, { view: 'map, other namespace', namespace: NS_B, scope: NS_B }]) {
+        const pods = canI(who, 'list', 'pods', v.scope)
+        const refusal = tr('common.forbiddenEmpty').replace('{{resource}}', 'pods')
+        await page.goto(screenUrl(p, v.namespace))
+        await quiet(page, t, 1_200, 15_000)
+        if (!pods.ok) {
+          await expect(page.locator('main')).toContainText(refusal, { timeout: 20_000 }).catch(() => {})
+          const said = (await page.locator('main').innerText()).includes(refusal)
+          add({ screen: p, view: v.view, check: 'pods refused', kubeast: `${said ? 'said' : 'not said'}, ${await section.count()} namespace lists`, cluster: 'said, 0 namespace lists', basis: pods.basis })
+          await leak(p, v.view)
+          continue
+        }
+        await expect(section).toBeVisible({ timeout: 30_000 })
+        let shows = ''
+        let holds = ''
+        const end = Date.now() + 15_000
+        for (;;) {
+          shows = (await listed()).sort().join(',')
+          holds = inCluster(v.scope)
+          if (shows === holds || Date.now() > end) break
+          await page.goto(screenUrl(p, v.namespace))
+          await quiet(page, t, 1_200, 15_000)
+          await expect(section).toBeVisible({ timeout: 30_000 })
+        }
+        add({ screen: p, view: v.view, check: 'namespaces and their pods', kubeast: shows || 'none', cluster: holds || 'none', basis: `kubectl get pods, services, ingresses, httproutes ${v.scope ? `-n ${v.scope}` : '-A'} (admin) · ${pods.basis}` })
+        const text = await page.locator('main').innerText()
+        const layers = ([['Nodes', 'nodes', null], ['Services', 'services', v.scope], ['Ingresses', 'ingresses.networking.k8s.io', v.scope], ['HTTPRoutes', 'httproutes.gateway.networking.k8s.io', v.scope]] as const)
+          .map(([layer, resource, namespace]) => ({ layer, c: served.has(resource) || resource === 'nodes' || resource === 'services' || resource.startsWith('ingresses') ? canI(who, 'list', resource, namespace) : { ok: true, basis: `${resource} not served` } }))
+        const said = layers.filter((l) => text.includes(tr('infraMap.layerForbidden').replace('{{layer}}', l.layer))).map((l) => l.layer)
+        add({ screen: p, view: v.view, check: 'reads said refused', kubeast: said.join(', ') || 'none', cluster: layers.filter((l) => !l.c.ok).map((l) => l.layer).join(', ') || 'none', basis: layers.map((l) => l.c.basis).join('; ') })
+        await leak(p, v.view)
+      }
+    }
+
+    // Fleet's one line, cell by cell
+    async function compareFleet(p: string) {
+      const cells = () => page.locator('[data-testid^="fleet-row-"]').evaluateAll((trs) => trs.map((r) => ({
+        id: r.getAttribute('data-testid') ?? '',
+        cells: Object.fromEntries(['nodes', 'pods', 'cpu', 'memory', 'alerts'].map((c) => [c, r.querySelector(`[data-testid="fleet-${c}"]`)?.textContent?.trim()])),
+      })))
+      const open = async () => {
+        await page.goto(screenUrl(p))
+        await expect(page.locator('[data-testid^="fleet-row-"]').first()).toBeVisible({ timeout: 20_000 })
+        await quiet(page, t, 1_200, 15_000)
+        await expect.poll(async () => (await cells()).some((r) => Object.values(r.cells).includes(tr('fleet.loading'))), { timeout: 30_000 }).toBe(false)
+        return cells()
+      }
+      let rows = await open()
+      const forbidden = tr('fleet.forbidden')
+      const nodes = canI(who, 'list', 'nodes', null)
+      const scope = role.scoped ? NS_A : null
+      const pods = canI(who, 'list', 'pods', scope)
+      const count = () => (pods.ok ? countOf('pods', scope, true).toLocaleString('en-US') : forbidden)
+      let wantPods = count()
+      for (const end = Date.now() + 15_000; rows[0]?.cells.pods !== wantPods && Date.now() < end;) {
+        rows = await open()
+        wantPods = count()
+      }
+      add({ screen: p, view: '', check: 'lines', kubeast: rows.map((r) => r.id).join(','), cluster: `fleet-row-${on.cluster}`, basis: 'the grant made for this user' })
+      const row = rows[0]?.cells ?? {}
+      add({ screen: p, view: '', check: 'cell nodes', kubeast: String(row.nodes), cluster: nodes.ok ? countOf('nodes', null).toLocaleString('en-US') : forbidden, basis: nodes.basis })
+      // an estimated count (≈) over the whole cluster is not compared as equal; a limited grant's few pods are counted, so
+      // there ≈ is another scope's number
+      add({ screen: p, view: '', check: 'cell pods', kubeast: String(row.pods), cluster: !role.scoped && row.pods?.startsWith('≈') ? null : wantPods, basis: pods.basis })
+      const status = await request.get(`/api/v1/cluster/prometheus/status?cluster=${on.cluster}`, { headers: bearer(admin), failOnStatusCode: false })
+      expect(status.ok(), `prometheus status: ${status.status()}`).toBeTruthy()
+      const source = ((await status.json()) as { source?: string }).source ?? 'none'
+      const usage = source === 'none' ? '-' : role.scoped ? forbidden : 'a number'
+      if (source === 'none' && role.scoped) {
+        // only a cluster with a Prometheus shows whether a limited grant is refused these two cells: said, not passed over
+        const why = `no Prometheus on ${on.cluster}: that ${role.key} is refused CPU and memory was not checked here`
+        add({ screen: p, view: '', check: 'CPU and memory refused to a limited grant', kubeast: 'no Prometheus', cluster: null, basis: why })
+        test.info().annotations.push({ type: 'not checked', description: why })
+      }
+      for (const c of ['cpu', 'memory'] as const) {
+        add({ screen: p, view: '', check: `cell ${c}`, kubeast: /^\d+(\.\d+)?%$/.test(row[c] ?? '') ? 'a number' : String(row[c]), cluster: usage, basis: `Prometheus source ${source}; the whole cluster's numbers are for a grant of the whole cluster` })
+      }
+      const features = await request.get(`/api/v1/cluster/features?cluster=${on.cluster}`, { headers: bearer(admin), failOnStatusCode: false })
+      expect(features.ok(), `cluster features: ${features.status()}`).toBeTruthy()
+      const alertsOn = ((await features.json()) as { alertInvestigation?: { enabled?: boolean } }).alertInvestigation?.enabled === true
+      const alertsColumn = (await page.locator('th[data-col="alerts"]').count()) > 0
+      add({ screen: p, view: '', check: 'alerts column', kubeast: alertsColumn ? 'shown' : 'hidden', cluster: alertsOn ? 'shown' : 'hidden', basis: `alertInvestigation.enabled ${alertsOn} (/cluster/features, admin)` })
+      if (alertsColumn) {
+        add({ screen: p, view: '', check: 'cell alerts', kubeast: /^\d[\d,]*$/.test(row.alerts ?? '') ? 'a number' : String(row.alerts), cluster: role.scoped ? forbidden : 'a number', basis: 'a grant limited to namespaces reads no alerts (ai-service alert inbox)' })
+      }
+      add({ screen: p, view: '', check: 'notice above the table', kubeast: (await page.getByTestId('forbidden-banner').count()) > 0 ? 'shown' : 'none', cluster: 'none', basis: 'Fleet says a refusal in its cell' })
+      await leak(p, '')
+    }
+
+    // Fleet's Resources tab: the pods of the chosen cluster, of the grant's namespaces alone for a limited one
+    async function compareFleetResources(p: string) {
+      const signs: ListSigns = { forbidden: ['table-forbidden', 'fleet-refused'], notInstalled: [], empty: null }
+      await page.goto(screenUrl(p, undefined, '&tab=resources'))
+      const r = await settleList(page, t, signs)
+      const c = canI(who, 'list', 'pods', role.scoped ? NS_A : null)
+      const shows = r.forbidden ? (r.rows > 0 ? 'rows and a refusal' : 'forbidden') : r.rows > 0 ? 'rows' : 'nothing'
+      add({ screen: p, view: 'resources', check: 'pods listed', kubeast: shows, cluster: c.ok ? 'rows' : 'forbidden', basis: c.basis, detail: { rows: r.rows, timedOut: r.timedOut } })
+      if (role.scoped) {
+        add({ screen: p, view: 'resources', check: 'namespaces of the rows', kubeast: [...new Set(r.namespaces)].filter((n) => n !== NS_A).sort().join(',') || 'none', cluster: 'none', basis: `the grant is ${NS_A} only` })
+      }
+      await leak(p, 'resources')
+    }
+
     async function compareSummary(p: string, s: SummaryScreen) {
       await page.goto(screenUrl(p, s.inNamespace ? NS_A : undefined))
       await expect(page.locator('main')).toBeVisible({ timeout: 20_000 })
@@ -705,7 +881,9 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
       const main = page.locator('main')
       const text = await main.innerText()
       const banner = await page.getByTestId('forbidden-banner').count()
-      const own = s.forbiddenId ? await page.getByTestId(s.forbiddenId).count() : 0
+      // a screen that answers with what it could read names each refused kind on a line of its own
+      const refusedLines = 'kindLines' in s && s.kindLines ? await page.getByTestId(s.kindLines).evaluateAll((els) => els.map((e) => e.getAttribute('data-kind') ?? '')) : []
+      const own = (s.forbiddenId ? await page.getByTestId(s.forbiddenId).count() : 0) + refusedLines.length
       const kubeast = banner > 0 || own > 0 || text.includes(FORBIDDEN_PHRASE) ? 'forbidden' : 'allowed'
       const detail = { banner: banner > 0 ? await page.getByTestId('forbidden-banner').innerText() : null, own: own > 0, phrase: text.includes(FORBIDDEN_PHRASE) }
       if (s.inNamespace) {
@@ -713,10 +891,15 @@ async function walk(browser: Browser, request: APIRequestContext, role: Role, ce
         const reads = s.inNamespace.map((r) => ({ kind: r.kind, c: canI(who, 'list', r.resource, r.namespaced ? NS_A : null) }))
         const denied = reads.filter((r) => !r.c.ok).map((r) => r.kind).sort()
         const basis = `opened on ${NS_A}: ${reads.map((r) => r.c.basis).join('; ')}`
-        add({ screen: p, view: 'namespace under test', check: 'notice', kubeast, cluster: denied.length ? 'forbidden' : 'allowed', basis, detail })
         // the kinds its notice names (common.forbiddenEmpty with the kinds joined by ", ") are the ones refused
-        const said = own > 0 ? await page.getByTestId(s.forbiddenId!).innerText() : ''
-        const named = (said.match(FORBIDDEN_EMPTY)?.[1] ?? '').split(', ').filter(Boolean).sort()
+        const said = s.kindLines ? refusedLines.join(', ') : own > 0 ? await page.getByTestId(s.forbiddenId!).innerText() : ''
+        const named = (s.kindLines ? [...refusedLines] : (said.match(FORBIDDEN_EMPTY)?.[1] ?? '').split(', ').filter(Boolean)).sort()
+        // a kind the screen may name counts only where it is named and the cluster does refuse it
+        for (const r of 'mayName' in s ? s.mayName ?? [] : []) {
+          if (named.includes(r.kind) && !canI(who, 'list', r.resource, NS_A).ok) denied.push(r.kind)
+        }
+        denied.sort()
+        add({ screen: p, view: 'namespace under test', check: 'notice', kubeast, cluster: denied.length ? 'forbidden' : 'allowed', basis, detail })
         add({ screen: p, view: 'namespace under test', check: 'kinds the notice names', kubeast: named.join(', ') || 'none', cluster: denied.join(', ') || 'none', basis, detail: { said } })
       } else if (role.scoped) {
         // the screen's rule for a grant limited to namespaces, each list it reads beyond them asked of the cluster

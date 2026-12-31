@@ -66,6 +66,13 @@ function FieldValue({ value }: { value: PlanValue }) {
   )
 }
 
+// The values of "Others can" are the service's words: shown as the settings name them.
+const namedValue = (t: (key: string, fallback: string) => string, field: string, value: PlanValue): PlanValue => {
+  if (field !== 'edit_access') return value
+  if (value.text === 'owner') return { text: t('aiChat.plan.editAccess.owner', 'View only') }
+  return value.text === 'inherit' ? { text: t('aiChat.plan.editAccess.inherit', 'Edit') } : value
+}
+
 // One field a write sets or changes besides panels and variables: its name, its value, and for a change the value it
 // had and the change.
 function FieldRow({ field }: { field: PlanField }) {
@@ -74,8 +81,8 @@ function FieldRow({ field }: { field: PlanField }) {
     <li className="[overflow-wrap:anywhere]" data-field={field.field}>
       <span className="text-fg-neutral-muted">{FIELD_NAMES.includes(field.field) ? t(`aiChat.plan.fields.${field.field}`, field.field) : <code>{field.field}</code>}</span>
       {': '}
-      {field.after ? <FieldValue value={field.after} /> : '-'}
-      {field.before && <span className="text-fg-neutral-muted"> ({t('aiChat.plan.was', 'was')} <FieldValue value={field.before} />)</span>}
+      {field.after ? <FieldValue value={namedValue(t, field.field, field.after)} /> : '-'}
+      {field.before && <span className="text-fg-neutral-muted"> ({t('aiChat.plan.was', 'was')} <FieldValue value={namedValue(t, field.field, field.before)} />)</span>}
       {field.change && <span className="text-fg-neutral-muted"> · {t(`aiChat.plan.changes.${field.change}`, field.change)}</span>}
     </li>
   )
@@ -100,6 +107,11 @@ function ImportReportBlock({ report }: { report: NonNullable<DashboardPlan['repo
             {report.counts[k] > report[k].length && <span className="text-fg-neutral-muted"> {t('aiChat.plan.moreItems', { count: report.counts[k] - report[k].length, defaultValue: 'and {{count}} more' })}</span>}
           </li>
         ))}
+        {!!report.counts.filled && (
+          <li data-report="filled">
+            <span className="text-fg-neutral-muted">{t('aiChat.plan.report.filled', 'Grafana defaults written')}</span>: {report.counts.filled}
+          </li>
+        )}
         {REPORT_FINDINGS.map((k) => (
           <li key={k} data-report={k} className="[overflow-wrap:anywhere]">
             <span className="text-fg-neutral-muted">{t(`aiChat.plan.report.${k}`, k)}</span>: {report.counts[k]}

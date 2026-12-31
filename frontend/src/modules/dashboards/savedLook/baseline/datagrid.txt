@@ -1,0 +1,1147 @@
+### absent
+== dom
+<div>
+ <div class="@646cd34c" data-testid="datagrid-panel">
+  <div aria-label="Panel" class="@ffc866f6" data-list-bounded="true" role="region" tabindex="0">
+   <table aria-colcount="5" aria-readonly="true" aria-rowcount="9" class="@eb958d4b" role="grid">
+    <thead class="@622f93bc">
+     <tr>
+      <th class="@2054ed83" scope="col">
+       " "
+      <th aria-sort="none" class="@01688918" scope="col">
+       <button class="@c288b371" type="button">
+        <span data-testid="datagrid-sort-time">
+         "Time"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "A"
+         " "
+         <span class="text-fg-neutral">
+          "web-a"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-b">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "B"
+         " "
+         <span class="text-fg-neutral">
+          "web-b"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="canary-c">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "C"
+         " "
+         <span class="text-fg-neutral">
+          "canary-c"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+    <tbody class="text-fg-neutral">
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "1"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:00:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "97.7"
+      <td class="@047e1fe7" role="gridcell">
+       "217"
+      <td class="@047e1fe7" role="gridcell">
+       "4102"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "2"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:05:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "54.1"
+      <td class="@047e1fe7" role="gridcell">
+       "384"
+      <td class="@047e1fe7" role="gridcell">
+       "9422"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "3"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:10:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "57.3"
+      <td class="@047e1fe7" role="gridcell">
+       "536"
+      <td class="@047e1fe7" role="gridcell">
+       "0"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "4"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:15:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "19.3"
+      <td class="@047e1fe7" role="gridcell">
+       "761"
+      <td class="@047e1fe7" role="gridcell">
+       "-12.5"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "5"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:20:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "84.2"
+      <td class="@047e1fe7" role="gridcell">
+       "393"
+      <td class="@047e1fe7" role="gridcell">
+       "2078"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "6"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:25:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "27.9"
+      <td class="@047e1fe7" role="gridcell">
+       "778"
+      <td class="@047e1fe7" role="gridcell">
+       "6029"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "7"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:30:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "78.0"
+      <td class="@047e1fe7" role="gridcell">
+       "648"
+      <td class="@047e1fe7" role="gridcell">
+       "9142"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "8"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:35:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "16.4"
+      <td class="@047e1fe7" role="gridcell">
+       "495"
+      <td class="@047e1fe7" role="gridcell">
+       "6051"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@646cd34c" data-testid="datagrid-panel">
+  <div aria-label="Panel" class="@ffc866f6" data-list-bounded="true" role="region" tabindex="0">
+   <table aria-colcount="5" aria-readonly="true" aria-rowcount="9" class="@eb958d4b" role="grid">
+    <thead class="@622f93bc">
+     <tr>
+      <th class="@2054ed83" scope="col">
+       " "
+      <th aria-sort="none" class="@01688918" scope="col">
+       <button class="@c288b371" type="button">
+        <span data-testid="datagrid-sort-time">
+         "Time"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "A"
+         " "
+         <span class="text-fg-neutral">
+          "web-a"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-b">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "B"
+         " "
+         <span class="text-fg-neutral">
+          "web-b"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="canary-c">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "C"
+         " "
+         <span class="text-fg-neutral">
+          "canary-c"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+    <tbody class="text-fg-neutral">
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "1"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:00:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "2"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:05:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "3"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:10:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "4"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:15:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "5"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:20:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "6"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:25:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "7"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:30:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "8"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:35:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "No record"
+      <td class="@047e1fe7" role="gridcell">
+       "Ready"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,1,0,0
+2026-01-15T00:05:00.000Z,1,0,1
+2026-01-15T00:10:00.000Z,1,1,0
+2026-01-15T00:15:00.000Z,0,1,1
+2026-01-15T00:20:00.000Z,1,0,1
+2026-01-15T00:25:00.000Z,0,1,1
+2026-01-15T00:30:00.000Z,1,1,0
+2026-01-15T00:35:00.000Z,0,0,1
+
+
+### full
+== dom
+<div>
+ <div class="@646cd34c" data-testid="datagrid-panel">
+  <div aria-label="Panel" class="@ffc866f6" data-list-bounded="true" role="region" tabindex="0">
+   <table aria-colcount="5" aria-readonly="true" aria-rowcount="9" class="@eb958d4b" role="grid">
+    <thead class="@622f93bc">
+     <tr>
+      <th class="@2054ed83" scope="col">
+       " "
+      <th aria-sort="none" class="@01688918" scope="col">
+       <button class="@c288b371" type="button">
+        <span data-testid="datagrid-sort-time">
+         "Time"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "A"
+         " "
+         <span class="text-fg-neutral">
+          "web-a"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="second">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "B"
+         " "
+         <span class="text-fg-neutral">
+          "second"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="canary-c">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "C"
+         " "
+         <span class="text-fg-neutral">
+          "canary-c"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+    <tbody class="text-fg-neutral">
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "1"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:00:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "97.7 B"
+      <td class="@047e1fe7" role="gridcell">
+       "3.61 min"
+      <td class="@047e1fe7" role="gridcell">
+       "4.0 KiB"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "2"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:05:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "54.1 B"
+      <td class="@047e1fe7" role="gridcell">
+       "6.40 min"
+      <td class="@047e1fe7" role="gridcell">
+       "9.2 KiB"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "3"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:10:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "57.3 B"
+      <td class="@047e1fe7" role="gridcell">
+       "8.93 min"
+      <td class="@047e1fe7" role="gridcell">
+       "0.0 B"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "4"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:15:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "19.3 B"
+      <td class="@047e1fe7" role="gridcell">
+       "12.69 min"
+      <td class="@047e1fe7" role="gridcell">
+       "-12.5 B"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "5"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:20:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "84.2 B"
+      <td class="@047e1fe7" role="gridcell">
+       "6.56 min"
+      <td class="@047e1fe7" role="gridcell">
+       "2.0 KiB"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "6"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:25:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "27.9 B"
+      <td class="@047e1fe7" role="gridcell">
+       "12.97 min"
+      <td class="@047e1fe7" role="gridcell">
+       "5.9 KiB"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "7"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:30:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "78.0 B"
+      <td class="@047e1fe7" role="gridcell">
+       "10.80 min"
+      <td class="@047e1fe7" role="gridcell">
+       "8.9 KiB"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "8"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:35:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "16.4 B"
+      <td class="@047e1fe7" role="gridcell">
+       "8.25 min"
+      <td class="@047e1fe7" role="gridcell">
+       "5.9 KiB"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+2026-01-15T00:10:00.000Z,57.294,535.546,0
+2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
+
+
+### field displayName (against full)
+@@ 19
+-       <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a">
++       <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a x">
+@@ 26
+-           "web-a"
++           "web-a x"
+@@ 45
+-       <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="canary-c">
++       <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="canary-c x">
+@@ 52
+-           "canary-c"
++           "canary-c x"
+### field mappings (against full)
+@@ 65
+-        "97.7 B"
++        "Ready"
+-        "3.61 min"
++        "No record"
+-        "4.0 KiB"
++        "No record"
+@@ 76
+-        "54.1 B"
++        "Ready"
+-        "6.40 min"
++        "No record"
+-        "9.2 KiB"
++        "Ready"
+@@ 87
+-        "57.3 B"
++        "Ready"
+-        "8.93 min"
++        "Ready"
+-        "0.0 B"
++        "No record"
+@@ 98
+-        "19.3 B"
++        "No record"
+-        "12.69 min"
++        "Ready"
+-        "-12.5 B"
++        "Ready"
+@@ 109
+-        "84.2 B"
++        "Ready"
+-        "6.56 min"
++        "No record"
+-        "2.0 KiB"
++        "Ready"
+@@ 120
+-        "27.9 B"
++        "No record"
+-        "12.97 min"
++        "Ready"
+-        "5.9 KiB"
++        "Ready"
+@@ 131
+-        "78.0 B"
++        "Ready"
+-        "10.80 min"
++        "Ready"
+-        "8.9 KiB"
++        "No record"
+@@ 142
+-        "16.4 B"
++        "No record"
+-        "8.25 min"
++        "No record"
+-        "5.9 KiB"
++        "Ready"
+@@ 149
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### field noValue (against full)
+### field color-fixed (against full)
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 65
+-        "97.7 B"
++        "9771.9%"
+@@ 69
+-        "4.0 KiB"
++        "410224.4%"
+@@ 76
+-        "54.1 B"
++        "5412.7%"
+@@ 80
+-        "9.2 KiB"
++        "942182.5%"
+@@ 87
+-        "57.3 B"
++        "5729.4%"
+@@ 91
+-        "0.0 B"
++        "0.0%"
+@@ 98
+-        "19.3 B"
++        "1932.2%"
+@@ 102
+-        "-12.5 B"
++        "-1250.0%"
+@@ 109
+-        "84.2 B"
++        "8415.3%"
+@@ 113
+-        "2.0 KiB"
++        "207783.8%"
+@@ 120
+-        "27.9 B"
++        "2786.5%"
+@@ 124
+-        "5.9 KiB"
++        "602877.6%"
+@@ 131
+-        "78.0 B"
++        "7802.5%"
+@@ 135
+-        "8.9 KiB"
++        "914178.7%"
+@@ 142
+-        "16.4 B"
++        "1642.4%"
+@@ 146
+-        "5.9 KiB"
++        "605112.9%"
+### field unit-seconds (against full)
+@@ 65
+-        "97.7 B"
++        "1.6 min"
+@@ 69
+-        "4.0 KiB"
++        "1.1 hour"
+@@ 76
+-        "54.1 B"
++        "54.1 s"
+@@ 80
+-        "9.2 KiB"
++        "2.6 hour"
+@@ 87
+-        "57.3 B"
++        "57.3 s"
+@@ 91
+-        "0.0 B"
++        "0 s"
+@@ 98
+-        "19.3 B"
++        "19.3 s"
+@@ 102
+-        "-12.5 B"
++        "-12.5 s"
+@@ 109
+-        "84.2 B"
++        "1.4 min"
+@@ 113
+-        "2.0 KiB"
++        "34.6 min"
+@@ 120
+-        "27.9 B"
++        "27.9 s"
+@@ 124
+-        "5.9 KiB"
++        "1.7 hour"
+@@ 131
+-        "78.0 B"
++        "1.3 min"
+@@ 135
+-        "8.9 KiB"
++        "2.5 hour"
+@@ 142
+-        "16.4 B"
++        "16.4 s"
+@@ 146
+-        "5.9 KiB"
++        "1.7 hour"
+### field unit-text (against full)
+@@ 65
+-        "97.7 B"
++        "97.7 widgets"
+@@ 69
+-        "4.0 KiB"
++        "4102.2 widgets"
+@@ 76
+-        "54.1 B"
++        "54.1 widgets"
+@@ 80
+-        "9.2 KiB"
++        "9421.8 widgets"
+@@ 87
+-        "57.3 B"
++        "57.3 widgets"
+@@ 91
+-        "0.0 B"
++        "0.0 widgets"
+@@ 98
+-        "19.3 B"
++        "19.3 widgets"
+@@ 102
+-        "-12.5 B"
++        "-12.5 widgets"
+@@ 109
+-        "84.2 B"
++        "84.2 widgets"
+@@ 113
+-        "2.0 KiB"
++        "2077.8 widgets"
+@@ 120
+-        "27.9 B"
++        "27.9 widgets"
+@@ 124
+-        "5.9 KiB"
++        "6028.8 widgets"
+@@ 131
+-        "78.0 B"
++        "78.0 widgets"
+@@ 135
+-        "8.9 KiB"
++        "9141.8 widgets"
+@@ 142
+-        "16.4 B"
++        "16.4 widgets"
+@@ 146
+-        "5.9 KiB"
++        "6051.1 widgets"
+### field unit-si (against full)
+@@ 65
+-        "97.7 B"
++        "97.7 W"
+@@ 69
+-        "4.0 KiB"
++        "4.1 kW"
+@@ 76
+-        "54.1 B"
++        "54.1 W"
+@@ 80
+-        "9.2 KiB"
++        "9.4 kW"
+@@ 87
+-        "57.3 B"
++        "57.3 W"
+@@ 91
+-        "0.0 B"
++        "0.0 W"
+@@ 98
+-        "19.3 B"
++        "19.3 W"
+@@ 102
+-        "-12.5 B"
++        "-12.5 W"
+@@ 109
+-        "84.2 B"
++        "84.2 W"
+@@ 113
+-        "2.0 KiB"
++        "2.1 kW"
+@@ 120
+-        "27.9 B"
++        "27.9 W"
+@@ 124
+-        "5.9 KiB"
++        "6.0 kW"
+@@ 131
+-        "78.0 B"
++        "78.0 W"
+@@ 135
+-        "8.9 KiB"
++        "9.1 kW"
+@@ 142
+-        "16.4 B"
++        "16.4 W"
+@@ 146
+-        "5.9 KiB"
++        "6.1 kW"
+### field thresholds-percentage (against full)
+### override unit (against full)
+@@ 65
+-        "97.7 B"
++        "1.6 min"
+@@ 76
+-        "54.1 B"
++        "54.1 s"
+@@ 87
+-        "57.3 B"
++        "57.3 s"
+@@ 98
+-        "19.3 B"
++        "19.3 s"
+@@ 109
+-        "84.2 B"
++        "1.4 min"
+@@ 120
+-        "27.9 B"
++        "27.9 s"
+@@ 131
+-        "78.0 B"
++        "1.3 min"
+@@ 142
+-        "16.4 B"
++        "16.4 s"
+### override decimals (against full)
+@@ 65
+-        "97.7 B"
++        "97.719 B"
+@@ 76
+-        "54.1 B"
++        "54.127 B"
+@@ 87
+-        "57.3 B"
++        "57.294 B"
+@@ 98
+-        "19.3 B"
++        "19.322 B"
+@@ 109
+-        "84.2 B"
++        "84.153 B"
+@@ 120
+-        "27.9 B"
++        "27.865 B"
+@@ 131
+-        "78.0 B"
++        "78.025 B"
+@@ 142
+-        "16.4 B"
++        "16.424 B"
+### override displayName (against full)
+@@ 19
+-       <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a">
++       <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="renamed">
+@@ 26
+-           "web-a"
++           "renamed"
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+@@ 65
+-        "97.7 B"
++        "Ready"
+-        "3.61 min"
++        "0 s"
+-        "4.0 KiB"
++        "0.0 B"
+@@ 76
+-        "54.1 B"
++        "Ready"
+-        "6.40 min"
++        "0 s"
+-        "9.2 KiB"
++        "1.0 B"
+@@ 87
+-        "57.3 B"
++        "Ready"
+-        "8.93 min"
++        "1.00 s"
+@@ 98
+-        "19.3 B"
++        "No record"
+-        "12.69 min"
++        "1.00 s"
+-        "-12.5 B"
++        "1.0 B"
+@@ 109
+-        "84.2 B"
++        "Ready"
+-        "6.56 min"
++        "0 s"
+-        "2.0 KiB"
++        "1.0 B"
+@@ 120
+-        "27.9 B"
++        "No record"
+-        "12.97 min"
++        "1.00 s"
+-        "5.9 KiB"
++        "1.0 B"
+@@ 131
+-        "78.0 B"
++        "Ready"
+-        "10.80 min"
++        "1.00 s"
+-        "8.9 KiB"
++        "0.0 B"
+@@ 142
+-        "16.4 B"
++        "No record"
+-        "8.25 min"
++        "0 s"
+-        "5.9 KiB"
++        "1.0 B"
+@@ 149
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,1,0,0
++ 2026-01-15T00:05:00.000Z,1,0,1
++ 2026-01-15T00:10:00.000Z,1,1,0
++ 2026-01-15T00:15:00.000Z,0,1,1
++ 2026-01-15T00:20:00.000Z,1,0,1
++ 2026-01-15T00:25:00.000Z,0,1,1
++ 2026-01-15T00:30:00.000Z,1,1,0
++ 2026-01-15T00:35:00.000Z,0,0,1
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@646cd34c" data-testid="datagrid-panel">
+  <div aria-label="Panel" class="@ffc866f6" data-list-bounded="true" role="region" tabindex="0">
+   <table aria-colcount="5" aria-readonly="true" aria-rowcount="9" class="@eb958d4b" role="grid">
+    <thead class="@622f93bc">
+     <tr>
+      <th class="@2054ed83" scope="col">
+       " "
+      <th aria-sort="none" class="@01688918" scope="col">
+       <button class="@c288b371" type="button">
+        <span data-testid="datagrid-sort-time">
+         "Time"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-a">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "A"
+         " "
+         <span class="text-fg-neutral">
+          "web-a"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="web-b">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "B"
+         " "
+         <span class="text-fg-neutral">
+          "web-b"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+      <th aria-sort="none" class="@5db54433" data-testid="datagrid-column" scope="col" title="canary-c">
+       <button class="@c288b371" type="button">
+        <span class="@4fb90acd" data-testid="datagrid-sort">
+         <span class="text-fg-neutral-muted">
+          "C"
+         " "
+         <span class="text-fg-neutral">
+          "canary-c"
+        <svg aria-hidden="true" class="@867a460a" data-icon="arrow-up-down" data-seed-icon="true" data-sort-idle="" fill="none" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+         <g>
+          <g>
+           <path d="M 6.401 3 C 6.731 3 7.047 3.136 7.274 3.377 L 11.274 7.623 C 11.728 8.105 11.706 8.865 11.224 9.319 C 10.742 9.774 9.982 9.751 9.528 9.269 L 7.601 7.224 V 19.8 C 7.601 20.462 7.063 21 6.401 21 C 5.738 21 5.2 20.462 5.2 19.8 V 7.224 L 3.274 9.269 C 2.819 9.751 2.06 9.774 1.577 9.319 C 1.095 8.865 1.073 8.105 1.528 7.623 L 5.527 3.377 C 5.753 3.136 6.07 3 6.401 3 Z" fill="currentColor">
+           <path d="M 17.6 3 C 18.262 3 18.8 3.538 18.8 4.2 V 16.776 L 20.727 14.73 C 21.181 14.249 21.941 14.226 22.423 14.68 C 22.905 15.134 22.927 15.895 22.473 16.377 L 18.474 20.623 C 18.247 20.864 17.93 21 17.6 21 C 17.269 21 16.954 20.863 16.727 20.623 L 12.727 16.377 C 12.273 15.895 12.295 15.135 12.777 14.681 C 13.259 14.226 14.018 14.248 14.473 14.73 L 16.4 16.775 V 4.2 C 16.4 3.538 16.937 3 17.6 3 Z" fill="currentColor">
+    <tbody class="text-fg-neutral">
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "1"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:00:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "97.7"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "4102"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "2"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:05:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "54.1"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "9422"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "3"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:10:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "57.3"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "0"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "4"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:15:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "19.3"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "-12.5"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "5"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:20:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "84.2"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "2078"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "6"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:25:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "27.9"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "6029"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "7"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:30:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "78.0"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "9142"
+     <tr data-testid="datagrid-row">
+      <th class="@665dc086" scope="row">
+       "8"
+      <td class="@5cce3f43">
+       "1/15/2026, 12:35:00 AM"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "-"
+      <td class="@047e1fe7" role="gridcell">
+       "6051"
+== csv
+time,"web-a{pod=""web-a"",namespace=""shop"",code=""200""}","web-b{pod=""web-b"",namespace=""shop"",code=""503""}","canary-c{pod=""canary-c"",namespace=""shop"",code=""404""}"
+2026-01-15T00:00:00.000Z,97.719,,4102.244
+2026-01-15T00:05:00.000Z,54.127,,9421.825
+2026-01-15T00:10:00.000Z,57.294,,0
+2026-01-15T00:15:00.000Z,19.322,,-12.5
+2026-01-15T00:20:00.000Z,84.153,,2077.838
+2026-01-15T00:25:00.000Z,27.865,,6028.776
+2026-01-15T00:30:00.000Z,78.025,,9141.787
+2026-01-15T00:35:00.000Z,,,6051.129
+
+
+### no value, noValue (against no value)
+@@ 67
+-        "-"
++        "nothing"
+@@ 78
+-        "-"
++        "nothing"
+@@ 89
+-        "-"
++        "nothing"
+@@ 100
+-        "-"
++        "nothing"
+@@ 111
+-        "-"
++        "nothing"
+@@ 122
+-        "-"
++        "nothing"
+@@ 133
+-        "-"
++        "nothing"
+@@ 142
+-        "-"
++        "nothing"
+-        "-"
++        "nothing"
+### no value, full (against full)
+@@ 67
+-        "3.61 min"
++        "-"
+@@ 78
+-        "6.40 min"
++        "-"
+@@ 89
+-        "8.93 min"
++        "-"
+@@ 100
+-        "12.69 min"
++        "-"
+@@ 111
+-        "6.56 min"
++        "-"
+@@ 122
+-        "12.97 min"
++        "-"
+@@ 133
+-        "10.80 min"
++        "-"
+@@ 142
+-        "16.4 B"
++        "-"
+-        "8.25 min"
++        "-"
+@@ 149
+- 2026-01-15T00:00:00.000Z,97.719,216.756,4102.244
+- 2026-01-15T00:05:00.000Z,54.127,383.722,9421.825
+- 2026-01-15T00:10:00.000Z,57.294,535.546,0
+- 2026-01-15T00:15:00.000Z,19.322,761.496,-12.5
+- 2026-01-15T00:20:00.000Z,84.153,393.39,2077.838
+- 2026-01-15T00:25:00.000Z,27.865,778.376,6028.776
+- 2026-01-15T00:30:00.000Z,78.025,648.201,9141.787
+- 2026-01-15T00:35:00.000Z,16.424,494.927,6051.129
++ 2026-01-15T00:00:00.000Z,97.719,,4102.244
++ 2026-01-15T00:05:00.000Z,54.127,,9421.825
++ 2026-01-15T00:10:00.000Z,57.294,,0
++ 2026-01-15T00:15:00.000Z,19.322,,-12.5
++ 2026-01-15T00:20:00.000Z,84.153,,2077.838
++ 2026-01-15T00:25:00.000Z,27.865,,6028.776
++ 2026-01-15T00:30:00.000Z,78.025,,9141.787
++ 2026-01-15T00:35:00.000Z,,,6051.129
+### classes
+@01688918 py-0.5 px-1 text-left cursor-pointer border-b border-stroke-neutral-muted px-2! font-medium
+@047e1fe7 border-b border-stroke-neutral-muted px-2 py-0.5 text-right font-mono tabular-nums
+@2054ed83 border-b border-stroke-neutral-muted px-1 py-0.5 font-medium
+@4fb90acd line-clamp-2 min-w-[14ch] [overflow-wrap:anywhere]
+@5cce3f43 whitespace-nowrap border-b border-stroke-neutral-muted px-2 py-0.5 text-fg-neutral-muted
+@5db54433 py-0.5 px-1 text-right cursor-pointer border-b border-stroke-neutral-muted px-2! font-medium
+@622f93bc sticky top-0 bg-bg-layer-default text-fg-neutral-muted
+@646cd34c flex h-full min-h-0 flex-col
+@665dc086 border-b border-stroke-neutral-muted px-1 py-0.5 text-right font-normal text-fg-neutral-muted
+@867a460a h-3 w-3 shrink-0  opacity-40
+@c288b371 -my-0.5 inline-flex min-h-6 items-center gap-1 [text-align:inherit]
+@eb958d4b w-full border-separate border-spacing-0 text-left text-xs
+@ffc866f6 min-h-0 flex-1 overflow-auto

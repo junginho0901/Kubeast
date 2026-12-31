@@ -239,7 +239,10 @@ test.describe('permission ceiling (M16)', () => {
       const reset = await call('post', `/${reader.id}/reset-password`)
       expect(reset.status(), await reset.text()).toBe(200)
       const temp = (await reset.json()).temporary_password as string
-      expect((await request.post('/api/v1/auth/login', { data: { email: reader.email, password: temp }, failOnStatusCode: false })).status(), 'the new password signs in').toBe(200)
+      // a reset's password is temporary: it opens no session until the person's own replaces it
+      expect((await request.post('/api/v1/auth/login', { data: { email: reader.email, password: temp }, failOnStatusCode: false })).status(), 'the temporary password alone').toBe(403)
+      const own = { email: reader.email, password: temp, new_password: 'e2e-ceiling-own-phrase-9' }
+      expect((await request.post('/api/v1/auth/login', { data: own, failOnStatusCode: false })).status(), 'with a password of its own').toBe(200)
 
       // The global admin is not limited.
       expect((await call('post', `/${globalAdmin.id}/reset-password`, undefined, admin)).status(), 'a global admin resets a global admin').toBe(200)

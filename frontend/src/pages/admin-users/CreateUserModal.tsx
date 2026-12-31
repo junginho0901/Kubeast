@@ -8,6 +8,7 @@ import type { UseMutationResult } from '@tanstack/react-query'
 import type { RoleWithDetails } from '@/services/api'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Callout } from '@/components/ui/Callout'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import Select from '@/components/ui/Select'
@@ -21,6 +22,7 @@ interface NewUser {
   password: string
   role_id: number
   team: string
+  must_change_password: boolean
 }
 
 interface OrgOption {
@@ -35,6 +37,8 @@ interface Props {
   roles: RoleWithDetails[]
   mutation: UseMutationResult<any, any, void>
   onClose: () => void
+  // the server asks who the person is before the account is made: its window says so, not this one
+  confirming?: boolean
   tr: (key: string, fallback: string, opts?: any) => string
 }
 
@@ -46,6 +50,7 @@ export function CreateUserModal({
   roles,
   mutation,
   onClose,
+  confirming,
   tr,
 }: Props) {
   if (!open) return null
@@ -151,7 +156,14 @@ export function CreateUserModal({
           )}
         </Field>
 
-        {mutation.isError && (
+        <Checkbox
+          checked={newUser.must_change_password}
+          onCheckedChange={(checked) => onChangeNewUser((p) => ({ ...p, must_change_password: checked }))}
+          label={tr('adminUsers.form.mustChange', 'Ask for a new password at the first sign-in')}
+          data-testid="create-user-must-change"
+        />
+
+        {mutation.isError && !confirming && (
           <Callout tone="critical" data-testid="create-user-error">
             {refusal
               ? tr('adminUsers.createUserRefused', 'Could not create the user: {{detail}}', { detail: refusal })

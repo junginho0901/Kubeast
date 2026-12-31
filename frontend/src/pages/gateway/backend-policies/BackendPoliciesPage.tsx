@@ -4,6 +4,7 @@ import { Plus, RefreshCw } from '@/components/ui/icons'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { ListPager } from '@/components/ui/TablePagination'
 import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
@@ -79,6 +80,7 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
     namespaces,
     canCreate,
     served,
+    appFilter,
     isLoading,
     isRefreshing,
     handleRefresh,
@@ -104,7 +106,7 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
     currentPage,
   })
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const handleSort = (key: NonNullable<SortKey>) => {
@@ -156,8 +158,8 @@ ${yamlBodyTemplate}`
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="lg:col-span-2">
+      <ListFilterRow
+        search={
           <SearchInput
             size="small"
             className="w-full"
@@ -166,15 +168,19 @@ ${yamlBodyTemplate}`
             value={searchQuery}
             onValueChange={setSearchQuery}
           />
-        </div>
+        }
+        namespace={
+          <NamespacePicker
+            namespaces={namespaces}
+            selected={selectedNamespaces}
+            onChange={setSelectedNamespace}
+            allLabel={strings.allNamespaces}
+          />
+        }
+        app={appFilter.picker}
+      />
 
-        <NamespacePicker
-          namespaces={namespaces}
-          selected={selectedNamespaces}
-          onChange={setSelectedNamespace}
-          allLabel={strings.allNamespaces}
-        />
-      </div>
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat label={strings.statsTotal} value={cards.total} />
@@ -188,62 +194,64 @@ ${yamlBodyTemplate}`
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table minWidth={700} fixed>
-            <TableHead ref={theadRef}>
-              <tr>
-                {showNamespaceColumn && (
-                  <Th low className="w-[170px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
-                    {strings.tableNamespace}
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table minWidth={700} fixed>
+              <TableHead ref={theadRef}>
+                <tr>
+                  {showNamespaceColumn && (
+                    <Th low className="w-[170px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                      {strings.tableNamespace}
+                    </Th>
+                  )}
+                  <Th className="w-[220px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                    {strings.tableName}
                   </Th>
-                )}
-                <Th className="w-[220px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
-                  {strings.tableName}
-                </Th>
-                <Th className="w-[280px]" data-col="targetRef" sort={sortKey === 'targetRef' && sortDir} onSort={() => handleSort('targetRef')}>
-                  {strings.tableTargetRef}
-                </Th>
-                <Th className="w-[140px]">
-                  {strings.tableStatus}
-                </Th>
-                <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
-                  {strings.tableAge}
-                </Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedPolicies.map((item, idx) => (
-                <tr
-                  ref={idx === 0 ? firstRowRef : undefined}
-                  key={`${item.namespace}/${item.name}`}
-                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
-                  {...openOnPress(() => openDetail({
-                    kind: config.kind,
-                    name: item.name,
-                    namespace: item.namespace,
-                    rawJson: toRawJson(item, apiVersion, config.kind),
-                  }))}
-                >
-                  {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={item.namespace}><span className="block truncate">{item.namespace}</span></td>}
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
-                  <td className="py-3 px-4 text-xs"><span className="block truncate">{formatTargetRefs(item)}</span></td>
-                  <td className="py-3 px-4 text-xs"><span className="block truncate">{formatConditionStatus(item)}</span></td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
+                  <Th className="w-[280px]" data-col="targetRef" sort={sortKey === 'targetRef' && sortDir} onSort={() => handleSort('targetRef')}>
+                    {strings.tableTargetRef}
+                  </Th>
+                  <Th className="w-[140px]">
+                    {strings.tableStatus}
+                  </Th>
+                  <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                    {strings.tableAge}
+                  </Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 5 : 4} label={tr('common.loading', 'Loading…')} />}
+              </TableHead>
+              <TableBody>
+                {pagedPolicies.map((item, idx) => (
+                  <tr
+                    ref={idx === 0 ? firstRowRef : undefined}
+                    key={`${item.namespace}/${item.name}`}
+                    className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
+                    {...openOnPress(() => openDetail({
+                      kind: config.kind,
+                      name: item.name,
+                      namespace: item.namespace,
+                      rawJson: toRawJson(item, apiVersion, config.kind),
+                    }))}
+                  >
+                    {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={item.namespace}><span className="block truncate">{item.namespace}</span></td>}
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
+                    <td className="py-3 px-4 text-xs"><span className="block truncate">{formatTargetRefs(item)}</span></td>
+                    <td className="py-3 px-4 text-xs"><span className="block truncate">{formatConditionStatus(item)}</span></td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={showNamespaceColumn ? 5 : 4} label={tr('common.loading', 'Loading…')} />}
 
-              {sortedPolicies.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={showNamespaceColumn ? 5 : 4} resource="backendtlspolicies" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-            <TableFillerRows count={rowsPerPage - pagedPolicies.length - (isLoading ? 5 : 0)} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
-          </Table>
-        </div>
+                {sortedPolicies.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={showNamespaceColumn ? 5 : 4} resource="backendtlspolicies" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+              <TableFillerRows count={rowsPerPage - pagedPolicies.length - (isLoading || appFilter.reading ? 5 : 0)} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
+            </Table>
+          </div>
 
-        <ListPager columnsId="gateway/backend-policies" currentPage={currentPage} totalPages={totalPages} total={sortedPolicies.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+          <ListPager columnsId="gateway/backend-policies" currentPage={currentPage} totalPages={totalPages} total={sortedPolicies.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

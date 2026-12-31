@@ -29,6 +29,8 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { TextField } from '@/components/ui/TextField'
 import { IconButton } from '@/components/ui/IconButton'
 
+const MASK = '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'
+
 interface Props {
   name: string
   namespace: string
@@ -104,6 +106,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
     () => (describe?.data_sizes as Record<string, number> | undefined) ?? {},
     [describe?.data_sizes],
   )
+  // the values as the text they are (the describe answer does not send base64); only who can reveal gets them
   const dataValues = useMemo(
     () => (describe?.data_values as Record<string, string> | undefined) ?? {},
     [describe?.data_values],
@@ -132,34 +135,24 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
   const tlsInfo = useMemo(() => {
     if (secretType !== 'kubernetes.io/tls') return null
     try {
-      const certB64 = dataValues['tls.crt']
-      const keyB64 = dataValues['tls.key']
       const certSize = dataSizes['tls.crt']
       const keySize = dataSizes['tls.key']
-      let pemText: string | null = null
-      if (certB64) {
-        try { pemText = window.atob(certB64) } catch { /* not valid base64 */ }
-      }
-      const isPem = pemText?.includes('-----BEGIN CERTIFICATE-----') ?? false
-      return { certSize, keySize, isPem, hasCert: !!certB64, hasKey: !!keyB64 }
+      const isPem = dataValues['tls.crt']?.includes('-----BEGIN CERTIFICATE-----') ?? false
+      // a key is there by its name: who cannot reveal gets the names and sizes and no values
+      return { certSize, keySize, isPem, hasCert: dataKeys.includes('tls.crt'), hasKey: dataKeys.includes('tls.key') }
     } catch {
       return null
     }
-  }, [secretType, dataValues, dataSizes])
+  }, [secretType, dataKeys, dataValues, dataSizes])
 
   const dockerInfo = useMemo(() => {
     if (secretType !== 'kubernetes.io/dockerconfigjson') return null
     try {
       const raw = dataValues['.dockerconfigjson']
       if (!raw) return null
-      const decoded = window.atob(raw)
-      const parsed = JSON.parse(decoded) as { auths?: Record<string, { username?: string }> }
-      if (!parsed.auths) return null
-      const registries = Object.entries(parsed.auths).map(([url, auth]) => ({
-        url,
-        username: auth?.username,
-      }))
-      return { registries }
+      const { auths } = JSON.parse(raw) as { auths?: unknown }
+      if (!isObject(auths)) return null
+      return { registries: Object.entries(auths).map(([address, entry]) => registryRow(address, entry)) }
     } catch {
       return null
     }
@@ -237,7 +230,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
             <InfoRow label={tr('secretInfo.registries', 'Registries')} value={
               <div className="space-y-1">
                 {dockerInfo.registries.map((reg) => (
-                  <div key={reg.url} className="flex flex-wrap items-center gap-2 text-xs">
+                  <div key={reg.address} className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono text-fg-neutral break-all">{reg.url}</span>
                     {reg.username && (
                       <span className="text-xs text-fg-neutral-muted">
@@ -394,6 +387,40 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
   )
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+// without the spaces, newlines and NULs at either end, which a pasted or piped value picks up
+// (trim, not a regular expression: one anchored at the end takes the square of a long run of spaces)
+const bare = (text: string) => text.replaceAll('\0', ' ').trim()
+
+// a registry's address and user name show without Show, so neither may carry what Show is for
+function registryRow(address: string, entry: unknown): { address: string; url: string; username?: string } {
+  const fields = isObject(entry) ? entry : {}
+  const { username, password, auth, identitytoken, registrytoken } = fields
+  // the user part of an address (user:password@), with or without a scheme
+  const url = address.replace(/^((?:[a-z][a-z0-9+.-]*:)?\/\/)?[^]*@/i, '$1')
+  if (typeof username !== 'string' || !username) return { address, url }
+  const fromAuth = passwordOfAuth(auth)
+  const text = (v: unknown) => (typeof v === 'string' ? bare(v) : '')
+  const passwords = [text(password), text(fromAuth)]
+  const others = [...passwords, text(identitytoken), text(registrytoken)]
+  // beside x-oauth-basic, or with no other secret in the entry, the user name is taken for the token
+  const tokenAsName = passwords.includes('x-oauth-basic') || !others.some((v) => v !== '' && v !== 'x-oauth-basic')
+  const name = bare(username)
+  return { address, url, username: tokenAsName || [text(auth), ...others].includes(name) ? MASK : username }
+}
+
+// auth is base64 of "user:password"
+function passwordOfAuth(auth: unknown): string | undefined {
+  if (typeof auth !== 'string') return undefined
+  try {
+    const pair = new TextDecoder().decode(Uint8Array.from(atob(auth), (c) => c.charCodeAt(0)))
+    return pair.slice(pair.indexOf(':') + 1)
+  } catch {
+    return undefined
+  }
+}
+
 // kubectl apply keeps the Secret it applied in this annotation, values included: it reads as the describe answer gives
 // it (***), also from the object read before that answer, so a value shows only under Show.
 const LAST_APPLIED = 'kubectl.kubernetes.io/last-applied-configuration'
@@ -408,6 +435,8 @@ function SecretDataRow({ dataKey, size, value, canReveal }: { dataKey: string; s
   const [copied, setCopied] = useState(false)
   const [notCopied, setNotCopied] = useState(false)
   const sizeStr = size !== undefined ? dl('{{n}} bytes', { n: size }) : ''
+  // the server sends a value as text, each byte that is no UTF-8 as U+FFFD (3 bytes): the length then differs from the value's
+  const notText = useMemo(() => value !== undefined && size !== undefined && new TextEncoder().encode(value).length !== size, [value, size])
 
   // the result stays beside the button until the next press, as a pressed button's result does on every screen
   const handleCopy = async () => {
@@ -426,11 +455,11 @@ function SecretDataRow({ dataKey, size, value, canReveal }: { dataKey: string; s
         </div>
         <div className="flex items-center gap-1 shrink-0 ml-2">
           {!canReveal ? (
-            <span className="font-mono text-xs text-fg-neutral-subtle">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
+            <span className="font-mono text-xs text-fg-neutral-subtle">{MASK}</span>
           ) : (
             <>
               {!visible && (
-                <span className="font-mono text-xs text-fg-neutral-muted">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
+                <span className="font-mono text-xs text-fg-neutral-muted">{MASK}</span>
               )}
               <IconButton
                 size="tiny"
@@ -439,7 +468,7 @@ function SecretDataRow({ dataKey, size, value, canReveal }: { dataKey: string; s
                 title={dl(visible ? 'Hide' : 'Show')}
                 icon={visible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               />
-              {canReveal && value && (
+              {canReveal && value && !notText && (
                 <IconButton
                   size="tiny"
                   onClick={handleCopy}
@@ -459,9 +488,11 @@ function SecretDataRow({ dataKey, size, value, canReveal }: { dataKey: string; s
       </div>
       {visible && canReveal && value !== undefined && (
         <div className="px-3 pb-2 border-t border-stroke-neutral-muted">
-          <pre className="text-xs text-fg-neutral whitespace-pre-wrap wrap-break-word mt-1.5 max-h-[200px] overflow-y-auto font-mono">
+          {notText ? (
+            <p className="text-xs text-fg-neutral-muted italic mt-1.5">{t('secretInfo.notText')}</p>
+          ) : <pre className="text-xs text-fg-neutral whitespace-pre-wrap wrap-break-word mt-1.5 max-h-[200px] overflow-y-auto font-mono">
             {value || <span className="text-fg-neutral-muted italic"><Tx>(empty)</Tx></span>}
-          </pre>
+          </pre>}
         </div>
       )}
     </div>

@@ -19,6 +19,8 @@ export function passwordRuleText(rule: PasswordRule | null | undefined, english:
 // failureText of one's own password change: the rule's words when the rules refused the password.
 export function passwordFailureText(err: unknown, tr: Tr): string {
   const data = (err as { response?: { data?: PasswordRule } } | null | undefined)?.response?.data
+  // not one of the rules: the current password, a temporary one, given again as the new one
+  if (data?.code === 'password_unchanged') return tr('account.password.unchanged', failureText(err))
   return passwordRuleText(data, failureText(err), tr)
 }
 

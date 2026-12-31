@@ -566,7 +566,7 @@ export default function AlertInbox() {
                         <span className="block mt-1 text-xs text-fg-neutral-muted" title={condition
                           ? tr('alertInbox.liveUnknown.filtered', 'Unknown: the alert store was asked only for alerts with {{condition}}, and this alert does not carry that label value', { condition })
                           : tr('alertInbox.liveUnknown.cut', 'Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one', cut!)} data-testid="alert-live-unknown">
-                          {tr('alertInbox.live.unknown', 'Unknown')}
+                          {tr('alertInbox.liveInAlertmanager', 'Alertmanager: {{state}}', { state: tr('alertInbox.live.unknown', 'Unknown') })}
                         </span>
                       )}
                     </td>

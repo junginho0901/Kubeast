@@ -23,6 +23,7 @@ import { LeaseFilters } from './leases/LeaseFilters'
 import { LeaseTable } from './leases/LeaseTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -50,7 +51,7 @@ export default function Leases() {
     staleTime: 30000,
   })
 
-  const { data: leases, isLoading } = useQuery({
+  const { data: listedLeases, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['cluster', 'leases', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -59,6 +60,8 @@ export default function Leases() {
         : api.getLeases(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('leases', { namespace: selectedNamespace, rows: listedLeases, listKey: ['cluster', 'leases', selectedNamespace] })
+  const leases = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.lease.create') && !writesRefused(selectedNamespace)
@@ -143,7 +146,7 @@ export default function Leases() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -165,7 +168,8 @@ export default function Leases() {
       source: 'base' as const,
       summary: `${nsLabel} Lease: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedLeases as unknown as Record<string, unknown>[], {
           total: sortedLeases.length,
@@ -180,14 +184,14 @@ export default function Leases() {
         }),
       },
     }
-  }, [leases, pagedLeases, sortedLeases.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [leases, pagedLeases, sortedLeases.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['cluster', 'leases', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['cluster', 'leases', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllLeases(true)
-      : api.getLeases(selectedNamespace, true)))
+      : api.getLeases(selectedNamespace, true))))
 
   const createLeaseYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -241,7 +245,10 @@ spec:
         onNamespaceChange={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
         <Stat label={tr('leases.stats.total', 'Total')} value={cards.total} />
@@ -258,30 +265,32 @@ spec:
         </p>
       )}
 
-      <LeaseTable
-        pagedLeases={pagedLeases}
-        sortedLeasesLength={sortedLeases.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        sortDir={sortDir}
-        onSort={handleSort}
-        currentPage={currentPage}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        onPageChange={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        onOpenDetail={(l) => openDetail({
-          kind: 'Lease',
-          name: l.name,
-          namespace: l.namespace,
-          rawJson: leaseToRawJson(l),
-        })}
-        containerRef={tableContainerRef}
-        bodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-      />
+      {!appFilter.failed && (
+        <LeaseTable
+          pagedLeases={pagedLeases}
+          sortedLeasesLength={sortedLeases.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={handleSort}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          onOpenDetail={(l) => openDetail({
+            kind: 'Lease',
+            name: l.name,
+            namespace: l.namespace,
+            rawJson: leaseToRawJson(l),
+          })}
+          containerRef={tableContainerRef}
+          bodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

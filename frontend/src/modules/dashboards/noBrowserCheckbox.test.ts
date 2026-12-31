@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // The gate of the dashboards module (B principle 1): no browser checkbox, radio or select in it. A choice is the
 // console's own part (edit/controls.tsx: Toggle, Segmented, FieldSelect), so a grep for the browser's controls finds none.
@@ -36,16 +37,15 @@ describe('the dashboards module draws no browser form control for a choice', () 
 // The browser draws an open <select> with the operating system's own list, so no screen of the console has one:
 // components/CustomDropdown is the choice everywhere.
 describe('the console draws no browser <select>', () => {
-  const src = join(here, '..', '..')
-  const files = sources(src)
+  const files = srcSources().filter((f) => f.rel.endsWith('.tsx'))
   it('has no <select element in any screen', () => {
-    expect(files.filter((f) => /<select[\s>]/.test(readFileSync(f, 'utf8')))).toEqual([])
+    expect(files.filter((f) => /<select[\s>]/.test(f.text)).map((f) => f.rel)).toEqual([])
   })
   // the browser's date, time and colour windows are its own too: components/DateTextInput takes a date as typed text
   it('has no input whose window the browser draws', () => {
-    expect(files.filter((f) => /type=\{?["'](date|time|datetime-local|month|week|color)["']/.test(readFileSync(f, 'utf8')))).toEqual([])
+    expect(files.filter((f) => /type=\{?["'](date|time|datetime-local|month|week|color)["']/.test(f.text)).map((f) => f.rel)).toEqual([])
   })
   it('looks at every part of src', () => {
-    for (const part of ['components', 'pages', 'modules']) expect(files.some((f) => f.startsWith(join(src, part)))).toBe(true)
+    for (const part of ['components', 'pages', 'modules']) expect(files.some((f) => f.rel.startsWith(`${part}/`))).toBe(true)
   })
 })

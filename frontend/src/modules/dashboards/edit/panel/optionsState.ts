@@ -66,6 +66,9 @@ export function carriedUnread(form: PanelForm, from: string, to: string): string
   if (!hasDistributionOptions(to) && !(to in KIND_OPTIONS)) {
     const read = new Set<string>([
       ...optionsFor(to).filter((d) => d.home === 'options').map((d) => d.path[0]),
+      // the older key an option also reads, and the logs panel's one key with no control
+      ...optionsFor(to).flatMap((d) => (d.alsoRead?.home === 'options' ? [d.alsoRead.path[0]] : [])),
+      ...(to === 'logs' ? ['allowDownload'] : []),
       'reduceOptions',
     ])
     for (const key of Object.keys(parseOptions(form.options) ?? {})) if (!read.has(key)) names.push(key)

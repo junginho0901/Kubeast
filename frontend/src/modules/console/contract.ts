@@ -32,6 +32,7 @@ import {
   ShieldCheck,
   Users,
   Waypoints,
+  LayoutGrid,
   Siren,
 } from '@/components/ui/icons'
 
@@ -64,6 +65,8 @@ const AlertInbox = lazy(() => import('@/pages/alerts/AlertInbox'))
 const Cost = lazy(() => import('@/pages/Cost'))
 const AIChat = lazy(() => import('@/pages/AIChat'))
 const ResourceGraph = lazy(() => import('@/pages/ResourceGraph'))
+const Applications = lazy(() => import('@/pages/applications/Applications'))
+const ApplicationView = lazy(() => import('@/pages/applications/ApplicationView'))
 const NetworkPath = lazy(() => import('@/pages/NetworkPath'))
 const Timeline = lazy(() => import('@/pages/Timeline'))
 const AdvancedSearch = lazy(() => import('@/pages/AdvancedSearch'))
@@ -157,6 +160,7 @@ export const consoleModule: ModuleContract = {
         { label: 'nav.alerts', defaultLabel: 'Alerts', href: '/alerts', icon: BellRing, testId: 'nav-alerts', when: 'alerts' },
         { label: 'nav.cost', href: '/cost', icon: Coins, when: 'cost' },
         { label: 'nav.aiChat', href: '/ai-chat', icon: MessageSquare, when: 'ai' },
+        { label: 'nav.applications', defaultLabel: 'Applications', href: '/applications', icon: LayoutGrid },
         { label: 'nav.resourceGraph', href: '/cluster/resource-graph', icon: Waypoints },
         { label: 'nav.networkPath', defaultLabel: 'Network Path', href: '/cluster/network-path', icon: Route, when: 'networkPath' },
         { label: 'nav.timeline', href: '/timeline', icon: History },
@@ -344,6 +348,8 @@ export const consoleModule: ModuleContract = {
     { path: 'alerts', page: AlertInbox },
     { path: 'cost', page: Cost },
     { path: 'ai-chat', page: AIChat, ai: true },
+    { path: 'applications', page: Applications },
+    { path: 'applications/view', page: ApplicationView },
     { path: 'cluster/resource-graph', page: ResourceGraph },
     { path: 'cluster/network-path', page: NetworkPath },
     { path: 'timeline', page: Timeline },

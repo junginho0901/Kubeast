@@ -1,5 +1,6 @@
 import { Fragment, useDeferredValue, useMemo, useState } from 'react'
 import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
 import { LinkButton } from '@/components/ui/LinkButton'
 import { Card } from '@/components/ui/Card'
 import { SearchInput } from '@/components/ui/SearchInput'
@@ -18,7 +19,7 @@ import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { pageOf } from '@/utils/listPages'
 import { formatTime, utcTitle } from '@/utils/time'
 import './strings'
-import { changesOn, changesSomewhere } from './access'
+import { changesOn, changesSomewhere, managesOn } from './access'
 import PlaylistEditor from './PlaylistEditor'
 import { firstId, playAddress } from './playlistPlayer'
 import { playlistsApi, type Playlist, type PlaylistBody, type PlaylistRow } from './playlists'
@@ -61,8 +62,8 @@ export default function PlaylistsTab() {
   })
   const mayMake = useMemo(() => changesSomewhere(me.data), [me.data])
   const myId = me.data?.id
-  // a shared playlist is changed by any writer of its cluster, a private one by its owner (the service holds both)
-  const mayChange = (row: PlaylistRow) => changesOn(me.data, row.cluster) && (row.visibility === 'shared' || row.owner_user_id === myId)
+  // who may change one is the service's answer (can_edit); an older one: a shared one any writer, a private one its owner
+  const mayChange = (row: PlaylistRow) => changesOn(me.data, row.cluster) && (row.can_edit ?? (row.visibility === 'shared' || row.owner_user_id === myId))
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['dashboards', 'playlists'] })
   const play = async (id: string) => {
@@ -143,7 +144,10 @@ export default function PlaylistsTab() {
                   <tr className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="playlists-row">
                     <td className="px-4 py-3 font-medium">{p.name}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
-                    <td className="px-4 py-3 text-fg-neutral-muted">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">
+                      {p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}
+                      {p.visibility === 'shared' && p.edit_access === 'owner' && <Badge className="ml-2" title={t('dashboards.viewOnly.playlistHint')} data-testid="playlists-view-only">{t('dashboards.viewOnly.mark')}</Badge>}
+                    </td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{p.items}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted">{t('dashboards.playlists.seconds', { count: p.interval_seconds })}</td>
                     <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
@@ -207,6 +211,7 @@ export default function PlaylistsTab() {
           playlist={editing.playlist}
           cluster={currentCluster || '*'}
           ownerOnlyLocked={!!editing.playlist && editing.playlist.owner_user_id !== myId}
+          maySetAccess={!editing.playlist || editing.playlist.owner_user_id === myId || managesOn(me.data, editing.playlist.cluster)}
           onSave={save}
           onClose={() => setEditing(null)}
         />

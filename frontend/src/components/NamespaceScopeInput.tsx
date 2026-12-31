@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TextField } from '@/components/ui/TextField'
 import { parseNamespaceList, sameNamespaces } from '@/utils/namespaceScope'
@@ -14,7 +14,8 @@ export default function NamespaceScopeInput({
   className,
 }: {
   value: string[] | undefined
-  onCommit: (namespaces: string[]) => void
+  // false = not saved (the person said no to a question first): the box goes back to the saved list
+  onCommit: (namespaces: string[]) => void | Promise<boolean>
   disabled?: boolean
   testId: string
   className?: string
@@ -24,10 +25,22 @@ export default function NamespaceScopeInput({
   useEffect(() => {
     setText((value ?? []).join(', '))
   }, [value])
+  // the list as saved now, which can change while a question is open
+  const saved = useRef(value)
+  saved.current = value
+  // while a question is open, the blur its window causes must not ask a second time
+  const asking = useRef(false)
   const commit = () => {
+    if (asking.current) return
     const next = parseNamespaceList(text)
-    if (!sameNamespaces(next, value)) onCommit(next)
-    else setText(next.join(', '))
+    if (sameNamespaces(next, value)) return setText(next.join(', '))
+    const answer = onCommit(next)
+    if (!(answer instanceof Promise)) return
+    asking.current = true
+    void answer.then((sent) => {
+      asking.current = false
+      if (!sent) setText((saved.current ?? []).join(', '))
+    })
   }
   return (
     <TextField

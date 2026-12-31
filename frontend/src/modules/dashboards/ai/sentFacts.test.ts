@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
@@ -11,6 +8,7 @@ import { useShownZone } from '../zoneTime'
 import { storeFacts } from './facts'
 import { noteBody } from './noteRequest'
 import { explainBody, type ExplainInput } from './useViewAssist'
+import { srcSources } from '@/testing/srcFiles'
 
 // What each place that asks the AI help sends of what the screen knows.
 
@@ -19,6 +17,8 @@ const input: ExplainInput = {
   panel: { kind: 'logs', title: 'Lines', queries: [{ refId: 'A', store: 'loki', expr: '{app="a"}' }] } as never,
   ctx: { cluster: 'c1', fromMs: 0, toMs: 3_600_000, scope: { variables: [], values: {} } as never, range: { from: 'now-1h', to: 'now' } } as never,
 }
+
+const sources = srcSources()
 
 describe('what the AI help is told', () => {
   it('of a panel on the view: the zone and the counts it drew', () => {
@@ -42,16 +42,7 @@ describe('what the AI help is told', () => {
   })
 
   it('goes out through one place, so no screen is left without the retry an older server needs', () => {
-    const root = fileURLToPath(new URL('../../..', import.meta.url))
-    const senders: string[] = []
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name)
-        if (statSync(path).isDirectory()) walk(path)
-        else if (/\.tsx?$/.test(name) && !name.includes('.test.') && readFileSync(path, 'utf8').includes("'/ai/screen-assist'")) senders.push(relative(root, path))
-      }
-    }
-    walk(root)
+    const senders = sources.filter((f) => /\.tsx?$/.test(f.rel) && f.text.includes("'/ai/screen-assist'")).map((f) => f.rel)
     expect(senders.sort()).toEqual(['modules/dashboards/ai/postAssist.ts'])
   })
 })

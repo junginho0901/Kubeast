@@ -35,10 +35,11 @@ func TestAnImportAtTheSaveCapCanBeSavedAgainAsItIs(t *testing.T) {
 			t.Fatalf("an import of %d bytes = %d", size, code)
 		}
 		stored, _ = model.SpecSize(&got)
-		if model.MaxSpecBytes-stored < 4 {
+		if model.MaxSpecBytes-stored < 6 {
 			break
 		}
-		size += (model.MaxSpecBytes - stored - 2) / 2
+		// an import keeps the bytes a numbered name can take (longestName, 3 here), so aim 4 or 5 under the cap
+		size += (model.MaxSpecBytes - stored - 4) / 2
 	}
 	spec := stored
 	stored, _ = model.StoredSize(&got)

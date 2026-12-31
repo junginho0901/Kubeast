@@ -1,0 +1,439 @@
+### absent
+== dom
+<div>
+ <div class="@ce7e919b" data-rects="5" data-testid="flame-panel">
+  <div class="@e4413a3c">
+   <input aria-label="Find a frame" checked="false" class="@0590b350" data-testid="flame-search" placeholder="Find a frame" type="search">
+   <div aria-label="View" class="@d4d149b5" data-testid="flame-views" role="group">
+    <button aria-pressed="true" data-testid="flame-view-flame" type="button">
+     <span class="seg-content">
+      "Flame graph"
+    <button aria-pressed="false" data-testid="flame-view-table" type="button">
+     <span class="seg-content">
+      "Top table"
+    <button aria-pressed="false" data-testid="flame-view-tree" type="button">
+     <span class="seg-content">
+      "Call tree"
+    <button aria-pressed="false" data-testid="flame-view-split" type="button">
+     <span class="seg-content">
+      "Flame graph and table"
+    <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+   <button aria-pressed="false" class="btn-row" data-testid="flame-colour" type="button">
+    "Colour by package"
+   <button aria-pressed="false" class="btn-row" data-testid="flame-fold-all" type="button">
+    "Fold all packages"
+   <span class="@f280849a" data-testid="flame-top">
+    "all: 210"
+  <div class="@ffc866f6">
+   <svg aria-label="Flame graph of 5 frames, 210 in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+    <g aria-haspopup="menu" aria-label="all: 210 in all, 0 itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+     <rect fill="var(--color-series-1)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "all"
+     <title>
+      "all: 210 in all, 0 itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="root: 210 in all, 100 itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "root"
+     <title>
+      "root: 210 in all, 100 itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="handler: 90 in all, 60 itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+     <rect fill="var(--color-series-6)" fill-opacity="0.85" height="17" width="256.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "handler"
+     <title>
+      "handler: 90 in all, 60 itself, 42.9% of the whole"
+    <g aria-haspopup="menu" aria-label="gc: 20 in all, 20 itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+     <rect fill="var(--color-series-2)" fill-opacity="0.85" height="17" width="56.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "gc"
+     <title>
+      "gc: 20 in all, 20 itself, 9.5% of the whole"
+    <g aria-haspopup="menu" aria-label="db: 30 in all, 30 itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="85.214286">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "db"
+     <title>
+      "db: 30 in all, 30 itself, 14.3% of the whole"
+== csv
+time,"root{stack=""root""}","root;handler{stack=""root;handler""}","root;handler;db{stack=""root;handler;db""}","root;gc{stack=""root;gc""}"
+2026-01-15T00:00:00.000Z,100,60,30,20
+2026-01-15T00:05:00.000Z,100,60,30,20
+2026-01-15T00:10:00.000Z,100,60,30,20
+2026-01-15T00:15:00.000Z,100,60,30,20
+2026-01-15T00:20:00.000Z,100,60,30,20
+2026-01-15T00:25:00.000Z,100,60,30,20
+2026-01-15T00:30:00.000Z,100,60,30,20
+2026-01-15T00:35:00.000Z,100,60,30,20
+
+
+### absent, field set
+== dom
+<div>
+ <div class="@ce7e919b" data-rects="5" data-testid="flame-panel">
+  <div class="@e4413a3c">
+   <input aria-label="Find a frame" checked="false" class="@0590b350" data-testid="flame-search" placeholder="Find a frame" type="search">
+   <div aria-label="View" class="@d4d149b5" data-testid="flame-views" role="group">
+    <button aria-pressed="true" data-testid="flame-view-flame" type="button">
+     <span class="seg-content">
+      "Flame graph"
+    <button aria-pressed="false" data-testid="flame-view-table" type="button">
+     <span class="seg-content">
+      "Top table"
+    <button aria-pressed="false" data-testid="flame-view-tree" type="button">
+     <span class="seg-content">
+      "Call tree"
+    <button aria-pressed="false" data-testid="flame-view-split" type="button">
+     <span class="seg-content">
+      "Flame graph and table"
+    <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+   <button aria-pressed="false" class="btn-row" data-testid="flame-colour" type="button">
+    "Colour by package"
+   <button aria-pressed="false" class="btn-row" data-testid="flame-fold-all" type="button">
+    "Fold all packages"
+   <span class="@f280849a" data-testid="flame-top">
+    "all: 210.0 B"
+  <div class="@ffc866f6">
+   <svg aria-label="Flame graph of 5 frames, 210.0 B in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+    <g aria-haspopup="menu" aria-label="all: 210.0 B in all, No record itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+     <rect fill="var(--color-series-1)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "all"
+     <title>
+      "all: 210.0 B in all, No record itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="root: 210.0 B in all, 100.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "root"
+     <title>
+      "root: 210.0 B in all, 100.0 B itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+     <rect fill="var(--color-series-6)" fill-opacity="0.85" height="17" width="256.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "handler"
+     <title>
+      "handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole"
+    <g aria-haspopup="menu" aria-label="gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+     <rect fill="var(--color-series-2)" fill-opacity="0.85" height="17" width="56.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "gc"
+     <title>
+      "gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole"
+    <g aria-haspopup="menu" aria-label="db: 30.0 B in all, 30.0 B itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="85.214286">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "db"
+     <title>
+      "db: 30.0 B in all, 30.0 B itself, 14.3% of the whole"
+== csv
+time,"root{stack=""root""}","root;handler{stack=""root;handler""}","root;handler;db{stack=""root;handler;db""}","root;gc{stack=""root;gc""}"
+2026-01-15T00:00:00.000Z,100,60,30,20
+2026-01-15T00:05:00.000Z,100,60,30,20
+2026-01-15T00:10:00.000Z,100,60,30,20
+2026-01-15T00:15:00.000Z,100,60,30,20
+2026-01-15T00:20:00.000Z,100,60,30,20
+2026-01-15T00:25:00.000Z,100,60,30,20
+2026-01-15T00:30:00.000Z,100,60,30,20
+2026-01-15T00:35:00.000Z,100,60,30,20
+
+
+### full
+== dom
+<div>
+ <div class="@ce7e919b" data-rects="5" data-testid="flame-panel">
+  <div class="@e4413a3c">
+   <input aria-label="Find a frame" checked="false" class="@0590b350" data-testid="flame-search" placeholder="Find a frame" type="search">
+   <div aria-label="View" class="@d4d149b5" data-testid="flame-views" role="group">
+    <button aria-pressed="true" data-testid="flame-view-flame" type="button">
+     <span class="seg-content">
+      "Flame graph"
+    <button aria-pressed="false" data-testid="flame-view-table" type="button">
+     <span class="seg-content">
+      "Top table"
+    <button aria-pressed="false" data-testid="flame-view-tree" type="button">
+     <span class="seg-content">
+      "Call tree"
+    <button aria-pressed="false" data-testid="flame-view-split" type="button">
+     <span class="seg-content">
+      "Flame graph and table"
+    <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+   <button aria-pressed="false" class="btn-row" data-testid="flame-colour" type="button">
+    "Colour by package"
+   <button aria-pressed="false" class="btn-row" data-testid="flame-fold-all" type="button">
+    "Fold all packages"
+   <span class="@f280849a" data-testid="flame-top">
+    "all: 210.0 B"
+  <div class="@ffc866f6">
+   <svg aria-label="Flame graph of 5 frames, 210.0 B in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+    <g aria-haspopup="menu" aria-label="all: 210.0 B in all, 0.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+     <rect fill="var(--color-series-1)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "all"
+     <title>
+      "all: 210.0 B in all, 0.0 B itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="root: 210.0 B in all, 100.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "root"
+     <title>
+      "root: 210.0 B in all, 100.0 B itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+     <rect fill="var(--color-series-6)" fill-opacity="0.85" height="17" width="256.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "handler"
+     <title>
+      "handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole"
+    <g aria-haspopup="menu" aria-label="gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+     <rect fill="var(--color-series-2)" fill-opacity="0.85" height="17" width="56.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "gc"
+     <title>
+      "gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole"
+    <g aria-haspopup="menu" aria-label="db: 30.0 B in all, 30.0 B itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="85.214286">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "db"
+     <title>
+      "db: 30.0 B in all, 30.0 B itself, 14.3% of the whole"
+== csv
+time,"root{stack=""root""}","root;handler{stack=""root;handler""}","root;handler;db{stack=""root;handler;db""}","root;gc{stack=""root;gc""}"
+2026-01-15T00:00:00.000Z,100,60,30,20
+2026-01-15T00:05:00.000Z,100,60,30,20
+2026-01-15T00:10:00.000Z,100,60,30,20
+2026-01-15T00:15:00.000Z,100,60,30,20
+2026-01-15T00:20:00.000Z,100,60,30,20
+2026-01-15T00:25:00.000Z,100,60,30,20
+2026-01-15T00:30:00.000Z,100,60,30,20
+2026-01-15T00:35:00.000Z,100,60,30,20
+
+
+### field displayName (against full)
+### field mappings (against full)
+@@ 28
+-     <g aria-haspopup="menu" aria-label="all: 210.0 B in all, 0.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
++     <g aria-haspopup="menu" aria-label="all: 210.0 B in all, No record itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+@@ 33
+-       "all: 210.0 B in all, 0.0 B itself, 100.0% of the whole"
++       "all: 210.0 B in all, No record itself, 100.0% of the whole"
+### field noValue (against full)
+### field color-fixed (against full)
+### field color-thresholds (against full)
+### field color-scheme (against full)
+### field unit-percent (against full)
+@@ 25
+-     "all: 210.0 B"
++     "all: 21000.0%"
+-    <svg aria-label="Flame graph of 5 frames, 210.0 B in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+-     <g aria-haspopup="menu" aria-label="all: 210.0 B in all, 0.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
++    <svg aria-label="Flame graph of 5 frames, 21000.0% in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
++     <g aria-haspopup="menu" aria-label="all: 21000.0% in all, 0.0% itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+@@ 33
+-       "all: 210.0 B in all, 0.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="root: 210.0 B in all, 100.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
++       "all: 21000.0% in all, 0.0% itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="root: 21000.0% in all, 10000.0% itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+@@ 39
+-       "root: 210.0 B in all, 100.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
++       "root: 21000.0% in all, 10000.0% itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="handler: 9000.0% in all, 6000.0% itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+@@ 45
+-       "handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole"
+-     <g aria-haspopup="menu" aria-label="gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
++       "handler: 9000.0% in all, 6000.0% itself, 42.9% of the whole"
++     <g aria-haspopup="menu" aria-label="gc: 2000.0% in all, 2000.0% itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+@@ 51
+-       "gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole"
+-     <g aria-haspopup="menu" aria-label="db: 30.0 B in all, 30.0 B itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
++       "gc: 2000.0% in all, 2000.0% itself, 9.5% of the whole"
++     <g aria-haspopup="menu" aria-label="db: 3000.0% in all, 3000.0% itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+@@ 57
+-       "db: 30.0 B in all, 30.0 B itself, 14.3% of the whole"
++       "db: 3000.0% in all, 3000.0% itself, 14.3% of the whole"
+### field unit-seconds (against full)
+@@ 25
+-     "all: 210.0 B"
++     "all: 3.5 min"
+-    <svg aria-label="Flame graph of 5 frames, 210.0 B in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+-     <g aria-haspopup="menu" aria-label="all: 210.0 B in all, 0.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
++    <svg aria-label="Flame graph of 5 frames, 3.5 min in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
++     <g aria-haspopup="menu" aria-label="all: 3.5 min in all, 0 s itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+@@ 33
+-       "all: 210.0 B in all, 0.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="root: 210.0 B in all, 100.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
++       "all: 3.5 min in all, 0 s itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="root: 3.5 min in all, 1.7 min itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+@@ 39
+-       "root: 210.0 B in all, 100.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
++       "root: 3.5 min in all, 1.7 min itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="handler: 1.5 min in all, 1.0 min itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+@@ 45
+-       "handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole"
+-     <g aria-haspopup="menu" aria-label="gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
++       "handler: 1.5 min in all, 1.0 min itself, 42.9% of the whole"
++     <g aria-haspopup="menu" aria-label="gc: 20.0 s in all, 20.0 s itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+@@ 51
+-       "gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole"
+-     <g aria-haspopup="menu" aria-label="db: 30.0 B in all, 30.0 B itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
++       "gc: 20.0 s in all, 20.0 s itself, 9.5% of the whole"
++     <g aria-haspopup="menu" aria-label="db: 30.0 s in all, 30.0 s itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+@@ 57
+-       "db: 30.0 B in all, 30.0 B itself, 14.3% of the whole"
++       "db: 30.0 s in all, 30.0 s itself, 14.3% of the whole"
+### field unit-text (against full)
+@@ 25
+-     "all: 210.0 B"
++     "all: 210.0 widgets"
+-    <svg aria-label="Flame graph of 5 frames, 210.0 B in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+-     <g aria-haspopup="menu" aria-label="all: 210.0 B in all, 0.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
++    <svg aria-label="Flame graph of 5 frames, 210.0 widgets in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
++     <g aria-haspopup="menu" aria-label="all: 210.0 widgets in all, 0.0 widgets itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+@@ 33
+-       "all: 210.0 B in all, 0.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="root: 210.0 B in all, 100.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
++       "all: 210.0 widgets in all, 0.0 widgets itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="root: 210.0 widgets in all, 100.0 widgets itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+@@ 39
+-       "root: 210.0 B in all, 100.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
++       "root: 210.0 widgets in all, 100.0 widgets itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="handler: 90.0 widgets in all, 60.0 widgets itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+@@ 45
+-       "handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole"
+-     <g aria-haspopup="menu" aria-label="gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
++       "handler: 90.0 widgets in all, 60.0 widgets itself, 42.9% of the whole"
++     <g aria-haspopup="menu" aria-label="gc: 20.0 widgets in all, 20.0 widgets itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+@@ 51
+-       "gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole"
+-     <g aria-haspopup="menu" aria-label="db: 30.0 B in all, 30.0 B itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
++       "gc: 20.0 widgets in all, 20.0 widgets itself, 9.5% of the whole"
++     <g aria-haspopup="menu" aria-label="db: 30.0 widgets in all, 30.0 widgets itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+@@ 57
+-       "db: 30.0 B in all, 30.0 B itself, 14.3% of the whole"
++       "db: 30.0 widgets in all, 30.0 widgets itself, 14.3% of the whole"
+### field unit-si (against full)
+@@ 25
+-     "all: 210.0 B"
++     "all: 210.0 W"
+-    <svg aria-label="Flame graph of 5 frames, 210.0 B in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+-     <g aria-haspopup="menu" aria-label="all: 210.0 B in all, 0.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
++    <svg aria-label="Flame graph of 5 frames, 210.0 W in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
++     <g aria-haspopup="menu" aria-label="all: 210.0 W in all, 0.0 W itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+@@ 33
+-       "all: 210.0 B in all, 0.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="root: 210.0 B in all, 100.0 B itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
++       "all: 210.0 W in all, 0.0 W itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="root: 210.0 W in all, 100.0 W itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+@@ 39
+-       "root: 210.0 B in all, 100.0 B itself, 100.0% of the whole"
+-     <g aria-haspopup="menu" aria-label="handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
++       "root: 210.0 W in all, 100.0 W itself, 100.0% of the whole"
++     <g aria-haspopup="menu" aria-label="handler: 90.0 W in all, 60.0 W itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+@@ 45
+-       "handler: 90.0 B in all, 60.0 B itself, 42.9% of the whole"
+-     <g aria-haspopup="menu" aria-label="gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
++       "handler: 90.0 W in all, 60.0 W itself, 42.9% of the whole"
++     <g aria-haspopup="menu" aria-label="gc: 20.0 W in all, 20.0 W itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+@@ 51
+-       "gc: 20.0 B in all, 20.0 B itself, 9.5% of the whole"
+-     <g aria-haspopup="menu" aria-label="db: 30.0 B in all, 30.0 B itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
++       "gc: 20.0 W in all, 20.0 W itself, 9.5% of the whole"
++     <g aria-haspopup="menu" aria-label="db: 30.0 W in all, 30.0 W itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+@@ 57
+-       "db: 30.0 B in all, 30.0 B itself, 14.3% of the whole"
++       "db: 30.0 W in all, 30.0 W itself, 14.3% of the whole"
+### field thresholds-percentage (against full)
+### override unit (against full)
+### override decimals (against full)
+### override displayName (against full)
+### override min (against full)
+### override max (against full)
+### override color (against full)
+### override custom.fillBelowTo (against full)
+### override custom.hideFrom (against full)
+### override custom.transform (against full)
+### override links (against full)
+### override mappings (against full)
+### override custom.hidden (against full)
+### override custom.inspect (against full)
+### no value
+== dom
+<div>
+ <div class="@ce7e919b" data-rects="5" data-testid="flame-panel">
+  <div class="@e4413a3c">
+   <input aria-label="Find a frame" checked="false" class="@0590b350" data-testid="flame-search" placeholder="Find a frame" type="search">
+   <div aria-label="View" class="@d4d149b5" data-testid="flame-views" role="group">
+    <button aria-pressed="true" data-testid="flame-view-flame" type="button">
+     <span class="seg-content">
+      "Flame graph"
+    <button aria-pressed="false" data-testid="flame-view-table" type="button">
+     <span class="seg-content">
+      "Top table"
+    <button aria-pressed="false" data-testid="flame-view-tree" type="button">
+     <span class="seg-content">
+      "Call tree"
+    <button aria-pressed="false" data-testid="flame-view-split" type="button">
+     <span class="seg-content">
+      "Flame graph and table"
+    <span aria-hidden="true" class="seg-indicator" data-indicator-mark="true">
+   <button aria-pressed="false" class="btn-row" data-testid="flame-colour" type="button">
+    "Colour by package"
+   <button aria-pressed="false" class="btn-row" data-testid="flame-fold-all" type="button">
+    "Fold all packages"
+   <span class="@f280849a" data-testid="flame-top">
+    "all: 210"
+  <div class="@ffc866f6">
+   <svg aria-label="Flame graph of 5 frames, 210 in all" class="w-full" data-testid="flame-svg" preserveAspectRatio="xMinYMin meet" role="group" viewBox="0 0 600 72">
+    <g aria-haspopup="menu" aria-label="all: 210 in all, 0 itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="0" transform="translate(0,0)">
+     <rect fill="var(--color-series-1)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "all"
+     <title>
+      "all: 210 in all, 0 itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="root: 210 in all, 100 itself, 100.0% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,18)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="599.5">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "root"
+     <title>
+      "root: 210 in all, 100 itself, 100.0% of the whole"
+    <g aria-haspopup="menu" aria-label="handler: 90 in all, 60 itself, 42.9% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,36)">
+     <rect fill="var(--color-series-6)" fill-opacity="0.85" height="17" width="256.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "handler"
+     <title>
+      "handler: 90 in all, 60 itself, 42.9% of the whole"
+    <g aria-haspopup="menu" aria-label="gc: 20 in all, 20 itself, 9.5% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(257.142857,36)">
+     <rect fill="var(--color-series-2)" fill-opacity="0.85" height="17" width="56.642857">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "gc"
+     <title>
+      "gc: 20 in all, 20 itself, 9.5% of the whole"
+    <g aria-haspopup="menu" aria-label="db: 30 in all, 30 itself, 14.3% of the whole" class="cursor-pointer" data-testid="flame-rect" role="button" tabindex="-1" transform="translate(0,54)">
+     <rect fill="var(--color-series-10)" fill-opacity="0.85" height="17" width="85.214286">
+     <text class="pointer-events-none" font-size="12" stroke-linejoin="round" stroke-width="3" style="fill:var(--color-ink);paintOrder:stroke;stroke:var(--color-slate-900)" x="3" y="13">
+      "db"
+     <title>
+      "db: 30 in all, 30 itself, 14.3% of the whole"
+== csv
+time,"root{stack=""root""}","root;handler{stack=""root;handler""}","root;handler;db{stack=""root;handler;db""}","root;gc{stack=""root;gc""}"
+2026-01-15T00:00:00.000Z,100,60,30,20
+2026-01-15T00:05:00.000Z,100,60,30,20
+2026-01-15T00:10:00.000Z,100,60,30,20
+2026-01-15T00:15:00.000Z,100,60,30,20
+2026-01-15T00:20:00.000Z,100,60,30,20
+2026-01-15T00:25:00.000Z,100,60,30,20
+2026-01-15T00:30:00.000Z,100,60,30,20
+2026-01-15T00:35:00.000Z,100,60,30,20
+
+
+### no value, noValue (against no value)
+### no value, full (against full)
+### classes
+@0590b350 field h-[24px] px-2 text-xs  w-40
+@ce7e919b flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]
+@d4d149b5 seg [&>button]:min-h-6 [&>button]:px-3 [&>button]:text-xs
+@e4413a3c flex flex-wrap items-center gap-2 text-xs [@container(max-height:7.5rem)]:hidden
+@f280849a truncate text-fg-neutral-muted
+@ffc866f6 min-h-0 flex-1 overflow-auto

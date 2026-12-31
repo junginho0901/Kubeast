@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -266,7 +267,9 @@ func TestALateReaderIsGivenTheReadBeforeWhileTheNextTakesLong(t *testing.T) {
 	one := ask(l.s, lateCaller("a@example.com"), "bulk")
 	l.waitFor(t, 1)
 	unanswered(t, one, "before its wait ended")
-	l.clock.advance(15 * time.Second)
+	l.clock.advance(1900 * time.Millisecond)
+	unanswered(t, one, "at 1.9 s")
+	l.clock.advance(100 * time.Millisecond)
 	res := answered(t, one)
 	saidRead(t, res, first, true)
 	if want := first.Add(2 * time.Minute); !res.FreshUntil.Equal(want) {
@@ -285,6 +288,58 @@ func TestALateReaderGetsTheNewReadThatEndsInTime(t *testing.T) {
 	saidRead(t, answered(t, ask(l.s, lateCaller("a@example.com"), "bulk")), again, false)
 }
 
+// A read that ends just before the wait does is the answer.
+func TestALateReaderGetsTheNewReadThatEndsBeforeTwoSeconds(t *testing.T) {
+	l := lateReads(t, bulkEvents(), nil)
+	l.aged(t, "bulk")
+	again := l.clock.read()
+	one := ask(l.s, lateCaller("a@example.com"), "bulk")
+	l.waitFor(t, 1)
+	l.clock.advance(1900 * time.Millisecond)
+	l.gate.free()
+	saidRead(t, answered(t, one), again, false)
+}
+
+// The log line of a long read made again has its own time, not the late reader's wait.
+func TestOnlyAReadMadeAgainPastFifteenSecondsIsLoggedAsLong(t *testing.T) {
+	for took, want := range map[time.Duration]bool{3 * time.Second: false, 16 * time.Second: true} {
+		t.Run(took.String(), func(t *testing.T) {
+			var log lockedLog
+			was := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+			t.Cleanup(func() { slog.SetDefault(was) })
+			l := lateReads(t, bulkEvents(), nil)
+			l.aged(t, "bulk")
+			one := ask(l.s, lateCaller("a@example.com"), "bulk")
+			l.waitFor(t, 1)
+			l.clock.advance(took)
+			answered(t, one)
+			l.gate.free()
+			keptAgains.Wait()
+			if got := strings.Contains(log.String(), "timeline read again took long"); got != want {
+				t.Errorf("logged %v, want %v: %s", got, want, log.String())
+			}
+		})
+	}
+}
+
+type lockedLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
 // K3
 func TestAReadMadeAgainGoesOnAfterTheRequestThatStartedIt(t *testing.T) {
 	l := lateReads(t, bulkEvents(), nil)
@@ -294,7 +349,7 @@ func TestAReadMadeAgainGoesOnAfterTheRequestThatStartedIt(t *testing.T) {
 	defer leave()
 	one := ask(l.s, ctx, "bulk")
 	l.waitFor(t, 1)
-	l.clock.advance(15 * time.Second)
+	l.clock.advance(2 * time.Second)
 	saidRead(t, answered(t, one), first, true)
 	leave()
 	if eventually(t, 300*time.Millisecond, func() bool { return l.gate.left.Load() > 0 }) {
@@ -325,7 +380,7 @@ func TestACrowdOfLateAndOtherReadersTakesOneReadAgain(t *testing.T) {
 	if !eventually(t, 5*time.Second, func() bool { return b.keptEvents.reads.Waiting(key) == 5 }) {
 		t.Fatalf("%d wait for the next read, want 5", b.keptEvents.reads.Waiting(key))
 	}
-	l.clock.advance(15 * time.Second)
+	l.clock.advance(2 * time.Second)
 	for _, ch := range late {
 		saidRead(t, answered(t, ch), first, true)
 	}
@@ -344,7 +399,7 @@ func TestACrowdOfLateAndOtherReadersTakesOneReadAgain(t *testing.T) {
 func TestAReadTwoMinutesOldIsGivenToNoOne(t *testing.T) {
 	for name, c := range map[string]struct{ askAfter, then time.Duration }{
 		"asked at two minutes":           {89 * time.Second, 0},
-		"two minutes pass while waiting": {79 * time.Second, 15 * time.Second},
+		"two minutes pass while waiting": {88 * time.Second, 2 * time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l := lateReads(t, bulkEvents(), nil)
@@ -437,14 +492,14 @@ func TestAReadMadeAgainEndsAtThreeMinutesWithNoOneWaiting(t *testing.T) {
 			if !eventually(t, 5*time.Second, func() bool { return l.gate.arrived.Load() == 1 }) {
 				t.Fatal("no second page asked")
 			}
-			l.clock.advance(15 * time.Second)
+			l.clock.advance(2 * time.Second)
 			saidRead(t, answered(t, one), first, true)
 			var other <-chan timelineAnswer
 			if waits {
 				other = ask(l.s, wideCaller("b@example.com"), "bulk")
 				unanswered(t, other, "one who takes no late read")
 			}
-			l.clock.advance(164 * time.Second)
+			l.clock.advance(177 * time.Second)
 			if n := l.gate.left.Load(); n != 0 {
 				t.Fatalf("cut before three minutes: %d", n)
 			}
@@ -523,7 +578,7 @@ func TestWhileAReadIsMadeAgainTheKeptOneGoesOnlyToWhoMayListIt(t *testing.T) {
 	if res, err := l.s.GetNamespaceTimeline(WithLateReads(gonesKey), "bulk", 24, 500, ""); err == nil {
 		t.Errorf("%d events after the right was taken back", len(res.Events))
 	}
-	l.clock.advance(15 * time.Second)
+	l.clock.advance(2 * time.Second)
 	for _, ch := range again {
 		answered(t, ch)
 	}
@@ -622,7 +677,7 @@ func TestAnAnswerOfAnOldAndANewReadSaysTheEarliestTimeAndThatOneIsOld(t *testing
 	if !eventually(t, 5*time.Second, func() bool { return clock.waiting() == 1 }) {
 		t.Fatal("no one waits")
 	}
-	clock.advance(15 * time.Second)
+	clock.advance(2 * time.Second)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +685,7 @@ func TestAnAnswerOfAnOldAndANewReadSaysTheEarliestTimeAndThatOneIsOld(t *testing
 		t.Fatal(err)
 	}
 	readAt, until, _ := age.when()
-	if !readAt.Equal(first) || !age.usedOlder() || !until.Equal(second.Add(15*time.Second).Add(30*time.Second)) {
+	if !readAt.Equal(first) || !age.usedOlder() || !until.Equal(second.Add(2*time.Second).Add(30*time.Second)) {
 		t.Errorf("read at %v (want %v), older %v, until %v", readAt, first, age.usedOlder(), until)
 	}
 	close(block)
@@ -662,7 +717,7 @@ func TestAReadAgainThatPanicsLeavesTheProcessAndTheOldAnswer(t *testing.T) {
 }
 
 // K15
-func TestALimitedGrantWaitsFifteenSecondsInAll(t *testing.T) {
+func TestALimitedGrantWaitsTwoSecondsInAll(t *testing.T) {
 	var events []corev1.Event
 	at := time.Now().Truncate(time.Second).Add(-time.Hour)
 	for _, ns := range []string{"a", "b", "c"} {
@@ -678,7 +733,9 @@ func TestALimitedGrantWaitsFifteenSecondsInAll(t *testing.T) {
 	l.gate.hold()
 	one := ask(l.s, grant, "")
 	l.waitFor(t, 1)
-	l.clock.advance(15 * time.Second)
+	l.clock.advance(1900 * time.Millisecond)
+	unanswered(t, one, "at 1.9 s")
+	l.clock.advance(100 * time.Millisecond)
 	saidRead(t, answered(t, one), first, true)
 }
 
@@ -697,7 +754,7 @@ func TestAReadMadeAgainTakesAPlaceOfItsOwnCluster(t *testing.T) {
 	if own != 1 || other != 0 {
 		t.Errorf("%d places of the cluster and %d of the default cluster, want 1 and 0", own, other)
 	}
-	l.clock.advance(15 * time.Second)
+	l.clock.advance(2 * time.Second)
 	saidRead(t, answered(t, one), first, true)
 	if calls.WaitedOut() {
 		t.Error("the request's record says a read waited out")

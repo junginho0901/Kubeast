@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test'
+import { stubDefaultModel } from './stub-default-model'
 
 // AIChat Context refactor (946 → 11줄, 8 hook 분리, 4 sub-component 분리) 회귀 spec.
 // 기존 ai-chat.spec 가 핵심 동작 (render / streaming / tool / stop / copy /
@@ -33,7 +34,22 @@ const conversationMade = (page: Page) =>
 const deleteConversation = (page: Page, id: string) =>
   page.request.delete(`/api/v1/sessions/${id}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, failOnStatusCode: false })
 
+// Holds the chat request until released, then sends it on to the server: an answer can be back before the box is
+// seen locked.
+async function holdChat(page: Page) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route(/\/ai\/sessions\/[^/]+\/chat(\?|$)/, async (route) => {
+    await held
+    await route.continue()
+  })
+  return release
+}
+
 test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
+  let removeModel: Awaited<ReturnType<typeof stubDefaultModel>> | undefined
+  test.beforeAll(async ({ request }) => { removeModel = await stubDefaultModel(request) })
+  test.afterAll(async ({ request }) => { await removeModel?.(request) })
 
   test('Provider mount — page error 0 + 모든 핵심 element 존재', async ({ page }) => {
     const errors = await gotoAIChat(page)
@@ -69,10 +85,12 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
     await input.fill('hi')
     const created = conversationMade(page)
+    const release = await holdChat(page)
     await page.getByRole('button', { name: SEND_RE }).click()
     const sessionId = withUndo((await (await created).json()).id as string, (i) => deleteConversation(page, i))
     try {
       await expect(input).toBeDisabled({ timeout: 15_000 })
+      release()
       await expect(input).toBeEnabled({ timeout: 30_000 })
 
       // 다중 선택 토글 버튼 — i18n: "채팅 내역 선택 삭제" / "Delete selected chats"
@@ -107,10 +125,12 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
     await input.fill('hi')
     const created = conversationMade(page)
+    const release = await holdChat(page)
     await page.getByRole('button', { name: SEND_RE }).click()
     const sessionId = withUndo((await (await created).json()).id as string, (i) => deleteConversation(page, i))
     try {
       await expect(input).toBeDisabled({ timeout: 15_000 })
+      release()
       await expect(input).toBeEnabled({ timeout: 30_000 })
 
       const messages = page.getByTestId('chat-message')
@@ -157,10 +177,12 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
     const input = page.getByPlaceholder(PLACEHOLDER_RE)
     await input.fill('hi')
     const created = conversationMade(page)
+    const release = await holdChat(page)
     await page.getByRole('button', { name: SEND_RE }).click()
     const sessionId = withUndo((await (await created).json()).id as string, (i) => deleteConversation(page, i))
     try {
       await expect(input).toBeDisabled({ timeout: 15_000 })
+      release()
       await expect(input).toBeEnabled({ timeout: 30_000 })
 
       // 첫 세션 행 우클릭

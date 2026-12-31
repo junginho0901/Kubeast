@@ -73,6 +73,11 @@ export function useSessionDetailSync({
     enabled: !!selectedSessionId && !isTempSessionId(selectedSessionId),
   })
 
+  // Choosing another conversation or New chat empties the screen, so no saved list is up any more.
+  useEffect(() => {
+    if (lastLoadedSessionId !== null && selectedSessionId !== lastLoadedSessionId) setLastLoadedSessionId(null)
+  }, [selectedSessionId, lastLoadedSessionId, setLastLoadedSessionId])
+
   // 세션 상세가 로드되면 메시지 설정
   // - 새 세션으로 전환될 때는 DB 내용을 그대로 사용
   // - 동일 세션에서 스트리밍이 끝난 후에는, 이미 화면에 있는 답변을 덮어쓰지 않도록 함
@@ -89,6 +94,25 @@ export function useSessionDetailSync({
       const streamRelatedToThisSession =
         activeStream.sessionId === sessionDetail.id && ['streaming', 'completed', 'error'].includes(activeStream.status)
 
+      // The saved messages are the base, and the turn on screen that they do not hold stays below them. They hold it if
+      // their last question has its words and was saved after it went; when what was saved then is not known, only if
+      // that question has no answer but a failed one.
+      const asked = activeStream.sessionId === sessionDetail.id && activeStream.status !== 'completed' ? activeStream.userMessage : null
+      const askedAt = (shown: Message[]) => shown.map((m) => m.role === 'user' && m.id === undefined && m.content === asked).lastIndexOf(true)
+      const savedAt = dbMessages.map((m) => m.role).lastIndexOf('user')
+      const answer = dbMessages[savedAt + 1]
+      const held = dbMessages[savedAt]?.content === asked && (activeStream.savedUpTo != null
+        ? dbMessages[savedAt].id! > activeStream.savedUpTo
+        : !answer || !!answer.usage?.failed)
+      const withTurn = (shown: Message[]) => {
+        const at = askedAt(shown)
+        if (at < 0) return dbMessages
+        const below = shown.slice(held ? at + 1 : at)
+        // the saved answer takes the place of the turn's own bubble, whatever letters it has; the error line, which
+        // never had isTemporary, stays
+        return [...dbMessages, ...(held && answer ? below.filter((m) => !(m.role === 'assistant' && m.isTemporary !== undefined)) : below)]
+      }
+
       // 1) 세션이 바뀐 경우: DB 데이터로 완전히 교체 (스트리밍 중인 세션이라도 화면 세션은 맞춰야 함)
       if (sessionDetail.id !== lastLoadedSessionId) {
         const uiHasTemporary = messagesRef.current.some((m: Message) => m.isTemporary)
@@ -98,6 +122,14 @@ export function useSessionDetailSync({
         // 새로 만든 세션으로 전환 직후(session 생성 완료 직후)에는 DB가 잠깐 빈 배열을 줄 수 있음.
         // 이때 UI에 이미 임시 말풍선이 있으면, 빈 DB 데이터로 덮어써서 "초기화면으로 깜빡"하지 않게 한다.
         if (dbMessages.length === 0 && (streamForThisSession || uiHasTemporary)) {
+          setLastLoadedSessionId(sessionDetail.id)
+          setViewSessionId(sessionDetail.id)
+          return
+        }
+
+        // a turn still streaming keeps its waiting bubble even when the list holds nothing but its question
+        if (dbMessages.length > (held && activeStream.status !== 'streaming' ? 1 : 0) && askedAt(uiSnapshot) >= 0) {
+          setMessages(withTurn)
           setLastLoadedSessionId(sessionDetail.id)
           setViewSessionId(sessionDetail.id)
           return
@@ -163,9 +195,10 @@ export function useSessionDetailSync({
           return prev
         }
         const hasNonTemporary = prev.some((msg: Message) => !msg.isTemporary)
-        if (!hasNonTemporary) {
+        // an empty saved session never takes the turn's bubbles away (its question may have been refused)
+        if (!hasNonTemporary && (dbMessages.length > 0 || prev.length === 0)) {
           setViewSessionId(sessionDetail.id)
-          return dbMessages
+          return withTurn(prev)
         }
         return prev
       })

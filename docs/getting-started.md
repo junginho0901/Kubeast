@@ -310,7 +310,7 @@ If you leave `admin.password` empty, the installer generates a random initial ad
 If you missed the output, you can look it up again at any time.
 
 ```bash
-# K8s / Helm — prints the password itself (bash, zsh or PowerShell)
+# K8s / Helm — prints the password itself (bash, zsh or PowerShell); an empty line means the Secret has no such key or its value is empty
 kubectl -n kubeast get secret kubeast-secrets -o go-template='{{with .data.DEFAULT_ADMIN_PASSWORD}}{{. | base64decode}}{{end}}{{println}}'
 
 # Docker — DEFAULT_ADMIN_PASSWORD in the .env file
@@ -323,7 +323,7 @@ To set the password yourself, pass `--set admin.password=<your-password>` at ins
 
 #### Locked out of the admin account
 
-If the admin password was changed and lost, the account is locked after failed sign-ins, or it lost the Admin role, run `reset-admin` where auth-service runs. It sets the account back to the password above (the Secret's `DEFAULT_ADMIN_PASSWORD`, or `.env` for Docker), gives it the Admin role, clears its locks and ends its sessions; a deleted admin account is created again. It prints no password and leaves an audit row (`user.account.recover`).
+If the admin password was changed and lost, the account is locked after failed sign-ins, or it lost the Admin role, run `reset-admin` where auth-service runs. It sets the account back to the password above (the Secret's `DEFAULT_ADMIN_PASSWORD`, or `.env` for Docker), gives it the Admin role, clears its locks and ends its sessions; a deleted admin account is created again. It prints no password and leaves an audit row (`user.account.recover`). That password is [temporary](configuration.md#temporary-passwords): the sign-in asks for a new one (with `admin.changeAtFirstSignIn: false` it is used as it is).
 
 ```bash
 # K8s / Helm
@@ -341,7 +341,7 @@ To use your own password instead of the generated one, first set it with `helm u
 
 ### 3. Log in and connect a cluster (Connect your cluster)
 
-Sign in with the `admin` account and change the password immediately. If Kubeast has no registered cluster, it opens the `/setup` wizard after sign-in. Both the wizard and its API require admin permission.
+Sign in with the `admin` account. The first sign-in asks for a password of your own before it lets you in (with `admin.changeAtFirstSignIn: false`, change the password immediately instead). If Kubeast has no registered cluster, it opens the `/setup` wizard after sign-in. Both the wizard and its API require admin permission.
 
 - Choose **Use this cluster** for the cluster where Kubeast runs. It connects using its ServiceAccount permissions, recognizes its own cluster and [limits its own namespace to global admins](cluster-requirements.md#who-reaches-kubeasts-own-namespace).
 

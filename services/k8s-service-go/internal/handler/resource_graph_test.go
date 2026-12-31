@@ -11,7 +11,7 @@ import (
 func TestGetResourceGraphRefusesUnknownGrouping(t *testing.T) {
 	rec := httptest.NewRecorder()
 	(&Handler{}).GetResourceGraph(rec, httptest.NewRequest(http.MethodGet, "/api/v1/resource-graph?namespaces=a&group_pods=1&group_by=owner", nil))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "node or instance") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "instance or name") {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }
@@ -20,7 +20,7 @@ func TestGetResourceGraphRefusesUnknownGrouping(t *testing.T) {
 func TestGetNamespaceResourceGraphReadsTheOptions(t *testing.T) {
 	rec := httptest.NewRecorder()
 	(&Handler{}).GetNamespaceResourceGraph(rec, httptest.NewRequest(http.MethodGet, "/api/v1/namespaces/a/resource-graph?group_pods=1&group_by=owner", nil))
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "node or instance") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "instance or name") {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }

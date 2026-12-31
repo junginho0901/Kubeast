@@ -130,7 +130,11 @@ func (h *Handler) WorkloadLogsSSE(w http.ResponseWriter, r *http.Request) {
 		_ = h.recordAuditWithPayload(r, "k8s.pod.logs.read", strings.ToLower(kind), name, namespace, err, nil, refused)
 		startSSE(w, flusher)
 		status := statusForError(err)
-		data, _ := json.Marshal(map[string]any{"status": status, "reason": response.Public(err)})
+		said := map[string]any{"status": status, "reason": response.Public(err)}
+		if body := credentialsRefusal(w, err); body != nil {
+			said["reason"], said["code"], said["cluster"] = body["detail"], body["code"], body["cluster"]
+		}
+		data, _ := json.Marshal(said)
 		fmt.Fprintf(w, "event: refused\ndata: %s\n\n", data)
 		flusher.Flush()
 		return

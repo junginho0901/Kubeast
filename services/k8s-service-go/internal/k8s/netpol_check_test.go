@@ -209,6 +209,36 @@ func TestNetpolCheckNamespaceNotReadable(t *testing.T) {
 	}
 }
 
+func TestNetpolCheckDNSNamespaceNotReadable(t *testing.T) {
+	udp := corev1.ProtocolUDP
+	dnsPort := intstr.FromInt32(53)
+	egress := &networkingv1.NetworkPolicy{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "client-egress"},
+		Spec: networkingv1.NetworkPolicySpec{
+			PodSelector: metav1.LabelSelector{MatchLabels: map[string]string{"role": "client"}},
+			PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeEgress},
+			Egress: []networkingv1.NetworkPolicyEgressRule{
+				{To: []networkingv1.NetworkPolicyPeer{{PodSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "web"}}}}},
+				{
+					To:    []networkingv1.NetworkPolicyPeer{{NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"role": "dns"}}}},
+					Ports: []networkingv1.NetworkPolicyPort{{Protocol: &udp, Port: &dnsPort}},
+				},
+			},
+		},
+	}
+	r, cs := newNetpolReader(append(netpolFixture(), egress)...)
+	cs.PrependReactor("get", "namespaces", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "namespaces"}, a.(k8stesting.GetAction).GetName(), nil)
+	})
+	res, err := r.check(context.Background(), mustRef(t, "pod/shop/client-1", false), mustRef(t, "service/shop/web", true), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(res.Notes, []string{noteDNSEgressUnknown}) {
+		t.Fatalf("whether DNS is reachable is not known: %+v %v", res.Result, res.Notes)
+	}
+}
+
 func TestNetpolCheckBadInput(t *testing.T) {
 	r, _ := newNetpolReader(netpolFixture()...)
 	ctx := context.Background()

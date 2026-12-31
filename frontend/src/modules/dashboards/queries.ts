@@ -5,7 +5,7 @@
 
 import { ALL, interpolate, interpolateLogQL, interpolateLogsQL, interpolatePromQL, unchosenVariable, unreadVariable, type Scope } from './variables'
 import { isLogsQLStats } from './logsql'
-import { mergeSources, tagSources } from './logview/drawer'
+import { attachLabels, mergeSources, tagSources } from './logview/drawer'
 import { injectFilters, type AdhocFilter, type FilterLabels } from './adhoc'
 import type { LogNames } from '@/utils/logNames'
 import type { LogStore } from './useLogStore'
@@ -466,6 +466,9 @@ const LIMIT_WAIT_MAX_MS = 60_000
 const limitWaitMs = (err: unknown): number | null =>
   (err as { response?: { status?: number } } | null)?.response?.status === 429 ? retryAfterMs(err) : null
 
+// how many tasks put behind the others (the annotations' reads) run at once
+export const BEHIND_QUERIES = 2
+
 /**
  * At most `max` at once, the rest waiting in the order they came. A metered task (a metrics read, which a person's
  * reads a minute count) that a 429 with Retry-After refused waits that long and is asked once more; metered tasks
@@ -478,7 +481,8 @@ export function limiter(max: number) {
   let pacedUntil = 0
   let lastStart = 0
   let timer: ReturnType<typeof setTimeout> | undefined
-  const waiting: { metered: boolean; group?: string; go: () => void }[] = []
+  const waiting: { metered: boolean; group?: string; behind?: boolean; go: () => void }[] = []
+  let behindRunning = 0
   const held = new Map<string, number>()
   const open = (group: string | undefined): boolean => group === undefined || (held.get(group) ?? 0) < CLUSTER_QUERIES
   const gate = () => Math.max(pausedUntil, perMinute > 0 && Date.now() < pacedUntil ? lastStart + 60_000 / (perMinute * 0.75) : 0)
@@ -486,13 +490,17 @@ export function limiter(max: number) {
     while (running < max) {
       const now = Date.now()
       const wait = gate() - now
-      const at = waiting.findIndex((w) => (!w.metered || wait <= 0) && open(w.group))
+      const may = (w: (typeof waiting)[number]) => (!w.metered || wait <= 0) && open(w.group)
+      // a task put behind goes only when no other one can, and only so many of them at once
+      let at = waiting.findIndex((w) => !w.behind && may(w))
+      if (at < 0 && behindRunning < BEHIND_QUERIES) at = waiting.findIndex((w) => w.behind && may(w))
       if (at < 0) {
         if (wait > 0 && waiting.length > 0 && timer === undefined) timer = setTimeout(() => { timer = undefined; next() }, wait)
         return
       }
       const [item] = waiting.splice(at, 1)
       running++
+      if (item.behind) behindRunning++
       if (item.group !== undefined) held.set(item.group, (held.get(item.group) ?? 0) + 1)
       if (item.metered) lastStart = now
       item.go()
@@ -503,12 +511,13 @@ export function limiter(max: number) {
     setPerMinute(limit: number) {
       perMinute = limit > 0 ? limit : 0
     },
-    run<T>(task: () => Promise<T>, metered = false, group?: string): Promise<T> {
+    run<T>(task: () => Promise<T>, metered = false, group?: string, behind?: boolean): Promise<T> {
       return new Promise<T>((resolve, reject) => {
         const queue = (again: boolean) => {
           const item = {
             metered,
             group,
+            behind,
             go: () => {
               task().then(resolve, (err) => {
                 const wait = metered && !again ? limitWaitMs(err) : null
@@ -518,6 +527,7 @@ export function limiter(max: number) {
                 queue(true)
               }).finally(() => {
                 running--
+                if (behind) behindRunning--
                 if (group !== undefined) held.set(group, (held.get(group) ?? 1) - 1)
                 next()
               })
@@ -531,12 +541,12 @@ export function limiter(max: number) {
       })
     },
     /** run, with the milliseconds the task itself took (the wait for a place is not in it). */
-    async runMeasured<T>(task: () => Promise<T>, metered = false, group?: string): Promise<{ value: T; ms: number }> {
+    async runMeasured<T>(task: () => Promise<T>, metered = false, group?: string, behind?: boolean): Promise<{ value: T; ms: number }> {
       return this.run(async () => {
         const began = performance.now()
         const value = await task()
         return { value, ms: Math.round(performance.now() - began) }
-      }, metered, group)
+      }, metered, group, behind)
     },
     get running() {
       return running
@@ -630,9 +640,9 @@ const BUSY_WAIT_MAX_MS = 15_000
  * One request's answer as frames. A busy server (503 with Retry-After) is asked once more after that wait, without
  * showing a fault; busy again, the failure stands.
  */
-export async function runRequest(r: PanelRequest, signal?: AbortSignal): Promise<RequestResult> {
+export async function runRequest(r: PanelRequest, signal?: AbortSignal, behind?: boolean): Promise<RequestResult> {
   try {
-    return await readRequest(r, signal)
+    return await readRequest(r, signal, behind)
   } catch (err) {
     const wait = retryAfterMs(err)
     if ((err as { response?: { status?: number } } | null)?.response?.status !== 503 || wait === null || signal?.aborted) throw err
@@ -643,11 +653,11 @@ export async function runRequest(r: PanelRequest, signal?: AbortSignal): Promise
     })
     if (signal?.aborted) throw err
     const busyWaitMs = performance.now() - began
-    return { ...(await readRequest(r, signal)), busyWaitMs }
+    return { ...(await readRequest(r, signal, behind)), busyWaitMs }
   }
 }
 
-async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<RequestResult> {
+async function readRequest(r: PanelRequest, signal?: AbortSignal, behind?: boolean): Promise<RequestResult> {
   if (r.kind === 'skipped') return { frames: [], moreSeries: 0 }
   const costOf = (ms: number, out: RequestResult, extra: Partial<ReadCost> = {}): RequestResult => {
     const points = out.frames.reduce((n, f) => n + f.times.length, 0) + (out.logs?.length ?? 0) + (out.traces?.length ?? 0) + (out.trace?.spans.length ?? 0)
@@ -672,6 +682,7 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
       const asked = i === 0 && windows.length === 1 ? { start: r.start, end: r.end } : { start: new Date(w.startMs).toISOString(), end: new Date(w.endMs).toISOString() }
       const { value: answer, ms: took } = await dashboardQueries.runMeasured(() => queryApi.logql(r.cluster, r.expr, asked.start, asked.end, r.limit - lines.length, signal, r.dashboard, r.namespace, r.origin, r.source, true))
       ms += took
+      attachLabels(answer.lines ?? [], answer.streams, answer.labelsCut)
       lines.push(...(answer.lines ?? []))
       sources = mergeSources(sources, answer.fieldSources)
       truncated = !!answer.truncated
@@ -719,14 +730,14 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   const said: string[] = []
   const remarked: string[] = []
   if (r.instant) {
-    const read = await dashboardQueries.runMeasured(() => queryApi.instant(r.cluster, r.expr, r.end, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
+    const read = await dashboardQueries.runMeasured(() => queryApi.instant(r.cluster, r.expr, r.end, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster, behind)
     answer = read.value
     ms = read.ms
     said.push(...(answer.warnings ?? []))
     remarked.push(...(answer.infos ?? []))
   } else {
     const read = await readRangeIncrementally({ cluster: r.cluster, source: r.source, expr: r.expr, step: r.step, start: r.start, end: r.end, namespaces: r.namespaces }, async (from) => {
-      const one = await dashboardQueries.runMeasured(() => queryApi.range(r.cluster, r.expr, from, r.end, r.step, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
+      const one = await dashboardQueries.runMeasured(() => queryApi.range(r.cluster, r.expr, from, r.end, r.step, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster, behind)
       ms += one.ms
       // a store that says nothing for one of the reads leaves the sum unknown
       if (typeof one.value.samples === 'number') samples += one.value.samples

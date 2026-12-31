@@ -4,12 +4,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { stubDefaultModel } from './stub-default-model'
 import { runKind } from './kind-names'
 
 // A model's own limits — the answer length (options.max_tokens) and the tool result length (options.tool_result_chars)
 // — and what each config is used for (used_for, by ai-service's own rules). The configs here are economy-tier endpoints
-// of the dev model-stub (deploy/kind/devtools.yaml), which the floating assistant runs on, so the default model is not
-// touched: /ok/ answers "ok", /tool/ first calls k8s_get_resources (services of all namespaces as JSON, longer than
+// of the dev model-stub (deploy/kind/devtools.yaml), which the floating assistant runs on, so a default model that is
+// set is not touched: /ok/ answers "ok", /tool/ first calls k8s_get_resources (services of all namespaces as JSON, longer than
 // 6 000 characters on the dev cluster), /reasoning/ refuses max_tokens and temperature as OpenAI does for a reasoning
 // model, and GET /_calls says what each chat request under them asked.
 
@@ -53,6 +54,7 @@ test.describe('AI model limits', () => {
   let admin: Record<string, string> = {}
   const configs: number[] = []
   const sessions: string[] = []
+  let removeModel: Awaited<ReturnType<typeof stubDefaultModel>> | undefined
 
   function stub(method: 'GET' | 'DELETE'): Call[] {
     const py = `import urllib.request as u;print(u.urlopen(u.Request("http://127.0.0.1:8090/_calls",method="${method}")).read().decode())`
@@ -101,11 +103,13 @@ test.describe('AI model limits', () => {
       }
     }
     test.skip(!!reason, reason)
+    removeModel = await stubDefaultModel(request)
   })
 
   test.afterAll(async ({ request }) => {
     for (const sid of sessions) await request.delete(`/api/v1/sessions/${sid}`, { headers: admin })
     for (const cid of configs) await request.delete(`/api/v1/ai/model-configs/${cid}`, { headers: admin })
+    await removeModel?.(request)
   })
 
   test('the form saves the two limits in the options and each card says what the server runs on it', async ({ page, request }) => {

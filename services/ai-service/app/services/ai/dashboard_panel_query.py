@@ -59,8 +59,17 @@ def _round(value: float) -> float:
     return float(f"{value:.6g}")
 
 
-def series_summary(item: Any) -> Dict[str, Any]:
-    """One series of the pool's answer ({metric, points: [{t, v}]}) as its labels and five numbers."""
+_DATE_UNITS = frozenset(("dateTimeAsIso", "dateTimeAsUS", "dateTimeAsLocal", "dateTimeAsSystem", "dateTimeFromNow"))
+
+
+def date_zone(unit: str, zone: str) -> str:
+    """The zone the values of a query in this unit are also written as dates in, "" for a unit that is no date."""
+    return zone if unit in _DATE_UNITS or unit.startswith("time:") else ""
+
+
+def series_summary(item: Any, dates: str = "") -> Dict[str, Any]:
+    """One series of the pool's answer ({metric, points: [{t, v}]}) as its labels and five numbers; with `dates` (a time
+    zone) the last, least and greatest values are written as dates too, from the numbers before they are rounded."""
     item = item if isinstance(item, dict) else {}
     metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
     labels = {clipped(str(k), MAX_LABEL_CHARS): clipped(str(v), MAX_LABEL_CHARS) for k, v in list(metric.items())[:MAX_LABELS]}
@@ -70,6 +79,10 @@ def series_summary(item: Any) -> Dict[str, Any]:
     if values:
         out.update(last=_round(values[-1]), min=_round(min(values)), max=_round(max(values)),
                    mean=_round(sum(values) / len(values)))
+        if dates:
+            for name, value in (("last", values[-1]), ("min", min(values)), ("max", max(values))):
+                if (text := dashboard_time.date_text(value, dates)) is not None:
+                    out[f"{name}_date"] = text
     return out
 
 
@@ -181,7 +194,7 @@ def query_unit(panel: Any, ref: str) -> str:
     return "" if any(other != unit for other in unsure) else plans._words(unit, 40)
 
 
-async def _run(client, sent: str, cluster: str, span: int, now: float, source: str = "") -> Dict[str, Any]:
+async def _run(client, sent: str, cluster: str, span: int, now: float, source: str = "", dates: str = "") -> Dict[str, Any]:
     end = int(now)
     step = max(15, -(-span // RANGE_POINTS))
     response = await client.request("GET", RANGE_PATH, params={
@@ -205,7 +218,7 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
     results = data.get("results") if isinstance(data.get("results"), list) else []
     more = data.get("more") if isinstance(data.get("more"), int) else 0
     out: Dict[str, Any] = {"series_total": len(results) + more,
-                           "series": [series_summary(r) for r in results[:MAX_SERIES]]}
+                           "series": [series_summary(r, dates) for r in results[:MAX_SERIES]]}
     if len(results) > MAX_SERIES:
         out["series_cut"] = len(results) - MAX_SERIES
     out.update(store_said(data))
@@ -362,7 +375,7 @@ async def _answer(client, path: str, args: Dict[str, Any], cluster: str, now: fl
                 ("" if query.source else f": read it with the {plans.store_kind(query.store)}s tools")
         else:
             try:
-                item.update(await _run(client, query.sent, cluster, span, end, query.source))
+                item.update(await _run(client, query.sent, cluster, span, end, query.source, date_zone(units[query.ref], own.zone)))
             except Exception as e:
                 item["not_run"] = f"the query pool did not answer ({type(e).__name__})"
         queries.append(item)

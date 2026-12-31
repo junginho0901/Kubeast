@@ -149,3 +149,45 @@ func TestPostgres_TheAnnotationTableRefusesWhatItsChecksRefuse(t *testing.T) {
 		}
 	}
 }
+
+// Migration 00075's two columns: a note nobody changed reads them empty, a change keeps who made it and when it was made.
+func TestPostgres_AnAnnotationIsChangedAndSaysWhoChangedItLast(t *testing.T) {
+	s := PG{Pool: freshMigratedDatabase(t)}
+	ctx := context.Background()
+	id := create(t, s, testDoc("one", "team-a"), "u1", Shared).Doc.Metadata.ID
+	other := create(t, s, testDoc("two", "team-a"), "u1", Shared).Doc.Metadata.ID
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	made, err := s.AnnotationCreate(ctx, note(id, "first", at), nil)
+	if err != nil || made.UpdatedBy != "" || made.UpdatedAt != nil {
+		t.Fatalf("create = %+v %v", made, err)
+	}
+	change := func(a Annotation) (Annotation, error) {
+		end := at.Add(time.Hour)
+		a.Text, a.End, a.Panel, a.Tags, a.UpdatedBy = "second", &end, "req-rate", []string{"rollback"}, "u2"
+		return a, nil
+	}
+	before, after, err := s.AnnotationUpdate(ctx, id, made.ID, nil, change)
+	if err != nil || before.Text != "first" || after.Text != "second" || after.Panel != "req-rate" || after.End == nil || len(after.Tags) != 1 ||
+		after.Tags[0] != "rollback" || after.Author != "u1" || !after.CreatedAt.Equal(made.CreatedAt) || after.UpdatedBy != "u2" || after.UpdatedAt == nil {
+		t.Fatalf("update = %+v -> %+v %v", before, after, err)
+	}
+	listed, _, err := s.AnnotationList(ctx, AnnotationQuery{DashboardID: id})
+	if err != nil || len(listed) != 1 || listed[0].Text != "second" || listed[0].UpdatedBy != "u2" || listed[0].UpdatedAt == nil {
+		t.Fatalf("list = %+v %v", listed, err)
+	}
+	// another dashboard's id finds no such note, and a refusal of the change or of the row leaves it
+	if _, _, err := s.AnnotationUpdate(ctx, other, made.ID, nil, change); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another dashboard's note = %v", err)
+	}
+	refused := errors.New("refused")
+	keep := func(a Annotation) (Annotation, error) { a.Text = "third"; return a, refused }
+	if _, _, err := s.AnnotationUpdate(ctx, id, made.ID, nil, keep); !errors.Is(err, refused) {
+		t.Errorf("a refused change = %v", err)
+	}
+	if _, _, err := s.AnnotationUpdate(ctx, id, made.ID, func(Held) error { return refused }, change); !errors.Is(err, refused) {
+		t.Errorf("a refused row = %v", err)
+	}
+	if listed, _, _ = s.AnnotationList(ctx, AnnotationQuery{DashboardID: id}); listed[0].Text != "second" {
+		t.Errorf("after the refusals = %q", listed[0].Text)
+	}
+}

@@ -11,10 +11,10 @@ import { Tabs } from '@/components/ui/Tabs'
 import type { LogSearchLine } from '@/services/api/types'
 import { formatTime } from '../zoneTime'
 import AskNote from '../ai/AskNote'
-import { logLineNote } from '../ai/notes'
-import type { LogLevel } from '../panels/logLines'
+import { screenLineNote } from '../ai/notes'
+import type { LineLevel } from './levels'
 import { canContext, contextApi, contextParams, contextRows, type ContextRows } from './context'
-import { jsonFields, jsonText, labelFields, lineAsText, markSources, sourcesOf, stepDrawer, type LineField } from './drawer'
+import { jsonFields, jsonText, labelFields, labelGroups, lineAsText, markSources, sourcesOf, stepDrawer, type LineField } from './drawer'
 import type { Pick } from './facets'
 import { canTail } from './tail'
 import { valueStats } from './lineView'
@@ -24,17 +24,18 @@ type Tab = 'overview' | 'fields' | 'json'
 
 interface Props {
   line: LogSearchLine
-  level: LogLevel
+  level: LineLevel
   cluster?: string
   at: number
   count: number
   onMove: (to: number) => void
   onClose: () => void
-  onPick: (p: Pick) => void
+  // none where the panel has its controls hidden: there is nowhere to take a filter off again
+  onPick?: (p: Pick) => void
   onFollow: (l: LogSearchLine) => void
   // the lines the panel shows and their levels (the counts of a field's values are over these)
   lines?: LogSearchLine[]
-  levels?: LogLevel[]
+  levels?: LineLevel[]
   // drawn inside the list under its row (the details mode "inline") rather than below the list
   inline?: boolean
 }
@@ -52,6 +53,7 @@ export default function LineDrawer({ line, level, cluster, at, count, onMove, on
   const context = contextFor === key
   const json = useMemo(() => jsonText(line.line), [line])
   const fields = useMemo(() => markSources([...labelFields(line, level), ...jsonFields(line.line)], sourcesOf(line)), [line, level])
+  const groups = useMemo(() => labelGroups(line, sourcesOf(line)), [line])
   const host = useRef<HTMLElement>(null)
   // the drawer takes the focus when it opens, so Esc and the arrow keys reach it
   useEffect(() => host.current?.focus?.(), [])
@@ -92,15 +94,32 @@ export default function LineDrawer({ line, level, cluster, at, count, onMove, on
           </div>
           {context && <ContextSection key={key} line={line} cluster={cluster} />}
           <div className="mt-1" key={`ai-${key}`}>
-            <AskNote request={() => ({ task: 'explain_log_line', note: logLineNote(line, level, fields) })} label={t('dashboards.ai.cells.explainLine')} testId="logs-drawer-ai" />
+            <AskNote request={() => ({ task: 'explain_log_line', note: screenLineNote(line, level) })} label={t('dashboards.ai.cells.explainLine')} testId="logs-drawer-ai" />
           </div>
         </div>
       )}
       {tab === 'fields' && (
-        <ul data-testid="logs-drawer-fields">
-          {fields.length === 0 && <li className="text-fg-neutral-muted">{t('dashboards.logView.noFields')}</li>}
-          {fields.map((f) => <FieldRow key={`${f.source ?? ""}:${f.name}`} f={f} onPick={onPick} stats={lines && levels ? { lines, levels } : undefined} />)}
-        </ul>
+        <>
+          <ul data-testid="logs-drawer-fields">
+            {fields.length === 0 && <li className="text-fg-neutral-muted">{t('dashboards.logView.noFields')}</li>}
+            {fields.map((f) => <FieldRow key={`${f.source ?? ""}:${f.name}`} f={f} onPick={onPick} stats={lines && levels ? { lines, levels } : undefined} />)}
+          </ul>
+          {groups.map((g) => (
+            <section key={g.name} className="mt-2" data-testid={`logs-drawer-${g.name}`}>
+              <h5 className="font-semibold text-fg-neutral-muted">{t(`dashboards.logView.labelGroup.${g.name}`)}</h5>
+              <ul>
+                {g.rows.map((r) => (
+                  <li key={r.name} className="flex flex-wrap items-start gap-1 border-t border-stroke-neutral-muted py-0.5 first:border-t-0">
+                    <span className="w-28 shrink-0 truncate text-fg-neutral-muted" title={r.name}>{r.name}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.value}</span>
+                    {!r.cut && <IconButton size="tiny" aria-label={t('dashboards.logView.copyValue', { name: r.name })} onClick={() => copy(r.value)} icon={<Copy aria-hidden className="h-3 w-3" />} />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {line.labelsCut && <p className="mt-1 text-fg-neutral-muted" data-testid="logs-drawer-labels-cut">{t('dashboards.logView.labelsCut')}</p>}
+        </>
       )}
       {tab === 'json' && json && (
         <div>
@@ -112,7 +131,7 @@ export default function LineDrawer({ line, level, cluster, at, count, onMove, on
   )
 }
 
-function FieldRow({ f, onPick, stats }: { f: LineField; onPick: (p: Pick) => void; stats?: { lines: LogSearchLine[]; levels: LogLevel[] } }) {
+function FieldRow({ f, onPick, stats }: { f: LineField; onPick?: (p: Pick) => void; stats?: { lines: LogSearchLine[]; levels: LineLevel[] } }) {
   const { t } = useTranslation()
   const [showStats, setShowStats] = useState(false)
   const counted = useMemo(() => (showStats && stats && f.field ? valueStats(stats.lines, stats.levels, f.field) : null), [showStats, stats, f.field])
@@ -121,7 +140,7 @@ function FieldRow({ f, onPick, stats }: { f: LineField; onPick: (p: Pick) => voi
       <span className="w-28 shrink-0 truncate text-fg-neutral-muted" title={f.name}>{f.name}</span>
       {f.source && <Badge className="shrink-0 px-1 py-0 text-t1" data-testid="logs-field-source" data-source={f.source}>{t(`dashboards.logView.source.${f.source}`)}</Badge>}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{f.value}</span>
-      {f.field && (
+      {f.field && onPick && (
         <>
           <IconButton size="tiny" aria-label={t('dashboards.logView.keepValue', { name: f.name })} data-testid="logs-field-keep" onClick={() => onPick({ field: f.field!, value: f.value, mode: 'include' })} icon={<Filter aria-hidden className="h-3 w-3" />} />
           <IconButton size="tiny" aria-label={t('dashboards.logView.dropField', { name: f.name })} data-testid="logs-field-drop" onClick={() => onPick({ field: f.field!, value: f.value, mode: 'exclude' })} icon={<FilterX aria-hidden className="h-3 w-3" />} />

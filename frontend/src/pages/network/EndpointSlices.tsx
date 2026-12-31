@@ -25,6 +25,7 @@ import { EndpointSliceFilters } from './endpointslices/EndpointSliceFilters'
 import { EndpointSliceTable } from './endpointslices/EndpointSliceTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -55,7 +56,7 @@ export default function EndpointSlices() {
     staleTime: 30000,
   })
 
-  const { data: endpointSlices, isLoading } = useQuery({
+  const { data: listedEndpointSlices, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'endpointslices', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -64,6 +65,8 @@ export default function EndpointSlices() {
         : api.getEndpointSlices(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('endpointslices', { namespace: selectedNamespace, rows: listedEndpointSlices, listKey: ['network', 'endpointslices', selectedNamespace] })
+  const endpointSlices = appFilter.rows
   const canCreate = useCanCreate('resource.endpointslice.create', { group: 'discovery.k8s.io', resource: 'endpointslices', namespace: selectedNamespace })
 
   useKubeWatchList({
@@ -181,7 +184,7 @@ export default function EndpointSlices() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -205,7 +208,8 @@ export default function EndpointSlices() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} EndpointSlice: ${total}${notReady ? ` (including NotReady ${notReady})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, with_not_ready: notReady },
         ...summarizeList(pagedEndpointSlices as unknown as Record<string, unknown>[], {
           total: sortedEndpointSlices.length,
@@ -224,14 +228,14 @@ export default function EndpointSlices() {
         }),
       },
     }
-  }, [endpointSlices, pagedEndpointSlices, sortedEndpointSlices.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [endpointSlices, pagedEndpointSlices, sortedEndpointSlices.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['network', 'endpointslices', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['network', 'endpointslices', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllEndpointSlices(true)
-      : api.getEndpointSlices(selectedNamespace, true)))
+      : api.getEndpointSlices(selectedNamespace, true))))
 
   const createEndpointSliceYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -298,7 +302,10 @@ endpoints:
         namespaces={namespaces}
         searchPlaceholder={tr('endpointSlicesPage.searchPlaceholder', 'Search endpoint slices by name, namespace, service, address type, endpoint, port or count…')}
         allNamespacesLabel={tr('endpointSlicesPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         {summaryCards.map(([label, value, tone]) => (
@@ -315,27 +322,29 @@ endpoints:
         </p>
       )}
 
-      <EndpointSliceTable
-        pagedEndpointSlices={pagedEndpointSlices}
-        sortedEndpointSlicesLength={sortedEndpointSlices.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <EndpointSliceTable
+          pagedEndpointSlices={pagedEndpointSlices}
+          sortedEndpointSlicesLength={sortedEndpointSlices.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

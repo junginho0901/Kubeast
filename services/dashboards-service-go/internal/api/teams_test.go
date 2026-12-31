@@ -37,12 +37,15 @@ func newTeamHarness(t *testing.T) *teamHarness {
 	hs.ann = newMemAnnotations(hs.store)
 	th := &teamHarness{harness: hs, teams: &memTeams{ds: hs.store, have: []store.TeamRef{teamNamedBy(1), teamNamedBy(2)}}}
 	hs.store.userTeam = map[string][]int{infraOne.UserID: {2}, infraTwo.UserID: {2}, dataOne.UserID: {1}}
-	a := &API{Store: hs.store, Library: hs.lib, Annotations: hs.ann, Teams: th.teams, Playlists: newMemPlaylists(hs.store), Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: func() string {
+	hs.given = newMemGrants(hs.store, nil)
+	hs.folders = newMemFolders(hs.store)
+	a := &API{Admin: newMemAdmin(hs.store, hs.given), Store: hs.store, Library: hs.lib, Annotations: hs.ann, Grants: hs.given, Folders: hs.folders, Teams: th.teams, Playlists: newMemPlaylists(hs.store), Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: func() string {
 		hs.ids++
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", hs.ids)
 	}}
 	hs.bin = newMemTrash(hs.store, hs.lib)
 	a.Trash, a.Marks = hs.bin, newMemMarks(hs.store)
+	hs.api = a
 	r := chi.NewRouter()
 	a.Routes(r, func(next http.Handler) http.Handler { return next })
 	hs.h = r

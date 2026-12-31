@@ -27,11 +27,11 @@ func TestJWKThumbprint_RFC7638Vector(t *testing.T) {
 
 func TestNewJWTManager_GeneratesThenReloadsSameKey(t *testing.T) {
 	dir := t.TempDir()
-	m1, err := NewJWTManager(dir, "iss", "aud", 5)
+	m1, err := NewJWTManager(dir, "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m2, err := NewJWTManager(dir, "iss", "aud", 5)
+	m2, err := NewJWTManager(dir, "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,11 +44,11 @@ func TestNewJWTManager_GeneratesThenReloadsSameKey(t *testing.T) {
 }
 
 func TestNewJWTManager_DifferentKeysGetDifferentKid(t *testing.T) {
-	m1, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m1, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m2, err := NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m2, err := NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestNewJWTManager_LoadsPKCS1(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, privateKeyFile), pemBytes, 0600); err != nil {
 		t.Fatal(err)
 	}
-	m, err := NewJWTManager(dir, "iss", "aud", 5)
+	m, err := NewJWTManager(dir, "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestNewJWTManager_CorruptFileIsAnError(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, privateKeyFile), []byte("garbage"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewJWTManager(dir, "iss", "aud", 5); err == nil {
+	if _, err := NewJWTManager(dir, "iss", "aud", 5, false); err == nil {
 		t.Fatal("corrupt key file must not be silently replaced")
 	}
 }

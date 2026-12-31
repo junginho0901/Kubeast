@@ -477,3 +477,10 @@ async def test_a_stat_is_judged_by_its_calc_and_not_when_mappings_overrides_or_c
                          ({"fieldDefaults": {"thresholds": STEPS, "color": {"mode": "palette-classic"}}}, "colour")):
         view = (await _state(gateway, _doc({"s": {**stat, **change}})))["panels"][0]["thresholds"]
         assert list(view) == ["not_judged"] and word in view["not_judged"], (word, view)
+
+
+async def test_a_value_over_a_threshold_in_a_date_unit_is_told_with_its_date(modules_on, gateway):
+    doc = _doc({"when": {"kind": "stat", "title": "When", "fieldDefaults": {"unit": "dateTimeAsIso", "thresholds": STEPS}, "queries": [_q()]}})
+    gateway.answers[("GET", RANGE)] = (200, _series(1735372800000))
+    answer = await _state(gateway, doc=doc)
+    assert [o["value_date"] for o in answer["panels"][0]["thresholds"]["over"]] == ["2024-12-28 08:00:00+00:00"]

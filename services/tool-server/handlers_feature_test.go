@@ -336,6 +336,20 @@ func issuesOf(t *testing.T, ctx context.Context, a args, rows ...string) string 
 	return out
 }
 
+// Rows that were read but not checked for having ended are no unread list and no row of their own.
+func TestIssues_EndedNotCheckedIsNotAListThatCouldNotBeRead(t *testing.T) {
+	const note = `{"id":"Collector/replicasets","kind":"Collector","message":"whether ReplicaSet rows are over was not checked","name":"replicasets","namespaces":["shop"],"reason":"EndedNotChecked","severity":"info"}`
+	for _, a := range []args{{}, {"namespace": "shop"}} {
+		m := decode(t, issuesOf(t, ctxFor("c1"), a, failingWeb, note))
+		if _, ok := m["not_read"]; ok || m["total"] != float64(1) || m["ended_not_checked"] != "whether ReplicaSet rows are over was not checked" {
+			t.Errorf("%v: %v", a, m)
+		}
+	}
+	if m := decode(t, issuesOf(t, ctxFor("c1"), args{"namespace": "other"}, note)); m["ended_not_checked"] != nil {
+		t.Errorf("of another namespace: %v", m)
+	}
+}
+
 // Where no list was refused, and where the answer lists the refused ones as rows, the answer is the bytes it was.
 func TestIssues_WithEveryListReadTheAnswerIsTheBytesItWas(t *testing.T) {
 	const tail = `"window_minutes":30}`

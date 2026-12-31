@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/dormant"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -109,6 +110,26 @@ func (h *AuthHandler) AdminUnlockUser(w http.ResponseWriter, r *http.Request) {
 		_, _ = h.auditStore.Write(r.Context(), rec)
 		response.Error(w, http.StatusForbidden, err.Error())
 		return
+	}
+	// An unlock also clears the failed sign-ins counted so far, so it is asked whether or not the account is locked.
+	if formAccount(h.cfg, user) {
+		if !recentlyProved(payload.ProvedAt, time.Now(), h.cfg.RecentSignInMinutes) {
+			actor, err := h.repo.GetUserByID(r.Context(), payload.UserID)
+			if err != nil {
+				response.InternalError(w, r, err)
+				return
+			}
+			if actor == nil {
+				actor = &model.User{}
+			}
+			if h.askRecentSignIn(w, r, payload, actor) {
+				rec.Result = audit.ResultFailure
+				rec.Error = recentSignInRequired
+				_, _ = h.auditStore.Write(r.Context(), rec)
+				return
+			}
+		}
+		rec.After = audit.MustJSON(provedAfter(payload, map[string]any{}))
 	}
 	found, err := h.repo.UnlockUser(r.Context(), userID)
 	if err != nil {

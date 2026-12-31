@@ -203,7 +203,11 @@ func (a *argoCluster) object(gv, plural string, k argoKind, namespace, name stri
 		if !strings.Contains(gv, "/") {
 			group = ""
 		}
-		meta["annotations"] = map[string]string{gitops.DefaultTrackingAnnotation: app + ":" + group + "/" + k.kind + ":" + namespace + "/" + name}
+		marked := namespace
+		if !k.namespaced {
+			marked = "argocd" // Argo CD writes its Application's destination namespace on an object that has none
+		}
+		meta["annotations"] = map[string]string{gitops.DefaultTrackingAnnotation: app + ":" + group + "/" + k.kind + ":" + marked + "/" + name}
 	}
 	return map[string]interface{}{"apiVersion": gv, "kind": k.kind, "metadata": meta}
 }
@@ -359,13 +363,14 @@ func TestManagedObjectIsRefusedWhateverTheBodySaysOfItself(t *testing.T) {
 		{"a node's labels", "POST", "/api/v1/nodes/n1/yaml/apply", jsonBody(t, map[string]string{"yaml": labelsOnly}), "nodes", "n1", ""},
 		{"a node's labels, the body naming another node", "POST", "/api/v1/nodes/n1/yaml/apply", jsonBody(t, map[string]string{"yaml": "apiVersion: v1\nkind: Node\nmetadata:\n  name: free\n"}), "nodes", "n1", ""},
 		{"a namespace's labels", "POST", "/api/v1/namespaces/team/yaml/apply", jsonBody(t, map[string]string{"yaml": labelsOnly}), "namespaces", "team", ""},
+		{"a cluster role whose name holds a colon", "POST", "/api/v1/resources/yaml/apply", jsonBody(t, map[string]string{"resource_type": "clusterroles", "name": "cert-manager-controller-approve:cert-manager-io", "yaml": labelsOnly}), "clusterroles", "cert-manager-controller-approve:cert-manager-io", ""},
 		{"a resize, more bytes after its JSON", "POST", "/api/v1/namespaces/shop/optimization/resize", `{"kind":"Deployment","name":"web","container":"c","cpu_request_m":100} more`, "Deployment", "web", "shop"},
 		{"a delete", "DELETE", "/api/v1/namespaces/shop/deployments/web", "", "deployments", "web", "shop"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newArgoCluster(t)
-			a.trackedBy = map[string]string{"deployments/web": "the-app", "nodes/n1": "the-app", "namespaces/team": "the-app"}
+			a.trackedBy = map[string]string{"deployments/web": "the-app", "nodes/n1": "the-app", "namespaces/team": "the-app", "clusterroles/cert-manager-controller-approve:cert-manager-io": "the-app"}
 			rig := newArgoRig(t, a, argoBlock, argoWriter())
 			w := rig.do(tc.method, tc.target, tc.body)
 			if w.Code != http.StatusConflict {
@@ -536,6 +541,16 @@ func TestTargetThatCannotBeReadIsRefusedOnlyOnBlock(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestRefusalOfAnUnreadClusterScopedObjectNamesNoNamespace(t *testing.T) {
+	a := newArgoCluster(t)
+	a.readFails = map[string]int{"viewer": 500}
+	rig := newArgoRig(t, a, argoBlock, argoWriter())
+	w := rig.do("DELETE", "/api/v1/clusterroles/viewer", "")
+	if !strings.Contains(w.Body.String(), "Argo CD manages clusterroles viewer, so") {
+		t.Fatalf("status %d %s", w.Code, w.Body.String())
 	}
 }
 

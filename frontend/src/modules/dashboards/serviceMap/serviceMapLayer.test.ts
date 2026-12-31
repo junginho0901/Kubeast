@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
 import dashboardsEn from '../locales/en.json'
@@ -36,6 +36,10 @@ const draw = (qc: QueryClient, at: string) => {
   return { html, layer: told.layers.at(-1) as { summary: string; data: Record<string, unknown> } }
 }
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, refetchOnMount: false } } })
+
+// the screen holds its read window from Date.now() cut to the minute: the time stands still, so two draws of one test share a key
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('/service-map layer', () => {
   it('says a namespace list that failed, with the reason the screen shows', () => {

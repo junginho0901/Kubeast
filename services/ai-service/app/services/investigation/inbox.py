@@ -164,12 +164,29 @@ async def get(db, item_id: str) -> Optional[AlertInboxItem]:
         return (await s.execute(select(AlertInboxItem).where(AlertInboxItem.id == item_id))).scalars().first()
 
 
+def pick_investigation(alerts: list, row: AlertInboxItem) -> Optional[AlertInvestigation]:
+    """A row's investigation among those of its cluster and alert, newest first: the newest holding the row's starts_at
+    (the webhook and "Investigate now" store it), else the newest of an earlier or unknown start received or seen again
+    since the row's first notification (a later firing folded into an older investigation within the dedupe window moved
+    its last_seen_at on; a message without startsAt), so a later firing's investigation never takes an older row. Where
+    the newest holding the starts_at failed or was skipped, one of a firing row queued or running without a start comes
+    first. Each comparison is of one clock: starts_at with starts_at (the sender's), received_at and last_seen_at with
+    first_received_at (ai-service's)."""
+    same = next((inv for inv in alerts if inv.starts_at == row.starts_at), None)
+    near = [
+        inv for inv in alerts
+        if (inv.starts_at is None or inv.starts_at <= row.starts_at)
+        and (inv.received_at >= row.first_received_at or inv.last_seen_at >= row.first_received_at)
+    ]
+    if same is None:
+        return next(iter(near), None)
+    if same.status in ("failed", "skipped") and row.state == FIRING:
+        return next((inv for inv in near if inv.starts_at is None and inv.status in ("queued", "running")), same)
+    return same
+
+
 async def investigations_for(db, rows: list[AlertInboxItem]) -> dict[str, AlertInvestigation]:
-    """Each row's investigation: the newest holding the row's starts_at (the webhook and "Investigate now" store it),
-    else the newest of an earlier or unknown start received or seen again since the row's first notification (a later
-    firing folded into an older investigation within the dedupe window moved its last_seen_at on; a message without
-    startsAt), so a later firing's investigation never takes an older row. Each comparison is of one clock: starts_at
-    with starts_at (the sender's), received_at and last_seen_at with first_received_at (ai-service's)."""
+    """Each row's investigation (pick_investigation), by the row's id."""
     if not rows:
         return {}
     async with db.async_session() as s:
@@ -181,12 +198,7 @@ async def investigations_for(db, rows: list[AlertInboxItem]) -> dict[str, AlertI
         found = list((await s.execute(q)).scalars().all())
     out = {}
     for r in rows:
-        alerts = [inv for inv in found if (inv.cluster, inv.fingerprint) == (r.cluster, r.fingerprint)]
-        inv = next((inv for inv in alerts if inv.starts_at == r.starts_at), None) or next((
-            inv for inv in alerts
-            if (inv.starts_at is None or inv.starts_at <= r.starts_at)
-            and (inv.received_at >= r.first_received_at or inv.last_seen_at >= r.first_received_at)
-        ), None)
+        inv = pick_investigation([inv for inv in found if (inv.cluster, inv.fingerprint) == (r.cluster, r.fingerprint)], r)
         if inv is not None:
             out[r.id] = inv
     return out

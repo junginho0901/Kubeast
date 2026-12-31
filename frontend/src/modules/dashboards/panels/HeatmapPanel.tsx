@@ -5,7 +5,7 @@ import { tokenColor } from '../format'
 import { formatTime } from '../zoneTime'
 import { fieldFor, optionsOf, type PanelProps } from './common'
 import { axisChars } from './axisFit'
-import { heatAxisOf, heatColorOf, heatLegendOf, heatmapGrid, heatStrength, heatTickRows, heatTipOf, selectionFromText, selectionText, tipModeOf } from './distribution'
+import { heatAxisOf, heatColorOf, heatLegendOf, heatmapGrid, heatPaint, heatStrength, heatTickRows, heatTipOf, selectionFromText, selectionText, tipModeOf } from './distribution'
 import { HeatmapCells } from './HeatmapCells'
 import { CELL, heatFormatters, opacityOf } from './heatCellLook'
 import HeatmapSelectBar from './HeatmapSelectBar'
@@ -75,7 +75,7 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
   const rowDecimals = typeof yAxis.decimals === 'number' ? yAxis.decimals : field.decimals
   const cellUnit = typeof cellValues.unit === 'string' ? cellValues.unit : field.unit
   const cellDecimals = typeof cellValues.decimals === 'number' ? cellValues.decimals : field.decimals
-  const { cellText, rowLabel } = heatFormatters(grid, { rowUnit, rowDecimals, cellUnit, cellDecimals })
+  const { cellText, rowLabel } = heatFormatters(grid, { rowUnit, rowDecimals, cellUnit, cellDecimals, at: field })
   const spans = grid.spans && grid.spans.length === rows ? grid.spans : undefined
   const H = rows * CELL
   const pointOf = (e: PointerEvent<HTMLDivElement>): DragPoint => {
@@ -155,11 +155,21 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
   const showLegend = legend.show && grid.max > 0
   const legendRight = legend.placement === 'right'
   const ticks = heatTickRows(grid.rows, axis, TICKS)
-  const stops = [0, 0.25, 0.5, 0.75, 1].map((x) => {
+  // a scheme of several hues changes colour along the scale, so it is read at more places
+  const stops = ((color.ramp?.length ?? 1) > 1 ? [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1] : [0, 0.25, 0.5, 0.75, 1]).map((x) => {
     const lo = color.min ?? 0
     const hi = color.max ?? grid.max
-    return `color-mix(in srgb, ${tokenColor(field.token)} ${Math.round(opacityOf(heatStrength(lo + (hi - lo) * x, grid.max, color)) * 100)}%, transparent) ${x * 100}%`
+    const paint = heatPaint(color, field.token, heatStrength(lo + (hi - lo) * x, grid.max, color))
+    return `color-mix(in srgb, ${tokenColor(paint.token)} ${Math.round(opacityOf(paint.strength) * 100)}%, transparent) ${x * 100}%`
   })
+  // the y axis' own place (yAxis.axisPlacement), width and title; the tooltip's size
+  const written = (o.yAxis ?? {}) as { axisPlacement?: unknown; axisWidth?: unknown; axisLabel?: unknown }
+  const axisRight = written.axisPlacement === 'right'
+  const axisShown = written.axisPlacement !== 'hidden'
+  const axisWidth = typeof written.axisWidth === 'number' && written.axisWidth > 0 ? Math.min(1000, written.axisWidth) : null
+  const axisTitle = axisShown && typeof written.axisLabel === 'string' ? written.axisLabel : ''
+  const tipSize = (o.tooltip ?? {}) as { maxWidth?: unknown; maxHeight?: unknown }
+  const px = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined)
   // legend.placement right stands the bar beside the picture (its width = thickness), bottom keeps it under (its width = length)
   const legendBar = (
     <span className={legendRight ? 'flex h-full flex-col items-center justify-between gap-1' : 'flex items-center gap-1'} aria-hidden data-testid="heatmap-legend" data-placement={legend.placement}>
@@ -174,16 +184,22 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
     ...(grid.folded ? [t('dashboards.chart.heatmapFolded')] : []),
     ...grid.notes.map((n) => t(`dashboards.chart.heatNote.${n}`)),
   ]
-  const apart = grid.notes.find((n) => n === 'leDiffer' || n === 'leCapped')
-  if (apart) return <p className="text-xs text-fg-neutral-muted" data-testid="heatmap-le-differ">{t(`dashboards.chart.heatNote.${apart}`)}</p>
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-1" data-testid="heatmap-panel" data-rows={rows} data-cols={cols} data-from-le={grid.fromLe ? 'true' : 'false'}>
-      <div className="grid min-h-0 flex-1 gap-1" style={{ gridTemplateColumns: `min(${axisChars(ticks.map(rowLabel))}ch, 40%) 1fr${showLegend && legendRight ? ' auto' : ''}` }} data-testid="heatmap-body">
-        <div className="relative text-right text-xs text-fg-neutral-muted tabular-nums" aria-hidden data-testid="heatmap-ticks">
+  const tickColumn = axisWidth ? `${axisWidth}px` : `min(${axisChars(ticks.map(rowLabel))}ch, 40%)`
+  const titleBox = axisTitle ? <span className="self-center truncate text-xs text-fg-neutral-muted [writing-mode:vertical-rl] rotate-180" title={axisTitle} data-testid="heatmap-axis-title">{axisTitle}</span> : null
+  const tickBox = axisShown ? (
+        <div className={`relative ${axisRight ? 'text-left' : 'text-right'} text-xs text-fg-neutral-muted tabular-nums`} aria-hidden data-testid="heatmap-ticks">
           {ticks.map((r) => (
             <span key={r} className="absolute left-0 right-0 -translate-y-1/2 truncate" title={rowLabel(r)} style={{ top: `${tickTop(r, rows, spans) * 100}%` }}>{rowLabel(r)}</span>
           ))}
         </div>
+  ) : null
+  const apart = grid.notes.find((n) => n === 'leDiffer' || n === 'leCapped')
+  if (apart) return <p className="text-xs text-fg-neutral-muted" data-testid="heatmap-le-differ">{t(`dashboards.chart.heatNote.${apart}`)}</p>
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-1" data-testid="heatmap-panel" data-rows={rows} data-cols={cols} data-from-le={grid.fromLe ? 'true' : 'false'}>
+      <div className="grid min-h-0 flex-1 gap-1" style={{ gridTemplateColumns: [axisTitle && !axisRight ? 'auto' : '', axisShown && !axisRight ? tickColumn : '', '1fr', axisShown && axisRight ? tickColumn : '', axisTitle && axisRight ? 'auto' : '', showLegend && legendRight ? 'auto' : ''].filter(Boolean).join(' ') }} data-testid="heatmap-body">
+        {!axisRight && titleBox}
+        {!axisRight && tickBox}
         <div
           ref={areaRef}
           className="relative h-full w-full rounded-sm focus-visible:outline-2 focus-visible:outline-(--ui-focus)"
@@ -223,16 +239,18 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
           data-testid="heatmap-area"
         >
         <svg viewBox={`0 0 ${cols * CELL} ${H}`} preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={t('dashboards.chart.heatmap', { rows, cols, from: formatTime(fromMs), to: formatTime(toMs) })}>
-          <HeatmapCells grid={grid} color={color} hideLE={axis.hideLE} hideGE={axis.hideGE} gap={gap} token={field.token} tipMode={tipMode} richTip={richTip} rowUnit={rowUnit} rowDecimals={rowDecimals} cellUnit={cellUnit} cellDecimals={cellDecimals} />
+          <HeatmapCells grid={grid} color={color} hideLE={axis.hideLE} hideGE={axis.hideGE} gap={gap} token={field.token} tipMode={tipMode} richTip={richTip} rowUnit={rowUnit} rowDecimals={rowDecimals} cellUnit={cellUnit} cellDecimals={cellDecimals} at={field} />
         </svg>
         {richTip && hover && !drag && (
-          <HeatmapTooltip at={hover} grid={grid} yHistogram={tipExtra.yHistogram} colorScale={tipExtra.colorScale} lo={color.min ?? 0} hi={color.max ?? grid.max} token={field.token} stops={stops} rowLabel={rowLabel} cellText={cellText} />
+          <HeatmapTooltip at={hover} grid={grid} yHistogram={tipExtra.yHistogram} colorScale={tipExtra.colorScale} lo={color.min ?? 0} hi={color.max ?? grid.max} token={heatPaint(color, field.token, 1).token} stops={stops} rowLabel={rowLabel} cellText={cellText} maxWidth={px(tipSize.maxWidth)} maxHeight={px(tipSize.maxHeight)} />
         )}
         {sharedCol !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-bg-neutral-solid" style={{ left: `${columnCentre(sharedCol, cols) * 100}%` }} data-testid="heatmap-shared-cursor" />}
         {shown && <div className="pointer-events-none absolute border border-fg-brand bg-fg-brand/10" style={boxStyle(shown)} data-testid="heatmap-selection" />}
         {here && <div aria-hidden className="pointer-events-none absolute border-2 border-fg-neutral" style={boxStyle({ c0: here.c, c1: here.c, r0: here.r, r1: here.r })} data-testid="heatmap-cursor" />}
         <span className="sr-only" role="status" data-testid="heatmap-said">{here ? said : ''}</span>
         </div>
+        {axisRight && tickBox}
+        {axisRight && titleBox}
         {showLegend && legendRight && legendBar}
       </div>
       <div className="flex items-center justify-between gap-2 text-xs text-fg-neutral-muted">

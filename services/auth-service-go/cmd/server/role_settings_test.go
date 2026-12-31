@@ -94,3 +94,16 @@ func TestStartUpWarnsOfARoleASettingNamesThatIsNotStored(t *testing.T) {
 		t.Errorf("logged %q, want one warning naming auth.oidc.roleMapping and OPS", logged.String())
 	}
 }
+
+func TestUnregisteredAddonClusters(t *testing.T) {
+	cfg := config.Config{OIDC: config.OIDCConfig{Enabled: true, ClusterAddonGroupMapping: map[string][]string{
+		"dev": {"alpha:dashboard-write", "gone:dashboard-write"}, "ops": {"gone:dashboard-write", "beta:dashboard-write"},
+	}}}
+	if got := unregisteredAddonClusters(cfg, []string{"alpha"}); !slices.Equal(got, []string{"beta", "gone"}) {
+		t.Fatalf("%v", got)
+	}
+	cfg.OIDC.Enabled = false
+	if got := unregisteredAddonClusters(cfg, nil); len(got) != 0 {
+		t.Fatalf("with OIDC off: %v", got)
+	}
+}

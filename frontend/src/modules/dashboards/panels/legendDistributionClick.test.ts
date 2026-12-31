@@ -8,6 +8,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 await vi.hoisted(async () => (await import('./fakeDom')).installFakeDom())
 vi.mock('../api', () => ({ queryApi: {}, QUERY_BASE: '/obs', dashboardsApi: {} }))
+// the histogram reads the time series' axis settings, and uPlot asks the window for matchMedia as soon as it is loaded
+vi.mock('uplot', () => ({ default: class {} }))
 
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

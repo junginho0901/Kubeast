@@ -26,14 +26,15 @@ const queryOf = (url: string): URLSearchParams => new URLSearchParams(url.split(
 
 const addressOf = (url: string, ofAllNamespaces = false): string => {
   let path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/^\/api\/v1/, '').replace(/\/+$/, '').replace(/\/all$/, '')
-  // the same list read for every namespace: no `/namespaces/<ns>` in the path, no `namespace=` in the query
+  // the same list read for every namespace: no `/namespaces/<ns>` in the path, no `namespace=` or `namespaces=` in the query
   if (ofAllNamespaces) path = path.replace(/^\/cluster\/namespaces\/[^/]+\/(.+)$/, '/cluster/$1')
-  const rest = Array.from(queryOf(url).entries()).filter(([k]) => !SAME_READ_PARAMS.has(k) && !(ofAllNamespaces && k === 'namespace')).map(([k, v]) => `${k}=${v}`).sort()
+  const rest = Array.from(queryOf(url).entries()).filter(([k]) => !SAME_READ_PARAMS.has(k) && !(ofAllNamespaces && (k === 'namespace' || k === 'namespaces'))).map(([k, v]) => `${k}=${v}`).sort()
   return rest.length ? `${path}?${rest.join('&')}` : path
 }
 
-// The namespace a read is for: its path's, else the one its query names (a list of pods asked by `namespace=`).
-const namespaceOf = (url: string): string | null => listNamespaceFromUrl(url) ?? (queryOf(url).get('namespace') || null)
+// The namespace a read is for: its path's, else the one its query names (a list of pods asked by `namespace=`, the
+// Applications list by `namespaces=`).
+const namespaceOf = (url: string): string | null => listNamespaceFromUrl(url) ?? (queryOf(url).get('namespace') || queryOf(url).get('namespaces') || null)
 
 /** The read's path with its query params (what the API client's `params` holds) written into the address. */
 export function withParams(url: string, params?: Record<string, unknown>): string {

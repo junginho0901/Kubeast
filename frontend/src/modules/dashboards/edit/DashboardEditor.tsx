@@ -22,16 +22,16 @@ import { hasPermission, holdsOnAnyCluster, parsePermissions } from '@/utils/perm
 import { useModulesOn } from '@/modules/useModulesOn'
 import { mayAskLimits } from '../temporary'
 import { dashboardsApi } from '../api'
-import { changesOn, changesSomewhere, lockedOf } from '../access'
+import { changesDashboard, changesSomewhere, lockedOf, makesOn, managesOn, mayOnlyView, type EditAccess } from '../access'
 import type { Dashboard, DashboardEnvelope, Panel, TeamRef, Variable } from '../model'
-import { DASHBOARD_LOCKED, failureOf, MAX_MESSAGE, saveDashboard, type SaveOutcome } from '../writes'
+import { DASHBOARD_LOCKED, DASHBOARD_VIEW_ONLY, failureOf, MAX_MESSAGE, saveDashboard, type SaveOutcome } from '../writes'
 import { changedElsewhere } from '../dashboardStale'
 import { editLayer, unreadableState } from '../screenLayers'
 import { useAIContext } from '@/hooks/useAIContext'
 import { errorText } from '../variableState'
 import { heldRead } from '@/utils/aiContext/readFailure'
 import {
-  applySettings, blankDashboard, blankPanel, copyOf, settingsForm, settingsProblems, slugOf, type PlaceForm, type SettingsForm,
+  applySettings, blankDashboard, blankPanel, copyOf, settingsForm, settingsProblems, slugOf, renamedDoc, renamedForm, type PlaceForm, type SettingsForm,
 } from './draft'
 import { clearDraft, draftKey, loadDraft, saveDraft } from './docHistory'
 import { useDocHistory } from './useDocHistory'
@@ -54,10 +54,15 @@ import { saveAsCopy } from '../provisioned'
 import { trashApi } from '../trash'
 import LibraryPicker from './LibraryPicker'
 import PanelEditor from './PanelEditor'
-import VariablesEditor from './VariablesEditor'
+import VariablesEditor, { type RenamedParts } from './VariablesEditor'
 import SettingsEditor from './SettingsEditor'
+import FolderNotes, { PrivateNotes } from './FolderNotes'
+import PermissionsDialog from '../PermissionsDialog'
+import { wideningMessage } from '../widening'
+import OpenLinks from './OpenLinks'
 import JsonEditor from './JsonEditor'
 import TemporaryChoice from './TemporaryChoice'
+import { unitsUsed } from './unit/units'
 import './edit.css'
 import { Divider } from '@/components/ui/Divider'
 
@@ -128,7 +133,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   useShownZone(doc.spec.timezone ?? '')
   // the dates and times typed into the settings' range, as the fields gave them
   const typedTimes = useRef(new Set<string>())
-  const [settings, setSettings] = useState<SettingsForm>(() => settingsForm(kept ? kept.doc : envelope ? envelope.dashboard : blankDoc(), kept?.visibility ?? envelope?.visibility ?? 'private', kept?.teams ?? envelope?.teams ?? []))
+  const [settings, setSettings] = useState<SettingsForm>(() => settingsForm(kept ? kept.doc : envelope ? envelope.dashboard : blankDoc(), kept?.visibility ?? envelope?.visibility ?? 'private', kept?.teams ?? envelope?.teams ?? [], kept?.editAccess ?? envelope?.edit_access ?? 'inherit'))
   const [nameTyped, setNameTyped] = useState(!isNew)
   const [tab, setTab] = useState<Tab>(isNew ? 'settings' : 'layout')
   const [panelEdit, setPanelEdit] = useState<PanelEdit | null>(null)
@@ -153,22 +158,37 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const aiState = useAIState()
   const [message, setMessage] = useState('')
   const [deleteError, setDeleteError] = useState('')
-  const start = useRef(JSON.stringify([envelope?.dashboard ?? null, envelope?.visibility ?? 'private', envelope?.visibility === 'team' ? teamIdsOf(envelope.teams ?? []) : []]))
+  const [refusedViewOnly, setRefusedViewOnly] = useState(false)
+  const [permissionsOpen, setPermissionsOpen] = useState(false)
+  const savedAccess: EditAccess = envelope?.edit_access ?? 'inherit'
+  const start = useRef(JSON.stringify([envelope?.dashboard ?? null, envelope?.visibility ?? 'private', envelope?.visibility === 'team' ? teamIdsOf(envelope.teams ?? []) : [], envelope?.edit_access ?? 'inherit']))
   const left = useRef(false)
 
   // a grant limited to namespaces holds write and changes no dashboard: no Save or Delete the service would refuse (a
   // new dashboard: while some cluster's grant may change dashboards, as the list offers New)
   // a locked dashboard takes no delete and a save only of the lock turned off in Settings (the service refuses any other with 409
   // dashboard_locked, told as locked): Save stays, as it is the one way to unlock from here; the Unlock button is on the dashboard's page
-  const allowed = isNew ? changesSomewhere(me.data) : changesOn(me.data, cluster)
+  // the service's can_edit is of the cluster the dashboard is on: a move to another is judged by the grant there
+  const onItsCluster = !isNew && cluster === (envelope.dashboard.metadata.scope.cluster || '*') ? envelope : undefined
+  // one closed to the person stays closed whatever cluster their draft names
+  const viewOnly = !isNew && mayOnlyView(me.data, envelope, envelope.dashboard.metadata.scope.cluster || '*')
+  const allowed = isNew ? changesSomewhere(me.data) : !viewOnly && changesDashboard(me.data, onItsCluster, cluster)
   const locked = !isNew && lockedOf(envelope?.dashboard)
   const mayChange = allowed
-  const noSave = !me.data || allowed ? undefined : mayWrite ? 'namespaces_only' : 'no_write'
+  const noSave = !me.data || allowed ? undefined : viewOnly ? 'view_only' : mayWrite ? 'namespaces_only' : 'no_write'
   // one kept from files is not saved here (its file is what is changed): a copy is, and it is deleted once its file is gone
   const provisioned = isNew ? undefined : envelope?.provisioned
   const mayDelete = !isNew && mayChange && (provisioned ? provisioned.missing : !locked)
   const ownsIt = isNew || envelope?.owner_user_id === me.data?.id
-  const dirty = isNew ? JSON.stringify(doc) !== JSON.stringify(blankDoc()) : JSON.stringify([doc, settings.visibility, settings.visibility === 'team' ? teamIdsOf(settings.teams) : []]) !== start.current
+  // "view only": where the server answers it, turned on and off by the owner or an administrator
+  const accessOffered = isNew || typeof envelope.can_edit === 'boolean'
+  const mayLock = isNew || (allowed && (ownsIt || managesOn(me.data, cluster)))
+  const mayCopyViewOnly = viewOnly && makesOn(me.data, cluster)
+  // who has it and giving it: the service's can_manage
+  const manages = !isNew && envelope.can_manage === true
+  // another's name and folder are changed by those who manage it, while it is shared; a server with no can_manage judges the save alone
+  const folderOpen = ownsIt || typeof envelope?.can_manage !== 'boolean' || (manages && envelope.visibility === 'shared')
+  const dirty = isNew ? JSON.stringify(doc) !== JSON.stringify(blankDoc()) : JSON.stringify([doc, settings.visibility, settings.visibility === 'team' ? teamIdsOf(settings.teams) : [], settings.editAccess]) !== start.current
   const holding = dirty || panelEdit !== null || jsonOpen || saving || variableWindow
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the envelope is the one edited since the hold began
   useEffect(() => { onHold?.(holding ? envelope : null) }, [holding])
@@ -184,7 +204,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const consoleCluster = getCurrentClusterID()
   const draftShown = draftOffered({ ai: aiState, modulesOn: modulesOn.names, matrix, me: me.data, cluster: consoleCluster, panels: panelCount })
   // a dashboard with panels is changed by words where it may be saved, or saved as a copy
-  const fixShown = mayChange && !locked && fixOffered({ ai: aiState, modulesOn: modulesOn.names, matrix, me: me.data, cluster: consoleCluster, panels: panelCount, dashboardCluster: cluster })
+  const fixShown = mayChange && !locked && fixOffered({ dashboard: onItsCluster, ai: aiState, modulesOn: modulesOn.names, matrix, me: me.data, cluster: consoleCluster, panels: panelCount, dashboardCluster: cluster })
   // the card of the document on the screen: Undo and Redo move it with the document
   const aiDraft = panelCount > 0 ? cards.get(doc) || '' : ''
   const docNow = useRef(doc)
@@ -208,12 +228,12 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
     const owner = me.data?.id
     if (!dirty) clearDraft(tabStorage(), draftId)
     // a range still being typed when the tab is read again would come back read on the viewer's clock
-    else if (owner) setNotKept(!saveDraft(tabStorage(), draftId, { v: 1, base: doc.metadata.version ?? 0, doc: { ...doc, spec: { ...doc.spec, time: keptRange(doc.spec.time, typedTimes.current, doc.spec.timezone ?? '') } }, visibility: settings.visibility, teams: settings.teams, ...(aiDraft ? { ai: aiDraft } : {}), owner }))
-  }, [dirty, doc, settings.visibility, settings.teams, draftId, aiDraft, me.data?.id])
+    else if (owner) setNotKept(!saveDraft(tabStorage(), draftId, { v: 1, base: doc.metadata.version ?? 0, doc: { ...doc, spec: { ...doc.spec, time: keptRange(doc.spec.time, typedTimes.current, doc.spec.timezone ?? '') } }, visibility: settings.visibility, teams: settings.teams, ...(settings.editAccess !== savedAccess ? { editAccess: settings.editAccess } : {}), ...(aiDraft ? { ai: aiDraft } : {}), owner }))
+  }, [dirty, doc, settings.visibility, settings.teams, settings.editAccess, savedAccess, draftId, aiDraft, me.data?.id])
 
   // Undo and Redo go one change back or forward, whoever made it (the person's edits and the AI help's are one line);
   // the settings tab's form is read again from the document the step gave
-  const step = (to: Dashboard) => setSettings((s) => settingsForm(to, s.visibility, s.teams))
+  const step = (to: Dashboard) => setSettings((s) => settingsForm(to, s.visibility, s.teams, s.editAccess))
   const undoChange = () => { if (history.canUndo) step(history.undo()) }
   const redoChange = () => { if (history.canRedo) step(history.redo()) }
   useShortcuts('editor', { undo: undoChange, redo: redoChange, ...(mayChange && !provisioned ? { save: () => openSave() } : {}) }, !panelEdit && !saving && !picking)
@@ -222,7 +242,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
     const original = envelope ? copyOf(envelope.dashboard) : blankDoc()
     cards.set(original, '')
     setDoc(original)
-    setSettings(settingsForm(original, envelope?.visibility ?? 'private', envelope?.teams ?? []))
+    setSettings(settingsForm(original, envelope?.visibility ?? 'private', envelope?.teams ?? [], savedAccess))
     setRestored(false)
   }
 
@@ -265,17 +285,16 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
 
   const applyJson = (next: Dashboard) => {
     setDoc(next)
-    setSettings((s) => settingsForm(next, s.visibility, s.teams))
+    setSettings((s) => settingsForm(next, s.visibility, s.teams, s.editAccess))
     setJsonOpen(false)
   }
   const setLayout = (layout: Dashboard['spec']['layout']) => setDoc((d) => ({ ...d, spec: { ...d.spec, layout } }))
   const shareQuery = (dup: Parameters<typeof shareDuplicate>[1]) => setDoc((d) => ({ ...d, spec: { ...d.spec, panels: shareDuplicate(d.spec.panels, dup) } }))
-  const setVariables = (variables: Variable[], parts?: Pick<Dashboard['spec'], 'panels' | 'layout' | 'links'>) => setDoc((d) => {
-    const spec: Dashboard['spec'] = { ...d.spec, variables, ...(parts ?? {}) }
-    if (parts && !parts.links) delete spec.links
-    if (variables.length === 0) delete spec.variables
-    return { ...d, spec }
-  })
+  const setVariables = (variables: Variable[], parts?: RenamedParts) => {
+    // the settings form holds the annotations too
+    setSettings((s) => renamedForm(s, parts?.annotations))
+    setDoc((d) => renamedDoc(d, variables, parts))
+  }
 
   const editPanel = (key: string) => setPanelEdit({ key, panel: doc.spec.panels[key], place: placeFormOf(doc, key) })
   const addPanel = () => setPanelEdit({ key: null, panel: blankPanel('timeseries'), place: newPlaceForm(doc) })
@@ -301,7 +320,8 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
     const merged = mergeDraft(before, draft.dashboard, card.origin)
     cards.set(merged, approvalId)
     setDoc(merged, 'ai')
-    setSettings((s) => settingsForm(merged, s.visibility, s.teams))
+    // a new dashboard takes the draft's "view only", which its plan shows; a saved one keeps what its owner chose
+    setSettings((s) => settingsForm(merged, s.visibility, s.teams, isNew && draft.edit_access === 'owner' ? 'owner' : s.editAccess))
     setTab('layout')
   }
   // what the person changed while the AI was asked is written over only after they say so
@@ -322,16 +342,37 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
     setSaving(true)
   }
   const save = async () => {
+    // an administrator outside the dashboard's teams sees it only while it is "view only"
+    const losesIt = !ownsIt && envelope?.visibility === 'team' && savedAccess === 'owner' && settings.editAccess === 'inherit'
+      && !(envelope.teams ?? []).some((x) => teamsHeld.data?.mine?.includes(x.id))
+    if (losesIt && !(await confirm({ title: t('dashboards.viewOnly.loseTitle'), message: t('dashboards.viewOnly.loseMessage'), confirmLabel: t('dashboards.edit.save'), danger: true }))) return
     setBusy(true)
-    const result = await saveDashboard(dashboardsApi, { id, dashboard: doc, visibility: settings.visibility, teams: teamIdsOf(settings.teams), message: message.slice(0, MAX_MESSAGE), ...(isNew && temporary.data && temporaryHours ? { expiresInHours: temporaryHours } : {}) })
+    const request = { id, dashboard: doc, visibility: settings.visibility, teams: teamIdsOf(settings.teams), ...(settings.editAccess !== savedAccess ? { editAccess: settings.editAccess } : {}), message: message.slice(0, MAX_MESSAGE), ...(isNew && temporary.data && temporaryHours ? { expiresInHours: temporaryHours } : {}) }
+    let result = await saveDashboard(dashboardsApi, request)
+    if (result.kind === 'widens') {
+      const message = await wideningMessage(t, doc, cluster)
+      if (!(await confirm({ title: t('dashboards.folders.widenTitle'), message, confirmLabel: t('dashboards.folders.widenConfirm'), danger: true }))) {
+        setBusy(false)
+        return
+      }
+      // the same version: a save that came in between is still a conflict
+      result = await saveDashboard(dashboardsApi, { ...request, confirmWiden: true })
+    }
     setBusy(false)
     if (result.kind === 'saved') {
       left.current = true
       clearDraft(tabStorage(), draftId)
       // away at once, without the version read before the save: the view reads the saved one itself
       queryClient.removeQueries({ queryKey: ['dashboards', 'one', result.envelope.dashboard.metadata.id] })
-      navigate(`/dashboards/${encodeURIComponent(result.envelope.dashboard.metadata.id ?? '')}`)
+      navigate(losesIt ? '/dashboards' : `/dashboards/${encodeURIComponent(result.envelope.dashboard.metadata.id ?? '')}`)
       void queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+      return
+    }
+    if (result.kind === 'refused' && result.viewOnly) {
+      // the draft stays; the read after it says "view only" to whoever leaves the editor
+      setSaving(false)
+      setRefusedViewOnly(true)
+      void queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', id] })
       return
     }
     setOutcome(result)
@@ -374,7 +415,9 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       navigate('/dashboards')
       void queryClient.invalidateQueries({ queryKey: ['dashboards'] })
     } catch (err) {
-      setDeleteError(failureOf(err).code === DASHBOARD_LOCKED ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : errorText(err))
+      const code = failureOf(err).code
+      if (code === DASHBOARD_VIEW_ONLY) void queryClient.invalidateQueries({ queryKey: ['dashboards', 'one', id] })
+      setDeleteError(code === DASHBOARD_VIEW_ONLY ? t('dashboards.viewOnly.ask') : code === DASHBOARD_LOCKED ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : errorText(err))
     }
   }
 
@@ -413,7 +456,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
             <ActionButton onClick={redoChange} disabled={!history.canRedo} prefixIcon={<Redo2 aria-hidden className="h-4 w-4" />} title={t('dashboards.edit.redoHint')} data-testid="editor-redo">
               {t('dashboards.edit.redo')}
             </ActionButton>
-            {mayChange && provisioned && (
+            {((mayChange && provisioned) || mayCopyViewOnly) && (
               <ActionButton variant="brandSolid" onClick={() => void saveCopy()} loading={busy} disabled={busy} data-testid="editor-save-copy">
                 {t('dashboards.provisioning.saveAsCopy')}
               </ActionButton>
@@ -440,7 +483,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       )}
       {restored && dirty && (
         <div role="status" className="flex flex-wrap items-center gap-3 text-xs text-fg-warning-contrast" data-testid="editor-restored">
-          <span>{t('dashboards.edit.restored')}</span>
+          <span>{t(viewOnly ? 'dashboards.provisioning.draftHeld' : 'dashboards.edit.restored')}</span>
           <ActionButton size="xsmall" onClick={discardRestored} data-testid="editor-restored-discard">{t('dashboards.edit.restoredDiscard')}</ActionButton>
         </div>
       )}
@@ -448,7 +491,14 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       {notKept && dirty && <p role="alert" className="text-xs text-fg-critical" data-testid="editor-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
 
       {provisioned && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="editor-provisioned">{provisioned.missing ? t('dashboards.provisioning.gone') : t('dashboards.provisioning.managedHint', { source: provisioned.source })}</p>}
-      {provisioned && outcome && outcome.kind !== 'saved' && <p role="alert" className="text-xs text-fg-critical" data-testid="editor-copy-failed">{t('dashboards.provisioning.copyFailed', { reason: outcome.kind === 'invalid' ? outcome.problems.map((p) => `${p.path}: ${p.message}`).join('; ') : outcome.reason })}</p>}
+      {viewOnly && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="editor-view-only">{t('dashboards.viewOnly.ask')}</p>}
+      {refusedViewOnly && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-xs" data-testid="editor-view-only-refused">
+          <p className="text-fg-critical">{t('dashboards.viewOnly.refused')}</p>
+          {makesOn(me.data, cluster) && <ActionButton size="xsmall" loading={busy} disabled={busy} onClick={() => void saveCopy()} data-testid="editor-view-only-copy">{t('dashboards.provisioning.saveAsCopy')}</ActionButton>}
+        </div>
+      )}
+      {(provisioned || viewOnly || refusedViewOnly) && outcome && outcome.kind !== 'saved' && <p role="alert" className="text-xs text-fg-critical" data-testid="editor-copy-failed">{t('dashboards.provisioning.copyFailed', { reason: outcome.kind === 'invalid' ? outcome.problems.map((p) => `${p.path}: ${p.message}`).join('; ') : outcome.reason })}</p>}
       {!provisioned && allowed && locked && <p className="text-xs text-fg-warning-contrast" data-testid="editor-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
       {noSave === 'no_write' && <p className="text-xs text-fg-warning-contrast" data-testid="editor-no-write">{t('dashboards.edit.noWrite', { permission: WRITE })}</p>}
       {noSave === 'namespaces_only' && <p className="text-xs text-fg-warning-contrast" data-testid="editor-limited">{t('dashboards.edit.limited')}</p>}
@@ -465,7 +515,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       )}
       {settingsIssues.length > 0 && tab !== 'settings' && <p className="text-xs text-fg-warning-contrast">{t('dashboards.edit.settingsProblems')}</p>}
 
-      {(draftShown || fixShown) && <DraftBox fix={fixShown} doc={doc} mayUse={mayPutDraft} cluster={consoleCluster} scopeCluster={cluster} names={metricNamesOfCache(queryClient.getQueriesData({ queryKey: ['dashboards', 'explore', 'metrics', consoleCluster, ''] }))} onUse={putDraft} />}
+      {(draftShown || fixShown) && <DraftBox saved={!isNew} fix={fixShown} doc={doc} mayUse={mayPutDraft} cluster={consoleCluster} scopeCluster={cluster} names={metricNamesOfCache(queryClient.getQueriesData({ queryKey: ['dashboards', 'explore', 'metrics', consoleCluster, ''] }))} onUse={putDraft} />}
       {!draftShown && !!aiDraft && history.lastBy === 'ai' && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="ai-draft-loaded">{t('dashboards.ai.draft.loaded')}</p>}
 
       <Tabs
@@ -509,7 +559,11 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
         {tab === 'variables' && <VariablesEditor variables={doc.spec.variables ?? []} onChange={setVariables} cluster={cluster} doc={doc.spec} onOpenChange={setVariableWindow} />}
         {tab === 'settings' && (
           <>
-            <SettingsEditor logReads={logReads} form={settings} problems={settingsIssues} onChange={changeSettings} isNew={isNew} ownsIt={ownsIt} clusters={clusterRows} teamChoices={teamsHeld.data?.teams ?? []} teamMore={teamsHeld.data?.more ?? false} teamMine={teamsHeld.data?.mine ?? []} onTeamSearch={setTeamSearch} />
+            <SettingsEditor logReads={logReads} form={settings} problems={settingsIssues} onChange={changeSettings} isNew={isNew} ownsIt={ownsIt} clusters={clusterRows} teamChoices={teamsHeld.data?.teams ?? []} teamMore={teamsHeld.data?.more ?? false} teamMine={teamsHeld.data?.mine ?? []} onTeamSearch={setTeamSearch} accessOffered={accessOffered} mayLock={mayLock} folderOpen={folderOpen} hidden={!!envelope?.hidden_from_others}
+              folderNotes={<FolderNotes document={{ ...doc, metadata: { ...doc.metadata, folder: settings.folder.trim() } }} visibility={settings.visibility} saved={envelope ? { folder: envelope.dashboard.metadata.folder ?? '', visibility: envelope.visibility } : undefined} ownsIt={ownsIt} />}
+              privateNotes={(isNew || typeof envelope.can_manage === 'boolean') && <PrivateNotes given={manages ? id : undefined} />}
+              permissions={manages && <ActionButton size="small" className="mt-2 self-start" onClick={() => setPermissionsOpen(true)} data-testid="settings-permissions">{t('dashboards.permissions.title')}</ActionButton>}
+              linkNotice={<OpenLinks doc={doc} owner={(isNew ? me.data?.id : envelope.owner_user_id) ?? ''} />} />
             {mayChange && <div className="mt-4"><ActionButton size="xsmall" onClick={() => setJsonOpen(true)} data-testid="editor-json-open">{t('dashboards.edit.json.open')}</ActionButton></div>}
             {isNew && temporaryHeld.data && <TemporaryChoice hours={temporaryHours} maxHours={temporaryHeld.data.max_hours} onChange={setTemporaryHours} />}
             {mayDelete && (
@@ -543,11 +597,14 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
           panel={panelEdit.panel}
           place={panelEdit.place}
           sections={sectionNames}
-          context={{ variables: doc.spec.variables ?? [], time: doc.spec.time, timezone: doc.spec.timezone, timeSpec: { weekStart: doc.spec.weekStart, fiscalYearStartMonth: doc.spec.fiscalYearStartMonth, nowDelay: doc.spec.nowDelay }, scopeCluster: cluster, dashboardId: id, title: doc.metadata.title }}
+          usedUnits={unitsUsed(doc.spec.panels)}
+          context={{ variables: doc.spec.variables ?? [], time: doc.spec.time, timezone: doc.spec.timezone, timeSpec: { weekStart: doc.spec.weekStart, fiscalYearStartMonth: doc.spec.fiscalYearStartMonth, nowDelay: doc.spec.nowDelay }, scopeCluster: cluster, dashboardId: id, savedDashboard: onItsCluster, title: doc.metadata.title }}
           onApply={applyPanel}
           onClose={() => setPanelEdit(null)}
         />
       )}
+
+      {permissionsOpen && !isNew && <PermissionsDialog id={id!} title={envelope.dashboard.metadata.title} cluster={envelope.dashboard.metadata.scope.cluster || '*'} provisioned={!!provisioned} hidden={!!envelope.hidden_from_others} transferred={envelope.transferred_by} onClose={() => setPermissionsOpen(false)} />}
 
       {saving && (
         <Dialog

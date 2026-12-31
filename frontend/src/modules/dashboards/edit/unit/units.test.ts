@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { formatValue } from '../../format'
+import { formatValue } from '@/utils/valueFormat'
 import { groupedUnits, searchUnits, suggestUnit, unitExample, unitInfo, UNITS } from './units'
 
 describe('the unit list', () => {
   it('holds only units the panels know how to write', () => {
     for (const u of UNITS) {
-      if (u.id === 'none') continue
+      // String writes the number as it is
+      if (u.id === 'none' || u.id === 'string') continue
       expect(formatValue(1234.5, u.id), u.id).not.toEqual(formatValue(1234.5, 'none'))
     }
   })
@@ -16,7 +17,10 @@ describe('the unit list', () => {
   it('lists each unit once, in a category', () => {
     expect(new Set(UNITS.map((u) => u.id)).size).toBe(UNITS.length)
     expect(groupedUnits(UNITS).flatMap((g) => g.units)).toHaveLength(UNITS.length)
-    expect(groupedUnits(UNITS).map((g) => g.category)).toEqual(['misc', 'time', 'data', 'dataRate', 'throughput', 'other'])
+    expect(groupedUnits(UNITS).map((g) => g.category)).toEqual([
+      'Misc', 'Acceleration', 'Angle', 'Area', 'Computation', 'Concentration', 'Currency', 'Data', 'Data rate', 'Date & time', 'Energy', 'Flow', 'Force',
+      'Hash rate', 'Mass', 'Length', 'Pressure', 'Radiation', 'Rotational Speed', 'Temperature', 'Time', 'Throughput', 'Velocity', 'Volume', 'Boolean',
+    ])
   })
 
   it('shows each with its value written', () => {
@@ -28,10 +32,10 @@ describe('the unit list', () => {
 
 describe('searching units', () => {
   it('finds by id, by name and by every word', () => {
-    expect(searchUnits('byte').map((u) => u.id)).toEqual(['bytes', 'decbytes', 'kbytes', 'mbytes', 'binBps', 'Bps'])
+    expect(searchUnits('byte').map((u) => u.id)).toEqual(['bytes', 'decbytes', 'kbytes', 'deckbytes', 'mbytes', 'decmbytes', 'gbytes', 'decgbytes', 'tbytes', 'dectbytes', 'pbytes', 'decpbytes', 'binBps', 'Bps', 'KiBs', 'KBs', 'MiBs', 'MBs', 'GiBs', 'GBs', 'TiBs', 'TBs', 'PiBs', 'PBs'])
     expect(searchUnits('sec iec').map((u) => u.id)).toEqual(['binBps', 'binbps'])
     expect(searchUnits('ΜS')).toEqual([])
-    expect(searchUnits('MILLI').map((u) => u.id)).toEqual(['ms'])
+    expect(searchUnits('MILLI').map((u) => u.id)).toEqual(['ppm', 'currencymBTC', 'mwatt', 'mamph', 'mamp', 'mvolt', 'mohm', 'mhenry', 'flowmlpm', 'massmg', 'lengthmm', 'pressurembar', 'radmsv', 'ms', 'mlitre'])
   })
 
   it('lists them all for an empty search', () => {
@@ -87,9 +91,17 @@ describe('the unit a metric suggests', () => {
 })
 
 describe('the units the AI help is told', () => {
-  it('are the picker’s own', () => {
+  it('are units of the table', () => {
     const python = readFileSync(resolve(__dirname, '../../../../../../services/ai-service/app/services/ai/screen_assist.py'), 'utf8')
     const block = /^UNIT_IDS = \(([\s\S]*?)^\)/m.exec(python)![1]
-    expect([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(UNITS.map((u) => u.id).sort())
+    const told = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1])
+    expect(told.length).toBeGreaterThan(30)
+    expect(told.filter((id) => !unitInfo(id))).toEqual([])
+    // the AI help is told these of the table's units: one put in or out of them, or added to the table, is decided here
+    expect(told).toEqual([
+      'none', 'short', 'percent', 'percentunit', 'ns', 'µs', 'ms', 's', 'm', 'h', 'd', 'bytes', 'decbytes', 'kbytes', 'mbytes', 'bits', 'decbits',
+      'binBps', 'Bps', 'binbps', 'bps', 'reqps', 'ops', 'rps', 'wps', 'iops', 'cps', 'pps', 'eps', 'locale', 'hertz', 'celsius',
+    ])
+    expect(UNITS).toHaveLength(251)
   })
 })

@@ -4,6 +4,7 @@ Each release writes one page covering only what that release changes. The pages 
 
 | Release | What it changes | Page |
 | --- | --- | --- |
+| v0.9.3 (draft) | Temporary passwords, asking again who you are, the built-in admin's switch, the session cookie's name, dashboard permissions, the Dashboard write addon, namespace limits in the Cluster access screens, pods of several clusters, the Applications screen with its AI tool, and the log level numbers the AI is told | [v0.9.3](v0.9.3.md) |
 | v0.9.2 (draft) | Kubeast's own alert engine (its identity, the owners of its rules, what it sends out), alert rules and receivers written as cluster objects, several clusters on one screen, dashboards made from files in ConfigMaps, dashboards and queries the AI writes, service knowledge, the Dock, the Infra Map and Parca as a profile store | [v0.9.2](v0.9.2.md) |
 | v0.7.8 | A stream server for terminals and followed logs, state moving from a server's memory to PostgreSQL and Redis, several k8s-service and tool-server replicas and HPA, role names and the cluster groups they give | [v0.7.8](v0.7.8.md) |
 | v0.7.9 | What the AI reads from the cluster, new AI tools, password sign-in of SSO accounts | [v0.7.9](v0.7.9.md) |

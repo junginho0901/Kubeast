@@ -64,7 +64,7 @@ func convertedSpec(d *model.Dashboard) (map[string]any, error) {
 
 // convertedWith is the v2 spec of the classic export of d as it is, with its tabs, auto grids and show rules.
 func convertedWith(d *model.Dashboard) (map[string]any, error) {
-	classic, _, err := Export(d)
+	classic, _, err := exportClassic(d, false) // the caller's d has been through bare; the source file's needs none
 	if err != nil {
 		return nil, err
 	}

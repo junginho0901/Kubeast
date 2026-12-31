@@ -1,9 +1,12 @@
-// The units a panel can write a value in, by category, and the unit a metric's name and operations suggest. The ids are
-// Grafana's, as format.ts writes them; a unit listed here is one format.ts knows (units.test.ts holds the two equal).
+// The units a panel can write a value in, by group (the rows of utils/units.json), and the unit a metric's name and
+// operations suggest.
 
-import { formatValue, formattedText } from '../../format'
+import { formatValue, isDateUnit, UNIT_ROWS } from '@/utils/valueFormat'
 
-export type UnitCategory = 'misc' | 'time' | 'data' | 'dataRate' | 'throughput' | 'other'
+import { formattedText } from '../../format'
+
+// Grafana's group of the unit
+export type UnitCategory = string
 
 export interface UnitInfo {
   id: string
@@ -11,44 +14,19 @@ export interface UnitInfo {
   category: UnitCategory
   // a value the unit's example is written from
   sample: number
+  // what follows or leads the number, where the unit has its own
+  symbol: string
 }
 
-export const UNIT_CATEGORIES: readonly UnitCategory[] = ['misc', 'time', 'data', 'dataRate', 'throughput', 'other']
+// what the unit writes beside a 1: the symbol a person may search by
+const symbolOf = (id: string): string => {
+  const one = formatValue(1, id)
+  return (one.suffix ?? one.prefix ?? '').trim()
+}
 
-export const UNITS: readonly UnitInfo[] = [
-  { id: 'none', label: 'none', category: 'misc', sample: 1234.5 },
-  { id: 'short', label: 'short', category: 'misc', sample: 1_500_000 },
-  { id: 'percent', label: 'percent (0-100)', category: 'misc', sample: 42 },
-  { id: 'percentunit', label: 'percent (0.0-1.0)', category: 'misc', sample: 0.42 },
-  { id: 'ns', label: 'nanoseconds (ns)', category: 'time', sample: 1_500_000 },
-  { id: 'µs', label: 'microseconds (µs)', category: 'time', sample: 1500 },
-  { id: 'ms', label: 'milliseconds (ms)', category: 'time', sample: 1500 },
-  { id: 's', label: 'seconds (s)', category: 'time', sample: 90 },
-  { id: 'm', label: 'minutes (m)', category: 'time', sample: 90 },
-  { id: 'h', label: 'hours (h)', category: 'time', sample: 30 },
-  { id: 'd', label: 'days (d)', category: 'time', sample: 10 },
-  { id: 'bytes', label: 'bytes (IEC)', category: 'data', sample: 1_572_864 },
-  { id: 'decbytes', label: 'bytes (SI)', category: 'data', sample: 1_500_000 },
-  { id: 'kbytes', label: 'kilobytes (IEC)', category: 'data', sample: 1536 },
-  { id: 'mbytes', label: 'megabytes (IEC)', category: 'data', sample: 1536 },
-  { id: 'bits', label: 'bits (IEC)', category: 'data', sample: 1_572_864 },
-  { id: 'decbits', label: 'bits (SI)', category: 'data', sample: 1_500_000 },
-  { id: 'binBps', label: 'bytes/sec (IEC)', category: 'dataRate', sample: 1_572_864 },
-  { id: 'Bps', label: 'bytes/sec (SI)', category: 'dataRate', sample: 1_500_000 },
-  { id: 'binbps', label: 'bits/sec (IEC)', category: 'dataRate', sample: 1_572_864 },
-  { id: 'bps', label: 'bits/sec (SI)', category: 'dataRate', sample: 1_500_000 },
-  { id: 'reqps', label: 'requests/sec (rps)', category: 'throughput', sample: 1500 },
-  { id: 'ops', label: 'operations/sec (ops)', category: 'throughput', sample: 1500 },
-  { id: 'rps', label: 'reads/sec (rps)', category: 'throughput', sample: 1500 },
-  { id: 'wps', label: 'writes/sec (wps)', category: 'throughput', sample: 1500 },
-  { id: 'iops', label: 'I/O ops/sec (iops)', category: 'throughput', sample: 1500 },
-  { id: 'cps', label: 'counts/sec (cps)', category: 'throughput', sample: 1500 },
-  { id: 'pps', label: 'packets/sec (pps)', category: 'throughput', sample: 1500 },
-  { id: 'eps', label: 'events/sec (eps)', category: 'throughput', sample: 1500 },
-  { id: 'locale', label: 'locale (1,234.5)', category: 'misc', sample: 1234567.891 },
-  { id: 'hertz', label: 'hertz (Hz)', category: 'other', sample: 2_400_000_000 },
-  { id: 'celsius', label: 'celsius (°C)', category: 'other', sample: 36.6 },
-]
+export const UNITS: readonly UnitInfo[] = UNIT_ROWS.map((r) => ({ id: r.id, label: r.name, category: r.group, sample: r.sample, symbol: symbolOf(r.id) }))
+
+export const UNIT_CATEGORIES: readonly UnitCategory[] = [...new Set(UNITS.map((u) => u.category))]
 
 const BY_ID = new Map(UNITS.map((u) => [u.id, u]))
 
@@ -56,22 +34,37 @@ export const unitInfo = (id: string): UnitInfo | undefined => BY_ID.get(id)
 
 /** A value of the unit as a panel writes it, the example beside its name in the list. */
 export function unitExample(u: UnitInfo): string {
-  return formattedText(formatValue(u.sample, u.id))
+  // a time from now is shown an hour after its sample
+  return formattedText(formatValue(u.sample, u.id, undefined, { nowMs: u.sample + 3_600_000 }))
 }
 
-/** The units whose id or name holds the words typed (any case), in the list's order. */
+/** The units whose id, name, symbol or group holds the words typed (any case): the ones typed exactly first, then in the list's order. */
 export function searchUnits(query: string, units: readonly UnitInfo[] = UNITS): UnitInfo[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const typed = query.trim()
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return units.slice()
-  return units.filter((u) => {
-    const hay = `${u.id} ${u.label}`.toLowerCase()
-    return words.every((w) => hay.includes(w))
-  })
+  const rank = (u: UnitInfo): number => {
+    const own = [u.id, u.label, u.symbol]
+    if (own.includes(typed)) return 0
+    return own.some((o) => o.toLowerCase() === typed.toLowerCase()) ? 1 : 2
+  }
+  return units
+    .filter((u) => {
+      const hay = `${u.id} ${u.label} ${u.symbol} ${u.category}`.toLowerCase()
+      return words.every((w) => hay.includes(w))
+    })
+    .sort((a, b) => rank(a) - rank(b))
 }
 
 /** The units of a category, or of every one grouped, empty categories left out. */
 export function groupedUnits(units: readonly UnitInfo[]): { category: UnitCategory; units: UnitInfo[] }[] {
   return UNIT_CATEGORIES.map((category) => ({ category, units: units.filter((u) => u.category === category) })).filter((g) => g.units.length > 0)
+}
+
+/** The units a dashboard's panels already write, in their defaults and overrides. */
+export function unitsUsed(panels: Record<string, { fieldDefaults?: { unit?: unknown }; overrides?: ReadonlyArray<{ set?: { unit?: unknown } }> }> | undefined): string[] {
+  const used = Object.values(panels ?? {}).flatMap((p) => [p.fieldDefaults?.unit, ...(p.overrides ?? []).map((o) => o.set?.unit)])
+  return [...new Set(used.filter((u): u is string => typeof u === 'string' && u !== ''))]
 }
 
 export interface UnitSuggestion {
@@ -141,4 +134,13 @@ function baseUnit(name: string, metadata?: string): Base | null {
   if (/_celsius$/.test(name) || meta === 'celsius') return { unit: 'celsius', reason: meta ? 'metadata' : 'nameCelsius' }
   if (/_hertz$/.test(name) || meta === 'hertz') return { unit: 'hertz', reason: meta ? 'metadata' : 'nameHertz' }
   return meta ? { unit: meta, reason: 'metadata' } : null
+}
+
+/** Whether a date unit is given what reads as seconds: a last value a date of milliseconds would put in January 1970. */
+export function looksLikeSeconds(unit: string, frames: ReadonlyArray<{ values: ReadonlyArray<number | null> }>): boolean {
+  if (!isDateUnit(unit)) return false
+  return frames.some((f) => {
+    const last = [...f.values].reverse().find((v) => v !== null)
+    return typeof last === 'number' && last >= 1_000_000_000 && last < 10_000_000_000
+  })
 }

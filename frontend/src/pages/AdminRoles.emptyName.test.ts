@@ -18,10 +18,10 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: () => ({ data: [], isLoading: false, error: null, errorUpdatedAt: 0, refetch: () => {} }),
-  useMutation: (options: { onError?: (err: unknown) => void }) => ({
+  useMutation: (options: { onError?: (err: unknown, vars: unknown) => void }) => ({
     mutate: (vars: unknown) => {
       ui.mutate(vars)
-      options.onError?.({ response: { data: { detail: 'refused by the server' } } })
+      options.onError?.({ response: { data: { detail: 'refused by the server' } } }, vars)
     },
     isPending: false,
   }),

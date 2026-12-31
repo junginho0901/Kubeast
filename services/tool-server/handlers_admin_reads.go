@@ -190,8 +190,8 @@ var reviewSections = map[string]reviewSection{
 		[]string{"email", "name", "team", "global_role", "", "", "", "", "flags"},
 	},
 	"cluster_roles": {
-		[]string{"user_email", "cluster", "role", "namespaces", "granted_via", "expires_at", "restore_role", "flags"},
-		[]string{"user_email", "cluster", "role", "namespaces", "granted_via", "", "", "flags"},
+		[]string{"user_email", "cluster", "role", "namespaces", "granted_via", "expires_at", "restore_role", "flags", "addons"},
+		[]string{"user_email", "cluster", "role", "namespaces", "granted_via", "", "", "flags", "addons"},
 	},
 	"api_keys": {
 		[]string{"owner_email", "name", "key_prefix", "clusters", "role_ceiling", "created_at", "expires_at", "last_used_at", "last_used_ip", "flags"},
@@ -222,6 +222,9 @@ func reviewRowText(row map[string]interface{}, searched []string) string {
 				words = append(words, fmt.Sprint(word))
 			}
 			cells[i] = strings.Join(words, " ")
+			if field == "addons" { // the screen's box finds the shown name too: dashboard-write as "dashboard write"
+				cells[i] += " " + strings.ReplaceAll(cells[i], "-", " ")
+			}
 		}
 	}
 	return strings.ToLower(strings.Join(cells, " "))

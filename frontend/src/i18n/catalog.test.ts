@@ -108,7 +108,8 @@ describe('Korean catalog', () => {
         missing.push(`${prefix} (no Korean block)`)
         continue
       }
-      for (const leaf of leaves(enLookup(prefix))) if (leaf && lookup(`${prefix}.${leaf}`) === undefined) missing.push(`${prefix}.${leaf}`)
+      // a plural's _one form is English only
+      for (const leaf of leaves(enLookup(prefix))) if (leaf && !leaf.endsWith('_one') && lookup(`${prefix}.${leaf}`) === undefined) missing.push(`${prefix}.${leaf}`)
     }
     expect(missing).toEqual([])
   })

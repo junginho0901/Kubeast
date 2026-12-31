@@ -3,10 +3,13 @@
 // read fills the definition in; a change saved to the library variable reaches every dashboard that uses it.
 
 import { client } from '@/services/api/client'
+import type { EditAccess, EditFacts } from './access'
 import type { Dashboard, Variable, VariableRef } from './model'
 import type { LibraryVisibility } from './libraryPanels'
 
-export interface LibraryVariableRow {
+export interface LibraryVariableRow extends EditFacts {
+  // the person may give it another owner; an older service leaves it out
+  can_transfer?: boolean
   id: string
   uid?: string
   name: string
@@ -20,7 +23,7 @@ export interface LibraryVariableRow {
   updated_at: string
 }
 
-export interface LibraryVariableEnvelope {
+export interface LibraryVariableEnvelope extends EditFacts {
   id: string
   uid?: string
   name: string
@@ -48,6 +51,8 @@ export interface LibraryVariableBody {
   variable: Variable
   // an update: the version the library variable was read at
   version?: number
+  // named only when the person changes it: a server without "view only" refuses a field it does not know
+  edit_access?: EditAccess
 }
 
 /** The kinds a library keeps (the server's model.LibraryVariableKinds). */

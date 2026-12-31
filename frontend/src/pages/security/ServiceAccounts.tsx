@@ -5,6 +5,7 @@ import { api, type ServiceAccountInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
+import { ListFilterRow } from '@/components/ListFilterRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -19,6 +20,7 @@ import { Plus, RefreshCw } from '@/components/ui/icons'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { NamespacePicker } from '@/components/NamespacePicker'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { applyServiceAccountWatchEvent } from './serviceaccounts/serviceAccountWatchNormalize'
 import { countsOf } from '@/utils/listCounts'
@@ -55,7 +57,7 @@ export default function ServiceAccounts() {
     staleTime: 30000,
   })
 
-  const { data: serviceAccounts, isLoading } = useQuery({
+  const { data: listedServiceAccounts, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['security', 'serviceaccounts', selectedNamespace],
     queryFn: rowsFirst(() =>
@@ -63,6 +65,8 @@ export default function ServiceAccounts() {
         ? api.getAllServiceAccounts(false)
         : api.getServiceAccounts(selectedNamespace, false)),
   })
+  const appFilter = useAppFilter('serviceaccounts', { namespace: selectedNamespace, rows: listedServiceAccounts, listKey: ['security', 'serviceaccounts', selectedNamespace] })
+  const serviceAccounts = appFilter.rows
   const { has } = usePermission()
   const writesRefused = useWritesRefusedIn()
   const canCreate = has('resource.serviceaccount.create') && !writesRefused(selectedNamespace)
@@ -156,7 +160,7 @@ export default function ServiceAccounts() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -173,7 +177,8 @@ export default function ServiceAccounts() {
       source: 'base' as const,
       summary: `${nsLabel} ServiceAccount: ${total}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -188,14 +193,14 @@ export default function ServiceAccounts() {
         }),
       },
     }
-  }, [serviceAccounts, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [serviceAccounts, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['security', 'serviceaccounts', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['security', 'serviceaccounts', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllServiceAccounts(true)
-      : api.getServiceAccounts(selectedNamespace, true)))
+      : api.getServiceAccounts(selectedNamespace, true))))
 
   const createYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -238,8 +243,8 @@ metadata:
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="lg:col-span-2">
+      <ListFilterRow
+        search={
           <SearchInput size="small"
             aria-label={tr('serviceAccountsPage.searchPlaceholder', 'Search by name or namespace…')}
             placeholder={tr('serviceAccountsPage.searchPlaceholder', 'Search by name or namespace…')}
@@ -247,14 +252,19 @@ metadata:
             onValueChange={setSearchQuery}
             className="w-full"
           />
-        </div>
-        <NamespacePicker
-          namespaces={namespaces}
-          selected={selectedNamespaces}
-          onChange={setSelectedNamespace}
-          allLabel={tr('serviceAccountsPage.allNamespaces', 'All namespaces')}
-        />
-      </div>
+        }
+        namespace={
+          <NamespacePicker
+            namespaces={namespaces}
+            selected={selectedNamespaces}
+            onChange={setSelectedNamespace}
+            allLabel={tr('serviceAccountsPage.allNamespaces', 'All namespaces')}
+          />
+        }
+        app={appFilter.picker}
+      />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
         {summaryCards.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
@@ -266,41 +276,43 @@ metadata:
         </p>
       )}
 
-      <Card ref={tableContainerRef} fill>
-        <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <Table fixed minWidth={800}>
-            <TableHead ref={theadRef}>
-              <tr>
-                {showNamespaceColumn && (
-                  <Th low width={200} sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')} data-col="namespace">{tr('serviceAccountsPage.table.namespace', 'Namespace')}</Th>
-                )}
-                <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('serviceAccountsPage.table.name', 'Name')}</Th>
-                <Th width={120} sort={sortKey === 'secrets' && sortDir} onSort={() => handleSort('secrets')} data-col="secrets">{tr('serviceAccountsPage.table.secrets', 'Secrets')}</Th>
-                <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('serviceAccountsPage.table.age', 'Age')}</Th>
-              </tr>
-            </TableHead>
-            <TableBody>
-              {pagedItems.map((sa, idx) => (
-                <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={`${sa.namespace}/${sa.name}`} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ServiceAccount', name: sa.name, namespace: sa.namespace }))}>
-                  {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={sa.namespace}>{sa.namespace}</td>}
-                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{sa.name}</span></td>
-                  <td className="py-3 px-4 text-xs font-mono">{sa.secrets}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(sa.created_at)}</td>
+      {!appFilter.failed && (
+        <Card ref={tableContainerRef} fill>
+          <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
+            <Table fixed minWidth={800}>
+              <TableHead ref={theadRef}>
+                <tr>
+                  {showNamespaceColumn && (
+                    <Th low width={200} sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')} data-col="namespace">{tr('serviceAccountsPage.table.namespace', 'Namespace')}</Th>
+                  )}
+                  <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('serviceAccountsPage.table.name', 'Name')}</Th>
+                  <Th width={120} sort={sortKey === 'secrets' && sortDir} onSort={() => handleSort('secrets')} data-col="secrets">{tr('serviceAccountsPage.table.secrets', 'Secrets')}</Th>
+                  <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('serviceAccountsPage.table.age', 'Age')}</Th>
                 </tr>
-              ))}
-              {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 4 : 3} label={t('common.loading')} />}
+              </TableHead>
+              <TableBody>
+                {pagedItems.map((sa, idx) => (
+                  <tr
+                        ref={idx === 0 ? firstRowRef : undefined} key={`${sa.namespace}/${sa.name}`} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ServiceAccount', name: sa.name, namespace: sa.namespace }))}>
+                    {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={sa.namespace}>{sa.namespace}</td>}
+                    <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{sa.name}</span></td>
+                    <td className="py-3 px-4 text-xs font-mono">{sa.secrets}</td>
+                    <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(sa.created_at)}</td>
+                  </tr>
+                ))}
+                {(isLoading || appFilter.reading) && <TableSkeletonRows columns={showNamespaceColumn ? 4 : 3} label={t('common.loading')} />}
 
-              {sortedItems.length === 0 && !isLoading && (
-                <TableEmptyRow colSpan={showNamespaceColumn ? 4 : 3} resource="serviceaccounts" searching={!!searchQuery.trim()} />
-              )}
-            </TableBody>
-              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3 + (showNamespaceColumn ? 1 : 0)} />
-          </Table>
-        </div>
+                {sortedItems.length === 0 && !isLoading && !appFilter.reading && (
+                  <TableEmptyRow colSpan={showNamespaceColumn ? 4 : 3} resource="serviceaccounts" searching={!!searchQuery.trim() || !!appFilter.app} />
+                )}
+              </TableBody>
+                <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3 + (showNamespaceColumn ? 1 : 0)} />
+            </Table>
+          </div>
 
-        <ListPager columnsId="security/serviceaccounts" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </Card>
+          <ListPager columnsId="security/serviceaccounts" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        </Card>
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

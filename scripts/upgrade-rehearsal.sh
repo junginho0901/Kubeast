@@ -729,6 +729,8 @@ for d in re.split(r"(?m)^---\s*$", sys.stdin.read()):
     extra+=(-f "$OUT/values-extra.yaml")
     info install "values added at install (kept by every upgrade)" "$EXTRA_VALUES"
   fi
+  # The rehearsal signs in with the Secret's password: a FROM chart that would make it temporary is told not to.
+  grep -q '^  changeAtFirstSignIn:' "$CHART_FROM/values.yaml" && extra+=(--set admin.changeAtFirstSignIn=false)
   local t0; t0=$(date +%s)
   fg_run hc install kubeast "$CHART_OCI" --version "$FROM_VERSION" --create-namespace -f "$OUT/values-from.yaml" ${extra[@]+"${extra[@]}"} \
     --wait --timeout 15m > "$OUT/install-from.log" 2>&1 || { tail -8 "$OUT/install-from.log"; stop "helm install $FROM_VERSION (install-from.log)"; }

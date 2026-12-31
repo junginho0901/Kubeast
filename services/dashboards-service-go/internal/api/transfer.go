@@ -66,6 +66,8 @@ type importReport struct {
 	Dropped     []string          `json:"dropped"`
 	Adjusted    []grafana.Finding `json:"adjusted"`
 	Unsupported []grafana.Finding `json:"unsupported"`
+	// Filled are the Grafana defaults and drawing switches the import wrote into the panels.
+	Filled []grafana.Finding `json:"filled,omitempty"`
 	// Inputs are the constants the file asked for and what was put in their place.
 	Inputs []grafana.Input `json:"inputs"`
 	// Locked says the dashboard comes in locked (the file's editable is false): it takes no change until it is unlocked.
@@ -83,6 +85,9 @@ func reportOf(rep *grafana.Report) importReport {
 	out.Adjusted = sortedFindings(append(out.Adjusted, rep.Adjusted...))
 	out.Unsupported = sortedFindings(append(out.Unsupported, rep.Unsupported...))
 	out.Inputs = append(out.Inputs, rep.Inputs...)
+	if len(rep.Filled) > 0 {
+		out.Filled = sortedFindings(slices.Clone(rep.Filled))
+	}
 	return out
 }
 
@@ -100,8 +105,12 @@ func sortedFindings(fs []grafana.Finding) []grafana.Finding {
 
 // summaryOf is what an audit row holds of the report: how many of each, no path or reason.
 func summaryOf(r importReport) map[string]int {
-	return map[string]int{"panels": r.Panels, "preserved": len(r.Preserved), "dropped": len(r.Dropped),
+	out := map[string]int{"panels": r.Panels, "preserved": len(r.Preserved), "dropped": len(r.Dropped),
 		"adjusted": len(r.Adjusted), "unsupported": len(r.Unsupported)}
+	if len(r.Filled) > 0 {
+		out["filled"] = len(r.Filled)
+	}
+	return out
 }
 
 // importAnswer is a dashboard an import stored, with the report and, when the name made from the title was taken, that
@@ -215,13 +224,17 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 	base := doc.Metadata.Name
 	var stored store.Dashboard
 	for n := 1; ; n++ {
-		stored, err = a.Store.Create(r.Context(), store.Dashboard{Doc: *doc, Owner: p.UserID, Visibility: visibility}, message, a.Keep)
+		stored, err = a.Store.Create(r.Context(), store.Dashboard{Doc: *doc, Owner: p.UserID, Visibility: visibility, EditAccess: store.EditInherit,
+			CheckPlace: a.checkPlace(r.Context(), p, doc.Metadata.Folder, cluster)}, message, a.Keep)
 		if !errors.Is(err, store.ErrNameTaken) || asked || n == nameTries {
 			break
 		}
 		doc.Metadata.Name = numbered(base, n+1)
 	}
+	var placed *refusal
 	switch {
+	case errors.As(err, &placed):
+		row.fail(w, placed.status, placed.code, placed.detail, placed.after)
 	case errors.Is(err, store.ErrLibraryMissing):
 		row.fail(w, http.StatusBadRequest, errInvalid, libraryGoneDetail, map[string]any{"report": summaryOf(report)})
 	case errors.Is(err, store.ErrNameTaken):
@@ -234,8 +247,8 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
 	default:
-		answer := importAnswer{envelope: a.envelopeOf(stored), Report: report}
-		after := facts(stored.Doc, stored.Visibility)
+		answer := importAnswer{envelope: a.envelopeOf(r.Context(), p, stored), Report: report}
+		after := facts(stored.Doc, stored.Visibility, stored.EditAccess)
 		if doc.Source != nil {
 			after["source_kind"] = doc.Source.Kind
 			if doc.Source.SchemaVersion > 0 {
@@ -253,8 +266,8 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		row.store(nil, after, "")
 		a.libraryLinkRows(r, p, stored.Doc.Metadata.ID, cluster, nil, linkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
-			answer.envelope = a.envelopeOf(store.Dashboard{Doc: shown, Owner: stored.Owner, Visibility: stored.Visibility,
-				CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt})
+			answer.envelope = a.envelopeOf(r.Context(), p, store.Dashboard{Doc: shown, Owner: stored.Owner, Visibility: stored.Visibility,
+				EditAccess: stored.EditAccess, Teams: stored.Teams, CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt})
 			writeJSON(w, http.StatusCreated, answer)
 		}
 	}
@@ -276,7 +289,11 @@ type importPlan struct {
 
 // storedTooLarge is a converted dashboard past model.MaxSpecBytes as it would be stored: one an editor, a patch or the
 // AI could not save again, since each sends it back whole, so the import refuses it.
-type storedTooLarge struct{ bytes, values int }
+type storedTooLarge struct {
+	bytes, values int
+	final         bool // past the cap as the file was read: writing less cannot help
+	old           bool // a panel of an old kind, whose settings can be left unmoved
+}
 
 func (e *storedTooLarge) Error() string {
 	if e.values > 0 {
@@ -306,6 +323,30 @@ func longestName(name string, untitled bool) string {
 // stops it), and err is that context's error, a *grafana.TooLargeError when what the importer writes out goes past
 // model.MaxStoredBytes, or a *storedTooLarge when the dashboard it made is past model.MaxSpecBytes as stored.
 func planImport(ctx context.Context, body importBody) (importPlan, []model.Problem, error) {
+	// what the import writes besides the file must not turn a file that fits into one that does not: first without the
+	// move of old panel settings, then with nothing written
+	plan, problems, err := planImportAs(ctx, body, writeAll)
+	var large *storedTooLarge
+	if errors.As(err, &large) && !large.final && large.old {
+		plan, problems, err = planImportAs(ctx, body, writeDefaults)
+	}
+	if errors.As(err, &large) && !large.final {
+		return planImportAs(ctx, body, writeNothing)
+	}
+	return plan, problems, err
+}
+
+// importWrites is what planImportAs writes into the panels besides what the file holds (grafana.FillContext).
+type importWrites int
+
+const (
+	writeAll      importWrites = iota // the settings of old panel kinds the new way, and the defaults
+	writeDefaults                     // the defaults
+	writeNothing
+)
+
+// planImportAs is planImport writing as write says.
+func planImportAs(ctx context.Context, body importBody, write importWrites) (importPlan, []model.Problem, error) {
 	plan := importPlan{cluster: body.Cluster, visibility: body.Visibility, message: body.Message, asked: body.Name != ""}
 	if plan.cluster == "" {
 		plan.cluster = "*"
@@ -327,8 +368,6 @@ func planImport(ctx context.Context, body importBody) (importPlan, []model.Probl
 	case err != nil:
 		return plan, []model.Problem{{Path: "grafana", Message: err.Error()}}, nil
 	}
-	plan.doc, plan.report, plan.untitled = doc, reportOf(rep), rep.Untitled()
-	plan.report.Locked = doc.Locked()
 	doc.Metadata.Tags = trimmedTags(doc.Metadata.Tags)
 	if plan.asked {
 		doc.Metadata.Name = body.Name
@@ -337,16 +376,40 @@ func planImport(ctx context.Context, body importBody) (importPlan, []model.Probl
 	doc.Metadata.Scope = model.Scope{Cluster: plan.cluster}
 	// measured as a save sends it back: with the id and version the store gives it and, when the name is made, the
 	// longest it can be given
-	saved := savedAs(*doc)
-	if !plan.asked {
-		saved.Metadata.Name = longestName(doc.Metadata.Name, plan.untitled)
+	measured := func() (*model.Dashboard, int, error) {
+		saved := savedAs(*doc)
+		if !plan.asked {
+			saved.Metadata.Name = longestName(doc.Metadata.Name, rep.Untitled())
+		}
+		size, err := model.SpecSize(saved)
+		return saved, size, err
 	}
-	size, err := model.SpecSize(saved)
+	// Fill only adds, and its cost grows with the panels: a dashboard already past the cap is refused before it
+	_, size, err := measured()
 	if err != nil {
 		return plan, nil, err
 	}
 	if size > model.MaxSpecBytes {
-		return plan, nil, &storedTooLarge{bytes: size}
+		return plan, nil, &storedTooLarge{bytes: size, final: true}
+	}
+	old := false
+	for _, p := range doc.Spec.Panels {
+		old = old || p.Ext["legacyType"] != nil
+	}
+	// before the size is measured again: what Fill writes is stored with the rest
+	if write == writeNothing {
+		rep.Adjusted = append(rep.Adjusted, grafana.Finding{Path: "panels", Reason: "No Grafana default written (the dashboard would be too large to store)"})
+	} else if err := grafana.FillContext(ctx, doc, rep, write == writeAll); err != nil {
+		return plan, nil, err
+	}
+	plan.doc, plan.report, plan.untitled = doc, reportOf(rep), rep.Untitled()
+	plan.report.Locked = doc.Locked()
+	saved, size, err := measured()
+	if err != nil {
+		return plan, nil, err
+	}
+	if size > model.MaxSpecBytes {
+		return plan, nil, &storedTooLarge{bytes: size, old: old}
 	}
 	// and a save sends it back as a body, which holds no more than maxBodyValues values
 	n := 0
@@ -355,7 +418,7 @@ func planImport(ctx context.Context, body importBody) (importPlan, []model.Probl
 		return plan, nil, err
 	}
 	if n > maxBodyValues {
-		return plan, nil, &storedTooLarge{values: n}
+		return plan, nil, &storedTooLarge{values: n, old: old}
 	}
 	if plan.visibility == "" {
 		plan.visibility = store.Private
@@ -393,6 +456,8 @@ type previewAnswer struct {
 	Dashboard  *model.Dashboard `json:"dashboard"`
 	Visibility string           `json:"visibility"`
 	Report     *importReport    `json:"report"`
+	// Refusals is what the import would be refused because of its folder.
+	Refusals []saveRefusal `json:"refusals"`
 }
 
 // previewImport answers what an import of the same body would store, storing nothing (POST /import/preview): the
@@ -460,8 +525,15 @@ func (a *API) previewImport(w http.ResponseWriter, r *http.Request) {
 	if answer.Problems == nil {
 		answer.Problems = []model.Problem{}
 	}
+	answer.Refusals = []saveRefusal{}
 	if plan.doc != nil {
 		answer.Report = &plan.report
+		refusals, ok := a.folderRefusals(r.Context(), p, nil, plan.doc, plan.visibility)
+		if !ok {
+			writeError(w, http.StatusInternalServerError, foldersUnreadDetail)
+			return
+		}
+		answer.Refusals = refusals
 	}
 	writeJSON(w, http.StatusOK, answer)
 }
@@ -609,7 +681,7 @@ func (a *API) matchLibrary(ctx context.Context, p auth.TokenPayload, doc *model.
 	filled, values := 0, valuesOf(doc)
 	for _, r := range refs {
 		l, ok := found[r.uid]
-		if !ok || !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
+		if !ok || !a.findsLibrary(ctx, p, panelRowFacts(l)) {
 			report.Adjusted = append(report.Adjusted, grafana.Finding{Path: "panels." + r.key, Reason: fmt.Sprintf(
 				"library panel %q (%s) is not in this Kubeast's library: the dashboard keeps its own copy of the panel", r.name, r.uid)})
 			continue
@@ -629,6 +701,11 @@ func (a *API) matchLibrary(ctx context.Context, p auth.TokenPayload, doc *model.
 		}
 		own := doc.Spec.Panels[r.key]
 		doc.Spec.Panels[r.key] = model.Panel{Kind: l.Panel.Kind, Library: &model.LibraryRef{ID: l.ID}, Repeat: own.Repeat, Show: own.Show}
+		// what the report says of the dashboard's own copy goes with the copy
+		at := "panels." + r.key
+		// a filled line may also be under the copy's ext
+		report.Filled = slices.DeleteFunc(report.Filled, func(f grafana.Finding) bool { return strings.HasPrefix(f.Path, at+".") })
+		report.Unsupported = slices.DeleteFunc(report.Unsupported, func(f grafana.Finding) bool { return f.Path == at+".options" })
 		report.Adjusted = append(report.Adjusted, grafana.Finding{Path: "panels." + r.key, Reason: fmt.Sprintf(
 			"linked to library panel %q (%s): the panel is the library panel's, and a change of it reaches this dashboard", l.Name, r.uid)})
 	}

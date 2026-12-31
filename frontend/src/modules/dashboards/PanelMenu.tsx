@@ -7,10 +7,13 @@ import { EllipsisVertical } from '@/components/ui/icons'
 import RuleDraftMenuItem from './alerts/RuleDraftMenuItem'
 import { QUICK_KEYS, type QuickKey } from './quickView'
 import type { PanelContext } from './queries'
+import type { Link } from './model'
 
 // What the view lets a panel's menu do, each a function of the view's state (the address, the edit mode, the floating
 // chat); a missing one leaves its item out.
 export interface PanelActions {
+  // the panel's own links with the variables and time written in; none on the editor, the enlarged and the embedded view
+  links?: { list: Link[]; cluster: string }
   // the panel opened large (a modal over the dashboard)
   enlarge?: () => void
   // the panel's editor (the view's edit mode)

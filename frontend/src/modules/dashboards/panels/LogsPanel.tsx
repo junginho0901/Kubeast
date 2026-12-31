@@ -7,11 +7,12 @@ import { TextField } from '@/components/ui/TextField'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Info, Link2 } from '@/components/ui/icons'
 
-import { tokenColor } from '../format'
-import { copiedLines, dedupLines, dedupOf, findLines, logLevel, prettyLine, rangeOf, stepLine, stepMatch, type Counted, type LogLevel } from './logLines'
+import { copiedLines, dedupLines, dedupOf, findLines, prettyLine, rangeOf, stepLine, stepMatch, type Counted } from './logLines'
+import { levelColour, levelGroup, lineLevel, type LineLevel } from '../logview/levels'
+import DownloadLines from '../logview/DownloadLines'
 import { ansiPieces, stripAnsi, type AnsiTone } from '../logview/ansi'
 import { OLDER_MAX_LINES, mergeOlder, oldestMs } from '../logview/older'
-import { columnValues, labelSplit, logOptionsOf, timeText, tonePieces, type TimeResolution, type Tone } from '../logview/lineView'
+import { columnValues, dedupRuns, labelSplit, logOptionsOf, streamSplit, timeText, tonePieces, type TimeResolution, type Tone } from '../logview/lineView'
 import { formatTime } from '../zoneTime'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
@@ -37,6 +38,9 @@ import { VOLUME_BARS, volumeOf } from '../logview/volume'
 import { PAGE_SIZE, ROW_HEIGHT, WINDOW_AFTER, pageOf, topOf, windowOf } from '../logview/window'
 
 const NONE: LogSearchLine[] = []
+const NO_PICKS: Pick[] = []
+// the labels of a line the labels column writes out; the others are counted
+const LABELS_SHOWN = 6
 interface OlderHeld {
   // the read the older lines follow
   base: LogSearchLine[]
@@ -57,11 +61,14 @@ interface OlderHeld {
 // (overview, fields, JSON; context, follow), a window or pages over a long list, and the patterns screen. Everything
 // but "context", "follow" and "patterns" is the browser's work on the lines this read brought; those three each read
 // once, when the person presses them.
-export default function LogsPanel({ panel, result, cluster, lineLink, focusLine, logExpr, logStore, readOlder, fromMs, toMs, onZoom }: PanelProps) {
+export default function LogsPanel({ panel, title, result, cluster, lineLink, focusLine, logExpr, logStore, readOlder, fromMs, toMs, onZoom }: PanelProps) {
   const { t } = useTranslation()
   const o = optionsOf(panel)
   const ascending = o.sortOrder === 'Ascending'
   const strategy = dedupOf(o.dedupStrategy)
+  // how a line looks (the panel's options; each reads as Grafana's logs panel writes it, none set = as before)
+  const { detailsOn, inline, documentedDedup, download, ...look }: Look & { detailsOn: boolean; inline: boolean; documentedDedup: boolean; download: boolean } = logOptionsOf(o)
+  const { controls } = look
   // older lines read on request (logview/older.ts): kept with the read they follow, so a new read drops them
   const [more, setMore] = useState<OlderHeld>({ base: result.logs, lines: NONE, status: 'idle', truncated: result.logsTruncated })
   const older = more.base === result.logs ? more.lines : NONE
@@ -105,21 +112,24 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
   }
   const rows = useMemo(() => {
     const sorted = [...held].sort((a, b) => (ascending ? a.ts.localeCompare(b.ts) : b.ts.localeCompare(a.ts)))
-    return dedupLines(sorted, strategy)
-  }, [held, ascending, strategy])
-  const levels = useMemo(() => rows.map((r) => logLevel(r.line.line)), [rows])
-  const [picks, setPicks] = useState<Pick[]>([])
-  const [facetsOpen, setFacetsOpen] = useState(false)
+    return documentedDedup && (strategy === 'exact' || strategy === 'signature') ? dedupRuns(sorted, strategy) : dedupLines(sorted, strategy)
+  }, [held, ascending, strategy, documentedDedup])
+  const levels = useMemo(() => rows.map((r) => lineLevel(r.line)), [rows])
+  const [chosenPicks, setPicks] = useState<Pick[]>([])
+  const [facetsAsked, setFacetsOpen] = useState(false)
+  // a panel with its controls hidden keeps no line out: what was picked before they were hidden waits for them
+  const picks = controls ? chosenPicks : NO_PICKS
+  const facetsOpen = controls && facetsAsked
   const [openAt, setOpenAt] = useState<number | null>(null)
   const [screen, setScreen] = useState<{ kind: 'lines' } | { kind: 'patterns' } | { kind: 'tail'; line: LogSearchLine }>({ kind: 'lines' })
   const kept = useMemo(() => keptBy(rows.map((r) => r.line), levels, picks), [rows, levels, picks])
   const view = useMemo(() => kept.map((i) => rows[i]), [kept, rows])
   const viewLevels = useMemo(() => kept.map((i) => levels[i]), [kept, levels])
-  const density = useMemo(() => densityOf(levels), [levels])
-  const facets = useMemo(() => facetsOf(rows.map((r) => r.line), levels, picks), [rows, levels, picks])
+  const density = useMemo(() => densityOf(controls ? levels : []), [levels, controls])
+  const facets = useMemo(() => (facetsOpen ? facetsOf(rows.map((r) => r.line), levels, picks) : []), [rows, levels, picks, facetsOpen])
   // the store gave the newest lines up to its limit: the range before the oldest of them was not read
   const readFrom = useMemo(() => (cut ? oldestMs(held) : undefined), [held, cut])
-  const volume = useMemo(() => volumeOf(view.map((r, i) => ({ ts: r.line.ts, level: viewLevels[i] })), fromMs, toMs, VOLUME_BARS, Number.isFinite(readFrom) ? readFrom : undefined), [view, viewLevels, fromMs, toMs, readFrom])
+  const volume = useMemo(() => (!controls ? null : volumeOf(view.map((r, i) => ({ ts: r.line.ts, level: levelGroup(viewLevels[i]) })), fromMs, toMs, VOLUME_BARS, Number.isFinite(readFrom) ? readFrom : undefined)), [view, viewLevels, fromMs, toMs, readFrom, controls])
   // find in the lines held: the text settles 300 ms after the last key, the matches are places in `view`, the arrows go
   // from the line marked (no read, only the lines already here)
   const [findText, setFindText] = useState('')
@@ -128,7 +138,8 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
     const id = setTimeout(() => setFindQuery(findText), 300)
     return () => clearTimeout(id)
   }, [findText])
-  const matches = useMemo(() => findLines(view.map((r) => r.line), findQuery), [view, findQuery])
+  const asked = controls ? findQuery : ''
+  const matches = useMemo(() => findLines(view.map((r) => r.line), asked), [view, asked])
   const found = useMemo(() => new Set(matches), [matches])
   const [jump, setJump] = useState<{ at: number; n: number } | null>(null)
   const goFind = (step: 1 | -1) => {
@@ -139,19 +150,19 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
     setPicks((cur) => togglePick(cur, p))
     setOpenAt(null)
   }
-  // how a line looks (the panel's options; each reads as Grafana's logs panel writes it, none set = as before)
-  const { detailsOn, inline, ...look }: Look & { detailsOn: boolean; inline: boolean } = logOptionsOf(o)
   const labelInfo = useMemo(() => labelSplit(view.map((r) => r.line)), [view])
+  const byStream = o.showLabels === true && look.streamLabelRule
+  const streams = useMemo(() => (byStream ? streamSplit(view.map((r) => r.line)) : undefined), [view, byStream])
   const open = openAt !== null && detailsOn ? view[openAt] : undefined
   const drawerEl = open && openAt !== null ? (
-    <LineDrawer line={open.line} level={viewLevels[openAt]} cluster={cluster} at={openAt} count={view.length} onMove={setOpenAt} onClose={() => setOpenAt(null)} onPick={pick}
+    <LineDrawer line={open.line} level={viewLevels[openAt]} cluster={cluster} at={openAt} count={view.length} onMove={setOpenAt} onClose={() => setOpenAt(null)} onPick={controls ? pick : undefined}
       onFollow={(l) => setScreen({ kind: 'tail', line: l })} lines={view.map((r) => r.line)} levels={viewLevels} inline={inline} />
   ) : null
   const list = {
     rows: view, levels: viewLevels, showTime: o.showTime === true, wrap: o.wrapLogMessage === true || o.prettifyLogMessage === true,
     prettify: o.prettifyLogMessage === true, showLabels: o.showLabels === true, lineLink, focusLine,
-    openAt, onOpen: detailsOn ? setOpenAt : undefined, found: findQuery.trim() === '' ? undefined : found, jump,
-    look, labelInfo, drawer: inline && view.length <= WINDOW_AFTER ? drawerEl : undefined,
+    openAt, onOpen: detailsOn ? setOpenAt : undefined, found: asked.trim() === '' ? undefined : found, jump,
+    look, labelInfo, streams, drawer: inline && view.length <= WINDOW_AFTER ? drawerEl : undefined,
     // scrolling reads older lines only where the panel turns infinite scrolling on (Grafana's "Enable infinite scrolling"); the button is always there
     onOlder: cut && readOlder && o.enableInfiniteScrolling === true ? loadOlder : undefined, olderAt: ascending ? 'top' as const : 'bottom' as const,
   }
@@ -163,9 +174,11 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
     const ok = Number.isFinite(fromMs) && Number.isFinite(toMs) && toMs > fromMs
     return { start: new Date(ok ? fromMs : Date.now() - 3_600_000).toISOString(), end: new Date(ok ? toMs : Date.now()).toISOString() }
   }
+  const patterns = controls && screen.kind === 'patterns'
+  const linesScreen = screen.kind === 'lines' || (screen.kind === 'patterns' && !controls)
   return (
     <div className={`flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]${facetsOpen || drawerEl ? ' overflow-y-auto [&_[data-list-bounded]:is(ol)]:min-h-24' : ''}${facetsOpen && drawerEl ? ' [&_[data-testid=logs-facets]]:max-h-[3.9rem] [&_[data-testid=logs-facets]]:snap-y [&_[data-testid=logs-facets]]:snap-mandatory [&_[data-testid=logs-facets]>div]:flex [&_[data-testid=logs-facets]>div]:snap-start [&_[data-testid=logs-facets]>div]:gap-2 [&_[data-testid=logs-facets]>div>p]:shrink-0 [&_[data-testid=logs-facets]>div>p]:leading-6 [&_[data-testid=logs-drawer]]:max-h-[65%] [&_[data-list-bounded]:is(ol)]:!min-h-20' : ''}`} data-testid="logs-panel">
-      {rows.length > 0 && screen.kind === 'lines' && (
+      {controls && rows.length > 0 && linesScreen && (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs [@container(max-height:7.5rem)]:hidden [@container(max-height:10rem)]:flex-nowrap [@container(max-height:10rem)]:overflow-x-auto [@container(max-height:10rem)]:[&>*]:shrink-0" data-testid="logs-toolbar">
           <DensityChips density={density} picks={picks} onPick={pick} />
           <ActionButton size="tiny" className="min-h-6" aria-expanded={facetsOpen} data-on={facetsOpen} data-testid="logs-facets-toggle" onClick={() => setFacetsOpen((v) => !v)}>
@@ -193,18 +206,19 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
               )}
             </>
           )}
+          {download && <DownloadLines title={title} lines={() => view.map((r) => r.line)} shown={view.length} folded={view.reduce((n, r) => n + r.folded.length, 0)} />}
           {cluster && patternsSelector && <PatternsOpen cluster={cluster} oneNamespace={patternsNamespace !== undefined} onOpen={() => setScreen({ kind: 'patterns' })} />}
           {only && (
             <ActionButton size="tiny" className="min-h-6" data-testid="logs-tail-open" onClick={() => setScreen({ kind: 'tail', line: only })}>{t('dashboards.logView.follow')}</ActionButton>
           )}
         </div>
       )}
-      {screen.kind === 'patterns' && <PatternsView range={range()} namespace={patternsNamespace} cluster={cluster} selector={patternsSelector} store={logStore} onClose={() => setScreen({ kind: 'lines' })} />}
+      {patterns && <PatternsView range={range()} namespace={patternsNamespace} cluster={cluster} selector={patternsSelector} store={logStore} onClose={() => setScreen({ kind: 'lines' })} />}
       {screen.kind === 'tail' && <TailView line={screen.line} cluster={cluster} onStop={() => setScreen({ kind: 'lines' })} />}
-      {screen.kind === 'lines' && (
+      {linesScreen && (
         <>
           {facetsOpen && <FacetsWithPins facets={facets} picks={picks} onPick={pick} onClear={() => setPicks([])} cluster={cluster} lines={rows.map((r) => r.line)} levels={levels} />}
-          {!(facetsOpen && drawerEl) && volume && volume.bars.some((b) => b.total > 0) && <div className="shrink-0 [@container(max-height:10rem)]:hidden"><VolumeBars volume={volume} readLines={held.length} onNarrow={onZoom} /></div>}
+          {controls && !(facetsOpen && drawerEl) && volume && volume.bars.some((b) => b.total > 0) && <div className="shrink-0 [@container(max-height:10rem)]:hidden"><VolumeBars volume={volume} readLines={held.length} onNarrow={onZoom} /></div>}
           {picks.length > 0 && view.length === 0 ? (
             <p className="text-xs text-fg-neutral-muted" role="status" data-testid="logs-none-kept">{t('dashboards.logView.noneKept')}</p>
           ) : cluster && rows.length > 0 ? <LinkedLines {...list} cluster={cluster} /> : <Lines {...list} />}
@@ -212,14 +226,14 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
         </>
       )}
       {cut && <p className="text-xs text-fg-neutral-muted">{t('dashboards.panel.logsTruncated', { count: held.length })}</p>}
-      {cut && readOlder && screen.kind === 'lines' && status !== 'done' && status !== 'capped' && (
+      {cut && readOlder && linesScreen && status !== 'done' && status !== 'capped' && (
         <div className="flex shrink-0 items-center gap-2 text-xs text-fg-neutral-muted">
           <ActionButton size="tiny" progressWords loading={status === 'loading'} disabled={status === 'loading'} onClick={loadOlder} className="min-h-6" data-testid="logs-older">{t(status === 'loading' ? 'dashboards.logView.olderLoading' : 'dashboards.logView.older')}</ActionButton>
           {status === 'failed' && <span role="status" data-testid="logs-older-failed">{t('dashboards.logView.olderFailed')}</span>}
         </div>
       )}
       {status === 'capped' && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="logs-older-capped">{t('dashboards.logView.olderCapped', { count: held.length })}</p>}
-      {!cut && held.length > 0 && screen.kind === 'lines' && <p className="text-xs text-fg-neutral-muted [@container(max-height:10rem)]:hidden" data-testid="logs-end">{t('dashboards.panel.logsEnd', { count: held.length })}</p>}
+      {controls && !cut && held.length > 0 && linesScreen && <p className="text-xs text-fg-neutral-muted [@container(max-height:10rem)]:hidden" data-testid="logs-end">{t('dashboards.panel.logsEnd', { count: held.length })}</p>}
     </div>
   )
 }
@@ -235,7 +249,7 @@ function PatternsOpen({ cluster, oneNamespace, onOpen }: { cluster: string; oneN
 interface LinesProps {
   rows: Counted<LogSearchLine>[]
   // the level of each row
-  levels: LogLevel[]
+  levels: LineLevel[]
   showTime: boolean
   wrap: boolean
   prettify: boolean
@@ -257,6 +271,8 @@ interface LinesProps {
   // how a line looks; the labels not every line shares; the drawer drawn inside the list under the open row (details mode inline)
   look?: Look
   labelInfo?: ReturnType<typeof labelSplit>
+  // the labels column by the stream's labels (only where the panel switches it on)
+  streams?: ReturnType<typeof streamSplit>
   drawer?: ReactNode
 }
 
@@ -269,10 +285,14 @@ interface Look {
   showCommon: boolean
   // the panel names showCommonLabels (as a Grafana export does): the labels column holds only the labels the lines do not share; without it every line shows all its labels, as before
   uniqueRule: boolean
+  streamLabelRule: boolean
+  // the body is left out where columns are shown
+  fieldsOnly: boolean
+  controls: boolean
 }
-const PLAIN: Look = { showLevel: true, small: false, columns: [], highlight: false, showCommon: false, uniqueRule: false }
+const PLAIN: Look = { showLevel: true, small: false, columns: [], highlight: false, showCommon: false, uniqueRule: false, streamLabelRule: false, fieldsOnly: false, controls: true }
 
-function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, focusLine, entries, openAt = null, onOpen, found, jump, onOlder, olderAt = 'bottom', look = PLAIN, labelInfo, drawer }: LinesProps) {
+function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, focusLine, entries, openAt = null, onOpen, found, jump, onOlder, olderAt = 'bottom', look = PLAIN, labelInfo, streams, drawer }: LinesProps) {
   const { t } = useTranslation()
   const [at, setAt] = useState<number | null>(null)
   useEffect(() => {
@@ -394,11 +414,13 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
     if (link) void navigator.clipboard?.writeText(link)
   }
   const shown = windowed ? rows.slice(win.start, win.end) : pg.shown
+  const fieldsOnly = look.fieldsOnly && look.columns.length > 0
+  const common = streams ? streams.common : (labelInfo?.common.map((c) => `${c.name}=${c.value}`) ?? [])
   const first = windowed ? win.start : 0
   return (
     <>
-      {showLabels && look.showCommon && labelInfo && labelInfo.common.length > 0 && (
-        <p className="shrink-0 truncate text-xs text-fg-neutral-muted" data-testid="logs-common-labels">{labelInfo.common.map((c) => `${c.name}=${c.value}`).join(' ')}</p>
+      {showLabels && look.showCommon && common.length > 0 && (
+        <p className="shrink-0 truncate text-xs text-fg-neutral-muted" data-testid="logs-common-labels">{common.join(' ')}</p>
       )}
       <ol
         ref={host}
@@ -417,13 +439,14 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
         {windowed && win.before > 0 && <li aria-hidden style={{ height: win.before }} />}
         {shown.map(({ line: l, count }, k) => {
           const i = base + first + k
-          const level = levels[i] ?? logLevel(l.line)
+          const level = levels[i] ?? lineLevel(l)
           const marked = i === current
           return (
             <Fragment key={`${l.ts}-${i}`}>
             <li
               className={`group/vrow flex gap-x-2 border-t border-l-2 border-stroke-neutral-muted px-1 py-0.5 first:border-t-0 data-[marked=true]:bg-bg-neutral-weak/60 data-[chosen=true]:bg-bg-brand-tint/50 data-[found=true]:border-l-fg-brand${wrap ? ' flex-wrap' : ''}${windowed ? ' h-[20px] items-center overflow-hidden' : ''}`}
-              style={{ borderLeftColor: level === 'error' ? tokenColor('state-crit') : level === 'warn' ? tokenColor('state-warn') : 'transparent' }}
+              // with the level hidden only error and warn keep their edge, as before there were more levels
+              style={{ borderLeftColor: level === 'other' || (!look.showLevel && levelGroup(level) === 'other') ? 'transparent' : levelColour(level) }}
               data-testid="logs-panel-line"
               data-index={i}
               data-level={level}
@@ -437,14 +460,16 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
               aria-setsize={windowed ? rows.length : undefined}
             >
               {showTime && <time dateTime={l.ts} className="shrink-0 text-fg-neutral-muted">{timeText(l.ts, look.resolution)}</time>}
-              {look.showLevel && level !== 'other' && <span className="shrink-0 text-fg-neutral-muted">{t(`dashboards.panel.logLevel.${level}`)}</span>}
+              {look.showLevel && level !== 'other' && <span className={`shrink-0 text-fg-neutral-muted${level === 'critical' ? ' font-bold' : ''}`}>{t(`dashboards.panel.logLevel.${level}`)}</span>}
               {showLabels && (() => {
                 // only the labels the lines do not all share (the shared ones are said once above the list)
-                const labels = labelInfo && look.uniqueRule ? labelInfo.unique(l) : [l.namespace, l.pod, l.container].filter(Boolean).join('/')
-                return labels ? <span className="min-w-0 truncate text-fg-neutral-muted" title={labels} data-testid="logs-panel-labels">{labels}</span> : null
+                const own = streams?.unique(l)
+                const labels = own ? own.slice(0, LABELS_SHOWN).join(' ') + (own.length > LABELS_SHOWN ? ` +${own.length - LABELS_SHOWN}` : '')
+                  : labelInfo && look.uniqueRule ? labelInfo.unique(l) : [l.namespace, l.pod, l.container].filter(Boolean).join('/')
+                return labels ? <span className="min-w-0 truncate text-fg-neutral-muted" title={own ? own.join(' ') : labels} data-testid="logs-panel-labels">{labels}</span> : null
               })()}
-              {look.columns.length > 0 && columnValues(l, level, look.columns).map((v, c) => <span key={c} className="max-w-[16ch] shrink-0 truncate text-fg-neutral" title={`${look.columns[c]}: ${v}`} data-testid="logs-panel-column">{v || '-'}</span>)}
-              <span className={wrap ? 'min-w-[16ch] flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'min-w-0 flex-[1_1_16ch] truncate'} title={wrap ? undefined : stripAnsi(l.line)}>{prettify ? prettyLine(stripAnsi(l.line)) : <LineText line={l.line} highlight={look.highlight} />}</span>
+              {look.columns.length > 0 && columnValues(l, level, look.columns).map((v, c) => <span key={c} className={fieldsOnly ? (wrap ? 'min-w-0 text-fg-neutral [overflow-wrap:anywhere]' : 'min-w-0 truncate text-fg-neutral') : 'max-w-[16ch] shrink-0 truncate text-fg-neutral'} title={`${look.columns[c]}: ${v}`} data-testid="logs-panel-column">{v || (fieldsOnly ? '' : '-')}</span>)}
+              {!fieldsOnly && <span className={wrap ? 'min-w-[16ch] flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'min-w-0 flex-[1_1_16ch] truncate'} title={wrap ? undefined : stripAnsi(l.line)}>{prettify ? <PrettyText line={l.line} highlight={look.highlight} /> : <LineText line={l.line} highlight={look.highlight} />}</span>}
               {count > 1 && <span className="shrink-0 text-fg-neutral-muted" data-testid="logs-panel-count">{t('dashboards.panel.logRepeat', { count })}</span>}
               <span className="ml-auto flex shrink-0 items-center">
                 <ValueMenuButton
@@ -466,10 +491,10 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
         })}
         {windowed && win.after > 0 && <li aria-hidden style={{ height: win.after }} />}
       </ol>
-      {rows.length > 1 && (
+      {rows.length > 1 && (look.controls || chosen.size > 0) && (
         <div className="flex shrink-0 items-center gap-2 text-xs text-fg-neutral-muted [@container(max-height:7.5rem)]:hidden" data-testid="logs-ends">
-          <ActionButton size="tiny" onClick={() => { setAt(0); host.current?.focus?.() }} className="min-h-6" data-testid="logs-first">{t('dashboards.logView.firstLine')}</ActionButton>
-          <ActionButton size="tiny" onClick={() => { setAt(rows.length - 1); host.current?.focus?.() }} className="min-h-6" data-testid="logs-last">{t('dashboards.logView.lastLine')}</ActionButton>
+          {look.controls && <ActionButton size="tiny" onClick={() => { setAt(0); host.current?.focus?.() }} className="min-h-6" data-testid="logs-first">{t('dashboards.logView.firstLine')}</ActionButton>}
+          {look.controls && <ActionButton size="tiny" onClick={() => { setAt(rows.length - 1); host.current?.focus?.() }} className="min-h-6" data-testid="logs-last">{t('dashboards.logView.lastLine')}</ActionButton>}
           {chosen.size > 0 && <span role="status" data-testid="logs-chosen">{t('dashboards.logView.chosen', { count: chosen.size })}</span>}
         </div>
       )}
@@ -525,4 +550,11 @@ const TONE_TEXT: Record<Tone, string> = { string: 'text-fg-positive-contrast', n
 const LineText = memo(function LineText({ line, highlight }: { line: string; highlight: boolean }) {
   if (line.includes('\x1b') || !highlight) return <AnsiText line={line} />
   return <>{tonePieces(line).map((p, k) => (p.tone ? <span key={k} className={TONE_TEXT[p.tone]}>{p.text}</span> : p.text))}</>
+})
+
+/** A line written out as indented JSON, coloured where the panel asks for highlighting; a line that is not one stays plain. */
+const PrettyText = memo(function PrettyText({ line, highlight }: { line: string; highlight: boolean }) {
+  const plain = stripAnsi(line)
+  const pretty = prettyLine(plain)
+  return pretty !== plain && highlight ? <LineText line={pretty} highlight /> : <>{pretty}</>
 })

@@ -606,6 +606,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	counts := map[string]int{"critical": 0, "warning": 0, "info": 0}
 	kept := make([]map[string]interface{}, 0, len(reply.Issues))
 	notRead := map[string]string{}
+	endedNotChecked := ""
 	for _, issue := range reply.Issues {
 		ns, _ := issue["namespace"].(string)
 		sev, _ := issue["severity"].(string)
@@ -613,6 +614,13 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 		// answer is not narrowed, else its name in not_read. The nodes are no part of a namespace's answer, read or not, nor
 		// of a grant's that is limited to namespaces, which never lists them; nor is a list refused in other namespaces only.
 		unread := issue["kind"] == "Collector"
+		// the rows were read: only whether they are over was not, which is no list and no row
+		if unread && issue["reason"] == "EndedNotChecked" {
+			if !refusedElsewhere(issue, namespace) {
+				endedNotChecked, _ = issue["message"].(string)
+			}
+			continue
+		}
 		if unread && (namespace != "" || (severity != "" && sev != severity)) {
 			if list, _ := issue["name"].(string); (list != "nodes" || (namespace == "" && len(scope) == 0)) && !refusedElsewhere(issue, namespace) {
 				notRead[list], _ = issue["message"].(string)
@@ -630,7 +638,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 		kept, listedLast = policyViolationsLast(kept, len(notRead) == 0 && severity == "")
 	}
 	if shapeTo > 0 {
-		return shapedIssuesAnswer(reply.WindowMinutes, reply.GeneratedAt, namespace, scope, kept, notRead, listedLast, reply.Created, shapeTo)
+		return shapedIssuesAnswer(reply.WindowMinutes, reply.GeneratedAt, namespace, scope, kept, notRead, endedNotChecked, listedLast, reply.Created, shapeTo)
 	}
 	total := len(kept)
 	truncated := false
@@ -657,6 +665,9 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 		result["not_read_note"] = issuesNotReadNote
 	} else if total == 0 {
 		result["hint"] = "Nothing is failing in the checked scope right now (pods, workloads, nodes, PVCs, Warning events in the window)."
+	}
+	if endedNotChecked != "" {
+		result["ended_not_checked"] = endedNotChecked
 	}
 	if listedLast != "" {
 		result["listed_last"] = listedLast

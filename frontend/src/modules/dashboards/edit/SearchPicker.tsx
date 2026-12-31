@@ -32,6 +32,8 @@ interface Props {
   custom?: (text: string) => PickerItem | null
   // what the closed field shows for a value that is not among the items
   closedLabel?: (value: string) => string
+  // a row that opens other rows: picking it leaves the list open
+  keeps?: (value: string) => boolean
   // opens the list at once when it mounts (a row just added)
   autoOpen?: boolean
   disabled?: boolean
@@ -45,7 +47,7 @@ interface Props {
 // CustomDropdown has too many choices to scroll — metric names, label values, units. Same trigger and panel looks.
 export default function SearchPicker({
   items, value, onPick, placeholder, searchPlaceholder, ariaLabel, groupLabel, remote, onSearch, onOpen, loading, note, emptyText,
-  custom, closedLabel, autoOpen, disabled, testId, className = '', footer,
+  custom, closedLabel, keeps, autoOpen, disabled, testId, className = '', footer,
 }: Props) {
   const [open, setOpen] = useState(!!autoOpen)
   const [text, setText] = useState('')
@@ -75,6 +77,11 @@ export default function SearchPicker({
     const item = shown[i]
     if (!item) return
     onPick(item.value)
+    if (keeps?.(item.value)) {
+      setActive(0)
+      input.current?.focus()
+      return
+    }
     setOpen(false)
     // the next opening starts over: an empty search, what a caller reads for it, and the first row
     if (text) onSearch?.('')
@@ -170,6 +177,8 @@ export default function SearchPicker({
                     <span className="flex items-baseline gap-2">
                       <span className="truncate font-mono">{item.label}</span>
                       {item.hint && <span className="shrink-0 text-xs text-fg-neutral-muted">{item.hint}</span>}
+                      {item.code && <span className="shrink-0 text-xs text-fg-neutral-muted">{item.code}</span>}
+                      {item.aside && <span className="ml-auto shrink-0 pl-2 text-xs text-fg-neutral-muted">{item.aside}</span>}
                     </span>
                     {item.detail && <span className={`block truncate ${item.recommended ? 'text-fg-brand-contrast' : 'text-fg-neutral-muted'}`}>{item.detail}</span>}
                   </span>

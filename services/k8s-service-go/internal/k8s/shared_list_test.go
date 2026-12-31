@@ -342,15 +342,24 @@ func identUses(t *testing.T, dir string, names ...string) map[string]map[string]
 
 // One function changes whom a request reads the cluster as, and only the shared list reads call it: the mark it puts
 // on a context is read by the clientset of the cluster alone, and the kubeast:cache clientset is taken by nothing else.
+// The applications' read for everyone lists Rollouts with the list-only client (readAppPages, appOwnerByName): each
+// person's answer is cut to what their own reviews allow (appView.takes, allowed).
 func TestOnlyTheSharedListReadsReadAsKubeastCache(t *testing.T) {
-	inK8s := identUses(t, ".", "readsAsCacheKey", "readsAsCache", "listClient", "listDynamic", "listDynamicCtx", "listOnlyDynamic", "SharedListReader")
+	inK8s := identUses(t, ".", "readsAsCacheKey", "readsAsCache", "listClient", "listDynamic", "listDynamicCtx", "listOnlyDynamic", "SharedListReader",
+		"appBundleOf", "appSetsOf", "appOwnerByName", "ownerByName")
 	wantK8s := map[string]map[string]int{
 		"readsAsCacheKey": {"SharedListReader": 1, "readsAsCache": 1},
 		"readsAsCache":    {"clientsetCtx": 1, "listDynamicCtx": 1},
 		"listClient":      {"type clientBundle": 1, "buildClientBundle": 1, "sharedListAccess": 1, "clientsetCtx": 1},
-		"listDynamic":     {"type clientBundle": 1, "buildClientBundle": 1, "sharedListAccess": 1, "listDynamicCtx": 2},
+		"listDynamic": {"type clientBundle": 1, "buildClientBundle": 1, "sharedListAccess": 1, "listDynamicCtx": 2,
+			"readAppPages": 1, "appOwnerByName": 1},
 		"listDynamicCtx":  {"ListResources": 1, "GetVPAs": 1, "GetAllVPAs": 1},
 		"listOnlyDynamic": {"buildClientBundle": 1, "listDynamicCtx": 1},
+		// what is read for everyone is handed out here only: a new caller has to cut it by the person's reviews too
+		"appBundleOf":    {"appView.bundlesOf": 1},
+		"appSetsOf":      {"appView.gatherSets": 1},
+		"appOwnerByName": {"ownerByName": 3},
+		"ownerByName":    {"fetchAppOwners": 1},
 	}
 	for name, want := range wantK8s {
 		if got := inK8s[name]; !maps.Equal(got, want) {

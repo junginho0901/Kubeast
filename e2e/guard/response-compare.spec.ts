@@ -48,6 +48,18 @@ test.describe('the response comparison', () => {
     expect(cells.filter((c) => /\[\/n\/(a|b)\]/.test(c))).toEqual([])
   })
 
+  test('a field only the new build gives its rows names no row: they stay paired, and what differs is still found', () => {
+    const old = answer(rows('a', 'b'))
+    const withUid = (...names: string[]) => ({ items: rows(...names).items.map((r) => ({ ...r, uid: `u-${r.name}` })) })
+    expect(sortCells(old, answer(withUid('a', 'b')), old).real.map((d) => `${d.kind} ${d.cell}`)).toEqual(['added $.items[/n/a].uid', 'added $.items[/n/b].uid'])
+
+    const changed = withUid('a', 'b')
+    changed.items[1].phase = 'Failed'
+    expect(sortCells(old, answer(changed), old).real.map((d) => d.cell)).toContain('$.items[/n/b].phase')
+    expect(sortCells(old, answer(withUid('b', 'a')), old).real.map((d) => d.cell)).toContain('$.items.$order')
+    expect(sortCells(answer(withUid('a', 'b')), old, answer(withUid('a', 'b'))).real.map((d) => `${d.kind} ${d.cell}`)).toEqual(['removed $.items[/n/a].uid', 'removed $.items[/n/b].uid'])
+  })
+
   test('rows in another order are a real difference in the order cell only', () => {
     const s = sortCells(answer(rows('a', 'b')), answer(rows('b', 'a')), answer(rows('a', 'b')))
     expect(s.real.map((d) => d.cell)).toEqual(['$.items.$order'])

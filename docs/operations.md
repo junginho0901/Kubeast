@@ -102,6 +102,7 @@ The guard checks console changes to tracked objects.
   - The route checks permissions first. A caller without permission gets 403. The response contains no Application name, and there is no `k8s.gitops.refuse` row.
 
 The annotation counts only when it points to the object itself; annotations copied along through a pod template are ignored.
+An object without a namespace (a ClusterRole, a StorageClass, a PersistentVolume) counts too: Argo CD writes its Application's destination namespace in the annotation, and that part is not compared. Argo CD does not annotate CRDs, so a CRD counts as unmanaged.
 Installations that still use the label method (`app.kubernetes.io/instance` or `application.instanceLabelKey` in `argocd-cm`) set that key in `instanceLabel`.
 Helm release operations and creating new objects are not covered. A node's cordon, uncordon and drain are refused like any other write when Argo CD manages that Node.
 
@@ -147,7 +148,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
   - The workload aggregation asks OpenCost for `namespace,controller`, so each row knows its Namespace.
   - **Users with a Namespace-scoped grant get only those Namespaces' rows** (`scoped: true`), and the totals come from those rows only.
   - Allocations are **read by impersonating the signed-in user, so the target cluster's RBAC is the ceiling**.
-    - The default `kubeast:viewer` (Read) has only `view` + `kubeast:cluster-reader`, without `services/proxy`. So the cluster refuses with 403, for the Prometheus proxy too.
+    - The default `kubeast:viewer` (Read) has only `view` + `kubeast:cluster-reader`, without `services/proxy`. So the cluster refuses with 403, for the Prometheus proxy too. The refusal is shown in the cluster's own words, which name the store's Service, port and Namespace, so that an administrator knows which one to open. It holds no address and no data of the store.
     - Reads work from `kubeast:operator` (Write, `edit`) up.
     - To open it to Read, list that cluster's OpenCost and Prometheus Services in the chart value `auth.impersonation.viewerProxyServices`. Then render and apply the Role, which allows only GET on `<service>:<port>` in that Namespace.
   - The response cache is 60 seconds **per user (identity)**. OpenCost discovery (which Service) is done with the overview cache identity and kept for 10 minutes (5 minutes when nothing was found).

@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '../../i18n/locales/en.json'
 import { ClusterContext } from '@/contexts/ClusterContext'
 import { setCurrentClusterRef } from '@/services/clusterRef'
+import { api } from '@/services/api'
 import { ResourceDetailContext, type ResourceDetailTarget } from '../ResourceDetailContext'
 import ResourceDetailDrawer from '../ResourceDetailDrawer'
 import ConfirmProvider from '../ConfirmProvider'
@@ -21,6 +22,8 @@ const got = vi.hoisted(() => ({
   editor: null as null | { onApply: (yaml: string, opened: string) => Promise<boolean>; onDirtyChange: (dirty: boolean) => void },
   window: null as unknown,
   applied: vi.fn(),
+  argo: true,
+  told: null as unknown,
 }))
 
 vi.mock('@/components/ui/Dialog', async () => {
@@ -41,6 +44,7 @@ vi.mock('./ResourceDetailHeader', () => ({ ResourceDetailHeader: (p: NonNullable
 vi.mock('../YamlEditor', () => ({ default: (p: NonNullable<typeof got.editor>) => { got.editor = p; return null } }))
 vi.mock('./ConfigStorageInfo', () => ({ default: () => null }))
 vi.mock('./PolicyViolations', () => ({ default: () => null }))
+vi.mock('./NamespaceInfo', () => ({ default: () => null }))
 vi.mock('./useResourceYaml', async () => {
   const { useState } = await import('react')
   return {
@@ -54,8 +58,8 @@ vi.mock('./useResourceYaml', async () => {
 vi.mock('./drawerFocus', () => ({ useDrawerFocus: () => () => {} }))
 vi.mock('@/hooks/useCanCreate', () => ({ useCanI: () => true }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true }) }))
-vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: { gitops: { argocd: { enabled: true, mode: 'warn', trackingAnnotation: 'argocd.argoproj.io/tracking-id' } } } }) }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (s: { source?: string } | null) => { if (s?.source === 'ResourceDetailDrawer') got.told = s } }))
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: { gitops: { argocd: { enabled: got.argo, mode: 'warn', trackingAnnotation: 'argocd.argoproj.io/tracking-id' } } } }) }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -79,8 +83,8 @@ function screen(target: ResourceDetailTarget | null) {
           createElement(ResourceDetailDrawer, { tabs: consoleModule.drawerTabs ?? [] }))))))
 }
 
-async function onYamlTab(): Promise<Mounted> {
-  const view = await mount(screen(object('web')))
+async function onYamlTab(target = object('web')): Promise<Mounted> {
+  const view = await mount(screen(target))
   await act(async () => { got.header!.onTabChange('yaml') })
   await view.settle()
   return view
@@ -100,6 +104,35 @@ describe('the drawer\'s questions and the object it shows', () => {
     expect(got.window).toBeNull()
     expect(close).not.toHaveBeenCalled()
     await view.unmount()
+  })
+
+  it('asks the Argo CD question for a Namespace, whose own view loads it', async () => {
+    const read = vi.spyOn(api, 'getResourceJson').mockResolvedValue({ apiVersion: 'v1', kind: 'Namespace',
+      metadata: { name: 'shop', annotations: { 'argocd.argoproj.io/tracking-id': 'web:/Namespace:argocd/shop' } } })
+    const view = await onYamlTab({ kind: 'Namespace', name: 'shop', rawJson: { name: 'shop' } })
+    await act(async () => { void got.editor!.onApply('a: 1', 'a: 0') })
+    await view.settle()
+    expect(got.window).toBe('Managed by Argo CD')
+    await view.unmount()
+    read.mockRestore()
+  })
+
+  it('tells the chat the same of a Namespace with Argo CD on as with it off', async () => {
+    const read = vi.spyOn(api, 'getResourceJson').mockResolvedValue({ apiVersion: 'v1', kind: 'Namespace', metadata: { name: 'shop' } })
+    const told = async (argo: boolean) => {
+      got.argo = argo
+      client.clear()
+      const view = await mount(screen({ kind: 'Namespace', name: 'shop', rawJson: { name: 'shop' } }))
+      await view.settle()
+      const said = got.told
+      await view.unmount()
+      return said
+    }
+    const off = await told(false)
+    const on = await told(true)
+    expect(read).toHaveBeenCalled()
+    expect(on).toEqual(off)
+    read.mockRestore()
   })
 
   it('the Argo CD question closes as Cancel and nothing is applied', async () => {

@@ -44,7 +44,7 @@ func TestNamespaceGate_WhatALimitedGrantMayAsk(t *testing.T) {
 		noNamespace, own, another string
 	}{
 		// They stay inside the grant by themselves, so naming none is a question they can answer.
-		{[]string{"k8s_find_resource", "issues", "cost", "gitops_status", "storage_summary", "get_cluster_overview"}, passes, passes, outside},
+		{[]string{"k8s_find_resource", "issues", "cost", "gitops_status", "storage_summary", "get_cluster_overview", "applications"}, passes, passes, outside},
 		// No object data: a namespace says nothing to them.
 		{[]string{"k8s_explain", "clusters_list"}, passes, passes, passes},
 		// One object of one namespace.

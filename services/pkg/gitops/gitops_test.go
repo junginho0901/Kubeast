@@ -1,6 +1,9 @@
 package gitops
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestDetectTrackingAnnotation(t *testing.T) {
 	cfg := Config{Enabled: true, Mode: ModeWarn, TrackingAnnotation: DefaultTrackingAnnotation}
@@ -26,6 +29,37 @@ func TestDetectTrackingAnnotation(t *testing.T) {
 		o.Annotations = map[string]string{DefaultTrackingAnnotation: bad}
 		if r := cfg.Detect(o); r.Managed {
 			t.Errorf("malformed %q must not match: %+v", bad, r)
+		}
+	}
+}
+
+func TestDetectTrackingIDWithAndWithoutNamespace(t *testing.T) {
+	cfg := Config{Enabled: true, Mode: ModeWarn, TrackingAnnotation: DefaultTrackingAnnotation}
+	const approve = "cert-manager-controller-approve:cert-manager-io"
+	cases := []struct {
+		name, group, kind, namespace, object, id string
+		managed                                  bool
+	}{
+		{"cluster-scoped, marked with the destination namespace", "storage.k8s.io", "StorageClass", "", "gp3", "infra:storage.k8s.io/StorageClass:argocd/gp3", true},
+		{"cluster-scoped, a colon in the name", "rbac.authorization.k8s.io", "ClusterRole", "", approve, "infra:rbac.authorization.k8s.io/ClusterRole:cert-manager/" + approve, true},
+		{"namespaced, a colon in the name", "rbac.authorization.k8s.io", "Role", "kube-system", "cert-manager:leaderelection", "infra:rbac.authorization.k8s.io/Role:kube-system/cert-manager:leaderelection", true},
+		{"cluster-scoped, no destination namespace", "rbac.authorization.k8s.io", "ClusterRole", "", "viewer", "infra:rbac.authorization.k8s.io/ClusterRole:/viewer", true},
+		{"namespaced, another namespace", "", "ConfigMap", "b", "cm", "x:/ConfigMap:a/cm", false},
+		{"namespaced, no namespace in the mark", "", "ConfigMap", "b", "cm", "x:/ConfigMap:/cm", false},
+		{"namespaced, more after the name", "", "ConfigMap", "b", "cm", "x:/ConfigMap:b/cm:more", false},
+		{"cluster-scoped, another name", "storage.k8s.io", "StorageClass", "", "gp2", "infra:storage.k8s.io/StorageClass:argocd/gp3", false},
+		{"cluster-scoped, another kind", "rbac.authorization.k8s.io", "ClusterRole", "", "gp3", "infra:storage.k8s.io/StorageClass:argocd/gp3", false},
+	}
+	for _, tc := range cases {
+		o := Object{Group: tc.group, Kind: tc.kind, Namespace: tc.namespace, Name: tc.object,
+			Annotations: map[string]string{DefaultTrackingAnnotation: tc.id}}
+		want := Result{}
+		if tc.managed {
+			app, _, _ := strings.Cut(tc.id, ":")
+			want = Result{Managed: true, App: app, Method: "annotation"}
+		}
+		if r := cfg.Detect(o); r != want {
+			t.Errorf("%s: %+v, want %+v", tc.name, r, want)
 		}
 	}
 }

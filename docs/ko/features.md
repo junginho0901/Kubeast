@@ -180,7 +180,7 @@
     - 네임스페이스 안의 파드와 워크로드가 모두 최근 15분 안에 만들어졌다면 생성이나 최초 롤아웃 시각만으로는 원인을 구별하기 어렵습니다. 이 경우 해당 `changed_near` 항목을 각 행에서 빼고 `summary.fresh`에 한 줄로 요약합니다. 이후의 변경은 원래 행에 남기며, 이 처리를 위해 k8s-service가 추가 조회를 하지는 않습니다.
     - 다른 질문과 플로팅 채팅, MCP 서버는 기존 방식으로 동작합니다. 설정을 끄면 지시·도구·루프·답변이 이전과 바이트 단위까지 같습니다.
   - **규칙 카드**(`ai.ruleCards`, `investigations` 기본 켬 · `chat` 기본 꺼짐): `chat`을 켜면 카드가 아는 고장(`OOMKilled`·`ImagePullBackOff` 같은 이유나 알림 이름)을 적은 질문에 그 턴의 카드가 최대 두 장 추가됩니다. 카드는 해당 고장의 원인을 자주 찾는 확인 순서와 각 확인에 사용할 도구로 구성하며, 그 턴에 제공된 도구만 적습니다. 기본 카드는 고장 종류마다 하나씩 제공되며(`app/services/rule_cards.json`), `cards`로 카드를 추가하거나 바꾸고 `remove`로 기본 종류를 제거합니다. `investigations`는 알림 조사에 같은 기능을 적용합니다([AI 알림](ai-alerts.md)). `symptoms`를 켜면(기본 꺼짐) `HighErrorRate` 같은 알림 이름이나 "요청이 느려요" 같은 구절로도 카드를 고릅니다(영어·한국어). 구절은 대상과 상태가 한 문장에 있거나 두 단어 이상이어야 하며, 한 단어만으로는 고르지 않습니다. `error_rate`·`latency`·`resource_pressure` 카드가 추가됩니다. `cards`의 카드에도 `symptoms`를 지정할 수 있습니다. `alerts`에는 이름을, `phrases`에는 각 항목의 `subject` 목록과 `state` 목록을 지정하며, 필요하면 `unless` 목록도 지정합니다. 카드당 구절은 8개, 목록당 항목은 80개, 항목 하나는 다섯 단어까지입니다. `symptoms`만 있는 카드는 기능을 끄면 제외됩니다.
-  - 읽기 도구 53종은 다음과 같습니다.
+  - 읽기 도구 54종은 다음과 같습니다.
     - 이름 조각이나 레이블로 여러 종류와 네임스페이스를 한 번에 찾는 `k8s_find_resource`
     - API 스키마를 조회하는 `k8s_explain`
     - 죽은 컨테이너의 직전 로그(`previous`), 기간, 전체 컨테이너, 텍스트 필터를 지원하는 Pod 로그
@@ -240,7 +240,8 @@
     - `network_flows` — 클러스터의 Hubble Relay가 확인한 네임스페이스·파드·워크로드의 최근 연결을 확인합니다. 연결별로 합치고, 차단 이유와 판정한 정책을 붙입니다([최근 흐름](#최근-흐름-hubble)).
     - `network_drops` — Hubble 에이전트가 센 네임스페이스·파드·워크로드의 차단 수를 클러스터의 Prometheus에서 사유·상대별로 확인합니다. 최대 1일 전까지 조회합니다([네트워크 차단](#네트워크-차단-hubble-지표)).
     - `network_top_flows` — EKS 클러스터의 Network Flow Monitor에서 네임스페이스·파드·워크로드가 가장 많이 주고받은 상대나 재전송·재전송 시간 초과가 가장 많은 상대를 확인합니다([상위 통신](#상위-통신-network-flow-monitor)).
-    - `resource_graph` — 네임스페이스 객체와 그 연결. 파드가 10개 넘는 소유자의 정상 파드는 화면처럼 개수를 단 노드 하나로 — `features.callGraph`를 켜면(기본 꺼짐) `include: ["calls"]`가 지금부터 거꾸로 `since`, 또는 고정 구간 `since_time`–`until_time`(`anomaly_rank`와 같은 읽기) 동안 트레이스 서비스 그래프 지표와 Hubble 지표로 누가 누구를 부르는지, 부르는 쪽이 멀쩡한 고장 워크로드부터 놓은 목록, 그 사이 원인 → … → 증상 경로를 더하고, 알림 조사는 여러 워크로드가 같이 고장 나면 이것을 읽음. `features.callGraph.clientLatency`도 켜면(기본 꺼짐) 호출마다 부른 쪽이 잰 p90을 받은 쪽 p90 옆에 붙이고, 받은 쪽이 일한 것보다 부른 쪽이 훨씬 오래 기다린 호출을 따로 적어 느린 호출의 시간이 어느 쪽에서 쓰였는지 보임. MCP 도구 목록에는 `features.callGraph.enabled`가 켜져 있을 때만 그 인자가 나오고, 꺼져 있으면 그 인자를 넣은 호출도 인자 없이 감([클러스터 요구사항 §20](cluster-requirements.md#20-호출-관계-ai-resource_graph의-include-calls))
+    - `resource_graph` — 네임스페이스 객체와 그 연결. 파드가 10개 넘는 소유자의 정상 파드는 화면처럼 개수를 단 노드 하나로 — `features.callGraph`를 켜면(기본 꺼짐) `include: ["calls"]`가 지금부터 거꾸로 `since`, 또는 고정 구간 `since_time`–`until_time`(`anomaly_rank`와 같은 읽기) 동안 트레이스 서비스 그래프 지표와 Hubble 지표로 누가 누구를 부르는지, 부르는 쪽이 멀쩡한 고장 워크로드부터 놓은 목록, 그 사이 원인 → … → 증상 경로를 더하고, 알림 조사는 여러 워크로드가 같이 고장 나면 이것을 읽음. `features.callGraph.clientLatency`도 켜면(기본 꺼짐) 호출마다 부른 쪽이 잰 p90을 받은 쪽 p90 옆에 붙이고, 받은 쪽이 일한 것보다 부른 쪽이 훨씬 오래 기다린 호출을 따로 적어 느린 호출의 시간이 어느 쪽에서 쓰였는지 보임. MCP 도구 목록에는 `features.callGraph.enabled`가 켜져 있을 때만 그 인자가 나오고, 꺼져 있으면 그 인자를 넣은 호출도 인자 없이 감([클러스터 요구사항 §20](cluster-requirements.md#20-호출-관계-ai-resource_graph의-include-calls)). `group_by: "app"`을 주면 객체마다 앱 이름을 붙이고, 답 앞에 앱별 요약(종류별 객체 수, 정상이 아닌 수, 정상이 아닌 것이 많은 순서와 객체가 많은 순서로 50개)과 앱이 없는 객체 수, 알 수 없는 객체 수를 둡니다. 앱은 함께 배포한 것을 객체에 적힌 표시로 읽은 것이며([방법](#resource-graph-앱이나-레이블로-묶기)) 누가 배포했는지의 기록은 아닙니다. 요약에는 그 사람의 답에 있는 객체만 들어갑니다
+    - `applications` — Applications 화면이 읽는 것을 그 사람의 권한과 네임스페이스로 읽어, 앱마다의 상태를 답하고 `application`(이름이나 키)을 주면 그 앱의 객체를 답합니다. 수와 읽지 못한 것을 목록보다 앞에 둡니다(앱은 문제가 먼저인 차례로 50개까지, 객체는 200개까지이고 잘린 것은 전체 수로 알립니다). `unknown`(읽지 못함)과 `none`(멈췄거나 상태가 있는 것이 없음)은 따로이고 둘 다 정상이 아니며, 읽지 못한 종류의 수는 내지 않습니다. 찾지 못한 이름은 workload·Pod·Service·Ingress·PersistentVolumeClaim이 있는 앱 가운데 없다고 답하고(읽지 못한 것이 있으면 "읽은 것 안에는"), 다른 종류만 있는 앱은 키로 읽습니다. 여러 앱에 맞는 이름은 후보를 답합니다
     - `timeline` — Timeline 화면의 변경 이력. 네임스페이스·객체 하나·전체 네임스페이스의 이벤트와 롤아웃 리비전을 기간·이벤트 종류로 읽습니다. 숫자는 화면과 같게 유지합니다. 목록이 잘리면 "N개 중 최신 M개"라고 답하고, 롤아웃을 읽지 못하면 까닭을 함께 답하며, 한정된 권한으로 일부 네임스페이스를 읽지 못하면 `summary.not_read_in`에 표시합니다. `view: "changes"`에서는 기간(지정하지 않으면 지금 전 4시간) 동안 바뀐 항목을 최신순으로 최대 50개 반환합니다. 이벤트가 사라진 뒤에도 객체에 남는 변경은 다음과 같습니다: 롤아웃마다 앞 리비전과 비교한 이미지, 파드 템플릿의 다른 필드 이름, 추가, 삭제 또는 변경된 env·label·annotation 키, ConfigMap·Secret마다 마지막으로 쓴 시각과 field manager(메타데이터만 읽음), Helm 릴리스 리비전, HPA 크기 조정, 노드 생성과 상태 변화, Argo CD 동기화, 컨테이너 재시작과 이유. `ai.timelineChangesMore`를 켜지 않으면 새 리비전 없이 바뀐 레플리카 수(`kubectl scale` · 스케일 버튼), 지운 객체, 다른 종류(Service · NetworkPolicy 등)의 변경은 이 보기에 나오지 않습니다. 따라서 목록이 비어도 변경이 없다는 뜻은 아닙니다. 이런 스케일은 이벤트가 남아 있는 동안 이벤트 보기에 나옵니다(Deployment면 `ScalingReplicaSet`). `ai.timelineChangesMore`(기본 켬)이면 지정한 네임스페이스에서 기간 동안 만들어진 Job과 그것을 만든 CronJob·다른 컨트롤러·field manager(최신 15개, CronJob 하나에 최대 4개, 전체 항목을 셈), NetworkPolicy 쓰기, selector나 port를 정하는 manager의 Service 쓰기, Deployment의 레플리카 수 변경(스케일은 API 서버가 시각을 남기지 않아 ReplicaSet의 수가 정해진 시각), StatefulSet의 레플리카 수 쓰기도 반환합니다. 종류마다 목록 하나를 메타데이터만 추가로 읽습니다(Job, NetworkPolicy, Service, Deployment, 있을 수 있으면 StatefulSet). 시계보다 앞선 시각은 제외하고, 목록을 읽지 못한 종류는 이름과 함께 읽지 못했다고 답합니다. 네임스페이스를 지정하지 않으면 이 항목들은 읽지 않습니다. 값은 읽지 않습니다. 사용자가 목록을 읽지 못한 출처는 까닭과 함께 이름을 말하고 세지 않으며, 한정된 권한으로 일부 네임스페이스만 읽지 못한 출처는 나머지를 세고 해당 네임스페이스를 `summary.not_read_in`에 표시합니다. 출처는 하나씩 차례로 읽고, 같은 순간에 같은 질문은 한 번만 읽습니다. 네임스페이스를 지정하지 않으면 전체 네임스페이스의 재시작은 클러스터 전체 파드를 목록할 수 있는 사용자에게만 읽습니다. 그렇지 않으면 건너뛴 것으로 이름을 말합니다. 모델에 이 보기를 주고 "왜 깨졌나"에 먼저 보라고 채팅에 지시하는 기능은 `ai.timelineChanges`를 켰을 때만 사용합니다(기본 켬).
       - `ai.timelineChangesMore`에서 나오지 않음: 롤아웃 뒤 옛 ReplicaSet의 수가 정해진 뒤, 옛 파드의 종료 유예(`terminationGracePeriodSeconds`) + 1분 안에 발생한 Deployment 스케일(`kubectl scale`, HPA의 마지막 스케일은 HPA 줄에 표시). 롤아웃이 끝난 시점과 구별할 수 없기 때문입니다.
       - `ai.timelineChangesMore`에서 나오지 않음: 옛 ReplicaSet을 하나도 남기지 않고(`revisionHistoryLimit: 0`) 가장 새 ReplicaSet이 기간 안에 만들어진 Deployment의 스케일. 롤아웃이 끝난 시점을 알 수 없기 때문입니다. 두 경우 모두 이벤트(`view` 없음)에는 이벤트가 남아 있는 동안 `ScalingReplicaSet`으로 나옵니다.
@@ -400,7 +401,8 @@
   (권한이 없는 클러스터는 목록에도 표시하지 않습니다.)
 - 부하/장애 격리 — 클러스터별 클라이언트 풀(LRU) · 서킷 브레이커 · 헬스체크 ·
   rate limit · Prometheus 쿼리 캐시를 사용합니다.
-- Fleet — Core → Fleet(클러스터가 둘 이상일 때)은 접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 상태, 버전, Node, Pod, CPU, 메모리, 울리는 알림입니다. 클러스터 이름을 누르면 그 클러스터로 바꾸고 개요를 엽니다(읽지 못한 줄도 같습니다). 읽을 권한이 없는 칸은 "권한 필요", 답하지 않는 클러스터는 "연결 안 됨", 답하지 않는 메트릭 저장소는 "응답 없음"으로 표시하며 0으로 보이지 않습니다. 울리는 알림은 Kubeast가 받은 알림의 수라서, 알림을 Kubeast로 보내지 않는 클러스터도 0입니다. 화면을 열거나 Refresh를 누를 때 읽고, `≈`는 API 서버가 추정한 수, `≥`는 읽을 권한이 없는 Namespace를 뺀 수입니다. 표는 다른 목록처럼 페이지로 나뉘고, 아래 줄의 전체 수는 모든 클러스터를 셉니다.
+- Fleet — Core → Fleet(클러스터가 둘 이상일 때)은 접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 상태, 버전, Node, Pod, CPU, 메모리, 울리는 알림입니다. 클러스터 이름을 누르면 그 클러스터로 바꾸고 개요를 엽니다(읽지 못한 줄도 같습니다). 읽을 권한이 없는 칸은 "권한 필요", 답하지 않는 클러스터는 "연결 안 됨", 답하지 않는 메트릭 저장소는 "응답 없음", Kubeast의 자격 증명을 거절한 클러스터는 "자격 증명 거절"로 표시하며 0으로 보이지 않습니다. 울리는 알림은 Kubeast가 받은 알림의 수라서, 알림을 Kubeast로 보내지 않는 클러스터도 0입니다. 화면을 열거나 Refresh를 누를 때 읽고, `≈`는 API 서버가 추정한 수, `≥`는 읽을 권한이 없는 Namespace를 뺀 수입니다. 표는 다른 목록처럼 페이지로 나뉘고, 아래 줄의 전체 수는 모든 클러스터를 셉니다.
+- Fleet → Resources — 클러스터 열 개까지(`multicluster.maxClustersPerPanel`)의 Pod, Deployment, StatefulSet, DaemonSet을 표 하나에 보여 주고, 행마다 클러스터를 적습니다. 탭을 열거나 조건을 바꾸거나 Refresh를 누를 때 내 권한으로 읽고, 감시는 시작하지 않습니다. 30초 안에 같은 선택으로 돌아오면 읽은 것을 다시 보여 줍니다. 클러스터마다 고른 순서의 앞 500행을 주고, 그런 클러스터의 행이 빠졌을 수 있는 자리는 줄로 표시합니다. Pod가 10,000개, 다른 종류가 5,000개를 넘는 클러스터는 Namespace를 고르라고 알립니다. 누군가 Kubeast에서 이미 열어 둔 클러스터의 Pod에는 이 한도가 없습니다. 읽지 않았거나 다 읽지 못한 클러스터는 이름을 알려 줍니다. 읽지 못한 클러스터는 칸에 까닭을 적습니다("권한 필요", "사용 중", "응답 없음", "연결 안 됨", "업데이트 필요"). k8s-service 하나는 한 번에 클러스터 다섯 곳, 클러스터마다 두 건까지 읽습니다. 여러 사람이 큰 클러스터를 한꺼번에 열면 칸이 "사용 중"에 머물 수 있고, Namespace를 고르면 읽는 양이 줄어듭니다. 이름을 누르면 그 클러스터로 바꾸고 그 객체를 엽니다. 이 표에는 Application 필터가 없습니다.
 - 클러스터 스위처 — UI 상단에서 클러스터를 전환하며, 탭마다 URL 쿼리를 기반으로 독립적으로 동작합니다.
 - 커스텀 역할 — 리소스 단위 권한(`resource.*.read/create/edit/delete`)을 설정합니다. 목록·상세만 필요하면 `resource.objects.read`를 사용하고,
   메뉴 가시성(`menu.*`)과 AI 툴(`ai.tool.*`)도 설정합니다.
@@ -411,10 +413,10 @@
 | --- | --- | --- | --- |
 | **Pending** | 가입·SSO 직후 기본값 | 없음 — 로그인은 되지만 API는 403 | — |
 | **Member** | 계정 등급 | 전역 권한 없음, **클러스터별 부여로만** 접근 | `kubeast:authenticated`(권한 없음) |
-| **Read** | 클러스터별 | 메뉴 10개 · `resource.*.read`(아래 **읽기 API**의 라우트가 묻는 권한: 목록·상세, 비용 `resource.cost.read`와 자기 권한을 묻는 다른 읽기. 클러스터가 보여 주는 것은 오른쪽 칸을 따릅니다) · Helm 읽기(권한 키는 있지만 Release 기록이 Secret이라 클러스터가 거부 — 오른쪽 칸 참고) · 컨테이너 안 로그 파일 읽기(`resource.pod.logfile`, 기능을 켰을 때) · AI 채팅의 읽기 도구 53종(`ai.tool.<읽기 도구>`)과 MCP 연결(`ai.mcp.use`) — 쓰기 도구는 없음 | `kubeast:viewer` = `view` + `kubeast:cluster-reader`. `view`는 Secret과 `services/proxy`를 제외하므로, Secret과 Helm 릴리스(Secret에 저장)는 클러스터가 거부하고 화면에는 권한 안내가 뜹니다. API 서버 프록시로 읽는 Prometheus·OpenCost(최적화 사용량·스토리지 분석·비용·드로어 메트릭)는 차트 값 `auth.impersonation.viewerProxyServices`에 적은 Service만 **GET으로** 열립니다. 허용은 그 Namespace의 Role로 주고, 이름은 정확히 `<service>:<port>`로 적으며, 다른 Service·POST·NS 범위 부여는 계속 거부됩니다([설정](configuration.md)의 values 주석). 적지 않으면 거부됩니다(프록시는 `kubeast:operator`=`edit`부터 허용) |
+| **Read** | 클러스터별 | 메뉴 10개 · `resource.*.read`(아래 **읽기 API**의 라우트가 묻는 권한: 목록·상세, 비용 `resource.cost.read`와 자기 권한을 묻는 다른 읽기. 클러스터가 보여 주는 것은 오른쪽 칸을 따릅니다) · Helm 읽기(권한 키는 있지만 Release 기록이 Secret이라 클러스터가 거부 — 오른쪽 칸 참고) · 컨테이너 안 로그 파일 읽기(`resource.pod.logfile`, 기능을 켰을 때) · AI 채팅의 읽기 도구 54종(`ai.tool.<읽기 도구>`)과 MCP 연결(`ai.mcp.use`) — 쓰기 도구는 없음 | `kubeast:viewer` = `view` + `kubeast:cluster-reader`. `view`는 Secret과 `services/proxy`를 제외하므로, Secret과 Helm 릴리스(Secret에 저장)는 클러스터가 거부하고 화면에는 권한 안내가 뜹니다. API 서버 프록시로 읽는 Prometheus·OpenCost(최적화 사용량·스토리지 분석·비용·드로어 메트릭)는 차트 값 `auth.impersonation.viewerProxyServices`에 적은 Service만 **GET으로** 열립니다. 허용은 그 Namespace의 Role로 주고, 이름은 정확히 `<service>:<port>`로 적으며, 다른 Service·POST·NS 범위 부여는 계속 거부됩니다([설정](configuration.md)의 values 주석). 적지 않으면 거부됩니다(프록시는 `kubeast:operator`=`edit`부터 허용) |
 | **Write** | 클러스터별 | `menu.*` · 리소스 생성/수정/삭제 · CronJob suspend/trigger · Secret 값 보기 · 로그 파일 읽기 · Helm rollback/upgrade/test · AI 툴 전부(`ai.tool.*`, 쓰기 도구 포함, 아래 Admin 전용 목록은 빼고) · MCP 연결 | `kubeast:operator` = `edit` + viewer |
 | **Admin** | 계정 등급(`*`) 또는 클러스터별 | 전부 — 관리자 메뉴, 모든 클러스터(나중에 등록한 것 포함) | `kubeast:admin` = `cluster-admin` |
-| 커스텀 | 클러스터별 | 고른 권한만(만드는 사람이 가진 권한 안에서) | `kubeast:role:<이름>` — 클러스터가 이 그룹을 바인딩하기 전에는 모든 호출이 403입니다(`auth.impersonation.customRoles`). 화면의 권한 없음 배너와 역할 만들기 창에 이 그룹 이름이 나옵니다 |
+| 커스텀 | 클러스터별 | 고른 권한만(만드는 사람이 가진 권한 안에서) | `kubeast:role:<이름>` — 클러스터가 이 그룹을 바인딩하기 전에는 모든 호출이 403입니다(`auth.impersonation.customRoles`). 역할 만들기 창에 이 그룹 이름이 나옵니다. 권한 없음 배너에는 그룹 이름도 차트 값도 나오지 않으므로, 커스텀 역할을 가진 사람에게 모든 페이지에서 배너가 뜨면 이 바인딩을 확인하세요 |
 
 - Admin만 되는 것: Pod exec · Node shell · cordon/drain · 워크로드 rollback · Helm uninstall · Cluster Hygiene 보고서입니다.
   `resource.pod.exec`·`resource.node.cordon/drain/shell`·`resource.workload.rollback`·`resource.helm.uninstall`·`resource.hygiene.scan`은 Write에 없으므로, 필요하면 커스텀 역할에 넣으세요.
@@ -439,6 +441,7 @@
   - `k8s_cordon_node`, `k8s_cronjob_suspend`, `k8s_cronjob_trigger`는 Cordon, Suspend, Run now 버튼을 해당 라우트로 누르며 `resource.node.cordon`, `resource.cronjob.suspend`, `resource.cronjob.trigger`가 필요합니다. 버튼 권한만 가진 역할도 화면에서 가능한 작업을 AI로 수행할 수 있습니다. Node의 YAML 적용은 화면과 AI 모두 `resource.node.edit`을 확인하며, 클러스터 RBAC이 해당 역할의 그룹에 노드 patch를 허용하면(`edit`은 허용하지 않습니다) 다른 필드처럼 `spec.unschedulable`도 바꿀 수 있습니다.
   - `<kind>`는 화면이 사용하는 이름(`permResource`)입니다. kind를 소문자로 쓴 경우, `hpa`·`vpa`·`pdb`·`pv`·`pvc`·`crd`, 자체 이름이 없는 kind는 `customresource`입니다. 커스텀 리소스 API는 Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다루며, 자기 권한이 있는 종류(Gateway API, VPA, Policy Reports)는 그 권한을 묻습니다.
   - 호출이 가리키는 kind를 모두 확인합니다. 쉼표로 나열한 kind, 매니페스트의 각 문서, List의 items가 모두 해당합니다. `all`·`api-extensions`·`gateway-api`와 읽을 수 없는 매니페스트에는 `resource.*.<verb>`가 필요합니다. CRD가 정한 짧은 이름이나 카테고리는 `customresource`로 확인합니다.
+  - 종류를 적는 쓰기는 kubectl에 종류마다 온전한 이름(`pods.v1.`, `deployments.apps`)을 넘깁니다. 카테고리(`all`, `api-extensions`, `gateway-api` 등)는 받지 않습니다. 카테고리나 클러스터 목록에 종류로 없는 낱말은 거절하며, 종류를 하나씩 적어 다시 부릅니다. `<이름>.<그룹>`은 그룹 이름을 끝까지 적어 클러스터 목록에 있는 종류여야 하며, kubectl에는 목록에서 찾은 `<복수형>.<버전>.<그룹>`을 넘깁니다. 사용자 정의 타입의 쓰기 결과에는 그 타입과 클러스터 전체인지가 적힙니다. 한 종류의 객체를 모두 지우는 일은 목록을 새로 읽고 정합니다. 어떤 API 그룹이 답하지 않는다고 kubectl이 알릴 때도 읽힌 그룹을 적은 타입은 그대로 지우고, 그룹 없이 적은 타입(`pods`, `deploy` 같은 기본 낱말은 제외)과 답하지 않는 그룹의 타입은 거절합니다. 새 클러스터는 그런 그룹을 말없이 목록에서 뺄 수 있습니다. 그때 그룹 없이 적은 타입은 읽힌 그룹에서 찾고, 결과에 그 타입을 적습니다. 목록을 전혀 읽지 못하는 동안에는 거절합니다.
   - 화면에서 권한을 묻는 읽기에는 다음 권한이 필요합니다. `k8s_get_pod_logs`, `logsearch`, `logs_*` 도구, `alerts_list`: `resource.pod.read`; `helm_read`: `resource.helm.read`; `cost`: `resource.cost.read`; `policy_reports`: `resource.policyreport.read`; `network_policy_check`, `network_policy_effective`: `resource.networkpolicy.read`; `network_*` 흐름 도구: `resource.networkflow.read`; `logfiles`: `resource.pod.logfile`; `alerts_inbox`: `resource.pod.read`; `hygiene`, `hygiene_history`: `admin.hygiene.read`; `audit_search`·`ai_usage`·`audit_integrity`: `admin.audit.read`; `access_review`: `admin.review.read`; `access_requests`: `admin.users.update`; `investigations`: `admin.investigations.read`; `ai_models`: `admin.ai_models.*`; `session_recordings`: `admin.sessions.read`; `nodes_*` 도구: `admin.nodes.read`. `alert_investigate`에는 버튼이 묻는 `resource.alert.investigate`와 `resource.pod.read`가 모두 필요합니다.
   - 나머지 읽기 도구에는 뒤의 목록·상세와 같이 `resource.objects.read`가 필요합니다(아래 읽기 API). 이후 요건은 클러스터 RBAC이 정합니다. `resource.*.read`에는 이 권한이 포함됩니다. Secret 값은 AI로 전달하지 않습니다.
   - `k8s_get_available_api_resources`, `k8s_get_cluster_configuration`, `k8s_explain`, `can_i`, `clusters_list`는 답에 개체가 없으므로 추가 권한을 묻지 않습니다.
@@ -455,7 +458,7 @@
     - 둘 다 없는 커스텀 역할은 클러스터에서 무엇을 바인딩했는지와 관계없이 목록을 읽지 못하고, 권한 없음 안내에 필요한 권한이 표시됩니다. 역할 화면에서 만드는 새 역할은 만든 사람이 부여할 수 있으면 `resource.objects.read`를 선택한 상태로 시작하고, API로 만드는 역할은 입력한 내용 그대로 만듭니다.
     - v0.7.6으로 올리면 권한은 있지만 위 와일드카드가 없는 커스텀 역할에 `resource.objects.read`가 추가됩니다(마이그레이션 22). 기존에 읽을 수 있던 항목은 그대로 읽고 로그·Helm·Cost는 새로 열리지 않습니다. `admin.*` 키만 있는 역할은 클러스터에 부여된 경우에만 추가됩니다. 이 키는 클러스터가 아니라 페이지를 열기 때문입니다. 추가된 역할을 클러스터에서 받은 사람은 한 번 다시 로그인해야 합니다. 기존 토큰에는 이 권한이 없기 때문입니다.
   - `menu.*`는 사이드바 그룹별 메뉴 표시만 제어합니다. 역할 창에도 이 범위가 표시됩니다. 메뉴가 숨겨져도 주소로 화면을 열거나 AI로 읽을 수 있으며, 실제 접근은 앞서 설명한 읽기 권한과 클러스터가 허용하는 범위로 제한됩니다. 기본 역할은 모두 `menu.*`를 가지므로 메뉴 그룹을 숨길 수 있는 대상은 커스텀 역할뿐입니다.
-    - Core(Overview·Cluster View·Infra Map·Monitoring·Alerts·Cost·AI Chat·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
+    - Core(Overview·Cluster View·Infra Map·Monitoring·Alerts·Cost·AI Chat·Applications·Resource Graph·Change History·Advanced Search)는 `menu.dashboard`입니다. Alerts·Cost·AI Chat은 해당 기능을 켰을 때만 나타납니다.
     - Cluster와 Custom resources에는 `menu.cluster`가 필요합니다.
     - Workloads·Storage·Network·Gateway·GPU·Security·Configuration·Helm에는 각각 같은 이름의 키가 필요합니다.
     - Admin은 각 관리 화면의 권한이 있는 사람에게 표시됩니다(`frontend/src/utils/adminAccess.ts`: User Management `admin.users.read`, Audit Logs `admin.audit.read`, Role Management `admin.roles.create/update/delete` 중 하나 …). 따라서 관리 권한 일부만 가진 커스텀 역할은 해당 화면만 보고 엽니다. 관리 권한은 화면만 열고 클러스터는 열지 않습니다. 모든 클러스터에 접근하는 권한은 `*`뿐입니다. 권한이 없는 클러스터에서 전역 관리 키로 열리는 것은 해당 화면이 읽는 내용뿐입니다. `admin.hygiene.*`는 Cluster Hygiene, `admin.clusters.create`·`.update`는 클러스터 편집 창의 저장소 상태와 `/cluster/features`를 엽니다. 세션 녹화는 클러스터를 넘는 예외입니다([자세히](security-audit.md#세션-기록-exec--노드-셸)).
@@ -477,7 +480,7 @@
   - 지도는 콘솔의 포커스 테두리와 함께 키보드 포커스를 받습니다. 화살표 키로 칸 사이를 이동하고 Enter로 해당 노드의 화면을 엽니다. 화면 읽기 프로그램은 이동한 칸을 읽습니다.
 - **Resource Graph**는 파드가 10개 넘는 소유자(ReplicaSet·StatefulSet·DaemonSet·Job)의 파드를 묶습니다. 정상이고 선이 같은 파드는 상자 하나("Running 98", 파드마다 점 하나)로 만들고, 상자의 선은 안에 있는 모든 파드의 선이며 선에 개수를 표시합니다. 정상이 아니거나 선이 다른 파드는 따로 그립니다. 머리줄에는 전체 파드 수(묶음·따로)를 표시합니다. host network를 쓰는 파드로 가는 NetworkPolicy 선은 점선과 따로 된 글로 그립니다(파드 상자에는 표시가 없습니다). AI의 `resource_graph`와 원인 요약은 그 파드에 정책이 적용되는지가 네트워크 플러그인에 달려 있다고 알립니다.
   - 워크로드의 파드가 마운트하거나 읽는 것 말고도, Ingress와 그 TLS Secret, 소유자가 없는 파드와 그 ServiceAccount를 선으로 잇습니다.
-  - StatefulSet이 파드마다 만든 PVC, generic ephemeral 볼륨의 PVC, 그 PV도 파드와 함께 묶습니다. Node·Instance로 묶는 방식은 그대로이며, 묶음은 그 경계를 넘지 않습니다.
+  - StatefulSet이 파드마다 만든 PVC, generic ephemeral 볼륨의 PVC, 그 PV도 파드와 함께 묶습니다. Node·Application·레이블로 묶은 경계는 그대로이며, 묶음은 그 경계를 넘지 않습니다.
   - 묶음을 누르면 그 소유자의 파드 전부(따로 그린 것도)가 카드 색별 개수·검색·문제 먼저로 나오고, 파드를 누르면 상세 창이 열립니다. 검색은 묶음 안의 파드도 찾습니다.
   - 창의 "그래프에 이 묶음 펼치기"나 "모두 펼치기"를 누르면 이전처럼 파드를 하나씩 그립니다. 파드가 2,000개를 넘으면 모두 펼치기 전에 한 번 확인합니다.
   - 파드는 500개씩 받아 짧은 줄로 저장하므로 파드가 많은 네임스페이스도 통째로 저장하지 않습니다.
@@ -516,19 +519,27 @@
     - "전체 네임스페이스" 조회는 목록의 네임스페이스를 하나씩 조회한 뒤 합칩니다.
     - Overview 개수도 해당 범위 안에서만 셉니다(`scoped: true`, 노드·PV는 0).
   - AI 도구와 MCP는 `namespace`를 반드시 받아야 합니다. 부여된 네임스페이스와 함께 주어도 `all_namespaces`는 거절하며, 클러스터 전체 도구(노드 메트릭·apply·create·API 목록·클러스터 설정)도 거절합니다.
-    - 다음 여덟 도구는 화면처럼 스스로 범위 안에서만 읽으므로 네임스페이스 없이도 됩니다: `issues`, `cost`, `k8s_find_resource`, `gitops_status`, `storage_summary`, `timeline`, `gpu`, `get_cluster_overview`. `get_cluster_overview`는 대시보드 개수를 답하고, 노드·PV는 세지 않은 값(null)을 반환합니다. `k8s_explain`과 `clusters_list`는 객체 데이터를 읽지 않습니다.
+    - 다음 아홉 도구는 화면처럼 스스로 범위 안에서만 읽으므로 네임스페이스 없이도 됩니다: `issues`, `cost`, `k8s_find_resource`, `gitops_status`, `storage_summary`, `timeline`, `gpu`, `applications`, `get_cluster_overview`. `get_cluster_overview`는 대시보드 개수를 답하고, 노드·PV는 세지 않은 값(null)을 반환합니다. `k8s_explain`과 `clusters_list`는 객체 데이터를 읽지 않습니다.
     - 네임스페이스와 그 Namespace 객체 밖의 것에는 도구가 "cannot be seen in this scope"(이 범위에서는 볼 수 없음)로 답합니다. `gpu`는 그 네임스페이스의 파드만 답하고 노드 숫자는 null입니다. `storage_summary`와 `resource_graph`의 볼륨과 StorageClass는 많아야 그 네임스페이스 클레임의 것이며(`storage_summary`는 PV·DeviceClass 목록을 싣지 않음), `timeline`의 변화에는 그 네임스페이스 파드가 지금 놓인 노드의 변화만 실립니다(아는 노드가 없으면 빼고 그렇다고 알립니다). 파드가 놓인 노드, ServiceAccount에 걸린 ClusterRole처럼 자기 객체에 매인 것은 그대로 말합니다.
   - 클러스터 쪽 신원은 `kubeast:role:<slug>` 그룹이므로 **각 네임스페이스에 RoleBinding을 묶기 전에는 클러스터가 거부합니다**.
     차트 `auth.impersonation.customRoles`에 `{name: Read, namespaces: [a, b], clusterRoles: [view]}`처럼 적으면 해당 RoleBinding이 렌더됩니다. 등록한 클러스터마다 적용해야 합니다.
   - 화면의 네임스페이스 선택기에는 부여된 네임스페이스만 표시합니다. 권한 없음 안내에는 "이 클러스터에서는 네임스페이스 a, b만"이 붙으며, 실시간 갱신도 네임스페이스별로 구독합니다. 클러스터 범위 종류는 클러스터 RBAC이 사용자의 list를 허용하면 구독 하나로 따라가고, 허용하지 않으면 해당 목록을 볼 수 있는 화면에서 위 안내를 표시합니다. 부여 범위로 좁혀 답하는 Namespace 목록도 같습니다.
   - `features.prometheus.namespaceScopedReads`를 켜면(alpha, 기본 꺼짐) `/prometheus/query`·`query_range`·`metrics`·`labels`와 AI 도구 `metrics_query`·`metrics_names`·`metrics_labels`가 네임스페이스로 한정된 권한을 거절하지 않고 답하며, 이 AI 도구는 `namespace` 없이도 됩니다.
     - k8s-service가 질의를 파싱해 모든 셀렉터에 질의가 가진 매처와 함께 `namespace=~"<권한의 네임스페이스>"`를 더하므로, 권한 밖 네임스페이스를 지정한 질의는 아무것도 고르지 못합니다. 메트릭 이름과 라벨 값은 그 네임스페이스의 시리즈에서만 나열합니다.
-    - 한정된 권한이 보는 것은 `namespace` 라벨이 자기 네임스페이스인 시리즈입니다. 이 라벨은 수집 설정이 붙이며, Prometheus Operator의 ServiceMonitor는 수집 대상 파드의 네임스페이스를 답니다. 그래서 exporter가 도는 네임스페이스(예: `monitoring`·`kube-system`)를 받은 사용자는 그 exporter가 내는 노드·클러스터 전체 값(node exporter·kube-state-metrics·Hubble 흐름)도 봅니다. exporter 네임스페이스 권한은 클러스터 전체 지표를 봐도 되는 사람에게만 주십시오.
+    - 한정된 권한이 보는 것은 `namespace` 라벨이 자기 네임스페이스인 시리즈입니다. 이 라벨은 수집 설정이 붙이며, Prometheus Operator의 ServiceMonitor는 수집 대상 파드의 네임스페이스를 답니다. 그래서 exporter가 도는 네임스페이스(예: `monitoring`·`kube-system`)를 받은 사용자는 그 exporter가 내는 노드·클러스터 전체 값(node exporter·kube-state-metrics·Hubble 흐름)도 봅니다. exporter 네임스페이스 권한은 클러스터 전체 지표를 봐도 되는 사람에게만 주십시오. 판단에는 이 라벨만 씁니다. 그 시리즈의 다른 라벨은 저장소에 있는 그대로 보입니다. 그래서 자기 네임스페이스의 시리즈가 통신 상대를 다른 라벨(서비스 메시의 `destination_namespace` 등)에 적어 두면 상대의 네임스페이스와 워크로드 이름이 보입니다. 다른 네임스페이스의 시리즈와 그 값은 보이지 않습니다.
     - PromQL이 아닌 질의, 그리고 이 파서가 받지 않는 함수(`info`·`limitk`·`sort_by_label` 같은 실험 함수)를 쓴 질의는 통째로 거절합니다. 메트릭 이름과 라벨 값은 저장소의 label API `match[]` 인자로 읽으므로 저장소가 이를 지원해야 하며, 무시하는 저장소는 모든 네임스페이스의 이름을 나열합니다.
-    - 스위치를 켜면 그 호출자의 모든 Prometheus 읽기가 좁혀지므로 세 곳이 달라집니다. Resource Graph의 네트워크 선과 드로어의 Network drops(Hubble 지표는 `namespace`가 아니라 `source_namespace`·`destination_namespace`에 네임스페이스를 둠)은 한정된 권한에 `no_metrics`로 답하고, 토큰이 알림의 네임스페이스로 한정되는 알림 조사는 Prometheus 도구 셋을 새로 받습니다. `exported_namespace` 라벨은 권한 판단에 쓰지 않습니다(수집 설정마다 뜻이 달라서, `honor_labels`).
+    - 스위치를 켜면 그 호출자의 모든 Prometheus 읽기가 좁혀지므로 세 곳이 달라집니다. Resource Graph의 네트워크 선과 드로어의 Network drops(Hubble 지표는 `namespace`가 아니라 `source_namespace`·`destination_namespace`에 네임스페이스를 둠)은 한정된 권한에 `no_metrics`로 답하고, 토큰이 알림의 네임스페이스로 한정되는 알림 조사는 Prometheus 도구 셋을 새로 받습니다. 콘솔의 읽기에서는 `exported_namespace` 라벨을 권한 판단에 쓰지 않습니다(수집 설정마다 뜻이 달라서, `honor_labels`).
     - 규칙·타깃·`/gpu/metrics`·알림 저장소는 계속 거절합니다. 콘솔 드로어는 전과 같이 전체 클러스터 권한이 필요하다고 안내합니다.
   - 외부 메트릭 저장소는 Kubeast 자격으로 읽으므로 클러스터 RBAC이 호출자를 볼 수 없습니다. 따라서 읽으려면 해당 클러스터의 `resource.pod.read`가 필요하며 로그 저장소도 같습니다. API 서버 프록시로 읽는 경로는 클러스터가 판단합니다.
   - Access Review 보고서와 CSV에 `namespaces` 열을 포함합니다.
+- **얹는 묶음(addon)**: 한 사람의 한 클러스터 역할 위에 정해진 권한 묶음을 더합니다. 역할은 그대로이고 Kubeast가 클러스터에서 대행하는 그룹도 그대로여서 클러스터의 RBAC은 바꾸지 않습니다. 묶음은 `dashboard-write`("Dashboard write") 하나이며 `resource.dashboard.write`와 대시보드를 바꾸는 AI 도구(`ai.tool.dashboards_assist`, `_create`, `_patch`, `_import_grafana`, `_restore`)를 담습니다.
+  - `resource.dashboard.write`는 저장된 보기, 재생 목록, 라이브러리 패널과 변수, Grafana 가져오기의 쓰기도 엽니다. `resource.dashboard.read`(누가 보는지는 역할이 정함)와 `resource.dashboard.manage`는 주지 않으므로 "다른 사람은 보기만"인 대시보드는 그대로입니다.
+  - `PUT /api/v1/auth/admin/users/{user_id}/cluster-addons/{cluster_id}`에 `{"addons": ["dashboard-write"]}`를 보내 정하고 `[]`로 뺍니다. `admin.users.update`가 필요하고, 자기 계정과 내가 갖지 않은 전역 권한을 가진 계정은 못 바꿉니다. 더할 때는 묶음의 모든 키를 클러스터 전체에서 가져야 하고(403, `code` `permission_ceiling`), 부여가 네임스페이스로 한정돼 있지 않아야 합니다(409, `grant_namespace_limited`). 뺄 때는 둘 다 보지 않습니다. 부여가 없는 클러스터는 404입니다. 바뀌면 그 사람의 토큰이 끝나 다시 로그인합니다.
+  - 값은 부여에 붙어 있습니다. 회수, SSO에서 빠짐, 클러스터 삭제, 이전 부여가 없는 임시 부여의 끝처럼 부여가 없어지면 같이 없어집니다. 역할을 바꿔도 남으므로 Write를 Read로 낮춰도 효력이 있고, 역할 변경의 답에 `addons`로 알려 줍니다. 영구 부여를 네임스페이스로 한정하면 지워지며 나중에 한정을 풀어도 돌아오지 않습니다. 네임스페이스로 한정된 임시 부여 동안에는 값은 남고 효력만 없습니다. 임시 부여 이전의 부여가 없거나 네임스페이스로 한정돼 있으면 임시 부여에 얹은 것은 임시 부여와 함께 끝납니다. 역할을 영구로 저장하면 지워지고, 효력이 없는 동안의 승인도 지웁니다. 기한이 지났지만 아직 정리되지 않은 임시 부여에서는 뺄 수 있고 더할 수는 없습니다.
+  - API 키와 OAuth 권한은 쓰기가 든 역할 상한(`Write`)에서만 이 권한을 가집니다.
+  - SSO 그룹으로도 줄 수 있습니다(`auth.oidc.clusterAddonGroupPrefix`, `clusterAddonGroupMapping`. [SSO 설정](oidc.md) "그룹에서 얹는 묶음 주기").
+  - 콘솔에서는 Admin → Users → 사용자 → "Cluster access"의 역할 옆 "Dashboard write" 상자로 정합니다. 저장된 값은 언제나 뺄 수 있고, 역할이 없거나 네임스페이스로 한정된 부여에는 새로 고를 수 없습니다. 이 값이 지워질 수 있는 역할 변경이나 네임스페이스 한정은 저장 전에 묻습니다. 클러스터의 접근 창, Settings → "Cluster access"(접근 요청이 켜진 경우), Access Review가 역할과 함께 보여 줍니다.
+  - `addons`는 부여 목록(`cluster-grants`, 클러스터의 접근 목록), `/auth/me`의 `cluster_addons`(API 키의 토큰에는 없음), 접근 검토에 나옵니다.
 - SSO 그룹 → 역할: OIDC 공급자가 주는 그룹을 다음과 같이 역할로 바꿉니다. `syncRoles`를 켜면 로그인할 때마다 다시 맞춥니다.
   - 계정 등급: `auth.oidc.roleMapping`(`<그룹>=<Admin|Member|커스텀>`)으로 정합니다.
   - 클러스터별 부여: 그룹 이름 `<clusterGroupPrefix><클러스터>:<역할>`을 사용합니다.
@@ -598,6 +609,7 @@
 - **YAML 편집** (Monaco), **Pod Exec / 로그** (xterm.js, WebSocket)
   - 키보드: 터미널(Pod Exec, Node Shell)에서는 Tab과 Esc가 셸로 전달됩니다. Ctrl+M(Mac은 Ctrl+Shift+M)을 누르면 Tab이 초점을 터미널 밖으로 옮기고, 다시 누르면 셸로 돌아갑니다. 터미널 아래 줄에 이 동작이 안내됩니다. YAML 편집기에서는 Tab이 들여쓰기이며, Monaco의 같은 키를 사용해 초점을 이동할 수 있습니다. 편집 중에는 편집기 아래 줄에 이 동작이 안내됩니다. Edit 뒤에는 초점이 편집기로 이동합니다. 저장했거나 변경할 내용이 없었던 Apply 뒤에는 YAML을 다시 읽은 다음 Edit로 이동하고, Cancel 뒤에는 바로 Edit로 이동합니다. 실패했거나 보내지 않은 Apply 뒤에는 Apply에 남습니다. 선택하거나 Esc로 닫은 목록은 초점을 해당 단추로 돌려줍니다. YAML 탭의 Refresh는 YAML을 다시 읽는 동안에도 초점을 유지합니다. Pod 드로어의 로그 상자, 로그 파일·로그 검색 상자, Cluster View의 Logs 탭은 Tab 순서에 포함되어 키보드로 스크롤할 수 있습니다. Ctrl+`(Mac도 Control)는 본문, Dock, Split 사이로 초점을 옮깁니다. Dock 위의 선과 Split 왼쪽의 선은 초점을 받고, 화살표 키와 Home, End로 크기를 바꿉니다. Dock의 Taskbar에서는 왼쪽·오른쪽 화살표로 창의 단추를 옮겨 다니고, Home과 End로 처음과 끝에 가며, Delete로 그 창을 닫습니다. Minimize하면 초점이 그 창의 단추에 남고, 창을 닫으면 다음 단추로, 다음 단추가 없으면 앞 단추로, 둘 다 없으면 본문으로 갑니다.
 - 목록에서 드로어나 창을 여는 행은 Tab으로 이동하고 Enter나 Space로 열 수 있습니다. 드로어를 닫으면 초점이 해당 행으로 돌아가며, 행이 사라졌다면 목록으로 돌아갑니다. 표의 행에 초점이 가면 화면 읽기 프로그램은 칸의 글자를 행 이름으로 읽습니다.
+- Secret 상세 창의 값 — `resource.secret.reveal`이 있는 사용자가 Secret의 상세 창을 열면 값이 함께 전송되고 `k8s.secret.reveal`로 기록됩니다. Show는 화면에 값을 펼칩니다. Docker 레지스트리 Secret의 레지스트리 주소와 사용자 이름은 Show 없이 보입니다. 주소에 든 사용자 정보와, 같은 항목의 비밀값과 같은 사용자 이름, 비밀번호가 `x-oauth-basic`이거나 다른 비밀값이 없는 항목의 사용자 이름은 보이지 않습니다.
 - 사이드바와 창 너비 — 1280px부터는 사이드바가 펼쳐져 있고, 768~1279px에서는 아이콘만 있는 좁은 띠가 되며 묶음을 누르면 목록이 옆에 열립니다. 두 너비 모두 단추로 접고 펼 수 있고, 고른 것은 브라우저에 남습니다. 768px 아래면 화면이 전체 너비를 쓰고, 위쪽 막대의 버튼을 누르면 메뉴가 화면 위에 창으로 열립니다(닫기 버튼 · Esc · 창 밖 누르기 · 링크 누르기로 닫히고, Tab은 창 안에 머물며 닫으면 초점이 그 버튼으로 돌아갑니다). 창이 다시 768px 이상이 되면 사이드바로 돌아오고, 대시보드의 `?kiosk=1` 화면에는 막대도 버튼도 없습니다
 - 실시간 갱신 — WebSocket 멀티플렉서로 리소스 변경 스트리밍
   - `features.sharedWatch.firstRows`(alpha, 기본 끔, `listReads`와 같이)를 켜면 목록 읽기를 나눠 쓰는 종류의 목록 화면이 목록을 직접 읽는 대신 공유 목록 읽기와 같은 확인을 거친 뒤 그 WebSocket으로 첫 행을 받습니다. 확인을 통과하지 못하거나, 읽기가 실패하거나, 제때 아무것도 오지 않으면 화면은 전처럼 목록을 읽습니다([설정](configuration.md), [메트릭](metrics.md)). `features.sharedWatch.firstRowsCheck`(alpha, 기본 끔, `firstRows`와 같이)를 켜면 그 사람 자기 목록 조회가 같은 바이트를 줄 때만 첫 행을 보냅니다.
@@ -656,7 +668,7 @@ Deployment와 StatefulSet의 목록 행 메뉴(⋯)와 상세 패널 상단에�
 
 - **Columns**: 목록 하단, 쪽 넘김 단추 옆의 Columns 단추로 그 표의 열을 숨깁니다. 선택은 서버가 아니라 이 브라우저에 그 목록별로 저장됩니다(local storage의 `kubeast.listColumns.<list>`). 이름 열과 목록이 정렬 중인 열은 항상 보입니다. 숨긴 열은 떠 있는 채팅에도 전해집니다. Monitoring의 Pods와 Nodes 표는 열마다 정렬되고, 사용량은 큰 것부터, 값이 없는 줄은 항상 맨 끝입니다.
 - **여러 네임스페이스**: 이름 앞의 네임스페이스 상자는 최대 20개를 받고 주소에 담깁니다(`?namespace=a,b`). 화면은 이미 하는 한 번의 읽기에서 줄을 잘라 쓰므로 네임스페이스가 늘어도 읽기가 늘지 않습니다. Pods 화면은 서버에 목록을 한 번에 보내며, 각 네임스페이스를 내가 볼 수 있어야 하고 아니면 403이 거절된 네임스페이스 이름을 말하며, 서버의 Pod 색인이 준비되지 않았을 때도 같습니다. 주소에 20개를 넘는 네임스페이스가 있으면 20개로 자릅니다. Cluster View는 네임스페이스 하나만 씁니다.
-- **상태 카드**: Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs의 요약 카드는 단추이고, 누르면 그 상태의 줄만 남기고(`?state=`) 1쪽으로 돌아갑니다. 카드 숫자와 누르면 남는 줄은 종류마다 한 함수에서 나오므로 어긋나지 않습니다. Pods 화면에서는 서버가 네임스페이스, 검색어, 레이블 셀렉터로 거른 줄을 세므로 카드 숫자가 누르면 남는 줄입니다. Pods에는 레이블 셀렉터 상자도 있고 서버가 걸러 줍니다.
+- **상태 카드**: Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs의 요약 카드는 단추이고, 누르면 그 상태의 줄만 남기고(`?state=`) 1쪽으로 돌아갑니다. 카드 숫자와 누르면 남는 줄은 종류마다 한 함수에서 나오므로 어긋나지 않습니다. Pods 화면에서는 서버가 네임스페이스, 검색어, 레이블 셀렉터로 거른 줄을 세므로 카드 숫자가 누르면 남는 줄입니다. Pods의 검색창 옆 **레이블로 거르기**는 고른 네임스페이스 파드의 레이블 이름을 보이고, 이름을 누르면 값과 파드 수를 보입니다. `!=`, `in`, `notin`, 레이블의 있음·없음은 목록 아래에 직접 입력합니다. 조건은 Chip으로 보이고 모두 맞아야 하며, 서버가 거르고 주소에 남습니다(`?labels=`). 이름과 값은 Kubeast가 이미 갖고 있는 파드에서 나오므로(`GET /api/v1/cluster/pods/labels`) 클러스터를 더 읽지 않습니다. 아직 갖고 있지 않으면 직접 입력만 할 수 있습니다.
 - **일괄 작업**은 Pods, Jobs, Deployments, StatefulSets, DaemonSets에 있습니다. 체크 열(머리의 상자는 그 쪽 전체)로 최대 50개를 고릅니다. 막대에는 Pods와 Jobs의 **Delete**, Deployments·StatefulSets·DaemonSets의 **Restart**, Deployments·StatefulSets의 **Scale**이 있습니다. 그 단추의 키(`resource.pod.delete`, `resource.job.delete`, 워크로드의 edit·Restart·Scale 키. 단추 하나일 때와 같음)가 없는 역할에는 이유와 함께 닫혀 있습니다. 서버가 콘솔의 쓰기를 거절하는 네임스페이스의 줄은 고를 수 없고 이유를 보입니다.
   - 창은 고른 순간의 것으로 열리고, 클러스터(색과 이름표 포함), 모든 객체와 네임스페이스, 확인용으로 입력할 개수를 보입니다. 시스템 네임스페이스의 객체는 맨 위에 둡니다. Scale은 각각의 replicas를 묻습니다. Argo CD Application이 관리하는 워크로드는 다음 동기화가 되돌린다고 알립니다(`gitops.argocd.mode: warn`). `block` 모드에서는 그 줄을 보내지 않습니다. Scale은 되돌릴 수 있는 HorizontalPodAutoscaler도 알립니다. Argo CD 확인은 사람 자격의 읽기 한 번이고, 실패하면 확인하지 못했다고 말할 뿐 막지 않습니다.
   - 서버에는 일괄 처리가 없습니다. 객체마다 요청 하나를 사람 자격으로 5개씩 보내며, 단추 하나일 때와 같은 권한 확인, Argo CD 가드, 네임스페이스 보호, 감사 행(`k8s.pod.delete`, `k8s.job.delete`, `k8s.<kind>.restart`, `k8s.<kind>.scale`)이 적용됩니다. Pod는 그냥 지우며 Evict나 강제 삭제는 쓰지 않습니다. 목록을 읽은 뒤 같은 이름으로 다시 만들어진 Pod나 Job은 지우지 않습니다(요청이 화면에 보인 생성 시각을 담고, Job은 409로 답함). 요청마다 창이 열린 클러스터를 이름으로 담으므로 다른 클러스터를 고르거나 창을 닫으면 나머지는 보내지 않고 보내지 않음으로 보입니다.
@@ -706,12 +718,71 @@ Pod 드로어의 **Attach**는 새 셸이 아니라 컨테이너가 이미 돌�
 - 서버가 객체를 요약하고 저장소 주소에서 사용자와 비밀번호를 뺍니다. 도구 하나의 답은 객체 2,000개까지이고 잘렸으면 말합니다. 이미 잘려 읽지 않은 종류는 없는 것으로 세지 않고 그렇게 알리며, 네임스페이스 한정 권한은 그 네임스페이스에서만 읽었다고 알립니다. 300개를 넘으면 목록이 저절로 갱신되지 않으며 그렇게 알립니다. Refresh를 쓰세요.
 - AI 도구 `gitops_status`는 `tool` 인자(`argocd` 기본, `flux`, `rollouts`)를 받고, 같은 단계와 개수, 읽지 못한 종류를 답합니다.
 
+### Applications
+
+**Core → Applications**는 고른 클러스터에서 돌고 있는 것을 앱마다 한 줄로 보여 줍니다. Argo CD나 Helm이 없어도 되고, 읽기만 합니다. 앱은 Resource Graph의 [앱으로 묶기](#resource-graph-앱이나-레이블로-묶기)와 같은 표시로 정하며, 표시가 없는 객체는 표 아래 **No application** 줄에 수로 적습니다. 어느 앱인지 알 수 없는 객체(소유한 객체를 읽을 권한이 없거나, 읽기에 너무 많거나, 소유한 객체가 읽은 뒤에 생긴 것)는 **Not read** 줄에 적습니다.
+
+- 한 줄에는 출처(Argo CD, Helm, 레이블), Namespace, 상태, 워크로드 수, 준비된 Pod와 전체 Pod, Service, Ingress, PVC 수가 있습니다. 카드는 상태로 거르고, 검색은 이름과 Namespace를 봅니다.
+- 줄을 열면 그 앱의 객체가 종류별로 나오고(종류마다 200개까지), 객체마다 자기 창이 열립니다. 앱으로 묶은 Resource Graph, Helm 릴리스(`resource.helm.read`), Argo CD로 가는 링크가 있습니다.
+- 워크로드, Pod, Service, Ingress, PVC 가운데 하나라도 있는 앱만 목록에 나옵니다. 앱 화면에는 ConfigMap, Secret(이름만), RBAC 같은 기본 종류도 나오며, ReplicaSet, EndpointSlice, Rollout과 Gateway API가 아닌 커스텀 리소스는 나오지 않습니다.
+- 자기 권한으로 읽을 수 있는 것만 읽습니다. 어느 Namespace에서 읽지 못한 종류는 표 위에 이름을 적고, 앱의 Namespace 어디에서도 읽지 못한 종류의 칸은 0이 아니라 "–"입니다. 목록에 앱이 하나도 없고 읽지 못한 것이 있으면 표에는 읽지 못했다고, 또는 읽은 곳에서는 앱을 찾지 못했다고 적고 카드는 "-"입니다.
+- Pod를 뺀 객체가 2,000개 이하면 탭이 보이는 동안 60초마다 다시 읽습니다. 넘으면 **새로고침**을 누릅니다.
+
+**상태**는 앱의 워크로드와, 워크로드가 소유하지 않은 Pod 가운데 가장 나쁜 것입니다. **오류**, **주의**, **정상**, "–" 가운데 하나입니다. "–"는 알 수 없음(읽지 못했거나 CronJob의 결과가 남아 있지 않을 수 있음), 멈춤, 상태가 있는 객체가 없음 가운데 하나입니다. 옆에 **알 수 없음**이나 **멈춤**을 적고, 까닭은 마우스를 올리거나 화면 낭독으로 알 수 있습니다. 고른 Namespace에서 상태를 정하는 종류를 읽지 못했으면 정상이라고 하지 않습니다.
+
+- 쓸 수 있는 것이 0인 워크로드는 시작하는 중(오류가 아닌 새 Pod가 10분이 안 됨)이면 주의, 아니면 오류입니다.
+- 도는 Job은 Pod가 모두 오류면 오류, 10분 동안 준비된 Pod가 없으면 주의입니다.
+- CronJob은 마지막 예약의 실행으로 정하고, 그 실행이 도는 동안에는 앞 실행으로 정합니다. 앱 상세에는 멈춘 Job, 마지막 예약 시각, 마지막 성공 시각(기록이 없으면 없다고), 남아 있는 마지막 실패 Job과 그 Job이 실패한 때, 지난 시간이 나옵니다.
+- 0개로 줄인 워크로드, 일시 중지한 CronJob과 Job, 맞는 Node가 없는 DaemonSet은 세지 않습니다. 그 밖에 도는 것이 없는 앱은 "–"입니다.
+- 같은 소유자의 뒤 실행이나 Pod가 대신한 지난 실패는 세지 않습니다.
+- 상태는 클러스터 전체가 아니라 읽은 Namespace의 것입니다.
+- Resource Graph나 Deployments 목록과 다르게 보일 수 있습니다. 예를 들어 일시 중지한 CronJob은 여기서 주의가 아니고, 쓸 수 있는 것이 0인 채 시작하는 Deployment는 Unavailable이 아니라 주의입니다.
+
+### 목록을 앱으로 거르기
+
+워크로드 목록(Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs, HPAs, VPAs, PodDisruptionBudgets)과 네트워크, Gateway API, 스토리지, 구성, 보안, GPU(ResourceClaims, ResourceClaimTemplates), 클러스터, CustomResourceDefinition 목록에는 **앱** 고르기가 있습니다. 한 앱의 객체, **No application**, **Not read** 가운데 하나만 남기며, 고른 값은 주소(`app=`)에 남아 링크로 같은 목록이 열립니다. 앱을 바꾸면 고른 줄이 풀리고 첫 쪽으로 갑니다. 앱 화면의 객체 종류와 Applications의 **No application** 줄의 종류는 이 목록들로 가는 링크입니다.
+
+- 고르는 칸에는 고른 Namespace에 있는 앱이 출처, 객체 수와 함께 나옵니다. 라벨로 읽은 출처는 이 칸에서 `part-of`, `instance`, `name`으로 짧게 적고, 전체 라벨 이름은 그 줄의 title에 있습니다. 어느 앱인지 알 수 없는 객체는 앱의 목록에 없으며, 몇 개인지 화면에 적습니다.
+- Pods는 서버가 거르고 나머지 목록은 브라우저가 걸러서, 앱을 바꿔도 다시 읽지 않습니다.
+- **Not read**로 온 PVC와 PV는 만든 때와 상관없이 몇 번 더 물어봅니다. 서버가 그 이름을 가진 StatefulSet을 아직 읽는 중일 수 있기 때문입니다.
+- **No application**은 객체에서 앱 표시를 찾지 못했다는 뜻입니다. 쓰고 있는 것일 수 있으며, 목록에도 그렇게 적습니다.
+- 고르는 칸을 열거나 주소에 앱이 있을 때만 앱을 읽습니다.
+- 소유한 객체의 라벨을 바꾸면 Pods는 늦어도 10분쯤 뒤에, **새로고침**을 누르면 바로 반영됩니다. 다른 목록은 **새로고침**을 누르거나, 목록을 다시 열거나, 목록 전체를 다시 읽은 뒤에 반영됩니다. 먼저 만든 객체의 라벨을 바꾼 때도 같습니다.
+- 서버가 읽는 동안에는 읽는 중이라고 적습니다. 이 필터를 모르는 옛 서버에서는 줄을 보이지 않고 필터를 푸는 단추를 둡니다.
+
 ### Resource Graph: 주소, 연결된 상자, 배치
 
-- 그룹, 네임스페이스, Issues, 검색, related, 종류, 선 필터가 주소에 있어(`namespace`, `group`, `status`, `q`, `related`, `kinds`, `edges`) 링크가 같은 보기를 엽니다. 주소는 화면을 열 때 읽고 필터가 바뀔 때 씁니다. 열린 화면의 주소를 바꿔도 화면은 바뀌지 않습니다.
+- 그룹, 네임스페이스, Issues, 검색, related, 종류, 선 필터가 주소에 있어(`namespace`, `group`, `status`, `q`, `related`, `kinds`, `edges`) 링크가 같은 보기를 엽니다. 주소는 화면을 열 때 읽고 필터가 바뀔 때 씁니다. 화면이 열려 있는 동안 누른 링크와 뒤로·앞으로도 필터에 반영합니다.
 - **Show related**는 Issues나 검색이 찾은 것과 이어진 상자를 남기고 개수를 보입니다(`matched N, shown with related M`). 걸린 것이 없으면 전부 그리지 않고 그렇게 말합니다.
 - 이미 그린 그래프의 배치는 탭의 메모리에 남습니다(클러스터와 구조별로 최근 10개). 검색해도 다시 배치하지 않고, 끌어 옮긴 상자는 그 자리에 있습니다. **Reset layout**이 되돌립니다. 로그아웃이나 클러스터 변경 때 지워집니다.
 - 드로어에 열린 객체의 소유자 경로가 그래프 위에 보이고, **Collapse groups**는 펼친 묶음을 다시 접고, Performance 패널은 최근 실행의 읽기, 배치, 그리기 시간을 보입니다.
+
+### Resource Graph: 앱이나 레이블로 묶기
+
+**Group by**는 상자를 **Namespace**, **Node**, **Application**, 또는 `app.kubernetes.io/` 레이블 하나(**part-of**, **instance**, **name**)의 값별로 한 상자에 모읍니다. 고른 기준은 주소(`group`)에 남고, `GET /api/v1/resource-graph`는 `group_by`(`app`, `part-of`, `instance`, `name`, `node`)로 받습니다.
+
+**Application**은 Argo CD가 없어도 됩니다. 함께 배포한 것을 객체에 적힌 표시로 읽으며, 처음 맞는 것으로 정합니다.
+
+1. 자기 자신을 가리키는 Argo CD tracking 어노테이션
+2. 객체가 속한 것의 앱: 소유자, EndpointSlice의 Service, 템플릿으로 만든 PVC의 StatefulSet
+3. 그래프가 읽지 않은 소유자를 가리키는 tracking 어노테이션
+4. `gitops.argocd.instanceLabel`로 설정한 레이블
+5. Helm 릴리스 어노테이션 또는 Helm 릴리스 이력 Secret
+6. Helm이 만든 객체(`app.kubernetes.io/managed-by: Helm`이나 `helm.sh/chart`)의 `app.kubernetes.io/instance`
+7. `app.kubernetes.io/part-of`
+8. `app.kubernetes.io/instance`
+9. `app.kubernetes.io/name`
+
+- 6~9의 레이블은 객체 자신의 것이며, 하나도 없으면 Pod 템플릿의 것을 봅니다. 값이 빈 레이블은 없는 것으로 칩니다.
+- HorizontalPodAutoscaler는 대상 워크로드를, PersistentVolume은 묶인 PVC를 따릅니다. 자기 어노테이션과 설정한 레이블이 먼저입니다.
+- 이름이 같은 앱이 둘 이상이면 뒤에 Namespace, `cluster-scoped`, `Argo CD`, installation id 중 하나를 붙입니다.
+- **No application**에는 위 표시가 하나도 없는 것이 들어갑니다. `app: web`만 있는 객체가 그렇습니다. 릴리스 이름 없이 `helm template`을 쓰면 `release-name`이 적히는데, 이 값은 이름으로 읽지 않습니다. 그때는 `part-of`나 `name`으로 정하고, 둘 다 없으면 여기에 들어갑니다.
+- **Not read**에는 알 수 없는 것이 들어갑니다. 앱을 알려 줄 객체를 읽지 않았습니다(그래프가 목록을 읽지 않는 종류, 볼 권한이 없는 종류, 다른 Namespace).
+- 연산자가 만든 워크로드에는 연산자가 정한 레이블 값이 붙을 수 있습니다(Prometheus operator의 StatefulSet이 그렇습니다). Argo CD나 Helm의 어노테이션이 없는 설치에서는 나머지와 다른 상자가 됩니다.
+- 객체에 적힌 표시를 읽어 묶습니다. 누가 배포했는지의 기록은 아닙니다.
+- `gitops.argocd.instanceLabel`에는 Argo CD 문서가 권하는 대로 전용 키를 쓰세요. 그 레이블이 있는 객체는 모두 Argo CD Application으로 읽습니다.
+
+**part-of**, **instance**, **name**은 적힌 레이블 그대로 묶습니다. 레이블이 없는 객체는 속한 것의 레이블을 따르고, 그것도 없으면 **No label**에 들어갑니다. 속한 객체를 읽지 않았으면 **Not read**에 들어갑니다.
 
 ### Go to 창
 

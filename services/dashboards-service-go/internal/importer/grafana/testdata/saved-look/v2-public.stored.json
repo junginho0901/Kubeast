@@ -1,0 +1,1542 @@
+{
+ "apiVersion": "kubeast.io/dashboards/v1alpha1",
+ "kind": "Dashboard",
+ "metadata": {
+  "id": "00000000-0000-4000-8000-000000000007",
+  "name": "kubernetes-networking-pod",
+  "title": "Kubernetes / Networking / Pod",
+  "tags": [
+   "kubernetes-mixin"
+  ],
+  "folder": "team-a",
+  "scope": {
+   "cluster": "c1",
+   "namespaces": [
+    "web"
+   ]
+  },
+  "version": 7
+ },
+ "spec": {
+  "time": {
+   "from": "now-1h",
+   "to": "now"
+  },
+  "refresh": "10s",
+  "timezone": "UTC",
+  "cursorSync": "none",
+  "variables": [
+   {
+    "name": "datasource",
+    "label": "Data source",
+    "kind": "cluster",
+    "store": "prometheus",
+    "current": {
+     "text": "default",
+     "value": "default"
+    },
+    "ext": {
+     "allowCustomValue": true,
+     "datasource.query": "prometheus",
+     "skipUrlSync": false
+    }
+   },
+   {
+    "name": "cluster",
+    "label": "cluster",
+    "kind": "cluster",
+    "store": "prometheus",
+    "sort": 1,
+    "refresh": "timeRange",
+    "current": {
+     "text": "",
+     "value": ""
+    },
+    "ext": {
+     "allowCustomValue": true,
+     "clusterQuery": "label_values(up{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\"}, cluster)",
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "skipUrlSync": false
+    }
+   },
+   {
+    "name": "namespace",
+    "label": "namespace",
+    "kind": "query",
+    "store": "prometheus",
+    "query": {
+     "fn": "label_values",
+     "expr": "container_network_receive_packets_total{cluster=\"$cluster\"}",
+     "label": "namespace"
+    },
+    "sort": 1,
+    "refresh": "timeRange",
+    "includeAll": true,
+    "allValue": ".+",
+    "current": {
+     "text": "kube-system",
+     "value": "kube-system"
+    },
+    "ext": {
+     "allowCustomValue": true,
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "skipUrlSync": false
+    }
+   },
+   {
+    "name": "pod",
+    "label": "pod",
+    "kind": "query",
+    "store": "prometheus",
+    "query": {
+     "fn": "label_values",
+     "expr": "container_network_receive_packets_total{cluster=\"$cluster\",namespace=~\"$namespace\"}",
+     "label": "pod"
+    },
+    "sort": 1,
+    "refresh": "timeRange",
+    "current": {
+     "text": "kube-system",
+     "value": "kube-system"
+    },
+    "ext": {
+     "allowCustomValue": true,
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "skipUrlSync": false
+    }
+   }
+  ],
+  "panels": {
+   "p1": {
+    "title": "Current Rate of Bits Received",
+    "kind": "gauge",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum((8 * rate(container_network_receive_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])))",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "bps",
+     "min": 0,
+     "max": 10000000000,
+     "displayName": "$pod",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "state-ok"
+       },
+       {
+        "value": 5000000000,
+        "color": "state-warn"
+       },
+       {
+        "value": 7000000000,
+        "color": "state-crit"
+       }
+      ]
+     }
+    },
+    "options": {},
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.thresholds": {
+      "mode": "",
+      "steps": [
+       {
+        "color": "dark-green",
+        "value": null
+       },
+       {
+        "color": "dark-yellow",
+        "value": 5000000000
+       },
+       {
+        "color": "dark-red",
+        "value": 7000000000
+       }
+      ]
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p2": {
+    "title": "Current Rate of Bits Transmitted",
+    "kind": "gauge",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum((8 * rate(container_network_transmit_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])))",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "bps",
+     "min": 0,
+     "max": 10000000000,
+     "displayName": "$pod",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "state-ok"
+       },
+       {
+        "value": 5000000000,
+        "color": "state-warn"
+       },
+       {
+        "value": 7000000000,
+        "color": "state-crit"
+       }
+      ]
+     }
+    },
+    "options": {},
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.thresholds": {
+      "mode": "",
+      "steps": [
+       {
+        "color": "dark-green",
+        "value": null
+       },
+       {
+        "color": "dark-yellow",
+        "value": 5000000000
+       },
+       {
+        "color": "dark-red",
+        "value": 7000000000
+       }
+      ]
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p3": {
+    "title": "Receive Bandwidth",
+    "kind": "timeseries",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum((8 * rate(container_network_receive_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval]))) by (pod)",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "bps"
+    },
+    "options": {
+     "legend": {
+      "asTable": true,
+      "placement": "right",
+      "showLegend": true,
+      "displayMode": "table"
+     },
+     "tooltip": {
+      "mode": "single"
+     }
+    },
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.custom": {
+      "showPoints": "never"
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p4": {
+    "title": "Transmit Bandwidth",
+    "kind": "timeseries",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum((8 * rate(container_network_transmit_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval]))) by (pod)",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "bps"
+    },
+    "options": {
+     "legend": {
+      "asTable": true,
+      "placement": "right",
+      "showLegend": true,
+      "displayMode": "table"
+     },
+     "tooltip": {
+      "mode": "single"
+     }
+    },
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.custom": {
+      "showPoints": "never"
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p5": {
+    "title": "Rate of Received Packets",
+    "kind": "timeseries",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(container_network_receive_packets_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "pps"
+    },
+    "options": {
+     "legend": {
+      "asTable": true,
+      "placement": "right",
+      "showLegend": true,
+      "displayMode": "table"
+     },
+     "tooltip": {
+      "mode": "single"
+     }
+    },
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.custom": {
+      "showPoints": "never"
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p6": {
+    "title": "Rate of Transmitted Packets",
+    "kind": "timeseries",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(container_network_transmit_packets_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "pps"
+    },
+    "options": {
+     "legend": {
+      "asTable": true,
+      "placement": "right",
+      "showLegend": true,
+      "displayMode": "table"
+     },
+     "tooltip": {
+      "mode": "single"
+     }
+    },
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.custom": {
+      "showPoints": "never"
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p7": {
+    "title": "Rate of Received Packets Dropped",
+    "kind": "timeseries",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(container_network_receive_packets_dropped_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "pps"
+    },
+    "options": {
+     "legend": {
+      "asTable": true,
+      "placement": "right",
+      "showLegend": true,
+      "displayMode": "table"
+     },
+     "tooltip": {
+      "mode": "single"
+     }
+    },
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.custom": {
+      "showPoints": "never"
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   },
+   "p8": {
+    "title": "Rate of Transmitted Packets Dropped",
+    "kind": "timeseries",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(container_network_transmit_packets_dropped_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+      "legend": "__auto",
+      "ext": {
+       "datasource": {
+        "uid": "${datasource}",
+        "type": "prometheus"
+       }
+      }
+     }
+    ],
+    "fieldDefaults": {
+     "unit": "pps"
+    },
+    "options": {
+     "legend": {
+      "asTable": true,
+      "placement": "right",
+      "showLegend": true,
+      "displayMode": "table"
+     },
+     "tooltip": {
+      "mode": "single"
+     }
+    },
+    "ext": {
+     "datasource": {
+      "uid": "${datasource}",
+      "type": "prometheus"
+     },
+     "fieldConfig.defaults.custom": {
+      "showPoints": "never"
+     },
+     "interval": "1m",
+     "links": [],
+     "pluginVersion": "v13.0.0"
+    }
+   }
+  },
+  "layout": {
+   "items": [
+    {
+     "panel": "p1",
+     "x": 0,
+     "y": 0,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p2",
+     "x": 12,
+     "y": 0,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p3",
+     "x": 0,
+     "y": 9,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p4",
+     "x": 12,
+     "y": 9,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p5",
+     "x": 0,
+     "y": 18,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p6",
+     "x": 12,
+     "y": 18,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p7",
+     "x": 0,
+     "y": 27,
+     "w": 12,
+     "h": 9
+    },
+    {
+     "panel": "p8",
+     "x": 12,
+     "y": 27,
+     "w": 12,
+     "h": 9
+    }
+   ]
+  },
+  "links": [
+   {
+    "title": "Kubernetes",
+    "type": "dashboards",
+    "tags": [
+     "kubernetes-mixin"
+    ],
+    "asDropdown": true,
+    "keepTime": true,
+    "includeVars": true
+   }
+  ],
+  "annotations": [
+   {
+    "name": "Annotations \u0026 Alerts",
+    "color": "state-info",
+    "enable": true,
+    "ext": {
+     "builtIn": 1,
+     "datasource": {
+      "uid": "-- Grafana --",
+      "type": "grafana"
+     },
+     "hide": true,
+     "iconColor": "rgba(0, 211, 255, 1)",
+     "type": "dashboard"
+    }
+   }
+  ],
+  "ext": {
+   "editable": false,
+   "links[0].icon": "",
+   "links[0].tooltip": "",
+   "liveNow": false,
+   "preload": false,
+   "timepicker": {
+    "refresh_intervals": [
+     "5s",
+     "10s",
+     "30s",
+     "1m",
+     "5m",
+     "15m",
+     "30m",
+     "1h",
+     "2h",
+     "1d"
+    ]
+   },
+   "v2:spec.preferences": {
+    "layout": {
+     "kind": "GridLayout",
+     "spec": {
+      "items": []
+     }
+    }
+   }
+  }
+ },
+ "source": {
+  "kind": "grafana-v2",
+  "uid": "61152edc4e3f",
+  "raw": {
+   "kind": "Dashboard",
+   "spec": {
+    "tags": [
+     "kubernetes-mixin"
+    ],
+    "links": [
+     {
+      "icon": "",
+      "tags": [
+       "kubernetes-mixin"
+      ],
+      "type": "dashboards",
+      "title": "Kubernetes",
+      "tooltip": "",
+      "keepTime": true,
+      "asDropdown": true,
+      "includeVars": true,
+      "targetBlank": false
+     }
+    ],
+    "title": "Kubernetes / Networking / Pod",
+    "layout": {
+     "kind": "GridLayout",
+     "spec": {
+      "items": [
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 0,
+         "y": 0,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-1"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 12,
+         "y": 0,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-2"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 0,
+         "y": 9,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-3"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 12,
+         "y": 9,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-4"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 0,
+         "y": 18,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-5"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 12,
+         "y": 18,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-6"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 0,
+         "y": 27,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-7"
+         }
+        }
+       },
+       {
+        "kind": "GridLayoutItem",
+        "spec": {
+         "x": 12,
+         "y": 27,
+         "width": 12,
+         "height": 9,
+         "element": {
+          "kind": "ElementReference",
+          "name": "panel-8"
+         }
+        }
+       }
+      ]
+     }
+    },
+    "liveNow": false,
+    "preload": false,
+    "editable": false,
+    "elements": {
+     "panel-1": {
+      "kind": "Panel",
+      "spec": {
+       "id": 1,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum((8 * rate(container_network_receive_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])))",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Current Rate of Bits Received",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {},
+         "fieldConfig": {
+          "defaults": {
+           "max": 10000000000,
+           "min": 0,
+           "unit": "bps",
+           "thresholds": {
+            "mode": "",
+            "steps": [
+             {
+              "color": "dark-green",
+              "value": null
+             },
+             {
+              "color": "dark-yellow",
+              "value": 5000000000
+             },
+             {
+              "color": "dark-red",
+              "value": 7000000000
+             }
+            ]
+           },
+           "displayName": "$pod"
+          },
+          "overrides": []
+         }
+        },
+        "group": "gauge",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-2": {
+      "kind": "Panel",
+      "spec": {
+       "id": 2,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum((8 * rate(container_network_transmit_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])))",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Current Rate of Bits Transmitted",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {},
+         "fieldConfig": {
+          "defaults": {
+           "max": 10000000000,
+           "min": 0,
+           "unit": "bps",
+           "thresholds": {
+            "mode": "",
+            "steps": [
+             {
+              "color": "dark-green",
+              "value": null
+             },
+             {
+              "color": "dark-yellow",
+              "value": 5000000000
+             },
+             {
+              "color": "dark-red",
+              "value": 7000000000
+             }
+            ]
+           },
+           "displayName": "$pod"
+          },
+          "overrides": []
+         }
+        },
+        "group": "gauge",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-3": {
+      "kind": "Panel",
+      "spec": {
+       "id": 3,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum((8 * rate(container_network_receive_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval]))) by (pod)",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Receive Bandwidth",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {
+          "legend": {
+           "asTable": true,
+           "placement": "right",
+           "showLegend": true,
+           "displayMode": "table"
+          },
+          "tooltip": {
+           "mode": "single"
+          }
+         },
+         "fieldConfig": {
+          "defaults": {
+           "unit": "bps",
+           "custom": {
+            "showPoints": "never"
+           }
+          },
+          "overrides": []
+         }
+        },
+        "group": "timeseries",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-4": {
+      "kind": "Panel",
+      "spec": {
+       "id": 4,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum((8 * rate(container_network_transmit_bytes_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval]))) by (pod)",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Transmit Bandwidth",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {
+          "legend": {
+           "asTable": true,
+           "placement": "right",
+           "showLegend": true,
+           "displayMode": "table"
+          },
+          "tooltip": {
+           "mode": "single"
+          }
+         },
+         "fieldConfig": {
+          "defaults": {
+           "unit": "bps",
+           "custom": {
+            "showPoints": "never"
+           }
+          },
+          "overrides": []
+         }
+        },
+        "group": "timeseries",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-5": {
+      "kind": "Panel",
+      "spec": {
+       "id": 5,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum(rate(container_network_receive_packets_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Rate of Received Packets",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {
+          "legend": {
+           "asTable": true,
+           "placement": "right",
+           "showLegend": true,
+           "displayMode": "table"
+          },
+          "tooltip": {
+           "mode": "single"
+          }
+         },
+         "fieldConfig": {
+          "defaults": {
+           "unit": "pps",
+           "custom": {
+            "showPoints": "never"
+           }
+          },
+          "overrides": []
+         }
+        },
+        "group": "timeseries",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-6": {
+      "kind": "Panel",
+      "spec": {
+       "id": 6,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum(rate(container_network_transmit_packets_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Rate of Transmitted Packets",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {
+          "legend": {
+           "asTable": true,
+           "placement": "right",
+           "showLegend": true,
+           "displayMode": "table"
+          },
+          "tooltip": {
+           "mode": "single"
+          }
+         },
+         "fieldConfig": {
+          "defaults": {
+           "unit": "pps",
+           "custom": {
+            "showPoints": "never"
+           }
+          },
+          "overrides": []
+         }
+        },
+        "group": "timeseries",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-7": {
+      "kind": "Panel",
+      "spec": {
+       "id": 7,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum(rate(container_network_receive_packets_dropped_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Rate of Received Packets Dropped",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {
+          "legend": {
+           "asTable": true,
+           "placement": "right",
+           "showLegend": true,
+           "displayMode": "table"
+          },
+          "tooltip": {
+           "mode": "single"
+          }
+         },
+         "fieldConfig": {
+          "defaults": {
+           "unit": "pps",
+           "custom": {
+            "showPoints": "never"
+           }
+          },
+          "overrides": []
+         }
+        },
+        "group": "timeseries",
+        "version": "v13.0.0"
+       }
+      }
+     },
+     "panel-8": {
+      "kind": "Panel",
+      "spec": {
+       "id": 8,
+       "data": {
+        "kind": "QueryGroup",
+        "spec": {
+         "queries": [
+          {
+           "kind": "PanelQuery",
+           "spec": {
+            "query": {
+             "kind": "DataQuery",
+             "spec": {
+              "expr": "sum(rate(container_network_transmit_packets_dropped_total{cluster=\"$cluster\",namespace=~\"$namespace\", pod=~\"$pod\"}[$__rate_interval])) by (pod)",
+              "legendFormat": "__auto"
+             },
+             "group": "prometheus",
+             "version": "v0",
+             "datasource": {
+              "name": "${datasource}"
+             }
+            },
+            "refId": "A",
+            "hidden": false
+           }
+          }
+         ],
+         "queryOptions": {
+          "interval": "1m"
+         },
+         "transformations": []
+        }
+       },
+       "links": [],
+       "title": "Rate of Transmitted Packets Dropped",
+       "vizConfig": {
+        "kind": "VizConfig",
+        "spec": {
+         "options": {
+          "legend": {
+           "asTable": true,
+           "placement": "right",
+           "showLegend": true,
+           "displayMode": "table"
+          },
+          "tooltip": {
+           "mode": "single"
+          }
+         },
+         "fieldConfig": {
+          "defaults": {
+           "unit": "pps",
+           "custom": {
+            "showPoints": "never"
+           }
+          },
+          "overrides": []
+         }
+        },
+        "group": "timeseries",
+        "version": "v13.0.0"
+       }
+      }
+     }
+    },
+    "variables": [
+     {
+      "kind": "DatasourceVariable",
+      "spec": {
+       "hide": "dontHide",
+       "name": "datasource",
+       "label": "Data source",
+       "multi": false,
+       "regex": "",
+       "current": {
+        "text": "default",
+        "value": "default"
+       },
+       "options": [],
+       "refresh": "never",
+       "pluginId": "prometheus",
+       "includeAll": false,
+       "skipUrlSync": false,
+       "allowCustomValue": true
+      }
+     },
+     {
+      "kind": "QueryVariable",
+      "spec": {
+       "hide": "dontHide",
+       "name": "cluster",
+       "sort": "alphabeticalAsc",
+       "label": "cluster",
+       "multi": false,
+       "query": {
+        "kind": "DataQuery",
+        "spec": {
+         "__legacyStringValue": "label_values(up{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\"}, cluster)"
+        },
+        "group": "prometheus",
+        "version": "v0",
+        "datasource": {
+         "name": "${datasource}"
+        }
+       },
+       "regex": "",
+       "current": {
+        "text": "",
+        "value": ""
+       },
+       "options": [],
+       "refresh": "onTimeRangeChanged",
+       "includeAll": false,
+       "skipUrlSync": false,
+       "allowCustomValue": true
+      }
+     },
+     {
+      "kind": "QueryVariable",
+      "spec": {
+       "hide": "dontHide",
+       "name": "namespace",
+       "sort": "alphabeticalAsc",
+       "label": "namespace",
+       "multi": false,
+       "query": {
+        "kind": "DataQuery",
+        "spec": {
+         "__legacyStringValue": "label_values(container_network_receive_packets_total{cluster=\"$cluster\"}, namespace)"
+        },
+        "group": "prometheus",
+        "version": "v0",
+        "datasource": {
+         "name": "${datasource}"
+        }
+       },
+       "regex": "",
+       "current": {
+        "text": "kube-system",
+        "value": "kube-system"
+       },
+       "options": [],
+       "refresh": "onTimeRangeChanged",
+       "allValue": ".+",
+       "includeAll": true,
+       "skipUrlSync": false,
+       "allowCustomValue": true
+      }
+     },
+     {
+      "kind": "QueryVariable",
+      "spec": {
+       "hide": "dontHide",
+       "name": "pod",
+       "sort": "alphabeticalAsc",
+       "label": "pod",
+       "multi": false,
+       "query": {
+        "kind": "DataQuery",
+        "spec": {
+         "__legacyStringValue": "label_values(container_network_receive_packets_total{cluster=\"$cluster\",namespace=~\"$namespace\"}, pod)"
+        },
+        "group": "prometheus",
+        "version": "v0",
+        "datasource": {
+         "name": "${datasource}"
+        }
+       },
+       "regex": "",
+       "current": {
+        "text": "kube-system",
+        "value": "kube-system"
+       },
+       "options": [],
+       "refresh": "onTimeRangeChanged",
+       "includeAll": false,
+       "skipUrlSync": false,
+       "allowCustomValue": true
+      }
+     }
+    ],
+    "cursorSync": "Off",
+    "annotations": [
+     {
+      "kind": "AnnotationQuery",
+      "spec": {
+       "hide": true,
+       "name": "Annotations \u0026 Alerts",
+       "query": {
+        "kind": "DataQuery",
+        "spec": {},
+        "group": "grafana",
+        "version": "v0",
+        "datasource": {
+         "name": "-- Grafana --"
+        }
+       },
+       "enable": true,
+       "builtIn": true,
+       "iconColor": "rgba(0, 211, 255, 1)",
+       "legacyOptions": {
+        "type": "dashboard"
+       }
+      }
+     }
+    ],
+    "preferences": {
+     "layout": {
+      "kind": "GridLayout",
+      "spec": {
+       "items": []
+      }
+     }
+    },
+    "timeSettings": {
+     "to": "now",
+     "from": "now-1h",
+     "timezone": "UTC",
+     "autoRefresh": "10s",
+     "hideTimepicker": false,
+     "autoRefreshIntervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+     ],
+     "fiscalYearStartMonth": 0
+    }
+   },
+   "status": {
+    "conversion": {
+     "failed": false,
+     "storedVersion": "v0alpha1"
+    }
+   },
+   "metadata": {
+    "uid": "6790690e-dd0a-4911-a842-519407f7355e",
+    "name": "61152edc4e3f",
+    "labels": {
+     "grafana.app/deprecatedInternalID": "56262738051072"
+    },
+    "namespace": "default",
+    "generation": 1,
+    "annotations": {
+     "grafana.app/createdBy": "user:bg2ycj4a4wbuoe",
+     "grafana.app/updatedBy": "user:bg2ycj4a4wbuoe"
+    },
+    "managedFields": [
+     {
+      "time": "2026-11-01T04:24:06Z",
+      "manager": "grafana",
+      "fieldsV1": {
+       "f:spec": {
+        "f:tags": {},
+        "f:time": {
+         ".": {},
+         "f:to": {},
+         "f:from": {}
+        },
+        "f:links": {},
+        "f:title": {},
+        "f:panels": {},
+        "f:refresh": {},
+        "f:editable": {},
+        "f:timezone": {},
+        "f:templating": {
+         ".": {},
+         "f:list": {}
+        },
+        "f:schemaVersion": {}
+       },
+       "f:metadata": {
+        "f:annotations": {
+         ".": {},
+         "f:grafana.app/grant-permissions": {}
+        }
+       }
+      },
+      "operation": "Update",
+      "apiVersion": "dashboard.grafana.app/v0alpha1",
+      "fieldsType": "FieldsV1"
+     }
+    ],
+    "resourceVersion": "1793507046019984",
+    "creationTimestamp": "2026-11-01T04:24:06Z"
+   },
+   "apiVersion": "dashboard.grafana.app/v2"
+  }
+ }
+}

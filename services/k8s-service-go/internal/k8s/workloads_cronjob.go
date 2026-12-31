@@ -41,12 +41,17 @@ func (s *Service) DescribeCronJob(ctx context.Context, namespace, name string) (
 	var wg sync.WaitGroup
 	var cj *batchv1.CronJob
 	var events *corev1.EventList
-	var cjErr, eventsErr error
+	var ownedJobs []map[string]interface{}
+	var cjErr, eventsErr, ownedErr error
 
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
 		cj, cjErr = s.clientsetCtx(ctx).BatchV1().CronJobs(namespace).Get(ctx, name, metav1.GetOptions{})
+		// the jobs follow the object, beside the events: neither waits for the other
+		if cjErr == nil {
+			ownedJobs, ownedErr = s.GetCronJobOwnedJobs(ctx, namespace, name)
+		}
 	}()
 	go func() {
 		defer wg.Done()
@@ -106,7 +111,6 @@ func (s *Service) DescribeCronJob(ctx context.Context, namespace, name string) (
 	result["active_jobs"] = activeJobs
 
 	// Owned jobs
-	ownedJobs, ownedErr := s.GetCronJobOwnedJobs(ctx, namespace, name)
 	if ownedErr == nil {
 		result["owned_jobs"] = ownedJobs
 	}

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { node, podMap, reads, svc } from './fixtures.test-util'
 import cases from './podMap.cases.json'
 import type { PodMap } from '@/services/api/types'
-import { buildInfraMap, mapOverLimits, unreadLayers, worstState } from './model'
+import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
+import { buildInfraMap, mapOverLimits, mapProblems, unreadLayers, worstState } from './model'
 
 const ing = (name: string, backends: string[], namespace = 'shop', fallback?: string) => ({
   name,
@@ -173,5 +174,73 @@ describe('unreadLayers', () => {
   it('names the layers that were refused or failed, so their counts are not taken as none', () => {
     expect(unreadLayers(reads())).toEqual([])
     expect(unreadLayers(reads({ nodes: { failed: 'forbidden' }, routes: { failed: 'error' } }))).toEqual(['Nodes', 'HTTPRoutes'])
+  })
+})
+
+describe('mapProblems', () => {
+  it('names what the map counts as an error or a warning, errors first, with why', () => {
+    const model = buildInfraMap(
+      reads({
+        pods: podMap([{ app: 'cart', health: 1 }, { app: 'web', health: 2 }, { app: 'ok' }]),
+        services: { items: [svc('nothing', 'gone')] },
+        nodes: { items: [node('n1', 'a', 'NotReady')] },
+        ingresses: { items: [ing('front', ['absent'])] },
+      }),
+    )
+    expect(mapProblems(model).map((p) => [p.kind, p.namespace, p.name, p.state, p.reason])).toEqual([
+      ['Node', '', 'n1', 'error', 'NotReady'],
+      ['Pod', 'shop', 'pod-0001', 'error', 'Error'],
+      ['Pod', 'shop', 'pod-0000', 'warn', 'Pending'],
+      ['Service', 'shop', 'nothing', 'warn', 'no pod matches its selector'],
+      ['Ingress', 'shop', 'front', 'warn', 'backend not found: shop/absent'],
+    ])
+  })
+
+  it('says first that a Service behind an entry is in error, and then the backend that is not there', () => {
+    const model = buildInfraMap(
+      reads({
+        pods: podMap([{ app: 'web', health: 2 }]),
+        services: { items: [svc('web', 'web')] },
+        ingresses: { items: [ing('front', ['web', 'absent'])] },
+      }),
+    )
+    const front = mapProblems(model).find((p) => p.kind === 'Ingress')!
+    expect([front.state, front.reason]).toEqual(['error', 'a Service behind it is in error; backend not found: shop/absent'])
+  })
+})
+
+describe('mapProblems, a long reason', () => {
+  const route = (name: string, namespace: string, refs: Array<{ name: string; namespace?: string }>) =>
+    ({ name, namespace, hostnames: [], rules: [{ backendRefs: refs }] })
+  const gone = (long: string) => Array.from({ length: 256 }, (_, i) => ({ name: `${long}${String(i).padStart(3, '0')}` }))
+
+  it('names three of the backends that are not there and counts the rest', () => {
+    const model = buildInfraMap(reads({ routes: { items: [route('front', 'shop', gone('s'))] } }))
+    expect(mapProblems(model)[0].reason).toBe('backend not found: shop/s000, shop/s001, shop/s002 and 253 more')
+  })
+
+  it('cuts a long reason between characters, never inside one', () => {
+    const model = buildInfraMap(reads({ routes: { items: [route('front', 'shop', [{ name: `a${'\u{1F600}'.repeat(600)}` }])] } }))
+    const { reason } = mapProblems(model)[0]
+    expect(/\p{Surrogate}/u.test(reason)).toBe(false)
+    expect([...reason].length).toBe(501)
+  })
+
+  it('keeps eight rows of the longest names and reasons within the layer budget', () => {
+    const refs = [{ name: 'web', namespace: 'shop' }, ...gone('s'.repeat(250))]
+    const names = Array.from({ length: 8 }, (_, i) => `${'r'.repeat(252)}${i}`)
+    const model = buildInfraMap(
+      reads({
+        pods: podMap([{ app: 'web', health: 2 }]),
+        services: { items: [svc('web', 'web')] },
+        routes: { items: names.map((n) => route(n, 'n'.repeat(63), refs)) },
+      }),
+    )
+    const rows = mapProblems(model).filter((p) => p.kind === 'HTTPRoute')
+    expect(Math.max(...rows.map((p) => p.reason.length))).toBe(501)
+    const data = { selected: `HTTPRoute/${'n'.repeat(63)}/${names[0]}`, errors: 10, warnings: 0, problematic_items: rows, problematic_scope: 'the first 8 only', problematic_total: 10 }
+    const sent = enforceTokenBudget({ source: 'base', summary: '', data }).data!
+    expect((sent.problematic_items as typeof rows).map((p) => p.name)).toEqual(names)
+    expect([JSON.stringify(rows).length, JSON.stringify(data).length]).toEqual([7129, 7579])
   })
 })

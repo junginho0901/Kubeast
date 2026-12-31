@@ -11,6 +11,7 @@ import (
 func RegisterWorkloads(r chi.Router, h *handler.Handler) {
 	// Deployments
 	r.Get("/api/v1/deployments/all", h.GetAllDeployments)
+	r.Get("/api/v1/deployments/page", h.GetDeploymentPage)
 	r.Get("/api/v1/namespaces/{namespace}/deployments", h.GetDeployments)
 	r.Get("/api/v1/namespaces/{namespace}/deployments/{name}/describe", h.DescribeDeployment)
 	r.Get("/api/v1/namespaces/{namespace}/deployments/{name}/yaml", h.GetDeploymentYAML)
@@ -24,6 +25,7 @@ func RegisterWorkloads(r chi.Router, h *handler.Handler) {
 
 	// StatefulSets
 	r.Get("/api/v1/statefulsets/all", h.GetAllStatefulSets)
+	r.Get("/api/v1/statefulsets/page", h.GetStatefulSetPage)
 	r.Get("/api/v1/namespaces/{namespace}/statefulsets", h.GetStatefulSets)
 	r.Get("/api/v1/namespaces/{namespace}/statefulsets/{name}/describe", h.DescribeStatefulSet)
 	r.Get("/api/v1/namespaces/{namespace}/statefulsets/{name}/yaml", h.GetStatefulSetYAML)
@@ -37,6 +39,7 @@ func RegisterWorkloads(r chi.Router, h *handler.Handler) {
 
 	// DaemonSets
 	r.Get("/api/v1/daemonsets/all", h.GetAllDaemonSets)
+	r.Get("/api/v1/daemonsets/page", h.GetDaemonSetPage)
 	r.Get("/api/v1/namespaces/{namespace}/daemonsets", h.GetDaemonSets)
 	r.Get("/api/v1/namespaces/{namespace}/daemonsets/{name}/describe", h.DescribeDaemonSet)
 	r.Get("/api/v1/namespaces/{namespace}/daemonsets/{name}/yaml", h.GetDaemonSetYAML)

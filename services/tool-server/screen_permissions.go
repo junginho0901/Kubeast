@@ -133,6 +133,7 @@ var toolScreenTable = map[string]toolRule{
 	"gitops_status":                  listsAndDetails,
 	"optimization":                   listsAndDetails,
 	"resource_graph":                 listsAndDetails,
+	"applications":                   listsAndDetails,
 	"k8s_jq_query":                   listsAndDetails,
 	"k8s_tabular_query":              listsAndDetails,
 	"k8s_count":                      listsAndDetails,

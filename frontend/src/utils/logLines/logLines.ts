@@ -11,7 +11,7 @@ export type LogLevel = 'error' | 'warn' | 'other'
 const LEVELS = 'trace|debug|info|notice|warn|warning|error|err|fatal|panic|critical|crit|emerg|alert'
 // a level the line writes itself, read on the line's shape (numbers are <_>): level=, "level":, severity or a bracketed
 // word in any case, a capitalised word, klog's letter
-const OWN: RegExp[] = [
+export const OWN: RegExp[] = [
   new RegExp(`(?:\\b(?:level|lvl|severity|loglevel)["']?\\s*[=:]\\s*["']?|\\[)(${LEVELS})\\b`, 'i'),
   /\b(TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|FATAL|PANIC|CRITICAL)\b/,
   /^([IWEF])<_> /,

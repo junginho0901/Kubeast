@@ -278,6 +278,12 @@ async def waiting_card(db, session_id: str, user_id: str, cluster: str) -> tuple
     return document, args.get("visibility")
 
 
+async def waiting_edit_access(db, session_id: str, user_id: str, cluster: str) -> Optional[str]:
+    """edit_access of the card waiting_card reads its document from, so that a card changed again keeps it."""
+    rows = await _waiting(db, session_id, user_id, cluster)
+    return ((rows[-1].args or {}) if rows else {}).get("edit_access")
+
+
 def tool_filter(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The floating chat's tools (its reads) and dashboards_create while the dashboards module is on; every other write
     of the module and of the cluster stays out. The order of `tools` is kept."""

@@ -50,7 +50,7 @@ func TestNewJWTManager_RefusesAKeyFileUnder2048Bits(t *testing.T) {
 			dir := t.TempDir()
 			written := writeKeyFile(t, dir, key, c.pkcs8)
 
-			m, err := NewJWTManager(dir, "iss", "aud", 5)
+			m, err := NewJWTManager(dir, "iss", "aud", 5, false)
 			if !errors.Is(err, ErrSigningKeyTooSmall) {
 				t.Fatalf("want ErrSigningKeyTooSmall, got manager %v, error %v", m != nil, err)
 			}
@@ -84,7 +84,7 @@ func TestNewJWTManager_TakesAKeyFileOf2048BitsOrMore(t *testing.T) {
 			dir := t.TempDir()
 			writeKeyFile(t, dir, key, c.pkcs8)
 
-			m, err := NewJWTManager(dir, "iss", "aud", 5)
+			m, err := NewJWTManager(dir, "iss", "aud", 5, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestNewJWTManager_TakesAKeyFileOf2048BitsOrMore(t *testing.T) {
 // With no key file, auth-service makes a 2048-bit key and writes it; the next start reads the same key back.
 func TestNewJWTManager_MakesA2048BitKey(t *testing.T) {
 	dir := t.TempDir()
-	m1, err := NewJWTManager(dir, "iss", "aud", 5)
+	m1, err := NewJWTManager(dir, "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestNewJWTManager_MakesA2048BitKey(t *testing.T) {
 	if bits := written.N.BitLen(); bits != minRSAKeyBits {
 		t.Fatalf("wrote a %d-bit key, want %d", bits, minRSAKeyBits)
 	}
-	m2, err := NewJWTManager(dir, "iss", "aud", 5)
+	m2, err := NewJWTManager(dir, "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

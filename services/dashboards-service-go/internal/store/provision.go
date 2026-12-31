@@ -115,6 +115,12 @@ func (s PG) provisionOnce(ctx context.Context, f ProvisionFile, keep Retention) 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	m := f.Doc.Metadata
+	// the folder's lists are locked before the row, as every write of a dashboard does
+	lists, err := lockFolders(ctx, tx, m.Folder)
+	if err != nil {
+		return ProvisionResult{}, err
+	}
+	inFolder := InFolder(lists, m.Folder, f.Visibility, false, false)
 	var row ProvisionRow
 	err = tx.QueryRow(ctx, `SELECT id::text, version, COALESCE(provision_hash, ''), deleted_at IS NOT NULL,
 		provision_missing_since IS NOT NULL FROM dash_dashboards
@@ -130,7 +136,7 @@ func (s PG) provisionOnce(ctx context.Context, f ProvisionFile, keep Retention) 
 	write := true
 	switch {
 	case made:
-		d := Dashboard{Doc: f.Doc, Owner: ProvisionOwner(f.Source), Visibility: f.Visibility}
+		d := Dashboard{Doc: f.Doc, Owner: ProvisionOwner(f.Source), Visibility: f.Visibility, InFolder: inFolder}
 		d.Doc.Metadata.ID = f.NewID
 		if stored, err = insertDashboard(ctx, tx, d); err != nil {
 			return ProvisionResult{}, err
@@ -169,7 +175,7 @@ func (s PG) provisionOnce(ctx context.Context, f ProvisionFile, keep Retention) 
 		}
 		doc := f.Doc
 		doc.Metadata.ID = row.ID
-		if stored, err = updateDashboard(ctx, tx, row.ID, doc, f.Visibility); err != nil {
+		if stored, err = updateDashboard(ctx, tx, row.ID, doc, storedVisibility(f.Visibility, inFolder), ""); err != nil {
 			return ProvisionResult{}, err
 		}
 	}
@@ -233,7 +239,7 @@ func (s PG) ProvisionMissing(ctx context.Context, source string, folders, names 
 // LibraryVariableByUID is the shared library variables that have one of the uids, by uid.
 func (s PG) LibraryVariableByUID(ctx context.Context, uids []string) (map[string]LibraryVariable, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT `+libraryVariableColumns+`, 0 FROM dash_library_variables v
-		WHERE v.uid = ANY($1::text[]) AND v.visibility = 'shared' AND v.deleted_at IS NULL`, textArray(uids))
+		WHERE v.uid = ANY($1::text[]) AND v.visibility IN ('shared', 'folder') AND v.deleted_at IS NULL`, textArray(uids))
 	if err != nil {
 		return nil, err
 	}

@@ -12,8 +12,11 @@ import { ResultSection } from '@/components/ui/ResultSection'
 import Select from '@/components/ui/Select'
 import NamespaceScopeInput from '@/components/NamespaceScopeInput'
 import { usePermission } from '@/hooks/usePermission'
+import { useConfirm } from '@/services/confirm'
+import { ADDONS, addonList, addonNames, addonSaveNote, askBeforeGrantSave, type AddonChange } from '@/utils/clusterAddons'
+import ClusterAddonControl from './ClusterAddonControl'
 import { givesChartBoundRole } from '@/utils/adminAccess'
-import { refusalText } from './clusterAccessRefusal'
+import { addonRefusalText, refusalText } from './clusterAccessRefusal'
 import { sameGroupRefusal } from '@/utils/roleGroup'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { Divider } from '@/components/ui/Divider'
@@ -36,6 +39,10 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, options?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...options })
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  // any account signing in with single sign-on is matched to its groups, a password account made by an admin too
+  const { data: oidc } = useQuery({ queryKey: ['oidc-config'], queryFn: api.oidcConfig, staleTime: 60_000, retry: false })
+  const ssoDecides = !!oidc?.addons_from_groups
 
   // Without the full cluster list, the clusters one reaches — the ones one may grant on (permission ceiling).
   const { has, permissions } = usePermission()
@@ -60,12 +67,19 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
     queryFn: () => api.getUserClusterGrants(userID),
     enabled: !!userID,
   })
-  const namespacesOf = (clusterId: string) => grants.find((g) => g.cluster_id === clusterId)?.namespaces
+  const grantOf = (clusterId: string) => grants.find((g) => g.cluster_id === clusterId)
+  const namespacesOf = (clusterId: string) => grantOf(clusterId)?.namespaces
   // Rows drawn from an answer that did not come would read "No access", and a change would send no namespaces.
   const readRefusal = refusalText(userRolesError ?? grantsError ?? clustersError)
   const rolesRefusal = refusalText(rolesError)
+  // A save sends the grant's namespaces again, so it goes by a read that has answered: the list on screen is empty while
+  // the grants are being read, and an empty list lifts the limit. Asked outside the query cache: a cached read waits
+  // for the connection while offline, and the save behind it would go out later.
+  const readGrant = async (clusterId: string) => (await api.getUserClusterGrants(userID)).find((g) => g.cluster_id === clusterId)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [changed, setChanged] = useState<string | null>(null)
+  // the read before a save: nothing else is pressed meanwhile, or the two changes would cross
+  const [checking, setChecking] = useState(false)
   const clusterName = (id: string) => clusters.find((c) => c.id === id)?.display_name ?? id
 
   const invalidate = () => {
@@ -81,10 +95,24 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
       : refusalText(err)
   }
   const setMutation = useMutation({
-    mutationFn: ({ clusterId, role, namespaces }: { clusterId: string; role: string; namespaces?: string[] }) =>
-      api.setUserClusterRole(userID, clusterId, role, namespaces ?? namespacesOf(clusterId)),
+    mutationFn: async (v: { clusterId: string; role: string; namespaces?: string[]; add?: boolean }) => {
+      // A row that showed a role changes that grant as it is now: one removed since is not made again, and a change of
+      // the namespaces alone sends the role the grant has by now. A row that showed no role does not replace one the list
+      // did not show.
+      const grant = await readGrant(v.clusterId)
+      if (!v.add && !grant) {
+        invalidate()
+        throw new Error(tr('admin.userClusterRoles.grantGone', 'The user no longer has a role on this cluster, so nothing was saved.'))
+      }
+      if (v.add && grant) {
+        invalidate()
+        throw new Error(tr('admin.userClusterRoles.grantExists', 'The user already has a role on this cluster, so nothing was saved. Change it in the list.'))
+      }
+      if (v.namespaces && grant) v.role = grant.role // the done line names what was sent
+      return api.setUserClusterRole(userID, v.clusterId, v.role, v.namespaces ?? grant?.namespaces)
+    },
     onMutate: () => { setRefusal(null); setChanged(null) },
-    onSuccess: (_, v) => { invalidate(); setChanged(tr('admin.userClusterRoles.roleSet', 'Set {{cluster}}: {{role}}', { cluster: clusterName(v.clusterId), role: v.role })) },
+    onSuccess: (answer, v) => { invalidate(); setChanged(tr('admin.userClusterRoles.roleSet', 'Set {{cluster}}: {{role}}', { cluster: clusterName(v.clusterId), role: v.role }) + addonSaveNote(tr, grantOf(v.clusterId)?.addons, answer?.addons)) },
     onError: (err) => setRefusal(grantRefusal(err)),
   })
   const removeMutation = useMutation({
@@ -93,12 +121,57 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
     onSuccess: (_, clusterId) => { invalidate(); setChanged(tr('admin.userClusterRoles.removed', 'Removed access to {{cluster}}.', { cluster: clusterName(clusterId) })) },
     onError: (err) => setRefusal(refusalText(err)),
   })
-  const pending = setMutation.isPending || removeMutation.isPending
+  const addonMutation = useMutation({
+    mutationFn: ({ clusterId, addons }: { clusterId: string; addons: string[]; changed: AddonChange }) => api.setUserClusterAddons(userID, clusterId, addons),
+    onMutate: () => { setRefusal(null); setChanged(null) },
+    onSuccess: (_, v) => {
+      invalidate()
+      const addon = addonNames(v.changed.ids)
+      const cluster = clusterName(v.clusterId)
+      setChanged(v.changed.on
+        ? tr('clusterAddon.added', '{{addon}} added on {{cluster}}. The user signs in again.', { addon, cluster })
+        : tr('clusterAddon.removed', '{{addon}} removed on {{cluster}}. The user signs in again.', { addon, cluster }))
+    },
+    onError: (err) => setRefusal(addonRefusalText(err)),
+  })
+  const pending = setMutation.isPending || removeMutation.isPending || addonMutation.isPending || checking
 
+  // a save that can take the grant's addons with it is asked first
+  const save = async (v: { clusterId: string; role: string; namespaces?: string[] }) => {
+    const add = !userRoles[v.clusterId]
+    let grant
+    setChecking(true)
+    try {
+      grant = await readGrant(v.clusterId)
+    } catch (err) {
+      setRefusal(refusalText(err))
+      return false
+    } finally {
+      setChecking(false)
+    }
+    // a grant the row did not show is refused: nothing to ask about
+    const ok = (add && !!grant) || await askBeforeGrantSave(confirm, tr, grant, v.namespaces ?? grant?.namespaces)
+    if (ok) setMutation.mutate({ ...v, add })
+    return ok
+  }
   const onChange = (clusterId: string, role: string) => {
     if (role === '') removeMutation.mutate(clusterId)
-    else setMutation.mutate({ clusterId, role })
+    else void save({ clusterId, role })
   }
+  const addonControl = (clusterId: string, name: string, role: string) => (
+    <ClusterAddonControl
+      clusterId={clusterId}
+      clusterName={name}
+      stored={grantOf(clusterId)?.addons}
+      hasGrant={!!role || !!grantOf(clusterId)}
+      namespaces={namespacesOf(clusterId)}
+      rolePerms={roles.find((r) => r.name === role)?.permissions}
+      disabled={!canEdit || pending}
+      onChange={(addons, changed) => addonMutation.mutate({ clusterId, addons, changed })}
+    />
+  )
+  // a global admin has no rows, and a stored addon must still be seen and removable
+  const storedOnly = grants.filter((g) => addonList(g.addons).length > 0)
 
   return (
     <div>
@@ -117,6 +190,14 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
         )}{' '}
         {tr('admin.userClusterRoles.namespacesNote', 'A role can be limited to namespaces (the box next to it; empty = the whole cluster).')}
       </p>
+      <p className="text-xs text-fg-neutral-muted mb-3">
+        {tr('clusterAddon.about', "{{addon}} lets the user create, change and delete a cluster's dashboards without changing the role. It also opens writing saved views, playlists, library panels and variables, and the Grafana import.", { addon: ADDONS[0].name })}
+      </p>
+      {ssoDecides && (
+        <p className="text-xs text-fg-warning-strong mb-3" data-testid="cluster-addon-sso">
+          {tr('clusterAddon.sso', "If this user signs in with single sign-on, its groups decide {{addon}} at that sign-in.", { addon: ADDONS[0].name })}
+        </p>
+      )}
       {isSelf && (
         <p className="text-xs text-fg-warning-strong mb-3" data-testid="cluster-role-matrix-self">
           {tr('admin.userClusterRoles.self', 'This is your own account: your cluster access is changed by another admin or through an access request.')}
@@ -136,9 +217,22 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
       )}
 
       {userIsGlobalAdmin ? (
-        <p className="text-sm text-fg-neutral-muted py-2">
-          {tr('admin.userClusterRoles.adminAll', 'Global admin: reaches every cluster automatically.')}
-        </p>
+        <div>
+          <p className="text-sm text-fg-neutral-muted py-2">
+            {tr('admin.userClusterRoles.adminAll', 'Global admin: reaches every cluster automatically.')}
+          </p>
+          {grantsError && (
+            <p className="text-xs text-fg-critical-contrast" role="alert" data-testid="cluster-role-matrix-error">
+              {tr('admin.userClusterRoles.readError', "Could not read this user's cluster access: {{reason}}", { reason: refusalText(grantsError) })}
+            </p>
+          )}
+          {storedOnly.map((g) => (
+            <div key={g.cluster_id} className="flex flex-wrap items-center justify-between gap-3 py-1.5">
+              <span className="text-sm text-fg-neutral break-all">{clusterName(g.cluster_id)}</span>
+              {addonControl(g.cluster_id, clusterName(g.cluster_id), g.role)}
+            </div>
+          ))}
+        </div>
       ) : isLoading || (userIsGlobalAdmin === null && !rolesRefusal) ? (
         <LoadingSection size={24} />
       ) : userIsGlobalAdmin === null ? (
@@ -164,7 +258,7 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
                     testId={`cluster-role-${c.id}-namespaces`}
                     value={namespacesOf(c.id)}
                     disabled={!canEdit || pending}
-                    onCommit={(namespaces) => setMutation.mutate({ clusterId: c.id, role: current, namespaces })}
+                    onCommit={(namespaces) => save({ clusterId: c.id, role: current, namespaces })}
                     className="w-52 shrink-0"
                   />
                 )}
@@ -196,6 +290,7 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
                       }),
                   ]}
                 />
+                {addonControl(c.id, c.display_name, current)}
               </div>
             )
           })}

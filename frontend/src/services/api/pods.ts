@@ -4,7 +4,7 @@
 
 import { client, OF_WINDOW } from './client'
 import { POD_MAP_PATH } from './podMapPath'
-import type { LogFileContent, LogFileList, LogQLParams, LogSearchParams, LogSearchResult, LogSearchStatus, NodeBoxPod, PodInfo, PodMap, PodNodeSummary, PodPage, PodPageParams, PodRbacResponse } from './types'
+import type { LogFileContent, LogFileList, LogQLParams, LogSearchParams, LogSearchResult, LogSearchStatus, NodeBoxPod, PodInfo, PodMap, PodNodeSummary, PodPage, PodPageParams, PodRbacResponse, PodLabelNames, PodLabelValues } from './types'
 
 export const podsApi = {
   // `ofWindow`: a drawer's own read of the pods that use its object — its refusal and failure are the drawer's to say
@@ -18,8 +18,14 @@ export const podsApi = {
   },
 
   /** One page of the Pods list: the server filters, sorts and counts (k8s-service pods_page.go). */
-  getPodPage: async (params: PodPageParams, ofWindow = false): Promise<PodPage> => {
-    const { data } = await client.get('/cluster/pods/page', { params, ...(ofWindow ? { ownsRefusal: true as const, listStatus: false as const } : {}) })
+  getPodPage: async (params: PodPageParams, ofWindow = false, limits?: { signal?: AbortSignal; timeout?: number }): Promise<PodPage> => {
+    const { data } = await client.get('/cluster/pods/page', { params, ...limits, ...(ofWindow ? { ownsRefusal: true as const, listStatus: false as const } : {}) })
+    return data
+  },
+
+  /** The label names of the pods the caller may see, or with `key` one name's values (k8s-service pods_labels.go). */
+  getPodLabels: async <T extends PodLabelNames | PodLabelValues>(params: { namespace?: string; namespaces?: string; key?: string; q?: string }, signal?: AbortSignal): Promise<T> => {
+    const { data } = await client.get('/cluster/pods/labels', { params, signal, ownsRefusal: true as const, listStatus: false as const })
     return data
   },
 

@@ -1,5 +1,118 @@
 {
   "dashboards": {
+    "permissions": {
+      "title": "Permissions",
+      "owner": "작성자",
+      "everyone": "모두",
+      "add": "권한 주기",
+      "kind": "대상",
+      "person": "사람",
+      "team": "팀",
+      "search": "검색",
+      "searchPeople": "이름이나 이메일로 검색",
+      "searchTeams": "팀 이름으로 검색",
+      "searchShort": "두 글자 이상 입력하세요.",
+      "searchFailed": "검색하지 못했습니다: {{reason}}",
+      "noneFound": "맞는 대상이 없습니다.",
+      "found": "검색 결과",
+      "level": "수준",
+      "levels": {
+        "view": "View",
+        "edit": "Edit",
+        "manage": "Manage"
+      },
+      "levelOf": "{{name}}의 수준",
+      "addButton": "추가",
+      "remove": "빼기",
+      "removeOf": "{{name}} 빼기",
+      "loading": "권한을 읽는 중…",
+      "unread": "누가 볼 수 있는지 읽지 못했습니다: {{reason}}",
+      "writeFailed": "바꾸지 못했습니다: {{reason}}",
+      "given": "직접 준 사람과 팀",
+      "notGiven": "직접 준 사람이 없습니다.",
+      "formerOwner": "이전 작성자",
+      "deletedUser": "지운 사용자",
+      "deletedTeam": "지운 팀",
+      "folderList": "폴더 목록: {{path}}",
+      "cannotRead": "클러스터를 읽을 수 없는 사람은 목록에 있어도 열 수 없습니다.",
+      "provisioned": "파일로 관리하는 대시보드는 여기서 줄 수 없고 파일이 정합니다.",
+      "everyCluster": "모든 클러스터의 대시보드는 사람에게 줄 수 없습니다.",
+      "giveTitle": "권한을 줄까요?",
+      "giveMessage": "{{name}}이(가) \"{{title}}\"에 {{level}} 권한을 갖게 됩니다.",
+      "giveConfirm": "권한 주기",
+      "sharedWithYou": "나에게 공유됨",
+      "adminMayOpen": "이 클러스터의 관리자가 24시간 동안 열 수 있고, 열면 제목 위에 표시됩니다.",
+      "stillGiven": "직접 받아서 계속 보는 대상: {{count}}."
+    },
+    "folders": {
+      "title": "Folder permissions",
+      "narrows": "이 목록은 공유만 좁힙니다. 팀으로 공유한 것과 비공개는 이 목록을 따르지 않습니다.",
+      "ownWay": "이 목록은 위의 목록과 따로 갑니다. 위에서 뺀 사람이 여기에는 남습니다.",
+      "count": "이 목록을 따르는 공유 대시보드: {{count}}",
+      "lines": "목록에 있는 대상",
+      "noLines": "목록에 아무도 없습니다. 작성자, 직접 받은 사람, 관리자만 봅니다.",
+      "noList": "이 폴더에는 권한 목록이 없습니다.",
+      "unseen": "이 폴더의 권한 목록을 더는 볼 수 없습니다.",
+      "noListAbove": "이 폴더에는 자기 목록이 없고 위 폴더의 목록을 따릅니다.",
+      "made": "목록은 지금까지 적용되던 것을 그대로 베껴 시작하므로 아직 달라진 것이 없습니다.",
+      "make": "목록 만들기",
+      "delete": "목록 지우기",
+      "unread": "폴더 권한을 읽지 못했습니다: {{reason}}",
+      "stale": "열어 둔 사이에 다른 사람이 바꿨습니다. 아무것도 바꾸지 않았고 다시 읽었습니다. 확인한 뒤 다시 하세요.",
+      "hasList": "권한 목록 있음",
+      "decides": "이 폴더에는 권한 목록이 있습니다. 여기의 공유 대시보드를 누가 볼지는 목록이 정하고, 폴더를 맡은 사람이 목록을 바꿀 수 있습니다.",
+      "ownerOnlyOut": "이 폴더의 목록이 모두에게 열려 있지 않으면, 다시 꺼내는 것은 작성자만 할 수 있습니다.",
+      "onlyList": "이 폴더의 권한 목록은 모두에게 열려 있지 않습니다. 여기의 공유 대시보드는 작성자, 직접 받은 사람, 관리자 말고는 목록에 있는 사람만 봅니다.",
+      "ownerOnlyOutNarrowed": "이 폴더에서 다시 꺼내는 것은 작성자만 할 수 있습니다.",
+      "checkFailed": "이 폴더에 넣을 수 있는지 확인하지 못했습니다: {{reason}}",
+      "hidden": "지금은 직접 받은 사람과 관리자에게만 보입니다. 작성자가 다시 공유해야 다른 사람에게 보입니다.",
+      "shareAgain": "Share again",
+      "shareFailed": "공유하지 못했습니다: {{reason}}",
+      "widenTitle": "더 많은 사람에게 보일까요?",
+      "widenConfirm": "더 많은 사람에게 보이기",
+      "widenEveryone": "클러스터를 읽는 모두가 이 폴더의 공유 대시보드에 {{level}} 권한을 갖게 됩니다.",
+      "widenOne": "{{name}}이(가) 이 폴더의 공유 대시보드에 {{level}} 권한을 갖게 됩니다.",
+      "widenManage": "{{name}}이(가) 이 폴더의 공유 대시보드를 보고 고치며, 이 목록에 다른 사람을 넣고 뺄 수 있습니다.",
+      "removeToAbove": "이 목록을 지우면 위 폴더의 목록을 따릅니다. 그 목록에 있는 사람이 이 대시보드들을 보게 됩니다.",
+      "removeToEveryone": "이 목록을 지우면 대시보드의 클러스터를 읽는 모두가 이 폴더의 공유 대시보드를 보게 됩니다.",
+      "widenToNarrowed": "그 폴더의 목록에 있는 사람에게 보입니다. 클러스터를 읽는 모두에게 보이는 것은 아닙니다.",
+      "widenToList": "그 폴더의 목록에 있는 사람에게 보입니다(목록이 모두에게 Edit를 주면 클러스터를 읽는 모두).",
+      "widenToCluster": "클러스터 {{cluster}}를 읽는 모두에게 보입니다.",
+      "widenToAnyCluster": "화면에서 고른 클러스터를 읽는 모두에게 보입니다.",
+      "widenUnknown": "지금보다 많은 사람에게 보입니다. 폴더 목록을 읽지 못해 누구인지는 말할 수 없습니다."
+    },
+    "viewOnly": {
+      "mark": "View only",
+      "edit": "Edit",
+      "others": "Others can",
+      "hint": "작성자와 관리자만 고칠 수 있습니다.",
+      "whoChanges": "작성자나 관리자만 바꿀 수 있습니다.",
+      "everyCluster": "모든 클러스터 대시보드는 관리자만 고칠 수 있습니다.",
+      "teamAdmins": "이 클러스터의 관리자도 보고 고칠 수 있습니다.",
+      "ask": "보기만 할 수 있는 대시보드입니다. 고치려면 작성자나 관리자에게 부탁하세요.",
+      "refused": "저장하지 못했습니다. 이 대시보드는 이제 보기만 할 수 있습니다. 변경은 남아 있으니 사본으로 저장하거나 작성자나 관리자에게 부탁하세요.",
+      "editorDraft": "이 탭에 저장하지 않은 변경이 있습니다. 열어서 사본으로 저장하세요. 여기의 {{button}}에는 들어가지 않습니다.",
+      "openChanges": "Open changes",
+      "inSettings": "Others can은 여기서 바뀌지 않습니다. {{tab}}에서 바꾸세요.",
+      "libraryHint": "작성자와 관리자만 고칠 수 있습니다.",
+      "playlistHint": "작성자와 관리자만 이 재생목록을 고치고 지울 수 있습니다.",
+      "libraryAsk": "보기만 할 수 있는 라이브러리 항목입니다. 고치려면 작성자나 관리자에게 부탁하거나, 연결을 끊은 뒤 이 대시보드만 고치세요.",
+      "othersNamed": "Others can: {{name}}",
+      "linksOpen": "다른 사람이 아래 연결을 고치면 이 대시보드에 보이는 내용이 바뀝니다.",
+      "linkPanel": "패널 \"{{at}}\": 라이브러리 패널 \"{{name}}\"",
+      "linkVariable": "변수 {{at}}: 라이브러리 변수 \"{{name}}\"",
+      "linkUnknown": "읽을 수 없는 항목",
+      "libraryNoWrite": "이 라이브러리 항목의 클러스터에 쓰기 권한이 없어 바꿀 수 없습니다. 연결을 끊으면 이 대시보드만 고칠 수 있습니다.",
+      "libraryDelete": "보기만 할 수 있는 라이브러리 항목이라 작성자나 관리자만 지웁니다.",
+      "libraryMoved": "방금 다른 사람이 이 항목을 바꿔서 아무것도 바꾸지 않았습니다. 목록을 다시 읽었으니 다시 해 보세요.",
+      "linksUnlinkOwn": "막으려면 라이브러리 탭에서 View only로 바꾸거나 연결을 끊으세요. 패널은 열어 연결 끊기를, 변수는 Variables 목록 줄의 Unlink를 누르세요.",
+      "linksOthers": "아래 라이브러리 항목은 다른 사람이 만든 것이라 그 작성자가 언제나 고칠 수 있습니다.",
+      "linksUnlinkOthers": "연결을 끊어야만 막힙니다. 패널은 열어 연결 끊기를, 변수는 Variables 목록 줄의 Unlink를 누르세요.",
+      "linksUnknown": "아래 항목은 누가 고칠 수 있는지 확인하지 못했습니다.",
+      "linksUnread": "연결된 라이브러리 항목 가운데 다른 사람이 고칠 수 있는 것을 확인하지 못했습니다.",
+      "loseTitle": "View only를 끌까요?",
+      "loseMessage": "이 대시보드를 공유한 팀에 속해 있지 않습니다. 저장하면 더는 볼 수 없습니다."
+    },
     "aiFacts": {
       "notice": {
         "thresholds_far": "임계값 {{from}}은 그려진 값(최대 {{max}})보다 훨씬 큽니다. 비율로 쓰면 {{to}}입니다.",
@@ -695,6 +808,49 @@
       "startAi": "AI로 만들기",
       "startImport": "Grafana JSON 가져오기"
     },
+    "manage": {
+      "about": "관리하는 클러스터의 모든 대시보드를 이름만 보여 줍니다. 내용은 보이지 않습니다. 이 목록을 읽을 때마다 감사 로그에 남습니다.",
+      "ownerDeleted": "Owner deleted",
+      "byOwner": "작성자로 거르기",
+      "byOwnerNamed": "작성자: {{name}}",
+      "readAgain": "다시 읽기",
+      "transferPicked": "고른 것 Transfer ({{count}})",
+      "unread": "목록을 읽지 못했습니다: {{reason}}",
+      "none": "맞는 대시보드가 없습니다.",
+      "select": "고르기",
+      "selectOf": "{{title}} 고르기",
+      "colName": "이름",
+      "colActions": "작업",
+      "team": "팀",
+      "getAccess": "Get access",
+      "openUntil": "{{until}}까지 열렸습니다.",
+      "open": "열기",
+      "seenAlready": "이미 볼 수 있는 대시보드입니다.",
+      "more": "더 읽기"
+    },
+    "access": {
+      "unreadName": "이름을 읽지 못함",
+      "viewing": "관리자 권한으로 다른 사람의 대시보드를 보는 중입니다. {{hours}}시간 {{minutes}}분 남았습니다.",
+      "end": "End access",
+      "openedBy": "관리자 {{name}}이(가) {{at}}에 열었습니다. {{until}}까지.",
+      "transferredBy": "Transferred by {{name}} ({{at}}).",
+      "history": "관리자가 연 기록"
+    },
+    "transfer": {
+      "open": "Transfer",
+      "title": "작성자 넘기기",
+      "many": "{{count}}개 고름",
+      "newOwner": "새 작성자",
+      "confirm": "Transfer",
+      "keeps": "새 작성자에게 바로 넘어갑니다. 이전 작성자에게는 Edit가 남고, 새 작성자가 뺄 수 있습니다.",
+      "keepsItem": "새 작성자에게 바로 넘어갑니다. 이전 작성자에게는 따로 남는 권한이 없습니다.",
+      "done": "\"{{title}}\"의 작성자가 {{name}}이(가) 됐습니다.",
+      "failed": "\"{{title}}\"의 작성자를 바꾸지 못했습니다: {{reason}}",
+      "unknown": "\"{{title}}\"이(가) 넘어갔는지 알 수 없습니다({{reason}}). 다시 하기 전에 작성자를 확인해야 합니다.",
+      "renamed": "새 작성자에게 같은 이름이 있어 {{from}}에서 {{to}}(으)로 바꿨습니다.",
+      "unlinked": "이전 작성자의 비공개 라이브러리 연결을 대시보드 안에 넣었습니다: {{count}}개.",
+      "privatePanels": "아래 패널은 새 작성자에게 보이지 않는 비공개 라이브러리 패널에 계속 연결됩니다: {{panels}}"
+    },
     "tabs": {
       "label": "대시보드 구역",
       "dashboards": "Dashboards",
@@ -704,7 +860,8 @@
       "playlists": "Playlists",
       "trash": "Recently deleted",
       "libraryVariables": "Library variables",
-      "provisioned": "Provisioned files"
+      "provisioned": "Provisioned files",
+      "manage": "Manage"
     },
     "provisioning": {
       "managedBy": "{{source}} 파일이 관리",
@@ -951,6 +1108,12 @@
       "removeTitle": "이 메모를 지울까요?",
       "removeMessage": "이 대시보드를 읽는 모든 사람에게서 메모가 지워집니다.",
       "removeConfirm": "메모 지우기",
+      "edit": "Edit",
+      "editLabel": "메모 '{{text}}' 고치기",
+      "editSave": "저장",
+      "editCancel": "취소",
+      "editFailed": "메모를 고치지 못했습니다: {{reason}}",
+      "edited": "{{author}} 고침, {{time}}",
       "by": "{{author}}",
       "addFailed": "메모를 추가하지 못했습니다: {{reason}}",
       "removeFailed": "메모를 지우지 못했습니다: {{reason}}",
@@ -1367,7 +1530,7 @@
       "tableNext": "다음",
       "tablePage": "{{pages}}쪽 중 {{page}}쪽",
       "logsKeys": "로그 줄. J는 다음 줄, K는 앞 줄로 옮깁니다.",
-      "logLevel": { "error": "오류", "warn": "경고" },
+      "logLevel": { "error": "오류", "warn": "경고", "critical": "심각", "info": "정보", "debug": "디버그", "trace": "트레이스" },
       "logRepeat": "×{{count}}",
       "logCopyLink": "이 줄의 링크 복사",
       "htmlAsText": "HTML은 글자로 보입니다: text 패널은 Markdown만 그립니다.",
@@ -1377,8 +1540,15 @@
       "seriesEnded_one": "{{count}}개 series는 범위 끝에 값이 없어 마지막 값을 보여 줍니다. 가장 오래된 값의 시각: {{time}}",
       "scoped": "내 Namespace만",
       "scopedHint": "권한이 Namespace로 제한되어 있어 이 수치는 그 Namespace의 series만 센 것이며 클러스터 전체가 아닙니다.",
+      "otherData": {
+        "nodeGraph": "Grafana에 저장된 질의가 아니라 Kubeast의 서비스 호출 지도를 보입니다.",
+        "alertlist": "Grafana 규칙이 아니라 Kubeast 알림함을 보입니다.",
+        "annolist": "Grafana 주석이 아니라 클러스터 이벤트와 배포, 이 대시보드의 메모를 보입니다."
+      },
       "xMissing": "이름이 {{name}}인 series가 없어 x축에 {{used}}를 씁니다.",
+      "yMissing": "이름이 {{name}}인 series가 없어 나머지 series를 모두 그립니다.",
       "xClustersLeft": "x series가 없어 그리지 않은 클러스터: {{clusters}}",
+      "candleLinesCut": "다른 series {{count}}개 중 {{shown}}개를 그립니다.",
       "candleOneSeries": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
       "candleOneSeries_one": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
       "xMissingTime": "이름이 {{name}}인 series가 없어 시각 축으로 그렸습니다.",
@@ -1432,6 +1602,7 @@
         "logPositive": "로그 척도에는 0 이하 값의 행이 없어 그 값은 뺐습니다."
       },
       "barNote": {
+        "logLength": "막대 길이는 {{option}} 눈금입니다.",
         "ignored": "그리지 않은 옵션: {{option}}.",
         "joined": "시점 {{option}}개를 막대 하나로 평균했습니다."
       },
@@ -1443,7 +1614,7 @@
       "spanTitle": "{{name}}: {{text}} ({{from}} - {{to}})",
       "candleTitle": "{{time}}: 시가 {{open}}, 고가 {{high}}, 저가 {{low}}, 종가 {{close}}",
       "candleTitleVolume": "{{time}}: 시가 {{open}}, 고가 {{high}}, 저가 {{low}}, 종가 {{close}}, 거래량 {{volume}}",
-      "pointRead": "{{name}}: {{value}} ({{at}})",
+      "cellsFolded": "이웃한 표본이 한 칸을 같이 씁니다. 칸은 그 안의 가장 나쁜 상태를 보입니다", "rowsLeftOut": "{{count}}개 행은 보이지 않습니다", "rowsLeftOut_other": "{{count}}개 행은 보이지 않습니다", "pointRead": "{{name}}: {{value}} ({{at}})",
       "historyRow": "{{name}}: 칸 {{count}}개, 마지막 상태 {{now}}.",
       "trend": "{{x}} 기준 시리즈 {{count}}개의 추세.",
       "xy": "{{x}}에 맞댄 시리즈 {{count}}개의 XY 차트.",
@@ -2094,14 +2265,13 @@
       "label": "단위",
       "empty": "맞는 단위가 없습니다.",
       "clear": "비우기",
+      "looksLikeSeconds": "초로 보입니다. 날짜 단위는 밀리초를 읽습니다. 질의에 * 1000을 하세요.",
+      "back": "전체 단위로 돌아가기",
+      "custom": "사용자 지정",
       "group": {
         "auto": "이 질의에 맞는 단위",
-        "misc": "숫자",
-        "time": "시간",
-        "data": "데이터 크기",
-        "dataRate": "데이터 속도",
-        "throughput": "처리량",
-        "other": "그 밖"
+        "used": "이 대시보드에서 쓰는 단위",
+        "all": "전체 단위"
       },
       "reason": {
         "count": "질의가 개수를 셉니다",
@@ -2541,6 +2711,28 @@
       "cut": "최근 이벤트 {{count}}개만 읽어 {{time}} 앞의 표시는 빠졌을 수 있습니다.",
       "cut_one": "최근 이벤트 {{count}}개만 읽어 {{time}} 앞의 표시는 빠졌을 수 있습니다."
     },
+    "grafanaAnnotations": {
+      "settingsHint": "Grafana에서 가져온 주석입니다. 켜진 것은 대시보드를 열 때 읽고, 범위가 움직일 때(자동 새로고침, 다른 범위나 변수 값)와 새로고침을 누를 때 다시 읽습니다. 최대 5개를 읽고 하나가 선을 최대 20개 그립니다.",
+      "name": "이름",
+      "store": "데이터 소스",
+      "expr": "질의",
+      "colour": "색",
+      "startsOn": "대시보드를 열 때 켬",
+      "add": "주석 더하기",
+      "newName": "새 주석",
+      "remove": "주석 {{name}} 지우기",
+      "noPanel": "그릴 시계열 패널이 없습니다.",
+      "grafanaOwn": "Grafana 안의 주석(읽지 않음)",
+      "byValueTime": "시각을 값이나 필드에서 읽는 주석은 아직 그리지 않습니다.",
+      "over": "읽지 않음: 켜진 것 가운데 앞의 {{max}}개만 읽습니다.",
+      "failed": "읽지 못함: {{reason}}",
+      "noStore": "읽지 못함: 이 클러스터에는 Prometheus가 없습니다.",
+      "wholeRange": "범위 내내 이어집니다.",
+      "cut": "새것 {{max}}개만 그립니다.",
+      "panelCut": "패널 하나는 표시를 최대 {{max}}개 그려서 옛 주석 선이 빠졌습니다.",
+      "more_one": "주석 {{count}}개 더",
+      "more": "주석 {{count}}개 더"
+    },
     "edit": {
       "json": {
         "open": "문서 전체를 JSON으로 편집",
@@ -2609,40 +2801,47 @@
           "color": { "scale": { "exponential": "지수", "linear": "선형" } }
         },
         "legend": { "show": "범례 보이기", "mode": "범례 모양", "placement": "범례 위치", "calcs": "범례 값", "sortBy": "범례 정렬 열", "sortDesc": "범례 내림차순 정렬", "width": "범례 폭", "limit": "먼저 보일 범례 행 수", "overflow": "긴 범례 이름" },
-        "pie": { "legendPlacement": "범례 위치", "values": "조각 수 한도 쓰기", "limit": "그릴 조각 수 한도", "showTotal": "가운데에 합계 보이기" },
+        "pie": {"sort": "조각 순서",  "legendPlacement": "범례 위치", "values": "조각 수 한도 쓰기", "limit": "그릴 조각 수 한도", "showTotal": "가운데에 합계 보이기" },
         "bargauge": {
+          "legendValues": "범례 값",
           "legendShow": "범례 보이기", "legendPlacement": "범례 위치", "sizing": "크기", "minWidth": "최소 폭(px)", "minHeight": "최소 높이(px)", "namePlacement": "이름 위치", "showUnfilled": "빈 부분 보이기", "valueMode": "값 보이기"
         },
         "value": { "values": "시리즈마다 한 칸이 아니라 모든 값 보이기", "limit": "개수 한도", "fields": "시리즈(이름 또는 /정규식/)", "orientation": "방향" },
         "tooltip": { "mode": "툴팁에 보일 것", "sort": "툴팁 순서", "hideZeros": "툴팁에서 0 숨기기", "maxWidth": "툴팁 최대 폭(px)", "maxHeight": "툴팁 최대 높이(px)", "showTotal": "툴팁에 합계 보이기", "showPercent": "툴팁에 각 비율 보이기", "sharedMode": "공유 툴팁에 보일 것" },
         "draw": {
+          "axes": "축에 눈금과 눈금선",
+          "marks": "메모·배포·이벤트 표시",
+          "eachValue": "시리즈마다 하나가 아니라 값마다 하나",
           "barAlign": "막대 정렬", "showValues": "막대에 값 표시", "fillBelowTo": "이 시리즈까지 채우기", "centerZero": "0을 축 가운데에",
           "style": "그리는 방식", "interpolation": "선 모양", "lineWidth": "선 굵기", "fill": "채움 투명도(%)", "points": "점", "pointSize": "점 크기", "lineStyle": "선 모양(실선·점선)", "partial": "끝의 덜 끝난 구간 음영", "stack": "시리즈 쌓기",
-          "nulls": "빈 값 이어 그리기", "nullsHint": "간격 안에서만은 정한 간격보다 짧은 빈칸만 이어서, 진짜 끊김은 끊긴 채로 둡니다.", "nullsGap": "이을 가장 긴 빈칸(ms)", "thresholds": "임계값 표시",
+          "thresholdLine": "기준선 모양", "axisText": "축 글자", "nulls": "빈 값 이어 그리기", "nullsHint": "간격 안에서만은 정한 간격보다 짧은 빈칸만 이어서, 진짜 끊김은 끊긴 채로 둡니다.", "nullsGap": "이을 가장 긴 빈칸(ms)", "thresholds": "임계값 표시",
           "barWidth": "막대 폭 비율(0-1)", "stackGroup": "쌓기 묶음 이름"
         },
         "axis": {
           "label": "축 제목", "scale": "눈금", "softMin": "소프트 최솟값", "softMax": "소프트 최댓값", "placement": "축 위치",
           "logBase": "로그 밑", "linearThreshold": "선형 구간 한계", "width": "축 폭(px)", "gridShow": "격자선 보이기", "borderShow": "테두리선 보이기", "colorMode": "축 글자 색"
         },
-        "dist": { "tooltipMode": "툴팁" },
+        "size": {"title": "제목 글자 크기(px)", "value": "값 글자 크기(px)", "percent": "변화율 글자 크기(px)"}, "dist": {"tooltipSort": "툴팁 순서", "hideZeros": "툴팁에서 0 숨기기",  "tooltipMode": "툴팁" },
         "heat": {
+          "colorMode": "칸 색", "scheme": "색 구성", "yPlacement": "Y축 위치", "yWidth": "Y축 폭(px)", "yLabel": "Y축 제목", "tooltipWidth": "툴팁 최대 폭(px)", "tooltipHeight": "툴팁 최대 높이(px)",
           "tooltipHistogram": "툴팁에 Y축 히스토그램 보이기", "tooltipScale": "툴팁에 색 눈금 보이기",
           "yMin": "Y축 최솟값", "yMax": "Y축 최댓값", "scale": "Y 구간 눈금", "logBase": "로그 밑", "calcScale": "Y 구간 눈금(센 구간)", "calcLogBase": "로그 밑(센 구간)",
           "hideLE": "이 값 이하 칸 숨기기", "hideGE": "이 값 이상 칸 숨기기", "legendPlacement": "범례 위치", "legendWidth": "범례 폭(px)"
         },
         "xy": { "show": "그리는 것", "pointShape": "점 모양", "pointSize": "점 크기", "pointStrokeWidth": "점 테두리 굵기", "lineWidth": "선 굵기", "fill": "채움 투명도(%)" },
-        "state": { "fill": "채움 투명도(%)", "lineWidth": "선 굵기", "perPage": "한 쪽에 보일 줄 수" },
-        "hist": { "fill": "채움 투명도(%)", "stack": "시리즈 쌓기" },
+        "state": { "fill": "채움 투명도(%)", "lineWidth": "선 굵기", "cells": "칸 수", "perPage": "한 쪽에 보일 줄 수" },
+        "axes": { "label": "Y축 제목", "width": "Y축 너비(px)", "gridShow": "눈금선 보이기" },
+        "hist": { "lineWidth": "테두리 굵기(px)", "fill": "채움 투명도(%)", "stack": "시리즈 쌓기" },
         "stat": {
           "calcs": "계산", "colorMode": "색이 칠해지는 곳", "graphMode": "값 뒤 그래프", "textMode": "보이는 글자",
           "justify": "글자 정렬", "wide": "넓은 배치", "percentChange": "변화율 보이기", "percentChangeColor": "변화율 색"
         },
         "gauge": {
+          "gradient": "호를 따라 색 바꾸기",
           "markers": "임계값 띠 보이기", "shape": "스타일", "barWidth": "막대 두께(0.1-1)",
           "barShape": "막대 모양", "segments": "구간 수", "segmentSpacing": "구간 간격(0-1)", "neutral": "기준 값", "thresholdLabels": "임계값 글자 보이기", "sparkline": "스파크라인 보이기", "sizing": "크기", "minWidth": "최소 폭(px)", "minHeight": "최소 높이(px)"
         },
-        "bar": { "mode": "막대 모양", "lineWidth": "선 굵기", "fill": "채움 투명도(%)", "transform": "값 변환", "tickMax": "X축 눈금 글자 최대 길이", "tickSpacing": "X축 글자 최소 간격(px)", "fullHighlight": "올리면 묶음 전체 강조", "tickRotation": "이름 기울기(도)" },
+        "bar": {"limit": "그릴 막대 수 한도", "autoValues": "\"자동\"일 때 값 적기", "radius": "모서리 둥글기(0-0.5)", "colorByField": "색을 따를 시리즈(이름 또는 질의 글자)", "gridShow": "격자선 보이기",  "mode": "막대 모양", "lineWidth": "선 굵기", "fill": "채움 투명도(%)", "transform": "값 변환", "tickMax": "X축 눈금 글자 최대 길이", "tickSpacing": "X축 글자 최소 간격(px)", "fullHighlight": "올리면 묶음 전체 강조", "tickRotation": "이름 기울기(도)" },
         "table": { "header": "머리글 보이기", "footer": "바닥 줄 보이기", "footerCalc": "바닥 줄 계산", "cell": "값 칸 모양", "filter": "열 필터", "page": "한 페이지 행 수",
           "footerFields": "바닥 줄 열", "footerFieldsHint": "열 이름을 쉼표로 적습니다. 비우면 모든 열에 바닥 줄을 둡니다.", "countRows": "바닥 줄에 행 수 세기", "pagination": "쪽 나누기",
           "cellMode": "칸 보이는 모드", "cellValue": "값 보이기", "cellRow": "행 전체에 색 칠하기"
@@ -2651,7 +2850,7 @@
           "columns": "보일 열", "columnsHint": "보일 열 이름을 보일 순서대로 쉼표로 적습니다. 비우면 모든 열을 보입니다.", "align": "칸 정렬", "wrap": "칸 글 줄바꿈", "cellHeight": "칸 높이", "minWidth": "열 최소 폭(px)", "width": "열 폭(px)",
           "rowNumbers": "행 번호", "zebra": "줄무늬 행", "typeIcons": "열 유형 아이콘", "hoverOverflow": "긴 칸은 한 줄로, 올리면 전체 글"
         },
-        "logs": { "time": "시간 보이기", "labels": "레이블 보이기", "wrap": "줄 바꿈", "prettify": "JSON 줄 정리", "dedup": "중복 줄 줄이기", "order": "순서",
+        "logs": { "controls": "로그 조작 칸 보이기", "streamLabels": "줄에 보일 레이블", "fieldsOnly": "고른 필드만 보이기", "dedupRule": "중복 줄 규칙", "time": "시간 보이기", "labels": "레이블 보이기", "wrap": "줄 바꿈", "prettify": "JSON 줄 정리", "dedup": "중복 줄 줄이기", "order": "순서",
           "resolution": "시각 정밀도", "level": "로그 수준 보이기", "fontSize": "글자 크기", "labelRule": "레이블 열", "fields": "열로 보일 필드", "fieldsHint": "필드 이름을 쉼표로 적습니다. 최대 6개입니다. 비우면 줄만 보입니다.", "fieldsEmpty": "줄만",
           "highlight": "문법 강조", "details": "로그 상세 열기", "detailsMode": "로그 상세 보이는 방식"
         },
@@ -2770,6 +2969,10 @@
         "rowHeight": "줄 높이",
         "colWidth": "칸 너비",
         "xField": "가로축 시리즈",
+        "sizeField": "점 크기 시리즈",
+        "colorField": "점 색 시리즈",
+        "includeAllFields": "다른 시리즈도 그리기",
+        "includeAllFieldsHint": "캔들을 이루지 않는 시리즈를 선으로 그립니다.",
         "mode": "그리기",
         "candleStyle": "모양",
         "colorStrategy": "닫는 값을 비교할 대상",
@@ -2779,6 +2982,8 @@
         "close": "끝 값 시리즈",
         "volume": "거래량 시리즈",
         "seriesAuto": {
+          "sizeField": "자동: 모든 점이 같은 크기",
+          "colorField": "자동: 시리즈의 색",
           "xField": "자동: 첫 시리즈, 하나뿐이면 시간",
           "other": "자동: 이름이 {{role}}인 시리즈, 없으면 첫 시리즈를 구간으로 나눔"
         },
@@ -2811,13 +3016,15 @@
         "value": "값 계산", "display": "표시", "columns": "열과 행", "lines": "로그 줄"
       },
       "optv": {
+        "background_solid": "진한 배경", "scheme": "구성표대로", "opacity": "투명도", "bar_autoValues_count": "막대 12개까지", "bar_autoValues_width": "자리가 되면",
+        "fixed": "고정", "console": "콘솔 방식", "grafana": "Grafana 문서 방식", "logs_streamLabels_fixed": "Namespace, Pod, 컨테이너", "logs_streamLabels_unique": "줄마다 다른 스트림 레이블", "logs_dedupRule_console": "줄 전체 또는 모양", "logs_dedupRule_grafana": "Grafana처럼 잇따른 줄",
         "before": "앞", "center": "가운데", "after": "뒤", "sm": "작게", "md": "보통", "lg": "크게", "allColumns": "모든 열",
         "lastNotNull": "마지막(빈 값 제외)", "last": "마지막", "first": "처음", "min": "최소", "max": "최대", "mean": "평균", "sum": "합계", "count": "개수",
         "none": "없음", "list": "목록", "table": "표", "bottom": "아래", "right": "오른쪽", "left": "왼쪽", "hidden": "숨김", "multi": "모든 시리즈", "single": "하나만",
         "desc": "내림차순", "asc": "오름차순", "line": "선", "bars": "막대", "points": "점", "linear": "직선", "smooth": "부드럽게", "stepBefore": "계단(앞)", "stepAfter": "계단(뒤)",
         "auto": "자동", "always": "항상", "never": "안 함", "normal": "일반", "percent": "백분율(100%)", "gap": "간격 안에서만", "area": "영역", "off": "끔", "line+area": "선과 영역",
         "log": "로그", "value": "값", "background": "배경", "value_and_name": "값과 이름", "name": "이름", "basic": "기본", "lcd": "LCD",
-        "color-background": "색 배경", "gauge": "게이지", "circle": "원", "gauge_shape_gauge": "호", "gauge_shape_circle": "원", "solid": "실선", "dash": "파선", "dot": "점선", "exact": "완전히 같은 줄", "numbers": "숫자 무시", "signature": "모양이 같은 줄", "Descending": "최신 먼저", "Ascending": "오래된 것 먼저", "truncate": "…로 자르기", "wrap": "줄 바꿈", "lines": "선", "points+lines": "점과 선", "square": "사각형", "symlog": "대칭 로그", "10": "10", "2": "2", "text": "글자색", "series": "시리즈 색", "all": "모든 시리즈", "filtered": "걸러진 시리즈만", "negative-Y": "Y 부호 바꿈", "constant": "상수", "ms": "밀리초", "ns": "나노초", "default": "기본", "small": "작게", "unique": "나뉘지 않은 레이블", "common": "같은 레이블도", "logs_resolution_none": "초", "logs_labelRule_all": "모든 줄에 모든 레이블", "logs_labelRule_unique": "줄마다 다른 레이블만", "logs_labelRule_common": "같은 레이블은 위에, 나머지는 줄에", "sidebar": "옆 패널", "inline": "줄 안에", "color-text": "색 글자", "pill": "알약", "json-view": "JSON 보기", "gradient": "그라데이션", "rollout": "롤아웃", "warning": "경고", "event": "이벤트", "query": "질의", "note": "메모", "horizontal": "가로", "vertical": "세로", "standard": "표준", "inverted": "반대로", "same_as_value": "값과 같게", "rounded": "둥글게", "flat": "평평하게", "manual": "직접", "color": "값 색", "top": "위"
+        "color-background": "색 배경", "gauge": "게이지", "circle": "원", "gauge_shape_gauge": "호", "gauge_shape_circle": "원", "solid": "실선", "dash": "파선", "dot": "점선", "exact": "완전히 같은 줄", "numbers": "숫자 무시", "signature": "모양이 같은 줄", "Descending": "최신 먼저", "Ascending": "오래된 것 먼저", "truncate": "…로 자르기", "wrap": "줄 바꿈", "lines": "선", "points+lines": "점과 선", "square": "사각형", "symlog": "대칭 로그", "10": "10", "2": "2", "text": "글자색", "series": "시리즈 색", "all": "모든 시리즈", "filtered": "걸러진 시리즈만", "negative-Y": "Y 부호 바꿈", "constant": "상수", "ms": "밀리초", "ns": "나노초", "default": "기본", "small": "작게", "unique": "나뉘지 않은 레이블", "common": "같은 레이블도", "logs_resolution_none": "초", "logs_labelRule_all": "모든 줄에 모든 레이블", "logs_labelRule_unique": "줄마다 다른 레이블만", "logs_labelRule_common": "같은 레이블은 위에, 나머지는 줄에", "sidebar": "옆 패널", "inline": "줄 안에", "color-text": "색 글자", "pill": "알약", "json-view": "JSON 보기", "gradient": "그라데이션", "rollout": "롤아웃", "warning": "경고", "event": "이벤트", "query": "질의", "note": "메모", "horizontal": "가로", "vertical": "세로", "standard": "표준", "inverted": "반대로", "same_as_value": "값과 같게", "dashed": "점선", "number": "숫자", "mapped": "값 매핑", "capped": "120칸까지", "width": "패널 너비대로", "rounded": "둥글게", "flat": "평평하게", "manual": "직접", "color": "값 색", "top": "위"
       },
       "qcard": {
         "reading": "읽는 중…", "series": "시리즈 {{count}}개", "lines": "{{count}}줄", "series_one": "시리즈 {{count}}개", "series_other": "시리즈 {{count}}개", "lines_one": "{{count}}줄", "lines_other": "{{count}}줄", "step": "step {{step}}",
@@ -3273,7 +3480,7 @@
         "removeStep": "단계 {{n}} 빼기",
         "addStep": "단계 추가",
         "options": "옵션(JSON)",
-        "optionsHint": "legend나 reduceOptions처럼 Grafana가 쓰는 그대로의 종류별 옵션입니다.",
+        "optionsHint": "legend나 reduceOptions처럼 Grafana가 쓰는 그대로의 종류별 옵션입니다. 가져오기가 적은 값을 여기서 지우면 기본값으로 저장합니다.",
         "place": "격자 위 자리",
         "section": "행",
         "x": "열(0부터)",
@@ -3306,6 +3513,7 @@
             "rowTitle": "행 {{row}}: 제목",
             "rowRepeat": "행 {{row}}: 이 변수로 반복",
             "rowShow": "행 {{row}}: 보이기 규칙이 읽습니다.",
+            "annotation": "주석 {{name}}: 표현식",
             "rowSelect": "패널 {{panel}}: 행이나 조각을 누르면 이 변수를 고릅니다.",
             "sectionVariable": { "expr": "행 {{row}}의 변수 {{name}}: 선택자", "regex": "행 {{row}}의 변수 {{name}}: 패턴", "allValue": "행 {{row}}의 변수 {{name}}: 전체의 값" },
             "link": { "title": "대시보드 링크 {{link}}: 제목", "url": "대시보드 링크 {{link}}: 주소" },
@@ -3889,12 +4097,19 @@
       "pillOut": "{{group}} 제외"
     },
     "canvas": {
+      "linksLeft_one": "그려지지 않는 요소에 닿는 연결선 {{count}}개를 뺐습니다.",
+      "linksLeft": "그려지지 않는 요소에 닿는 연결선 {{count}}개를 뺐습니다.",
+      "zoomIn": "확대",
+      "zoomOut": "축소",
+      "reset": "보기 되돌리기",
       "none": "그릴 요소가 없습니다.",
       "summary": "요소 {{count}}개의 캔버스",
       "row": "{{name}}: {{text}}",
       "more": "그리지 않는 종류의 요소 {{count}}개를 뺐습니다."
     },
     "geomap": {
+      "layersLeft": "그리지 않는 층: {{names}}",
+      "asDots": "아이콘과 회전은 점으로 그립니다.",
       "none": "장소를 가진 시리즈나 행이 없습니다(lat와 lon, 또는 레이어의 location).",
       "lines": "선 {{count}}개",
       "summary": "표시 {{count}}개의 지도",
@@ -3906,6 +4121,7 @@
       "scale": "{{km}} km",
       "legend": "표식 색",
       "legendBase": "기본 색: 표식 {{count}}개",
+      "legendFixed": "고정 색: 표식 {{count}}개",
       "legendFrom": "{{from}}부터: 표식 {{count}}개",
       "hidden": "{{count}}개 행은 다른 행과 같은 장소라 그 표식 아래에 가려졌습니다.",
       "hidden_one": "1개 행은 다른 행과 같은 장소라 그 표식 아래에 가려졌습니다.",
@@ -3933,7 +4149,10 @@
       },
       "dashboards": {
         "none": "볼 수 있는 대시보드 중 맞는 것이 없습니다.",
-        "more": "처음 {{shown}}개만 보입니다. 검색을 좁혀 다른 것을 찾으세요."
+        "more": "처음 {{shown}}개만 보입니다. 검색을 좁혀 다른 것을 찾으세요.",
+        "starred": "별표",
+        "recent": "최근에 본 것",
+        "search": "검색"
       },
       "issues": {
         "none": "발견된 문제가 없습니다.",
@@ -3948,6 +4167,10 @@
         "warning": "경고",
         "normal": "일반",
         "source": "출처: 클러스터의 이벤트와 롤아웃. 주석 태그는 쓰지 않습니다.",
+        "sourceNotes": "출처: 클러스터의 이벤트와 롤아웃, 이 대시보드의 메모. 태그는 메모만 거릅니다.",
+        "note": "메모",
+        "notesUnread": "메모를 읽지 못해 목록에 없습니다.",
+        "notesMore": "서버가 한도까지만 답해 빠진 메모가 있습니다.",
         "cut": "범위가 시작된 뒤의 이벤트 {{total}}개 중 최근 {{shown}}개만 읽었습니다. 범위 안의 더 오래된 것은 빠질 수 있습니다."
       },
       "graph": {
@@ -4093,6 +4316,7 @@
       "restoreTitle": "버전 {{version}}의 내용으로 되돌릴까요?",
       "restoreMessage": "버전 {{version}}의 내용을 새 버전 {{next}}에 다시 저장합니다. 그 사이 버전은 목록에 남습니다.",
       "restoreKeeps": "이름, 폴더, 공개 범위는 지금 그대로 둡니다. 그것은 주인만 바꿉니다.",
+      "restoreKeepsFolder": "폴더는 지금 것을 그대로 둡니다.",
       "defaultNote": "Restored version {{version}}",
       "restored": "버전 {{from}}의 내용을 새 버전 {{version}}에 저장했습니다.",
       "missing": "되돌리지 못했습니다: {{reason}}",
@@ -4164,6 +4388,8 @@
       "droppedHint": "그 Grafana의 id · version처럼 여기 대시보드에 필요 없는 키입니다.",
       "preserved": "내보내기용으로 보관한 것",
       "preservedHint": "화면이 읽지 않는 키로, 가져온 그대로 둡니다.",
+      "filled": "Grafana 기본값을 적음",
+      "filledHint": "파일에 없던 키를 Grafana에서 보이던 모양이 되게 적었습니다. 바꾸지 않은 것은 내보낼 때 뺍니다.",
       "byNumber": "또는 grafana.com 대시보드 번호",
       "byNumberHint": "버튼을 누를 때 서비스가 {{host}}를 한 번 읽어, 가져온 파일과 같게 대시보드로 저장합니다. 저장 위치는 위에서 정합니다.",
       "byNumberInvalid": "grafana.com 대시보드 번호는 1860 같은 정수입니다. 링크나 이름은 받지 않습니다.",
@@ -4208,6 +4434,7 @@
       "download": "내려받기"
     }    ,
     "logView": {
+      "download": "내려받기", "downloadFolded_one": "접힌 반복 {{count}}줄은 파일에 없습니다.", "downloadFolded": "접힌 반복 {{count}}줄은 파일에 없습니다.", "pinnedGroup": {"error": "error + critical", "other": "error·warn 아닌 줄"}, "labelsCut": "레이블이 너무 많아 이 읽기의 일부를 뺐습니다.", "labelGroup": {"streamLabels": "Stream labels", "metadata": "Structured metadata", "parsed": "Parsed fields", "fields": "Fields"},
       "pinned": "고정",
       "pinMine": "나만 고정",
       "pinShared": "이 클러스터를 보는 모두에게 고정",
@@ -4221,6 +4448,7 @@
       "volumeBasis": "막대는 읽은 가장 최근 {{count}}줄 기준이며, 빗금 구간은 읽지 않았습니다.",
       "dragHint": "막대 위로 끌면 시간 범위가 그 구간으로 좁혀집니다.",
       "density": {
+        "critical_one": "심각 {{count}}", "critical": "심각 {{count}}", "info_one": "정보 {{count}}", "info": "정보 {{count}}", "debug_one": "디버그 {{count}}", "debug": "디버그 {{count}}", "trace_one": "트레이스 {{count}}", "trace": "트레이스 {{count}}",
         "error_one": "오류 {{count}}",
         "error": "오류 {{count}}",
         "warn_one": "경고 {{count}}",

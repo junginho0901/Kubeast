@@ -25,6 +25,7 @@ import { EndpointFilters } from './endpoints/EndpointFilters'
 import { EndpointTable } from './endpoints/EndpointTable'
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useAppFilter } from '@/hooks/useAppFilter'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -55,7 +56,7 @@ export default function Endpoints() {
     staleTime: 30000,
   })
 
-  const { data: endpoints, isLoading } = useQuery({
+  const { data: listedEndpoints, isLoading } = useQuery({
     select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'endpoints', selectedNamespace],
     queryFn: rowsFirst(() => (
@@ -64,6 +65,8 @@ export default function Endpoints() {
         : api.getEndpoints(selectedNamespace, false)
     )),
   })
+  const appFilter = useAppFilter('endpoints', { namespace: selectedNamespace, rows: listedEndpoints, listKey: ['network', 'endpoints', selectedNamespace] })
+  const endpoints = appFilter.rows
   const canCreate = useCanCreate('resource.endpoints.create', { group: '', resource: 'endpoints', namespace: selectedNamespace })
 
   useKubeWatchList({
@@ -163,7 +166,7 @@ export default function Endpoints() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace, selectedNamespaces])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, appFilter.app])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -185,7 +188,8 @@ export default function Endpoints() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Endpoints: ${total}${notReady ? ` (NotReady ${notReady})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, ...appFilter.ai.filters },
+        ...appFilter.ai.data,
         stats: { total, with_not_ready: notReady },
         ...summarizeList(pagedEndpoints as unknown as Record<string, unknown>[], {
           total: sortedEndpoints.length,
@@ -201,14 +205,14 @@ export default function Endpoints() {
         }),
       },
     }
-  }, [endpoints, pagedEndpoints, sortedEndpoints.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
+  }, [endpoints, pagedEndpoints, sortedEndpoints.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, appFilter.ai])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(() =>
-    refreshList(queryClient, ['network', 'endpoints', selectedNamespace], () => selectedNamespace === 'all'
+    appFilter.refresh(() => refreshList(queryClient, ['network', 'endpoints', selectedNamespace], () => selectedNamespace === 'all'
       ? api.getAllEndpoints(true)
-      : api.getEndpoints(selectedNamespace, true)))
+      : api.getEndpoints(selectedNamespace, true))))
 
   const createEndpointYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
@@ -271,7 +275,10 @@ subsets:
         namespaces={namespaces}
         searchPlaceholder={tr('endpointsPage.searchPlaceholder', 'Search endpoints by name, namespace, address, port or ready or not-ready count…')}
         allNamespacesLabel={tr('endpointsPage.allNamespaces', 'All namespaces')}
+        app={appFilter.picker}
       />
+
+      {appFilter.notes}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         {summaryCards.map(([label, value, tone]) => (
@@ -288,27 +295,29 @@ subsets:
         </p>
       )}
 
-      <EndpointTable
-        pagedEndpoints={pagedEndpoints}
-        sortedEndpointsLength={sortedEndpoints.length}
-        isLoading={isLoading}
-        showNamespaceColumn={showNamespaceColumn}
-        sortKey={sortKey}
-        setSortKey={setSortKey}
-        sortDir={sortDir}
-        setSortDir={setSortDir}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        searching={!!searchQuery.trim()}
-        totalPages={totalPages}
-        rowsPerPage={rowsPerPage}
-        tableContainerRef={tableContainerRef}
-        tableBodyRef={tableBodyRef}
-        theadRef={theadRef}
-        firstRowRef={firstRowRef}
-        openDetail={openDetail}
-        tr={tr}
-      />
+      {!appFilter.failed && (
+        <EndpointTable
+          pagedEndpoints={pagedEndpoints}
+          sortedEndpointsLength={sortedEndpoints.length}
+          isLoading={isLoading || appFilter.reading}
+          showNamespaceColumn={showNamespaceColumn}
+          sortKey={sortKey}
+          setSortKey={setSortKey}
+          sortDir={sortDir}
+          setSortDir={setSortDir}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          searching={!!searchQuery.trim() || !!appFilter.app}
+          totalPages={totalPages}
+          rowsPerPage={rowsPerPage}
+          tableContainerRef={tableContainerRef}
+          tableBodyRef={tableBodyRef}
+          theadRef={theadRef}
+          firstRowRef={firstRowRef}
+          openDetail={openDetail}
+          tr={tr}
+        />
+      )}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

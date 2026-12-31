@@ -37,12 +37,17 @@ func (s *Service) DescribeStatefulSet(ctx context.Context, namespace, name strin
 	var wg sync.WaitGroup
 	var sts *appsv1.StatefulSet
 	var events *corev1.EventList
-	var stsErr, eventsErr error
+	var ownedPods []map[string]interface{}
+	var stsErr, eventsErr, ownedErr error
 
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
 		sts, stsErr = s.clientsetCtx(ctx).AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		// the pods follow the object, beside the events: neither waits for the other
+		if stsErr == nil {
+			ownedPods, ownedErr = s.listOwnedPods(ctx, namespace, "StatefulSet", name, sts.Spec.Selector)
+		}
 	}()
 	go func() {
 		defer wg.Done()
@@ -162,7 +167,7 @@ func (s *Service) DescribeStatefulSet(ctx context.Context, namespace, name strin
 	result["conditions"] = conditions
 
 	// Owned pods (Pods whose ownerReferences include this StatefulSet)
-	if ownedPods, err := s.listOwnedPods(ctx, namespace, "StatefulSet", name, sts.Spec.Selector); err == nil {
+	if ownedErr == nil {
 		result["owned_pods"] = ownedPods
 	}
 

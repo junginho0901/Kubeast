@@ -128,8 +128,8 @@ export const NOT_SERVED_ON_SELF = Object.entries(DRAWERS).filter(([, d]) => 'ski
 // The objects: one of every namespaced kind in each of the two namespaces (none acts on anything: no pod is scheduled,
 // nothing scales, the claims are never allocated) and one of every cluster-scoped kind that self has none of or that a
 // run should own (the webhooks and policies match a group nobody serves).
-const PAUSE = { name: 'c', image: 'registry.k8s.io/pause:3.10' }
-const NOWHERE = { 'kubeast.io/e2e-guard': 'nowhere' }
+export const PAUSE = { name: 'c', image: 'registry.k8s.io/pause:3.10' }
+export const NOWHERE = { 'kubeast.io/e2e-guard': 'nowhere' }
 export const RBAC = 'rbac.authorization.k8s.io'
 function namespacedObjects(ns: string): object[] {
   const meta = (name: string, labels: Record<string, string> = {}) => ({ name, namespace: ns, labels: { ...LABELS, ...labels } })

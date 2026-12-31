@@ -23,9 +23,10 @@ export function detectArgoApp(rawJson: Record<string, unknown> | null | undefine
 
   const id = annotations[cfg.trackingAnnotation]
   if (id) {
-    const [app, gk, nn] = id.split(':')
-    if (app && gk && nn !== undefined && gk === `${group}/${kind}` && nn === `${namespace}/${name}`) {
-      return { app, method: 'annotation' }
+    // cut at the first two ":" and the first "/" after them (an object's name may hold ":")
+    const m = /^([^:]+):([^:]*):([^/]*)\/(.+)$/.exec(id)
+    if (m && m[2] === `${group}/${kind}` && (!namespace || m[3] === namespace) && m[4] === name) {
+      return { app: m[1], method: 'annotation' }
     }
   }
   if (cfg.instanceLabel && labels[cfg.instanceLabel]) {

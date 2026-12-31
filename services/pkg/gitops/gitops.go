@@ -54,7 +54,8 @@ type Result struct {
 }
 
 // Object is the part of an object the check reads. Group is the API group
-// ("" for core), Kind the kind as the API server spells it.
+// ("" for core), Kind the kind as the API server spells it. Namespace is empty only
+// for a kind without one: pass an object read from the cluster.
 type Object struct {
 	Group, Kind, Namespace, Name string
 	Annotations, Labels          map[string]string
@@ -82,6 +83,7 @@ func (c Config) Detect(obj Object) Result {
 }
 
 // parseTrackingID checks "app:group/Kind:namespace/name" against obj.
+// An object without a namespace carries its Application's destination namespace there, which is not compared.
 func parseTrackingID(v string, obj Object) (string, bool) {
 	parts := strings.SplitN(v, ":", 3)
 	if len(parts) != 3 || parts[0] == "" {
@@ -95,7 +97,7 @@ func parseTrackingID(v string, obj Object) (string, bool) {
 	if len(nn) != 2 {
 		return "", false
 	}
-	if gk[0] != obj.Group || gk[1] != obj.Kind || nn[0] != obj.Namespace || nn[1] != obj.Name {
+	if gk[0] != obj.Group || gk[1] != obj.Kind || (obj.Namespace != "" && nn[0] != obj.Namespace) || nn[1] != obj.Name {
 		return "", false
 	}
 	return parts[0], true

@@ -215,7 +215,7 @@ async def test_resource_graph_offers_its_calls_only_where_the_call_graph_is_on()
     assert {"include", "since"} <= set(full["parameters"]["properties"]) and "include [\"calls\"]" in full["description"]
     for feats in ({}, {"callGraph": {"enabled": False}}, None):
         fn = features.filter_tools(tool, feats, "self")[0]["function"]
-        assert set(fn["parameters"]["properties"]) == {"namespace"}, feats
+        assert set(fn["parameters"]["properties"]) == {"namespace", "group_by"}, feats
         assert "calls" not in fn["description"] and fn["description"].endswith("one object's neighbours."), feats
         assert fn["parameters"]["required"] == ["namespace"]
     on = features.filter_tools(tool, {"callGraph": {"enabled": True}}, "self")[0]["function"]
@@ -234,7 +234,7 @@ def test_the_mcp_read_tools_offer_resource_graphs_calls_only_with_call_graph_ena
 
     monkeypatch.delenv("CALL_GRAPH_ENABLED", raising=False)
     off = mcp_server._read_tools()["resource_graph"]
-    assert set(off.input_schema["properties"]) == {"namespace", "cluster"} and "calls" not in off.description
+    assert set(off.input_schema["properties"]) == {"namespace", "group_by", "cluster"} and "calls" not in off.description
     monkeypatch.setenv("CALL_GRAPH_ENABLED", "true")
     on = mcp_server._read_tools()["resource_graph"]
     assert {"include", "since"} <= set(on.input_schema["properties"]) and "include [\"calls\"]" in on.description

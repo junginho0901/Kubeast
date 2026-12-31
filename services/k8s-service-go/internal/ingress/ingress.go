@@ -120,6 +120,7 @@ func Info(ing *networkingv1.Ingress) map[string]interface{} {
 	return map[string]interface{}{
 		"name":            ing.Name,
 		"namespace":       ing.Namespace,
+		"uid":             string(ing.UID),
 		"class":           ingressClass,
 		"class_source":    classSource,
 		"hosts":           hosts,

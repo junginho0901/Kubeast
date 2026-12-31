@@ -21,7 +21,7 @@ import (
 // before the database read is covered here (the 200/404 paths need Postgres
 // and are exercised by the e2e token-revocation spec).
 func TestTokenVersion_OnlyTheSubjectsOwnToken(t *testing.T) {
-	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestTokenVersion_OnlyTheSubjectsOwnToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5) // different signing key
+	other, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false) // different signing key
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestTokenVersion_OnlyTheSubjectsOwnToken(t *testing.T) {
 
 func investigatorHandler(t *testing.T, enabled bool) (*AuthHandler, *security.JWTManager) {
 	t.Helper()
-	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	m, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

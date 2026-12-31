@@ -4,6 +4,95 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- **Application** filter on the workload, network, Gateway API, storage, configuration, security, GPU claim, cluster and CustomResourceDefinition lists, reached from an application's page and from the **No application** line ([Features](docs/features.md#filtering-a-list-by-application)). API: `GET /api/v1/cluster/applications/members` and `app=` on the Pods page.
+- **Core → Applications**: one row for each application running in the cluster, with its status and counts, with or without Argo CD and Helm; a row opens the application's objects by kind. Read-only ([Features](docs/features.md#applications)). API: `GET /api/v1/cluster/applications` and `GET /api/v1/cluster/applications/objects`.
+- Resource Graph groups by **Application**, with or without Argo CD (read from Argo CD's and Helm's marks and the `app.kubernetes.io/` labels), and by the `app.kubernetes.io/` label **part-of** or **name**. What has no application is in **No application**, what could not be told in **Not read**. `GET /api/v1/resource-graph` takes `group_by=app|part-of|name` and answers each box's `groupKey` or `groupNotRead`, and `group_names` for applications ([Features](docs/features.md#resource-graph-group-by-application-or-label)).
+- The AI tool `resource_graph` takes `group_by: "app"`: each object's application and a summary per application.
+- The AI tool `applications`: each application with its status, or one application's objects, read with your permissions; what could not be read is said and not shown as healthy or as none.
+- Fleet: a **Resources** tab shows pods, Deployments, StatefulSets or DaemonSets of the clusters you choose in one table, each row with its cluster, at most `multicluster.maxClustersPerPanel` (10) clusters at once. It reads with your permissions, starts no watch, and says which clusters were not read or not read in full. Fleet's AI summary names each row's cluster. API: `passive=1` on `GET /api/v1/cluster/pods/page`.
+- Dashboards, library panels, library variables and playlists can be **view only** for others (`edit_access: owner`): everyone who sees one still reads it, and only its owner, those given it to edit and the holders of the new permission `resource.dashboard.manage` change it ([Dashboards](docs/dashboards.md#permissions)).
+- A dashboard can be given to a person or a team to view or edit, and to another owner (**Transfer**). The holders of `resource.dashboard.manage` get a **Manage** tab: every dashboard of their clusters by name and owner, 24-hour access to one they do not see (its owner is told) and **Transfer**; they can also remove another person's shared saved view.
+- Folder permissions: a folder can have a list that says who views, edits or manages the shared dashboards, library panels and variables under it. Administrators of all clusters make the lists ([Dashboards](docs/dashboards.md#permissions)).
+- **Dashboard write**, an addon on top of a person's role on one cluster: it gives writing that cluster's dashboards and the AI tools that change them, and leaves the cluster's RBAC as it is. Set it in Admin → Users, with `PUT /api/v1/auth/admin/users/{user_id}/cluster-addons/{cluster_id}`, or by single sign-on groups (`auth.oidc.clusterAddonGroupPrefix`, `auth.oidc.clusterAddonGroupMapping`, both empty by default).
+- Notes on the time axis can be edited, and Grafana annotations kept by an import are drawn as lines on time series panels and can be edited in the dashboard's settings.
+- Dashboards draw much more of what a Grafana file holds: every unit of Grafana 13.2 (dates, durations, currencies, `si:` prefixes), panel options, tables, links, lists, canvas and geomap ([Upgrading from 0.9.x](docs/upgrade-0.9.3.md#stored-dashboards-that-look-different)).
+- Logs: the levels critical, error, warn, info, debug and trace are told from labels and text, a line's details list its labels and fields, and logs panels have a Download button. API: `sources=true` on log search adds each line's level, labels and fields.
+- `admin.enabled: false` turns the built-in admin account off for every way in. Make another admin and sign in as them first: Kubeast does not wait for one ([Configuration](docs/configuration.md#turning-off-the-built-in-admin)). Default `true`.
+- Temporary passwords: a password an administrator resets, the built-in admin's first one and an account created with a change required open no session until the person sets their own. They sign in for `auth.tempPasswordHours` (72 by default, `0` no limit; the built-in admin has none). `admin.changeAtFirstSignIn: false` keeps the first password as before.
+- Known limit of Fleet → Resources: measured on one 8-core machine with four clusters, when 10 people each opened three namespaces of 9,900 pods within 10 seconds, 83 to 90% of the cells got their rows. The screen then asked a busy cluster once more; it now asks up to three times.
+- Dashboards: a new import of Grafana's old graph, singlestat and table panels also writes their axes, draw style, units, colours, thresholds, legend and column styles the way the new panels read them, and the import report names what was not moved. Panels already stored keep their look; a new import of the same file can look different from 0.9.2 ([Dashboards](docs/dashboards.md#import)).
+- Dashboards: a Grafana file that fits as it is read but would be too large to store with the written defaults is imported without them, and the report says so.
+
+### Changed
+
+- Administration asks the same: creating an account, resetting a password, approving a waiting account and unlocking one (where that account can sign in with a password), and always where an admin permission moves (an account or role with one is created, given, renamed or gets one added, or its password is reset). Taking access away is not asked.
+- Making an API key and allowing an MCP client ask who you are again when the last proof is older than `auth.recentSignInMinutes` (15 minutes by default, `0` asks nothing): with the password (`POST /api/v1/auth/confirm`, new audit action `user.session.confirm`) or once more at the identity provider (`auth.oidc.reauthPrompt`). Scripts that make keys with a session confirm first and take the new cookie from the answer ([Upgrading from 0.9.x](docs/upgrade-0.9.3.md)).
+- Change password takes five wrong current passwords in one sign-in, then ends that sign-in, and twenty in 24 hours for one account, then does not check the current password until the 24 hours end or the person signs in with the password again. The password sign-in is not locked by these.
+- Resource Graph, grouped by instance: more objects are in the boxes, since a ReplicaSet, a Service and others without the label take that of what they belong to.
+- Resource Graph: the **Instance** button is now **instance** under **app.kubernetes.io/ labels** in the **Group by** list. Links with `group=instance` open as before.
+- Resource Graph: the **(ungrouped)** box is now **No label**, or **Not read** where what would say was not read.
+- `GET /api/v1/resource-graph?group_by=instance`: a group of pods has `instanceLabel` only when every member carries that label; `groupKey` says the box it is in.
+- The sign-in cookie is named `__Host-kubeast.token` when `auth.cookieSecure` is on (the default). Browsers signed in before the upgrade stay signed in; a script that reads the cookie by name takes the new one. `AUTH_COOKIE_NAME`, for compose or hand-made deployments, is read by all five services that use the cookie; set it to the same value on each.
+- AI dashboards: the check for panels that read every namespace asks the metric store with the query's own conditions, leaves node and cluster dashboards out, and the card also notes a panel whose namespace condition takes every name.
+- AI chat on VictoriaLogs: where lines write their level as a number, the model is given the numbers, which of them are errors (or that this is not known) and a filter to copy; level filters and the error panel of an AI dashboard include them.
+- The **No permission** notice no longer shows a custom role's Kubernetes group or the chart value that binds it: it says what cannot be seen and to ask an administrator. The role creation dialog still shows the group name.
+- Change History: while a large list is being read again, the list read before is shown after 2 seconds (it was 15), with the time it was read; **Refresh** asks for the newer one.
+- Pods: the label selector box is now **Filter by label** beside the search box: label names and values are picked from the pods of the chosen namespaces, conditions show as chips and are kept in the address (`?labels=`), and typed text is checked only on **Add** ([Features](docs/features.md)). API: `GET /api/v1/cluster/pods/labels`.
+
+### Fixed
+
+- Resource Graph: several people opening large graphs at once could run k8s-service out of memory; two large graphs are now read and built at a time while the others wait, and only what the graph uses of each ReplicaSet is held.
+- Resource Graph: the legend says that yellow is **Pending / Warning**, so a suspended CronJob's border is in it.
+- Infra Map: the words of **Open Cluster View**, in the header and in the box of a selected node, are level with those of the controls beside it.
+- Infra Map: in the list beside the map each object's state stands at the end of its row, also where the name is long.
+- Alerts: a row whose state in Alertmanager is not known reads "Alertmanager: Unknown", so it is not read as **Status unknown**.
+- Cluster Hygiene: the check is named "Clients still calling deprecated APIs" again; that one API server counted them is said in the check's Basis and in each finding's Details.
+- Dashboard drafts read the variables of a very long query much faster; a variable's format longer than 256 characters is no longer read as a variable there.
+- Issues shows one row for an object of a cluster-wide kind, such as a NodeClaim, whose warnings were written both with and without a namespace.
+- English messages about lost flow events, series not shown, drained pods, hidden log lines and some Cluster Hygiene findings use the singular for one.
+- "Investigate now" no longer queues a second investigation of a firing alert while one without a start time is queued or running and the newest one of this firing failed or was skipped.
+- With access to one namespace only, Explore and the panel editor no longer say a trace query is not narrowed to that namespace.
+- A node usage percentage that could not be read shows "-" instead of "undefined" or a blank, and the NetworkPolicy check of a Service says when it could not tell whether cluster DNS is reachable.
+- Revision diff: a compare that fails shows the reason the server answered.
+- Dashboards, AI drafts: only a condition on a namespace label counts as a namespace condition that moved.
+- The window of a Node, a Namespace or a custom resource shows that Argo CD manages it, and asks before or blocks a change as other kinds do.
+- The refusal of a write whose Argo CD check could not read the object names a cluster-scoped object without a stray slash.
+- The audit log API answers `items: []`, not `null`, when no row matches.
+- Log files, merged workload logs and a followed Pod log name the cluster and say to replace its credentials, in the chosen language, when the cluster refuses them.
+- Issues with `ai.issuesEndedByObject`: the ReplicaSet lists read to see which rows are over stop after 5 seconds, so a cluster with many namespaces does not hold up the answer; they are read by namespace name, and the namespaces not read are named on a `Collector` row.
+- A failed command whose long output was cut says how kubectl ended also when tool-server was too busy to send the output.
+- Register cluster: the commands that make a kubeconfig write no file while the cluster has not filled the token in, and say to run them again.
+- Cluster Hygiene: when the cluster stops taking the credentials while the lists are read, the refusal is shown instead of a report of unread lists, and no report is signed.
+- Argo CD: the badge and `gitops.argocd.mode` cover a tracked object that has no namespace, such as a ClusterRole, a StorageClass or a PersistentVolume, and one whose name holds a `:`. With `mode: block` a write to such an object is answered 409, and so is a write to a tracked Namespace or cluster-scoped custom resource: change them in Git.
+- A TLS Secret's window no longer reads `tls.crt` and `tls.key` as "not present" for who cannot read its values.
+- The window of a TLS Secret marks a PEM certificate, and that of a Docker registry Secret lists its registries and user names, for who can read the values; it leaves out the user part of a registry's address and masks a user name that equals one of the entry's secrets, stands beside an `x-oauth-basic` password or is in an entry with no other secret.
+- A Secret value that is not UTF-8 text is no longer shown and copied as damaged letters: Show says so and points to the YAML tab.
+- AI Chat keeps the question and the saved messages on screen after you leave and come back.
+- Infra Map: the chat is told which objects are the errors and warnings it counts.
+- A list whose later page answers 404 is no longer read as complete or as empty (policy reports, Argo CD syncs, Cluster Hygiene, Issues and Network Path).
+- Network Path keeps the HTTPRoute paths when the GRPCRoutes end on a later page, and says when a route list was not read to the end.
+- Profiles: data no flame chart can be made of answers 422, not 502.
+- Dashboards: the digits of a dashboard's version number no longer count toward the size a save may send, and the floating chat is told a stat panel's states as its tiles read.
+- The area that takes a press on a small button sits on the button: among a dashboard's ad-hoc filters, part of a filter's X opened the next filter's editor, and in the log view part of **Pin for everyone on this cluster** pressed the button that clears the filters.
+- AI and MCP writes: a broken API group no longer stops a write by name, given without a namespace, of a custom type that the rest of the cluster's list of kinds holds once.
+- Service context: when many windows of one cluster open at once, the question whether it serves Sloth or Pyrra SLOs is asked once and no longer waits behind people's requests.
+- The window of a StatefulSet, DaemonSet, ReplicaSet, CronJob or PersistentVolumeClaim reads its pods, jobs or usage beside its events, so a slow event list no longer adds to them.
+- A NetworkPolicy or Ingress window tells an object made again from the old one of the same name by its UID, and no longer shows the old one's events.
+- A describe answer says in `events_refused` whether its events were refused, and the console goes by that rather than by the words of the error.
+- A Timeline answered from a list kept from just before ends its `summary.time_range` at the time that list was read, and the AI is told what `summary.read_at` means.
+- AI help in the panel editor: on a metrics store that is slow to list a namespace's names, asking the same question again no longer reads the names from the store each time, which leaves more reads for other questions, and names already read are still used when reading them again fails for a reason other than your permissions.
+
+### Security
+
+- Change password, and the reset of one's own password, save only while the account is as it was read, so a reset an administrator makes at the same moment stands. A request that finds the account changed is answered 409 (`changed_meanwhile`) and changes nothing. A session refresh that runs at the same moment as a password reset no longer keeps that session signed in.
+- A role change in the "Cluster access" screens could drop the grant's namespace limit, leaving it for the whole cluster, when it was made while the grants were still being read or just after the limit was set. The screens now save only from a read that has answered, and neither **Add** nor a row that showed **No access** saves over a role the person already has there. The upgrade does not put a dropped limit back: check the people you limit to namespaces once ([Upgrading from 0.9.x](docs/upgrade-0.9.3.md#check-grants-limited-to-namespaces)).
+- An AI or MCP delete that named a group of types, such as `all`, could remove objects of types the approval card did not name, some of them outside its namespace. A type written with its API group, as `<name>.<group>`, could also reach another type than the one on the card, a cluster-wide one included. Writes (delete, patch, scale, label, annotate, rollout) now name each type in full, such as `pods.v1.` or `deployments.apps`, so the change reaches the type that was meant. A category, or a word the cluster lists as no type, is refused with or without a namespace; call again with the types named (`<plural>.<group>` for a custom one). A type named with its group is taken only as the cluster's list of kinds holds it (plural, kind or short name, with the whole group; the start of a group's name such as `clusterroles.rbac` is refused), and kubectl gets the listed `<plural>.<version>.<group>`. The result of a write of a custom type says which type it ran on and whether it is cluster-wide, and a delete of every object of a type decides this from a list read for that call.
+- The gateway no longer passes cookies to the frontend's static files.
+- With `auth.cookieSecure` on, the `__Host-` cookie cannot be set or replaced by another host of the same site.
+- Pod logs and log stores as AI and MCP read them: where a read starts inside a private key's block, lines shaped like the key's body are now masked without the BEGIN line. Other long base64 lines, such as a certificate's body, can be masked too, so such a line reads `<REDACTED:pem>` rather than naming a private key. The masking goes by the shape of a line and does not catch every form.
+
 ## [0.9.2] - 2026-12-30
 
 A Fleet view over several clusters, a Dock for terminals and logs, an Infra Map (beta), alert rules, receivers and an alert engine (alpha), and fixes for 0.9.1. Read [Upgrading from 0.9.x to 0.9.2](docs/upgrade-0.9.2.md) before you upgrade.

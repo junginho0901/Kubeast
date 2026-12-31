@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { measuredLabels } from '@/utils/scrapeLabels'
 import type { Link } from '../model'
 import { navEntriesOf, type NavEntry, type NavEnv } from './valueNav'
-import { chipsShown, consoleAllowed, labelChips, rowLinks, type ChipKind, type LabelChip, type LinkAccess, type LinkRow, type RowLink } from './dataLinks'
+import { chipsShown, consoleAllowed, labelChips, rowLinks, unfilledLinks, type ChipKind, type LabelChip, type LinkAccess, type LinkRow, type RowLink } from './dataLinks'
 import { filterEntriesOf, variableEntriesOf, type FilterEntry, type RowFilterEnv, type VariableEntry, type VariableTarget } from './valueFilters'
 
 
@@ -11,6 +11,8 @@ import { filterEntriesOf, variableEntriesOf, type FilterEntry, type RowFilterEnv
 
 /** What a row or a value gives the menu: the console chips the person may open and the data links they may follow. */
 export interface ValueItems {
+  // links whose address kept a name nothing filled: shown as text that cannot be pressed
+  unfilled?: { title: string; name: string }[]
   chips: LabelChip[]
   links: RowLink[]
   // filters the row's labels can turn on or off, and variables they can set or put back (none where the view gives no environment for them)
@@ -39,7 +41,7 @@ export function orderChips(chips: LabelChip[]): LabelChip[] {
 }
 
 export function itemCount(items: ValueItems): number {
-  return items.chips.length + items.links.length + (items.filters?.length ?? 0) + (items.variables?.length ?? 0) + (items.nav?.length ?? 0)
+  return items.chips.length + items.links.length + (items.unfilled?.length ?? 0) + (items.filters?.length ?? 0) + (items.variables?.length ?? 0) + (items.nav?.length ?? 0)
 }
 
 /** The items without the AI entry (a table row asks the AI from its own menu entry). */
@@ -80,6 +82,7 @@ export function valueItemsOf(args: {
   const here = sameCluster && (!several || labels.cluster === cluster)
   const linked = links?.length ? rowLinks(links, row, write, cluster, access, writeAddress) : []
   const shown = here || !several ? linked : linked.filter((l) => l.target.kind !== 'console')
+  const unfilled = links?.length ? unfilledLinks(links, row, write, writeAddress) : []
   const chips = orderChips(chipsShown(labelChips(labels, here), cluster, access.has, access.grant))
   const own = several ? Object.fromEntries(Object.entries(labels).filter(([k]) => k !== 'cluster' && k !== 'exported_cluster')) : labels
   const filters = filter ? filterEntriesOf(own, filter) : []
@@ -88,7 +91,7 @@ export function valueItemsOf(args: {
   const entries = nav && here && consoleAllowed(cluster, access) ? navEntriesOf(labels, row, nav, cluster) : []
   const at = row.valueTime === undefined ? NaN : Number(row.valueTime)
   const ask = askAbout ? () => askAbout(askLabelsOf(measuredLabels(labels)), Number.isFinite(at) ? at : undefined) : undefined
-  return { chips, links: shown, ...(filters.length > 0 ? { filters } : {}), ...(variables.length > 0 ? { variables } : {}), ...(entries.length > 0 ? { nav: entries } : {}), ...(ask ? { ask } : {}) }
+  return { chips, links: shown, ...(unfilled.length > 0 ? { unfilled } : {}), ...(filters.length > 0 ? { filters } : {}), ...(variables.length > 0 ? { variables } : {}), ...(entries.length > 0 ? { nav: entries } : {}), ...(ask ? { ask } : {}) }
 }
 
 /** The item a key moves the focus to: the index after `key` with `count` items and `current` focused (-1 when none), or null for a key the menu leaves alone. */

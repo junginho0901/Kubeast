@@ -16,7 +16,7 @@ import { useChatHandlers } from './useChatHandlers'
 // took leaves the input as it was.
 
 vi.mock('react', async (original) => ({ ...(await original<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: () => {}, refetchQueries: () => {} }) }))
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ getQueryData: () => undefined, invalidateQueries: () => {}, refetchQueries: () => {} }) }))
 vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
 
 const t = ((key: string) => key) as unknown as TFunction

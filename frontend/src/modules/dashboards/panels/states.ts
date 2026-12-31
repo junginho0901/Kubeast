@@ -2,10 +2,10 @@
 // is its mapping's text and colour, else its threshold step's, else the value as it is written in a colour of the series
 // palette by the order the values first appear in — a state colour is only ever one a mapping or a threshold named.
 
-import { displayValue, formatValue, formattedText, mapValue, seriesToken, thresholdToken, tokenColor } from '../format'
+import { displayValue, formatField, formattedText, mapValue, seriesToken, thresholdToken, tokenColor } from '../format'
 import type { Frame } from '../queries'
 import type { Panel } from '../model'
-import { byThresholdsOf, fieldFor, optionsOf, rangeOf, type SeriesField } from './common'
+import { byThresholdsOf, drawOf, fieldFor, optionsOf, rangeOf, type SeriesField } from './common'
 import { customOf } from './timeseries'
 
 export interface StateSpan {
@@ -44,6 +44,19 @@ export interface StateLook {
   legend: boolean
   // rows to a page: Grafana's perPage (20), at most MAX_PAGE_ROWS
   perPage: number
+  // perPage 0: one page of the first MAX_PAGE_ROWS rows, saying how many it left out
+  unpaged: boolean
+  // switch cells "width": a status history has as many cells as its width holds, not MAX_CELLS at most
+  cellsByWidth: boolean
+  // custom.axisWidth: the width of the names' column in pixels; 0 is a fifth of the panel
+  nameWidth: number
+  // the legend's place, table form and width in pixels (0 takes what its words need)
+  legendRight: boolean
+  legendTable: boolean
+  legendWidth: number
+  // the hover text: the pointed span alone, every row at its start, or none; `sort` orders the rows of "all"
+  tip: 'single' | 'multi' | 'none'
+  tipSort: 'asc' | 'desc' | undefined
 }
 
 const num = (v: unknown, fallback: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback)
@@ -53,41 +66,56 @@ const num = (v: unknown, fallback: number, lo: number, hi: number) => (typeof v 
  * state colour in some colour mode (token-pairs.json holds the pairs at this value in every mode).
  */
 export const FILL_MAX = 40
-/** The most rows one page of a state timeline or a status history draws, whatever perPage says (0 turns paging off in Grafana). */
-export const MAX_PAGE_ROWS = 50
+/** The most rows one page of a state timeline or a status history draws, whatever perPage says (0 turns paging off). */
+// past this much fill the words get a plate of the ground behind them
+export const MAX_PAGE_ROWS = 200
 
 /** The options of a state timeline or a status history as Grafana writes them, each held to what a row can draw. */
 export function lookOf(panel: Panel): StateLook {
   const o = optionsOf(panel)
   const custom = customOf(panel) as { fillOpacity?: number; lineWidth?: number }
   const show = o.showValue === 'always' || o.showValue === 'never' ? o.showValue : 'auto'
-  const legend = (o.legend ?? {}) as { showLegend?: boolean; displayMode?: string }
-  const per = typeof o.perPage === 'number' && Number.isFinite(o.perPage) && o.perPage > 0 ? Math.floor(o.perPage) : 20
+  const legend = (o.legend ?? {}) as { showLegend?: boolean; displayMode?: string; placement?: string; width?: unknown }
+  const tooltip = (o.tooltip ?? {}) as { mode?: string; sort?: string }
+  const px = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
+  const unpaged = o.perPage === 0
+  const per = unpaged ? MAX_PAGE_ROWS : typeof o.perPage === 'number' && Number.isFinite(o.perPage) && o.perPage > 0 ? Math.floor(o.perPage) : 20
   return {
     merge: o.mergeValues !== false,
     show,
     align: o.alignValue === 'center' || o.alignValue === 'right' ? o.alignValue : 'left',
     rowHeight: num(o.rowHeight, 0.9, 0.1, 1),
     colWidth: num(o.colWidth, 0.9, 0.1, 1),
-    fillOpacity: num(custom.fillOpacity, FILL_MAX, 10, FILL_MAX),
-    lineWidth: num(custom.lineWidth, 1, 1, 2),
+    fillOpacity: num(custom.fillOpacity, FILL_MAX, 10, 100),
+    lineWidth: custom.lineWidth === 0 ? 0 : num(custom.lineWidth, 1, 1, 2),
     legend: legend.showLegend !== false && legend.displayMode !== 'hidden',
     perPage: Math.min(MAX_PAGE_ROWS, Math.max(1, per)),
+    unpaged,
+    cellsByWidth: drawOf(panel).cells === 'width',
+    nameWidth: px((custom as { axisWidth?: unknown }).axisWidth),
+    legendRight: legend.placement === 'right',
+    legendTable: legend.displayMode === 'table',
+    legendWidth: px(legend.width),
+    tip: tooltip.mode === 'multi' || tooltip.mode === 'none' ? tooltip.mode : 'single',
+    tipSort: tooltip.sort === 'asc' || tooltip.sort === 'desc' ? tooltip.sort : undefined,
   }
 }
 
 // The fill a state is drawn with: its token's colour thinned over the ground, ringed in the full token, so the words on it
 // stay readable in every colour mode and the ring still tells the states apart (WCAG 1.4.11); under forced colours the
 // ring and the words are what is left.
-export const stateFill = (token: string | undefined, opacity: number) => `color-mix(in srgb, ${tokenColor(token)} ${Math.min(FILL_MAX, opacity)}%, transparent)`
+export const stateFill = (token: string | undefined, opacity: number) => `color-mix(in srgb, ${tokenColor(token)} ${Math.min(100, opacity)}%, transparent)`
 
 // a span is written in words when it takes at least this much of the range (auto)
 export const SHOW_WHEN = 0.06
 
 /** The most spans a row holds: a longer row is folded into this many equal spans of time, each the worst state inside it. */
 export const MAX_SPANS = 400
-/** The most cells a status history row holds. */
+/** The most cells a status history row holds, and with the switch cells "width" the most its width can raise that to. */
 export const MAX_CELLS = 120
+export const MAX_WIDTH_CELLS = 1000
+/** The narrowest a cell sized by the panel's width is, its gap included. */
+export const CELL_PX = 4
 
 // The colours a value no mapping or threshold names takes, in order: the series palette without the green, yellow and
 // red steps (series-3, -4, -5), which read as the states ok, warning and critical.
@@ -132,10 +160,10 @@ export function stepsOf(frames: Frame[], fromSec: number, toSec: number): number
 }
 
 /** How many cells a status history row has, the same for every row: the range cut at the panel's step, at most MAX_CELLS. */
-export function cellCount(frames: Frame[], fromMs: number, toMs: number): number {
+export function cellCount(frames: Frame[], fromMs: number, toMs: number, most = MAX_CELLS): number {
   const from = fromMs / 1000
   const span = Math.max(1, toMs / 1000 - from)
-  return Math.max(1, Math.min(MAX_CELLS, Math.round(span / stepOf(frames, from, from + span))))
+  return Math.max(1, Math.min(most, Math.round(span / stepOf(frames, from, from + span))))
 }
 
 const stepLabel = (field: SeriesField, thresholds: NonNullable<SeriesField['thresholds']>, value: number, min: number, max: number): string | undefined => {
@@ -149,7 +177,7 @@ const stepLabel = (field: SeriesField, thresholds: NonNullable<SeriesField['thre
   }
   const at = (i: number) => {
     const b = steps[i].value as number
-    return thresholds.mode === 'percentage' ? `${b}%` : formattedText(formatValue(b, field.unit, field.decimals))
+    return thresholds.mode === 'percentage' ? `${b}%` : formattedText(formatField(b, field))
   }
   const next = steps.findIndex((s, i) => i > idx && s.value !== null && s.value !== undefined)
   if (idx === 0) return next < 0 ? undefined : `< ${at(next)}`
@@ -219,6 +247,9 @@ export function stateRows(panel: Panel, frames: Frame[], fromMs: number, toMs: n
   const seen = new Map<string, number>()
   const legend = new Map<string, { text: string; token?: string }>()
   const connect = connectLimit((customOf(panel) as { spanNulls?: boolean | number }).spanNulls)
+  const insert = (customOf(panel) as { insertNulls?: boolean | number }).insertNulls
+  // Disconnect values: no state is held over a hole longer than this many seconds
+  const apart = typeof insert === 'number' && insert > 0 ? insert / 1000 : Infinity
   const rows = frames.map((frame, i): StateRow => {
     const step = steps[i]
     const field = fieldFor(panel, frame, i)
@@ -245,7 +276,7 @@ export function stateRows(panel: Panel, frames: Frame[], fromMs: number, toMs: n
       const t = frame.times[j]
       const next = j + 1 < frame.times.length ? frame.times[j + 1] : undefined
       // Connect null values: a stretch with no sample (no longer than the limit) holds the state before it, instead of being a gap
-      const end = next !== undefined && (next - t <= step * 1.5 || next - t <= connect) ? next : t + step
+      const end = next !== undefined && next - t <= apart && (next - t <= step * 1.5 || next - t <= connect) ? next : t + Math.min(step, apart)
       const a = Math.max(t, fromSec)
       const b = Math.min(end, toSec)
       if (b <= a) continue
@@ -315,3 +346,13 @@ export function changesTold(rows: StateRow[]): { rows: number; changes: number; 
   }
   return { rows: changed, changes, ...(last === null ? {} : { last_change_at: new Date(last * 1000).toISOString() }) }
 }
+
+/** The lines of an "all rows" hover text: each row's name and what it shows at that moment, ordered by the words where asked. */
+export function allAt(rows: readonly { name: string; text: string }[], sort: 'asc' | 'desc' | undefined): string {
+  const shown = rows.filter((r) => r.text !== '')
+  if (sort) shown.sort((a, b) => (sort === 'asc' ? 1 : -1) * a.text.localeCompare(b.text, undefined, { numeric: true }))
+  return shown.map((r) => `${r.name}: ${r.text}`).join('\n')
+}
+
+/** Writes an element's hover text when the pointer comes to it, so a text that reads every row is not built at each render (a shared cursor renders the panel as it moves). */
+export const titleOnEnter = (text: () => string) => (e: { currentTarget: { title: string } }) => { e.currentTarget.title = text() }

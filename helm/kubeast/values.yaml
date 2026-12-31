@@ -19,6 +19,17 @@ chartVersion: ""
 admin:
   email: admin
   password: ""
+  # false turns the admin.email account off for every way in (password, token
+  # refresh, API keys, MCP sign-in, single sign-on with that address) and ends
+  # the tokens it holds. The account stays, so true lets it in again. First make
+  # another admin and sign in as them. Not with auth.passwordLogin admin-only,
+  # nor with "off" while auth.oidc.enabled is false.
+  enabled: true
+  # The password the first start gives this account (and reset-admin, to any
+  # account) is temporary: the sign-in that uses it asks for a new one. This
+  # account's has no time limit. false keeps the password, for automation that
+  # signs in with it right after the install.
+  changeAtFirstSignIn: true
 
 # --- Application secrets ---
 # Empty existingSecret = the chart renders kubeast-secrets from the values in
@@ -72,10 +83,20 @@ auth:
   # Demo read/write accounts (password = username). Never enable outside dev.
   bootstrapDemoUsers: false
   passwordMinLength: 12
+  # Hours a temporary password signs in (an administrator's reset, a creation
+  # that asks for a change, reset-admin): 0-720, 0 = no limit. The admin.email
+  # account's has none.
+  tempPasswordHours: 72
+  # Creating an API key, allowing an MCP client and administration that opens a
+  # way into another account or moves an admin permission ask who you are again
+  # when you last proved it longer ago than this many minutes (password or single
+  # sign-on sign-in, or a confirmation): 0-1440, 0 asks nothing.
+  recentSignInMinutes: 15
   # Session and OIDC state cookies carry the Secure attribute (browsers send
   # them only over HTTPS). Keep true behind TLS; set false only when Kubeast
   # is reached over plain http on an address other than localhost (browsers
-  # would otherwise drop the cookie and sign-in silently fails).
+  # would otherwise drop the cookie and sign-in silently fails). With true the
+  # sign-in cookie is named __Host-kubeast.token, with false kubeast.token.
   cookieSecure: true
   # Password sign-in: "on" / "admin-only" (only admin.email, as the break-glass
   # path when the identity provider is down) / "off". Quoted: YAML reads a bare
@@ -101,6 +122,10 @@ auth:
     clientSecret: ""
     existingSecret: ""
     redirectUrl: ""
+    # The prompt sent when a signed-in person is sent to the provider to prove
+    # who they are again: auto (login; select_account for Google), login,
+    # select_account or "" (max_age alone).
+    reauthPrompt: auto
     scopes: [openid, email, profile]
     claims:
       # A claim holding a plain name also works, but such a name does not reach
@@ -122,6 +147,19 @@ auth:
     # "<group>=<cluster-id>:<Read|Write|Admin>" for groups whose name cannot
     # follow clusterGroupPrefix (a Google group email, an Entra group ID).
     clusterGroupMapping: []
+    # Groups that give an addon on top of a person's role on a cluster
+    # ("dashboard-write": write that cluster's dashboards). A group named
+    # "<clusterAddonGroupPrefix><cluster-id>:<addon>", or listed in
+    # clusterAddonGroupMapping as "<group>=<cluster-id>:<addon>" (a group may be
+    # listed once per cluster). With either set and syncRoles, every sign-in
+    # makes the addons what the groups say, taking away one an admin gave by
+    # hand; with both empty, single sign-on leaves addons alone. Whoever can get
+    # into a named group writes that cluster's dashboards if they hold a grant
+    # there: name only groups that an administrator alone creates and fills,
+    # never one that people can create or join themselves. A prefix such as
+    # "kubeast:addon:" does not overlap the default clusterGroupPrefix.
+    clusterAddonGroupPrefix: ""
+    clusterAddonGroupMapping: []
     # Google's ID token has no groups: with this on, the sign-in also reads the
     # user's Google Workspace groups (Admin SDK Directory API) and the mappings
     # above apply to the ones they name. The service account needs the
@@ -1590,7 +1628,9 @@ postgresql:
   # idle_in_transaction_session_timeout; PostgreSQL's default for each is no limit), in milliseconds, with SET
   # statements once a connection is made (not startup parameters, which PgBouncer refuses by default). 0 sets
   # nothing and leaves the database's setting. Behind RDS Proxy a SET pins the client connection to one database
-  # connection: set 0 there and put the limits in the proxy's initialization query or on the database role. The
+  # connection: set 0 there and put the limits in the proxy's initialization query or on the database role.
+  # dashboards-service also turns PostgreSQL's JIT off on its connections the same way, and with all three at 0 sends
+  # nothing: put jit = off on the role there too. The
   # schema migrations always run without the statement and lock limits, also when the role sets them. Through
   # PgBouncer use session pooling only: transaction pooling hands a server connection to other clients between
   # transactions, so a SET or a session advisory lock (the migrations', the audit dispatcher's, the retention purge's,
@@ -2686,8 +2726,10 @@ alerting:
 # cutting a cluster off on the kind dev install (docs/configuration.md "Stages of new values").
 multicluster:
   maxClusters: 20
-  # Dashboards module: the most clusters one panel of a `*` dashboard is asked of (its cluster variable's several
-  # values); each more is one more read a query a refresh. Read by the screens, not a permission limit.
+  # The most clusters one panel of a `*` dashboard reads at a time (dashboards module: its cluster variable's several
+  # values, each cluster more being one more read a query a refresh), and Fleet's Resources tab where there is one, each
+  # counted on its own. Fleet's overview reads every cluster the person can reach. Sent to the screens with or without
+  # the module; not a permission limit.
   # Stage: alpha, not run yet: a dashboard over that many registered clusters (docs/configuration.md "Stages of new values").
   maxClustersPerPanel: 10
   healthcheckIntervalSec: 60

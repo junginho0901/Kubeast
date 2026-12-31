@@ -505,6 +505,69 @@
    "refused": ""
   },
   {
+   "tool": "applications",
+   "args": {},
+   "refused": ""
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "namespace": "web"
+   },
+   "refused": ""
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "namespace": "db"
+   },
+   "refused": "outside your grant"
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "namespace": " shop "
+   },
+   "refused": ""
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "all_namespaces": true
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "all_namespaces": "true"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "all_namespaces": true,
+    "namespace": "shop"
+   },
+   "refused": "spans the cluster"
+  },
+  {
+   "tool": "applications",
+   "args": {
+    "all_namespaces": false,
+    "namespace": "shop"
+   },
+   "refused": ""
+  },
+  {
    "tool": "audit_integrity",
    "args": {},
    "refused": "spans the cluster"

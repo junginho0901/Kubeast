@@ -88,6 +88,15 @@ describe('the editor of a linked variable', () => {
     expect(applied).toMatchObject({ name: 'ns', current: full.current, libraryVariable: { version: 3 } })
   })
 
+  it('saves nothing to a library variable the person may not change, and says why', () => {
+    fakeUnmount()
+    const open = () => all(fakeRender(() => VariableEditor({ variable, otherNames: [], cluster: 'c1', library: true, linked: { ready: false, closed: 'libraryNoWrite', gone: false, save }, onApply, onClose: vi.fn() })))
+    const at = (id: string) => open().find((e) => e.props['data-testid'] === id || e.props.testId === id)!
+    ;(at('variable-expr').props.onChange as (e: unknown) => void)({ target: { value: 'up{job="y"}' } })
+    expect(at('variable-editor-save-library').props.disabled).toBe(true)
+    expect(at('variable-editor-view-only').props.children).toBe('dashboards.viewOnly.libraryNoWrite')
+  })
+
   it('offers no AI draft for a linked variable, which would change the kind of the shared one', () => {
     expect(all(draw()).some((e) => e.type === VariableAiDraft)).toBe(false)
   })

@@ -47,7 +47,7 @@ func (m *memVariables) LibraryVariableList(_ context.Context, q store.LibraryLis
 		if !m.deleted[id] && (v.Visibility == store.Shared || v.Owner == q.Viewer) && q.Clusters.Has(v.Cluster) &&
 			strings.Contains(strings.ToLower(v.Name), strings.ToLower(q.Text)) && (q.Kind == "" || v.Variable.Kind == q.Kind) {
 			out = append(out, store.LibrarySummary{ID: v.ID, UID: v.UID, Name: v.Name, Folder: v.Folder, Cluster: v.Cluster,
-				Kind: v.Variable.Kind, Owner: v.Owner, Visibility: v.Visibility, Version: v.Version, Uses: m.with(*v).Uses})
+				Kind: v.Variable.Kind, Owner: v.Owner, Visibility: v.Visibility, EditAccess: v.EditAccess, Version: v.Version, Uses: m.with(*v).Uses, InFolder: v.InFolder})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -57,13 +57,13 @@ func (m *memVariables) LibraryVariableList(_ context.Context, q store.LibraryLis
 	return out, false, nil
 }
 
-func (m *memVariables) held(id string, check store.Check) (*store.LibraryVariable, error) {
+func (m *memVariables) held(id string, check store.Check, release *bool) (*store.LibraryVariable, error) {
 	v, ok := m.rows[id]
 	if !ok || m.deleted[id] {
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: v.Owner, Visibility: v.Visibility, Cluster: v.Cluster, Folder: v.Folder, Name: v.Name, Version: v.Version, UID: v.UID}); err != nil {
+		if err := check(store.Held{Owner: v.Owner, Visibility: v.Visibility, Cluster: v.Cluster, Folder: v.Folder, Name: v.Name, Version: v.Version, UID: v.UID, EditAccess: v.EditAccess, Teams: []store.TeamRef{}, InFolder: v.InFolder, Release: release}); err != nil {
 			return nil, err
 		}
 	}
@@ -73,7 +73,7 @@ func (m *memVariables) held(id string, check store.Check) (*store.LibraryVariabl
 func (m *memVariables) LibraryVariableGet(_ context.Context, id string) (store.LibraryVariable, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	v, err := m.held(id, nil)
+	v, err := m.held(id, nil, nil)
 	if err != nil {
 		return store.LibraryVariable{}, err
 	}
@@ -109,7 +109,15 @@ func (m *memVariables) LibraryVariableCreate(_ context.Context, v store.LibraryV
 	if err := m.clash("", v); err != nil {
 		return store.LibraryVariable{}, err
 	}
+	inFolder, err := placed(m.ds, v.Folder, v.Visibility, v.CheckPlace)
+	if err != nil {
+		return store.LibraryVariable{}, err
+	}
+	v.InFolder, v.CheckPlace = inFolder, nil
 	v.Version, v.Variable = 1, stored(v.Variable)
+	if v.EditAccess == "" {
+		v.EditAccess = store.EditInherit
+	}
 	m.rows[v.ID] = &v
 	return m.with(v), nil
 }
@@ -117,7 +125,8 @@ func (m *memVariables) LibraryVariableCreate(_ context.Context, v store.LibraryV
 func (m *memVariables) LibraryVariableUpdate(_ context.Context, id string, asked int, n store.LibraryVariable, check store.Check) (store.LibraryVariable, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	v, err := m.held(id, check)
+	release := new(bool)
+	v, err := m.held(id, check, release)
 	if err != nil {
 		return store.LibraryVariable{}, err
 	}
@@ -128,7 +137,11 @@ func (m *memVariables) LibraryVariableUpdate(_ context.Context, id string, asked
 	if err := m.clash(id, n); err != nil {
 		return store.LibraryVariable{}, err
 	}
+	v.InFolder = kept(m.ds, n.Folder, n.Visibility, v.InFolder, *release)
 	v.UID, v.Name, v.Folder, v.Cluster, v.Visibility, v.Variable = n.UID, n.Name, n.Folder, n.Cluster, n.Visibility, stored(n.Variable)
+	if n.EditAccess != "" {
+		v.EditAccess = n.EditAccess
+	}
 	v.Version++
 	return m.with(*v), nil
 }
@@ -136,7 +149,7 @@ func (m *memVariables) LibraryVariableUpdate(_ context.Context, id string, asked
 func (m *memVariables) LibraryVariableDelete(_ context.Context, id string, check store.Check) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	v, err := m.held(id, check)
+	v, err := m.held(id, check, new(bool))
 	if err != nil {
 		return err
 	}
@@ -440,7 +453,7 @@ func TestALibraryVariableInUseIsNotDeletedAndNamesOnlyWhatTheCallerMayRead(t *te
 	hs := newHarness(t)
 	v := hs.createVariable(writer, "job", "c1", "shared")
 	hs.vars.uses[v.ID] = []store.LibraryVariableUse{
-		{DashboardID: "d1", Title: "Seen", Folder: "f", Cluster: "c1", Owner: writer.UserID, Visibility: store.Shared, Variable: "job"},
+		{DashboardID: "d1", Title: "Seen", Folder: "f", Cluster: "c1", Owner: writer.UserID, Visibility: store.Shared, EditAccess: store.EditInherit, Variable: "job"},
 		{DashboardID: "d2", Title: "Their secret", Folder: "hidden", Cluster: "c1", Owner: otherWriter.UserID, Visibility: store.Private, Variable: "job"},
 		{DashboardID: "d3", Title: "Other cluster", Folder: "hidden", Cluster: "c2", Owner: otherWriter.UserID, Visibility: store.Shared, Variable: "job"},
 	}

@@ -30,6 +30,7 @@ vi.mock('@/services/api', () => ({ api: { me: async () => ({ email: 'a@b.c', per
 vi.mock('./edit/PanelEditor', () => ({ default: (props: Record<string, unknown>) => { seen.editorContext = props.context as Record<string, unknown>; return null } }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'kind-a' }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [], isFetched: true }) }))
+vi.mock('./useGrafanaAnnotations', () => import('./noGrafanaAnnotations'))
 vi.mock('./useProbeStoresOff', () => ({ useProbeStoresOff: () => ({ logs: false, traces: false }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }), useAIState: () => 'off' }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))

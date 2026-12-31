@@ -154,3 +154,13 @@ func TestLineShapesCountMostRandomKeys(t *testing.T) {
 		t.Error("a part of 16 small letters is told")
 	}
 }
+
+// A value that begins with a backslash is no value: what stands before it is not told as a name.
+func TestLineShapesCountNoPairWhoseValueBeginsWithABackslash(t *testing.T) {
+	line := "YWRtaW4" + `=\r\nHost: cGFzcw=\r\n`
+	s := shapesOfLines(textLines(line, line), false)
+	b, _ := json.Marshal(s)
+	if strings.Contains(string(b), "YWRtaW4") || strings.Contains(string(b), "cGFzcw") {
+		t.Errorf("told: %s", b)
+	}
+}

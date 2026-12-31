@@ -54,8 +54,8 @@ func noAccountYet() pgRule { return pgRule{match: "WHERE u.email ="} }
 func storedAccount(email, roleName, passwordHash string) pgRule {
 	return pgRule{
 		match: "WHERE u.email =",
-		oids:  []uint32{textOID, textOID, textOID, textOID, integerOID, textOID, textOID, integerOID, textOID, stampOID, stampOID, integerOID, stampOID, stampOID, stampOID, stampOID, booleanOID},
-		rows:  [][]any{{"stored", "Stored", email, nil, roleCustom, roleName, passwordHash, 0, "password", pgNow(), pgNow(), 0, nil, nil, nil, nil, "f"}},
+		oids:  []uint32{textOID, textOID, textOID, textOID, integerOID, textOID, textOID, integerOID, textOID, stampOID, stampOID, integerOID, stampOID, stampOID, stampOID, stampOID, booleanOID, stampOID},
+		rows:  [][]any{{"stored", "Stored", email, nil, roleCustom, roleName, passwordHash, 0, "password", pgNow(), pgNow(), 0, nil, nil, nil, nil, "f", nil}},
 	}
 }
 
@@ -287,7 +287,7 @@ func startOIDCProvider(t *testing.T) *oidcProvider {
 	})
 	p.srv = httptest.NewServer(mux)
 	t.Cleanup(p.srv.Close)
-	keys, err := security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5)
+	keys, err := security.NewJWTManager(t.TempDir(), p.srv.URL, "kubeast", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,10 +450,10 @@ func TestProviderGroupsEndOldTokensWhenAGrantIsLost(t *testing.T) {
 		// the new token's grants are the one read (cluster, role, namespaces, permission); the sync reads the cluster and its role name
 		withPerms := make([][]any, 0, len(rows))
 		for _, r := range rows {
-			withPerms = append(withPerms, []any{r[0], r[1], nil, nil})
+			withPerms = append(withPerms, []any{r[0], r[1], nil, nil, nil})
 		}
 		return []pgRule{
-			{match: "ucr.namespaces, rp.permission", oids: []uint32{textOID, textOID, listOID, textOID}, rows: withPerms},
+			{match: "ucr.namespaces, rp.permission", oids: []uint32{textOID, textOID, listOID, textOID, listOID}, rows: withPerms},
 			{match: "SELECT ucr.cluster_id, ro.name", oids: []uint32{textOID, textOID}, rows: rows},
 		}
 	}

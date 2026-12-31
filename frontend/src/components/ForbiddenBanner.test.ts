@@ -46,7 +46,6 @@ describe('why a custom role is refused', () => {
     const html = drawn()
     expect(html).toContain('data-testid="forbidden-read-permission-hint"')
     expect(html).toContain('resource.objects.read')
-    expect(html).not.toContain('data-testid="forbidden-custom-role-hint"')
   })
 
   it('says so in Korean too', () => {
@@ -56,11 +55,15 @@ describe('why a custom role is refused', () => {
     expect(html).toContain('관리자')
   })
 
-  it.each([['the key', ['resource.objects.read']], ['the wildcard', ['resource.*.read']]])('points at the cluster for a role holding %s', (_name, perms) => {
+  it.each([['the key', ['resource.objects.read']], ['the wildcard', ['resource.*.read']]])('asks for an administrator and names no group or chart value to a role holding %s', (_name, perms) => {
     state.matrix = { c1: perms as string[] }
-    const html = drawn()
-    expect(html).toContain('data-testid="forbidden-custom-role-hint"')
-    expect(html).not.toContain('data-testid="forbidden-read-permission-hint"')
+    for (const lng of ['en', 'ko']) {
+      const html = drawn(lng)
+      expect(html).toContain(lng === 'en' ? 'Ask an administrator' : '관리자')
+      expect(html).not.toContain('kubeast:role:')
+      expect(html).not.toContain('auth.impersonation')
+      expect(html).not.toContain('data-testid="forbidden-read-permission-hint"')
+    }
   })
 
   it('does not count the key on another cluster', () => {
@@ -73,6 +76,5 @@ describe('why a custom role is refused', () => {
     state.matrix = { c1: ['menu.*', 'resource.*.read'] }
     const html = drawn()
     expect(html).not.toContain('data-testid="forbidden-read-permission-hint"')
-    expect(html).not.toContain('data-testid="forbidden-custom-role-hint"')
   })
 })

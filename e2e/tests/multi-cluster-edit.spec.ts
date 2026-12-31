@@ -16,7 +16,7 @@ test.describe('multi-cluster cluster edit', () => {
 
     // Edit replaces the old Test/Delete-only actions.
     const edit = page.getByTestId('edit-cluster-test2')
-    await expect(edit).toBeVisible()
+    await expect(edit, 'test2 has to be registered: kind create cluster --name test2, then scripts/add-kind-cluster.sh test2').toBeVisible()
     await edit.click()
 
     const name = page.getByTestId('edit-name')

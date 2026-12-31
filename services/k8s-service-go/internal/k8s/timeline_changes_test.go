@@ -32,15 +32,16 @@ import (
 // changesAPI answers the lists of the changes view as the API server does: ConfigMaps and Secrets whole, values too,
 // unless the request asks for metadata only, and Argo CD's Applications only when apps is set.
 type changesAPI struct {
-	rs      []appsv1.ReplicaSet
-	crs     []appsv1.ControllerRevision
-	cms     []corev1.ConfigMap
-	secrets []corev1.Secret
-	hpas    []autoscalingv2.HorizontalPodAutoscaler
-	nodes   []corev1.Node
-	pods    []corev1.Pod
-	apps    []map[string]interface{}
-	refuse  map[string]bool // resources, or "<namespace>/<resource>"
+	goneLater string // a resource whose second page is not found
+	rs        []appsv1.ReplicaSet
+	crs       []appsv1.ControllerRevision
+	cms       []corev1.ConfigMap
+	secrets   []corev1.Secret
+	hpas      []autoscalingv2.HorizontalPodAutoscaler
+	nodes     []corev1.Node
+	pods      []corev1.Pod
+	apps      []map[string]interface{}
+	refuse    map[string]bool // resources, or "<namespace>/<resource>"
 	// pageSize > 0 answers that many objects a page whatever the limit asked, as an API server may
 	pageSize int
 	// podsEverywhere answers the access review of listing pods across the cluster (set reviews to ask one)
@@ -129,6 +130,10 @@ func (a *changesAPI) serve(w http.ResponseWriter, r *http.Request) {
 		if parts[i] == "namespaces" {
 			ns = parts[i+1]
 		}
+	}
+	if resource == a.goneLater && r.URL.Query().Get("continue") != "" {
+		chgStatus(w, http.StatusNotFound, "NotFound", "the server could not find the requested resource")
+		return
 	}
 	if a.refuse[resource] || a.refuse[ns+"/"+resource] {
 		chgStatus(w, http.StatusForbidden, "Forbidden", resource+" is forbidden")

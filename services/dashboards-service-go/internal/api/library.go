@@ -64,43 +64,58 @@ func (a *API) libraryRoutes(r chi.Router, writable func(http.Handler) http.Handl
 
 // libraryEnvelope is a library panel as the API answers it.
 type libraryEnvelope struct {
-	ID         string      `json:"id"`
-	UID        string      `json:"uid,omitempty"`
-	Name       string      `json:"name"`
-	Folder     string      `json:"folder"`
-	Cluster    string      `json:"cluster"`
-	Visibility string      `json:"visibility"`
-	Owner      string      `json:"owner_user_id"`
-	Panel      model.Panel `json:"panel"`
-	Version    int         `json:"version"`
-	Uses       int         `json:"uses"`
-	CreatedAt  time.Time   `json:"created_at"`
-	UpdatedAt  time.Time   `json:"updated_at"`
+	ID         string `json:"id"`
+	UID        string `json:"uid,omitempty"`
+	Name       string `json:"name"`
+	Folder     string `json:"folder"`
+	Cluster    string `json:"cluster"`
+	Visibility string `json:"visibility"`
+	Owner      string `json:"owner_user_id"`
+	// EditAccess and CanEdit are a dashboard's (envelope).
+	EditAccess string `json:"edit_access"`
+	CanEdit    bool   `json:"can_edit"`
+	// CanTransfer is whether the caller may give it another owner.
+	CanTransfer bool        `json:"can_transfer"`
+	Panel       model.Panel `json:"panel"`
+	Version     int         `json:"version"`
+	Uses        int         `json:"uses"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
 
-func libraryEnvelopeOf(l store.LibraryPanel) libraryEnvelope {
+func (a *API) libraryEnvelopeOf(ctx context.Context, p auth.TokenPayload, l store.LibraryPanel) libraryEnvelope {
 	return libraryEnvelope{ID: l.ID, UID: l.UID, Name: l.Name, Folder: l.Folder, Cluster: l.Cluster, Visibility: l.Visibility,
-		Owner: l.Owner, Panel: l.Panel, Version: l.Version, Uses: l.Uses, CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
+		Owner: l.Owner, EditAccess: l.EditAccess, CanEdit: a.canEdit(ctx, p, panelRowFacts(l)), CanTransfer: a.mayTransferItem(p, l.Owner, l.Visibility, l.Cluster), Panel: l.Panel, Version: l.Version, Uses: l.Uses, CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
 }
 
 type librarySummary struct {
-	ID         string    `json:"id"`
-	UID        string    `json:"uid,omitempty"`
-	Name       string    `json:"name"`
-	Folder     string    `json:"folder"`
-	Cluster    string    `json:"cluster"`
-	Kind       string    `json:"kind"`
-	Visibility string    `json:"visibility"`
-	Owner      string    `json:"owner_user_id"`
-	Version    int       `json:"version"`
-	Uses       int       `json:"uses"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	CanTransfer bool      `json:"can_transfer"`
+	ID          string    `json:"id"`
+	UID         string    `json:"uid,omitempty"`
+	Name        string    `json:"name"`
+	Folder      string    `json:"folder"`
+	Cluster     string    `json:"cluster"`
+	Kind        string    `json:"kind"`
+	Visibility  string    `json:"visibility"`
+	Owner       string    `json:"owner_user_id"`
+	EditAccess  string    `json:"edit_access"`
+	CanEdit     bool      `json:"can_edit"`
+	Version     int       `json:"version"`
+	Uses        int       `json:"uses"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// librarySummaryOf is a row of a library list as p is answered it.
+func (a *API) librarySummaryOf(ctx context.Context, p auth.TokenPayload, l store.LibrarySummary) librarySummary {
+	return librarySummary{CanTransfer: a.mayTransferItem(p, l.Owner, l.Visibility, l.Cluster), ID: l.ID, UID: l.UID, Name: l.Name, Folder: l.Folder, Cluster: l.Cluster, Kind: l.Kind,
+		Visibility: l.Visibility, Owner: l.Owner, EditAccess: l.EditAccess, CanEdit: a.canEdit(ctx, p, summaryRowFacts(l)),
+		Version: l.Version, Uses: l.Uses, UpdatedAt: l.UpdatedAt}
 }
 
 // libraryFacts is what an audit row holds of a library panel: no text of its queries.
 func libraryFacts(l store.LibraryPanel) map[string]any {
 	return map[string]any{"name": l.Name, "folder": l.Folder, "cluster": l.Cluster, "visibility": l.Visibility, "version": l.Version,
-		"kind": l.Panel.Kind, "uid": l.UID, "queries": len(l.Panel.Queries)}
+		"kind": l.Panel.Kind, "uid": l.UID, "queries": len(l.Panel.Queries), "edit_access": l.EditAccess}
 }
 
 // mayReadLibrary: a shared library panel or the caller's own, read on its cluster, by a grant not limited to no namespace.
@@ -134,19 +149,22 @@ func (a *API) libraryList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	qv := r.URL.Query()
-	rows, more, err := a.Library.LibraryList(r.Context(), store.LibraryListQuery{Viewer: p.UserID, Clusters: readableClusters(p),
-		Text: qv.Get("q"), Kind: qv.Get("kind"), Limit: limit})
+	lq, err := a.libraryQuery(r.Context(), p, qv.Get("q"), qv.Get("kind"), limit)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	rows, more, err := a.Library.LibraryList(r.Context(), lq)
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
 	}
 	items := []librarySummary{}
 	for _, l := range rows {
-		if !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
+		if !a.findsLibrary(r.Context(), p, summaryRowFacts(l)) {
 			continue // the store's filter is the rule's; this is the rule itself
 		}
-		items = append(items, librarySummary{ID: l.ID, UID: l.UID, Name: l.Name, Folder: l.Folder, Cluster: l.Cluster, Kind: l.Kind,
-			Visibility: l.Visibility, Owner: l.Owner, Version: l.Version, Uses: l.Uses, UpdatedAt: l.UpdatedAt})
+		items = append(items, a.librarySummaryOf(r.Context(), p, l))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "more": more})
 }
@@ -180,14 +198,17 @@ func (a *API) libraryHits(r *http.Request, p auth.TokenPayload, q search.Query) 
 	if a.Library == nil || len(q.Tags) > 0 || len(q.Folders) > 0 || len(q.Metrics) > 0 {
 		return hits, nil
 	}
-	rows, _, err := a.Library.LibraryList(r.Context(), store.LibraryListQuery{Viewer: p.UserID, Clusters: readableClusters(p), Text: q.Text, Limit: maxLibraryHits})
+	lq, err := a.libraryQuery(r.Context(), p, q.Text, "", maxLibraryHits)
+	if err != nil {
+		return nil, err
+	}
+	rows, _, err := a.Library.LibraryList(r.Context(), lq)
 	if err != nil {
 		return nil, err
 	}
 	for _, l := range rows {
-		if mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
-			hits = append(hits, librarySummary{ID: l.ID, UID: l.UID, Name: l.Name, Folder: l.Folder, Cluster: l.Cluster, Kind: l.Kind,
-				Visibility: l.Visibility, Owner: l.Owner, Version: l.Version, Uses: l.Uses, UpdatedAt: l.UpdatedAt})
+		if a.findsLibrary(r.Context(), p, summaryRowFacts(l)) {
+			hits = append(hits, a.librarySummaryOf(r.Context(), p, l))
 		}
 	}
 	return hits, nil
@@ -211,7 +232,7 @@ func (a *API) readLibrary(w http.ResponseWriter, r *http.Request, p auth.TokenPa
 		return store.LibraryPanel{}, false
 	}
 	switch {
-	case !(l.Visibility == store.Shared || l.Owner == p.UserID), !may(p, PermRead, l.Cluster):
+	case !a.seen(r.Context(), p, panelRowFacts(l)), !may(p, PermRead, l.Cluster):
 		libraryNotFound(w)
 	case limitedToNone(p, l.Cluster):
 		writeError(w, http.StatusForbidden, noNamespaceDetail(l.Cluster))
@@ -227,7 +248,7 @@ func (a *API) libraryGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if l, ok := a.readLibrary(w, r, p); ok {
-		writeJSON(w, http.StatusOK, libraryEnvelopeOf(l))
+		writeJSON(w, http.StatusOK, a.libraryEnvelopeOf(r.Context(), p, l))
 	}
 }
 
@@ -256,7 +277,7 @@ func (a *API) libraryUses(w http.ResponseWriter, r *http.Request) {
 	items, hidden := []item{}, 0
 	for _, u := range uses {
 		// a dashboard of its team is read by its team, as in a playlist
-		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Teams: u.Teams}) {
+		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Folder: &u.Folder, InFolder: u.InFolder, Teams: u.Teams, Grants: u.Grants, EditAccess: u.EditAccess}) {
 			hidden++
 			continue
 		}
@@ -273,8 +294,12 @@ type libraryBody struct {
 	Cluster    string      `json:"cluster"`
 	Visibility string      `json:"visibility,omitempty"`
 	Panel      model.Panel `json:"panel"`
+	// EditAccess is a dashboard's; an update that leaves it out keeps it.
+	EditAccess *string `json:"edit_access,omitempty"`
 	// Version is the version an update was read at.
 	Version int `json:"version,omitempty"`
+	// ConfirmWiden is a dashboard's: the owner's update that moves the item out of a narrowed folder.
+	ConfirmWiden bool `json:"confirm_widen,omitempty"`
 }
 
 // libraryProblems checks a body as a save would: the panel as a dashboard's panel is checked, and the lengths of what a
@@ -379,7 +404,7 @@ func (a *API) libraryCreate(w http.ResponseWriter, r *http.Request) {
 	if body.Visibility == "" {
 		body.Visibility = store.Private
 	}
-	if problems := libraryProblems(&body); len(problems) > 0 {
+	if problems := append(libraryProblems(&body), editAccessProblems(body.EditAccess)...); len(problems) > 0 {
 		row.libraryInvalid(w, problems)
 		return
 	}
@@ -399,8 +424,12 @@ func (a *API) libraryCreate(w http.ResponseWriter, r *http.Request) {
 	id := a.NewID()
 	row.target(id, body.Cluster)
 	stored, err := a.Library.LibraryCreate(r.Context(), store.LibraryPanel{ID: id, UID: body.UID, Name: body.Name, Folder: body.Folder,
-		Cluster: body.Cluster, Owner: p.UserID, Visibility: body.Visibility, Panel: body.Panel})
+		Cluster: body.Cluster, Owner: p.UserID, Visibility: body.Visibility, EditAccess: valueOr(body.EditAccess), Panel: body.Panel,
+		CheckPlace: a.libraryCheckPlace(r.Context(), p, body.Folder, body.Cluster)})
+	var refused *refusal
 	switch {
+	case errors.As(err, &refused):
+		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
 	case errors.Is(err, store.ErrLibraryNameTaken):
 		row.fail(w, http.StatusConflict, errNameTaken, fmt.Sprintf("Another of your library panels of folder %q is named %q", body.Folder, body.Name), nil)
 	case errors.Is(err, store.ErrLibraryUIDTaken):
@@ -410,7 +439,7 @@ func (a *API) libraryCreate(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 	default:
 		row.store(nil, libraryFacts(stored), "")
-		writeJSON(w, http.StatusCreated, libraryEnvelopeOf(stored))
+		writeJSON(w, http.StatusCreated, a.libraryEnvelopeOf(r.Context(), p, stored))
 	}
 }
 
@@ -423,7 +452,7 @@ func (a *API) writeLibrary(w http.ResponseWriter, r *http.Request, p auth.TokenP
 	}
 	row.target(id, "")
 	l, err := a.Library.LibraryGet(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && l.Visibility != store.Shared && l.Owner != p.UserID) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !a.seen(r.Context(), p, panelRowFacts(l))) {
 		row.fail(w, http.StatusNotFound, errNotFound, noLibraryPanelID, nil)
 		return store.LibraryPanel{}, false
 	}
@@ -444,6 +473,11 @@ func (a *API) writeLibrary(w http.ResponseWriter, r *http.Request, p auth.TokenP
 	if !readsVersionOf(p, l.Cluster) {
 		row.fail(w, http.StatusForbidden, errPermission, "You may write library panels of this cluster but not read them, so a change answers nothing of one",
 			map[string]any{"permission": PermRead})
+		return store.LibraryPanel{}, false
+	}
+	if a.levelOf(r.Context(), p, panelRowFacts(l)) == levelView {
+		e := libraryViewOnly(l.EditAccess, l.Cluster)
+		row.fail(w, e.status, e.code, e.detail, e.after)
 		return store.LibraryPanel{}, false
 	}
 	return l, true
@@ -491,7 +525,7 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 	if body.Visibility == "" {
 		body.Visibility = current.Visibility
 	}
-	problems := libraryProblems(&body)
+	problems := append(libraryProblems(&body), editAccessProblems(body.EditAccess)...)
 	if body.Version < 1 {
 		problems = append(problems, model.Problem{Path: "version", Message: "is required: the version the library panel was read at"})
 	}
@@ -506,6 +540,10 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if e := libraryOwnerOnly(p, current.Owner, current, body); e != nil {
+			row.fail(w, e.status, e.code, e.detail, e.after)
+			return
+		}
+		if e := libraryAccessRefusal(p, current.Owner, current.Cluster, current.EditAccess, body.EditAccess); e != nil {
 			row.fail(w, e.status, e.code, e.detail, e.after)
 			return
 		}
@@ -535,13 +573,20 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 		if e := libraryOwnerOnlyHeld(p, h, body); e != nil {
 			return e
 		}
+		if e := libraryAccessRefusal(p, h.Owner, h.Cluster, h.EditAccess, body.EditAccess); e != nil {
+			return e
+		}
+		if e := a.libraryPlaceRefusal(r.Context(), p, h, body.Folder, body.Cluster, body.Visibility, &body.ConfirmWiden); e != nil {
+			return e
+		}
 		if len(reach) > 0 {
 			return &unreached{reach}
 		}
 		return nil
 	}
+	a.readTeamsAhead(r.Context(), p)
 	stored, err := a.Library.LibraryUpdate(r.Context(), current.ID, asked, store.LibraryPanel{UID: body.UID, Name: body.Name, Folder: body.Folder,
-		Cluster: body.Cluster, Visibility: body.Visibility, Panel: body.Panel}, check)
+		Cluster: body.Cluster, Visibility: body.Visibility, EditAccess: valueOr(body.EditAccess), Panel: body.Panel}, check)
 	var conflict *store.VersionConflict
 	var refused *refusal
 	var out *unreached
@@ -555,10 +600,10 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, fmt.Sprintf("The library panel is at version %d, not %d: read it again", conflict.Current, conflict.Asked))
 	case errors.Is(err, store.ErrLibraryNameTaken):
 		row.store(before, nil, errNameTaken)
-		writeError(w, http.StatusConflict, fmt.Sprintf("Another of your library panels of folder %q is named %q", body.Folder, body.Name))
+		answerNameTaken(w, fmt.Sprintf("Another of your library panels of folder %q is named %q", body.Folder, body.Name))
 	case errors.Is(err, store.ErrLibraryUIDTaken):
 		row.store(before, nil, errNameTaken)
-		writeError(w, http.StatusConflict, fmt.Sprintf("Another library panel has the uid %q", body.UID))
+		answerNameTaken(w, fmt.Sprintf("Another library panel has the uid %q", body.UID))
 	case errors.Is(err, store.ErrNotFound):
 		row.store(before, nil, errNotFound)
 		libraryNotFound(w)
@@ -569,15 +614,46 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 		after := libraryFacts(stored)
 		after["uses"] = stored.Uses
 		row.store(before, after, "")
-		writeJSON(w, http.StatusOK, libraryEnvelopeOf(stored))
+		writeJSON(w, http.StatusOK, a.libraryEnvelopeOf(r.Context(), p, stored))
 	}
+}
+
+// libraryViewOnly is viewOnlyRefusal of a library panel or variable.
+func libraryViewOnly(editAccess, cluster string) *refusal {
+	e := viewOnlyRefusal(editAccess, cluster)
+	e.detail = libraryViewOnlyDetail
+	return e
+}
+
+// libraryAccessRefusal is editAccessRefusal of a library panel or variable; to is nil for an update that names none.
+func libraryAccessRefusal(p auth.TokenPayload, owner, cluster, from string, to *string) *refusal {
+	if to == nil {
+		return nil
+	}
+	e := editAccessRefusal(p, owner, cluster, from, *to)
+	if e != nil {
+		e.detail = "Only its owner or an administrator of its cluster changes whether others may edit it"
+	}
+	return e
+}
+
+// valueOr is *v, "" for none.
+func valueOr(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
 }
 
 // libraryStillWritable is stillWritable for a library item, a gone one told as gone says.
 func (a *API) libraryStillWritable(ctx context.Context, p auth.TokenPayload, h store.Held, gone string) *refusal {
 	e := a.stillWritable(ctx, p, h)
-	if e != nil && e.code == errNotFound {
+	switch {
+	case e == nil:
+	case e.code == errNotFound:
 		e.detail = gone
+	case e.code == errViewOnly:
+		e.detail = libraryViewOnlyDetail
 	}
 	return e
 }
@@ -606,6 +682,7 @@ func (a *API) libraryDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before := libraryFacts(current)
+	a.readTeamsAhead(r.Context(), p)
 	err := a.Library.LibraryDelete(r.Context(), current.ID, checked(func(h store.Held) *refusal { return a.libraryStillWritable(r.Context(), p, h, noLibraryPanelID) }))
 	var refused *refusal
 	var inUse *store.LibraryInUse
@@ -614,7 +691,7 @@ func (a *API) libraryDelete(w http.ResponseWriter, r *http.Request) {
 		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
 	case errors.As(err, &inUse):
 		row.store(before, map[string]any{"uses": inUse.Uses}, errInUse)
-		writeJSON(w, http.StatusConflict, map[string]any{"detail": fmt.Sprintf("The library panel is used by %d dashboards: remove or unlink it from them first", inUse.Uses),
+		writeJSON(w, http.StatusConflict, map[string]any{"detail": fmt.Sprintf("The library panel is used by %d dashboards: remove or unlink it from them first", inUse.Uses), "code": errInUse,
 			"uses": inUse.Uses})
 	case errors.Is(err, store.ErrNotFound):
 		row.store(before, nil, errNotFound)
@@ -631,8 +708,10 @@ func (a *API) libraryDelete(w http.ResponseWriter, r *http.Request) {
 // --- the dashboards' side ---
 
 // resolveLibrary is doc with its linked panels filled in from the library: one read of the store for all of them. A
-// panel whose library panel is gone keeps what it has and says missing. doc itself is not changed.
-func (a *API) resolveLibrary(ctx context.Context, p auth.TokenPayload, doc model.Dashboard) (model.Dashboard, error) {
+// panel whose library panel is gone keeps what it has and says missing. now, for a kept version, is the dashboard as it
+// is: a library panel it no longer links fills the version only for who may find it, so that content changed after an
+// unlink is not shown through the past. doc itself is not changed.
+func (a *API) resolveLibrary(ctx context.Context, p auth.TokenPayload, doc model.Dashboard, now *model.Dashboard) (model.Dashboard, error) {
 	if a.Library == nil {
 		return doc, nil
 	}
@@ -640,7 +719,18 @@ func (a *API) resolveLibrary(ctx context.Context, p auth.TokenPayload, doc model
 	if len(keys) == 0 {
 		return doc, nil
 	}
-	found, fits, err := a.readLinked(ctx, p, ids, maxBodyValues-valuesOf(doc))
+	fills := func(l store.LibraryPanel) bool {
+		return mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster)
+	}
+	if now != nil {
+		// read before the panels are: asked for while their rows are read, each takes a second connection of the pool
+		a.folderLists(ctx, p)
+		a.viewerTeams(ctx, p)
+		fills = func(l store.LibraryPanel) bool {
+			return mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) && (panelLinksTo(now, l.ID) || a.findsLibrary(ctx, p, panelRowFacts(l)))
+		}
+	}
+	found, fits, err := a.readLinked(ctx, ids, maxBodyValues-valuesOf(doc), fills)
 	if err != nil {
 		return doc, err
 	}
@@ -652,7 +742,7 @@ func (a *API) resolveLibrary(ctx context.Context, p auth.TokenPayload, doc model
 		own := panels[k]
 		l, ok := found[own.Library.ID]
 		// A library panel the reader may not read shows as one that is not there, with none of what it holds.
-		if !ok || !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
+		if !ok || !fills(l) {
 			panels[k] = model.Panel{Kind: own.Kind, Repeat: own.Repeat, Show: own.Show, Library: &model.LibraryRef{ID: own.Library.ID, Missing: true}}
 			continue
 		}
@@ -677,8 +767,8 @@ func (a *API) resolveLibrary(ctx context.Context, p auth.TokenPayload, doc model
 // readLinked reads the library panels of ids, one for each linked panel in the order of the panels' names, and keeps the
 // content of those a read fills in: in that order each link counts its library panel's bytes and values again, up to
 // MaxFilledBytes and to room values (maxBodyValues less the dashboard's own). fits[i] is false for a link past either,
-// whose values are counted before anything decodes them.
-func (a *API) readLinked(ctx context.Context, p auth.TokenPayload, ids []string, room int) (map[string]store.LibraryPanel, []bool, error) {
+// whose values are counted before anything decodes them. One that does not fill is neither decoded nor counted.
+func (a *API) readLinked(ctx context.Context, ids []string, room int, fills func(store.LibraryPanel) bool) (map[string]store.LibraryPanel, []bool, error) {
 	type cost struct{ bytes, values int }
 	costs := map[string]cost{} // of the library panels whose content is kept
 	fits := make([]bool, len(ids))
@@ -693,7 +783,7 @@ func (a *API) readLinked(ctx context.Context, p auth.TokenPayload, ids []string,
 	}
 	found, err := a.Library.LibraryMany(ctx, ids, func(l *store.LibraryPanel, content []byte) error {
 		settle(l.ID)
-		if !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
+		if !fills(*l) {
 			return nil
 		}
 		values := jsonValues(content)
@@ -725,9 +815,22 @@ func valuesOf(v any) int {
 	return values
 }
 
-// resolveLinked fills doc's linked panels and variables; now is resolveVariables'.
+// panelLinksTo says whether any panel of doc links the library panel id.
+func panelLinksTo(doc *model.Dashboard, id string) bool {
+	if doc == nil {
+		return false
+	}
+	for _, p := range doc.Spec.Panels {
+		if p.Library != nil && strings.EqualFold(p.Library.ID, id) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveLinked fills doc's linked panels and variables; now is the dashboard as it is when doc is a kept version.
 func (a *API) resolveLinked(ctx context.Context, p auth.TokenPayload, doc model.Dashboard, now *model.Dashboard) (model.Dashboard, error) {
-	out, err := a.resolveLibrary(ctx, p, doc)
+	out, err := a.resolveLibrary(ctx, p, doc, now)
 	if err != nil {
 		return doc, err
 	}
@@ -916,7 +1019,7 @@ func (a *API) emptiedUnread(ctx context.Context, p auth.TokenPayload, doc, curre
 	if len(readable) == 0 || a.Library == nil {
 		return problems, nil
 	}
-	shown, err := a.resolveLibrary(ctx, p, current)
+	shown, err := a.resolveLibrary(ctx, p, current, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -951,8 +1054,8 @@ func holdsNothing(p model.Panel) bool {
 	return len(options) == 0
 }
 
-// linkLibrary prepares a document for a save: each linked panel must name a library panel the caller may read (one the
-// dashboard already uses at the same place stays, whoever reads it), and is stored as the link, the library panel's kind
+// linkLibrary prepares a document for a save: each linked panel must name a library panel the caller may find (one the
+// dashboard links already stays, under this panel's key or another, whoever finds it), and is stored as the link, the library panel's kind
 // and the dashboard's own repeat and show rule. A linked panel that carries other content than the library panel's, as
 // read at the version it names, is refused: the library panel is changed through its own route, so a save of the
 // dashboard cannot change it for the others by the way. A panel that carries none (kind and link alone) is the link.
@@ -1018,8 +1121,10 @@ func (a *API) linkLibrary(ctx context.Context, p auth.TokenPayload, doc model.Da
 		path := "spec.panels." + k + ".libraryPanel"
 		l, ok := found[own.Library.ID]
 		kept := current != nil && current.Spec.Panels[k].Library != nil && strings.EqualFold(current.Spec.Panels[k].Library.ID, own.Library.ID)
+		// filling and finding are two questions: what is linked already is judged by the first, a new link by the second
 		readable := ok && mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster)
-		if !ok || !(kept || readable) {
+		// a copy of a linked panel, or one under a new key, links nothing the dashboard does not link already
+		if !ok || !(kept || panelLinksTo(current, l.ID) || a.findsLibrary(ctx, p, panelRowFacts(l))) {
 			problems = append(problems, model.Problem{Path: path + ".id", Message: "no library panel you may use has this id"})
 			continue
 		}

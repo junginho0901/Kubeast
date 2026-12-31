@@ -125,7 +125,7 @@ func TestSigningOutEndsNoSignInForAKeysTokenOrAnotherKeysSignature(t *testing.T)
 	if rows := api.store.successes("user.logout"); len(rows) != 1 || len(rows[0].After) != 0 {
 		t.Fatalf("a key's token is no sign-in, its row names no sign-in: %+v", rows)
 	}
-	other, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5)
+	other, err := security.NewJWTManager(t.TempDir(), "iss", "aud", 5, false)
 	if err != nil {
 		t.Fatal(err)
 	}

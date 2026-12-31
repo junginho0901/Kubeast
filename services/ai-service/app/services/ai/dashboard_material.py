@@ -13,7 +13,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Sequence
 
 from app.services.ai import dashboard_builder as builder
 from app.services.ai import dashboard_signals, module_ai_tools, plain_names, store_words
@@ -175,6 +175,18 @@ def _filters(found: Any) -> str:
     return f"; filters to copy ({'; '.join(rows)})" if rows else ""
 
 
+def _numbers_left_out(levels: Mapping[str, Any]) -> str:
+    """Lines that write their level as a number which the filters above do not find."""
+    numbered = levels.get("numbered")
+    if not isinstance(numbered, dict) or numbered.get("numbers"):
+        return ""
+    name = str(numbered.get("name") or "")
+    if not plain_names.shaped(plain_names.NAME, name):
+        return ""
+    return (f"; {int(numbered.get('lines') or 0)} of the newest {levels.get('lines')} lines write their level as a number in "
+            f"{name}; these filters leave them out")
+
+
 def _level(levels: Any) -> str:
     if not isinstance(levels, dict) or levels.get("failed"):
         return "the level of the newest lines could not be read"
@@ -184,11 +196,11 @@ def _level(levels: Any) -> str:
     if name and not plain_names.shaped(plain_names.NAME, name):  # its filters hold it too
         return "the name the newest lines give their level is not a plain name"
     if not name:
-        return f"none of the newest {levels.get('lines')} lines has a level name{_filters(levels.get('text_filters'))}"
+        return f"none of the newest {levels.get('lines')} lines has a level name{_filters(levels.get('text_filters'))}{_numbers_left_out(levels)}"
     values, left = plain_names.plain(plain_names.LEVEL, [v.get("value") for v in levels.get("values") or [] if isinstance(v, dict)])
     seen = f", values seen: {', '.join(values[:8]) or 'none shown'}{_left(left)}" if values or left else ""
     kind = levels.get("kind") if levels.get("kind") in _LEVEL_KINDS else "name"
-    return f"level is the {kind} {name}{seen}{_filters(levels.get('filters'))}"
+    return f"level is the {kind} {name}{seen}{_filters(levels.get('filters'))}{_numbers_left_out(levels)}"
 
 
 async def _names_among(client, cluster: str, wanted: Sequence[str], deadline: float) -> Optional[List[str]]:

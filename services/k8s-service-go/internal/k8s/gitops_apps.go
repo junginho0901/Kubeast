@@ -165,7 +165,7 @@ func (s *Service) readGitopsPages(ctx context.Context, m resourceMatch, tool, na
 	for {
 		page, err := res.List(ctx, metav1.ListOptions{Limit: GitopsPageSize, Continue: cont})
 		if err != nil {
-			r.err = err
+			r.err = laterPageFailed(err, cont)
 			return r
 		}
 		for i := range page.Items {

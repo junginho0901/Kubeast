@@ -14,8 +14,9 @@ import (
 // the informers answer waited too, on every cluster.
 var podRowLists = newPodListPlaces(cap(podRowSlots))
 
-// podListPlaces are places for the lists of every cluster together, at most half of them, rounded up, one cluster's.
+// podListPlaces are places for the lists of every cluster together, at most each of them one cluster's.
 type podListPlaces struct {
+	name string
 	all  *limits.Slots
 	each int
 	mu   sync.Mutex
@@ -24,7 +25,12 @@ type podListPlaces struct {
 
 func newPodListPlaces(rowPlaces int) *podListPlaces {
 	n := podListsAtOnce(rowPlaces)
-	return &podListPlaces{all: limits.NewSlots("pod row list", n), each: (n + 1) / 2, of: map[cluster.ID]*limits.Slots{}}
+	return newPodListPlacesOf("pod row list", n, (n+1)/2)
+}
+
+// newPodListPlacesOf is n places in all, each of them one cluster's, named for the log.
+func newPodListPlacesOf(name string, n, each int) *podListPlaces {
+	return &podListPlaces{name: name, all: limits.NewSlots(name, n), each: each, of: map[cluster.ID]*limits.Slots{}}
 }
 
 // podListsAtOnce is how many callers may list beside rowPlaces callers holding the informers' rows. One listing holds
@@ -42,7 +48,7 @@ func (p *podListPlaces) take(ctx context.Context, id cluster.ID) (func(), error)
 	p.mu.Lock()
 	own := p.of[id]
 	if own == nil {
-		own = limits.NewSlots("pod row list on "+string(id), p.each)
+		own = limits.NewSlots(p.name+" on "+string(id), p.each)
 		p.of[id] = own
 	}
 	p.mu.Unlock()

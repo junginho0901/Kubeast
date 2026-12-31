@@ -115,7 +115,8 @@ test.describe('custom role in the UI', () => {
 
       // The dashboard itself shows the permission notice instead of the cluster's counts.
       await expect(page.getByTestId('forbidden-banner')).toBeVisible({ timeout: 15_000 })
-      await expect(page.getByTestId('forbidden-banner')).toContainText(`kubeast:role:${roleName}`)
+      await expect(page.getByTestId('forbidden-banner')).toContainText(/administrator|관리자/)
+      await expect(page.getByTestId('forbidden-banner')).not.toContainText(/kubeast:role:|auth\.impersonation/)
       // The count cards show no number rather than 0 (which would read as an empty cluster).
       await expect(page.getByTestId('stat-value-pods')).toHaveText('—')
     } finally {

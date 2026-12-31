@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { formatValue, formattedText, tokenColor } from '../format'
-import { fieldFor, seriesCustom, type PanelProps } from './common'
-import { axisGroupsOf, belowIndex, customOf, thresholdBounds, thresholdsShownOf, tooltipOf, type Custom } from './timeseries'
+import { formatField, formattedText, tokenColor } from '../format'
+import type { FieldConfig } from '../model'
+import { axisWord, drawOf, fieldFor, seriesCustom, seriesText, type PanelProps } from './common'
+import { axisGroupsOf, belowIndex, customOf, thresholdBounds, thresholdLead, tooltipOf, writtenSortOf, type Custom } from './timeseries'
 import { formatTime } from '../zoneTime'
 import { hiddenFrom, percentBands, stackPlanOf } from './seriesDraw'
 import { extentOf, spread, xAscending, xySeries } from './xy'
@@ -12,7 +13,7 @@ import XYNotes from './XYNotes'
 import { PlotOverlayContext, YAxisContext, type YAxisLook } from './yAxisLook'
 import BarValueLabels from './BarValueLabels'
 import type { ProbePoint, ProbeText } from './plotProbe'
-import { dotsPath, place } from './plotMath'
+import { dotsPath, logTicks, niceTicks, place, symlogTicks, thinTicks, xTicksOf, yTicksOf } from './plotMath'
 import { areaPath, bandPath, barBox, cutNonPositive, drawnSeries, drawnYs, runsOf, scaleMapper, shapedPath, smallestStep, stackBases, trendLookOf, yRangeOf, type BarValue } from './trendLook'
 import { seriesLinkRow } from './dataLinks'
 import { useClickMenu } from './useClickMenu'
@@ -63,8 +64,8 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
   }, [series, fields, plan, legend.gone])
   const lookOf = (i: number) => trendLookOf(customs[i])
   const mode = plan[0]?.mode ?? 'none'
-  // the thresholds the first series' field has, drawn as the time series' option asks; a first axis reaches them so a drawn line is never off the graph
-  const shownThresholds = thresholdsShownOf(custom0)
+  // the thresholds a series' field has, drawn as the time series' option asks; its axis reaches them so a drawn line is never off the graph
+  const { at: leadAt, shown: shownThresholds } = thresholdLead(fields, customOf(panel))
   // the y axes the series need, by the time series' rule (axisGroupsOf): one for each unit and side, the first unit on the left and the next ones on the right
   // unless an override says otherwise; each is read on a scale of its own, and the first two have their words beside the plot
   const groups = useMemo(() => axisGroupsOf(fields, customOf(panel)), [fields, panel])
@@ -74,8 +75,8 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
   const bands = useMemo(() => {
     if (shownThresholds === 'off') return []
     const all = spread(drawn.filter((_, i) => !legend.gone.has(i)).flatMap((s) => s.points.map((p) => p.y)))
-    return percentBands(fields[0]?.thresholds, fields[0]?.min ?? null, fields[0]?.max ?? null, all)
-  }, [shownThresholds, drawn, fields, legend.gone])
+    return percentBands(fields[leadAt]?.thresholds, fields[leadAt]?.min ?? null, fields[leadAt]?.max ?? null, all)
+  }, [shownThresholds, drawn, fields, legend.gone, leadAt])
   const reach = useMemo(() => thresholdBounds(bands), [bands])
   const ranges = useMemo(() => groups.map((g, n) => {
     const c = g.custom
@@ -85,21 +86,38 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
       values: own,
       hardMin: mode === 'percent' ? 0 : lead?.min,
       hardMax: mode === 'percent' ? 100 : lead?.max,
-      softMin: n === 0 && reach ? (c.axisSoftMin === undefined ? reach.lo : Math.min(c.axisSoftMin, reach.lo)) : c.axisSoftMin,
-      softMax: n === 0 && reach ? (c.axisSoftMax === undefined ? reach.hi : Math.max(c.axisSoftMax, reach.hi)) : c.axisSoftMax,
+      softMin: n === groupIdx[leadAt] && reach ? (c.axisSoftMin === undefined ? reach.lo : Math.min(c.axisSoftMin, reach.lo)) : c.axisSoftMin,
+      softMax: n === groupIdx[leadAt] && reach ? (c.axisSoftMax === undefined ? reach.hi : Math.max(c.axisSoftMax, reach.hi)) : c.axisSoftMax,
       centered: c.axisCenteredZero === true,
       log: c.scaleDistribution?.type === 'log',
     })
-  }), [groups, fields, drawn, legend.gone, mode, reach])
+  }), [groups, fields, drawn, legend.gone, mode, reach, leadAt, groupIdx])
   const maps = useMemo(() => groups.map((g) => scaleMapper(g.custom.scaleDistribution)), [groups])
   const pys = useMemo(() => ranges.map((r, g) => (v: number) => place(maps[g](v), maps[g](r.min), maps[g](r.max), true)), [ranges, maps])
   const logs = useMemo(() => groups.map((g) => g.custom.scaleDistribution?.type === 'log'), [groups])
   const ye = ranges[0]
-  // the thresholds and the words of the first axis are the first group's
-  const py = pys[0]
-  const at = (v: number, unit: string | undefined, decimals: number | null | undefined) => formattedText(formatValue(v, unit, decimals))
+  // the thresholds are read on the axis of the series they are of
+  const leadGroup = Math.max(0, groupIdx[leadAt] ?? 0)
+  const py = pys[leadGroup]
+  // the axes write the number in its unit; a point's own value reads as its field shows it, a mapping's text included
+  const at = (v: number, field: FieldConfig | undefined) => formattedText(formatField(v, field))
+  // an end of the first axis that a value mapping names exactly is written in its words (switch axisText)
+  const yWord = (v: number) => (drawOf(panel).axisText === 'mapped' ? axisWord(v, fields[0]?.mappings) : undefined) ?? at(v, fields[0])
   const g0 = groups[0]
   const g1 = groups[1]
+  // switch axes: ticks and grid lines on both axes, instead of the two ends
+  const axesOn = drawOf(panel).axes === true
+  const tickValues = (g: number) => {
+    const scale = groups[g].custom.scaleDistribution
+    const base = scale?.log === 2 ? 2 : 10
+    if (logs[g]) return logTicks(ranges[g].min, ranges[g].max, base)
+    return scale?.type === 'symlog' ? symlogTicks(ranges[g].min, ranges[g].max, base, maps[g]) : niceTicks(ranges[g].min, ranges[g].max)
+  }
+  const ticks = !axesOn ? undefined : {
+    y: yTicksOf(tickValues(0), ye.min, ye.max, yWord, maps[0]),
+    // times are long words: a time axis keeps its two ends
+    x: byTime ? undefined : thinTicks(xTicksOf(niceTicks(xe.min, xe.max), xe.min, xe.max, (v) => at(v, xField))),
+  }
   const axis: YAxisLook = {
     placement: g0.side === 'left' ? undefined : g0.side,
     label: g0.custom.axisLabel || undefined,
@@ -108,12 +126,13 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
     border: g0.custom.axisBorderShow === true,
     colour: g0.custom.axisColorMode === 'series' && fields[g0.members[0]] ? tokenColor(fields[g0.members[0]].token) : undefined,
     second: g1 && ranges[1] ? {
-      top: at(ranges[1].max, g1.unit, fields[g1.members[0]]?.decimals),
-      bottom: at(ranges[1].min, g1.unit, fields[g1.members[0]]?.decimals),
+      top: at(ranges[1].max, { ...fields[g1.members[0]], unit: g1.unit }),
+      bottom: at(ranges[1].min, { ...fields[g1.members[0]], unit: g1.unit }),
       side: g1.side,
       label: g1.custom.axisLabel || undefined,
       width: typeof g1.custom.axisWidth === 'number' && g1.custom.axisWidth > 0 ? g1.custom.axisWidth : undefined,
       border: g1.custom.axisBorderShow === true,
+      ...(axesOn ? { ticks: yTicksOf(tickValues(1), ranges[1].min, ranges[1].max, (v) => at(v, { ...fields[g1.members[0]], unit: g1.unit }), maps[1]) } : {}),
       colour: g1.custom.axisColorMode === 'series' && fields[g1.members[0]] ? tokenColor(fields[g1.members[0]].token) : undefined,
     } : undefined,
   }
@@ -121,21 +140,24 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
   const links = rowEnv ? panel.fieldDefaults?.links : undefined
   const itemsOf = (i: number): ValueItems => {
     const last = series[i].points[series[i].points.length - 1]?.y ?? null
-    return itemsFor(seriesLinkRow(fields[i].name, series[i].frame.labels, last === null ? '' : at(last, fields[i].unit, fields[i].decimals), last), series[i].frame.labels, links)
+    return itemsFor(seriesLinkRow(fields[i].name, series[i].frame.labels, last === null ? '' : at(last, fields[i]), last), series[i].frame.labels, links)
   }
   const legendItems = series.map((_, i) => itemsOf(i))
   // Grafana wants the x field to rise; the lines are drawn ordered by it either way, and the panel says when it did not
   const ascending = byTime || xAscending(result.frames.find((f) => f.name === xName) ?? result.frames[0])
-  const xText = (v: number) => (byTime ? formatTime(v * 1000) : at(v, xField?.unit, xField?.decimals))
+  const xText = (v: number) => (byTime ? formatTime(v * 1000) : at(v, xField))
   // every point is readable under the pointer, and a click on one opens the menu of its series
   // the panel's tooltip mode: All reads every series at the point's place across, Single the point alone, Hidden none
-  const tipMode = tooltipOf(panel).mode
-  const read = (i: number, p: { x: number; y: number }) => t('dashboards.chart.pointRead', { name: fields[i].name, value: at(p.y, fields[i].unit, fields[i].decimals), at: xText(p.x) })
+  const { mode: tipMode, hideZeros, maxWidth, maxHeight } = tooltipOf(panel)
+  const tipSort = writtenSortOf(panel)
+  const read = (i: number, p: { x: number; y: number }) => t('dashboards.chart.pointRead', { name: fields[i].name, value: seriesText(p.y, fields[i]), at: xText(p.x) })
   // worked out for the point the pointer is on, not for every point drawn
   const describe = (p: ProbePoint): ProbeText => {
     const label = read(p.s, { x: p.vx, y: p.vy })
     if (tipMode !== 'multi') return { label }
-    return { label, tip: series.flatMap((o, k) => { if (legend.gone.has(k) || tipOff.has(k)) return []; const q = o.points.find((r) => r.x === p.vx); return q ? [read(k, q)] : [] }).join('\n') }
+    const at = series.flatMap((o, k) => { if (legend.gone.has(k) || tipOff.has(k)) return []; const q = o.points.find((r) => r.x === p.vx); return q && !(hideZeros && q.y === 0) ? [{ k, q }] : [] })
+    if (tipSort) at.sort((a, b) => (tipSort === 'asc' ? a.q.y - b.q.y : b.q.y - a.q.y))
+    return { label, tip: at.map(({ k, q }) => read(k, q)).join('\n') }
   }
   // the pointer finds a point where it is drawn (stacked, transformed) and reads the series' own value there
   const px = (v: number) => place(v, xe.min, xe.max, false)
@@ -153,7 +175,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
     const g = groupIdx[i]
     const pyS = pys[g]
     const place0 = (v: number) => place(v, xe.min, xe.max, false)
-    const runs = runsOf(logs[g] ? cutNonPositive(drawn[i].points) : drawn[i].points, trendLookOf(customs[i]).spanNulls, byTime).map((run) => run.map((p) => ({ x: place0(p.x), y: pyS(p.y), v: p.y, by: p.base === undefined ? undefined : pyS(p.base) })))
+    const runs = runsOf(logs[g] ? cutNonPositive(drawn[i].points) : drawn[i].points, trendLookOf(customs[i]).spanNulls, byTime, customs[i].insertNulls).map((run) => run.map((p) => ({ x: place0(p.x), y: pyS(p.y), v: p.y, by: p.base === undefined ? undefined : pyS(p.base) })))
     const pts = runs.flat()
     return { runs, pts, step: smallestStep(pts.map((p) => p.x)), floor: pyS(Math.min(Math.max(0, ranges[g].min), ranges[g].max)) }
   }), [series, groupIdx, pys, logs, drawn, customs, byTime, xe.min, xe.max, ranges])
@@ -163,7 +185,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
     if (legend.gone.has(i) || !look.bars || !look.showValues) return []
     return placed[i].pts.map((p, k) => {
       const box = barBox(p.x, placed[i].step, look)
-      return { key: `${i}-${k}`, centre: box.left + box.width / 2, top: p.y, width: box.width, text: at(p.v, fields[i].unit, fields[i].decimals), below: p.v < 0 }
+      return { key: `${i}-${k}`, centre: box.left + box.width / 2, top: p.y, width: box.width, text: at(p.v, fields[i]), below: p.v < 0 }
     })
   })
   // the plot takes the room the notice leaves it: a notice written after a plot that is as high as its panel ran out of the panel and over what is below it
@@ -174,19 +196,20 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
     <PlotOverlayContext.Provider value={barValues.length > 0 ? <BarValueLabels items={barValues} /> : null}>
     <XYPlot
       testId="trend-panel"
+      ticks={ticks}
       pick={legend}
       onDirty={onDirty}
-      legend={fields.map((f, i) => ({ name: f.name, token: f.token, labels: series[i].frame.labels, items: legendItems[i], cols: legendColsOf(legendNums[i] ?? [], f.unit, f.decimals) }))}
+      legend={fields.map((f, i) => ({ name: f.name, token: f.token, labels: series[i].frame.labels, items: legendItems[i], cols: legendColsOf(legendNums[i] ?? [], f).map((c) => ({ ...c, text: seriesText(c.num, f) })) }))}
       heads={layout.calcs.map((c) => calcHeadOf(t, c))}
       layout={layout}
       off={legendOff}
       onPlotClick={series.length === 1 && !legend.gone.has(0) && !tipOff.has(0) && itemCount(legendItems[0]) > 0 ? (e) => click.show(e, () => itemsOf(0), fields[0].name) : undefined}
-      probe={{ points: probePoints, describe, hideTip: tipMode === 'none', onPick: (e, p) => click.show(e, () => itemsOf(p.s), describe(p).label) }}
+      probe={{ points: probePoints, describe, maxWidth, maxHeight, hideTip: tipMode === 'none', onPick: (e, p) => click.show(e, () => itemsOf(p.s), describe(p).label) }}
       label={t('dashboards.chart.trend', { count: series.length, x: byTime ? t('dashboards.chart.time') : xName })}
-      yTop={at(ye.max, fields[0]?.unit, fields[0]?.decimals)}
-      yBottom={at(ye.min, fields[0]?.unit, fields[0]?.decimals)}
-      xLeft={byTime ? formatTime(xe.min * 1000) : at(xe.min, xField?.unit, xField?.decimals)}
-      xRight={byTime ? formatTime(xe.max * 1000) : at(xe.max, xField?.unit, xField?.decimals)}
+      yTop={yWord(ye.max)}
+      yBottom={yWord(ye.min)}
+      xLeft={byTime ? formatTime(xe.min * 1000) : at(xe.min, xField)}
+      xRight={byTime ? formatTime(xe.max * 1000) : at(xe.max, xField)}
     >
       {(shownThresholds === 'area' || shownThresholds === 'line+area') && bands.map((b, k) => {
         const top = b.to === null ? 0 : py(b.to)
@@ -194,7 +217,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
         return top < bottom ? <rect key={`ta${k}`} x={0} y={top} width={100} height={bottom - top} fill={tokenColor(b.token)} fillOpacity={0.12} data-testid="trend-threshold-area" className="forced-color-adjust-none" /> : null
       })}
       {(shownThresholds === 'line' || shownThresholds === 'line+area') && bands.map((b, k) => (
-        b.from === null || !(b.from >= ye.min && b.from <= ye.max) ? null : <line key={`tl${k}`} x1={0} x2={100} y1={py(b.from)} y2={py(b.from)} stroke={tokenColor(b.token)} strokeWidth={1} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" data-testid="trend-threshold-line" className="forced-color-adjust-none" />
+        b.from === null || !(b.from >= ranges[leadGroup].min && b.from <= ranges[leadGroup].max) ? null : <line key={`tl${k}`} x1={0} x2={100} y1={py(b.from)} y2={py(b.from)} stroke={tokenColor(b.token)} strokeWidth={1} strokeDasharray={drawOf(panel).thresholdLine === 'solid' ? undefined : '6 4'} vectorEffect="non-scaling-stroke" data-testid="trend-threshold-line" className="forced-color-adjust-none" />
       ))}
       {belowAreas.map((a) => <path key={`fb${a.i}`} d={a.d} fill={tokenColor(fields[a.i].token)} fillOpacity={0.3} stroke="none" data-testid="trend-fill-below" className="forced-color-adjust-none" />)}
       {series.map((s, i) => {
@@ -212,7 +235,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
               return <rect key={k} x={box.left} width={box.width} y={Math.min(p.y, from)} height={Math.abs(from - p.y)} fill={colour} fillOpacity={0.85} data-testid="trend-bar" className="forced-color-adjust-none" />
             })}
             {!look.bars && !look.pointsOnly && look.fill > 0 && <path d={runs.map((r) => (r.every((p) => p.by !== undefined) ? bandPath(r, r.map((p) => ({ x: p.x, y: p.by as number }))) : areaPath(r, look.shape))).join('')} fill={colour} fillOpacity={look.fill} stroke="none" data-testid="trend-fill" className="forced-color-adjust-none" />}
-            {!look.bars && !look.pointsOnly && <path d={runs.map((r) => shapedPath(r, look.shape)).join('')} fill="none" stroke={colour} strokeWidth={look.width} strokeLinejoin="round" strokeLinecap={look.dotted ? 'round' : undefined} strokeDasharray={look.dash} vectorEffect="non-scaling-stroke" className="forced-color-adjust-none" data-testid="trend-path" />}
+            {!look.bars && !look.pointsOnly && <path d={runs.map((r) => shapedPath(r, look.shape)).join('')} fill="none" stroke={look.width === 0 ? 'none' : colour} strokeWidth={look.width} strokeLinejoin="round" strokeLinecap={look.dotted ? 'round' : undefined} strokeDasharray={look.dash} vectorEffect="non-scaling-stroke" className="forced-color-adjust-none" data-testid="trend-path" />}
             {(look.pointsOnly || look.dots) &&<path d={dotsPath(pts)} fill="none" stroke={colour} strokeWidth={look.pointSize} strokeLinecap="round" vectorEffect="non-scaling-stroke" className="forced-color-adjust-none" />}
           </g>
         )

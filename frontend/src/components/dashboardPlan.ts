@@ -66,7 +66,7 @@ export interface PlanField {
 // The conversion report of a Grafana import (dashboard_builder.report_of): its counts and the first of each list.
 export interface PlanReport {
   panels: number
-  counts: { preserved: number; dropped: number; adjusted: number; unsupported: number }
+  counts: { preserved: number; dropped: number; adjusted: number; unsupported: number; filled?: number }
   preserved: string[]
   dropped: string[]
   adjusted: { path: string; reason: string }[]
@@ -144,7 +144,7 @@ export function spanText(seconds: number): string {
 }
 
 // The fields the plan names by a word of their own (dashboard_plan.FIELDS and the visibility); any other is its path.
-export const FIELD_NAMES: readonly string[] = ['visibility', 'title', 'name', 'description', 'folder', 'tags', 'namespaces', 'time', 'refresh', 'timezone', 'cursorSync', 'links', 'annotations', 'layout']
+export const FIELD_NAMES: readonly string[] = ['visibility', 'edit_access', 'title', 'name', 'description', 'folder', 'tags', 'namespaces', 'time', 'refresh', 'timezone', 'cursorSync', 'links', 'annotations', 'layout']
 
 // What a query's check found that keeps the dashboard from a card (dashboard_plan.PROBLEM_CHECKS).
 export const PROBLEM_CHECKS: ReadonlySet<string> = new Set(['error', 'empty', 'forbidden', 'out_of_scope', 'no_store'])
@@ -229,7 +229,7 @@ function reportOf(v: unknown): PlanReport | undefined {
   const findings = (x: unknown) => (Array.isArray(x) ? x.filter(isObject).map((f) => ({ path: text(f.path), reason: text(f.reason) })) : [])
   return {
     panels: count(v.panels),
-    counts: { preserved: count(counts.preserved), dropped: count(counts.dropped), adjusted: count(counts.adjusted), unsupported: count(counts.unsupported) },
+    counts: { preserved: count(counts.preserved), dropped: count(counts.dropped), adjusted: count(counts.adjusted), unsupported: count(counts.unsupported), ...(count(counts.filled) > 0 ? { filled: count(counts.filled) } : {}) },
     preserved: names(v.preserved), dropped: names(v.dropped), adjusted: findings(v.adjusted), unsupported: findings(v.unsupported),
   }
 }

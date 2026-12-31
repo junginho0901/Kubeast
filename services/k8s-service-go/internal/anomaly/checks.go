@@ -96,6 +96,10 @@ func (ps *Pods) Add(p map[string]interface{}) {
 	}
 }
 
+// ReasonEndedNotChecked is the Collector row of an issue check that could not tell in time whether rows are over: the
+// rows themselves were read.
+const ReasonEndedNotChecked = "EndedNotChecked"
+
 // FromIssues is the "failing now" check: each critical or warning issue of an object in the namespace. It reads the
 // objects as they are and nothing of the window before, so no finding is new. Nodes are the node check's and a list that
 // failed (kind Collector) makes the answer partial, so neither is a finding here: with no finding the check did not run,
@@ -103,9 +107,12 @@ func (ps *Pods) Add(p map[string]interface{}) {
 func FromIssues(rows []IssueRow, pods *Pods) CheckResult {
 	wl := pods.wl
 	r := CheckResult{Check: CheckIssues}
-	var unread []string
+	var unread, unchecked []string
 	for _, row := range rows {
 		switch {
+		case row.Kind == "Collector" && row.Reason == ReasonEndedNotChecked:
+			unchecked = append(unchecked, row.Message)
+			continue
 		case row.Kind == "Collector":
 			unread = append(unread, row.Name)
 			continue
@@ -132,6 +139,12 @@ func FromIssues(rows []IssueRow, pods *Pods) CheckResult {
 		} else {
 			r.Partial = why + "; the findings are from the other lists"
 		}
+	}
+	if len(unchecked) > 0 && r.NotRun == "" {
+		if r.Partial != "" {
+			unchecked = append([]string{r.Partial}, unchecked...)
+		}
+		r.Partial = strings.Join(unchecked, "; ")
 	}
 	return r
 }

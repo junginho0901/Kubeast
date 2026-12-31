@@ -29,7 +29,7 @@ const render = (error: unknown, lng = 'en') => {
   const mutation = { isPending: false, isError: !!error, error, mutate: () => {} }
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n: inst }, createElement(CreateUserModal, {
     open: true,
-    newUser: { name: 'A', email: 'a@example.com', password: 'fake-password-for-test', role_id: 2, team: '' },
+    newUser: { name: 'A', email: 'a@example.com', password: 'fake-password-for-test', role_id: 2, team: '', must_change_password: true },
     onChangeNewUser: () => {},
     teamOptions: [],
     roles: [],

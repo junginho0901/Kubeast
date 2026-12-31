@@ -12,7 +12,8 @@ import i18next from 'i18next'
 import type { ResourceGraphNode, ResourceGraphEdge } from '@/services/api'
 import { kindWeight, type GroupBy } from './constants'
 import { isPeer, rowCenter, BOX_HEIGHT } from './traffic'
-import { groupKeyOf } from './groupKey'
+import { appGroupHint, groupKeyOf } from './groupKey'
+import { groupText } from '@/utils/appNames'
 import type { Placement } from './layoutCache'
 
 const elk = new ELK()
@@ -45,6 +46,8 @@ export function flowPartitions(rfNodes: Node[], edges: { source: string; target:
 export interface LayoutOptions {
   byTraffic?: boolean
   routed?: boolean
+  // the name each application's box shows, by its key (appLabels)
+  appNames?: Record<string, string>
 }
 
 // What RoutedEdge draws: the points of the route and the middle of the count, in flow coordinates.
@@ -309,7 +312,7 @@ export function buildLaidOut(
   rfEdges: Edge[],
   placement: Placement,
   groupBy: GroupBy,
-  { byTraffic = false, routed = false }: LayoutOptions = {},
+  { byTraffic = false, routed = false, appNames }: LayoutOptions = {},
 ): { nodes: Node[]; edges: Edge[] } {
   if (rfNodes.length === 0) return { nodes: [], edges: [] }
   const targetPosition = byTraffic ? Position.Left : Position.Top
@@ -327,12 +330,10 @@ export function buildLaidOut(
     id: group.id,
     data: {
       label: (
-        <div className="flex items-center gap-2 px-3 py-1.5">
-          <Layers className="w-3.5 h-3.5 text-fg-neutral-muted" />
-          <span className="text-xs font-semibold text-fg-neutral-muted">
-            {groupBy === 'namespace' ? i18next.t('resourceGraph.groupBy.namespace', 'Namespace') : groupBy === 'node' ? i18next.t('resourceGraph.glance.node', 'Node') : i18next.t('resourceGraph.glance.instance', 'Instance')}: <span className="text-fg-neutral">{group.key}</span>
-          </span>
-          <span className="text-t1 text-fg-neutral-subtle">({group.count})</span>
+        <div className="flex items-center gap-2 px-3 py-1.5 min-w-0" title={appGroupHint(group.key, groupBy) ?? groupText(group.key, groupBy, appNames)}>
+          <Layers className="w-3.5 h-3.5 shrink-0 text-fg-neutral-muted" />
+          <span className="min-w-0 truncate text-xs font-semibold text-fg-neutral">{groupText(group.key, groupBy, appNames)}</span>
+          <span className="shrink-0 text-t1 text-fg-neutral-subtle">({group.count})</span>
         </div>
       ),
     },

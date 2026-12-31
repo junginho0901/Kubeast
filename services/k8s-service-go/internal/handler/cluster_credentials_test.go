@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -175,5 +176,44 @@ func TestASharedReadOfARefusingClusterNamesItForEveryoneWaiting(t *testing.T) {
 		if got := a.w.Header().Get(auth.HeaderAccess); got != a.access {
 			t.Errorf("request %d carries another request's access line", i)
 		}
+	}
+}
+
+// An exec the cluster refuses the credentials of names the cluster and what to do, as the other reads do.
+func TestALogFileReadWithRefusedCredentialsNamesTheCluster(t *testing.T) {
+	for name, err := range map[string]error{
+		"a status":   apierrors.NewUnauthorized("Unauthorized"),
+		"words only": errors.New("unable to upgrade streaming request: Unauthorized"),
+	} {
+		w := httptest.NewRecorder()
+		w.Header().Set(auth.HeaderAccess, auth.Access{Cluster: "c1"}.Header())
+		writeLogFileError(w, classifyCommandError(err, ""))
+		var body map[string]string
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		if w.Code != http.StatusBadGateway || body["code"] != codeClusterCredentials || body["cluster"] != "c1" || body["detail"] != credentialsDetail("c1") {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	kubelet := errors.New("Internal error occurred: unable to upgrade connection: Unauthorized")
+	if got := classifyCommandError(kubelet, ""); got.reason == "credentials" {
+		t.Errorf("a kubelet's refusal of the API server: %+v", got)
+	}
+}
+
+// The screen translates these two sentences, which its test reads from the same file.
+func TestCredentialsSentencesTheScreenTranslates(t *testing.T) {
+	raw, err := os.ReadFile("../../../../frontend/src/utils/clusterRefused.cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases map[string]string
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if got := credentialsDetail("c1"); got != cases["credentialsDetail"] {
+		t.Errorf("credentialsDetail: %q", got)
+	}
+	if got := classifyCommandError(apierrors.NewUnauthorized("no"), ""); got.detail != cases["classifyCommandError"] {
+		t.Errorf("classifyCommandError: %q", got.detail)
 	}
 }

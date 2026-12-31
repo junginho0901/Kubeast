@@ -761,6 +761,10 @@ func (c *channelWriter) Write(p []byte) (int, error) {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	if err := c.w.conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+		// the terminal was closed: no one is left to take the output, and the stream's copy would log it as a failure
+		if errors.Is(err, websocket.ErrCloseSent) {
+			return len(p), nil
+		}
 		return 0, err
 	}
 	if c.ch == shellStdout || c.ch == shellStderr {

@@ -1,0 +1,18 @@
+{
+  "classic": {},
+  "classic-shared": {
+    "inputs": [
+      "DS_PROMETHEUS",
+      "DS_PROMETHEUS_2"
+    ]
+  },
+  "v2": {},
+  "v2-shared": {
+    "adjusted": [
+      {
+        "path": "spec",
+        "reason": "43 data source references labelled for the importing Grafana to choose its own (grafana.app/export-label)"
+      }
+    ]
+  }
+}

@@ -7,7 +7,8 @@ import '../dashboards.css'
 import { alignFrames } from '../queries'
 import { joinRows, withGaps } from '../gaps'
 import { clickOrDouble, panByAxis, pickedRange, zoomedOut } from '../zoom'
-import { formatValue, formattedText, isPositionMode, reduce, tokenColor } from '../format'
+import { formatField, formattedText, isPositionMode, reduce, tokenColor } from '../format'
+import { isDateUnit, type At } from '@/utils/valueFormat'
 import { formatTime } from '../zoneTime'
 import { resolveColor, useForcedColors } from '../screenHooks'
 import HoverCard from '@/components/ui/HoverCard'
@@ -18,13 +19,14 @@ import { Table } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
 import { useColorMode } from '@/utils/colorMode'
 import { hitExemplar, otherLabels, type ExemplarPoint } from '../exemplars'
-import { fieldFor, mergedCustom, optionsOf, seriesByToken, type PanelProps } from './common'
-import { customOf, drawExemplars, zonesOf, pointedSeriesOf, scaleOfSeries, legendCursorColumn, legendFitsRight, legendOf, legendValueAt, plotClick, plotOptions, thresholdsShownOf, tooltipOf, type ClickSnap, type ExemplarLayer } from './timeseries'
+import { drawOf, fieldFor, mergedCustom, optionsOf, seriesByToken, seriesText, type PanelProps } from './common'
+import { customOf, drawExemplars, zonesOf, pointedSeriesOf, scaleOfSeries, legendCursorColumn, legendFitsRight, legendOf, legendValueAt, legendValueChars, plotClick, plotOptions, thresholdLead, tooltipOf, type ClickSnap, type ExemplarLayer } from './timeseries'
 import { bridgeGaps, capReadout, cursorMetaOf, decimate, hiddenFrom, nearbyRows, pinTooltip, publishCursor, readoutTotal, releaseTooltip, sharedRows, stackedOrder, stackData, stackModeOf, stackPlanOf, thresholdBands, type StackMode, TOOLTIP_MAX_ROWS, tooltipRows, transformValues } from './seriesDraw'
 import { seriesSummary } from './summary'
 import { drawBands, NO_BANDS } from '../ai/analysis/bands'
 import { AnalysisBandsNote } from '../ai/analysis/AnalysisLayer'
-import { drawMarks, type AnnotationMark, type MarkColours } from '../annotations'
+import GrafanaMarkNotes from './GrafanaMarkNotes'
+import { drawMarks, grafanaMarksNear, type AnnotationMark, type MarkColours } from '../annotations'
 
 import { ValueMenu, ValueMenuButton, type Anchor } from './ValueMenu'
 import { seriesLinkRow } from './dataLinks'
@@ -91,6 +93,8 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const hoverRef = useRef(false)
   const framesRef = useRef<{ labels?: Record<string, string> }[]>([])
   const fieldsRef = useRef<{ unit?: string }[]>([])
+  // where and when the axes write a date, read at each drawing: a time from now moves while the chart stays
+  const atRef = useRef<At>({})
   const [pointedOne, setPointedOne] = useState<number | null>(null)
   const [linkHover, setLinkHover] = useState(false)
   // the pointer's states are set only to a new value: React calls the component once more for a state set to the value it holds
@@ -157,7 +161,10 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const keys = useMemo(() => seriesKeys(frames.map((fr, i) => ({ name: fields[i]?.name ?? '', labels: fr.labels }))), [frames, fields])
   const hidden = useMemo(() => hiddenOf(pick, keys), [pick, keys])
   // the frames with their holes written in, on one time axis: what is drawn and pointed at (gaps.ts)
-  const gapped = useMemo(() => withGaps(frames), [frames])
+  const gapped = useMemo(() => withGaps(frames, fields.map((f) => {
+    const limit = mergedCustom(customOf(panel), f.over).insertNulls
+    return typeof limit === 'number' && limit > 0 ? limit / 1000 : undefined
+  })), [frames, fields, panel])
   const aligned = useMemo(() => alignFrames(gapped), [gapped])
   const tokens = fields.map((f) => f.token).join(',')
   // each series stacks by its own mode and group where an override sets them; stackMode is what the pointer's reading sees
@@ -191,10 +198,12 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const valueAt = (i: number, at: number): number | null => aligned.series[i]?.[drawn ? drawn.index[i][at] : at] ?? null
   framesRef.current = frames
   fieldsRef.current = fields
+  atRef.current = { zone: panel.fieldDefaults?.zone, nowMs: panel.fieldDefaults?.nowMs }
   const showPartial = optionsOf(panel).showPartialData !== false
-  const thresholdsShown = thresholdsShownOf(custom)
-  const percentOfData = fields[0]?.thresholds?.mode === 'percentage' && (fields[0]?.min == null || fields[0]?.max == null)
-  const thresholdKey = `${thresholdsShown}|${JSON.stringify(fields[0]?.thresholds ?? null)}|${fields[0]?.min ?? ''}|${fields[0]?.max ?? ''}`
+  const { at: leadAt, shown: thresholdsShown } = thresholdLead(fields, custom)
+  const lead = fields[leadAt]
+  const percentOfData = lead?.thresholds?.mode === 'percentage' && (lead?.min == null || lead?.max == null)
+  const thresholdKey = `${leadAt}|${thresholdsShown}|${JSON.stringify(lead?.thresholds ?? null)}|${lead?.min ?? ''}|${lead?.max ?? ''}`
   const points = useMemo(() => exemplars?.points ?? [], [exemplars])
   // what the canvas hooks read when they run: the points, their colours and the active one
   const layer = useRef<ExemplarLayer & { points: ExemplarPoint[] }>({ points: [], fill: '', ring: '', activeRing: '', active: null })
@@ -251,15 +260,19 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
     layer.current.fill = resolveColor(forced ? 'CanvasText' : 'var(--color-ink)', el)
     layer.current.ring = resolveColor(forced ? 'Canvas' : 'var(--color-slate-800)', el)
     layer.current.activeRing = resolveColor(forced ? 'Highlight' : 'var(--color-primary-400)', el)
+    const annotationColours = new Map<string, string>()
     marks.current.colours = {
       rollout: resolveColor(forced ? 'Highlight' : tokenColor('state-info'), el),
       warning: resolveColor(forced ? 'CanvasText' : tokenColor('state-warn'), el),
       event: resolveColor(forced ? 'GrayText' : 'var(--color-slate-400)', el),
       query: resolveColor(forced ? 'Highlight' : 'var(--color-primary-400)', el),
       note: resolveColor(forced ? 'CanvasText' : tokenColor('state-ok'), el),
+      // resolved when a mark of that token is first drawn, then kept: a draw asks the page nothing again
+      of: (token) => annotationColours.get(token) ?? annotationColours.set(token, resolveColor(forced ? 'CanvasText' : tokenColor(token), el)).get(token) as string,
     }
     bands.current.colour = resolveColor(forced ? 'Highlight' : tokenColor('state-warn'), el)
     const opts = plotOptions({
+      at: () => atRef.current,
       width, height, fields, colors, fills, custom, hidden: new Set(), forced,
       axis: resolveColor(forced ? 'CanvasText' : 'var(--color-slate-400)', el),
       grid: resolveColor(forced ? 'GrayText' : 'var(--color-hairline)', el),
@@ -285,10 +298,15 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       stack: panelStack,
       plan,
       partial: showPartial,
+      mappedAxis: drawOf(panel).axisText === 'mapped',
+      colourOf: (token) => resolveColor(tokenColor(token), el),
+      colouring: panel.fieldDefaults?.color?.mode,
       thresholdLayer: thresholdsShown === 'off' ? undefined : {
         shown: thresholdsShown,
+        member: leadAt,
+        solid: drawOf(panel).thresholdLine === 'solid',
         // percentage steps with no min or max on the field are read against the data drawn (the plot asks `percentBands` for them)
-        ...(percentOfData ? { bands: [], auto: { thresholds: fields[0].thresholds as Thresholds, min: fields[0]?.min ?? null, max: fields[0]?.max ?? null } } : { bands: thresholdBands(fields[0]?.thresholds, fields[0]?.min ?? null, fields[0]?.max ?? null) }),
+        ...(percentOfData ? { bands: [], auto: { thresholds: lead.thresholds as Thresholds, min: lead?.min ?? null, max: lead?.max ?? null } } : { bands: thresholdBands(lead?.thresholds, lead?.min ?? null, lead?.max ?? null) }),
         colour: (token) => resolveColor(forced ? 'CanvasText' : tokenColor(token), el),
       },
       onPointer: (u) => {
@@ -352,7 +370,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       plot.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new answer goes in through setData below
-  }, [tableView, sized, fields.length, tokens, forced, colorMode, zones.main, syncKey, zoomable, custom.drawStyle, custom.fillOpacity, custom.lineInterpolation, custom.lineWidth, custom.showPoints, custom.spanNulls === true, custom.scaleDistribution?.type, custom.scaleDistribution?.log, custom.scaleDistribution?.linearThreshold, custom.axisWidth, custom.axisGridShow, custom.axisBorderShow, custom.axisColorMode, custom.barWidthFactor, custom.axisSoftMin, custom.axisSoftMax, custom.axisPlacement, custom.pointSize, custom.lineStyle?.fill, custom.axisLabel, custom.barAlignment, custom.axisCenteredZero, custom.showValues, showPartial, panelStack, planKey, thresholdKey, zones.extra.join(','), tooltipOf(panel).hoverProximity, fields.map((f) => `${f.fillBelowTo ?? ''}${JSON.stringify(f.over ?? null)}`).join('|')])
+  }, [tableView, sized, fields.length, tokens, forced, colorMode, zones.main, syncKey, zoomable, custom.drawStyle, custom.fillOpacity, custom.lineInterpolation, custom.lineWidth, custom.showPoints, custom.spanNulls === true, custom.scaleDistribution?.type, custom.scaleDistribution?.log, custom.scaleDistribution?.linearThreshold, custom.axisWidth, custom.axisGridShow, custom.axisBorderShow, custom.axisColorMode, custom.barWidthFactor, custom.axisSoftMin, custom.axisSoftMax, custom.axisPlacement, custom.pointSize, custom.lineStyle?.fill, custom.axisLabel, custom.barAlignment, custom.axisCenteredZero, custom.showValues, showPartial, panelStack, planKey, thresholdKey, drawOf(panel).thresholdLine, drawOf(panel).axisText, custom.gradientMode, JSON.stringify(custom.lineStyle?.dash ?? null), JSON.stringify(panel.fieldDefaults?.mappings ?? null), zones.extra.join(','), tooltipOf(panel).hoverProximity, fields.map((f) => `${f.fillBelowTo ?? ''}${f.colouring ?? ''}${f.pinned ?? ''}${JSON.stringify(f.over ?? null)}`).join('|'), panel.fieldDefaults?.color?.mode])
 
   useEffect(() => {
     const u = plot.current
@@ -369,6 +387,9 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   }, [drawTimes, drawSeries, fromMs, toMs])
 
   useEffect(() => { plot.current?.redraw(false) }, [markList, bandList])
+  // the axes' texts are uPlot's own: they are written again when the moment they count from moves
+  const nowMs = panel.fieldDefaults?.nowMs
+  useEffect(() => { if (nowMs !== undefined) plot.current?.redraw(false, true) }, [nowMs])
 
   useEffect(() => {
     const u = plot.current
@@ -565,7 +586,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   // kept while the data, the fields and the grants stand: a cursor move redraws the panel and must not work them out again
   const seriesItems: ValueItems[] = useMemo(() => frames.map((fr, i) => {
     const last = reduce(fr.values, 'lastNotNull')
-    return itemsFor(seriesLinkRow(fields[i]?.name ?? fr.name, fr.labels, formattedText(formatValue(last, fields[i]?.unit, fields[i]?.decimals)), last), fr.labels, rowEnv ? (fields[i]?.links ?? links) : undefined)
+    return itemsFor(seriesLinkRow(fields[i]?.name ?? fr.name, fr.labels, formattedText(formatField(last, fields[i])), last), fr.labels, rowEnv ? (fields[i]?.links ?? links) : undefined)
   }), [frames, fields, itemsFor, links, rowEnv])
   const anyItems = useMemo(() => seriesItems.some((it) => itemCount(it) > 0), [seriesItems])
   // worked out at the click from the data of that moment: the sample and height of the click itself, not of where the pointer is by now
@@ -580,7 +601,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
     const fr = frames[k]
     const field = fields[k]
     const value = valueAt(k, idxNow)
-    const valueText = formattedText(formatValue(value, field?.unit, field?.decimals))
+    const valueText = formattedText(formatField(value, field))
     // the time of the sample the point shows (the point itself sits at its column's first or last sample)
     const timeMs = (aligned.times[drawn ? drawn.index[k][idxNow] : idxNow] ?? 0) * 1000
     const items = itemsFor(seriesLinkRow(field?.name ?? fr.name, fr.labels, valueText, value, timeMs, stepOfTimes(aligned.times)), fr.labels, field?.links ?? links)
@@ -666,19 +687,21 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const spoken = tip.mode === 'none' ? rowsOf('multi') : readout
   const spokenCapped = capReadout(spoken, hoverSeries)
   const spokenMore = spokenCapped.more > 0 ? `; ${t('dashboards.chart.tooltipMore', { count: spokenCapped.more })}` : ''
-  const readoutText = at === null ? '' : `${t('dashboards.chart.at', { time: atTime(drawTimes[at] * 1000) })}: ${spokenCapped.rows.map((r) => `${r.f.name} ${formattedText(formatValue(r.v, r.f.unit, r.f.decimals))}`).join('; ')}${spokenMore}`
+  // the Grafana annotations within a hundredth of the range of the moment read
+  const nearAnnotations = at === null ? NO_MARKS : grafanaMarksNear(markList, drawTimes[at], (toMs - fromMs) / 100_000)
+  const readoutText = at === null ? '' : `${t('dashboards.chart.at', { time: atTime(drawTimes[at] * 1000) })}: ${spokenCapped.rows.map((r) => `${r.f.name} ${seriesText(r.v, r.f)}`).join('; ')}${spokenMore}`
   const ex = activeShown === null ? undefined : points[activeShown]
-  const exValue = ex ? formattedText(formatValue(ex.v, fields[0]?.unit, fields[0]?.decimals)) : ''
+  const exValue = ex ? formattedText(formatField(ex.v, fields[0])) : ''
   const exLine = ex ? t('dashboards.exemplars.point', { n: (activeShown as number) + 1, count: points.length, series: ex.seriesName, value: exValue, time: atTime(ex.t * 1000) }) : ''
   const exHow = !ex ? '' : !ex.traceId ? t('dashboards.exemplars.noTrace') : openTrace ? t('dashboards.exemplars.open') : ''
   const exAt = ex && plot.current ? exemplarBox(plot.current, ex) : null
   // the legend table's values as written, each column as wide as its longest (7 to 14 characters: 7 keeps a header such
-  // as "(not null)" whole), which the legend's width is made from
-  const legendValues = fields.map((f, i) => legend.calcs.map((_, j) => formattedText(formatValue(legendNums[i][j], f.unit, f.decimals))))
+  // as "(not null)" whole; more for a date), which the legend's width is made from
+  const legendValues = fields.map((f, i) => legend.calcs.map((_, j) => seriesText(legendNums[i][j], f)))
   // a column header is a short label of its own where there is one (full name in its title), and no column is narrower than its header
   const calcHead = (c: string) => t(`dashboards.chart.legendCalc.${c}`, { defaultValue: t(`dashboards.edit.optv.${c}`, c) })
   const headChars = (s: string) => [...s].reduce((n, ch) => n + ((ch.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1), 0)
-  const valueChars = legend.calcs.map((c, j) => Math.min(14, Math.max(7, headChars(calcHead(c)), ...listed.map((i) => legendValues[i][j].length))))
+  const valueChars = legend.calcs.map((c, j) => legendValueChars(headChars(calcHead(c)), listed.map((i) => ({ chars: legendValues[i][j].length, date: isDateUnit(fields[i].unit ?? '') }))))
   // the ⋯ column of a legend row is 1.75rem wide, drawn only where some series has something to list
   // (rows an override left out of the legend do not count)
   const legendItems = listed.some((i) => itemCount(seriesItems[i]) > 0)
@@ -832,7 +855,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
               <div key={r.i} className={`flex items-center gap-1.5 whitespace-nowrap ${r.i === hoverSeries ? 'font-semibold' : ''}`} data-series={r.i} data-pointed={r.i === hoverSeries ? 'true' : undefined}>
                 <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: tokenColor(r.f.token) }} />
                 <span className="truncate">{r.f.name}</span>
-                <span className="ml-auto pl-2 font-mono">{formattedText(formatValue(r.v, r.f.unit, r.f.decimals))}</span>
+                <span className="ml-auto pl-2 font-mono">{seriesText(r.v, r.f)}</span>
                 {sums && tip.showPercent && <span className="w-12 text-right font-mono text-fg-neutral-muted" data-testid="timeseries-readout-share">{`${shareOf(r.i).toFixed(1)}%`}</span>}
               </div>
             ))}
@@ -841,9 +864,10 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
             {sums && tip.showTotal && (
               <div className="flex items-center gap-1.5 border-t border-stroke-neutral-weak pt-0.5 font-semibold" data-testid="timeseries-readout-total">
                 <span>{t('dashboards.chart.tooltipTotal')}</span>
-                <span className="ml-auto pl-2 font-mono">{formattedText(formatValue(sums.total, fields[sumRows[0].i]?.unit, fields[sumRows[0].i]?.decimals))}</span>
+                <span className="ml-auto pl-2 font-mono">{formattedText(formatField(sums.total, fields[sumRows[0].i]))}</span>
               </div>
             )}
+            <GrafanaMarkNotes marks={nearAnnotations} pinned={!!pin} />
             {pin && <div className="text-fg-neutral-muted" data-testid="timeseries-pinned-note">{t('dashboards.chart.tooltipPinned')}</div>}
             {hoverLinks && <div className="text-fg-neutral-muted" data-testid="timeseries-point-hint">{t('dashboards.links.pointHint')}</div>}
           </HoverCard>

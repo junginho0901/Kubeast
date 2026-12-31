@@ -222,6 +222,7 @@ func main() {
 		Issuer:          cfg.JWTIssuer,
 		Audience:        cfg.JWTAudience,
 		TokenVersionURL: cfg.AuthTokenVersionURL,
+		CookieName:      cfg.AuthCookieName,
 	})
 
 	// Periodic cluster health checker (step 15): keeps in-memory reachability +
@@ -605,9 +606,7 @@ func main() {
 	// internal/routes/. main.go retains middleware wiring only so it
 	// stays small and stable across feature work.
 	r.Group(func(r chi.Router) {
-		r.Use(func(next http.Handler) http.Handler {
-			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
-		})
+		r.Use(jwtValidator.Middleware)
 		// The route's parameters as the path's words for everything below (a 400 for a name no object can have).
 		r.Use(handler.PathParams)
 		// Resolve the target cluster from ?cluster= for every protected route
@@ -646,9 +645,7 @@ func main() {
 		if !role.ServesAPI() {
 			return
 		}
-		r.Use(func(next http.Handler) http.Handler {
-			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
-		})
+		r.Use(jwtValidator.Middleware)
 		r.Use(handler.PathParams)
 		r.Get("/api/v1/recordings/config", h.RecordingsConfig)
 		r.Get("/api/v1/recordings", h.ListRecordings)
@@ -664,9 +661,7 @@ func main() {
 		h.SetAlertContactSecrets(alertContactSecrets())
 		h.SetAlertOwnerLocks(alertOwnerLocks(cfg.InternalAPIToken))
 		r.Group(func(r chi.Router) {
-			r.Use(func(next http.Handler) http.Handler {
-				return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
-			})
+			r.Use(jwtValidator.Middleware)
 			r.Use(handler.PathParams)
 			r.Use(audit.RequireWritable(auditStore, "/api/v1/alertengine/rules/preview"))
 			routes.RegisterAlertEngine(r, h)
@@ -683,9 +678,7 @@ func main() {
 			return
 		}
 		r.Use(internalauth.Middleware(cfg.InternalAPIToken))
-		r.Use(func(next http.Handler) http.Handler {
-			return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
-		})
+		r.Use(jwtValidator.Middleware)
 		r.Use(handler.PathParams)
 		r.Use(jsonbody.NoFieldsOutside(map[string]bool{"POST /internal/clusters/validate": true}))
 		r.Get("/internal/clusters/{id}/kubeconfig", h.GetClusterKubeconfig)

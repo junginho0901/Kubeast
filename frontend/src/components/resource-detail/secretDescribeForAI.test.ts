@@ -13,7 +13,7 @@ describe('secretDescribeForAI', () => {
     type: 'Opaque',
     data_keys: ['conf'],
     data_sizes: { conf: 8 },
-    data_values: { conf: 'ZmFrZQ==' },
+    data_values: { conf: 'fake-raw' },
     labels: { app: 'web' },
     annotations: { [LAST_APPLIED]: `{"stringData":{"conf":"{ ${VALUE} }"}}`, team: 'shop' },
   }
@@ -21,7 +21,7 @@ describe('secretDescribeForAI', () => {
   it('sends no value: neither the data nor the copy an annotation keeps', () => {
     const text = JSON.stringify(secretDescribeForAI(answer))
     expect(text).not.toContain(VALUE)
-    expect(text).not.toContain('ZmFrZQ==')
+    expect(text).not.toContain('fake-raw')
   })
 
   it('sends what the drawer shows about it: key names, sizes, labels and the annotations by name', () => {

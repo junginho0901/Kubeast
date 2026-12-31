@@ -5,15 +5,15 @@ import type { Query, Transform } from '../model'
 import { runExpressions } from '../expressions'
 import type { PanelResult } from '../panels/common'
 import { calculateField, canCalculate, canJoin, concatenate, extractFields, groupBy, histogram, joinByField, labelsToFields, merge, partitionByValues, reduce, seriesToRows, transpose } from './combine'
-import { knowsZone, writesFormat } from './momentFormat'
-import { canFilterByValue, convertFieldType, filterByRefId, filterByValue, filterFieldsByName, formatString, formatTime, groupingToMatrix, limit, noop, order, organize, renameByRegex, renameFields, rowsToFields, sortBy, type Op } from './shape'
+import { knowsZone, writesFormat } from '@/utils/momentFormat'
+import { canFilterByValue, convertFieldType, filterByRefId, filterByValue, filterFieldsByName, formatString, formatTime, groupingToMatrix, limit, noop, order, organize, renameByRegex, renameFields, rowsToFields, rowsToFieldsPlan, sortBy, type Op } from './shape'
 import { joinByLabels } from './joinLabels'
 import { prepareTimeSeries } from './prepare'
 import { regression, timeSeriesTable } from './trend'
 import { smoothableCount, smoothing, SMOOTH_CHOOSE_MAX } from './smoothing'
 import { groupToNestedTable } from './nested'
 import { canCount, createHeatmap } from './heatmap'
-import { canRunConfig, configFromData } from './configFromData'
+import { canRunConfig, configFromData, isConfigKey } from './configFromData'
 import { stringToJsRegex, testRe } from './pattern'
 import { PLACE_TRANSFORMS, runPlaceTransform } from './geo'
 import type { NotRunWhy, Outside } from './locate'
@@ -30,12 +30,13 @@ const OPS: Record<string, Op> = {
 }
 
 /** Whether the console runs a Grafana transformation id. */
+const isRowKey = (k: string) => k === 'field.name' || k === 'field.value' || k === 'field.label' || k === '__ignore' || isConfigKey(k)
 // a step whose options this cannot carry out as Grafana does is left unrun
 const CAN_RUN: Record<string, (o: Record<string, unknown>, tables: Table[]) => boolean> = {
   formatTime: (o) => writesFormat(typeof o.outputFormat === 'string' && o.outputFormat ? o.outputFormat : 'YYYY-MM-DD HH:mm:ss') && knowsZone(typeof o.timezone === 'string' ? o.timezone : ''),
-  // a table with columns besides the name and the value would have them read as unit, max or labels
-  rowsToFields: (o, tables) => tables.every((t) => t.fields.length <= 2) &&
-    (Array.isArray(o.mappings) ? o.mappings : []).every((m) => ['field.name', 'field.value'].includes(String((m as Record<string, unknown>)?.handlerKey ?? ''))),
+  // every column besides the name and the value says what it is (a setting, a label, or left out): one that says nothing would be lost
+  rowsToFields: (o, tables) => (Array.isArray(o.mappings) ? o.mappings : []).every((m) => isRowKey(String((m as Record<string, unknown>)?.handlerKey ?? ''))) &&
+    tables.every((t) => t.fields.length <= 2 || rowsToFieldsPlan(t, o).rest.every((r) => r.key !== undefined)),
   // without the config query among the tables there is nothing to read the settings from
   configFromData: canRunConfig,
   // a field it names that no table has would leave the series drawn as if they were its result
@@ -44,7 +45,7 @@ const CAN_RUN: Record<string, (o: Record<string, unknown>, tables: Table[]) => b
   filterByValue: canFilterByValue,
   // a table with no time field has nothing to put in an X bucket
   heatmap: (_o, tables) => canCount(tables),
-  prepareTimeSeries: (o, tables) => (o.format === undefined || o.format === 'wide') && tables.every((t) => t.fields.every((f) => f.type !== 'string')),
+  prepareTimeSeries: (o, tables) => (o.format === undefined || o.format === 'wide' || o.format === 'long') && tables.every((t) => t.fields.every((f) => f.type !== 'string')),
 }
 
 const isPlace = (id: string): boolean => (PLACE_TRANSFORMS as readonly string[]).includes(id)

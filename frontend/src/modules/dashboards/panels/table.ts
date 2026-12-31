@@ -3,7 +3,7 @@
 
 import type { Link, Panel } from '../model'
 import type { Frame } from '../queries'
-import { displayValue, mapValue, reduce, thresholdToken } from '../format'
+import { displayValue, mapValue, reduce, thresholdToken, tokenOfGrafanaColor } from '../format'
 import { CUSTOM_KEY } from '../edit/panel/optionTable'
 import { fieldFor, matches, optionsOf, rangeOf } from './common'
 import { fieldName, isNumber, noPoints, pointValues, rowCount, type Field, type FieldSettings, type FieldType, type Table } from '../transforms/types'
@@ -32,7 +32,7 @@ export function tableOptionsOf(panel: Panel): TableOptions {
   const reducer = Array.isArray(footer.reducer) && typeof footer.reducer[0] === 'string' ? footer.reducer[0] : 'sum'
   const type = custom.cellOptions?.type
   // Grafana's switch (footer.enablePagination) pages by a default size when no pageSize is written
-  const paged = (footer as { enablePagination?: unknown }).enablePagination === true
+  const paged = (footer as { enablePagination?: unknown }).enablePagination === true || o.enablePagination === true
   const size = typeof o.pageSize === 'number' && Number.isFinite(o.pageSize) && o.pageSize > 0 ? Math.floor(o.pageSize) : paged ? DEFAULT_PAGE_SIZE : 0
   return {
     showHeader: o.showHeader !== false,
@@ -43,7 +43,7 @@ export function tableOptionsOf(panel: Panel): TableOptions {
   }
 }
 
-export type CellKind = CellType | 'json-view' | 'pill' | 'sparkline' | 'markdown'
+export type CellKind = CellType | 'json-view' | 'pill' | 'sparkline' | 'markdown' | 'data-links'
 
 /** How a cell is drawn: its kind, a gauge's mode and value display, and whether a coloured background tints the whole row. */
 export interface CellStyle {
@@ -57,7 +57,7 @@ export interface CellStyle {
   tooltipField?: string
 }
 
-const CELL_KINDS: readonly string[] = ['auto', 'color-text', 'color-background', 'gauge', 'json-view', 'pill', 'sparkline', 'markdown']
+const CELL_KINDS: readonly string[] = ['auto', 'color-text', 'color-background', 'gauge', 'json-view', 'pill', 'sparkline', 'markdown', 'data-links']
 
 /** A `custom.cellOptions` as Grafana writes it, with what is not written read as the plain cell. */
 export function cellStyleOf(raw: unknown): CellStyle {
@@ -95,6 +95,10 @@ export interface ColumnConfig {
   inspect?: boolean
   links?: Link[]
   mappings?: unknown[]
+  // custom.footer.reducers: the calculations the footer writes under this column
+  reducers?: string[]
+  // custom.styleField: the column whose value in a row, a JSON object of CSS words, styles this column's cell
+  styleField?: string
 }
 
 /** The points of a sparkline as an SVG path in a width by height box (no point when fewer than two numbers; a gap leaves the line). */
@@ -138,6 +142,8 @@ function overrideLinks(raw: unknown): Link[] {
   })
 }
 
+const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : [])
+
 const posNumber = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined)
 
 /**
@@ -168,6 +174,8 @@ export function columnConfigOf(panel: Panel, column: TableColumn, rows: TableRow
       else if (key === 'custom.inspect' && typeof v === 'boolean') { cfg.inspect = v; any = true }
       else if (key === 'links') { cfg.links = overrideLinks(v); any = true }
       else if (key === 'mappings' && Array.isArray(v)) { cfg.mappings = v; any = true }
+      else if (key === 'custom.footer.reducers' && Array.isArray(v)) { cfg.reducers = words(v); any = true }
+      else if (key === 'custom.styleField' && typeof v === 'string' && v !== '') { cfg.styleField = v; any = true }
     }
   }
   return any ? cfg : undefined
@@ -217,20 +225,91 @@ export interface TableFooter {
   cells: Record<string, string>
 }
 
+/**
+ * The panel as a table reads its fields: without the value mappings an override sets, which the table puts on its cells
+ * itself (the series that match in tableOf, the values they name in withColumnConfig). Read through fieldFor they would
+ * replace the panel's whole list in the cells, and give a whole column the words of one series.
+ */
+function withoutOverrideMappings(panel: Panel): Panel {
+  if (!panel.overrides?.some((o) => o.set && 'mappings' in o.set)) return panel
+  return { ...panel, overrides: panel.overrides.map((o) => ({ ...o, set: Object.fromEntries(Object.entries(o.set ?? {}).filter(([key]) => key !== 'mappings')) })) }
+}
+
 /** The footer's value of each value column: the panel's calc over the rows, in that column's unit. */
 export function footerOf(panel: Panel, frames: Frame[], columns: TableColumn[], rows: TableRow[], calc: string): TableFooter {
   const cells: Record<string, string> = {}
+  const wide = withoutOverrideMappings(panel)
   for (const c of columns) {
     if (!c.numeric) continue
     const refId = c.key.slice('value:'.length)
     const at = frames.findIndex((f) => f.refId === refId)
     // a column of a transformed table has no frame of its own: its source names the query it came from
-    const field = c.source ? fieldFor(panel, { refId: c.source.refId, name: c.source.name, labels: c.source.labels, times: [], values: [] }, 0, c.source.config) : at >= 0 ? fieldFor(panel, frames[at], at) : null
+    const field = c.source ? fieldFor(wide, { refId: c.source.refId, name: c.source.name, labels: c.source.labels, times: [], values: [] }, 0, c.source.config) : at >= 0 ? fieldFor(wide, frames[at], at) : null
     if (!field) continue
     const values = rows.flatMap((r) => (r.noPoint?.has(c.key) ? [] : [r.numbers[c.key] ?? null]))
     cells[c.key] = displayValue(reduce(values, calc), field, panel.fieldDefaults?.noValue).text
   }
   return { calc, cells }
+}
+
+const defaultsOf = (panel: Panel) => ((panel.ext ?? {})[CUSTOM_KEY] ?? {}) as { footer?: { reducers?: unknown }; styleField?: unknown }
+
+/** The calculations of each column's footer (an override's `custom.footer.reducers`, else the panel's), in the order first written, and which of them each column takes. */
+export function columnFooterOf(panel: Panel, columns: TableColumn[]): { calcs: string[]; of: Map<string, string[]> } {
+  const own = words(defaultsOf(panel).footer?.reducers)
+  const of = new Map(columns.map((c) => [c.key, c.config?.reducers ?? own]))
+  return { calcs: [...new Set([...of.values()].flat())], of }
+}
+
+/** One footer line of the per-column calculations: the number columns that take it, and a count for a column of words. */
+export function columnFooterLine(panel: Panel, frames: Frame[], columns: TableColumn[], rows: TableRow[], calc: string, of: Map<string, string[]>): TableFooter {
+  const takes = columns.filter((c) => of.get(c.key)?.includes(calc))
+  const out = footerOf(panel, frames, takes, rows, calc)
+  if (calc === 'count') for (const c of takes) if (!c.numeric) out.cells[c.key] = String(rows.filter((r) => (r.cells[c.key] ?? '-') !== '-').length)
+  return out
+}
+
+/** The name of the column that styles this one (the override's, else the panel's `custom.styleField`). */
+export const styleFieldOf = (panel: Panel, column: TableColumn): string | undefined => {
+  const own = column.config?.styleField ?? defaultsOf(panel).styleField
+  return typeof own === 'string' && own !== '' ? own : undefined
+}
+
+/** The parts of a row's style text that are drawn: color, background colour and font weight, each colour a theme token. Nothing else of the CSS is read. */
+export function fieldStyleOf(text: string | undefined): { color?: string; background?: string; bold?: true } {
+  let o: Record<string, unknown>
+  try {
+    const parsed: unknown = JSON.parse(text ?? '')
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    o = parsed as Record<string, unknown>
+  } catch {
+    return {}
+  }
+  const token = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? tokenOfGrafanaColor(v) : undefined)
+  const color = token(o.color)
+  const background = token(o['background-color'] ?? o.backgroundColor)
+  const weight = o['font-weight'] ?? o.fontWeight
+  return { ...(color ? { color } : {}), ...(background ? { background } : {}), ...(weight === 'bold' || weight === 'bolder' || Number(weight) >= 600 ? { bold: true as const } : {}) }
+}
+
+/** The order `options.sortBy` writes, each named by the column's title as shown; a column the table does not have is passed over. */
+export function savedSortsOf(panel: Panel, columns: TableColumn[]): SortKey[] {
+  const by = optionsOf(panel).sortBy
+  if (!Array.isArray(by)) return []
+  return by.flatMap((s) => {
+    const { displayName, desc } = (s ?? {}) as { displayName?: unknown; desc?: unknown }
+    const c = columns.find((x) => (x.config?.title ?? x.label) === displayName)
+    return c ? [{ key: c.key, desc: desc === true }] : []
+  })
+}
+
+/** The viewer's order after a click on a header, over the saved one; null is the saved order (what the third press gives back). */
+export function clickSort(own: SortKey[] | null, saved: SortKey[], key: string, numeric: boolean, multi: boolean): SortKey[] | null {
+  const now = own ?? saved
+  const next = nextSort(now, key, numeric, multi)
+  if (next.length > 0) return next
+  // a column the saved order sorts the other way round turns, or the press would change nothing
+  return own === null ? [{ key, desc: !now.find((s) => s.key === key)?.desc }] : null
 }
 
 /** The rows that hold the text in any of their cells (a column filter's text, case ignored); no text keeps every row. */
@@ -259,7 +338,7 @@ export function columnFieldOf(panel: Panel, column: TableColumn, frames: readonl
   const refId = src?.refId ?? (column.key.startsWith('value:') ? column.key.slice(6) : undefined)
   if (refId === undefined) return undefined
   const frame = src ? { refId: src.refId, name: src.name, labels: src.labels, times: [], values: [] } : frames.find((f) => f.refId === refId)
-  return frame ? fieldFor(panel, frame, 0, src?.config) : undefined
+  return frame ? fieldFor(withoutOverrideMappings(panel), frame, 0, src?.config) : undefined
 }
 
 const FILTER_OP = /^(!=|>=|<=|=|>|<)\s*(.*)$/
@@ -341,7 +420,7 @@ export function tableOf(panel: Panel, frames: Frame[]): { columns: TableColumn[]
   }))
   const rows = frames.map((frame, i) => {
     const own = overridesByValueColumn(panel, frame, valueKey(frame.refId))
-    const base = fieldFor(own, frame, i)
+    const base = fieldFor(withoutOverrideMappings(own), frame, i)
     const ov = overrideMappings(own, frame, base.name)
     const field = ov ? { ...base, mappings: ov } : base
     const value = reduce(frame.values, 'lastNotNull')
@@ -385,13 +464,14 @@ const cellText = (v: unknown, type: string): string => {
 
 /** The rows of tables a transformation gave: a column for each field name, a row for each row of each table. */
 export function tableOfTables(tables: Table[], panel?: Panel): { columns: TableColumn[]; rows: TableRow[] } {
+  const plain = panel && withoutOverrideMappings(panel)
   // a number column shows its values in the unit the panel's defaults and the overrides matching it give
   const shown = (f: Field, v: unknown): string => {
     // a number field's missing value (null, NaN) goes through the panel's mappings as a number's does, so one table does not say "No data" in a text column and "-" in a number one
     const missing = f.type === 'number' && (v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v)))
-    if (!panel || f.type !== 'number' || (!missing && (typeof v !== 'number' || !Number.isFinite(v)))) return mappedCell(v, f.type === 'number' ? undefined : panel, cellText(v, f.type))
+    if (!panel || !plain || f.type !== 'number' || (!missing && (typeof v !== 'number' || !Number.isFinite(v)))) return mappedCell(v, f.type === 'number' ? undefined : panel, cellText(v, f.type))
     const frame: Frame = { refId: f.refId ?? '', name: fieldName(f), labels: f.labels ?? {}, times: [], values: [] }
-    return displayValue(v === undefined ? null : (v as number | null), fieldFor(panel, frame, 0, f.config), panel.fieldDefaults?.noValue).text
+    return displayValue(v === undefined ? null : (v as number | null), fieldFor(plain, frame, 0, f.config), panel.fieldDefaults?.noValue).text
   }
   const names = [...new Set(tables.flatMap((t) => t.fields.map(fieldName)))]
   const numeric = new Set(tables.flatMap((t) => t.fields.filter((f) => f.type === 'number').map(fieldName)))

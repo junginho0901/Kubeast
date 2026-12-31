@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -181,7 +182,7 @@ func (r *pathReader) trace(ctx context.Context, start PathStart, port string) (*
 		unread[ns] = u
 		return u
 	}
-	r.hopMemo, r.gwMemo = nil, nil // what a trace read is kept for that trace only: the sender may change between two
+	r.hopMemo, r.gwMemo, r.np.sources = nil, nil, nil // what a trace read is kept for that trace only: the sender may change between two
 	var err error
 	switch start.Kind {
 	case "ingress":
@@ -796,7 +797,7 @@ func (r *pathReader) listRoutes(ctx context.Context, kind string, keep func(*uns
 	for page := 0; ; page++ {
 		list, err := r.dyn.Resource(r.gvr(strings.ToLower(kind)+"s")).Namespace("").List(ctx, opts)
 		if err != nil {
-			return nil, false, err
+			return nil, false, laterPageFailed(err, opts.Continue)
 		}
 		for i := range list.Items {
 			if keep(&list.Items[i]) {
@@ -844,8 +845,15 @@ func (r *pathReader) fromGateway(ctx context.Context, start PathStart, res *Netw
 			return r.visible(rt.GetNamespace()) && refersToGateway(rt, only)
 		})
 		if err != nil {
-			if apierrors.IsForbidden(err) {
-				res.Notes = append(res.Notes, PathNote{Code: "routes_unreadable", Params: map[string]string{"kind": kind}})
+			note := ""
+			switch {
+			case apierrors.IsForbidden(err):
+				note = "routes_unreadable"
+			case errors.Is(err, errLaterPage):
+				note = "routes_list_unfinished"
+			}
+			if note != "" {
+				res.Notes = append(res.Notes, PathNote{Code: note, Params: map[string]string{"kind": kind}})
 				continue
 			}
 			if apierrors.IsNotFound(err) {

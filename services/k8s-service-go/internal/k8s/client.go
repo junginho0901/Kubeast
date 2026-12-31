@@ -47,8 +47,11 @@ type clientBundle struct {
 	clientset *kubernetes.Clientset
 	dynamic   dynamic.Interface
 	discovery discovery.DiscoveryInterface
+	// ownDiscovery asks what the cluster serves outside the people's queue (apiversion.go); nil uses discovery.
+	ownDiscovery discovery.DiscoveryInterface
 	// ownVersion reads the server version for Kubeast's own reads (/health, the shared version): the same transports,
-	// no client-side rate limit, so it waits behind no one's requests in clientset's turn limiter; it reads nothing else.
+	// no client-side rate limit, so it waits behind no one's requests in clientset's turn limiter; ownDiscovery is the same
+	// client.
 	ownVersion discovery.ServerVersionInterfaceWithContext
 	restConfig *rest.Config
 	// authz is clientset's authorization API (SelfSubjectAccessReview as the
@@ -64,6 +67,8 @@ type clientBundle struct {
 	// promSvc is a Prometheus Service named for the cluster (registration or
 	// PROMETHEUS_SERVICE), reached through the proxy without discovery.
 	promSvc *promServiceInfo
+	// apps is what the Applications screen read for everyone (app_shared.go)
+	apps appShared
 	// promValued: the registration names a cluster value or a tenant, which a discovered Service does not carry either
 	promValued bool
 	// promExt is the cluster's external Prometheus source (registration or the
@@ -197,6 +202,8 @@ type Service struct {
 
 	// health tracks per-cluster reachability in memory for fail-fast (step 15).
 	health *clusterHealth
+	// appTables is what the application filter remembers (app_table.go).
+	appTables appTables
 	// healthRead is HealthCheck's last read of the default cluster, which every caller shares.
 	healthRead healthReading
 	// promQ coalesces + caches Prometheus queries per cluster (step 15).
@@ -216,6 +223,7 @@ type Service struct {
 	grantSubs    []GrantChange
 	// podClock and podBuildStep stand in for the clock and watch the shared pods answers' builds in tests (pods_share.go)
 	podClock     func() time.Time
+	podSyncWait  time.Duration // 0: podPageSyncWait; tests shorten it
 	podBuildStep func(key, step string)
 
 	watchEnabled bool
@@ -231,6 +239,7 @@ type Service struct {
 	// resolveCache: group/resource → served version (apiversion.go), keyed by
 	// cluster id + group/resource.
 	resolveMu    sync.RWMutex
+	resolveReads flight.Group[resolvedEntry]
 	resolveCache map[string]resolvedEntry
 
 	apiResourcesMu    sync.RWMutex
@@ -317,6 +326,7 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 	clusterReadWait = opts.ClusterHeaderWait
 	sharedNodeFeed = opts.SharedNodeFeed
 	sharedNamespaceFeed = opts.SharedNamespaceFeed
+	podTrackingAnnotation = opts.Gitops.TrackingAnnotation
 	sharedReadChecks.on, sharedReadChecks.exclude = opts.SharedReadChecks, opts.SharedReadChecksExclude
 	switch {
 	case opts.SharedReadChecks && opts.Impersonation:
@@ -361,6 +371,10 @@ func NewService(ctx context.Context, registry cluster.Registry, watchEnabled boo
 	}
 	return s, nil
 }
+
+// podTrackingAnnotation is the configured Argo CD tracking annotation a pod row keeps the value of (set once by
+// NewService; empty is Argo CD's own).
+var podTrackingAnnotation string
 
 // buildClientBundle constructs a clientBundle from cluster.Info. The connection
 // mode is chosen by which field is set. No connection test is performed — the
@@ -473,6 +487,7 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		dynamic:       dynClient,
 		discovery:     clientset.Discovery(),
 		ownVersion:    ownVersion,
+		ownDiscovery:  ownVersion,
 		restConfig:    cfg,
 		prom:          &promCache{},
 		promExt:       promExt,
@@ -980,6 +995,13 @@ func (s *Service) discoveryCtx(ctx context.Context) discovery.DiscoveryInterface
 		return b.discovery
 	}
 	return nil
+}
+
+func (s *Service) ownDiscoveryCtx(ctx context.Context) discovery.DiscoveryInterface {
+	if b := s.bundleForCtx(ctx); b != nil && b.ownDiscovery != nil {
+		return b.ownDiscovery
+	}
+	return s.discoveryCtx(ctx)
 }
 
 func (s *Service) restConfigCtx(ctx context.Context) *rest.Config {

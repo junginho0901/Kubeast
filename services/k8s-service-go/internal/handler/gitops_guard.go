@@ -203,7 +203,11 @@ func (h *Handler) GitopsGuard(next http.Handler) http.Handler {
 				if t.inBody {
 					continue // the address decides, and it is checked on its own
 				}
-				err = fmt.Errorf("could not check whether Argo CD manages %s %s/%s, so the write was refused: %w", kind, t.namespace, t.name, err)
+				object := t.name // a cluster-scoped object has no namespace to put before it
+				if t.namespace != "" {
+					object = t.namespace + "/" + t.name
+				}
+				err = fmt.Errorf("could not check whether Argo CD manages %s %s, so the write was refused: %w", kind, object, err)
 				slog.Warn("gitops guard: lookup failed, write refused", "path", r.URL.Path, "method", r.Method, "err", err)
 				h.recordAuditWithPayload(r, "k8s.gitops.refuse", kind, t.name, t.namespace, err, nil,
 					audit.MustJSON(map[string]interface{}{"method": r.Method, "path": r.URL.Path, "lookup_failed": true}))

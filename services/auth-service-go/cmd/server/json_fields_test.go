@@ -22,36 +22,38 @@ import (
 
 // knownAuthBodies is a body each route of writeBodies takes: every field in it is one its handler reads.
 var knownAuthBodies = map[string]string{
-	"POST /api/v1/auth/register":                                        `{"name":"New","email":"new@example.com","password":"` + testPassword + `","team":"a"}`,
-	"POST /api/v1/auth/login":                                           `{"email":"owner@example.com","password":"` + testPassword + `"}`,
-	"POST /api/v1/auth/internal/investigator-token":                     `{"cluster_id":"c","namespace":"shop"}`,
-	"POST /api/v1/clusters":                                             `{"mode":"external","display_name":"other","kubeconfig":"apiVersion: v1","api_server_url":"https://other.example.com"}`,
-	"POST /api/v1/clusters/validate":                                    `{"mode":"external","kubeconfig":"apiVersion: v1"}`,
-	"POST /api/v1/clusters/register-codes":                              `{"display_name":"other"}`,
-	"PUT /api/v1/clusters/register-code/credential":                     `{"kubeconfig_base64":"YXBpVmVyc2lvbjogdjE="}`,
-	"PATCH /api/v1/clusters/{id}":                                       `{"display_name":"renamed","prometheus_auth":{"type":"none"},"log_search_auth":{"type":"bearer","token":"t"}}`,
-	"POST /api/v1/clusters/{id}/stores":                                 `{"signal":"logs","name":"app","display_name":"App","kind":"loki","url":"https://loki.example","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":true}`,
-	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                `{"display_name":"App","kind":"loki","url":"https://loki.example","service":"","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":false}`,
-	"PUT /api/v1/clusters/{id}/alerting":                                `{"write_target":"export","rule_namespace":"m","rule_label_key":"k","rule_label_value":"v","am_target":"none","am_namespace":"m","ruler_store":"s","version":0}`,
-	"POST /api/v1/audit/cluster-switch":                                 `{"previous_cluster":"a","new_cluster":"c"}`,
-	"POST /api/v1/auth/setup":                                           `{"mode":"in_cluster"}`,
-	"POST /api/v1/auth/change-password":                                 `{"current_password":"wrong","new_password":"Another-long-phrase-77"}`,
-	"POST /api/v1/auth/admin/roles":                                     `{"name":"ops","description":"d","permissions":["menu.dashboard"]}`,
-	"PUT /api/v1/auth/admin/roles/{id}":                                 `{"name":"ops","description":"d","permissions":["menu.dashboard"]}`,
-	"POST /api/v1/auth/admin/organizations":                             `{"type":"team","name":"t"}`,
-	"POST /api/v1/auth/admin/users/bulk":                                `{"users":[{"name":"B","email":"b@example.com","password":"` + testPassword + `","role_id":2,"team":"t"}]}`,
-	"PATCH /api/v1/auth/admin/users/bulk-role":                          `{"user_ids":["owner"],"role_id":2}`,
-	"POST /api/v1/auth/admin/users":                                     `{"name":"C","email":"c@example.com","password":"` + testPassword + `","role_id":2,"team":"t"}`,
-	"PATCH /api/v1/auth/admin/users/{user_id}":                          `{"name":"N","team":"t","role_id":2}`,
-	"PUT /api/v1/auth/admin/users/{user_id}/cluster-roles/{cluster_id}": `{"role":"Read","namespaces":[]}`,
-	"POST /api/v1/auth/access-requests":                                 `{"cluster_id":"c","role":"Write","duration_minutes":30,"reason":"r","namespaces":[]}`,
-	"POST /api/v1/auth/admin/access-requests/{id}/approve":              `{"note":"n"}`,
-	"POST /api/v1/auth/admin/access-requests/{id}/reject":               `{"note":"n"}`,
-	"POST /api/v1/auth/api-keys":                                        `{"name":"k","expires_in_days":1,"cluster_ids":["c"],"role_ceiling":"Read"}`,
-	"POST /api/v1/auth/admin/access-review/signoff":                     `{"note":"n"}`,
-	"POST /api/v1/auth/admin/audit/integrity/verify":                    `{"from_seq":1,"to_seq":2,"anchors":false}`,
-	"POST /api/v1/auth/oauth/register":                                  `{"client_name":"agent","redirect_uris":["https://agent.example.com/callback"],"token_endpoint_auth_method":"none"}`,
-	"POST /api/v1/auth/oauth/consent":                                   `{"client_id":"c","redirect_uri":"https://agent.example.com/callback","code_challenge":"x","code_challenge_method":"S256","state":"s","resource":"r","scope":"mcp:read","decision":"deny","cluster_ids":["c"],"role_ceiling":"Read","expires_in_days":1}`,
+	"POST /api/v1/auth/register":                                         `{"name":"New","email":"new@example.com","password":"` + testPassword + `","team":"a"}`,
+	"POST /api/v1/auth/login":                                            `{"email":"owner@example.com","password":"` + testPassword + `"}`,
+	"POST /api/v1/auth/internal/investigator-token":                      `{"cluster_id":"c","namespace":"shop"}`,
+	"POST /api/v1/clusters":                                              `{"mode":"external","display_name":"other","kubeconfig":"apiVersion: v1","api_server_url":"https://other.example.com"}`,
+	"POST /api/v1/clusters/validate":                                     `{"mode":"external","kubeconfig":"apiVersion: v1"}`,
+	"POST /api/v1/clusters/register-codes":                               `{"display_name":"other"}`,
+	"PUT /api/v1/clusters/register-code/credential":                      `{"kubeconfig_base64":"YXBpVmVyc2lvbjogdjE="}`,
+	"PATCH /api/v1/clusters/{id}":                                        `{"display_name":"renamed","prometheus_auth":{"type":"none"},"log_search_auth":{"type":"bearer","token":"t"}}`,
+	"POST /api/v1/clusters/{id}/stores":                                  `{"signal":"logs","name":"app","display_name":"App","kind":"loki","url":"https://loki.example","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":true}`,
+	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                 `{"display_name":"App","kind":"loki","url":"https://loki.example","service":"","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":false}`,
+	"PUT /api/v1/clusters/{id}/alerting":                                 `{"write_target":"export","rule_namespace":"m","rule_label_key":"k","rule_label_value":"v","am_target":"none","am_namespace":"m","ruler_store":"s","version":0}`,
+	"POST /api/v1/audit/cluster-switch":                                  `{"previous_cluster":"a","new_cluster":"c"}`,
+	"POST /api/v1/auth/setup":                                            `{"mode":"in_cluster"}`,
+	"POST /api/v1/auth/change-password":                                  `{"current_password":"wrong","new_password":"Another-long-phrase-77"}`,
+	"POST /api/v1/auth/confirm":                                          `{"password":"wrong"}`,
+	"POST /api/v1/auth/admin/roles":                                      `{"name":"ops","description":"d","permissions":["menu.dashboard"]}`,
+	"PUT /api/v1/auth/admin/roles/{id}":                                  `{"name":"ops","description":"d","permissions":["menu.dashboard"]}`,
+	"POST /api/v1/auth/admin/organizations":                              `{"type":"team","name":"t"}`,
+	"POST /api/v1/auth/admin/users/bulk":                                 `{"users":[{"name":"B","email":"b@example.com","password":"` + testPassword + `","role_id":2,"team":"t"}]}`,
+	"PATCH /api/v1/auth/admin/users/bulk-role":                           `{"user_ids":["owner"],"role_id":2}`,
+	"POST /api/v1/auth/admin/users":                                      `{"name":"C","email":"c@example.com","password":"` + testPassword + `","role_id":2,"team":"t"}`,
+	"PATCH /api/v1/auth/admin/users/{user_id}":                           `{"name":"N","team":"t","role_id":2}`,
+	"PUT /api/v1/auth/admin/users/{user_id}/cluster-roles/{cluster_id}":  `{"role":"Read","namespaces":[]}`,
+	"PUT /api/v1/auth/admin/users/{user_id}/cluster-addons/{cluster_id}": `{"addons":[]}`,
+	"POST /api/v1/auth/access-requests":                                  `{"cluster_id":"c","role":"Write","duration_minutes":30,"reason":"r","namespaces":[]}`,
+	"POST /api/v1/auth/admin/access-requests/{id}/approve":               `{"note":"n"}`,
+	"POST /api/v1/auth/admin/access-requests/{id}/reject":                `{"note":"n"}`,
+	"POST /api/v1/auth/api-keys":                                         `{"name":"k","expires_in_days":1,"cluster_ids":["c"],"role_ceiling":"Read"}`,
+	"POST /api/v1/auth/admin/access-review/signoff":                      `{"note":"n"}`,
+	"POST /api/v1/auth/admin/audit/integrity/verify":                     `{"from_seq":1,"to_seq":2,"anchors":false}`,
+	"POST /api/v1/auth/oauth/register":                                   `{"client_name":"agent","redirect_uris":["https://agent.example.com/callback"],"token_endpoint_auth_method":"none"}`,
+	"POST /api/v1/auth/oauth/consent":                                    `{"client_id":"c","redirect_uri":"https://agent.example.com/callback","code_challenge":"x","code_challenge_method":"S256","state":"s","resource":"r","scope":"mcp:read","decision":"deny","cluster_ids":["c"],"role_ceiling":"Read","expires_in_days":1}`,
 }
 
 // ignoresUnknownFields are the routes whose standard says to ignore the metadata a client sends that the server does
@@ -62,7 +64,7 @@ const strayField = "kubeast_unknown_field"
 
 // fieldsAuthAPI is newAuthAPI's router with every switch a write route needs on (sign-up, the alert investigator's
 // token, the access review, the audit log's integrity, the setup wizard's registry), so each handler reaches its body.
-func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
+func fieldsAuthAPI(t *testing.T, settings ...func(*config.Config)) (http.Handler, *authAPI, chi.Routes) {
 	t.Helper()
 	api := newAuthAPI(t, pendingRequest{owner: "requester"},
 		pgRule{match: "FROM roles WHERE id", oids: roleOIDs(), rows: [][]any{{2, "ops", "", "f", "2026-01-01 00:00:00+00", "2026-01-01 00:00:00+00"}}})
@@ -79,6 +81,9 @@ func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
 		PasswordHashIterations:    1000,
 		PasswordMinLength:         12,
 		JWTExpiresMinutes:         5,
+	}
+	for _, set := range settings {
+		set(&cfg)
 	}
 	repo := repository.New(api.pool)
 	registry := cluster.NewPostgresRegistry(api.pool, nil)

@@ -54,9 +54,31 @@ type TokenPayload struct {
 	// key (POST /auth/token) rather than a sign-in. Such a token cannot be
 	// refreshed; the client exchanges the key again.
 	APIKeyID string
+	// ProvedAt is when the person last proved who they are ("proved_at"), as ProvedAt reads it; 0 = not known.
+	ProvedAt int64
 	// System is the "sys" claim: set only on tokens auth-service issues to a
 	// non-human principal (SystemInvestigator), never on a sign-in.
 	System string
+}
+
+// ProvedAtClaim says when the person of a session last proved who they are. It is written only where that time is
+// known, and is never filled from "iat" or "auth_time".
+const ProvedAtClaim = "proved_at"
+
+// provedAtSkew is how far ahead of this process's clock a proved_at may be: the pod that wrote it may run ahead.
+const provedAtSkew = 60 * time.Second
+
+// ProvedAt is the proved_at of a token's claims read at now: 0 (not known) when the claim is absent, is no number, is
+// 0 or less or is more than provedAtSkew ahead; a time less far ahead counts as now.
+func ProvedAt(claims map[string]any, now time.Time) int64 {
+	f, ok := claims[ProvedAtClaim].(float64)
+	if !ok || f < 1 || f > float64(now.Add(provedAtSkew).Unix()) {
+		return 0
+	}
+	if at := int64(f); at < now.Unix() {
+		return at
+	}
+	return now.Unix()
 }
 
 // SignIn names the sign-in a token belongs to: its AuthTime, which every refresh carries over, so together with UserID
@@ -209,6 +231,8 @@ type JWKSConfig struct {
 	// failure without asking again (default 2s, below auth-service's Retry-After; negative asks every time), so an
 	// outage does not send every request of the user to auth-service and its database.
 	TokenVersionFailurePause time.Duration
+	// CookieName is the session cookie's name (AUTH_COOKIE_NAME); empty is DefaultSessionCookie.
+	CookieName string
 }
 
 // JWTValidator validates JWTs using JWKS public keys.
@@ -439,7 +463,7 @@ func (v *JWTValidator) Validate(tokenStr string) (TokenPayload, error) {
 	if sys != "" && sys != SystemInvestigator {
 		return TokenPayload{}, fmt.Errorf("invalid token: unknown system identity")
 	}
-	payload := TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: ParseRoles(claims["roles"]), Namespaces: ParseNamespaces(claims["ns"]), TokenVersion: claimedTV, AuthTime: authTime, ExpiresAt: expiresAt, APIKeyID: akid, System: sys}
+	payload := TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: ParseRoles(claims["roles"]), Namespaces: ParseNamespaces(claims["ns"]), TokenVersion: claimedTV, AuthTime: authTime, ExpiresAt: expiresAt, APIKeyID: akid, ProvedAt: ProvedAt(claims, time.Now()), System: sys}
 	byLookup := GrantsByLookup(claims)
 	if byLookup {
 		// the token holds none of its grants: what it may do is what the lookup answers, and nothing before that
@@ -496,15 +520,10 @@ func IsOAuthMarked(token string) bool {
 }
 
 // Middleware returns an HTTP middleware that validates JWT tokens.
-// It checks the Authorization header first, then falls back to a cookie
-// (needed for browser WebSocket connections which can't set custom headers).
+// It checks the Authorization header first, then falls back to the session
+// cookie named JWKSConfig.CookieName (needed for browser WebSocket connections
+// which can't set custom headers).
 func (v *JWTValidator) Middleware(next http.Handler) http.Handler {
-	return v.MiddlewareWithCookie("kubeast.token", next)
-}
-
-// MiddlewareWithCookie returns middleware that checks Authorization header first,
-// then falls back to the named cookie for token extraction.
-func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var tokenStr string
 
@@ -521,15 +540,13 @@ func (v *JWTValidator) MiddlewareWithCookie(cookieName string, next http.Handler
 		//    login; also what WebSocket upgrades carry). A query-string token is
 		//    not accepted: it ends up in access logs, history and Referer.
 		fromCookie := false
-		if tokenStr == "" && cookieName != "" {
-			if c, err := r.Cookie(cookieName); err == nil && c.Value != "" {
-				if IsOAuthMarked(c.Value) {
-					response.Error(w, http.StatusUnauthorized, "Invalid token")
-					return
-				}
-				tokenStr = c.Value
-				fromCookie = true
+		if tokenStr == "" {
+			cookie, err := SessionCookieToken(r, v.cfg.CookieName)
+			if err != nil {
+				response.Error(w, http.StatusUnauthorized, "Invalid token")
+				return
 			}
+			tokenStr, fromCookie = cookie, cookie != ""
 		}
 
 		if tokenStr == "" {

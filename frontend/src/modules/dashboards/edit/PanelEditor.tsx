@@ -47,6 +47,7 @@ import { followKind } from './panel/readModes'
 import ResultTable from './panel/ResultTable'
 import type { PanelRequest } from '../queries'
 import { EDITOR_PREVIEW_AUTO_READS, useBuilderSources } from './panel/useSources'
+import { looksLikeSeconds } from './unit/units'
 import Suggestions from './viz/Suggestions'
 import { shapeOfResult } from './viz/shape'
 import { suggestKinds, shapeLayer } from './viz/suggest'
@@ -61,6 +62,8 @@ export interface PanelEditorProps {
   sections: string[]
   // what the preview reads against: the dashboard's variables, time range and cluster
   context: PreviewContext
+  // the units the dashboard's panels already write
+  usedUnits?: readonly string[]
   // `ai`: what the AI help changed in this editing (still the AI's, the person has not changed it since) and the fields
   // the person changed themselves, for the dashboard's Save dialog to show
   onApply: (panel: Panel, place: PlaceForm, ai?: { changes: Change[]; touched: string[] }) => void
@@ -80,7 +83,7 @@ const KIND_AFTER_TEXT = (kind: string): Query[] => [{ refId: 'A', store: kind ==
 // and its options at the side. A change shows at once in the preview — except a query, which is read when its card is
 // left, on Ctrl+Enter or on Run, so typing and picking send nothing. Apply writes the panel into the draft; the
 // dashboard is saved only by its Save.
-export default function PanelEditor({ panelKey, panel, place: startPlace, sections, context, onApply, onClose, headerActions, autoFix, openSuggest }: PanelEditorProps) {
+export default function PanelEditor({ panelKey, panel, place: startPlace, sections, context, onApply, onClose, headerActions, autoFix, openSuggest, usedUnits }: PanelEditorProps) {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const [form, setForm] = useState<PanelForm>(() => panelForm(panel))
@@ -247,7 +250,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
   const answerShape = result ? shapeOfResult(result, { instant: instant || undefined }) : null
   const broken = isBrokenPreview(told)
   const assist = useAssist({
-    cluster: preview.cluster, scopeCluster: context.scopeCluster, dashboardId: context.dashboardId ?? '', draft, setDraft, suggested,
+    cluster: preview.cluster, scopeCluster: context.scopeCluster, dashboardId: context.dashboardId ?? '', savedDashboard: context.savedDashboard, draft, setDraft, suggested,
     error: brokenPreviewError(told), empty: !stale && told?.state === 'no_data',
     shape: answerShape ? shapeLayer(answerShape) : undefined,
     drawnValues: stale || !result ? undefined : drawnRange(result.frames),
@@ -417,7 +420,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
               <Accordion title={t('dashboards.edit.wb.suggest')} open={isNew || openSuggest || undefined} data-testid="panel-suggest">
                 <div>
                   <Divider className="mb-3" />
-                  <Suggestions panel={previewPanel} result={result} fromMs={preview.ctx?.fromMs ?? 0} toMs={preview.ctx?.toMs ?? 0} kind={form.kind} instant={instant || undefined} onPick={(kind) => update({ kind })} sources={sources} />
+                  <Suggestions panel={previewPanel} result={result} fromMs={preview.ctx?.fromMs ?? 0} toMs={preview.ctx?.toMs ?? 0} kind={form.kind} instant={instant || undefined} timezone={context.timezone} onPick={(kind) => update({ kind })} sources={sources} />
                 </div>
               </Accordion>
             )}
@@ -479,6 +482,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
           </div>
 
           <OptionsPane
+            secondsAsDate={looksLikeSeconds(form.unit, result?.frames ?? [])}
             sources={sources}
             form={form}
             update={update}
@@ -491,6 +495,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
             setPlace={setPlace}
             placeNumbers={!isNew}
             sections={sections}
+            usedUnits={usedUnits}
             aiChanged={changedKeys}
             seriesNames={seriesNames}
             displayNames={displayNames}

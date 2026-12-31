@@ -13,10 +13,13 @@ import { Filter } from '@/components/ui/icons'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/Menu'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import Select from '@/components/ui/Select'
 import type { ResourceGraphEdgeType } from '@/services/api'
 import {
   ALL_EDGE_TYPES,
   ALL_KINDS,
+  GROUP_BYS,
+  LABEL_GROUP_BYS,
   edgeLabel,
   edgeStroke,
   chosenChipStroke,
@@ -28,6 +31,8 @@ import {
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { Divider } from '@/components/ui/Divider'
 import { ListHeader } from '@/components/ui/ListHeader'
+
+const GROUP_WORDS: Record<GroupBy, string> = { none: 'No grouping', namespace: 'Namespace', node: 'Node', app: 'Application', 'part-of': 'part-of', instance: 'instance', name: 'name' }
 
 interface NamespaceLite {
   name: string
@@ -237,13 +242,24 @@ export function ResourceGraphHeader({
         />
 
         {/* Group By */}
-        <SegmentedControl<GroupBy>
-          activation="manual"
-          aria-label={t('dashboard.issues.groupBy', 'Group by')}
-          value={groupBy}
-          onValueChange={setGroupBy}
-          options={([['none', 'No grouping'], ['namespace', 'Namespace'], ['node', 'Node'], ['instance', 'Instance']] as const).map(([val, label]) => ({ value: val, label: t(`resourceGraph.groupBy.${val}`, label) }))}
-        />
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-fg-neutral-muted" aria-hidden="true">{t('dashboard.issues.groupBy', 'Group by')}</span>
+          <Select
+            className="w-44"
+            size="small"
+            testId="graph-group-by"
+            ariaLabel={t('dashboard.issues.groupBy', 'Group by')}
+            value={groupBy}
+            onChange={(v) => setGroupBy(v as GroupBy)}
+            options={GROUP_BYS.map((val) => ({
+              value: val,
+              label: t(`resourceGraph.groupBy.${val}`, GROUP_WORDS[val]),
+              group: LABEL_GROUP_BYS.has(val) ? t('resourceGraph.groupBy.labels', 'app.kubernetes.io/ labels') : undefined,
+              // the group's heading is not read with the option
+              hint: LABEL_GROUP_BYS.has(val) ? t('resourceGraph.groupBy.labelHint', 'label') : undefined,
+            }))}
+          />
+        </div>
 
         {/* Pod grouping: groups of a large owner's pods, or every pod a box */}
         {groupPods && setGroupPods && (

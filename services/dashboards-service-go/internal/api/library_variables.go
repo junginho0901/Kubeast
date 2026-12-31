@@ -47,29 +47,33 @@ func (a *API) libraryVariableRoutes(r chi.Router, writable func(http.Handler) ht
 
 // variableEnvelope is a library variable as the API answers it.
 type variableEnvelope struct {
-	ID         string         `json:"id"`
-	UID        string         `json:"uid,omitempty"`
-	Name       string         `json:"name"`
-	Folder     string         `json:"folder"`
-	Cluster    string         `json:"cluster"`
-	Visibility string         `json:"visibility"`
-	Owner      string         `json:"owner_user_id"`
-	Variable   model.Variable `json:"variable"`
-	Version    int            `json:"version"`
-	Uses       int            `json:"uses"`
-	CreatedAt  time.Time      `json:"created_at"`
-	UpdatedAt  time.Time      `json:"updated_at"`
+	ID         string `json:"id"`
+	UID        string `json:"uid,omitempty"`
+	Name       string `json:"name"`
+	Folder     string `json:"folder"`
+	Cluster    string `json:"cluster"`
+	Visibility string `json:"visibility"`
+	Owner      string `json:"owner_user_id"`
+	EditAccess string `json:"edit_access"`
+	CanEdit    bool   `json:"can_edit"`
+	// CanTransfer is whether the caller may give it another owner.
+	CanTransfer bool           `json:"can_transfer"`
+	Variable    model.Variable `json:"variable"`
+	Version     int            `json:"version"`
+	Uses        int            `json:"uses"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
 }
 
-func variableEnvelopeOf(v store.LibraryVariable) variableEnvelope {
+func (a *API) variableEnvelopeOf(ctx context.Context, p auth.TokenPayload, v store.LibraryVariable) variableEnvelope {
 	return variableEnvelope{ID: v.ID, UID: v.UID, Name: v.Name, Folder: v.Folder, Cluster: v.Cluster, Visibility: v.Visibility,
-		Owner: v.Owner, Variable: v.Variable, Version: v.Version, Uses: v.Uses, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
+		Owner: v.Owner, EditAccess: v.EditAccess, CanEdit: a.canEdit(ctx, p, variableRowFacts(v)), CanTransfer: a.mayTransferItem(p, v.Owner, v.Visibility, v.Cluster), Variable: v.Variable, Version: v.Version, Uses: v.Uses, CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
 }
 
 // variableFacts is what an audit row holds of a library variable: no query, option or value.
 func variableFacts(v store.LibraryVariable) map[string]any {
 	return map[string]any{"name": v.Name, "folder": v.Folder, "cluster": v.Cluster, "visibility": v.Visibility, "version": v.Version,
-		"kind": v.Variable.Kind, "uid": v.UID}
+		"kind": v.Variable.Kind, "uid": v.UID, "edit_access": v.EditAccess}
 }
 
 func (a *API) variablesOff(w http.ResponseWriter) bool {
@@ -94,19 +98,22 @@ func (a *API) variableList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	qv := r.URL.Query()
-	rows, more, err := a.LibraryVariables.LibraryVariableList(r.Context(), store.LibraryListQuery{Viewer: p.UserID, Clusters: readableClusters(p),
-		Text: qv.Get("q"), Kind: qv.Get("kind"), Limit: limit})
+	lq, err := a.libraryQuery(r.Context(), p, qv.Get("q"), qv.Get("kind"), limit)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	rows, more, err := a.LibraryVariables.LibraryVariableList(r.Context(), lq)
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
 	}
 	items := []librarySummary{}
 	for _, l := range rows {
-		if !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
+		if !a.findsLibrary(r.Context(), p, summaryRowFacts(l)) {
 			continue // the store's filter is the rule's; this is the rule itself
 		}
-		items = append(items, librarySummary{ID: l.ID, UID: l.UID, Name: l.Name, Folder: l.Folder, Cluster: l.Cluster, Kind: l.Kind,
-			Visibility: l.Visibility, Owner: l.Owner, Version: l.Version, Uses: l.Uses, UpdatedAt: l.UpdatedAt})
+		items = append(items, a.librarySummaryOf(r.Context(), p, l))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "more": more})
 }
@@ -117,15 +124,18 @@ func (a *API) libraryVariableHits(r *http.Request, p auth.TokenPayload, q search
 	if a.LibraryVariables == nil || len(q.Tags) > 0 || len(q.Folders) > 0 || len(q.Metrics) > 0 {
 		return nil, nil
 	}
-	rows, _, err := a.LibraryVariables.LibraryVariableList(r.Context(), store.LibraryListQuery{Viewer: p.UserID, Clusters: readableClusters(p), Text: q.Text, Limit: maxLibraryHits})
+	lq, err := a.libraryQuery(r.Context(), p, q.Text, "", maxLibraryHits)
+	if err != nil {
+		return nil, err
+	}
+	rows, _, err := a.LibraryVariables.LibraryVariableList(r.Context(), lq)
 	if err != nil {
 		return nil, err
 	}
 	var hits []librarySummary
 	for _, l := range rows {
-		if mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
-			hits = append(hits, librarySummary{ID: l.ID, UID: l.UID, Name: l.Name, Folder: l.Folder, Cluster: l.Cluster, Kind: l.Kind,
-				Visibility: l.Visibility, Owner: l.Owner, Version: l.Version, Uses: l.Uses, UpdatedAt: l.UpdatedAt})
+		if a.findsLibrary(r.Context(), p, summaryRowFacts(l)) {
+			hits = append(hits, a.librarySummaryOf(r.Context(), p, l))
 		}
 	}
 	return hits, nil
@@ -148,7 +158,7 @@ func (a *API) readVariable(w http.ResponseWriter, r *http.Request, p auth.TokenP
 		return store.LibraryVariable{}, false
 	}
 	switch {
-	case !(v.Visibility == store.Shared || v.Owner == p.UserID), !may(p, PermRead, v.Cluster):
+	case !a.seen(r.Context(), p, variableRowFacts(v)), !may(p, PermRead, v.Cluster):
 		writeError(w, http.StatusNotFound, noLibraryVariableID)
 	case limitedToNone(p, v.Cluster):
 		writeError(w, http.StatusForbidden, noNamespaceDetail(v.Cluster))
@@ -164,7 +174,7 @@ func (a *API) variableGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if v, ok := a.readVariable(w, r, p); ok {
-		writeJSON(w, http.StatusOK, variableEnvelopeOf(v))
+		writeJSON(w, http.StatusOK, a.variableEnvelopeOf(r.Context(), p, v))
 	}
 }
 
@@ -191,7 +201,7 @@ func (a *API) variableUses(w http.ResponseWriter, r *http.Request) {
 	}
 	items, hidden := []item{}, 0
 	for _, u := range uses {
-		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Teams: u.Teams}) {
+		if !a.mayPlay(r.Context(), p, store.PlaylistItem{Owner: u.Owner, Visibility: u.Visibility, Cluster: u.Cluster, Folder: &u.Folder, InFolder: u.InFolder, Teams: u.Teams, Grants: u.Grants, EditAccess: u.EditAccess}) {
 			hidden++
 			continue
 		}
@@ -209,8 +219,12 @@ type variableBody struct {
 	Cluster    string         `json:"cluster"`
 	Visibility string         `json:"visibility,omitempty"`
 	Variable   model.Variable `json:"variable"`
+	// EditAccess is a dashboard's; an update that leaves it out keeps it.
+	EditAccess *string `json:"edit_access,omitempty"`
 	// Version is the version an update was read at.
 	Version int `json:"version,omitempty"`
+	// ConfirmWiden is a libraryBody's.
+	ConfirmWiden bool `json:"confirm_widen,omitempty"`
 }
 
 func (b *variableBody) head() libraryHead {
@@ -287,7 +301,7 @@ func (a *API) variableCreate(w http.ResponseWriter, r *http.Request) {
 	if body.Visibility == "" {
 		body.Visibility = store.Private
 	}
-	if problems := variableProblems(&body); len(problems) > 0 {
+	if problems := append(variableProblems(&body), editAccessProblems(body.EditAccess)...); len(problems) > 0 {
 		row.variableInvalid(w, problems)
 		return
 	}
@@ -307,8 +321,12 @@ func (a *API) variableCreate(w http.ResponseWriter, r *http.Request) {
 	id := a.NewID()
 	row.target(id, body.Cluster)
 	stored, err := a.LibraryVariables.LibraryVariableCreate(r.Context(), store.LibraryVariable{ID: id, UID: body.UID, Name: body.Name,
-		Folder: body.Folder, Cluster: body.Cluster, Owner: p.UserID, Visibility: body.Visibility, Variable: body.Variable})
+		Folder: body.Folder, Cluster: body.Cluster, Owner: p.UserID, Visibility: body.Visibility, EditAccess: valueOr(body.EditAccess), Variable: body.Variable,
+		CheckPlace: a.libraryCheckPlace(r.Context(), p, body.Folder, body.Cluster)})
+	var refused *refusal
 	switch {
+	case errors.As(err, &refused):
+		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
 	case errors.Is(err, store.ErrLibraryVariableNameTaken):
 		row.fail(w, http.StatusConflict, errNameTaken, fmt.Sprintf("Another of your library variables of folder %q is named %q", body.Folder, body.Name), nil)
 	case errors.Is(err, store.ErrLibraryVariableUIDTaken):
@@ -318,7 +336,7 @@ func (a *API) variableCreate(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 	default:
 		row.store(nil, variableFacts(stored), "")
-		writeJSON(w, http.StatusCreated, variableEnvelopeOf(stored))
+		writeJSON(w, http.StatusCreated, a.variableEnvelopeOf(r.Context(), p, stored))
 	}
 }
 
@@ -331,7 +349,7 @@ func (a *API) writeVariable(w http.ResponseWriter, r *http.Request, p auth.Token
 	}
 	row.target(id, "")
 	v, err := a.LibraryVariables.LibraryVariableGet(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && v.Visibility != store.Shared && v.Owner != p.UserID) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !a.seen(r.Context(), p, variableRowFacts(v))) {
 		row.fail(w, http.StatusNotFound, errNotFound, noLibraryVariableID, nil)
 		return store.LibraryVariable{}, false
 	}
@@ -352,6 +370,11 @@ func (a *API) writeVariable(w http.ResponseWriter, r *http.Request, p auth.Token
 	if !readsVersionOf(p, v.Cluster) {
 		row.fail(w, http.StatusForbidden, errPermission, "You may write library variables of this cluster but not read them, so a change answers nothing of one",
 			map[string]any{"permission": PermRead})
+		return store.LibraryVariable{}, false
+	}
+	if a.levelOf(r.Context(), p, variableRowFacts(v)) == levelView {
+		e := libraryViewOnly(v.EditAccess, v.Cluster)
+		row.fail(w, e.status, e.code, e.detail, e.after)
 		return store.LibraryVariable{}, false
 	}
 	return v, true
@@ -375,7 +398,7 @@ func (a *API) variableUpdate(w http.ResponseWriter, r *http.Request) {
 	if body.Visibility == "" {
 		body.Visibility = current.Visibility
 	}
-	problems := variableProblems(&body)
+	problems := append(variableProblems(&body), editAccessProblems(body.EditAccess)...)
 	if body.Version < 1 {
 		problems = append(problems, model.Problem{Path: "version", Message: "is required: the version the library variable was read at"})
 	}
@@ -391,6 +414,10 @@ func (a *API) variableUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if e := libraryItemOwnerOnly(p, current.Owner, "variable", from, body.head()); e != nil {
+			row.fail(w, e.status, e.code, e.detail, e.after)
+			return
+		}
+		if e := libraryAccessRefusal(p, current.Owner, current.Cluster, current.EditAccess, body.EditAccess); e != nil {
 			row.fail(w, e.status, e.code, e.detail, e.after)
 			return
 		}
@@ -420,13 +447,20 @@ func (a *API) variableUpdate(w http.ResponseWriter, r *http.Request) {
 		if e := libraryItemOwnerOnly(p, h.Owner, "variable", libraryHead{name: h.Name, folder: h.Folder, uid: h.UID, cluster: h.Cluster, visibility: h.Visibility}, body.head()); e != nil {
 			return e
 		}
+		if e := libraryAccessRefusal(p, h.Owner, h.Cluster, h.EditAccess, body.EditAccess); e != nil {
+			return e
+		}
+		if e := a.libraryPlaceRefusal(r.Context(), p, h, body.Folder, body.Cluster, body.Visibility, &body.ConfirmWiden); e != nil {
+			return e
+		}
 		if len(reach) > 0 {
 			return &unreached{reach}
 		}
 		return nil
 	}
+	a.readTeamsAhead(r.Context(), p)
 	stored, err := a.LibraryVariables.LibraryVariableUpdate(r.Context(), current.ID, asked, store.LibraryVariable{UID: body.UID, Name: body.Name,
-		Folder: body.Folder, Cluster: body.Cluster, Visibility: body.Visibility, Variable: body.Variable}, check)
+		Folder: body.Folder, Cluster: body.Cluster, Visibility: body.Visibility, EditAccess: valueOr(body.EditAccess), Variable: body.Variable}, check)
 	var conflict *store.VersionConflict
 	var refused *refusal
 	var out *unreached
@@ -438,17 +472,17 @@ func (a *API) variableUpdate(w http.ResponseWriter, r *http.Request) {
 		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
 	case errors.As(err, &inUse):
 		row.store(before, map[string]any{"uses": inUse.Uses}, errInUse)
-		writeJSON(w, http.StatusConflict, map[string]any{"detail": fmt.Sprintf("The library variable is used by %d dashboards: remove or unlink it from them first", inUse.Uses),
+		writeJSON(w, http.StatusConflict, map[string]any{"detail": fmt.Sprintf("The library variable is used by %d dashboards: remove or unlink it from them first", inUse.Uses), "code": errInUse,
 			"uses": inUse.Uses})
 	case errors.As(err, &conflict):
 		row.store(before, map[string]any{"asked": conflict.Asked, "current": conflict.Current}, errVersionConflict)
 		writeError(w, http.StatusConflict, fmt.Sprintf("The library variable is at version %d, not %d: read it again", conflict.Current, conflict.Asked))
 	case errors.Is(err, store.ErrLibraryVariableNameTaken):
 		row.store(before, nil, errNameTaken)
-		writeError(w, http.StatusConflict, fmt.Sprintf("Another of your library variables of folder %q is named %q", body.Folder, body.Name))
+		answerNameTaken(w, fmt.Sprintf("Another of your library variables of folder %q is named %q", body.Folder, body.Name))
 	case errors.Is(err, store.ErrLibraryVariableUIDTaken):
 		row.store(before, nil, errNameTaken)
-		writeError(w, http.StatusConflict, fmt.Sprintf("Another library variable has the uid %q", body.UID))
+		answerNameTaken(w, fmt.Sprintf("Another library variable has the uid %q", body.UID))
 	case errors.Is(err, store.ErrNotFound):
 		row.store(before, nil, errNotFound)
 		writeError(w, http.StatusNotFound, noLibraryVariableID)
@@ -459,7 +493,7 @@ func (a *API) variableUpdate(w http.ResponseWriter, r *http.Request) {
 		after := variableFacts(stored)
 		after["uses"] = stored.Uses
 		row.store(before, after, "")
-		writeJSON(w, http.StatusOK, variableEnvelopeOf(stored))
+		writeJSON(w, http.StatusOK, a.variableEnvelopeOf(r.Context(), p, stored))
 	}
 }
 
@@ -479,6 +513,7 @@ func (a *API) variableDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before := variableFacts(current)
+	a.readTeamsAhead(r.Context(), p)
 	err := a.LibraryVariables.LibraryVariableDelete(r.Context(), current.ID, checked(func(h store.Held) *refusal {
 		return a.libraryStillWritable(r.Context(), p, h, noLibraryVariableID)
 	}))
@@ -489,7 +524,7 @@ func (a *API) variableDelete(w http.ResponseWriter, r *http.Request) {
 		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
 	case errors.As(err, &inUse):
 		row.store(before, map[string]any{"uses": inUse.Uses}, errInUse)
-		writeJSON(w, http.StatusConflict, map[string]any{"detail": fmt.Sprintf("The library variable is used by %d dashboards: remove or unlink it from them first", inUse.Uses),
+		writeJSON(w, http.StatusConflict, map[string]any{"detail": fmt.Sprintf("The library variable is used by %d dashboards: remove or unlink it from them first", inUse.Uses), "code": errInUse,
 			"uses": inUse.Uses})
 	case errors.Is(err, store.ErrNotFound):
 		row.store(before, nil, errNotFound)

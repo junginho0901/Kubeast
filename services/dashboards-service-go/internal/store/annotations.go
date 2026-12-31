@@ -30,6 +30,9 @@ type Annotation struct {
 	End                                  *time.Time
 	Tags                                 []string
 	CreatedAt                            time.Time
+	// UpdatedBy and UpdatedAt are who changed the note last and when: "" and nil for one nobody changed.
+	UpdatedBy string
+	UpdatedAt *time.Time
 }
 
 // AnnotationQuery asks the notes of a dashboard that overlap the range From to To (a zero bound is open), the oldest
@@ -47,6 +50,10 @@ type AnnotationStore interface {
 	// AnnotationCreate stores a under a.ID if the dashboard is not deleted, check (when not nil) passes on its row as it
 	// holds it, and it holds fewer than MaxAnnotationsPerDashboard notes (ErrAnnotationLimit otherwise).
 	AnnotationCreate(ctx context.Context, a Annotation, check Check) (Annotation, error)
+	// AnnotationUpdate rewrites note id of the dashboard with what change makes of the stored one (its panel, times, text,
+	// tags and UpdatedBy), if check (when not nil) passes on the dashboard's row, and says the note before and after;
+	// change's error leaves it as it was, ErrNotFound for a dashboard or a note that is not there.
+	AnnotationUpdate(ctx context.Context, dashboardID, id string, check Check, change func(Annotation) (Annotation, error)) (before, after Annotation, err error)
 	// AnnotationDelete removes note id of the dashboard if check (when not nil) passes on the dashboard's row, and says
 	// what it removed; ErrNotFound for a dashboard or a note that is not there.
 	AnnotationDelete(ctx context.Context, dashboardID, id string, check Check) (Annotation, error)
@@ -54,11 +61,11 @@ type AnnotationStore interface {
 
 var _ AnnotationStore = PG{}
 
-const annotationColumns = `id::text, dashboard_id::text, panel_key, at_time, end_time, text, tags, author_user_id, created_at`
+const annotationColumns = `id::text, dashboard_id::text, panel_key, at_time, end_time, text, tags, author_user_id, created_at, coalesce(updated_by, ''), updated_at`
 
 func scanAnnotation(row scanner) (Annotation, error) {
 	var a Annotation
-	err := row.Scan(&a.ID, &a.DashboardID, &a.Panel, &a.At, &a.End, &a.Text, &a.Tags, &a.Author, &a.CreatedAt)
+	err := row.Scan(&a.ID, &a.DashboardID, &a.Panel, &a.At, &a.End, &a.Text, &a.Tags, &a.Author, &a.CreatedAt, &a.UpdatedBy, &a.UpdatedAt)
 	if a.Tags == nil {
 		a.Tags = []string{}
 	}
@@ -134,6 +141,40 @@ func (s PG) AnnotationCreate(ctx context.Context, a Annotation, check Check) (An
 		return Annotation{}, err
 	}
 	return stored, tx.Commit(ctx)
+}
+
+func (s PG) AnnotationUpdate(ctx context.Context, dashboardID, id string, check Check, change func(Annotation) (Annotation, error)) (Annotation, Annotation, error) {
+	var none Annotation
+	if !validID(dashboardID) || !validID(id) {
+		return none, none, ErrNotFound
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return none, none, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// every write of a note holds the dashboard's row, so the note read here is the one rewritten
+	if _, err := hold(ctx, tx, dashboardID, check); err != nil {
+		return none, none, err
+	}
+	before, err := scanAnnotation(tx.QueryRow(ctx, `SELECT `+annotationColumns+` FROM dash_annotations WHERE id = $1 AND dashboard_id = $2`, id, dashboardID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, none, ErrNotFound
+	}
+	if err != nil {
+		return none, none, err
+	}
+	next, err := change(before)
+	if err != nil {
+		return none, none, err
+	}
+	after, err := scanAnnotation(tx.QueryRow(ctx, `UPDATE dash_annotations SET panel_key = $3, at_time = $4, end_time = $5, text = $6, tags = $7,
+		updated_by = $8, updated_at = now() WHERE id = $1 AND dashboard_id = $2 RETURNING `+annotationColumns,
+		id, dashboardID, next.Panel, next.At, next.End, next.Text, textArray(next.Tags), next.UpdatedBy))
+	if err != nil {
+		return none, none, err
+	}
+	return before, after, tx.Commit(ctx)
 }
 
 func (s PG) AnnotationDelete(ctx context.Context, dashboardID, id string, check Check) (Annotation, error) {

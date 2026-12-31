@@ -941,7 +941,8 @@ func (s *Service) argoChanges(ctx context.Context, namespace string, sink *chang
 	}
 	read := func(ns string) error {
 		return eachPage(ctx, metav1.ListOptions{Limit: argoApplicationPageSize}, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
-			return dyn.Resource(argoApplications).Namespace(ns).List(ctx, o)
+			page, err := dyn.Resource(argoApplications).Namespace(ns).List(ctx, o)
+			return page, laterPageFailed(err, o.Continue)
 		}, func(page *unstructured.UnstructuredList) {
 			for i := range page.Items {
 				argoChangesOf(&page.Items[i], namespace, sink)

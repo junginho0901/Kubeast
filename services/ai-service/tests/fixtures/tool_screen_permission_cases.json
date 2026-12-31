@@ -8,6 +8,7 @@
   "alerts_inbox",
   "alerts_list",
   "anomaly_rank",
+  "applications",
   "audit_integrity",
   "audit_search",
   "can_i",
@@ -352,7 +353,8 @@
   "ai.tool.alerts_inbox",
   "ai.tool.timeline",
   "ai.tool.gpu",
-  "ai.tool.anomaly_rank"
+  "ai.tool.anomaly_rank",
+  "ai.tool.applications"
  ],
  "cases": [
   {
@@ -636,6 +638,15 @@
   },
   {
    "tool": "anomaly_rank",
+   "args": {},
+   "want": [
+    "resource.objects.read"
+   ],
+   "write": true,
+   "read": true
+  },
+  {
+   "tool": "applications",
    "args": {},
    "want": [
     "resource.objects.read"

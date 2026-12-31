@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Member, RoleWithDetails } from '@/services/api'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Pencil, Trash2, Shield, Check, Users } from '@/components/ui/icons'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -36,6 +36,9 @@ import { Divider } from '@/components/ui/Divider'
 import { ReadFailed } from '@/components/ReadFailed'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 import { failureText } from '@/utils/failureText'
+import { useReconfirm } from '@/hooks/useReconfirm'
+import { keepForReauth, takeKept } from '@/services/identityConfirm'
+import { heldPerson } from '@/services/personStorage'
 
 type PermCategory = { category: string; permissions: Array<{ key: string; description: string }> }
 
@@ -118,12 +121,38 @@ export default function AdminRoles() {
   }
   const serverRefusal = (err: any, fallback: string) => {
     const data = err?.response?.data
+    if (data?.code === 'last_admin') return t('adminRoles.lastAdmin', 'The built-in admin account is off and this would leave no admin with every permission who can sign in. Give another account the Admin role first.')
+    if (data?.code === 'sso_role_name') return t('adminRoles.ssoRoleName', { defaultValue: 'Single sign-on gives this role by name ({{setting}}) and the built-in admin account is off. Change the chart value first, then rename or delete the role.', setting: data.setting })
     if (data?.code === 'role_name_taken') return takenText({ role: data.role ?? '', builtin: !!data.builtin, sameName: !!data.same_name }, formName)
     return data?.detail || fallback
   }
 
+  // a role with an admin permission may ask who the person is again
+  const reconfirm = useReconfirm()
+  // what the form held when the person left for the identity provider
+  const keepRole = (id: number | null, req: { name: string; description: string; permissions: string[] }) =>
+    keepForReauth(heldPerson(), 'adminRole', { id, name: req.name, description: req.description, permissions: req.permissions })
+  const [keptRole, setKeptRole] = useState<Record<string, unknown> | null>(null)
+  useEffect(() => {
+    const kept = takeKept(heldPerson(), 'adminRole')
+    if (kept) setKeptRole(kept)
+  }, [])
+  useEffect(() => {
+    if (!keptRole) return
+    const role = keptRole.id == null ? null : roles.find((r) => r.id === Number(keptRole.id))
+    // an edit opens once the roles are read
+    if (role === undefined) return
+    setEditingRole(role)
+    setIsCreating(role === null)
+    setFormName(String(keptRole.name ?? ''))
+    setFormDesc(String(keptRole.description ?? ''))
+    setFormPerms(new Set(Array.isArray(keptRole.permissions) ? keptRole.permissions.map(String) : []))
+    setKeptRole(null)
+  }, [keptRole, roles])
+
   const createMutation = useMutation({
-    mutationFn: (req: { name: string; description: string; permissions: string[] }) => api.adminCreateRole(req),
+    mutationFn: ({ name, description, permissions }: { name: string; description: string; permissions: string[]; sentAgain?: boolean }) =>
+      api.adminCreateRole({ name, description, permissions }),
     onSuccess: (_, req) => {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       closeModal()
@@ -131,19 +160,25 @@ export default function AdminRoles() {
       announceCreated(window.location.pathname, [{ kind: 'Role', name: req.name }])
     },
     // The server says why (unknown permission, permission ceiling, a taken name): show it.
-    onError: (err: any) => setFormError(serverRefusal(err, tr('adminRoles.createError', 'Failed to create role'))),
+    onError: (err: any, req) => {
+      if (reconfirm.ask(err, req.sentAgain, () => createMutation.mutate({ ...req, sentAgain: true }), () => keepRole(null, req))) return
+      setFormError(serverRefusal(err, tr('adminRoles.createError', 'Failed to create role')))
+    },
   })
 
   const updateMutation = useMutation({
     onMutate: () => clearDone(),
-    mutationFn: ({ id, ...req }: { id: number; name: string; description: string; permissions: string[] }) =>
-      api.adminUpdateRole(id, req),
+    mutationFn: ({ id, name, description, permissions }: { id: number; name: string; description: string; permissions: string[]; sentAgain?: boolean }) =>
+      api.adminUpdateRole(id, { name, description, permissions }),
     onSuccess: (_, req) => {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       closeModal()
       announceDone(window.location.pathname, 'adminRoles.saved', 'Saved role {{name}}', { name: req.name })
     },
-    onError: (err: any) => setFormError(serverRefusal(err, tr('adminRoles.updateError', 'Failed to update role'))),
+    onError: (err: any, req) => {
+      if (reconfirm.ask(err, req.sentAgain, () => updateMutation.mutate({ ...req, sentAgain: true }), () => keepRole(req.id, req))) return
+      setFormError(serverRefusal(err, tr('adminRoles.updateError', 'Failed to update role')))
+    },
   })
 
   const deleteMutation = useMutation({
@@ -162,7 +197,7 @@ export default function AdminRoles() {
               defaultValue: 'Role "{{name}}" is still in use (accounts {{accounts}}, cluster grants {{grants}}, access requests {{requests}}). Give them another role first.',
               name: vars.name, accounts: data.accounts, grants: data.cluster_grants, requests: data.access_requests,
             })
-          : data?.detail || tr('adminRoles.deleteError', 'Failed to delete role'),
+          : serverRefusal(err, tr('adminRoles.deleteError', 'Failed to delete role')),
       )
     },
   })
@@ -587,6 +622,7 @@ export default function AdminRoles() {
 
         </Dialog>
       )}
+      {reconfirm.dialog}
     </PageShell>
   )
 }

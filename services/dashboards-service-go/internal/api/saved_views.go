@@ -75,13 +75,15 @@ type savedViewEnvelope struct {
 	Cluster    string          `json:"cluster"`
 	Visibility string          `json:"visibility"`
 	Owner      string          `json:"owner_user_id"`
+	CanDelete  bool            `json:"can_delete"`
 	State      json.RawMessage `json:"state"`
 	CreatedAt  time.Time       `json:"created_at"`
 	UpdatedAt  time.Time       `json:"updated_at"`
 }
 
-func savedViewEnvelopeOf(v store.SavedView) savedViewEnvelope {
-	return savedViewEnvelope{ID: v.ID, Title: v.Title, Signal: v.Signal, Cluster: v.Cluster, Visibility: v.Visibility, Owner: v.Owner,
+func savedViewEnvelopeOf(p auth.TokenPayload, v store.SavedView) savedViewEnvelope {
+	return savedViewEnvelope{CanDelete: savedViewRemoveRefusal(p, v.SummaryOf()) == nil,
+		ID: v.ID, Title: v.Title, Signal: v.Signal, Cluster: v.Cluster, Visibility: v.Visibility, Owner: v.Owner,
 		State: json.RawMessage(v.State), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt}
 }
 
@@ -93,11 +95,12 @@ type savedViewSummary struct {
 	Cluster    string    `json:"cluster"`
 	Visibility string    `json:"visibility"`
 	Owner      string    `json:"owner_user_id"`
+	CanDelete  bool      `json:"can_delete"`
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
-func savedViewSummaryOf(v store.SavedViewSummary) savedViewSummary {
-	return savedViewSummary{ID: v.ID, Title: v.Title, Signal: v.Signal, Cluster: v.Cluster, Visibility: v.Visibility, Owner: v.Owner, UpdatedAt: v.UpdatedAt}
+func savedViewSummaryOf(p auth.TokenPayload, v store.SavedViewSummary) savedViewSummary {
+	return savedViewSummary{CanDelete: savedViewRemoveRefusal(p, v) == nil, ID: v.ID, Title: v.Title, Signal: v.Signal, Cluster: v.Cluster, Visibility: v.Visibility, Owner: v.Owner, UpdatedAt: v.UpdatedAt}
 }
 
 // pinsEnvelope is a set of log pins in a list of them: the summary and the state, which holds the pins.
@@ -174,14 +177,14 @@ func (a *API) savedViewList(w http.ResponseWriter, r *http.Request) {
 	items := []savedViewSummary{}
 	for _, v := range found {
 		if mayListView(p, v) { // the store's filter is the rule's; this is the rule itself
-			items = append(items, savedViewSummaryOf(v))
+			items = append(items, savedViewSummaryOf(p, v))
 		}
 	}
 	if q.Pins {
 		pins := []pinsEnvelope{}
 		for _, v := range found {
 			if mayListView(p, v) {
-				pins = append(pins, pinsEnvelope{savedViewSummaryOf(v), json.RawMessage(v.State)})
+				pins = append(pins, pinsEnvelope{savedViewSummaryOf(p, v), json.RawMessage(v.State)})
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"items": pins, "total": len(pins), "more": false})
@@ -208,7 +211,7 @@ func (a *API) savedHits(r *http.Request, p auth.TokenPayload, q search.Query) ([
 	}
 	for _, v := range found {
 		if mayListView(p, v) {
-			hits = append(hits, savedViewSummaryOf(v))
+			hits = append(hits, savedViewSummaryOf(p, v))
 		}
 	}
 	return hits, nil
@@ -248,7 +251,7 @@ func (a *API) savedViewGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if v, ok := a.readView(w, r, p); ok {
-		writeJSON(w, http.StatusOK, savedViewEnvelopeOf(v))
+		writeJSON(w, http.StatusOK, savedViewEnvelopeOf(p, v))
 	}
 }
 
@@ -266,6 +269,25 @@ func savedViewWriteRefusal(p auth.TokenPayload, v store.SavedViewSummary) *refus
 		return &refusal{http.StatusForbidden, errOwnerOnly, "Only the owner of a saved view changes or removes it", nil}
 	}
 	return nil
+}
+
+// savedViewRemoveRefusal is savedViewWriteRefusal of a removal: an administrator of its cluster also removes another's
+// shared view. Changing one stays its owner's.
+func savedViewRemoveRefusal(p auth.TokenPayload, v store.SavedViewSummary) *refusal {
+	e := savedViewWriteRefusal(p, v)
+	if e != nil && e.code == errOwnerOnly && v.Visibility == store.Shared && manages(p, v.Cluster) {
+		return nil
+	}
+	return e
+}
+
+func savedViewRemoveCheck(p auth.TokenPayload) store.SavedViewCheck {
+	return func(v store.SavedViewSummary) error {
+		if e := savedViewRemoveRefusal(p, v); e != nil {
+			return e
+		}
+		return nil
+	}
 }
 
 func savedViewCheck(p auth.TokenPayload) store.SavedViewCheck {
@@ -517,13 +539,14 @@ func (a *API) savedViewCreate(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 	default:
 		row.store(nil, savedViewFacts(stored), "")
-		writeJSON(w, http.StatusCreated, savedViewEnvelopeOf(stored))
+		writeJSON(w, http.StatusCreated, savedViewEnvelopeOf(p, stored))
 	}
 }
 
 // writeView is the view of the route's id for a change or a removal: 400 for an id that is no UUID, and the refusals of
-// savedViewWriteRefusal on the row as read (the store checks the row it holds again).
-func (a *API) writeView(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write) (store.SavedView, bool) {
+// refuses on the row as read (the store checks the row it holds again).
+func (a *API) writeView(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write,
+	refuses func(auth.TokenPayload, store.SavedViewSummary) *refusal) (store.SavedView, bool) {
 	id := chi.URLParam(r, "view")
 	row.rec.TargetID = id
 	if !idShape.MatchString(id) {
@@ -539,7 +562,7 @@ func (a *API) writeView(w http.ResponseWriter, r *http.Request, p auth.TokenPayl
 		return store.SavedView{}, false
 	}
 	row.target(v.ID, v.Cluster)
-	if e := savedViewWriteRefusal(p, v.SummaryOf()); e != nil {
+	if e := refuses(p, v.SummaryOf()); e != nil {
 		row.fail(w, e.status, e.code, e.detail, e.after)
 		return store.SavedView{}, false
 	}
@@ -552,7 +575,7 @@ func (a *API) savedViewUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row := a.beginSavedView(r, p, ActionSavedViewUpdate)
-	current, ok := a.writeView(w, r, p, row)
+	current, ok := a.writeView(w, r, p, row, savedViewWriteRefusal)
 	if !ok {
 		return
 	}
@@ -601,7 +624,7 @@ func (a *API) savedViewUpdate(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 	default:
 		row.store(savedViewFacts(before), savedViewFacts(after), "")
-		writeJSON(w, http.StatusOK, savedViewEnvelopeOf(after))
+		writeJSON(w, http.StatusOK, savedViewEnvelopeOf(p, after))
 	}
 }
 
@@ -611,7 +634,7 @@ func (a *API) savedViewDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row := a.beginSavedView(r, p, ActionSavedViewDelete)
-	current, ok := a.writeView(w, r, p, row)
+	current, ok := a.writeView(w, r, p, row, savedViewRemoveRefusal)
 	if !ok {
 		return
 	}
@@ -620,14 +643,18 @@ func (a *API) savedViewDelete(w http.ResponseWriter, r *http.Request) {
 		row.bodyProblem(w, err)
 		return
 	}
-	gone, err := a.SavedViews.SavedViewDelete(r.Context(), current.ID, savedViewCheck(p))
+	gone, err := a.SavedViews.SavedViewDelete(r.Context(), current.ID, savedViewRemoveCheck(p))
 	switch {
 	case failSavedView(w, row, err):
 	case err != nil:
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
 	default:
-		row.store(savedViewFacts(gone), nil, "")
+		before := savedViewFacts(gone)
+		if gone.Owner != p.UserID {
+			before["owner_user_id"] = gone.Owner
+		}
+		row.store(before, nil, "")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

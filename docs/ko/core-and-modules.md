@@ -38,7 +38,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 
 `services/pkg/events`에는 이벤트 형식과 송신·수신 모듈을 정의할 수 있지만 아직 선언된 이벤트는 없으며 모듈끼리 이벤트를 주고받지도 않습니다. 첫 이벤트는 `ci` 모듈이 이미지를 빌드하면 `deploy` 모듈이 수신하는 이벤트입니다. 전달 방식은 이 이벤트를 도입할 때 정합니다.
 
-규칙 3에는 읽기 예외가 둘 있습니다. 첫째, dashboards-service는 팀 공유를 위해 코어 테이블 `auth_users`(`team`), `auth_user_teams`, `organizations`(팀, `oidc_team` 포함)를 목록 질의 안에서 직접 읽으며, 어느 것도 쓰지 않습니다. 둘째 예외로, 공유·팀 저장이 저장소 이름을 적으면 `cluster_stores`의 신호, 이름, 주소 종류를 읽으며 쓰지는 않습니다. `modules.dashboards.provisioning`을 켜면 셋째가 있습니다. 파일의 대시보드가 등록된 클러스터를 가리키는지 보려고 dashboards-service가 `clusters`의 id를 읽습니다(`services/pkg/clusterids`). 규칙 4의 테이블 소유 원칙은 아직 모든 정리 작업에 적용되지는 않습니다. AI 채팅은 session-service가 삭제합니다. 반면 콘솔 기능이 저장한 레코드(`session_recordings`, `hygiene_reviews`, `alert_investigations`, `alert_inbox`)는 보존 기간이 지나면 auth-service가 삭제합니다. 테이블마다 속한 부분과 쓰는 서비스는 [테이블](#테이블)에 있습니다.
+규칙 3에는 읽기 예외가 둘 있습니다. 첫째, dashboards-service는 팀 공유를 위해 코어 테이블 `auth_users`(`team`), `auth_user_teams`, `organizations`(팀, `oidc_team` 포함)를 목록 질의 안에서 직접 읽고, 사람에게 대시보드를 주기 위해(사람 검색과 받은 사람 목록, 관리자의 대시보드 목록에서 만든 사람 이름과 계정이 없어졌는지) `auth_users`(`id`, `name`, `email`)도 읽으며, 어느 것도 쓰지 않습니다. 둘째 예외로, 공유·팀 저장이 저장소 이름을 적으면 `cluster_stores`의 신호, 이름, 주소 종류를 읽으며 쓰지는 않습니다. `modules.dashboards.provisioning`을 켜면 셋째가 있습니다. 파일의 대시보드가 등록된 클러스터를 가리키는지 보려고 dashboards-service가 `clusters`의 id를 읽습니다(`services/pkg/clusterids`). 규칙 4의 테이블 소유 원칙은 아직 모든 정리 작업에 적용되지는 않습니다. AI 채팅은 session-service가 삭제합니다. 반면 콘솔 기능이 저장한 레코드(`session_recordings`, `hygiene_reviews`, `alert_investigations`, `alert_inbox`)는 보존 기간이 지나면 auth-service가 삭제합니다. 테이블마다 속한 부분과 쓰는 서비스는 [테이블](#테이블)에 있습니다.
 
 ## 테이블
 
@@ -53,7 +53,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `audit_sink_cursors` | 코어 | auth-service | — |
 | `auth_audit_logs` | 코어 | 모든 서비스(`services/pkg/audit`) | auth-service(`retention.auditDays`) |
 | `auth_user_teams` | 코어 | auth-service가 로그인이 가져온 팀 소속을 씀(`source = 'oidc'`). dashboards-service가 읽음. | — |
-| `auth_users` | 코어 | auth-service. dashboards-service가 읽음(`team`). | — |
+| `auth_users` | 코어 | auth-service. dashboards-service가 읽음(`team`, `id`, `name`, `email`). | — |
 | `cluster_register_codes` | 코어 | auth-service | auth-service, 만료된 코드 |
 | `cluster_setup` | 코어 | auth-service | — |
 | `cluster_alerting` | 코어 | auth-service(`services/pkg/cluster`)가 기록합니다. k8s-service는 읽기만 합니다 | — |
@@ -65,6 +65,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `oauth_grants` | 코어 | auth-service | — |
 | `oauth_refresh_tokens` | 코어 | auth-service | — |
 | `organizations` | 코어 | auth-service. dashboards-service가 읽음(팀, `type = 'team'` 또는 `'oidc_team'`). | — |
+| `password_confirm_failures` | 코어 | auth-service | auth-service(로그인 줄은 세션 수명이 지나면, 계정 줄은 24시간 뒤) |
 | `role_permissions` | 코어 | auth-service | — |
 | `roles` | 코어 | auth-service | — |
 | `user_cluster_roles` | 코어 | auth-service | — |
@@ -105,6 +106,9 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `dash_stars` | dashboards | dashboards-service | — (사람마다 자기 표시이고, 대시보드 삭제는 행에 표시만 하므로 함께 남음) |
 | `dash_recent_views` | dashboards | dashboards-service | dashboards-service, 사람마다 최근 20개만 둠 |
 | `dash_dashboard_teams` | dashboards | dashboards-service | dashboards-service, 대시보드가 팀 공유에서 나갈 때(팀 id를 지움) |
+| `dash_dashboard_grants` | dashboards | dashboards-service | dashboards-service, 사람·팀의 행을 거둘 때. 모든 행은 대시보드와 함께 사라짐 |
+| `dash_folders` | dashboards | dashboards-service | dashboards-service, 목록을 지울 때(줄도 함께). 대시보드는 지워지지 않음 |
+| `dash_folder_grants` | dashboards | dashboards-service | dashboards-service, 줄을 지울 때와 목록이 지워질 때 |
 | `dash_playlists` | dashboards | dashboards-service | — (삭제는 행을 지움) |
 | `dash_playlist_items` | dashboards | dashboards-service | dashboards-service, 재생 목록을 지울 때 함께 |
 | `dash_ai_feedback` | dashboards | dashboards-service | dashboards-service, `modules.dashboards.aiFeedback.keepDays`가 지난 행은 이 서비스가 지움. 대시보드가 지워지면 대시보드 칸만 비움 |

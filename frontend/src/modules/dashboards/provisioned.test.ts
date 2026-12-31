@@ -33,6 +33,13 @@ describe('dashboards kept from files', () => {
     expect(create.mock.calls.map((c) => [c[0].dashboard.metadata.name, c[0].visibility])).toEqual([['ops', 'private'], ['ops-2', 'private']])
   })
 
+  it('a copy goes on to -3 when the person has two already', async () => {
+    const create = vi.fn().mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict).mockImplementation(async (b) => b)
+    const out = await saveAsCopy({ validate: async () => ({ valid: true, problems: [] }), create, update: vi.fn() } as never, doc())
+    expect(out.kind).toBe('saved')
+    expect(create.mock.calls.map((c) => c[0].dashboard.metadata.name)).toEqual(['ops', 'ops-2', 'ops-3'])
+  })
+
   it('the service\'s refusal is a refusal, not a taken name', async () => {
     const refused = Object.assign(new Error('x'), { response: { status: 409, data: { code: 'dashboard_provisioned', detail: 'kept from files' } } })
     const out = await saveDashboard({ validate: async () => ({ valid: true, problems: [] }), create: vi.fn(), update: vi.fn().mockRejectedValue(refused) } as never, { id: 'd1', dashboard: doc() })
@@ -57,6 +64,21 @@ describe('dashboards kept from files', () => {
     expect(sent[0]).not.toHaveProperty('libraryVariable')
     expect(sent[0]).toMatchObject({ options: [{ text: 'a', value: 'a' }] })
     expect(sent[1].libraryVariable).toMatchObject({ id: 'mine' })
+  })
+
+  it('a copy takes the content of a library panel the person cannot read on its own', async () => {
+    const create = vi.fn(async (b) => b)
+    const linked = (id: string, over: Record<string, unknown> = {}) => ({ kind: 'text', options: { content: id }, libraryPanel: { id, name: id, version: 1, ...over } })
+    const getPanel = vi.fn(async (id: string) => { if (id !== 'open') throw Object.assign(new Error('x'), { response: { status: 404 } }); return {} as never })
+    await saveAsCopy({ validate: async () => ({ valid: true, problems: [] }), create, update: vi.fn() } as never,
+      doc({ panels: { a: linked('narrowed'), b: linked('narrowed'), c: linked('open'), d: linked('gone', { missing: true }) } }), undefined, getPanel)
+    const sent = create.mock.calls[0][0].dashboard.spec.panels
+    expect(sent.a).not.toHaveProperty('libraryPanel')
+    expect(sent.a.options).toEqual({ content: 'narrowed' })
+    expect(sent.b).not.toHaveProperty('libraryPanel')
+    expect(sent.c.libraryPanel).toMatchObject({ id: 'open' })
+    expect(sent.d.libraryPanel).toMatchObject({ id: 'gone' })
+    expect(getPanel.mock.calls.map((c) => c[0]).sort()).toEqual(['narrowed', 'open'])
   })
 
   it('leaves the imported source out of the ConfigMap', () => {

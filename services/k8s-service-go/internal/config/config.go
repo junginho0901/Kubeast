@@ -144,7 +144,7 @@ type Config struct {
 	// Multi-cluster load / failure isolation (step 15). All have safe defaults
 	// and can be tuned/disabled via env (helm values). 0 disables where noted.
 	MaxClusters             int // LRU client-bundle pool size (memory bound)
-	MaxClustersPerPanel     int // the most clusters the screens ask one dashboard panel of
+	MaxClustersPerPanel     int // the most clusters one dashboard panel reads at a time, and Fleet's Resources tab where there is one, each on its own
 	HealthcheckIntervalSec  int // periodic cluster health probe; 0 = off
 	QueryCacheTTLSec        int // Prometheus query cache TTL; 0 = off (singleflight stays)
 	RateLimitQPS            int // per-cluster request rate; 0 = off

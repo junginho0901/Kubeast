@@ -47,6 +47,25 @@ const failedResolveTTL = 5 * time.Second
 // negativeResolveTTL.
 func (s *Service) resolveResource(ctx context.Context, group, resource string) (resolvedResource, bool) {
 	key := string(ctxClusterID(ctx)) + "|" + group + "/" + resource
+	if e, hit := s.rememberedResource(key); hit {
+		return e.res, e.ok
+	}
+	// One question per resource at a time, and those who waited take the kept answer. It runs to its end as the
+	// discovery does, so no caller's cancel reads as "not served".
+	e, _, err := s.resolveReads.Do(context.WithoutCancel(ctx), key, func(ctx context.Context) (resolvedEntry, error) {
+		if e, hit := s.rememberedResource(key); hit {
+			return e, nil
+		}
+		return s.askResource(ctx, key, group, resource), nil
+	})
+	if err != nil {
+		slog.Warn("api resource lookup", "cluster", ctxClusterID(ctx), "group", group, "resource", resource, "err", err)
+	}
+	return e.res, e.ok
+}
+
+// rememberedResource is the kept answer for key while it holds.
+func (s *Service) rememberedResource(key string) (resolvedEntry, bool) {
 	s.resolveMu.RLock()
 	e, hit := s.resolveCache[key]
 	s.resolveMu.RUnlock()
@@ -54,17 +73,19 @@ func (s *Service) resolveResource(ctx context.Context, group, resource string) (
 	if e.err != nil {
 		ttl = failedResolveTTL
 	}
-	if hit && (e.ok || time.Since(e.at) < ttl) {
-		return e.res, e.ok
-	}
+	return e, hit && (e.ok || time.Since(e.at) < ttl)
+}
 
+// askResource asks the cluster about group/resource and keeps the answer.
+func (s *Service) askResource(ctx context.Context, key, group, resource string) resolvedEntry {
 	res, ok, err := s.discoverResource(ctx, group, resource)
 
 	s.resolveMu.Lock()
 	if s.resolveCache == nil {
 		s.resolveCache = map[string]resolvedEntry{}
 	}
-	s.resolveCache[key] = resolvedEntry{res: res, ok: ok, err: err, at: time.Now()}
+	e := resolvedEntry{res: res, ok: ok, err: err, at: time.Now()}
+	s.resolveCache[key] = e
 	s.resolveMu.Unlock()
 	if ok {
 		slog.Info("api version resolved", "cluster", ctxClusterID(ctx), "group", group, "resource", resource, "version", res.GVR.Version)
@@ -72,7 +93,7 @@ func (s *Service) resolveResource(ctx context.Context, group, resource string) (
 		// every built-in / configured policy kind is probed on a cluster that lacks it: keep that quiet
 		slog.Debug("api resource not served", "cluster", ctxClusterID(ctx), "group", group, "resource", resource)
 	}
-	return res, ok
+	return e
 }
 
 // resolveError is why the last lookup of group/resource could not tell whether it is served; nil when it could.
@@ -83,7 +104,8 @@ func (s *Service) resolveError(ctx context.Context, group, resource string) erro
 }
 
 func (s *Service) discoverResource(ctx context.Context, group, resource string) (resolvedResource, bool, error) {
-	dc := s.discoveryCtx(ctx)
+	// Outside the people's queue (ownDiscovery): many requests wait on this one answer.
+	dc := s.ownDiscoveryCtx(ctx)
 	if dc == nil {
 		return resolvedResource{}, false, nil
 	}

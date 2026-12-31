@@ -83,6 +83,7 @@ export function normalizeWatchNetworkPolicyObject(obj: any): NetworkPolicyInfo {
 
   return {
     name: metadata?.name ?? obj?.name ?? '',
+    uid: metadata?.uid ?? obj?.uid,
     namespace: metadata?.namespace ?? obj?.namespace ?? '',
     pod_selector: normalizeSelector(spec?.podSelector ?? spec?.pod_selector),
     selects_all_pods: Object.keys(spec?.podSelector?.matchLabels || spec?.pod_selector?.match_labels || {}).length === 0
@@ -112,8 +113,17 @@ export function applyNetworkPolicyToDrawer(
   const row = normalizeWatchNetworkPolicyObject(event.object)
   if (row.name !== name) return prev
   // a live update is the object alone: the events stay as the describe answered them
-  const { events, events_error } = (prev ?? {}) as { events?: unknown; events_error?: unknown }
-  return { ...row, ...(events !== undefined ? { events } : {}), ...(events_error !== undefined ? { events_error } : {}) }
+  const held = (prev ?? {}) as { uid?: string; events?: unknown; events_error?: unknown }
+  const { events_error } = held
+  let { events } = held
+  // another policy of this name: the events held are the old one's, and the drawer's watch, which names the uid, opens
+  // again for the new one's. Ones that could not be read stay unread rather than become none.
+  if (held.uid && row.uid && held.uid !== row.uid && Array.isArray(events)) events = events_error === undefined ? [] : undefined
+  return {
+    ...row,
+    ...(events !== undefined ? { events } : {}),
+    ...(events_error !== undefined ? { events_error } : {}),
+  }
 }
 
 export function applyNetworkPolicyWatchEvent(

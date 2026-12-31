@@ -27,8 +27,8 @@ func truncate(s string, n int) string {
 // SetGoogleGroups turns on the Google Workspace group lookup at OIDC sign-in.
 func (h *AuthHandler) SetGoogleGroups(g groupLookup) { h.googleGroups = g }
 
-// mappedGroup: a group the role mapping, the cluster group mapping or the
-// cluster group prefix uses. Only these are taken from the lookup, so the
+// mappedGroup: a group the role mapping, the cluster or addon group mapping or
+// their prefixes use. Only these are taken from the lookup, so the
 // audit rows that list a user's groups do not carry every company group.
 func (h *AuthHandler) mappedGroup(g string) bool {
 	o := h.cfg.OIDC
@@ -36,6 +36,12 @@ func (h *AuthHandler) mappedGroup(g string) bool {
 		return true
 	}
 	if _, ok := o.ClusterGroupMapping[g]; ok {
+		return true
+	}
+	if _, ok := o.ClusterAddonGroupMapping[g]; ok {
+		return true
+	}
+	if o.ClusterAddonGroupPrefix != "" && strings.HasPrefix(g, o.ClusterAddonGroupPrefix) {
 		return true
 	}
 	return o.ClusterGroupPrefix != "" && strings.HasPrefix(g, o.ClusterGroupPrefix)
@@ -121,8 +127,9 @@ func (h *AuthHandler) AdminOIDCGroups(w http.ResponseWriter, r *http.Request) {
 		role, from = h.cfg.OIDC.DefaultRole, "default"
 	}
 	grants := h.clusterGrantsOf(mapped)
+	addons := h.clusterAddonsOf(mapped)
 	h.writeAuditLog(r, "admin.oidc.groups.read", &actor.UserID, &actor.Email, nil, &email, nil,
-		jsonRaw(map[string]any{"mapped_groups": len(mapped), "other_groups": len(groups) - len(mapped), "role": role, "cluster_grants": len(grants)}))
+		jsonRaw(map[string]any{"mapped_groups": len(mapped), "other_groups": len(groups) - len(mapped), "role": role, "cluster_grants": len(grants), "cluster_addons": len(addons)}))
 	response.JSON(w, http.StatusOK, map[string]any{
 		"email":          email,
 		"mapped_groups":  mapped,
@@ -130,6 +137,7 @@ func (h *AuthHandler) AdminOIDCGroups(w http.ResponseWriter, r *http.Request) {
 		"role":           role,
 		"role_from":      from,
 		"cluster_grants": grants,
+		"cluster_addons": addons,
 		"teams":          teamNames(teams),
 		"teams_too_many": tooMany,
 	})

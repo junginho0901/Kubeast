@@ -110,6 +110,17 @@ func answerKinds(t *testing.T) []answerKind {
 		return `{"_time":"2025-11-26T06:53:20.` + fmt.Sprintf("%09d", i) + `Z","_msg":"` + line + `","namespace":"ns","pod":"p","container":"c","cluster":"c1"}`
 	})
 	vlogs = strings.ReplaceAll(vlogs, "},{", "}\n{")
+	// a logs panel's read (sources=true) at its worst for the heap: every line at the 60 names it may keep, three of them
+	// its stream's, each short
+	fieldPairs := joinedItems(57, func(i int) string { return fmt.Sprintf(`"f%03d":"v%03d"`, i, i) })
+	lokiFields := `{"status":"success","data":{"resultType":"streams","encodingFlags":["categorize-labels"],"result":[{"stream":{"namespace":"ns","pod":"p","container":"c"},"values":[` +
+		joinedItems(5000, func(i int) string {
+			return `["` + stamp(i) + `","x",{"structuredMetadata":{` + fieldPairs + `}}]`
+		}) + `]}]}}`
+	vlogsFields := strings.ReplaceAll(joinedItems(5000, func(i int) string {
+		return `{"_time":"2025-11-26T06:53:20.` + fmt.Sprintf("%09d", i) + `Z","_msg":"x","_stream":"{namespace=\"ns\",pod=\"p\",container=\"c\"}","namespace":"ns","pod":"p","container":"c",` + fieldPairs + `}`
+	}), "},{", "}\n{")
+	panelLogs := "/api/v1/logsearch/query?namespace=ns&limit=5000&sources=true&q="
 	jaegerTrace := `{"result":` + strings.TrimSuffix(strings.TrimPrefix(trace, `{"trace":`), `}`) + `}`
 	kinds := []answerKind{
 		{"numbers, range", largeMatrix(100, 2000), promRange(2000), func(p *QueryPool) http.HandlerFunc { return p.PrometheusQueryRange }},
@@ -121,6 +132,7 @@ func answerKinds(t *testing.T) []answerKind {
 		{"histogram, instant", promAnswerOf("vector", instantHistogramRows(1000, 100)), "/api/v1/prometheus/query?query=up&time=1764140000",
 			func(p *QueryPool) http.HandlerFunc { return p.PrometheusQuery }},
 		{"log lines", lokiLines, logs + url.QueryEscape(`{pod="p"}`) + span, func(p *QueryPool) http.HandlerFunc { return p.LogQLSearch }},
+		{"log lines with sources", lokiFields, panelLogs + url.QueryEscape(`{pod="p"}`) + span, func(p *QueryPool) http.HandlerFunc { return p.LogQL }},
 		{"log metric", lokiMatrix, "/api/v1/logsearch/logql?step=60&q=" + url.QueryEscape(`sum by (pod) (count_over_time({pod="p"}[1m]))`) + span,
 			func(p *QueryPool) http.HandlerFunc { return p.LogQLSearch }},
 		{"log labels", `{"status":"success","data":[` + joinedItems(200000, func(i int) string { return fmt.Sprintf(`"api-%07d"`, i) }) + `]}`,
@@ -136,6 +148,8 @@ func answerKinds(t *testing.T) []answerKind {
 	return append(kinds,
 		answerKind{"log lines, VictoriaLogs", vlogs, logs + url.QueryEscape(`{pod="p"}`) + span,
 			func(p *QueryPool) http.HandlerFunc { return p.LogQLSearch }},
+		answerKind{"log lines with sources, VictoriaLogs", vlogsFields, panelLogs + url.QueryEscape(`{pod="p"}`) + span,
+			func(p *QueryPool) http.HandlerFunc { return p.LogQL }},
 		answerKind{"one trace, Jaeger", jaegerTrace, "/api/v1/traces/trace?id=0bf92f3577b34da6a3ce929d0e0e4736",
 			func(p *QueryPool) http.HandlerFunc { return p.TraceByID }},
 		answerKind{"flame chart, Parca", parcaFlameAnswer(t, 530_000, false), flameChartTarget,

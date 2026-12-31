@@ -62,7 +62,7 @@ export interface EditShown {
   // the last save's answer, when there was one
   saved?: { kind: string; reason?: string; problems?: number }
   // why the editor offers no Save, as its note says: no write permission, or a grant limited to namespaces
-  noSave?: 'no_write' | 'namespaces_only'
+  noSave?: 'no_write' | 'namespaces_only' | 'view_only'
   // reads the editor makes on opening that did not answer: the teams to share with, the temporary dashboard's limits
   unread?: { teams?: unknown; teamsRefresh?: unknown; temporary?: unknown; temporaryRefresh?: unknown }
 }
@@ -70,7 +70,7 @@ export interface EditShown {
 export function editLayer(s: EditShown): AIContextInput {
   const name = s.title || '(untitled)'
   const where = s.isNew ? 'a new dashboard' : `dashboard ${name} (version ${s.version ?? 0})`
-  const barred = s.noSave === 'no_write' ? ' · no permission to write dashboards, so no Save' : s.noSave ? ' · a grant limited to namespaces changes no dashboard, so no Save' : ''
+  const barred = s.noSave === 'no_write' ? ' · no permission to write dashboards, so no Save' : s.noSave === 'view_only' ? ' · view only for this person (only its owner or an administrator changes it), so no Save' : s.noSave ? ' · a grant limited to namespaces changes no dashboard, so no Save' : ''
   // named early: a reason below may be long, and the chat keeps the first 300 characters
   const named = (teams: unknown, temporary: unknown) => [teams ? 'teams' : '', temporary ? 'temporary dashboard limits' : ''].filter(Boolean).join(', ')
   const unread = named(s.unread?.teams, s.unread?.temporary)

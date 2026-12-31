@@ -27,6 +27,7 @@ type lokiLevels struct {
 	TextFilters   map[string]string        `json:"text_filters"`
 	Unclassified  []string                 `json:"unclassified"`
 	Numbered      *numberedLevel           `json:"numbered"`
+	StoredNumbers *levelNumbers            `json:"stored_numbers"`
 	Shapes        *lineShapes              `json:"shapes"`
 	Failed        string                   `json:"failed"`
 }
@@ -48,16 +49,59 @@ func levelGuess(victoriaLogs bool) map[string]string {
 	return guess
 }
 
-// numberedLevel is a level the lines write as a number, where the store keeps none (k8s-service NumberedLevel).
+// numberedLevel is a level written as a number, counted on the lines with no level the store keeps, though other lines
+// may have one (k8s-service NumberedLevel).
 type numberedLevel struct {
-	Name  string `json:"name"`
-	In    string `json:"in"`
-	Lines int    `json:"lines"`
+	Name   string `json:"name"`
+	In     string `json:"in"`
+	Lines  int    `json:"lines"`
+	Values []struct {
+		Value string `json:"value"`
+		Lines int    `json:"lines"`
+	} `json:"values"`
+	Numbers *levelNumbers `json:"numbers"`
+}
+
+// levelNumbers is which numbers of a level k8s-service read as errors and warnings, or as either by the logger.
+type levelNumbers struct {
+	Errors   []string `json:"errors"`
+	Warnings []string `json:"warnings"`
+	Unsure   []string `json:"unsure"`
+}
+
+var levelNumber = regexp.MustCompile(`^[0-9]{1,3}$`)
+
+func numbersOnly(values []string) []string {
+	return slices.DeleteFunc(slices.Clone(values[:min(len(values), 10)]), func(v string) bool { return !levelNumber.MatchString(v) })
+}
+
+// known is whether the numbers' meaning was read.
+func (n *levelNumbers) known() bool { return n != nil && len(numbersOnly(n.Errors)) > 0 }
+
+// notes is what a filter of these numbers leaves open.
+func (n *levelNumbers) notes() string {
+	out := ""
+	if unsure := numbersOnly(n.Unsure); len(unsure) > 0 {
+		out += " " + strings.Join(unsure, ", ") + " is a warning for some loggers and an error for others: say so."
+	}
+	if len(numbersOnly(n.Warnings)) == 0 {
+		out += " The warning filter finds level words only."
+	}
+	return out
+}
+
+func (n *levelNumbers) read(warningsAre string) string {
+	out := "errors: " + strings.Join(numbersOnly(n.Errors), ", ")
+	if warnings := numbersOnly(n.Warnings); len(warnings) > 0 {
+		out += "; " + warningsAre + ": " + strings.Join(warnings, ", ")
+	}
+	return out
 }
 
 var numberedName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]{0,31}$`)
 
-// said is how many of the lines read write their level as a number and how to filter on it, "" where none do.
+// said is how many of the lines read write their level as a number, which numbers, and which are errors or that it is
+// not known, "" where none do. The filters that find them are the caller's to give.
 func (n *numberedLevel) said(read int, of string, victoriaLogs bool) string {
 	if n == nil || !numberedName.MatchString(n.Name) || (n.In != "json" && n.In != "logfmt") {
 		return ""
@@ -66,8 +110,25 @@ func (n *numberedLevel) said(read int, of string, victoriaLogs bool) string {
 	if victoriaLogs {
 		parser = "| unpack_" + n.In
 	}
-	return fmt.Sprintf("%d of %d of %s write their level as a number in %s: filter on that number after %s. A level word or a text filter does not find a numbered level.", n.Lines, read, of, n.Name, parser)
+	head := fmt.Sprintf("%d of %d of %s write their level as a number in %s", n.Lines, read, of, n.Name)
+	var counted []string
+	for _, v := range n.Values[:min(len(n.Values), 10)] {
+		if levelNumber.MatchString(v.Value) {
+			counted = append(counted, fmt.Sprintf("%s %d", v.Value, v.Lines))
+		}
+	}
+	values := " (" + strings.Join(counted, ", ") + ")"
+	switch {
+	case n.Numbers.known():
+		return head + values + ". Read as " + n.Numbers.read("as warnings") + "." + n.Numbers.notes() + " Say the number in your answer."
+	case len(counted) > 0:
+		return head + values + ". Which of these numbers are errors is not known: do not guess; list them in your answer so the person picks. To filter on a number, write it after " + parser + "."
+	}
+	return head + ". Which number is an error is not given here (too many different numbers, or one too long): do not guess one; say so in your answer."
 }
+
+// found is whether the filters k8s-service gave find the numbered level's numbers.
+func (n *numberedLevel) found() bool { return n != nil && n.Numbers.known() }
 
 // lineShapes is how the lines read are written, as k8s-service reads it from them.
 type lineShapes struct {
@@ -175,7 +236,10 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 		text := " add text_filters to the query: it finds lines that write their level in their text. " + textOnly
 		if said != "" {
 			head = said + " For the other lines"
-			if lv.Numbered.Lines >= lv.Lines {
+			switch {
+			case lv.Numbered.found():
+				head, text = said, " The filters in text_filters find these numbers and written level words: add one to the query. "+foundByWord
+			case lv.Numbered.Lines >= lv.Lines:
 				head, text = said, ""
 			}
 		}
@@ -193,10 +257,16 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 		}
 		if len(lv.Unclassified) > 0 {
 			level["unclassified"] = lv.Unclassified
-			note += " The unclassified values are not level words and filters do not cover them: judge what they mean before counting."
+			note += " The unclassified values are not level words and the error and warning filters do not cover them: judge what they mean before counting."
+		}
+		if lv.StoredNumbers.known() {
+			note += " The filters also find the numbers: " + lv.StoredNumbers.read("warnings") + "." + lv.StoredNumbers.notes() + " Say the number in your answer."
 		}
 		if said != "" {
 			note += " " + said
+			if lv.Numbered.found() {
+				note += " The filters entries find these numbers too."
+			}
 		}
 	}
 	level["note"] = note
@@ -315,7 +385,13 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	}
 	numbered := lv.Numbered.said(lv.Lines, selected, logStoreKindIsVictoriaLogs(reply.Backend))
 	if lv.Name == "" && numbered != "" {
+		if lv.Numbered.found() {
+			return fmt.Sprintf("%s Filters that find these numbers and written level words: %s. So this 0 means none of that level only if the query used one of them.", numbered, textFilterList(lv.TextFilters))
+		}
 		if lv.Numbered.Lines >= lv.Lines {
+			if len(lv.Numbered.Values) == 0 {
+				return numbered + " So this 0 does not say there is none of that level."
+			}
 			return numbered + " So this 0 means none of that level only if the query filtered on the number."
 		}
 		return fmt.Sprintf("%s For the other lines, filter by the level written in the text: %s. %s", numbered, textFilterList(lv.TextFilters), foundByWord)
@@ -451,6 +527,8 @@ func wordCount(ctx context.Context, headers http.Header, namespace, logql string
 		return said + fmt.Sprintf(" %d of the %d newest lines keep a level in %s: for errors by level use %s, and for the other lines %s. %s", lv.WithLevel, lv.Lines, lv.Name, byField, byText, textOnly) + also
 	case lv.Name != "" && lv.WithLevel == lv.Lines && byField != "":
 		return said + " For errors by level use " + byField + " instead of the words."
+	case lv.Name == "" && lv.Numbered.found() && byText != "":
+		return said + also + " For errors by level use " + byText + " instead of the words."
 	case lv.Name == "" && numbered != "" && (byText == "" || lv.Numbered.Lines >= lv.Lines):
 		return said + also
 	case lv.Name == "" && byText != "":

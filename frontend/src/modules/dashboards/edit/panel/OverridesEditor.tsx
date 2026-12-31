@@ -13,8 +13,11 @@ import { FieldSelect, Toggle } from '../controls'
 import { Field } from '../fields'
 import { MATCHERS, VALUE_OPS, blankOverride, editableMatcher, type OverrideLinkRow, type OverrideRow } from '../overrides'
 import MappingRowsEditor from './MappingRowsEditor'
+import UnitPicker from '../unit/UnitPicker'
 
 interface Props {
+  // the units the dashboard's panels already write
+  usedUnits?: readonly string[]
   // the series display names the preview reads, offered beside the names the overrides themselves hold
   seriesNames?: string[]
   form: PanelForm
@@ -35,7 +38,7 @@ const TRANSFORM_KINDS = ['timeseries', 'trend']
 const MAPPING_KINDS = ['table']
 
 /** The panel's overrides: for the series a name, a list of names, a pattern, a query or a value picks, its own unit, decimals, name, range, colour, hiding, transform, links and mappings. */
-export default function OverridesEditor({ form, update, problem, seriesNames = [] }: Props) {
+export default function OverridesEditor({ form, update, problem, seriesNames = [], usedUnits }: Props) {
   const { t } = useTranslation()
   const names = [...new Set([...seriesNames, ...form.overrides.flatMap((o) => [o.displayName, o.kind === 'byName' ? o.value : '']), form.displayName])].filter((n) => n.trim() !== '')
   const set = (i: number, change: Partial<OverrideRow>) => update({ overrides: form.overrides.map((o, j) => (j === i ? { ...o, ...change } : o)) })
@@ -74,8 +77,9 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <Field label={t('dashboards.edit.ov.unit')}>
-                {(ids) => <TextField size="small" {...ids} type="text" value={o.unit} onChange={(e) => set(i, { unit: e.target.value })} className="w-full min-w-0" data-testid="panel-override-unit" />}
+              {/* the unit list's button and its Clear are wider than half of the options window */}
+              <Field label={t('dashboards.edit.ov.unit')} className="col-span-2">
+                {() => <UnitPicker value={o.unit} onChange={(unit) => set(i, { unit })} used={usedUnits} testId="panel-override-unit" />}
               </Field>
               <Field label={t('dashboards.edit.ov.displayName')}>
                 {(ids) => <TextField size="small" {...ids} type="text" value={o.displayName} onChange={(e) => set(i, { displayName: e.target.value })} className="w-full min-w-0" />}

@@ -52,6 +52,8 @@ import { RoutedEdge } from './resource-graph/RoutedEdge'
 import { addressStep, MAX_ADDRESS_NAMESPACES, readAddress, writeAddress } from './resource-graph/graphAddress'
 import { PathBar } from './resource-graph/PathBar'
 import { pathTo, type PathStep } from './resource-graph/graphPath'
+import { drawnGroupBy, groupKeyOf, serverGroupByOf } from './resource-graph/groupKey'
+import { appLabels, groupText } from '@/utils/appNames'
 import { TimingsPanel } from './resource-graph/TimingsPanel'
 import { now, recordTiming } from './resource-graph/graphTimings'
 import { isPeer, lineColorFor, metricsFailure, openableEnd, pickedLine, trafficParams, trafficSources, type GraphView, type LineCheck, type TrafficSource } from './resource-graph/traffic'
@@ -259,8 +261,8 @@ export default function ResourceGraph() {
 
   const hasSelection = selectedNamespaces.size > 0
 
-  // a group never crosses the page's node or instance grouping, so those are asked of the server
-  const serverGroupBy = groupBy === 'node' || groupBy === 'instance' ? groupBy : 'none'
+  // the server gives each box's key and keeps a group of pods inside one, so every basis but a namespace is asked of it
+  const serverGroupBy = serverGroupByOf(groupBy)
   // the graph stays while the same namespaces are grouped or expanded another way; other namespaces wait for their own
   const graphKey = ['resource-graph', nsArray, groupPods, serverGroupBy, expanded]
   const { data: graphData, isLoading, error: graphError, refetch: refetchGraph } = useQuery({
@@ -269,11 +271,16 @@ export default function ResourceGraph() {
       const t0 = now()
       const read = await api.getResourceGraph(nsArray, { groupPods, groupBy: serverGroupBy, expand: expanded })
       recordTiming('read', now() - t0, { nodes: read.nodes?.length ?? 0, edges: read.edges?.length ?? 0 })
-      return read
+      // the answer keeps what it was asked with: it may still be on screen after another basis is chosen
+      return { ...read, groupedBy: serverGroupBy }
     },
     enabled: hasSelection,
     placeholderData: keepSameRead(graphKey, [2, 3, 4]),
   })
+  const lastDrawn = useRef<GroupBy>('none')
+  const drawnBy = drawnGroupBy(groupBy, graphData?.groupedBy, lastDrawn.current)
+  lastDrawn.current = drawnBy
+  const appNames = useMemo(() => appLabels(graphData?.group_names), [graphData])
   // the pods the graph holds: a group counts its members
   const podCounts = useMemo(() => {
     let pods = 0, groups = 0, apart = 0
@@ -333,7 +340,7 @@ export default function ResourceGraph() {
     edgeTypeFilters,
     searchQuery,
     statusFilter,
-    groupBy,
+    groupBy: drawnBy,
     view,
     traffic: lines,
     colorMode,
@@ -377,8 +384,11 @@ export default function ResourceGraph() {
     const rank = (n: ResourceGraphNode) => (drawnRelated && !drawnRelated.matched.has(n.id) ? 2 : 0) + (isProblem(n) ? 0 : 1)
     const sorted = [...filteredNodes].sort((a, b) => rank(a) - rank(b))
     const TOP_N = 30
+    // the title of the box each one is drawn in (the namespace is on the row already)
+    const boxOf = (n: ResourceGraphNode) => (drawnBy === 'none' || drawnBy === 'namespace' ? undefined : groupText(groupKeyOf(n, drawnBy, ''), drawnBy, appNames))
     const visibleItems = sorted.slice(0, TOP_N).map((n) => (n.group ? {
       kind: n.kind,
+      box: boxOf(n),
       group: true,
       count: n.count,
       owner: n.ownerKind && n.ownerName ? `${n.ownerKind}/${n.ownerName}` : undefined,
@@ -389,6 +399,7 @@ export default function ResourceGraph() {
       _link: n.ownerKind && n.ownerName ? buildResourceLink(n.ownerKind, n.namespace, n.ownerName) : undefined,
     } : {
       kind: n.kind,
+      box: boxOf(n),
       name: n.name,
       namespace: n.namespace || undefined,
       status: n.status,
@@ -411,7 +422,7 @@ export default function ResourceGraph() {
           kind_filters: Array.from(kindFilters),
           edge_type_filters: Array.from(edgeTypeFilters),
           search: searchQuery || undefined,
-          group_by: groupBy,
+          group_by: drawnBy,
           status_filter: statusFilter,
           related: relatedOn || undefined,
           ...(traffic ? flowFilterContext(flowChips) : {}),
@@ -424,7 +435,7 @@ export default function ResourceGraph() {
         prometheus_not_answering: metricsDown ?? undefined,
       },
     }
-  }, [graphData, graphError, graphErrorText, namespacesFailed, namespacesError, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, relatedOn, relatedDrawn, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown, notKept])
+  }, [graphData, graphError, graphErrorText, namespacesFailed, namespacesError, nsArray, kindFilters, edgeTypeFilters, searchQuery, statusFilter, relatedOn, relatedDrawn, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown, notKept, drawnBy, appNames])
 
   useAIContext(aiSnapshot, [aiSnapshot])
   // the box whose drawer is open: in the Traffic view it keeps its lines lit (a stand-in by the end it stands for), in
@@ -452,8 +463,8 @@ export default function ResourceGraph() {
   )
   // the path of that object, from its group down: a step opens that object and brings its box into view
   const graphPath = useMemo(
-    () => (drawerTarget && graphData ? pathTo(drawerTarget, graphData.nodes ?? [], graphData.edges ?? [], groupBy) : null),
-    [drawerTarget, graphData, groupBy],
+    () => (drawerTarget && graphData ? pathTo(drawerTarget, graphData.nodes ?? [], graphData.edges ?? [], drawnBy, appNames) : null),
+    [drawerTarget, graphData, drawnBy, appNames],
   )
   const openPathStep = useCallback((step: PathStep) => {
     openDetail({ kind: step.kind, name: step.name, namespace: step.namespace || undefined })
@@ -787,7 +798,7 @@ export default function ResourceGraph() {
         )}
 
         {/* Glance */}
-        <Glance node={glance.shown?.node ?? null} position={glance.shown ?? { x: 0, y: 0 }} {...glance.tip} />
+        <Glance node={glance.shown?.node ?? null} groupBy={drawnBy} appNames={appNames} apps={graphData?.group_names} position={glance.shown ?? { x: 0, y: 0 }} {...glance.tip} />
 
         {/* Legend (bottom left) — only with a graph on screen (the empty state
             has nothing to decode and the panel overlapped its cards at 1024px),
@@ -855,7 +866,7 @@ export default function ResourceGraph() {
             </div>
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-sm border-2 border-stroke-warning-solid" />
-              <span className="text-fg-neutral-muted">{t('resourceGraph.legendPending', 'Pending')}</span>
+              <span className="text-fg-neutral-muted">{t('resourceGraph.legendPending', 'Pending / Warning')}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-sm border-2 border-stroke-critical-solid" />

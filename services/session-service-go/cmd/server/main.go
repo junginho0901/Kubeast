@@ -103,6 +103,7 @@ func main() {
 		Issuer:          cfg.JWTIssuer,
 		Audience:        cfg.JWTAudience,
 		TokenVersionURL: cfg.AuthTokenVersionURL,
+		CookieName:      cfg.AuthCookieName,
 	})
 
 	// Setup handlers

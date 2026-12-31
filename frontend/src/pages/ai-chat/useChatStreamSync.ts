@@ -2,7 +2,7 @@
 // AIChat.tsx 의 useEffect 추출 (Phase 3.2.d).
 //
 // 현재 선택된 세션이 스트리밍 중이면 임시 assistant 메시지를 갱신하거나 새로
-// 추가. user 메시지가 prev 에 없으면 streamState.userMessage 도 추가.
+// 추가. 마지막 메시지가 그 질문이 아니면 streamState.userMessage 도 추가.
 // DB sync (sessionDetail useEffect) 와는 별개 — 그건 부모에 그대로 둠.
 //
 // 위험도: 중간. setMessages 콜백 의존성 정확히 매칭 필요. e2e ai-chat.spec
@@ -61,9 +61,16 @@ export function useChatStreamSync({
 
       if (!coming) return prev
 
+      // the saved list may hold this turn's answer before the end of its stream comes
+      const [question, answered] = prev.slice(-2)
+      if (streamState.savedUpTo != null && question?.role === 'user' && question.content === streamState.userMessage
+        && question.id > streamState.savedUpTo && answered?.role === 'assistant') return prev
+
       // DB에는 아직 assistant 메시지가 없을 수 있으므로, 임시 assistant 메시지를 추가한다.
       const nextMessages = [...prev]
-      if (!nextMessages.some((m) => m.role === 'user') && streamState.userMessage) {
+      // the question goes above its answer unless it is the list's last message already (saved, or sent from here)
+      const last = nextMessages[nextMessages.length - 1]
+      if (streamState.userMessage && !(last?.role === 'user' && last.content === streamState.userMessage)) {
         nextMessages.push({
           role: 'user',
           content: streamState.userMessage,

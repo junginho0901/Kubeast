@@ -2,8 +2,9 @@
 
 import uPlot from 'uplot'
 
-import { formatValue, formattedText } from '../format'
-import { mergedCustom, optionsOf, type PanelProps, type SeriesField } from './common'
+import { formatField, formattedText } from '../format'
+import type { At } from '@/utils/valueFormat'
+import { axisWord, mergedCustom, optionsOf, seriesText, type PanelProps, type SeriesField } from './common'
 import type { Thresholds } from '../model'
 import { drawThresholdBands, hiddenFrom, HOVER_PROXIMITY_PX, percentBands, seriesAtPointer, withinReach, type StackMode, type StackPlan, type ThresholdBand, type ThresholdsShown } from './seriesDraw'
 
@@ -37,7 +38,11 @@ export interface Custom {
   barWidthFactor?: number
   thresholdsStyle?: { mode?: string }
   pointSize?: number
-  lineStyle?: { fill?: 'solid' | 'dash' | 'dot' }
+  lineStyle?: { fill?: 'solid' | 'dash' | 'dot'; dash?: number[] }
+  // Grafana's "Disconnect values": a hole longer than this many milliseconds breaks the line
+  insertNulls?: boolean | number
+  // 'scheme' colours the line by the threshold steps it crosses
+  gradientMode?: string
   axisLabel?: string
   // Grafana's bar alignment: -1 the bar ends at its time, 0 is centred on it, 1 starts at it
   barAlignment?: -1 | 0 | 1
@@ -54,7 +59,8 @@ export const BAR_VALUE_MIN_PX = 28
 /** The dash a line style draws with (solid is none); forced colours still give each series its own dash. */
 export function lineDashOf(c: Custom): number[] | undefined {
   const f = c.lineStyle?.fill
-  return f === 'dash' ? [10, 10] : f === 'dot' ? [0, 10] : undefined
+  const own = Array.isArray(c.lineStyle?.dash) ? c.lineStyle.dash.filter((n) => Number.isFinite(n) && n >= 0) : []
+  return f === 'dash' || f === 'dot' ? (own.length > 0 ? own : f === 'dash' ? [10, 10] : [0, 10]) : undefined
 }
 
 /**
@@ -78,12 +84,38 @@ export function thresholdsShownOf(c: Custom): ThresholdsShown {
   return 'off'
 }
 
+/** The series whose thresholds a graph draws, and how: the first one its settings (the panel's, or an override's) ask them for. */
+export function thresholdLead(fields: readonly SeriesField[], custom: Custom): { at: number; shown: ThresholdsShown } {
+  for (let i = 0; i < fields.length; i++) {
+    const shown = thresholdsShownOf(mergedCustom(custom, fields[i].over))
+    if (shown !== 'off') return { at: i, shown }
+  }
+  return { at: 0, shown: fields.length === 0 ? thresholdsShownOf(custom) : 'off' }
+}
+
+/** The order the tooltip's options write; undefined where they write none. */
+export function writtenSortOf(panel: PanelProps['panel']): 'asc' | 'desc' | undefined {
+  const sort = (optionsOf(panel).tooltip as { sort?: unknown } | undefined)?.sort
+  return sort === 'asc' || sort === 'desc' ? sort : undefined
+}
+
 export function customOf(panel: PanelProps['panel']): Custom {
   return ((panel.ext ?? {})['fieldConfig.defaults.custom'] ?? {}) as Custom
 }
 
 const LINE_MIN = 1.5
-const LINE_MAX = 2
+const LINE_MAX = 10
+
+/** A line's width in pixels: 0 draws no line, a thinner one than reads on the light ground is 1.5 (DESIGN.md), none written is 1.5. */
+export const lineWidthOf = (width: number | undefined): number => (width === 0 ? 0 : Math.min(LINE_MAX, Math.max(LINE_MIN, width ?? LINE_MIN)))
+
+/**
+ * The width of a legend value column in characters: its longest value or its header, 7 at the fewest and 14 at most.
+ * A value in a date unit may take 26, the length of "2026-12-28 22:58:30 +09:00": a date cut short reads as another.
+ */
+export function legendValueChars(head: number, values: ReadonlyArray<{ chars: number; date: boolean }>): number {
+  return Math.max(7, Math.min(14, head), ...values.map((v) => Math.min(v.date ? 26 : 14, v.chars)))
+}
 
 /** The least width a plot keeps beside a right legend; a narrower panel has its legend below it. */
 export const PLOT_MIN_PX = 240
@@ -106,9 +138,8 @@ export function legendCursorColumn(calcs: string[], onPlot: boolean): number {
 }
 
 /** Series `i`'s value at the cursor's time index `at`, as the legend writes it ('-' where it has none). */
-export function legendValueAt(series: (number | null | undefined)[][], fields: Pick<SeriesField, 'unit' | 'decimals'>[], at: number | null, i: number): string {
-  const v = at === null ? null : series[i]?.[at] ?? null
-  return v === null ? '-' : formattedText(formatValue(v, fields[i]?.unit, fields[i]?.decimals))
+export function legendValueAt(series: (number | null | undefined)[][], fields: Pick<SeriesField, 'unit' | 'decimals' | 'mappings' | 'noValue' | 'zone' | 'nowMs'>[], at: number | null, i: number): string {
+  return at === null ? fields[i]?.noValue || '-' : seriesText(series[i]?.[at] ?? null, fields[i])
 }
 
 /** The legend the panel's options ask for: hidden, a list or a table with calcs, below or to the right. */
@@ -178,9 +209,9 @@ export function pathsOf(c: Custom): uPlot.Series.PathBuilder | undefined {
 }
 
 /** A y-axis tick: the unit's text, and where no decimals are fixed the zeros after the point dropped (0.500 reads 0.5, 2.0 reads 2). */
-export function tickText(v: number, unit?: string, decimals?: number | null): string {
-  const f = formatValue(v, unit, decimals)
-  if (decimals != null) return formattedText(f)
+export function tickText(v: number, unit?: string, decimals?: number | null, at?: At): string {
+  const f = formatField(v, { ...at, unit, decimals: decimals ?? undefined })
+  if (decimals != null || f.words) return formattedText(f)
   // only the mantissa: an exponent (1.5e-10) keeps its digits
   const [mantissa, ...exponent] = f.text.split(/(?=e)/i)
   const trimmed = mantissa.includes('.') ? mantissa.replace(/0+$/, '').replace(/\.$/, '') : mantissa
@@ -188,6 +219,8 @@ export function tickText(v: number, unit?: string, decimals?: number | null): st
 }
 
 export interface PlotArgs {
+  // where and when an axis writes a date, read at each drawing
+  at?: () => At
   width: number
   height: number
   fields: SeriesField[]
@@ -216,9 +249,15 @@ export interface PlotArgs {
   // the newest, still-filling span is shaded, found at each draw from the data the plot holds then (a refresh goes in with setData)
   partial?: boolean
   nowSec?: () => number
+  // resolves a token to the colour the canvas reads (a line coloured by its threshold steps)
+  colourOf?: (token: string) => string
+  // the panel's colour mode (fieldDefaults.color.mode); a series an override colours takes its own
+  colouring?: string
+  // a y tick a value mapping names exactly is written in its words (switch axisText)
+  mappedAxis?: boolean
   // the thresholds as lines and regions over the graph
   // `auto`: percentage steps of a field with no min or max, whose bands come from the data drawn (the range callback and the draw hook ask `percentBands`), so `bands` is empty then
-  thresholdLayer?: { shown: ThresholdsShown; bands: ThresholdBand[]; colour: (token: string) => string; auto?: { thresholds: Thresholds; min: number | null; max: number | null } }
+  thresholdLayer?: { shown: ThresholdsShown; solid?: boolean; member?: number; bands: ThresholdBand[]; colour: (token: string) => string; auto?: { thresholds: Thresholds; min: number | null; max: number | null } }
   // the pointer moved over the plot (the exemplars' hit test reads u.cursor), and the plot was drawn (their layer)
   onPointer?: (u: uPlot) => void
   onDraw?: (u: uPlot) => void
@@ -263,8 +302,8 @@ export function plotClick(read: { down: () => { x: number; y: number } | null; t
 }
 
 /** A resolved colour at a fifth of its strength, mixed by the canvas itself. */
-export function translucent(colour: string): string {
-  return `color-mix(in srgb, ${colour} 20%, transparent)`
+export function translucent(colour: string, percent = 20): string {
+  return `color-mix(in srgb, ${colour} ${percent}%, transparent)`
 }
 
 /** The series `of` is filled down to (-1: none). Of several clusters, the one of its own cluster: the name is saved without it. */
@@ -427,6 +466,8 @@ export interface AxisGroup {
  */
 export function axisGroupsOf(fields: SeriesField[], custom: Custom): AxisGroup[] {
   const groups: AxisGroup[] = []
+  // no scale written is the linear one, and a log scale with no base is base 10
+  const scaleKey = (d: Custom['scaleDistribution']) => (d?.type === 'log' ? `log${d.log === 2 ? 2 : 10}` : d?.type === 'symlog' ? `symlog${d.linearThreshold ?? 1}` : 'linear')
   // placement auto: the left axis goes to the first unit and the right axis to the units that follow (Grafana's rule)
   let autoUnit: string | undefined
   let autoSeen = false
@@ -438,9 +479,14 @@ export function axisGroupsOf(fields: SeriesField[], custom: Custom): AxisGroup[]
       autoUnit = f.unit
     }
     const side = c.axisPlacement === 'right' ? 'right' : c.axisPlacement === 'hidden' ? 'hidden' : auto && f.unit !== autoUnit ? 'right' : 'left'
-    const at = groups.find((g) => g.unit === f.unit && g.side === side)
-    if (at) at.members.push(i)
-    else groups.push({ members: [i], unit: f.unit, side, custom: c })
+    const at = groups.find((g) => g.unit === f.unit && g.side === side && scaleKey(g.custom.scaleDistribution) === scaleKey(c.scaleDistribution))
+    if (at) {
+      at.members.push(i)
+      // a label or a soft end an override gives any series of the axis is the axis'
+      if (at.custom.axisLabel === undefined && c.axisLabel !== undefined) at.custom = { ...at.custom, axisLabel: c.axisLabel }
+      if (set(c.axisSoftMin) && !(set(at.custom.axisSoftMin) && at.custom.axisSoftMin <= c.axisSoftMin)) at.custom = { ...at.custom, axisSoftMin: c.axisSoftMin }
+      if (set(c.axisSoftMax) && !(set(at.custom.axisSoftMax) && at.custom.axisSoftMax >= c.axisSoftMax)) at.custom = { ...at.custom, axisSoftMax: c.axisSoftMax }
+    } else groups.push({ members: [i], unit: f.unit, side, custom: c })
   })
   return groups.length > 0 ? groups : [{ members: [], unit: undefined, side: custom.axisPlacement === 'right' ? 'right' : custom.axisPlacement === 'hidden' ? 'hidden' : 'left', custom }]
 }
@@ -467,6 +513,33 @@ export function thresholdBounds(bands: ThresholdBand[]): { lo: number; hi: numbe
   return values.length > 0 ? { lo: Math.min(...values), hi: Math.max(...values) } : null
 }
 
+// kept for each data the plot holds (setData gives a new array), so the series of one draw do not each count every point
+const extents = new WeakMap<object, ReturnType<typeof dataExtent>>()
+function extentOf(data: uPlot.AlignedData): ReturnType<typeof dataExtent> {
+  let found = extents.get(data)
+  if (found === undefined) extents.set(data, (found = dataExtent(data)))
+  return found
+}
+
+/** A stroke or fill that changes colour where the series crosses a threshold step: hard stops down the plot. */
+function schemeOf(scale: string, f: SeriesField, colour: (token: string) => string, plain: string) {
+  return (u: uPlot): string | CanvasGradient => {
+    const { top, height } = u.bbox
+    if (!(height > 0)) return plain
+    const fromData = f.thresholds?.mode === 'percentage' && (f.min === undefined || f.max === undefined)
+    const bands = percentBands(f.thresholds, f.min ?? null, f.max ?? null, fromData ? extentOf(u.data) : null)
+    const at = (v: number | null, open: number) => (v === null ? open : Math.min(1, Math.max(0, (u.valToPos(v, scale, true) - top) / height)))
+    if (bands.length === 0 || !bands.every((b) => [b.from, b.to].every((v) => v === null || Number.isFinite(u.valToPos(v, scale, true))))) return plain
+    const g = u.ctx.createLinearGradient(0, top, 0, top + height)
+    // the highest step is at the top of the plot
+    for (const b of [...bands].reverse()) {
+      g.addColorStop(at(b.to, 0), colour(b.token))
+      g.addColorStop(at(b.from, 1), colour(b.token))
+    }
+    return g
+  }
+}
+
 /** uPlot's options for the panel's series. */
 export function plotOptions(args: PlotArgs): uPlot.Options {
   const { custom, fields } = args
@@ -477,6 +550,7 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
   const layerBounds = args.thresholdLayer && args.thresholdLayer.shown !== 'off' ? thresholdBounds(args.thresholdLayer.bands) : null
   const axisGroups = axisGroupsOf(fields, custom)
   const scaleName = (g: number) => (g === 0 ? 'y' : `y${g + 1}`)
+  const layerGroup = Math.max(0, axisGroups.findIndex((g) => g.members.includes(args.thresholdLayer?.member ?? 0)))
   const scaleOf = (g: AxisGroup, n: number): uPlot.Scale => {
     const c = g.custom
     const dist = c.scaleDistribution
@@ -489,13 +563,13 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
     // the first axis also reaches the thresholds, so a drawn line is never off the graph
     let softMin = set(c.axisSoftMin) ? c.axisSoftMin : undefined
     let softMax = set(c.axisSoftMax) ? c.axisSoftMax : undefined
-    if (n === 0 && layerBounds) {
+    if (n === layerGroup && layerBounds) {
       softMin = softMin === undefined ? layerBounds.lo : Math.min(softMin, layerBounds.lo)
       softMax = softMax === undefined ? layerBounds.hi : Math.max(softMax, layerBounds.hi)
     }
     const centered = c.axisCenteredZero === true
     // percentage steps with no field min or max are read against the data of the axis, which only the range callback is given
-    const auto = n === 0 && args.thresholdLayer && args.thresholdLayer.shown !== 'off' ? args.thresholdLayer.auto : undefined
+    const auto = n === layerGroup && args.thresholdLayer && args.thresholdLayer.shown !== 'off' ? args.thresholdLayer.auto : undefined
     if (!(centered || set(hardMin) || set(hardMax) || softMin !== undefined || softMax !== undefined || auto)) return {}
     return {
       range: (_u: uPlot, min: number, max: number): uPlot.Range.MinMax => {
@@ -518,7 +592,7 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
   const hooksDraw: ((u: uPlot) => void)[] = []
   const layer = args.thresholdLayer
   if (layer && layer.shown !== 'off' && (layer.bands.length > 0 || layer.auto)) {
-    hooksDraw.push((u) => drawThresholdBands(u, layer.auto ? percentBands(layer.auto.thresholds, layer.auto.min, layer.auto.max, dataExtent(u.data)) : layer.bands, layer.shown, (v) => u.valToPos(v, 'y', true), layer.colour, uPlot.pxRatio))
+    hooksDraw.push((u) => drawThresholdBands(u, layer.auto ? percentBands(layer.auto.thresholds, layer.auto.min, layer.auto.max, dataExtent(u.data)) : layer.bands, layer.shown, (v) => u.valToPos(v, scaleName(layerGroup), true), layer.colour, uPlot.pxRatio, layer.solid))
   }
   if (args.partial) {
     hooksDraw.push((u) => {
@@ -566,12 +640,16 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
         // the panel's draw settings with this series' overrides on top
         const c = mergedCustom(custom, f.over)
         const pointsOn = c.drawStyle === 'points' || c.showPoints === 'always'
+        const scale = scaleName(Math.max(0, groupOf(i)))
+        // the bands of the thresholds are drawn only where the series is coloured by them
+        const colouring = f.colouring ?? (f.pinned ? undefined : args.colouring)
+        const scheme = c.gradientMode === 'scheme' && colouring === 'thresholds' && !args.forced && args.colourOf && (f.thresholds?.steps.length ?? 0) > 1 ? args.colourOf : undefined
+        const fill = args.forced || under(i) >= 0 || belowOf.has(i) ? undefined : args.fills[i]
         return {
           label: f.name,
-          stroke: args.colors[i],
-          // DESIGN.md: a line is 1.5 to 2px so it reads on the light ground, whatever width a document asks for
-          width: Math.min(LINE_MAX, Math.max(LINE_MIN, c.lineWidth ?? LINE_MIN)),
-          fill: args.forced || under(i) >= 0 || belowOf.has(i) ? undefined : args.fills[i],
+          stroke: scheme ? schemeOf(scale, f, scheme, args.colors[i]) : args.colors[i],
+          width: lineWidthOf(c.lineWidth),
+          fill: fill && scheme ? schemeOf(scale, f, (token) => translucent(scheme(token), Math.min(100, c.fillOpacity ?? 0)), fill) : fill,
           dash: args.forced ? DASHES[i % DASHES.length] : lineDashOf(c),
           spanGaps: c.spanNulls === true,
           // hidden in the legend, or left out of the drawing by the series' own hideFrom (which also keeps it out of the y range)
@@ -583,7 +661,7 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
             ...(set(c.pointSize) ? { size: c.pointSize } : {}),
           },
           paths: pathsOf(c),
-          scale: scaleName(Math.max(0, groupOf(i))),
+          scale,
         }
       }),
     ],
@@ -620,7 +698,7 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
           ...(c.axisLabel ? { label: c.axisLabel, labelSize: 20, labelFont: '12px sans-serif' } : {}),
           side: g.side === 'right' ? 1 : 3,
           show: g.side !== 'hidden',
-          values: (_u: uPlot, splits: number[]) => splits.map((v) => tickText(v, stack === 'percent' ? 'percent' : lead?.unit, stack === 'percent' ? 0 : lead?.decimals)),
+          values: (_u: uPlot, splits: number[]) => splits.map((v) => (args.mappedAxis && stack !== 'percent' ? axisWord(v, lead?.mappings) : undefined) ?? tickText(v, stack === 'percent' ? 'percent' : lead?.unit, stack === 'percent' ? 0 : lead?.decimals, args.at?.() ?? lead)),
         }
       }),
     ],

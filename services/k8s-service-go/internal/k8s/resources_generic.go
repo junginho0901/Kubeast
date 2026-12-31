@@ -282,6 +282,10 @@ func streamPages(list func(metav1.ListOptions) (rawPage, error), opts metav1.Lis
 	for first := true; ; first = false {
 		p, err := list(opts)
 		if err != nil {
+			// opts.Continue on the first page is the caller's own
+			if !first {
+				err = laterPageFailed(err, opts.Continue)
+			}
 			return false, 0, err
 		}
 		page := p.list

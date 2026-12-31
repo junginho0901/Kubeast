@@ -55,6 +55,7 @@ READONLY_TOOL_NAMES: frozenset[str] = frozenset(
         "network_drops",
         "network_top_flows",
         "resource_graph",
+        "applications",
         "timeline",
         "gpu",
         "anomaly_rank",

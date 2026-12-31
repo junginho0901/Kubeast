@@ -129,6 +129,12 @@ func TestAKeptTimelineReadAnswersUntilItsTime(t *testing.T) {
 	if first.FreshUntil.Before(start.Add(50*time.Second)) || first.FreshUntil.After(time.Now().Add(time.Minute)) {
 		t.Errorf("fresh until %v", first.FreshUntil)
 	}
+	// a kept answer's window ends when the list was read, not when it is answered
+	time.Sleep(1100 * time.Millisecond)
+	later := timelineOf(t, s, wideCaller("b@example.com"), "bulk")
+	if span := later.Summary["time_range"].(map[string]interface{}); span["end"] != later.Summary["read_at"] {
+		t.Errorf("time_range ends %v, read_at %v", span["end"], later.Summary["read_at"])
+	}
 
 	if _, _, err := s.newestEventsSince(ctx, "bulk", metav1.ListOptions{}, time.Time{}, 500, ""); err != nil {
 		t.Fatal(err)

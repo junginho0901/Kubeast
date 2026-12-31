@@ -1,21 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { displayValue, tokenColor } from '../format'
-import { optionsOf, valueColouring, valueToken, type PanelProps } from './common'
+import { drawOf, optionsOf, valueColouring, valueToken, type PanelProps } from './common'
 import { selectConfigOf, seriesLinkRow } from './dataLinks'
 import StatTileMenu from './StatTileMenu'
 import { useClickMenu } from './useClickMenu'
 import WithValueLinks from './WithValueLinks'
 import { itemCount, NO_VALUE_LINKS, type ItemsFor, type ValueItems } from './valueItems'
 import { labelPx, labelStride, shortTimeLabels } from './axisFit'
-import { barLookOf, barModelOf, barRangeOf, barSpansOf, barWithout, catStrideOf, cutTick, cutTilted, lazyLines, orientationOf, strideWith, tickAxisPx, tipModeOf, tipText, type BarSpan } from './distribution'
+import { axisShare, logFloor, barLookOf, barModelOf, barRangeOf, barSpansOf, barWithout, catStrideOf, cutTick, cutTilted, lazyLines, orientationOf, strideWith, tickAxisPx, tipModeOf, tipRows, tipText, type BarSpan } from './distribution'
 import LegendList from './LegendList'
 import { calcHeadOf, legendColsOf } from './legendCols'
 import { legendDrawn, legendLayoutOf } from './legendLayout'
 import { hiddenFrom } from './seriesDraw'
 import { useLegendNums } from './useLegendNums'
 import { useXYLegend } from './useXYLegend'
+import { labelsFit, textSizes } from './numberLook'
+import ValuesCut from './ValuesCut'
 
 const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1 ? v : fallback)
 
@@ -35,15 +37,16 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
   const links = rowEnv ? panel.fieldDefaults?.links : undefined
   const click = useClickMenu('barchart-bar-menu')
   const o = optionsOf(panel)
-  const host = useRef<HTMLDivElement>(null)
+  // a ref the effect follows: the line saying values were left out wraps the body, so the element can be a new one
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [size, setSize] = useState<{ width: number; height: number } | undefined>(undefined)
   useEffect(() => {
-    const el = host.current
+    const el = host
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(([entry]) => setSize({ width: Math.floor(entry.contentRect.width), height: Math.floor(entry.contentRect.height) }))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [host])
   // worked out again only when the panel or its answer changes, not at each size the panel is resized to
   const full = useMemo(() => barModelOf(panel, result.frames), [panel, result.frames])
   // the legend: a click on a series name hides the others from the drawing; the stack and the axis are worked out again from the series left
@@ -116,18 +119,27 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
   const barWidth = num(o.barWidth, 0.97)
   const groupWidth = num(o.groupWidth, 0.7)
   const grouped = model.stacking === 'none' && model.series.length > 1
-  const showValue = o.showValue === 'always' || (o.showValue !== 'never' && model.xs.length * (grouped ? model.series.length : 1) <= 12)
+  const sizes = textSizes(panel)
+  // autoValues width: "auto" writes the values where each x has room for them, not up to twelve bars
+  const fitsValues = () => {
+    const longest = Math.max(0, ...spans.map((row) => row.map((b) => textOf(b).text).join(' / ').length))
+    return labelsFit(size, model.xs.length, longest, sizes.value, orientation === 'horizontal')
+  }
+  const autoShown = () => (drawOf(panel).autoValues === 'width' ? fitsValues() : model.xs.length * (grouped ? model.series.length : 1) <= 12)
   const showLegend = legendDrawn(layout, full.series.length - legendOff.size)
   const range = max - min
-  const along = (v: number) => ((v - min) / range) * 100
+  // a log or symlog scale places a value by its logarithm; a log one with no minimum above 0 starts at the smallest value
+  const floor = look.scale.type === 'log' && min <= 0 ? logFloor(spans.flat().flatMap((b) => [b.from, b.to]), look.scale.base) : min
+  const along = (v: number) => (look.scale.type === 'linear' ? ((v - min) / range) * 100 : axisShare(look.scale, min, max, floor, v) * 100)
   const geometry = (b: BarSpan) => {
     const slot = grouped ? groupWidth / model.series.length : 1
     const across = slot * barWidth
     const start = grouped ? (1 - groupWidth) / 2 + b.s * slot + (slot - across) / 2 : (1 - barWidth) / 2
     const lo = Math.min(b.from, b.to)
     const hi = Math.max(b.from, b.to)
-    const length = ((hi - lo) / range) * 100
-    const token = textOf(b).token ?? (full.series.length === 1 ? valueToken(b.cell.field, b.cell.value, min, max, colouring) : model.series[b.s].token)
+    const length = look.scale.type === 'linear' ? ((hi - lo) / range) * 100 : along(hi) - along(lo)
+    // colorByField's colour stands before the bar's own mapping colour
+    const token = b.cell.paint ?? textOf(b).token ?? (full.series.length === 1 ? valueToken(b.cell.field, b.cell.value, min, max, colouring) : model.series[b.s].token)
     return { across: across * 100, start: start * 100, offset: along(lo), length: Math.min(100, Math.max(0, length)), token }
   }
   const textOf = (b: BarSpan) => displayValue(b.cell.value, b.cell.field, panel.fieldDefaults?.noValue)
@@ -149,7 +161,7 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     return itemsFor(seriesLinkRow(s.name, s.labels, last.text, last.value), s.labels, links)
   })
   // an "all" tooltip lists every series of the category: made for that mode only, once a category
-  const tipLines = lazyLines(tipMode, (x) => [model.xs[x], ...spans[x].map((o) => `${model.series[o.s].name} · ${textOf(o).text}`)])
+  const tipLines = lazyLines(tipMode, (x) => [model.xs[x], ...tipRows(panel, spans[x], (b) => b.cell.value).map((b) => `${model.series[b.s].name} · ${textOf(b).text}`)])
   const end = (b: BarSpan, up: string, down: string) => (model.stacking !== 'none' ? undefined : b.to < b.from ? down : up)
   const bar = (b: BarSpan, x: number, menu: ValueItems | null) => {
     const g = geometry(b)
@@ -158,9 +170,12 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     // custom.fillOpacity thins the fill and custom.lineWidth outlines the bar in its own colour
     const colour = tokenColor(g.token)
     const paint = { background: look.fillOpacity !== null ? `color-mix(in srgb, ${colour} ${look.fillOpacity}%, transparent)` : colour, ...(look.lineWidth ? { border: `${look.lineWidth}px solid ${colour}` } : {}) }
+    // barRadius: a share of the bar's thickness, which is the slot's share upright and about a row lying down
+    const radius = Math.round(look.radius * (orientation === 'vertical' ? (slotPx * g.across) / 100 : (16 * g.across) / 100))
+    const round = (whole: string | undefined) => (look.radius > 0 ? `${radius}px` : whole)
     const style = orientation === 'vertical'
-      ? { left: `${g.start}%`, width: `${g.across}%`, bottom: `${g.offset}%`, height: `${g.length}%`, borderRadius: end(b, '4px 4px 0 0', '0 0 4px 4px'), ...paint }
-      : { top: `${g.start}%`, height: `${g.across}%`, left: `${g.offset}%`, width: `${g.length}%`, borderRadius: end(b, '0 4px 4px 0', '4px 0 0 4px'), ...paint }
+      ? { left: `${g.start}%`, width: `${g.across}%`, bottom: `${g.offset}%`, height: `${g.length}%`, borderRadius: round(end(b, '4px 4px 0 0', '0 0 4px 4px')), ...paint }
+      : { top: `${g.start}%`, height: `${g.across}%`, left: `${g.offset}%`, width: `${g.length}%`, borderRadius: round(end(b, '0 4px 4px 0', '4px 0 0 4px')), ...paint }
     const series = model.series.length > 1 ? `${model.series[b.s].name} · ` : ''
     const text = textOf(b).text
     const own = `${model.xs[x]} · ${series}${text}${model.stacking === 'percent' ? ` · ${(b.to - b.from).toFixed(1)}%` : ''}`
@@ -182,39 +197,58 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     // a track with a button in it is not hidden from a screen reader
     return (
     <span aria-hidden={menus?.some((m) => itemCount(m) > 0) ? undefined : true} className={`relative ${className} rounded-md bg-bg-neutral-weak forced-colors:border forced-colors:border-solid`}>
+      {look.grid && [25, 50, 75].map((at) => (
+        <span key={at} aria-hidden className="absolute bg-bg-neutral-solid-muted opacity-50" data-testid="barchart-grid" style={orientation === 'vertical' ? { left: 0, right: 0, height: 1, bottom: `${at}%` } : { top: 0, bottom: 0, width: 1, left: `${at}%` }} />
+      ))}
       {zero !== null && <span className="absolute bg-bg-neutral-solid-muted" style={orientation === 'vertical' ? { left: 0, right: 0, height: 1, bottom: `${zero}%` } : { top: 0, bottom: 0, width: 1, left: `${zero}%` }} />}
       {spans[x].map((b, k) => bar(b, x, menus ? menus[k] : null))}
     </span>
     )
   }
-  const value = (x: number) => (showValue ? <span className="font-mono text-fg-neutral">{valueLine(x)}</span> : <span className="sr-only">{valueLine(x)}</span>)
+  const showValue = o.showValue === 'always' || (o.showValue !== 'never' && autoShown())
+  const value = (x: number) => (showValue ? <span className="font-mono text-fg-neutral" style={sizes.value ? { fontSize: sizes.value } : undefined}>{valueLine(x)}</span> : <span className="sr-only">{valueLine(x)}</span>)
+  // the value axis' title, beside upright bars or under lying ones
+  const title = look.axisLabel !== '' && look.axisPlacement !== 'hidden' ? (
+    <span className={`shrink-0 truncate text-center text-xs text-fg-neutral-muted ${orientation === 'vertical' ? '[writing-mode:vertical-rl] rotate-180' : ''} ${orientation === 'vertical' && look.axisPlacement === 'right' ? 'order-last' : ''}`}
+      style={orientation === 'vertical' && look.axisWidth ? { width: look.axisWidth } : undefined} title={look.axisLabel} data-testid="barchart-axis-title">{look.axisLabel}</span>
+  ) : null
+  // a log or symlog axis has no tick numbers, so the bar lengths are said to be no plain ratio of the values
+  const notes = look.scale.type === 'linear' ? model.notes : [...model.notes, { key: 'logLength', option: look.scale.type }]
+  const bars = orientation === 'horizontal' ? (
+    <ul className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-auto">
+      {model.xs.map((name, x) => (
+        <li key={`${name}-${x}`} style={sizes.title ? { fontSize: sizes.title } : undefined} className={`grid min-w-0 grid-cols-[minmax(0,30%)_1fr_auto] items-center gap-2 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-bg-neutral-weak/40' : ''}`} data-testid="barchart-group">
+          {category(name, 'text-left', model.timeX ? momentTexts[x] : undefined)}
+          {track(x, 'block w-full')}
+          {value(x)}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ul className="flex min-h-0 flex-1 items-stretch gap-1.5 overflow-auto">
+      {model.xs.map((name, x) => (
+        <li key={`${name}-${x}`} style={sizes.title ? { fontSize: sizes.title } : undefined} className={`flex min-w-6 flex-1 flex-col items-center gap-1 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-bg-neutral-weak/40' : ''}`} data-testid="barchart-group">
+          {value(x)}
+          {track(x, 'block min-h-0 w-full flex-1')}
+          {model.timeX ? moment(x) : category(name, 'w-full text-center', undefined, x)}
+        </li>
+      ))}
+    </ul>
+  )
   return (
-    <div ref={host} className="flex h-full min-h-0 flex-col gap-1" data-testid="barchart-panel" data-orientation={orientation} data-stacking={model.stacking}>
+    <ValuesCut shown={model.xs.length} cut={model.cut ?? 0}>
+    <div ref={setHost} className="flex h-full min-h-0 flex-col gap-1" data-testid="barchart-panel" data-orientation={orientation} data-stacking={model.stacking}>
       <div className={`flex min-h-0 flex-1 gap-1 ${showLegend && layout.right ? 'flex-row' : 'flex-col'}`}>
-      {orientation === 'horizontal' ? (
-        <ul className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-auto">
-          {model.xs.map((name, x) => (
-            <li key={`${name}-${x}`} className={`grid min-w-0 grid-cols-[minmax(0,30%)_1fr_auto] items-center gap-2 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-bg-neutral-weak/40' : ''}`} data-testid="barchart-group">
-              {category(name, 'text-left', model.timeX ? momentTexts[x] : undefined)}
-              {track(x, 'block w-full')}
-              {value(x)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="flex min-h-0 flex-1 items-stretch gap-1.5 overflow-auto">
-          {model.xs.map((name, x) => (
-            <li key={`${name}-${x}`} className={`flex min-w-6 flex-1 flex-col items-center gap-1 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-bg-neutral-weak/40' : ''}`} data-testid="barchart-group">
-              {value(x)}
-              {track(x, 'block min-h-0 w-full flex-1')}
-              {model.timeX ? moment(x) : category(name, 'w-full text-center', undefined, x)}
-            </li>
-          ))}
-        </ul>
-      )}
+      {title ? (
+        <div className={`flex min-h-0 min-w-0 flex-1 gap-1 ${orientation === 'vertical' ? 'flex-row' : 'flex-col'}`}>
+          {orientation === 'vertical' && title}
+          {bars}
+          {orientation === 'horizontal' && title}
+        </div>
+      ) : bars}
       {showLegend && (
         <LegendList
-          entries={full.series.map((s, k) => ({ name: s.name, token: s.token, labels: s.labels, items: legendItems[k], cols: legendColsOf(legendNums[k] ?? [], seriesFields[k]?.unit, seriesFields[k]?.decimals) }))}
+          entries={full.series.map((s, k) => ({ name: s.name, token: s.token, labels: s.labels, items: legendItems[k], cols: legendColsOf(legendNums[k] ?? [], seriesFields[k]) }))}
           off={legendOff}
           pick={legend}
           layout={layout}
@@ -225,13 +259,14 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
         />
       )}
       </div>
-      {model.notes.length > 0 && (
+      {notes.length > 0 && (
         <p className="text-xs text-fg-neutral-muted" data-testid="barchart-notes">
-          {model.notes.map((n) => t(`dashboards.chart.barNote.${n.key}`, { option: n.option })).join(' ')}
+          {notes.map((n) => t(`dashboards.chart.barNote.${n.key}`, { option: n.option })).join(' ')}
         </p>
       )}
       {click.menu}
       <span className="sr-only" data-testid="barchart-summary">{t('dashboards.chart.bars', { count: model.xs.length, min, max })}</span>
     </div>
+    </ValuesCut>
   )
 }

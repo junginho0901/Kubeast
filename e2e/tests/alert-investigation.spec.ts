@@ -27,6 +27,7 @@ const READ_TOOLS = new Set([
   'storage_summary',
   'limit_range_violations',
   'alerts_inbox',
+  'applications',
 ])
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
