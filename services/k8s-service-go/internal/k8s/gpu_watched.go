@@ -59,7 +59,8 @@ func (c gpuCounts) byVendor() map[string]int {
 
 // watchedGPUPods is the rows of the pods that ask for a GPU, in the order the cluster lists pods, for a caller the
 // cluster says now may list every namespace's pods. ok is false where the pods are to be listed as the caller: a grant of
-// namespaces, no watched rows (it starts no watch), or no answer to the question.
+// namespaces, no rows that a watch is keeping up now (it starts none, nor keeps one from stopping when idle), or no
+// answer to the question.
 func (s *Service) watchedGPUPods(ctx context.Context) (rows []*podRow, ok bool, err error) {
 	if len(scopeFromCtx(ctx)) > 0 {
 		return nil, false, nil
@@ -69,7 +70,7 @@ func (s *Service) watchedGPUPods(ctx context.Context) (rows []*podRow, ok bool, 
 		return nil, false, nil
 	}
 	ci := b.syncedInformers()
-	if ci == nil {
+	if ci == nil || !ci.podWatch.current() {
 		return nil, false, nil
 	}
 	allowed, err := s.mayListPodsNow(ctx, b)
@@ -85,7 +86,6 @@ func (s *Service) watchedGPUPods(ctx context.Context) (rows []*podRow, ok bool, 
 	}
 	defer release()
 	accesstrail.Cached(ctx, "pod rows (watched as "+overviewCacheUser+")")
-	ci.touch()
 	for _, o := range ci.pods.List() {
 		if r, is := o.(*podRow); is && r.common().gpus != (gpuCounts{}) {
 			rows = append(rows, r)

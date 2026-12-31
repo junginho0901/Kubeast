@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,9 +16,11 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
+	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
@@ -90,8 +94,9 @@ func watchedService(t *testing.T, a *watchedAuthz) (*Service, *clientBundle, *li
 
 func watchPods(t *testing.T, b *clientBundle) {
 	t.Helper()
-	if !b.overviewInformers().waitSynced(context.Background(), 5*time.Second) {
-		t.Fatal("not synced")
+	ci := b.overviewInformers()
+	if !ci.waitSynced(context.Background(), 5*time.Second) || !eventually(t, 5*time.Second, ci.podWatch.current) {
+		t.Fatal("not watching")
 	}
 }
 
@@ -146,8 +151,8 @@ func TestTheGPUScreenAsksAtEveryOpen(t *testing.T) {
 		if _, err := s.gpuDashboard(ctx, false, false); err != nil || az.asked != i || len(api.podAsks) != 0 {
 			t.Fatalf("open %d: %v, %d questions, %d lists", i, err, az.asked, len(api.podAsks))
 		}
-		if ci.lastUse.Load() == 0 {
-			t.Error("the watch was not kept for the GPU screen")
+		if ci.lastUse.Load() != 0 {
+			t.Error("the GPU screen kept the watches from stopping when idle")
 		}
 	}
 	az.allow = false
@@ -209,5 +214,140 @@ func TestAWatchedRowCountsTheGPUsAsTheListedPod(t *testing.T) {
 		if got := row.common().gpus.byVendor(); sumVendors(got) != sumVendors(want) || gpuAnswer(t, got) != gpuAnswer(t, gpuCountsOf(&p).byVendor()) {
 			t.Errorf("%s: row %v, listed %v", p.Name, got, want)
 		}
+	}
+}
+
+// Rows no watch is keeping up are not answered with: not while it is ended or refused, nor just after it is back.
+func TestTheGPUScreenReadsNoRowsAWatchIsNotKeeping(t *testing.T) {
+	was := podWatchSettle
+	t.Cleanup(func() { podWatchSettle = was })
+	az := &watchedAuthz{allow: true}
+	s, b, api := watchedService(t, az)
+	var mu sync.Mutex
+	var open *watch.FakeWatcher
+	refused := false
+	b.cacheClient.(*fake.Clientset).PrependWatchReactor("pods", func(k8stesting.Action) (bool, watch.Interface, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if refused {
+			return true, nil, apierrors.NewTooManyRequests("not now", 1)
+		}
+		open = watch.NewFake()
+		return true, open, nil
+	})
+	watchPods(t, b)
+	ci := b.syncedInformers()
+	lists := func() int {
+		t.Helper()
+		api.podAsks = nil
+		if _, err := s.gpuDashboard(context.Background(), false, false); err != nil {
+			t.Fatal(err)
+		}
+		return len(api.podAsks)
+	}
+	if n := lists(); n != 0 {
+		t.Fatalf("watching: %d lists", n)
+	}
+	mu.Lock()
+	refused = true
+	open.Stop()
+	mu.Unlock()
+	if !eventually(t, 5*time.Second, func() bool { return !ci.podWatch.current() }) {
+		t.Fatal("still current")
+	}
+	asked := az.asked
+	if n := lists(); n != 1 || az.asked != asked {
+		t.Errorf("no watch: %d lists, %d questions", n, az.asked-asked)
+	}
+	podWatchSettle = time.Hour
+	mu.Lock()
+	refused = false
+	mu.Unlock()
+	opened := func() bool {
+		ci.podWatch.mu.Lock()
+		defer ci.podWatch.mu.Unlock()
+		return ci.podWatch.open
+	}
+	if !eventually(t, 70*time.Second, opened) {
+		t.Fatal("not watched again")
+	}
+	if n := lists(); n != 1 {
+		t.Errorf("just back: %d lists", n)
+	}
+	podWatchSettle = 0
+	if n := lists(); n != 0 {
+		t.Errorf("back a while: %d lists", n)
+	}
+}
+
+func TestAWatchListIsNotCurrentUntilItsEnd(t *testing.T) {
+	was := podWatchSettle
+	t.Cleanup(func() { podWatchSettle = was })
+	podWatchSettle = 0
+	var p podWatch
+	inner := watch.NewFake()
+	w := p.follow(inner, true)
+	end := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{metav1.InitialEventsAnnotationKey: "true"}}}
+	go inner.Add(&corev1.Pod{})
+	<-w.ResultChan()
+	if p.current() {
+		t.Error("current in the middle of the list")
+	}
+	go inner.Action(watch.Bookmark, end)
+	<-w.ResultChan()
+	if !p.current() {
+		t.Error("not current at the end of the list")
+	}
+	w.Stop()
+	if p.current() {
+		t.Error("current with the watch stopped")
+	}
+	// after a break, and only then, the rows are given their time
+	podWatchSettle = time.Hour
+	p.ended = time.Now()
+	p.follow(watch.NewFake(), false)
+	if !p.current() {
+		t.Error("a watch that follows at once waits")
+	}
+	p.ended = time.Now().Add(-time.Second)
+	p.follow(watch.NewFake(), false)
+	if p.current() {
+		t.Error("current right after a break")
+	}
+}
+
+// The watched rows are read under a Pods list's place.
+func TestTheGPURowsAreReadUnderAPodListsPlace(t *testing.T) {
+	az := &watchedAuthz{allow: true}
+	s, b, api := watchedService(t, az)
+	watchPods(t, b)
+	for range cap(podRowSlots) {
+		podRowSlots <- struct{}{}
+	}
+	t.Cleanup(func() {
+		for range cap(podRowSlots) {
+			<-podRowSlots
+		}
+	})
+	api.podAsks = nil
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := s.gpuDashboard(ctx, true, false); !errors.Is(err, context.DeadlineExceeded) || len(api.podAsks) != 0 {
+		t.Errorf("with no place: %v, %d lists", err, len(api.podAsks))
+	}
+}
+
+// A call that records what it asked (the AI's) is told the rows came from Kubeast's cache.
+func TestTheGPURowsAreInTheTrailAsTheCaches(t *testing.T) {
+	s, b, _ := watchedService(t, &watchedAuthz{allow: true})
+	watchPods(t, b)
+	rec := &accesstrail.Recorder{}
+	if _, err := s.gpuDashboard(accesstrail.NewContext(context.Background(), rec), false, false); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rec.Snapshot().Requests, func(r accesstrail.Request) bool {
+		return r.Source == "cache" && r.Cache == "pod rows (watched as "+overviewCacheUser+")"
+	}) {
+		t.Errorf("trail %+v", rec.Snapshot().Requests)
 	}
 }
