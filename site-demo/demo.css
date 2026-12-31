@@ -12,6 +12,11 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--color-bg-laye
 .tour-nav ~ .tour-chat { height: calc(100vh - 62px); }
 /* copied to be pasted while editing, which the demo does not offer */
 [data-testid="panel-menu-copy-style"], [data-testid="panel-menu-copy-panel"] { display: none !important; }
+/* the lists an application leads to that the demo does not have (main.tsx keeps the "No application" ones still) */
+[data-testid^="application-list-link-"] { display: none; }
+/* the Resource Graph's traffic lines need network flows, which the sample cluster has not */
+.seg:has([data-testid="graph-view-structure"]) { display: none; }
+[data-testid^="applications-none-link-"]:not([data-testid$="-Pod"]) { color: inherit; cursor: default; text-decoration: none; }
 .tour-loading { padding: 40px; color: var(--color-slate-300); font-size: 14px; }
 .tour-error { box-sizing: border-box; min-height: 100vh; padding: 40px; color: var(--color-slate-300); font-size: 14px; background: var(--color-bg-layer-basement); }
 .tour-error p { margin: 0 0 8px; }

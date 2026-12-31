@@ -44,6 +44,9 @@ const Cost = lazy(() => import('@/pages/Cost'))
 const Releases = lazy(() => import('@/pages/helm/Releases'))
 const ReleaseDetail = lazy(() => import('@/pages/helm/ReleaseDetail'))
 const AdminAudit = lazy(() => import('@/pages/AdminAudit'))
+const Applications = lazy(() => import('@/pages/applications/Applications'))
+const ApplicationView = lazy(() => import('@/pages/applications/ApplicationView'))
+const ResourceGraph = lazy(() => import('@/pages/ResourceGraph'))
 const loadAIChat = () => import('@/pages/AIChat')
 let AIChat: ComponentType = lazy(loadAIChat)
 
@@ -63,6 +66,14 @@ document.addEventListener('click', (event) => {
   event.preventDefault()
   event.stopPropagation()
   location.hash = '#' + link.getAttribute('href')
+}, true)
+
+// An application leads to lists the demo does not have: those links stay where they are (demo.css draws them as text).
+document.addEventListener('click', (event) => {
+  const link = (event.target as Element).closest?.('[data-testid^="applications-none-link-"]:not([data-testid$="-Pod"])')
+  if (!link) return
+  event.preventDefault()
+  event.stopPropagation()
 }, true)
 
 // A panel's style or the panel itself is copied to be pasted while editing another dashboard, which the demo does not
@@ -191,6 +202,7 @@ function Tour() {
           <Link to="/cluster-view?cluster=default">Cluster View</Link>
           <Link to="/infra-map?cluster=default">Infra Map</Link>
           <Link to="/workloads/pods?cluster=default">Pods</Link>
+          <Link to="/applications?cluster=default">Applications</Link>
           <Link to={samplePod}>{ko ? '상세·로그' : 'Details & logs'}</Link>
           <Link to="/ai-chat?cluster=default">AI Chat</Link>
           <Link to="/dashboards?cluster=default">Dashboards</Link>
@@ -207,6 +219,9 @@ function Tour() {
             <Route path="/helm/releases" element={<Releases />} />
             <Route path="/helm/releases/:namespace/:name" element={<ReleaseDetail />} />
             <Route path="/workloads/pods" element={<Pods />} />
+            <Route path="/applications" element={<Applications />} />
+            <Route path="/applications/view" element={<ApplicationView />} />
+            <Route path="/cluster/resource-graph" element={<ResourceGraph />} />
             <Route path="/admin/audit" element={<AdminAudit />} />
             <Route path="/ai-chat" element={<AIChat />} />
             <Route path="/dashboards" element={<Dashboards />} />
