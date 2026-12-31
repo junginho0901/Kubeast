@@ -25,7 +25,7 @@ Kubeast에서는 여러 Kubernetes 클러스터를 웹 콘솔 하나로 관리�
 ## 빠른 시작
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.3 \
   --namespace kubeast --create-namespace
 ```
 
@@ -38,6 +38,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
 | 문서 | 내용 |
 | --- | --- |
 | [설치와 첫 설정](docs/ko/getting-started.md) | 설치 방법 3가지 · 제거 · 첫 접속 · 클러스터 연결 · AI 켜기 |
+| [0.9.x에서 0.9.3으로 업그레이드](docs/ko/upgrade-0.9.3.md) | 미리 확인할 것 · 데이터베이스 스키마 68에서 79 · 달라지는 것 · 되돌리기 |
 | [0.9.x에서 0.9.2로 업그레이드](docs/ko/upgrade-0.9.2.md) | 해야 할 일 · 다시 적용할 대상 클러스터 RBAC · 스크립트와 MCP 클라이언트에 달라지는 응답 · 가려지는 ConfigMap 값 · Helm hook 시간 제한 · 데이터베이스 스키마 61에서 68 · 되돌리기 |
 | [0.9.0에서 0.9.1로 업그레이드](docs/ko/upgrade-0.9.1.md) | 값·데이터베이스 변경 없음 · 저장해 둔 대시보드, Silence, 로그 라벨 이름에서 확인할 것 · 되돌리기 |
 | [0.8.5에서 0.9.0으로 업그레이드](docs/ko/upgrade-0.9.0.md) | 대시보드 모듈(기본 꺼짐) · 켜는 법 · 데이터베이스 스키마 43에서 61 · 역할 · 되돌리기 |

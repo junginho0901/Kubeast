@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+## [0.9.3] - 2027-01-01
+
+An Applications screen and application filters, view-only and shared dashboards with folder permissions, temporary passwords and a switch for the built-in admin, a Resources tab in Fleet, and fixes for 0.9.2. Read [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) before you upgrade.
+
 ### Added
 
 - **Application** filter on the workload, network, Gateway API, storage, configuration, security, GPU claim, cluster and CustomResourceDefinition lists, reached from an application's page and from the **No application** line ([Features](docs/features.md#filtering-a-list-by-application)). API: `GET /api/v1/cluster/applications/members` and `app=` on the Pods page.
@@ -89,7 +93,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Security
 
 - Change password, and the reset of one's own password, save only while the account is as it was read, so a reset an administrator makes at the same moment stands. A request that finds the account changed is answered 409 (`changed_meanwhile`) and changes nothing. A session refresh that runs at the same moment as a password reset no longer keeps that session signed in.
-- A role change in the "Cluster access" screens could drop the grant's namespace limit, leaving it for the whole cluster, when it was made while the grants were still being read or just after the limit was set. The screens now save only from a read that has answered, and neither **Add** nor a row that showed **No access** saves over a role the person already has there. The upgrade does not put a dropped limit back: check the people you limit to namespaces once ([Upgrading from 0.9.x](docs/upgrade-0.9.3.md#check-grants-limited-to-namespaces)).
+- From 0.7.0 to 0.9.2, a role change in the "Cluster access" screens could drop the grant's namespace limit, leaving it for the whole cluster, when it was made before the screen had read the person's grants, or while it still showed older ones, for example after another administrator set the namespaces. **Add** in a cluster's access window could do the same to a person who already had a role there, and a change of the namespaces could save an earlier role again. The screens now read the person's access from the server again before they save. The upgrade does not put a dropped limit back, and a page opened before the upgrade can still remove one: when every frontend pod runs 0.9.3, have every administrator reload the open pages, then check the people you limit to namespaces once ([Upgrading from 0.9.x](docs/upgrade-0.9.3.md#check-grants-limited-to-namespaces)).
 - An AI or MCP delete that named a group of types, such as `all`, could remove objects of types the approval card did not name, some of them outside its namespace. A type written with its API group, as `<name>.<group>`, could also reach another type than the one on the card, a cluster-wide one included. Writes (delete, patch, scale, label, annotate, rollout) now name each type in full, such as `pods.v1.` or `deployments.apps`, so the change reaches the type that was meant. A category, or a word the cluster lists as no type, is refused with or without a namespace; call again with the types named (`<plural>.<group>` for a custom one). A type named with its group is taken only as the cluster's list of kinds holds it (plural, kind or short name, with the whole group; the start of a group's name such as `clusterroles.rbac` is refused), and kubectl gets the listed `<plural>.<version>.<group>`. The result of a write of a custom type says which type it ran on and whether it is cluster-wide, and a delete of every object of a type decides this from a list read for that call.
 - The gateway no longer passes cookies to the frontend's static files.
 - With `auth.cookieSecure` on, the `__Host-` cookie cannot be set or replaced by another host of the same site.
@@ -1671,6 +1675,7 @@ Read [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) first. Some installs
 - A redirect from a Service that Kubeast reads through a cluster's API server is followed only on that API server ([GHSA-2hh4-6h6c-6979](https://github.com/junginho0901/Kubeast/security/advisories/GHSA-2hh4-6h6c-6979)). Up to 0.7.7 such a redirect could carry the cluster's credential to another host: when a Prometheus, OpenCost, Hubble Relay or Calico Whisker Service answered a read with a redirect to another host, Kubeast followed it and sent that host the cluster's credential, when it is a token, and the headers that name the signed-in person. This needed someone who could change what answers behind such a Service, or create a Service and a pod where Kubeast looks for one: for Prometheus when Kubeast finds it itself, and for OpenCost in `opencost`, `kubecost`, `monitoring` or `cost`. Where that was possible, replace the token in that cluster's kubeconfig and revoke the old one; the advisory says which credentials need nothing.
 - `go.opentelemetry.io/otel/trace` 1.47.0 in tool-server's kubectl module (GHSA-q7gw-24fr-5p69).
 
+[0.9.3]: https://github.com/junginho0901/Kubeast/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/junginho0901/Kubeast/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/junginho0901/Kubeast/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/junginho0901/Kubeast/compare/v0.8.5...v0.9.0
