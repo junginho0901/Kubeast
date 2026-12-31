@@ -50,6 +50,8 @@ type podShared struct {
 	// the owner's API group, and the annotations an application is read from (rgMarks joined by refSeparator), for the
 	// Applications screen
 	ownerGroup, marks string
+	// the GPUs the pod asks for of each company (gpuCountsOf), for the GPU screens
+	gpus gpuCounts
 }
 
 const refSeparator = "\x1f"
@@ -122,7 +124,7 @@ func (in *interner) share(v podShared) *podShared {
 	if v == noShared {
 		return nil
 	}
-	v = podShared{in.get(v.generateName), in.get(v.workloadKind), in.get(v.workloadName), in.get(v.configMaps), in.get(v.secrets), in.get(v.ownerGroup), in.get(v.marks)}
+	v = podShared{in.get(v.generateName), in.get(v.workloadKind), in.get(v.workloadName), in.get(v.configMaps), in.get(v.secrets), in.get(v.ownerGroup), in.get(v.marks), v.gpus}
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	if p, ok := in.shared[v]; ok {
@@ -174,7 +176,7 @@ func toPodRow(p *corev1.Pod, in *interner) *podRow {
 	r.cpuLimitMilli, r.memLimitBytes = podLimits(p)
 	r.labels = in.get(podLabelPairs(p.Labels))
 	cms, secrets := podrow.ReferenceNames(&p.Spec)
-	shared := podShared{generateName: p.GenerateName, configMaps: strings.Join(cms, refSeparator), secrets: strings.Join(secrets, refSeparator)}
+	shared := podShared{generateName: p.GenerateName, configMaps: strings.Join(cms, refSeparator), secrets: strings.Join(secrets, refSeparator), gpus: gpuCountsOf(p)}
 	if w, ok := agentWorkload(p); ok {
 		shared.workloadKind, shared.workloadName = w.Kind, w.Name
 	}
