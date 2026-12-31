@@ -345,6 +345,8 @@ func statusForError(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, auth.ErrNoPerson):
 		return http.StatusInternalServerError
+	case errors.Is(err, k8s.ErrClusterUnreached):
+		return http.StatusServiceUnavailable
 	case errors.As(err, &costCheck):
 		return costCheck.Status
 	case errors.Is(err, errSignedOut), errors.Is(err, k8s.ErrNoUser):

@@ -157,7 +157,7 @@ func (s *Service) newestEventsRead(ctx context.Context, namespace string, opts m
 			return nil
 		}
 		readAgeOf(ctx).readAnew()
-		return eachEventPage(ctx, s.clientsetCtx(ctx), ns, opts, func(e *corev1.Event) {
+		err = eachEventPage(ctx, s.clientsetCtx(ctx), ns, opts, func(e *corev1.Event) {
 			if !cutoff.IsZero() && eventTimestamp(*e).Before(cutoff) {
 				return
 			}
@@ -169,6 +169,8 @@ func (s *Service) newestEventsRead(ctx context.Context, namespace string, opts m
 				keep.add(e)
 			}
 		})
+		readAgeOf(ctx).answered(err)
+		return err
 	})
 	if err != nil {
 		return nil, eventCounts{}, nil, err
@@ -340,6 +342,7 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 	} else {
 		readAgeOf(ctx).readAnew()
 		w, err = s.sharedEventWindow(ctx, b, namespace, opts, limit, eventType)
+		readAgeOf(ctx).answered(err)
 	}
 	if apierrors.IsForbidden(err) {
 		b.eventsRefused.Store(namespace, time.Now().Add(accessCheckTTL()))

@@ -83,6 +83,9 @@ type followers struct {
 	kinds  map[string]*follower
 	not    map[string]time.Time // kind → not started before
 	small  map[string]bool      // of not: only because the list was one page
+
+	confirmed time.Time     // when the cluster was last known to answer
+	check     *clusterCheck // the last one asked (timeline_now.go)
 }
 
 // follower is one kind followed. Its fields are under followers.mu, but for progress.
@@ -103,12 +106,14 @@ type follower struct {
 	reading  bool          // everything is read again beside table
 	waiting  int           // waiting for a first read without asking again
 	stopIdle func() bool
+	heard    atomic.Int64 // when the watch last gave a change
 }
 
 // ask is the followed table of src's kind, only for a caller whose review of that list has passed. start starts one
 // where there is none. A table with a zero readAt is as of now, one with a readAt as of when its watch broke off; off
 // says to read as without it. err is *StillReading or ctx's.
 func (f *followers) ask(ctx context.Context, age *readAge, src followSource, start bool) (t followTable, readAt time.Time, off bool, err error) {
+	waited := false // the cluster was waited for, so a list as of now came while this asking did
 	for {
 		f.mu.Lock()
 		if !f.on || f.closed {
@@ -132,6 +137,9 @@ func (f *followers) ask(ctx context.Context, age *readAge, src followSource, sta
 		if table != nil {
 			now := keptNow()
 			if broken.IsZero() || (!healed.IsZero() && now.Sub(healed) >= followSettle) {
+				if waited {
+					age.answered(nil)
+				}
 				return table, readAt, false, nil
 			}
 			switch off := now.Sub(broken); {
@@ -169,8 +177,10 @@ func (f *followers) ask(ctx context.Context, age *readAge, src followSource, sta
 		f.mu.Lock()
 		same, table, one, failed := f.kinds[src.kind] == w, w.table, w.one, w.err
 		f.mu.Unlock()
+		waited = true
 		switch {
 		case one != nil:
+			age.answered(nil)
 			return one, readAt, false, nil
 		case failed != nil && !cacheRefused(failed):
 			return nil, readAt, false, failed
@@ -681,6 +691,7 @@ func (f *followers) follow(ctx context.Context, src followSource, w *follower, t
 			up()
 			since := keptNow()
 			clean, gone := f.take(ctx, events, table, &version, &lastHeard, func() {
+				w.heard.Store(keptNow().UnixNano())
 				u, ok := table.(interface{ unusable() bool })
 				if seen++; (seen%1000 == 0 || ok && u.unusable()) && !f.size(src.kind, w, table) {
 					f.end(src.kind, w, "too_large", followTooLargeFor)

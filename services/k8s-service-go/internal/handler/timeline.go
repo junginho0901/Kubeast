@@ -71,6 +71,7 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 	withEnded := queryParamBool(r, "with_ended", false)
 	if withEnded {
 		h.svc.MarkTimelineEnded(ctx, result, time.Now())
+		result.SayAsOf()
 	}
 
 	if keep := timelineKeepFor(result, withEnded, time.Now()); keep > 0 {
@@ -112,6 +113,7 @@ func (h *Handler) sharedTimeline(w http.ResponseWriter, r *http.Request, namespa
 		if err != nil {
 			return nil, false, err
 		}
+		result.SayAsOf()
 		return result, result.Summary["rollouts_error"] == nil && result.Summary["not_read_in"] == nil, nil
 	})
 }
@@ -143,6 +145,7 @@ func (h *Handler) GetResourceTimeline(w http.ResponseWriter, r *http.Request) {
 	}
 	if queryParamBool(r, "with_ended", false) {
 		h.svc.MarkTimelineEnded(ctx, result, time.Now())
+		result.SayAsOf()
 	}
 
 	h.svc.Cache().Set(ctx, cacheKey, result, 30*time.Second)

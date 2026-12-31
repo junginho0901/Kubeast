@@ -53,6 +53,14 @@ type followAPI struct {
 	hangWatch  bool     // watches are not answered at all
 
 	onList func(user, namespace string) // called as a list is asked from its start
+
+	silent   chan struct{} // while set no request is answered; closed, they are dropped
+	bigApps  bool          // the apps lists take two pages, so they are followed, and may be listed by everyone
+	appsCode int           // the apps lists are answered with it while set
+	ownCode  bool          // appsCode as from in front of the API server: without its Audit-ID
+	slow     time.Duration // lists of one item wait it
+	checks   int           // lists of one item (checkTarget)
+	asked    int           // requests received
 }
 
 type followChange struct {
@@ -147,6 +155,21 @@ func (a *followAPI) counts() (first, watches int) {
 func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	user := r.Header.Get(auth.HeaderImpersonateUser)
 	w.Header().Set("Content-Type", "application/json")
+	a.mu.Lock()
+	a.asked++
+	silent := a.silent
+	if strings.HasSuffix(r.URL.Path, "/controllerrevisions") && r.URL.Query().Get("limit") == "1" {
+		a.checks++
+	}
+	a.mu.Unlock()
+	if silent != nil {
+		select {
+		case <-silent:
+			panic(http.ErrAbortHandler)
+		case <-r.Context().Done():
+			return
+		}
+	}
 	if strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews") {
 		body, _ := io.ReadAll(r.Body)
 		review := &authorizationv1.SelfSubjectAccessReview{}
@@ -160,19 +183,41 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		may := a.may
 		a.reviews = append(a.reviews, strings.Join([]string{user, ra.Verb, ra.Group, ra.Resource, ra.Namespace}, " "))
 		a.mu.Unlock()
-		review.Status.Allowed = ra.Resource == "events" && may(user, ra.Namespace)
+		a.mu.Lock()
+		apps := a.bigApps && ra.Group == "apps"
+		a.mu.Unlock()
+		review.Status.Allowed = (ra.Resource == "events" || apps) && may(user, ra.Namespace)
 		writeJSON(w, review)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/apis/apps/") {
 		a.mu.Lock()
-		refused := a.noApps
+		refused, big, code, front, slow := a.noApps, a.bigApps, a.appsCode, a.ownCode, a.slow
 		a.mu.Unlock()
+		if slow > 0 && r.URL.Query().Get("limit") == "1" {
+			time.Sleep(slow)
+		}
+		if code != 0 {
+			if !front {
+				w.Header().Set("Audit-Id", "1")
+			}
+			writeStatus(w, code, "InternalError", "apps failed")
+			return
+		}
 		if refused {
 			writeStatus(w, http.StatusForbidden, "Forbidden", "apps is forbidden")
 			return
 		}
-		writeJSON(w, map[string]any{"metadata": map[string]string{}, "items": []any{}})
+		meta := map[string]string{"resourceVersion": "1"}
+		switch q := r.URL.Query(); {
+		case big && q.Get("watch") == "true":
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		case big && q.Get("continue") == "" && q.Get("limit") != "1":
+			meta["continue"] = "more"
+		}
+		writeJSON(w, map[string]any{"metadata": meta, "items": []any{}})
 		return
 	}
 	namespace := ""
@@ -326,6 +371,9 @@ func following(t *testing.T, events int) *followSetup {
 	cfg := &rest.Config{Host: srv.URL, QPS: -1}
 	cache, person := rest.CopyConfig(cfg), rest.CopyConfig(cfg)
 	cache.Impersonate = rest.ImpersonationConfig{UserName: overviewCacheUser}
+	cache.Wrap(func(rt http.RoundTripper) http.RoundTripper {
+		return answerNotice{base: rt, id: clusterOf(wideCaller("x@example.com"))}
+	})
 	wrapPerson(person, "test")
 	clientOf := func(c *rest.Config) *kubernetes.Clientset {
 		k, err := kubernetes.NewForConfig(c)

@@ -284,10 +284,13 @@ func (k *keptWindows[T]) do(ctx context.Context, key string, size func(T) int64,
 		r, ok, err = k.late(ctx, key, size, read)
 	}
 	if age := readAgeOf(ctx); !ok && err == nil && age != nil && age.progress {
-		r, ok, err = k.first(ctx, age, key, size, read)
+		if r, ok, err = k.first(ctx, age, key, size, read); ok {
+			age.fresh(r.readAt, err)
+		}
 	}
 	if !ok && err == nil {
 		r, _, err = k.reads.Do(ctx, key, k.reader(key, false, size, read))
+		readAgeOf(ctx).fresh(r.readAt, err)
 	}
 	if err != nil {
 		var none T
@@ -402,6 +405,7 @@ func (k *keptWindows[T]) late(ctx context.Context, key string, size func(T) int6
 		}
 		select { // the new one before the old when both are there
 		case <-a.done:
+			age.fresh(a.got.readAt, a.err)
 			if a.err == nil {
 				return a.got, true, nil
 			}
@@ -528,6 +532,31 @@ type readAge struct {
 	readAt, until time.Time
 	anew, older   bool
 	live          bool // it holds a followed list, made anew at every asking
+	reached       bool // the cluster answered one of its reads while it waited
+}
+
+// answered notes a list the cluster gave while this asking waited for it. An error says nothing: one from in front of
+// the API server looks like its own (checkTarget tells them apart).
+func (a *readAge) answered(err error) {
+	if a == nil || err != nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.reached = true
+}
+
+// fresh is answered for what a shared read gave: one kept from before this asking says nothing of the cluster now.
+func (a *readAge) fresh(readAt time.Time, err error) {
+	if a != nil && (readAt.IsZero() || !readAt.Before(a.asked)) {
+		a.answered(err)
+	}
+}
+
+func (a *readAge) wasReached() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.reached
 }
 
 // followed notes a followed list: as of now with a zero readAt, else as of when its watch broke off.
@@ -557,12 +586,10 @@ func WithLateReads(ctx context.Context) context.Context {
 }
 
 func withReadAge(ctx context.Context) (context.Context, *readAge) {
-	a := &readAge{}
-	if ctx.Value(lateReadsKey{}) != nil {
-		a.takesLate, a.asked = true, keptNow()
-	}
+	a := &readAge{asked: keptNow()}
+	a.takesLate = ctx.Value(lateReadsKey{}) != nil
 	if ctx.Value(progressReadsKey{}) != nil {
-		a.progress, a.asked, a.wait = true, keptNow(), keptFirstWait
+		a.progress, a.wait = true, keptFirstWait
 	}
 	return context.WithValue(ctx, readAgeKey{}, a), a
 }

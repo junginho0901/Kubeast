@@ -227,6 +227,16 @@ test.describe('the response comparison', () => {
     expect(match('/x', '$.l[b].key'), 'nothing said of the difference').toBeNull()
   })
 
+  test('the Timeline rule takes only a read_at the new build no longer gives', () => {
+    const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'response-diff-ignore.json'), 'utf8')) as { rules: IgnoreRule[] }
+    const match = compileRules(file.rules)
+    const taken = (cell: string, kind: Difference['kind']) => !!match('/api/v1/cluster/timeline', cell, '', '200', '', false, false, { cell, kind, old: 'a', new: 'b' })
+    expect(taken('$.summary.read_at', 'removed')).toBe(true)
+    expect(taken('$.summary.read_at', 'changed')).toBe(false)
+    expect(taken('$.summary.read_at', 'added')).toBe(false)
+    expect(taken('$.summary.newer_not_ready', 'added')).toBe(false)
+  })
+
   test('a rule that takes in $status names the status the new build answers, or it is refused', () => {
     expect(() => compileRules([{ route: 'x', cell: '.', why: 'z', pr: '#1' }])).toThrow(/names newStatus/)
     expect(() => compileRules([{ route: 'x', cell: '^\\$status$', why: 'z', pr: '#1' }])).toThrow(/names newStatus/)

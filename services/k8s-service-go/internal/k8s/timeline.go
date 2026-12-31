@@ -37,6 +37,20 @@ type TimelineResult struct {
 	ReadAnew bool `json:"-"`
 	// Live says it holds a followed list (follow.go): the next asking is answered anew.
 	Live bool `json:"-"`
+	// AsOf is when an answer of followed lists with no read_at was made; SayAsOf writes it on one kept to be given again.
+	AsOf time.Time `json:"-"`
+}
+
+// SayAsOf notes on an answer that will be given again since when it is, unless it already says.
+func (r *TimelineResult) SayAsOf() {
+	if r.AsOf.IsZero() || r.Summary["read_at"] != nil {
+		return
+	}
+	at := r.AsOf.UTC().Format(time.RFC3339)
+	r.Summary["read_at"] = at
+	if window, ok := r.Summary["time_range"].(map[string]interface{}); ok {
+		window["end"] = at
+	}
 }
 
 // GetNamespaceTimeline returns events and rollout history for a namespace within the given time window; eventType
@@ -95,6 +109,9 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	case errors.As(rolloutsErr, &rolloutsReading):
 		return nil, &StillReading{}
 	}
+	if err := s.sayWhen(ctx, age); err != nil {
+		return nil, err
+	}
 	res := buildTimelineResult(events, counts, rollouts, rolloutsErr, cutoff, eventType)
 	// what some namespaces of a limited grant refused is in neither the counts nor the lists
 	partly := map[string]string{}
@@ -111,6 +128,9 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	}
 	res.Live = age.isLive()
 	readAt, until, anew := age.when()
+	if res.Live && readAt.IsZero() {
+		res.AsOf = s.asOf(ctx, age)
+	}
 	if !readAt.IsZero() {
 		res.Summary["read_at"] = readAt.UTC().Format(time.RFC3339)
 		// the answer holds what was there then, so its window ends there, not now
