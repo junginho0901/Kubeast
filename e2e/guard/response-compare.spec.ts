@@ -137,6 +137,13 @@ test.describe('the response comparison', () => {
     expect(clusterOf('/api/v1/cluster/metrics/pods?namespace=web&cluster=self')).toBe('self')
   })
 
+  test('a rule with kind takes only the differences of that kind', () => {
+    const match = compileRules([{ route: '^/x$', cell: '^\\$\\.a$', kind: 'removed', why: 'because', pr: '#1' }])
+    const of = (kind: Difference['kind']) => match('/x', '$.a', '', '', '', false, false, { cell: '$.a', kind, old: '1', new: null })
+    expect(of('removed')?.pr).toBe('#1')
+    expect(of('changed')).toBeNull()
+  })
+
   test('a rule with rowsLeftOut takes an answer that is the old one with rows left out, and no other', () => {
     const event = (reason: string, count = 1) => ({ type: 'Normal', reason, message: `${reason} m`, source: 'kubelet', count })
     const old = answer([event('RegisteredNode'), event('Starting'), event('Rebooted'), event('NodeHasSufficientMemory', 8)])
