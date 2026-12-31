@@ -67,7 +67,7 @@ func expectKeys(t *testing.T, nodes map[string]rgNode, want kv) {
 func TestResourceGraphAppInherited(t *testing.T) {
 	res := &rgResources{
 		deployments: []appsv1.Deployment{{ObjectMeta: appMeta("web", nil, tracking("shop", "apps", "Deployment", "shop", "web"))}},
-		replicaSets: []appsv1.ReplicaSet{{ObjectMeta: appMeta("web-1", nil, nil)}},
+		replicaSets: []rgReplicaSet{{ObjectMeta: appMeta("web-1", nil, nil)}},
 		pods:        appPods(12, "ReplicaSet", "web-1", func(_ int, p *corev1.Pod) { p.Labels[lInstance] = "other" }),
 	}
 	res.replicaSets[0].OwnerReferences = controlledBy("apps/v1", "Deployment", "web")
@@ -151,7 +151,7 @@ func TestResourceGraphClaimsOfStatefulSets(t *testing.T) {
 func TestResourceGraphAppOfAnOwnerNotListed(t *testing.T) {
 	ann := tracking("shop", "apps", "Deployment", "shop", "web")
 	res := &rgResources{
-		replicaSets: []appsv1.ReplicaSet{{ObjectMeta: appMeta("web-1", kv{lName: "other"}, ann)}},
+		replicaSets: []rgReplicaSet{{ObjectMeta: appMeta("web-1", kv{lName: "other"}, ann)}},
 		pods:        appPods(1, "ReplicaSet", "web-1", func(_ int, p *corev1.Pod) { p.Labels[lName] = "other" }),
 		forbidden:   []string{"Deployment"},
 	}
@@ -165,7 +165,7 @@ func TestResourceGraphAppThroughAnUndrawnOwner(t *testing.T) {
 	zero := int32(0)
 	res := &rgResources{
 		deployments: []appsv1.Deployment{{ObjectMeta: appMeta("web", kv{lName: "web"}, nil)}},
-		replicaSets: []appsv1.ReplicaSet{{ObjectMeta: appMeta("web-old", nil, nil), Spec: appsv1.ReplicaSetSpec{Replicas: &zero}}},
+		replicaSets: []rgReplicaSet{{ObjectMeta: appMeta("web-old", nil, nil), Spec: rgReplicaSetSpec{Replicas: &zero}}},
 		pods: appPods(1, "ReplicaSet", "web-old", func(_ int, p *corev1.Pod) {
 			p.Labels[lName] = "stale"
 			now := metav1.Now()
@@ -226,7 +226,7 @@ func TestResourceGraphGroupInstanceLabel(t *testing.T) {
 	} {
 		res := &rgResources{
 			deployments: []appsv1.Deployment{{ObjectMeta: appMeta("web", kv{lInstance: "x"}, nil)}},
-			replicaSets: []appsv1.ReplicaSet{{ObjectMeta: appMeta("web-1", nil, nil)}},
+			replicaSets: []rgReplicaSet{{ObjectMeta: appMeta("web-1", nil, nil)}},
 			pods: appPods(12, "ReplicaSet", "web-1", func(i int, p *corev1.Pod) {
 				if tc.labelled(i) {
 					p.Labels[lInstance] = "x"
@@ -327,7 +327,7 @@ func TestResourceGraphNamesOnlyWhatItDraws(t *testing.T) {
 	outside.Namespace = "payments"
 	res := &rgResources{
 		deployments: []appsv1.Deployment{outside},
-		replicaSets: []appsv1.ReplicaSet{{ObjectMeta: appMeta("old", kv{lName: "undrawn-app"}, nil), Spec: appsv1.ReplicaSetSpec{Replicas: &zero}}},
+		replicaSets: []rgReplicaSet{{ObjectMeta: appMeta("old", kv{lName: "undrawn-app"}, nil), Spec: rgReplicaSetSpec{Replicas: &zero}}},
 		pvs: []corev1.PersistentVolume{{ObjectMeta: metav1.ObjectMeta{Name: "pv"},
 			Spec: corev1.PersistentVolumeSpec{ClaimRef: &corev1.ObjectReference{Namespace: "payments", Name: "data"}}}},
 		pvcs: []corev1.PersistentVolumeClaim{{ObjectMeta: metav1.ObjectMeta{Namespace: "payments", Name: "data", Labels: kv{lName: "payments-claim-app"}}}},
@@ -344,7 +344,7 @@ func BenchmarkResourceGraphGrouping(b *testing.B) {
 	for i := 0; i < 500; i++ {
 		name := fmt.Sprintf("web-%03d", i)
 		res.deployments = append(res.deployments, appsv1.Deployment{ObjectMeta: appMeta(name, kv{lName: fmt.Sprintf("app-%02d", i%100)}, nil)})
-		rs := appsv1.ReplicaSet{ObjectMeta: appMeta(name+"-1", nil, nil)}
+		rs := rgReplicaSet{ObjectMeta: appMeta(name+"-1", nil, nil)}
 		rs.OwnerReferences = controlledBy("apps/v1", "Deployment", name)
 		res.replicaSets = append(res.replicaSets, rs)
 		res.pods = append(res.pods, appPods(2, "ReplicaSet", name+"-1", nil)...)

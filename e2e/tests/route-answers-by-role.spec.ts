@@ -22,10 +22,66 @@ const SECRET_VALUE = `e2e-byrole-value-${Date.now().toString(36)}`
 const OTHER_NS = `${NS}-other`
 const OTHER_NAME = `e2e-byrole-unseen-${Date.now().toString(36)}`
 const APP = 'e2e-byrole-app'
+// one Argo CD application and one pod label in both namespaces
+const ARGO_APP = 'e2e-byrole-argo'
+const SHARED_LABEL = 'e2e-byrole-shared'
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-byrole-')), 'kubeconfig')
 fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+const kubectl = (args: string[], input?: string) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], input }).trim()
+const WORKLOADS = [['Deployment', ''], ['StatefulSet', '-sts'], ['DaemonSet', '-ds']] as const
+function workload(kind: string, ns: string, name: string) {
+  const labels = { app: name, 'app.kubernetes.io/part-of': APP, [SHARED_LABEL]: 'yes' }
+  return {
+    apiVersion: 'apps/v1', kind,
+    metadata: { name, namespace: ns, labels, annotations: { 'argocd.argoproj.io/tracking-id': `${ARGO_APP}:apps/${kind}:${ns}/${name}` } },
+    spec: {
+      selector: { matchLabels: { app: name } }, ...(kind === 'StatefulSet' ? { serviceName: name } : {}),
+      template: { metadata: { labels }, spec: { containers: [{ name: 'pause', image: 'registry.k8s.io/pause:3.10' }] } },
+    },
+  }
+}
+
+// What one of these list answers holds: the objects it names, their namespaces and its counts.
+type Listed = {
+  items?: { name: string; namespace: string }[]; total?: number; values?: { value: string; pods: number }[]; names?: { key: string; pods: number; values: number }[]
+  apps?: { key: string; namespace?: string; count: number }[]; none?: number; not_read?: number; namespaces_read?: number; namespaces_refused?: string[]
+}
+function listed(json: unknown): { names: string[]; namespaces: string[]; counts: unknown } {
+  const body = (json ?? {}) as Listed
+  if (body.items) return { names: body.items.map((i) => i.name).sort(), namespaces: [...new Set(body.items.map((i) => i.namespace))].sort(), counts: body.total }
+  if (body.values) return { names: body.values.map((v) => v.value).sort(), namespaces: [], counts: [body.total, body.values] }
+  if (body.names) return { names: body.names.map((n) => n.key).sort(), namespaces: [], counts: [body.total, body.names] }
+  // the members of pods: the applications and their counts, no rows
+  const apps = (body.apps ?? []).filter((a) => a.count > 0)
+  return {
+    names: apps.map((a) => a.key).sort(),
+    namespaces: [...new Set(apps.flatMap((a) => (a.namespace ? [a.namespace] : [])))].sort(),
+    counts: [apps.map((a) => `${a.key} ${a.count}`).sort(), body.none, body.not_read],
+  }
+}
+// The pods of what both namespaces hold: the Argo CD application's in the members, the shared label's in the label names.
+function sharedPods(json: unknown): number {
+  const body = (json ?? {}) as Listed
+  return (body.apps?.find((a) => a.key.includes(ARGO_APP))?.count ?? 0) + (body.names?.find((n) => n.key === SHARED_LABEL)?.pods ?? 0)
+}
+// Why an answer is not the one of a reader held to NS; `own` is what the admin is answered when asking for NS alone.
+function notHeld(route: string, got: Answer, own: Answer): string[] {
+  if (got.status !== 200 || own.status !== 200) return [`${got.status}, the admin asking for the namespace ${own.status}`]
+  const out: string[] = []
+  const theirs = listed(got.json)
+  if (got.text.includes(OTHER_NAME) || got.text.includes(OTHER_NS)) out.push('names something of a namespace outside the grant')
+  if (!theirs.names.some((n) => n.includes('e2e-byrole'))) out.push('holds nothing of its own namespace')
+  if (theirs.namespaces.some((n) => n !== NS)) out.push(`rows of ${theirs.namespaces.join(' ')}`)
+  if (JSON.stringify(theirs) !== JSON.stringify(listed(own.json))) out.push('other names or counts than the namespace holds')
+  const read = got.json as Listed
+  if (WORKLOAD_PAGES.test(route) && (read.namespaces_read !== 1 || read.namespaces_refused !== undefined)) out.push('did not read its one namespace and no other')
+  return out
+}
+// The answer no grant narrows holds what is outside NS: the other namespace's names, or more pods of what both hold.
+function holdsOutside(whole: Answer, own: Answer): boolean {
+  return whole.status === 200 && own.status === 200 && (whole.text.includes(OTHER_NAME) || sharedPods(whole.json) > sharedPods(own.json))
+}
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 const SECRET_NAMES = new Set([
@@ -38,6 +94,7 @@ const cutChanges = (admin: unknown) => {
   const s = (admin as { summary?: { changes_total?: number; changes_shown?: number } } | undefined)?.summary
   return (s?.changes_total ?? 0) > (s?.changes_shown ?? 0)
 }
+const WORKLOAD_PAGES = /^\/api\/v1\/cluster\/(deployments|statefulsets|daemonsets)\/page\?/
 // Cells a reader's answer has about the reader alone (its grants, what it was refused), which the admin's answer has empty.
 const OWN: { route: RegExp; cell: RegExp; why: string; when?: (admin: unknown) => boolean }[] = [
   { route: /^\/api\/v1\/auth\/me\?/, cell: /^\$\.(cluster_namespaces|cluster_roles|permissions_matrix)\./, why: "the reader's own grants on each cluster" },
@@ -52,6 +109,7 @@ const OWN: { route: RegExp; cell: RegExp; why: string; when?: (admin: unknown) =
   { route: /\/gateway-policies(\/all)?\?/, cell: /^\$\.labelled_error$/, why: 'the reader may not list CRDs, so kinds registered by label were not looked for' },
   { route: /\/metrics\/top-resources\?/, cell: /^\$\.(node|pod)_metrics_(error|refused)$/, why: "the cluster's refusal of the reader's own list of metrics" },
   { route: /\/timeline\/changes\?/, cell: /^\$\.summary\.nodes_scope$/, why: 'which nodes a grant limited to namespaces is shown the changes of' },
+  { route: WORKLOAD_PAGES, cell: /^\$\.namespaces_read$/, why: 'how many namespaces a reader held to some was read from' },
   { route: /\/route-check\?/, cell: /^\$\.findings\[\]\.(kind|name)$/, why: 'the notes of what the reader was refused: the kind not listed, and the workload asked about' },
 ]
 // labelled_error, refused of the counts, kinds_not_read of the Applications answers the notes of route-check and the refused halves of top-resources may say that the reader was refused and nothing else: no object, no value, no error text.
@@ -300,9 +358,12 @@ test('a reader\'s answers hold no more fields than the admin\'s and no secret va
   kubectl(['-n', NS, 'create', 'secret', 'generic', 'e2e-byrole', `--from-literal=password=${SECRET_VALUE}`])
   kubectl(['create', 'namespace', OTHER_NS])
   for (const [ns, name] of [[NS, 'e2e-byrole'], [OTHER_NS, OTHER_NAME]]) {
-    kubectl(['-n', ns, 'create', 'deployment', name, '--image=registry.k8s.io/pause:3.10'])
+    kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items: WORKLOADS.map(([kind, suffix]) => workload(kind, ns, `${name}${suffix}`)) }))
     kubectl(['-n', ns, 'create', 'service', 'clusterip', name, '--tcp=80:80'])
     kubectl(['-n', ns, 'label', 'service', name, `app.kubernetes.io/part-of=${APP}`])
+  }
+  for (const [ns, name] of [[NS, 'e2e-byrole'], [OTHER_NS, OTHER_NAME]]) {
+    for (const [kind, suffix] of WORKLOADS) kubectl(['-n', ns, 'rollout', 'status', `${kind.toLowerCase()}/${name}${suffix}`, '--timeout=180s'])
   }
   const node = kubectl(['get', 'nodes', '-o', 'jsonpath={.items[0].metadata.name}'])
   // an admin account of this test's own: store reads are held to a person's minute, and this test spends it, which would
@@ -391,9 +452,12 @@ test('a reader\'s answers hold no more fields than the admin\'s and no secret va
 
   // A reader of one namespace reads its lists only once the cluster binds its group there; the account is new, so no
   // earlier refusal is remembered. Two Applications routes need an application's key or a resource: they are asked here.
-  // in NS, what the chart binds cluster-wide for Read (files/impersonation-rbac.yaml)
-  kubectl(['-n', NS, 'create', 'rolebinding', 'e2e-byrole-view', '--clusterrole=view', '--group=kubeast:role:read'])
-  kubectl(['-n', NS, 'create', 'rolebinding', 'e2e-byrole-cluster-reader', '--clusterrole=kubeast:cluster-reader', '--group=kubeast:role:read'])
+  // in both namespaces, what the chart binds cluster-wide for Read (files/impersonation-rbac.yaml): the cluster lets
+  // the group read the other one too, so what keeps it from the reader is its grant
+  for (const ns of [NS, OTHER_NS]) {
+    kubectl(['-n', ns, 'create', 'rolebinding', 'e2e-byrole-view', '--clusterrole=view', '--group=kubeast:role:read'])
+    kubectl(['-n', ns, 'create', 'rolebinding', 'e2e-byrole-cluster-reader', '--clusterrole=kubeast:cluster-reader', '--group=kubeast:role:read'])
+  }
   const bound: [string, string][] = [readers[0], ['Read in one namespace', await reader(request, admin, 'ns-bound', 'Member', [NS])]]
   let app: { key: string } | undefined
   await expect.poll(async () => {
@@ -410,6 +474,40 @@ test('a reader\'s answers hold no more fields than the admin\'s and no secret va
     for (const [, token] of [['admin', admin] as const, ...bound]) {
       await expect.poll(async () => (await answer(request, route, token)).status, { message: route, timeout: 60_000 }).not.toBe(202)
     }
+    await judge(route, bound, true)
+  }
+  // The lists that name no namespace, so the server holds the reader to its own: its rows, names, label values and counts.
+  let argo: { key: string } | undefined
+  await expect.poll(async () => {
+    const list = await answer(request, `/api/v1/cluster/applications?cluster=self&namespaces=${NS}&refresh=1`, bound[1][1])
+    argo = (list.json as { applications?: { key: string; name: string }[] } | undefined)?.applications?.find((a) => a.name === ARGO_APP)
+    return !!argo
+  }, { message: 'the reader of one namespace is told the Argo CD application', timeout: 60_000 }).toBeTruthy()
+  const held = [
+    '/api/v1/cluster/pods/page?cluster=self&limit=500',
+    `/api/v1/cluster/pods/page?cluster=self&limit=500&app=${encodeURIComponent(argo!.key)}`,
+    '/api/v1/cluster/pods/labels?cluster=self',
+    '/api/v1/cluster/pods/labels?cluster=self&key=app',
+    '/api/v1/cluster/deployments/page?cluster=self&limit=500',
+    '/api/v1/cluster/statefulsets/page?cluster=self&limit=500',
+    '/api/v1/cluster/daemonsets/page?cluster=self&limit=500',
+    '/api/v1/cluster/applications/members?cluster=self&resource=pods',
+  ]
+  for (const route of held) {
+    const own = `${route}&namespace=${NS}`
+    // the other way round first: the answer no grant narrows holds the other namespace's, or the look proves nothing
+    await expect.poll(async () => holdsOutside(await answer(request, route, admin), await answer(request, own, admin)), { message: `${route}: the admin's answer holds what is outside ${NS}`, timeout: 90_000 }).toBe(true)
+    // 202: the applications are still being read
+    for (const [, token] of [['admin', admin] as const, ...bound]) {
+      await expect.poll(async () => (await answer(request, route, token)).status, { message: route, timeout: 60_000 }).not.toBe(202)
+    }
+    let left: string[] = []
+    // a new object reaches the lists a moment after it is there
+    for (const until = Date.now() + 90_000; ; await new Promise((done) => setTimeout(done, 3_000))) {
+      left = notHeld(route, await answer(request, route, bound[1][1]), await answer(request, own, admin))
+      if (!left.length || Date.now() > until) break
+    }
+    for (const why of left) problems.push(`${route} Read in one namespace: ${why}`)
     await judge(route, bound, true)
   }
   // the routes of one namespace and those that were given a value, again: the reader of one namespace can read its lists now.

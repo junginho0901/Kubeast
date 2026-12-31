@@ -138,6 +138,35 @@ func (m *rgMarks) annotations(trackingAnnotation string) map[string]string {
 	}
 }
 
+// rgReplicaSet is the part of a ReplicaSet the graph reads. A cluster keeps ten old ones for each Deployment, and whole
+// they were held until every other kind was read.
+type rgReplicaSet struct {
+	metav1.ObjectMeta // name, namespace, labels, owners and the annotations that can name its application
+	Spec              rgReplicaSetSpec
+	Status            rgReplicaSetStatus
+}
+
+type rgReplicaSetSpec struct{ Replicas *int32 }
+
+type rgReplicaSetStatus struct{ Replicas, ReadyReplicas, AvailableReplicas int32 }
+
+func toRGReplicaSet(rs *appsv1.ReplicaSet, trackingAnnotation string) rgReplicaSet {
+	out := rgReplicaSet{
+		ObjectMeta: metav1.ObjectMeta{Name: rs.Name, Namespace: rs.Namespace, Labels: rs.Labels,
+			Annotations: podMarks(rs.Annotations, trackingAnnotation).annotations(trackingAnnotation)},
+		Status: rgReplicaSetStatus{Replicas: rs.Status.Replicas, ReadyReplicas: rs.Status.ReadyReplicas, AvailableReplicas: rs.Status.AvailableReplicas},
+	}
+	// a copy: a pointer into the list would keep the whole of it
+	if rs.Spec.Replicas != nil {
+		replicas := *rs.Spec.Replicas
+		out.Spec.Replicas = &replicas
+	}
+	for _, ref := range rs.OwnerReferences {
+		out.OwnerReferences = append(out.OwnerReferences, metav1.OwnerReference{APIVersion: ref.APIVersion, Kind: ref.Kind, Name: ref.Name, Controller: ref.Controller})
+	}
+	return out
+}
+
 func isTrue(b *bool) bool { return b != nil && *b }
 
 func toRGPod(p *corev1.Pod) rgPod {
@@ -255,7 +284,7 @@ type rgResources struct {
 	ingresses       []networkingv1.Ingress
 	roleBindings    []rbacv1.RoleBinding
 	serviceAccounts []corev1.ServiceAccount
-	replicaSets     []appsv1.ReplicaSet
+	replicaSets     []rgReplicaSet
 	deployments     []appsv1.Deployment
 	statefulSets    []appsv1.StatefulSet
 	daemonSets      []appsv1.DaemonSet
@@ -280,7 +309,10 @@ func (s *Service) GetResourceGraph(ctx context.Context, namespaces []string, opt
 		return cached, nil
 	}
 
-	res, err := s.fetchResourceGraphData(ctx, namespaces)
+	// kept until the answer is built and cached
+	var place graphPlace
+	defer place.done()
+	res, err := s.readResourceGraph(ctx, namespaces, &place)
 	if err != nil {
 		return nil, err
 	}

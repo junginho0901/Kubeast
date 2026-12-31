@@ -1206,6 +1206,7 @@ func TestAppSharedOneTableForACrowd(t *testing.T) {
 		t.Errorf("another: %v", err)
 	}
 	close(open)
+	appReadsEnd(t) // the read the press started ends before the next test sets its hooks
 }
 
 // T15: a ReplicaSet refused to a table's readers is not read by name for them.
@@ -1533,7 +1534,8 @@ func TestAppSharedCutsHeldAtOnce(t *testing.T) {
 	wg.Wait()
 	mu.Lock()
 	defer mu.Unlock()
-	if most > 2 || held != 0 {
+	// three places of the views, since large cuts went from one at a time to two
+	if most > 3 || held != 0 {
 		t.Errorf("%d cuts at once, %d left", most, held)
 	}
 	if waits == 0 || left != 0 {

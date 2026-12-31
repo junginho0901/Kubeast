@@ -78,7 +78,11 @@ type Shown = {
   emptyRow: boolean // a list's empty row ("No items.", "No results found." or the page's own words), no notice in it
   rows: number // table rows of more than one cell
   text: string // main's visible text
+  fleet: FleetRow[] // Fleet's rows: each says how its reads went in its own cells, with no notice testid
 }
+type FleetRow = { cluster: string; cells: Record<string, string | undefined> }
+// a Fleet cell on screen (its testid after "fleet-") and the key of the cluster's entry in the layers
+const FLEET_CELLS: Record<string, string> = { nodes: 'nodes', pods: 'pods', cpu: 'cpu', memory: 'memory', alerts: 'firing_alerts' }
 // window: a window the state was held in again (the Dashboard's Services, Storage and Optimization windows)
 type Row = { state: State; window?: string; problems: string[]; shown?: Omit<Shown, 'text' | 'ready'>; said?: Record<string, unknown>; note?: string; reads?: number }
 
@@ -295,7 +299,7 @@ const NOTICES = {
 const NOTICE_WITH_PARENT = ['node-metrics-error', 'pod-metrics-error', 'policy-reports-load-error', 'cost-load-error']
 
 async function readShown(page: Page): Promise<Shown> {
-  return page.evaluate(({ loading, notices, withParent }) => {
+  return page.evaluate(({ loading, notices, withParent, fleetCells }) => {
     const main = document.querySelector('main')
     const visible = (e: Element) => e.getClientRects().length > 0
     const text = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -315,8 +319,12 @@ async function readShown(page: Page): Promise<Shown> {
       emptyRow: oneCell.some((r) => !r.querySelector('[data-testid]') && text(r) !== '' && !text(r).includes(loading)),
       rows: rows.filter((r) => r.children.length > 1 && text(r) !== '').length,
       text: mainText,
+      fleet: all('[data-testid^="fleet-row-"]').map((r) => ({
+        cluster: r.getAttribute('data-testid')!.slice('fleet-row-'.length),
+        cells: Object.fromEntries(fleetCells.map((c) => [c, r.querySelector(`[data-testid="fleet-${c}"]`)?.textContent?.trim()])),
+      })),
     }
-  }, { loading: EN.common.loading as string, notices: NOTICES, withParent: NOTICE_WITH_PARENT })
+  }, { loading: EN.common.loading as string, notices: NOTICES, withParent: NOTICE_WITH_PARENT, fleetCells: Object.keys(FLEET_CELLS) })
 }
 
 // The words a layer uses for each meaning: a key holding something (refused: [kinds], refresh_failed: {at, reason},
@@ -387,6 +395,31 @@ const positiveIn = (v: unknown): boolean => (typeof v === 'number' ? v > 0 : Arr
 // the words the console writes itself (en.json), which are no names of the data a screen shows (shown-names.ts)
 const CONSOLE_WORDS = new Set(wordsIn(JSON.stringify(EN)))
 
+// the word every Fleet cell says in a state whose reads were all refused or all failed
+const FLEET_WORD: Partial<Record<State, string>> = { refused: EN.fleet.forbidden, 'refresh-refused': EN.fleet.forbidden, failed: EN.fleet.failed, refresh: EN.fleet.failed }
+const fleetSays = (rows: FleetRow[], word: string) => rows.length > 0 && rows.every((r) => Object.values(r.cells).every((c) => c === undefined || c === word))
+
+// Fleet: each cell on screen is what the layers give for that cluster and key, and in a refused or failed state that
+// state's word.
+function judgeFleet(state: State, rows: FleetRow[], ctx: PageContext): string[] {
+  const out: string[] = []
+  const said = (ctx.base?.data?.clusters ?? []) as Record<string, unknown>[]
+  for (const row of rows) {
+    const entry = said.find((c) => c.cluster === row.cluster)
+    for (const [cell, key] of Object.entries(FLEET_CELLS)) {
+      const shows = row.cells[cell]
+      if (entry?.[key] !== shows) out.push(`the screen shows ${cell} of ${row.cluster} as "${shows}"; the layers say "${String(entry?.[key])}"`)
+      const word = FLEET_WORD[state]
+      // no alerts cell while the alert inbox is off
+      if (word && shows !== word && !(cell === 'alerts' && shows === undefined)) out.push(`${cell} of ${row.cluster} shows "${shows}", not "${word}"`)
+    }
+  }
+  return out
+}
+
+// The Secrets table's own refusal row says "Secrets"; the kind the banner and the layers name is "Secret".
+const kindAsNamed = (notice: string) => notice.replace(EN.secretsPage.forbidden, EN.common.forbiddenEmpty.replace('{{resource}}', 'Secret'))
+
 // What the layers fail to say of what the screen shows, by the one rule.
 function judge(state: State, shown: Shown, ctx: PageContext, mustServe = false, noRead = false, before: string[] | null = null): string[] {
   const out: string[] = []
@@ -397,8 +430,10 @@ function judge(state: State, shown: Shown, ctx: PageContext, mustServe = false, 
     for (const k of kinds) if (!named.includes(flat(k))) out.push(`the screen names ${k} as ${what}; the layer saying ${what} does not`)
   }
 
+  const fleet = shown.fleet.length > 0
+  if (fleet) out.push(...judgeFleet(state, shown.fleet, ctx))
   if (shown.refused.length) {
-    const kinds = kindsNamed(shown.refused, REFUSAL)
+    const kinds = kindsNamed(shown.refused.map(kindAsNamed), REFUSAL)
     const layers = saying(ctx, 'refused')
     if (layers.length) namesEach(layers, kinds, 'refused')
     else if (!sayItsSentence(sentences(shown.refused, REFUSAL))) out.push(`the screen says no permission (${kinds.join(', ') || shown.refused[0]}); no layer says refused`)
@@ -421,8 +456,9 @@ function judge(state: State, shown: Shown, ctx: PageContext, mustServe = false, 
     // The data was shown, then a Refresh was refused (403) or, after that, answered 502: the data is down as on a first read
     // that was refused. The screen says so, holds no row, no card or list that names what it showed, and the layers hold none of
     // it either (by names, not by whether the summary changed: some screens' summary is a sentence that holds no data).
-    if (state === 'refresh-502' ? shown.failed.length + shown.refused.length === 0 : !shown.refused.length) out.push(`the Refresh was answered ${state === 'refresh-502' ? '502 after a 403 and the screen shows no notice' : '403 and the screen does not say no permission'}`)
-    if (shown.rows > 0) out.push(`the screen keeps ${shown.rows} row(s) of the data it showed before`)
+    // Fleet's rows are the cluster list, which is not stood in, and its cells say the refusal (judgeFleet)
+    if (!fleet && (state === 'refresh-502' ? shown.failed.length + shown.refused.length === 0 : !shown.refused.length)) out.push(`the Refresh was answered ${state === 'refresh-502' ? '502 after a 403 and the screen shows no notice' : '403 and the screen does not say no permission'}`)
+    if (!fleet && shown.rows > 0) out.push(`the screen keeps ${shown.rows} row(s) of the data it showed before`)
     const layersText = JSON.stringify(readLayers(ctx))
     for (const name of namesHeld(before ?? [], shown.text)) out.push(`the screen still shows "${name}" of the data it showed before`)
     for (const name of namesHeld(before ?? [], layersText)) out.push(`a layer still holds "${name}" of the data the screen showed before`)
@@ -446,7 +482,7 @@ function judge(state: State, shown: Shown, ctx: PageContext, mustServe = false, 
   }
   // A refused or failed read the screen shows no notice of: a layer must say refused or failed (either word: a 403 is a failed read
   // to a layer that does not tell who may not), unless the screen reads nothing it shows (readsNothing, with its reason)
-  if ((state === 'refused' || state === 'failed') && !notice && !noRead && !saying(ctx, 'refused').length && !saying(ctx, 'failed').length) {
+  if ((state === 'refused' || state === 'failed') && !fleet && !notice && !noRead && !saying(ctx, 'refused').length && !saying(ctx, 'failed').length) {
     out.push(`every read of the screen answered ${state} and the screen shows no notice of it; no layer says refused or failed (an unknown notice is to be added to NOTICES, or the screen is to be listed in readsNothing with a reason)`)
   }
   if (state === 'data') {
@@ -474,7 +510,7 @@ function judge(state: State, shown: Shown, ctx: PageContext, mustServe = false, 
   return out
 }
 
-const brief = ({ refused, failed, notServed, emptyRow, rows }: Shown) => ({ refused, failed, notServed, emptyRow, rows })
+const brief = ({ refused, failed, notServed, emptyRow, rows, fleet }: Shown) => ({ refused, failed, notServed, emptyRow, rows, fleet })
 const briefSaid = (ctx: PageContext) => ({
   base: ctx.base ? ctx.base.summary : null,
   overlays: ctx.overlays.map((o) => o.source),
@@ -525,7 +561,7 @@ async function holdRefresh(page: Page, sent: PageContext[], screenPath: string, 
   let came = false
   while (!came && Date.now() < until) {
     const now = await readShown(page)
-    came = [...now.failed, ...now.refused].some((t) => marksIn(t).length > 0 || !was.has(t))
+    came = [...now.failed, ...now.refused].some((t) => marksIn(t).length > 0 || !was.has(t)) || fleetSays(now.fleet, FLEET_WORD[state] ?? '')
     if (!came) await page.waitForTimeout(400)
   }
   let row: Row
@@ -664,6 +700,11 @@ test.describe('the floating chat is sent what each screen shows', () => {
         await prepareScreen(page, href)
         rows.push(await holdState(page, sent, screenPath, 'not-installed', answering))
         await answering.lift()
+      }
+
+      // Fleet keeps a row per cluster whatever its reads answered
+      if (screenPath === '/fleet') {
+        for (const r of rows) if (r.shown && r.shown.rows !== rows[0].shown?.rows) r.problems.push(`the screen shows ${r.shown.rows} row(s); with the cluster's answer ${rows[0].shown?.rows}`)
       }
 
       await test.info().attach('ai-layers.json', { body: JSON.stringify({ href, cluster, notServedReads, rows }, null, 2), contentType: 'application/json' })

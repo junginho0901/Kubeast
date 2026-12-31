@@ -106,14 +106,50 @@ func TestAppSharedSlowClusterHoldsHalfTheReads(t *testing.T) {
 	}
 }
 
+// The places of the views a cluster gets: all three where it is the only one, two while more are registered.
+func TestAppSharedViewPlacesPerCluster(t *testing.T) {
+	defer appViewShare.registered(1)
+	for clusters, want := range map[int]map[cluster.ID]int{1: {"default": 3}, 2: {"default": 2, "other": 1}, 3: {"default": 2, "other": 1}} {
+		appViewShare.registered(clusters)
+		var gives []func()
+		// "default" asks first: what it leaves is what "other" can get
+		for _, id := range []cluster.ID{"default", "other"} {
+			n := want[id]
+			got := 0
+			for {
+				give, ok := appViewShare.tryTake(id)
+				if !ok {
+					break
+				}
+				gives, got = append(gives, give), got+1
+			}
+			if got != n {
+				t.Errorf("%d clusters: %q took %d places of the views, want %d", clusters, id, got, n)
+			}
+		}
+		for _, give := range gives {
+			give()
+		}
+	}
+}
+
 // T4: a cut held for one cluster does not take the places of the views from another.
 func TestAppSharedViewsOfOneClusterHeld(t *testing.T) {
 	s, _, _ := appTwoClusters(t)
-	give, err := appViewShare.take(context.Background(), "other")
-	if err != nil {
-		t.Fatal(err)
+	// the cluster's half of the views' places: two of three
+	var gives []func()
+	for range (appViewShare.all.Cap() + 1) / 2 {
+		give, err := appViewShare.take(context.Background(), "other")
+		if err != nil {
+			t.Fatal(err)
+		}
+		gives = append(gives, give)
 	}
-	release := sync.OnceFunc(give)
+	release := sync.OnceFunc(func() {
+		for _, give := range gives {
+			give()
+		}
+	})
 	defer release()
 	done := make(chan error, 2)
 	for range 2 {

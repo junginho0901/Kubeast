@@ -1628,7 +1628,9 @@ postgresql:
   # idle_in_transaction_session_timeout; PostgreSQL's default for each is no limit), in milliseconds, with SET
   # statements once a connection is made (not startup parameters, which PgBouncer refuses by default). 0 sets
   # nothing and leaves the database's setting. Behind RDS Proxy a SET pins the client connection to one database
-  # connection: set 0 there and put the limits in the proxy's initialization query or on the database role. The
+  # connection: set 0 there and put the limits in the proxy's initialization query or on the database role.
+  # dashboards-service also turns PostgreSQL's JIT off on its connections the same way, and with all three at 0 sends
+  # nothing: put jit = off on the role there too. The
   # schema migrations always run without the statement and lock limits, also when the role sets them. Through
   # PgBouncer use session pooling only: transaction pooling hands a server connection to other clients between
   # transactions, so a SET or a session advisory lock (the migrations', the audit dispatcher's, the retention purge's,

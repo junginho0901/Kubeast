@@ -133,6 +133,12 @@ func (r *pagedRead) done() {
 // among bigReadSlots before the next page and waits holding the continue token only: the reads waiting for a place
 // together held a page each, 16 MiB for 256 pods of 64 KiB (TestAReadWaitingForItsNextPageHoldsNoPageItAlreadyRead).
 func eachPage[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptions, list func(metav1.ListOptions) (L, error), keep func(L)) error {
+	return eachPageAfter(ctx, opts, list, keep, nil)
+}
+
+// eachPageAfter is eachPage with wait, when given, called before each later page takes its place: the page read has been
+// let go by then, so what waits in wait holds none of it.
+func eachPageAfter[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptions, list func(metav1.ListOptions) (L, error), keep func(L), wait func() error) error {
 	var read pagedRead
 	defer read.done()
 	for {
@@ -147,6 +153,11 @@ func eachPage[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptio
 		}
 		opts.ResourceVersion, opts.ResourceVersionMatch = "", ""
 		markPaged(ctx)
+		if wait != nil {
+			if err := wait(); err != nil {
+				return err
+			}
+		}
 		if err := read.nextPage(ctx); err != nil {
 			return err
 		}

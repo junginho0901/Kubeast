@@ -15,6 +15,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/junginho0901/kubeast/services/pkg/gitops"
+	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
 var errAppAccessChanged = errors.New("your permissions changed while the applications were read; try again")
@@ -60,7 +61,8 @@ type appView struct {
 	objectsBase, setsBase, workloadsBase int             // what was held before the cut
 	found                                []appSetsCut    // the bundles' ReplicaSets, not yet put into r
 	setsRead                             bool
-	cutObjects, cutWorkloads             int // what takeView counted
+	cutObjects, cutWorkloads             int  // what takeView counted
+	detail                               bool // of one application's screen
 	made                                 *appMade
 }
 
@@ -460,7 +462,7 @@ func (v *appView) unread(kind string) {
 }
 
 // takeView is a place of the views for the caller's cut. A cut of more than appLargeCut is counted first, copying
-// nothing, and waits for the one place of the large ones before it takes a place of the views.
+// nothing, and waits for its places of the large ones before it takes a place of the views.
 func (v *appView) takeView(ctx context.Context) (func(), error) {
 	v.cutObjects, v.cutWorkloads = 0, 0
 	for _, b := range v.bundles {
@@ -475,14 +477,9 @@ func (v *appView) takeView(ctx context.Context) (func(), error) {
 			}
 		}
 	}
-	n := v.cutObjects + v.cutWorkloads
-	large := func() {}
-	if n > appLargeCut {
-		give, err := appLargeView.Take(ctx)
-		if err != nil {
-			return nil, err
-		}
-		large = give
+	large, err := takeLargeView(ctx, v.weight())
+	if err != nil {
+		return nil, err
 	}
 	give, err := appViewShare.take(ctx, v.cb.id)
 	if err != nil {
@@ -493,6 +490,72 @@ func (v *appView) takeView(ctx context.Context) (func(), error) {
 		give()
 		large()
 	}, nil
+}
+
+// weight is what takeView sorts a counted cut by: its objects and workloads, and what its pods add in the namespaces
+// the caller may see them: a row of each on a screen of one application, a group of each owner in a list. A table makes
+// neither.
+func (v *appView) weight() int {
+	w := v.cutObjects + v.cutWorkloads
+	if v.table {
+		return w
+	}
+	seen := func(namespace string) bool { return v.allowed("Pod", namespace) && v.r.wanted(namespace) }
+	pods := 0
+	switch {
+	case !v.watched(): // listed as the caller and folded already
+		for _, g := range v.made.groups {
+			if v.detail {
+				pods += len(g.pods)
+			} else {
+				pods++
+			}
+		}
+	case v.detail:
+		for _, b := range v.bundles {
+			for _, p := range b.pods {
+				if seen(p.namespace) {
+					pods++
+				}
+			}
+		}
+	default:
+		for _, b := range v.bundles {
+			for namespace, n := range b.owners {
+				if seen(namespace) {
+					pods += n
+				}
+			}
+		}
+	}
+	return w + appPodWeight*pods
+}
+
+// takeLargeView is what a cut of n takes of the large places: none, one, or both. Only the holder of appHugeView takes
+// a second one, so no two cuts hold one each and wait for the other; a place given back goes to who has waited longest.
+func takeLargeView(ctx context.Context, n int) (func(), error) {
+	var places []*limits.Slots
+	switch {
+	case n > appHugeCut:
+		places = []*limits.Slots{appHugeView, appLargeView, appLargeView}
+	case n > appLargeCut:
+		places = []*limits.Slots{appLargeView}
+	}
+	var gives []func()
+	back := func() {
+		for _, give := range gives {
+			give()
+		}
+	}
+	for _, p := range places {
+		give, err := p.Take(ctx)
+		if err != nil {
+			back()
+			return nil, err
+		}
+		gives = append(gives, give)
+	}
+	return back, nil
 }
 
 // appCutSeen is told of each cut of a caller's made and let go; for the tests.

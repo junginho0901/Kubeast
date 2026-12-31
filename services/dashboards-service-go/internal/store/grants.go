@@ -118,11 +118,12 @@ func grantsColumn(table string) string {
 const RecentDays = 30
 
 // recentColumn reads the rows of RecentDays that say who opened or transferred the dashboard, ended or not.
+// coalesce keeps origin out of the index condition: with it there PostgreSQL 18 can pick the principal index and search it once per person.
 func recentColumn(table string) string {
 	return `(SELECT coalesce(json_agg(json_build_object('kind', dr.kind, 'principal', dr.principal, 'origin', dr.origin,
 		'level', dr.level, 'expires_at', dr.expires_at, 'created_by', dr.created_by, 'created_at', dr.created_at)
 		ORDER BY dr.created_at DESC, dr.principal), '[]'::json) FROM dash_dashboard_grants dr
-		WHERE dr.dashboard_id = ` + table + `.id AND dr.origin IN ('admin', 'transfer')
+		WHERE dr.dashboard_id = ` + table + `.id AND coalesce(dr.origin, '') IN ('admin', 'transfer')
 		AND dr.created_at > now() - interval '` + fmt.Sprint(RecentDays) + ` days')`
 }
 

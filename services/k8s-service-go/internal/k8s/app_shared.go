@@ -38,8 +38,12 @@ var (
 	// a bundle answers this long after its read ended: longer in a cluster known to take more than a page
 	appFreshFor = 5 * time.Second
 	appPagedFor = 30 * time.Second
-	// a caller's cut of more objects and workloads than this is made one at a time
+	// a caller's cut that weighs more than this (objects, workloads and pods) takes a place of the large ones
 	appLargeCut = 2000
+	// a cut just under this holds at most about 5 MB, so two together hold less than the largest list cut alone: more is cut alone
+	appHugeCut = 10000
+	// a list makes a group of each owner of pods and a screen a row of each pod, either more memory than an object
+	appPodWeight = 2
 	// what every cluster's kept bundles may hold together
 	appRoom = newKeptBudget(512, 64<<20)
 )
@@ -50,10 +54,12 @@ var (
 var (
 	appReadShare = newClusterShare("app read", limits.NewSlots("app read", 4))
 	appOwnShare  = newClusterShare("app read as the caller", limits.NewSlots("app read as the caller", 4))
-	appViewShare = newClusterShare("app view", limits.NewSlots("app view", 2))
-	// one each for the whole service: a read of a cluster known to take more than a page, and a large cut
+	appViewShare = newClusterShare("app view", limits.NewSlots("app view", 3))
+	// for the whole service: one read at a time of a cluster known to take more than a page, and two large cuts, or one
+	// of more than appHugeCut, which takes both places
 	appLargeRead = limits.NewSlots("app large read", 1)
-	appLargeView = limits.NewSlots("app large view", 1)
+	appLargeView = limits.NewSlots("app large view", 2)
+	appHugeView  = limits.NewSlots("app huge view", 1)
 )
 
 // appApart counts the goroutines of these reads that may outlive the request that started them. The service waits for
@@ -160,6 +166,7 @@ type appBundle struct {
 	paged     bool
 	watched   bool // pods holds the informers' rows, taken after the lists
 	pods      []*podRow
+	owners    map[string]int // how many owners those pods have, by namespace: what a cut is weighed by
 
 	mu   sync.Mutex
 	sets map[string]*appSets
@@ -464,8 +471,21 @@ func (s *Service) readAppPages(cb *clientBundle, p *appPlace, namespace string, 
 		} else {
 			b.pods = ci.podRows(false, []string{namespace})
 		}
+		b.owners = appOwnersOf(b.pods, spec.labels)
 	}
 	return b, nil
+}
+
+// appOwnersOf counts, in each namespace, the groups a list folds pods into.
+func appOwnersOf(pods []*podRow, labels []string) map[string]int {
+	seen, owners := map[appPodKey]bool{}, map[string]int{}
+	for _, p := range pods {
+		if k := appPodKeyOf(p, labels); !seen[k] {
+			seen[k] = true
+			owners[p.namespace]++
+		}
+	}
+	return owners
 }
 
 // appSetsOf is the ReplicaSets of namespace ("" for every one), read once for as long as b is kept.

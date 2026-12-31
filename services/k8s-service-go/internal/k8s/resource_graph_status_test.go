@@ -63,7 +63,7 @@ func TestBuildWorkloadGraph_StatusesAreTheLists(t *testing.T) {
 	}
 	gone := metav1.Now()
 	pods[3].DeletionTimestamp = &gone
-	res := &rgResources{deployments: deploys, statefulSets: sts, daemonSets: dss, replicaSets: rss, jobs: jobs}
+	res := &rgResources{deployments: deploys, statefulSets: sts, daemonSets: dss, replicaSets: shortReplicaSets(rss), jobs: jobs}
 	for i := range pods {
 		res.pods = append(res.pods, toRGPod(&pods[i]))
 	}
@@ -176,4 +176,12 @@ func TestBuildResourceGraph_StoppedCronJobAndHPA(t *testing.T) {
 			t.Errorf("%s: box %q, want %q", id, got, want)
 		}
 	}
+}
+
+func shortReplicaSets(sets []appsv1.ReplicaSet) []rgReplicaSet {
+	out := make([]rgReplicaSet, len(sets))
+	for i := range sets {
+		out[i] = toRGReplicaSet(&sets[i], "")
+	}
+	return out
 }

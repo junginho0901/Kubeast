@@ -68,7 +68,7 @@ func (c *clusterShare) tryTake(id cluster.ID) (func(), bool) {
 
 // Registered says how many clusters the registry holds, at each read of it (internal/clustersync): bigReadShare goes by it.
 func (s *Service) Registered(clusters int) {
-	for _, share := range []*clusterShare{bigReadShare, appReadShare, appOwnShare, appViewShare} {
+	for _, share := range []*clusterShare{bigReadShare, appReadShare, appOwnShare, appViewShare, graphReadShare} {
 		share.registered(clusters)
 	}
 }

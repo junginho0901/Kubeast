@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"runtime"
 	"strings"
@@ -159,19 +160,28 @@ func TestAppSharedOneLargeReadAtATime(t *testing.T) {
 	}
 }
 
-// A large cut waits for the other large one; a small one does not.
-func TestAppSharedOneLargeCutAtATime(t *testing.T) {
+// A large cut waits while the places of the large ones are taken; a small one does not. Two places since the
+// Applications screen of 500 people at once took more than a minute with one.
+func TestAppSharedLargeCutWaitsForAPlace(t *testing.T) {
 	large := appLargeCut
 	appLargeCut = 10
 	defer func() { appLargeCut = large }()
 	defer appReadsEnd(t)
 	a := &appShare{c: appCluster{items: appShareItems("shop", "pay")}}
 	s, _ := a.service(t)
-	give, err := appLargeView.Take(context.Background())
-	if err != nil {
-		t.Fatal(err)
+	var gives []func()
+	for range appLargeView.Cap() {
+		give, err := appLargeView.Take(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		gives = append(gives, give)
 	}
-	release := sync.OnceFunc(give)
+	release := sync.OnceFunc(func() {
+		for _, give := range gives {
+			give()
+		}
+	})
 	defer release()
 	done := make(chan error, 1)
 	go func() {
@@ -193,6 +203,105 @@ func TestAppSharedOneLargeCutAtATime(t *testing.T) {
 	}
 	if appLargeView.InUse() != 0 || appViewShare.all.InUse() != 0 {
 		t.Error("places were not given back")
+	}
+}
+
+// Two large cuts are made at once and a third waits, with one cluster registered and with two, where one cluster has
+// half of the views' places; whoever leaves, standing in line or cutting, gives the place back.
+func TestAppSharedTwoLargeCutsAtATime(t *testing.T) {
+	large := appLargeCut
+	appLargeCut = 10
+	defer func() { appLargeCut = large }()
+	for name, clusters := range map[string]int{"one cluster": 1, "two clusters": 2} {
+		t.Run(name, func(t *testing.T) {
+			defer appReadsEnd(t)
+			var s *Service
+			caller := wideCaller
+			if clusters == 1 {
+				a := &appShare{c: appCluster{items: appShareItems("shop", "pay", "web")}}
+				s, _ = a.service(t)
+			} else {
+				s, _, _ = appTwoClusters(t)
+				caller = appOther
+			}
+			// each cut made is held until its own gate is closed
+			arrived := make(chan chan struct{}, 8)
+			free := make(chan struct{})
+			appCutSeen = func(delta int, _ *appView) {
+				if delta > 0 {
+					gate := make(chan struct{})
+					arrived <- gate
+					select {
+					case <-gate:
+					case <-free:
+					}
+				}
+			}
+			var wg sync.WaitGroup
+			release := sync.OnceFunc(func() { close(free) })
+			defer func() {
+				release()
+				wg.Wait()
+				appCutSeen = nil
+			}()
+			ask := func(ctx context.Context) chan error {
+				done := make(chan error, 1)
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					_, err := s.GetApplications(ctx, nil, false)
+					done <- err
+				}()
+				return done
+			}
+			next := func() chan struct{} {
+				t.Helper()
+				select {
+				case gate := <-arrived:
+					return gate
+				case <-time.After(10 * time.Second):
+					t.Fatal("no cut arrived")
+					return nil
+				}
+			}
+			inLine := func() {
+				t.Helper()
+				appWaiting(t, 1, []string{".(*appView).takeView", ".(*Slots).Take"}, ".(*clusterShare).take")
+				if len(arrived) != 0 || appLargeView.InUse() != 2 || appViewShare.all.InUse() != 2 {
+					t.Errorf("%d more cuts, %d large places and %d views held", len(arrived), appLargeView.InUse(), appViewShare.all.InUse())
+				}
+			}
+			ctx1, leave1 := context.WithCancel(caller("a@x"))
+			defer leave1()
+			first := ask(ctx1)
+			gate := next()
+			second := ask(caller("b@x"))
+			next()
+			ctx3, leave3 := context.WithCancel(caller("c@x"))
+			defer leave3()
+			third := ask(ctx3)
+			inLine()
+			leave3()
+			if err := <-third; !errors.Is(err, context.Canceled) {
+				t.Error("left the line with", err)
+			}
+			fourth := ask(caller("d@x"))
+			inLine()
+			// the first leaves while cutting: its place goes to the fourth, the second still cutting
+			leave1()
+			close(gate)
+			next()
+			<-first
+			release()
+			for _, done := range []chan error{second, fourth} {
+				if err := <-done; err != nil {
+					t.Error(err)
+				}
+			}
+			if appLargeView.InUse() != 0 || appViewShare.all.InUse() != 0 {
+				t.Errorf("%d large places and %d views left", appLargeView.InUse(), appViewShare.all.InUse())
+			}
+		})
 	}
 }
 

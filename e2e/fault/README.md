@@ -238,12 +238,15 @@ ServiceAccount's is the cluster's 403 naming it. The tests take three values and
 | `E2E_FAULT_ROTATE_SA_KUBECONFIG` | a file: the same cluster and server with the ServiceAccount's token |
 | `E2E_FAULT_ROTATE_SA_USER` | the ServiceAccount's user name, `system:serviceaccount:<namespace>:<name>` |
 
-With the kind cluster `kubeast-np`, which the dev install does not register (`docker start kubeast-np-control-plane`
-first when it is stopped):
+With the kind cluster `kubeast-np`, which the dev install does not register (`kind create cluster --name kubeast-np`
+when there is none, `docker start kubeast-np-control-plane` when it is stopped), from the repository root. It needs
+`helm/kubeast/files/impersonation-rbac.yaml`: without it the cluster refuses the admin credential's reads too, and the
+tests fail saying the preparation is missing:
 
 ```bash
 d=$(mktemp -d); kind get kubeconfig --name kubeast-np > "$d/ext"; kind get kubeconfig --internal --name kubeast-np > "$d/admin"
 k() { kubectl --kubeconfig "$d/ext" --context kind-kubeast-np "$@"; }
+k apply -f helm/kubeast/files/impersonation-rbac.yaml
 k -n default create serviceaccount e2e-w6-rotate
 k create clusterrole e2e-w6-rotate --verb=get --resource=namespaces --resource-name=kube-system
 k create clusterrolebinding e2e-w6-rotate --clusterrole=e2e-w6-rotate --serviceaccount=default:e2e-w6-rotate

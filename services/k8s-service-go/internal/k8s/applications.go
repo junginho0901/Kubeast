@@ -150,7 +150,7 @@ func (s *Service) readApplicationsOnce(ctx context.Context, chosen []string, det
 	if b := s.bundleForCtx(ctx); b != nil && b.cacheClient != nil {
 		view = s.newAppView(ctx, b, r, targets, kinds, refresh)
 		if detail != nil {
-			view.added = detail.added
+			view.added, view.detail = detail.added, true
 		}
 		if err := view.read(ctx); err != nil {
 			return nil, err

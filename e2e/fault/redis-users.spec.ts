@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 
 import {
   CLUSTER, NS, Probe, ROTATION_NEEDS, STAMP, bearer, deploymentExists, forwardTo, items, kubectl, kubectlOk, login, onPod, podLog, readyPods,
-  restartCounts, podsOf, restartsSince, rolledOut, rotationCluster, show, sleep, stopFor, takeDown, undoPending, type Answer, type Forward,
+  restartCounts, podsOf, restartsSince, rolledOut, rotationCluster, assertRotationPrepared, show, sleep, stopFor, takeDown, undoPending, type Answer, type Forward,
 } from './shared'
 // kubectl while a Probe sends, and the probe held to sending all through
 import { expectProbeKeptSending, kubectlAsync, podLogAsync, readyPodsAsync, rolledOutAsync } from './shared'
@@ -207,6 +207,7 @@ test.describe('Redis users per service (PR #866)', () => {
       let outage: { offAt: number; onAt: number } | null = null
       let redisAtPatch: { pods: number; endpoints: number } | null = null
       try {
+        await assertRotationPrepared(request, token, id)
         let nodes: string[] = []
         await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
         // every tool-server replica keeps the admin kubeconfig: as many calls as replicas and more, through the Service
@@ -257,6 +258,7 @@ test.describe('Redis users per service (PR #866)', () => {
     let nodes: string[] = []
     let outage: { offAt: number; onAt: number } | null = null
     try {
+      await assertRotationPrepared(request, token, id)
       await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
       const apis = new Map<string, APIRequestContext>()
       for (const pod of pods) {
