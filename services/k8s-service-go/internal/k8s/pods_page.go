@@ -773,7 +773,11 @@ func (s *Service) rememberedAccess(ctx context.Context, key, question string) (b
 // The question is one per drop of the cluster's answers too: a caller that comes after the RBAC watch dropped answers
 // does not join a question that went out before it, whose answer the cluster may have given from before the change.
 func (s *Service) askOnce(ctx context.Context, b *clientBundle, key string, ask func(context.Context) (bool, error)) (bool, error) {
+	// one per place in the line too: a screen's own question does not wait behind the line with an applications' one
 	flightKey := key + "\x00" + strconv.FormatUint(s.accessAnswers.clusterHead(clusterKey(ctx, b)), 10)
+	if class := classOf(ctx); class != turnFront {
+		flightKey += "\x00" + strconv.Itoa(int(class))
+	}
 	allowed, joined, err := s.accessChecks.Do(ctx, flightKey, ask)
 	if joined && err == nil {
 		accesstrail.Cached(ctx, "the same access question of another request")

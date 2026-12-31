@@ -25,13 +25,56 @@ func isAskedAgain(ctx context.Context) bool {
 	return again
 }
 
-// turnLimiter is client-go's token bucket at the same rate and burst that gives a token to checks asked again only when nothing else waits or they waited passOverLimit.
+// turnClass is where a request stands in the line. The front is every screen's request, a check asked again among them.
+// Behind it, taking turns with each other, wait the pages a large graph reads holding its place among the big reads,
+// and the rest: the applications' access checks and a large graph's other lists. A screen of its own so no longer
+// waits behind the hundreds of requests one of these makes.
+type turnClass int
+
+const (
+	turnFront turnClass = iota
+	turnGraphPages
+	turnBehind
+)
+
+type turnClassKey struct{}
+
+// behind marks ctx's requests to wait behind the front, in class.
+func behind(ctx context.Context, class turnClass) context.Context {
+	return context.WithValue(ctx, turnClassKey{}, class)
+}
+
+func classOf(ctx context.Context) turnClass {
+	class, _ := ctx.Value(turnClassKey{}).(turnClass)
+	return class
+}
+
+var (
+	// backEvery: while the front keeps the line full, one token in this many still goes behind it, so that nothing
+	// waits for ever. At 100 a second that is 2 a second: a graph's 160 requests take 80 s at the very worst.
+	backEvery = 50
+	// frontQuiet: with no request of the front for this long, those behind may use the whole burst, so a graph on a
+	// quiet cluster is read as fast as before. Within it they leave half the burst for the screen that comes next.
+	frontQuiet = time.Second
+)
+
+// turnLimiter is client-go's token bucket at the same rate and burst that gives a token to checks asked again only when nothing else waits or they waited passOverLimit,
+// and to the requests behind (turnClass) when the front does not wait.
 type turnLimiter struct {
-	qps     float32
-	mu      sync.Mutex
-	bucket  *rate.Limiter
-	first   []*turnWaiter // in arrival order, as again
-	again   []*turnWaiter
+	qps    float32
+	mu     sync.Mutex
+	bucket *rate.Limiter
+	first  []*turnWaiter // in arrival order, as again
+	again  []*turnWaiter
+	back   [2][]*turnWaiter // by class, turnGraphPages first
+	// backNext is the class behind whose turn it is; passed, the tokens the front got while one behind waited.
+	backNext int
+	passed   int
+	// frontAt is when the front last asked.
+	frontAt time.Time
+	reserve int // tokens left for the front while it is not quiet
+	// wake ends serve's wait when a request of the front queues.
+	wake    chan struct{}
 	serving bool
 	waits   turnWaits
 	// lastFirst is when the last request not asked again that waited for its token came: a check asked again that came before it was passed over.
@@ -40,15 +83,19 @@ type turnLimiter struct {
 
 type turnWaiter struct {
 	again bool
+	class turnClass
 	since time.Time
 	ready chan struct{}
 	took  *rate.Reservation
 }
 
+// turnAsked is told of each request's class; for the tests.
+var turnAsked func(context.Context)
+
 var _ flowcontrol.RateLimiter = (*turnLimiter)(nil)
 
 func newTurnLimiter(qps float32, burst int, waits turnWaits) *turnLimiter {
-	return &turnLimiter{qps: qps, bucket: rate.NewLimiter(rate.Limit(qps), max(burst, 1)), waits: waits}
+	return &turnLimiter{qps: qps, bucket: rate.NewLimiter(rate.Limit(qps), max(burst, 1)), reserve: burst / 2, wake: make(chan struct{}, 1), waits: waits}
 }
 
 func (l *turnLimiter) QPS() float32 { return l.qps }
@@ -71,7 +118,10 @@ func (l *turnLimiter) Wait(ctx context.Context) error {
 	default:
 	}
 	l.mu.Lock()
-	w := l.arrive(time.Now(), isAskedAgain(ctx))
+	if turnAsked != nil {
+		turnAsked(ctx)
+	}
+	w := l.arrive(time.Now(), isAskedAgain(ctx), classOf(ctx))
 	if w == nil {
 		l.mu.Unlock()
 		return nil
@@ -101,7 +151,17 @@ func (l *turnLimiter) Wait(ctx context.Context) error {
 func (l *turnLimiter) serve() {
 	for {
 		l.mu.Lock()
-		r, delay, ok := l.reserve(time.Now())
+		if d := l.hold(time.Now()); d > 0 {
+			l.mu.Unlock()
+			t := time.NewTimer(d)
+			select {
+			case <-t.C:
+			case <-l.wake:
+				t.Stop()
+			}
+			continue
+		}
+		r, delay, ok := l.take(time.Now())
 		if !ok {
 			l.serving = false
 			l.mu.Unlock()
@@ -115,23 +175,74 @@ func (l *turnLimiter) serve() {
 	}
 }
 
-// arrive takes a token at once when no one waits and the bucket has one (nil), else queues the request. l.mu held.
-func (l *turnLimiter) arrive(now time.Time, again bool) *turnWaiter {
-	if l.waiting() == 0 && l.bucket.AllowN(now, 1) {
+// arrive takes a token at once when its turn would be next and the bucket has one (nil), else queues the request. l.mu held.
+func (l *turnLimiter) arrive(now time.Time, again bool, class turnClass) *turnWaiter {
+	if class == turnFront {
+		l.frontAt = now
+		if l.waitingFront() == 0 && !l.backDue() && l.bucket.AllowN(now, 1) {
+			if l.waitingBack() > 0 {
+				l.passed++
+			}
+			l.waits.inTurn.Observe(0)
+			return nil
+		}
+	} else if l.waiting() == 0 && l.backWait(now) == 0 && l.bucket.AllowN(now, 1) {
 		l.waits.inTurn.Observe(0)
 		return nil
 	}
-	w := &turnWaiter{again: again, since: now, ready: make(chan struct{})}
-	if again {
-		l.again = append(l.again, w)
-	} else {
-		l.first = append(l.first, w)
+	w := &turnWaiter{again: again, class: class, since: now, ready: make(chan struct{})}
+	q := l.queue(w)
+	*q = append(*q, w)
+	if class == turnFront {
+		select {
+		case l.wake <- struct{}{}:
+		default:
+		}
 	}
 	return w
 }
 
-// reserve takes the bucket's next token while someone waits, with how long until it is good. l.mu held.
-func (l *turnLimiter) reserve(now time.Time) (*rate.Reservation, time.Duration, bool) {
+func (l *turnLimiter) queue(w *turnWaiter) *[]*turnWaiter {
+	switch {
+	case w.class != turnFront:
+		return &l.back[w.class-turnGraphPages]
+	case w.again:
+		return &l.again
+	}
+	return &l.first
+}
+
+// backDue says one behind has been passed by enough of the front that the next token is its own. l.mu held.
+func (l *turnLimiter) backDue() bool { return l.waitingBack() > 0 && l.passed >= backEvery-1 }
+
+// backWait is how long a request behind still waits for tokens to be spare: none with the front quiet or more than the
+// reserve in the bucket. l.mu held.
+func (l *turnLimiter) backWait(now time.Time) time.Duration {
+	quiet := frontQuiet - now.Sub(l.frontAt)
+	spare := float64(l.reserve+1) - l.bucket.TokensAt(now)
+	if quiet <= 0 || spare <= 0 {
+		return 0
+	}
+	d := time.Duration(spare / float64(l.qps) * float64(time.Second))
+	if quiet < d {
+		d = quiet
+	}
+	if d < time.Millisecond {
+		d = time.Millisecond
+	}
+	return d
+}
+
+// hold is how long serve waits before it takes a token: only while none but requests behind wait. l.mu held.
+func (l *turnLimiter) hold(now time.Time) time.Duration {
+	if l.waitingFront() > 0 || l.waitingBack() == 0 || l.backDue() {
+		return 0
+	}
+	return l.backWait(now)
+}
+
+// take takes the bucket's next token while someone waits, with how long until it is good. l.mu held.
+func (l *turnLimiter) take(now time.Time) (*rate.Reservation, time.Duration, bool) {
 	if l.waiting() == 0 {
 		return nil, 0, false
 	}
@@ -148,7 +259,7 @@ func (l *turnLimiter) give(r *rate.Reservation, now time.Time) *turnWaiter {
 	}
 	w.took = r
 	l.observe(w, now)
-	if !w.again {
+	if !w.again && w.class == turnFront {
 		l.lastFirst = w.since
 	}
 	close(w.ready)
@@ -158,25 +269,38 @@ func (l *turnLimiter) give(r *rate.Reservation, now time.Time) *turnWaiter {
 // observe counts how long w waited until now, given its token or not. l.mu held.
 func (l *turnLimiter) observe(w *turnWaiter, now time.Time) {
 	o := l.waits.inTurn
-	if w.again && l.lastFirst.After(w.since) {
+	if (w.again || w.class != turnFront) && l.lastFirst.After(w.since) {
 		o = l.waits.passedOver
 	}
 	o.Observe(now.Sub(w.since).Seconds())
 	l.waits.waited.Inc()
 }
 
-// next takes the oldest request not asked again, unless the oldest check asked again came first and waited passOverLimit. l.mu held.
+// next takes, of the front, the oldest request not asked again, unless the oldest check asked again came first and
+// waited passOverLimit; one behind when the front does not wait or one is due, its two classes taking turns. l.mu held.
 func (l *turnLimiter) next(now time.Time) *turnWaiter {
-	q := &l.first
-	switch {
-	case len(l.again) == 0:
-	case len(l.first) == 0:
-		q = &l.again
-	case now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before(l.first[0].since):
-		q = &l.again
-	}
-	if len(*q) == 0 {
-		return nil
+	var q *[]*turnWaiter
+	if l.waitingBack() > 0 && (l.waitingFront() == 0 || l.backDue()) {
+		i := l.backNext
+		if len(l.back[i]) == 0 {
+			i = 1 - i
+		}
+		q, l.backNext, l.passed = &l.back[i], 1-i, 0
+	} else {
+		q = &l.first
+		switch {
+		case len(l.again) == 0:
+		case len(l.first) == 0:
+			q = &l.again
+		case now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before(l.first[0].since):
+			q = &l.again
+		}
+		if len(*q) == 0 {
+			return nil
+		}
+		if l.waitingBack() > 0 {
+			l.passed++
+		}
 	}
 	w := (*q)[0]
 	(*q)[0] = nil
@@ -184,19 +308,23 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 	return w
 }
 
-func (l *turnLimiter) waiting() int { return len(l.first) + len(l.again) }
+func (l *turnLimiter) waitingFront() int { return len(l.first) + len(l.again) }
+
+func (l *turnLimiter) waitingBack() int { return len(l.back[0]) + len(l.back[1]) }
+
+func (l *turnLimiter) waiting() int { return l.waitingFront() + l.waitingBack() }
 
 // leave takes w out of its queue. l.mu held.
 func (l *turnLimiter) leave(w *turnWaiter) {
-	q := &l.first
-	if w.again {
-		q = &l.again
-	}
+	q := l.queue(w)
 	for i, x := range *q {
 		if x == w {
 			*q = append((*q)[:i], (*q)[i+1:]...)
-			return
+			break
 		}
+	}
+	if l.waitingBack() == 0 {
+		l.passed = 0
 	}
 }
 
