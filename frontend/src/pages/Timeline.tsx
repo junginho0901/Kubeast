@@ -83,7 +83,15 @@ export default function Timeline() {
     queryKey: ['timeline', allNamespaces ? '*' : namespace, hours, eventFilter],
     queryFn: ({ signal }) => {
       setStillReading(null)
-      const watch = { signal, onReading: setStillReading }
+      // each k8s-service pod reads for itself, so the next answer may have read less: never show fewer in one read
+      let most = 0
+      const onReading = (r: TimelineStillReading) => {
+        const read = r.reading.events_read
+        if (read === undefined) return setStillReading(r)
+        most = Math.max(most, read)
+        setStillReading({ reading: { ...r.reading, events_read: most } })
+      }
+      const watch = { signal, onReading }
       return allNamespaces ? api.getClusterTimeline(hours, 500, eventType, undefined, true, watch) : api.getNamespaceTimeline(namespace, hours, 500, eventType, undefined, true, watch)
     },
     staleTime: 15000,
