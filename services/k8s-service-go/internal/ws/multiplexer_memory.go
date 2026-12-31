@@ -33,6 +33,9 @@ func (m *Multiplexer) heldAndLimit() (held, limit uint64) {
 	return read()
 }
 
+// HeldAndLimit is the memory held against the collector's limit and that limit, for work outside the watches.
+func HeldAndLimit() (held, limit uint64) { return heapNow.read() }
+
 // heapReading is the memory the next collection cannot give back and the collector's limit, read through
 // runtime/metrics, which does not stop the world as runtime.ReadMemStats does, and at most once a second whatever the
 // number of REQUESTs.

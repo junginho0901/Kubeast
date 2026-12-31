@@ -21,12 +21,12 @@ func (h *Handler) GetResourceGraph(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data, err := h.svc.GetResourceGraph(ctx, splitList(q.Get("namespaces")), opts)
+	body, err := h.svc.GetResourceGraphJSON(ctx, splitList(q.Get("namespaces")), opts)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, data)
+	response.EncodedJSON(w, http.StatusOK, body)
 }
 
 // resourceGraphOptions reads group_pods, group_by and expand; false after it answered 400.
@@ -69,24 +69,31 @@ func (h *Handler) GetNamespaceResourceGraph(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if !calls {
+		body, err := h.svc.GetResourceGraphJSON(ctx, []string{namespace}, opts)
+		if err != nil {
+			h.handleError(w, err)
+			return
+		}
+		response.EncodedJSON(w, http.StatusOK, body)
+		return
+	}
 	data, err := h.svc.GetResourceGraph(ctx, []string{namespace}, opts)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	if calls {
-		res, err := h.callsIn(r, namespace, data, win, h.netdropsSource(), true)
-		if err != nil {
-			h.handleError(w, err)
-			return
-		}
-		// the graph may be the cached map: the answer is a copy with calls added
-		out := make(map[string]interface{}, len(data)+1)
-		for k, v := range data {
-			out[k] = v
-		}
-		out["calls"] = res
-		data = out
+	res, err := h.callsIn(r, namespace, data, win, h.netdropsSource(), true)
+	if err != nil {
+		h.handleError(w, err)
+		return
 	}
+	// the graph may be the cached map: the answer is a copy with calls added
+	out := make(map[string]interface{}, len(data)+1)
+	for k, v := range data {
+		out[k] = v
+	}
+	out["calls"] = res
+	data = out
 	response.JSON(w, http.StatusOK, data)
 }

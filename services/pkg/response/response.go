@@ -42,6 +42,14 @@ func JSON(w http.ResponseWriter, status int, data interface{}) {
 
 var newline = []byte{'\n'}
 
+// EncodedJSON is JSON for an answer already encoded: the same headers and bytes, without encoding it again.
+func EncodedJSON(w http.ResponseWriter, status int, b []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(b)
+	_, _ = w.Write(newline)
+}
+
 // Error writes a JSON error response matching FastAPI's format.
 func Error(w http.ResponseWriter, status int, detail string) {
 	JSON(w, status, map[string]string{"detail": detail})
