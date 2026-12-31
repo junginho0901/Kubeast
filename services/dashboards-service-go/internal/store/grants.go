@@ -186,9 +186,9 @@ func namesViewer(byTeam, sync bool, user string) []string {
 }
 
 // grantClause is the part of a list's rule that adds the dashboards given to the viewer (the argument user names) or,
-// with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone. level
-// keeps the rows of one level ("" any). Written as IN rather than EXISTS: the same rows, with less to plan and run
-// for each list.
+// with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone, so there is
+// none with a manage of "false". level keeps the rows of one level ("" any). Written as IN rather than EXISTS: the same
+// rows, with less to plan and run for each list.
 func grantClause(byTeam, sync bool, user, manage, level string) string {
 	to := strings.Join(namesViewer(byTeam, sync, user), ` OR `)
 	q := ` OR (dash_dashboards.id IN (SELECT g.dashboard_id FROM dash_dashboard_grants g
@@ -197,6 +197,9 @@ func grantClause(byTeam, sync bool, user, manage, level string) string {
 	if level != "" {
 		q += ` AND g.level = '` + level + `'`
 		admin += ` AND g.level = '` + level + `'`
+	}
+	if manage == "false" {
+		return q + `))`
 	}
 	return q + `))` + admin + `) AND ` + manage + `)`
 }

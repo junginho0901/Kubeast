@@ -66,6 +66,18 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 		// the index's own condition (migration 00060: uids up to MaxSourceUID), so the plan can use the index
 		where += fmt.Sprintf(` AND length(source->>'uid') <= %d AND source->>'uid' = %s`, model.MaxSourceUID, a.add(q.UID))
 	}
+	if q.narrowed() {
+		// the viewer in a subquery is there for a kept plan (namesViewer)
+		where = strings.ReplaceAll(where, `(SELECT $1::text)`, `$1::text`) + plannedEachTime(&a)
+	}
+	with := ""
+	if q.ByTeam {
+		// The rules read the viewer's teams in more than one place: they are read, and planned, once. An array of them
+		// takes less to plan than a join.
+		teams := viewerTeamIDs(s.TeamSync, "$1::text")
+		with = `WITH mine AS MATERIALIZED (` + teams + `) `
+		where = strings.NewReplacer(` IN (`+teams+`)`, ` = ANY(ARRAY(SELECT id FROM mine))`, teams, `SELECT id FROM mine`).Replace(where)
+	}
 	read := pageRows(q.Limit + 1)
 	conn, err := s.Pool.Acquire(ctx)
 	if err != nil {
@@ -73,7 +85,7 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	}
 	defer conn.Release()
 	batch := &pgx.Batch{}
-	batch.Queue(`SELECT `+listFields+`, `+starred+` AS starred
+	batch.Queue(with+`SELECT `+listFields+`, `+starred+` AS starred
 		FROM dash_dashboards WHERE `+where+` ORDER BY `+order+`updated_at DESC, dash_dashboards.id LIMIT `+strconv.Itoa(read), a...)
 	batch.Queue(givenSQL(q.ByTeam, s.TeamSync, "", givenAhead+1), q.Viewer) // after the rows (scanGiven)
 	both := conn.SendBatch(ctx, batch)
@@ -133,6 +145,22 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	return out, next, nil
 }
 
+// narrowed says that q holds the list to some clusters, words, tags, folders, metrics or an author: it finds one row or
+// all of them.
+func (q ListQuery) narrowed() bool {
+	return !q.Clusters.Every || len(q.Clusters.Except) > 0 || q.Author != "" ||
+		len(q.Search.Text)+len(q.Search.Tags)+len(q.Search.Folders)+len(q.Search.Metrics) > 0
+}
+
+// plannedEachTime is a condition that is always true and has PostgreSQL plan a kept statement for the arguments of each
+// run: a plan kept from a folder of one row reads the whole table for another. PostgreSQL keeps a plan only when it
+// costs less than those made for the arguments, and the plan to keep, which does not know the argument is 0, counts the
+// cost of a billion rows. They are never read: with the argument known, the condition is gone before the plan is made.
+// (plan_cache_mode would say the same, but a setting pins the client connection of RDS Proxy; see jitOff.)
+func plannedEachTime(a *sqlArgs) string {
+	return ` AND (` + a.add(0) + `::int = 0 OR (SELECT count(*) FROM generate_series(1, 1000000000)) = 0)`
+}
+
 // ListWithoutFolders is List of an installation with no folder list, asked in one statement: q names no folder texts,
 // and no row is answered once a folder list exists. A row answered therefore says there was none when it was read; no
 // row says nothing, and the caller reads the lists.
@@ -152,15 +180,15 @@ func pageRows(n int) int {
 	return n
 }
 
-// listFilter is what a list keeps before its order and its page; the viewer is $1. A condition no index serves stands
-// in coalesce(..., false), which every value of its argument is planned the same: the plan for one viewer is that of
-// the next, and is kept.
+// listFilter is what a list keeps before its order and its page; the viewer is $1. In a list that is not narrowed, the
+// clusters stand in coalesce(..., false), which every value of its argument is planned the same: the plan for one viewer
+// is that of the next, and is kept. A narrowed one is planned for its arguments (plannedEachTime).
 func listFilter(q ListQuery, teamSync bool, a *sqlArgs) string {
 	const me = "$1::text"
 	a.add(q.Viewer)
 	manage := clustersSQL(q.Manage, a)
 	admins := ""
-	if q.ByTeam {
+	if q.ByTeam && manage != "false" {
 		admins = ` OR (visibility = 'team' AND edit_access = 'owner' AND ` + manage + `)`
 	}
 	shared := `visibility = 'shared'`
@@ -170,23 +198,30 @@ func listFilter(q ListQuery, teamSync bool, a *sqlArgs) string {
 	if len(q.FolderOpen) > 0 {
 		shared += ` OR visibility = '` + dbFolder + `' AND folder IN (SELECT unnest(` + a.add(q.FolderOpen) + `::text[]))`
 	}
-	where := live + ` AND ((` + shared + ` OR visibility IN ('shared', '` + dbFolder + `') AND ` + manage + `) OR owner_user_id = ` + me +
-		teamClause(q.ByTeam, teamSync, me) + admins + grantClause(q.ByTeam, teamSync, me, manage, "") + `) AND ` + clustersSQL(q.Clusters, a)
+	if manage != "false" {
+		shared += ` OR visibility IN ('shared', '` + dbFolder + `') AND ` + manage
+	}
+	clusters := clustersSQL
+	if q.narrowed() {
+		clusters = clustersHeld // planned for its arguments: PostgreSQL is told what it compares
+	}
+	where := live + ` AND ((` + shared + `) OR owner_user_id = ` + me +
+		teamClause(q.ByTeam, teamSync, me) + admins + grantClause(q.ByTeam, teamSync, me, manage, "") + `) AND ` + clusters(q.Clusters, a)
 	switch text := search.Patterns(q.Search.Text); len(text) {
 	case 0:
 	case 1:
-		where += ` AND coalesce(search_title LIKE ` + a.add(text[0]) + ` ESCAPE '\', false)`
+		where += ` AND search_title LIKE ` + a.add(text[0]) + ` ESCAPE '\'`
 	default:
 		where += ` AND ` + search.TitleSQL("search_title", a.add(text))
 	}
 	if len(q.Search.Tags) > 0 {
-		where += ` AND coalesce(tags @> ` + a.add(q.Search.Tags) + `, false)`
+		where += ` AND tags @> ` + a.add(q.Search.Tags)
 	}
 	if len(q.Search.Folders) > 0 {
-		where += ` AND coalesce(folder = ANY(` + a.add(q.Search.Folders) + `::text[]), false)`
+		where += ` AND folder = ANY(` + a.add(q.Search.Folders) + `::text[])`
 	}
 	if len(q.Search.Metrics) > 0 {
-		where += ` AND coalesce(metrics @> ` + a.add(q.Search.Metrics) + `, false)`
+		where += ` AND metrics @> ` + a.add(q.Search.Metrics)
 	}
 	if q.Author != "" {
 		where += ` AND owner_user_id = ` + a.add(q.Author)
@@ -197,19 +232,28 @@ func listFilter(q ListQuery, teamSync bool, a *sqlArgs) string {
 	return where
 }
 
-// clustersSQL holds a row to c as Clusters.Has does: true for every cluster, false for none.
+// clustersSQL is clustersHeld in coalesce(..., false), for a plan that is kept (listFilter).
 func clustersSQL(c Clusters, a *sqlArgs) string {
+	held := clustersHeld(c, a)
+	if held == "true" || held == "false" {
+		return held
+	}
+	return `coalesce(` + held + `, false)`
+}
+
+// clustersHeld holds a row to c as Clusters.Has does: true for every cluster, false for none.
+func clustersHeld(c Clusters, a *sqlArgs) string {
 	switch {
 	case c.Every && len(c.Except) == 0:
 		return "true"
 	case c.Every:
-		return `coalesce(scope_cluster <> ALL(` + a.add(c.Except) + `::text[]), false)`
+		return `scope_cluster <> ALL(` + a.add(c.Except) + `::text[])`
 	case len(c.Only) == 0:
 		return "false"
 	case len(c.Only) == 1:
-		return `coalesce(scope_cluster = ` + a.add(c.Only[0]) + `::text, false)`
+		return `scope_cluster = ` + a.add(c.Only[0]) + `::text`
 	}
-	return `coalesce(scope_cluster = ANY(` + a.add(c.Only) + `::text[]), false)`
+	return `scope_cluster = ANY(` + a.add(c.Only) + `::text[])`
 }
 
 // listFields is what a list reads of a row: the visibility as it is stored, and neither teams nor grants, which

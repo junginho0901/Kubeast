@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"strconv"
@@ -39,11 +40,15 @@ func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testin
 	for name, c := range map[string]struct {
 		kind, change string
 		inFlight     bool
+		every        bool   // sees every cluster
+		path         string // a search: the list is planned for its arguments
 	}{
-		"a grant to the person": {kind: "user", change: `DELETE FROM dash_dashboard_grants`},
-		"a grant to their team": {kind: "team", change: `DELETE FROM dash_dashboard_grants`},
-		"their leaving a team":  {kind: "team", change: `UPDATE auth_users SET team = NULL`},
-		"a folder list made":    {change: `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'f', 'x'); INSERT INTO dash_folder_grants (folder_id, kind, principal, level, created_by) SELECT id, 'user', 'x', 'edit', 'x' FROM dash_folders`, inFlight: true},
+		"a grant to the person":                              {kind: "user", change: `DELETE FROM dash_dashboard_grants`},
+		"a grant to their team":                              {kind: "team", change: `DELETE FROM dash_dashboard_grants`},
+		"their leaving a team":                               {kind: "team", change: `UPDATE auth_users SET team = NULL`},
+		"a grant to the person of a viewer of every cluster": {kind: "user", change: `DELETE FROM dash_dashboard_grants`, every: true},
+		"a grant to the person, the list searched by title":  {kind: "user", change: `DELETE FROM dash_dashboard_grants`, path: "/?q=between"},
+		"a folder list made":                                 {change: `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'f', 'x'); INSERT INTO dash_folder_grants (folder_id, kind, principal, level, created_by) SELECT id, 'user', 'x', 'edit', 'x' FROM dash_folders`, inFlight: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pool := freshMigratedDatabase(t)
@@ -57,8 +62,8 @@ func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testin
 			if c.kind == "" {
 				visibility = "shared"
 			}
-			execSQL(t, pool, `INSERT INTO dash_dashboards (id, slug, title, folder, scope_cluster, owner_user_id, visibility, api_version, spec)
-				VALUES (gen_random_uuid(), 'd', 'between', 'f', 'c1', 'u-owner', $1, 'dashboards.kubeast.io/v1', '{}')`, visibility)
+			execSQL(t, pool, `INSERT INTO dash_dashboards (id, slug, title, search_title, folder, scope_cluster, owner_user_id, visibility, api_version, spec)
+				VALUES (gen_random_uuid(), 'd', 'between', 'between', 'f', 'c1', 'u-owner', $1, 'dashboards.kubeast.io/v1', '{}')`, visibility)
 			if c.kind != "" {
 				principal := map[string]string{"user": viewer, "team": strconv.Itoa(team)}[c.kind]
 				execSQL(t, pool, `INSERT INTO dash_dashboard_grants (dashboard_id, kind, principal, origin, level, created_by)
@@ -67,9 +72,12 @@ func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testin
 			hs := provisionedHarness(pool, t)
 			hs.api.Folders = store.PG{Pool: pool}
 			p := auth.TokenPayload{UserID: viewer, Email: "b@example.com", Perms: reader.Perms}
+			if c.every {
+				p.Perms = auth.PermissionMatrix{"*": {"resource.*.read"}}
+			}
 			shown := func() bool {
 				t.Helper()
-				rec := hs.do(p, http.MethodGet, "/", nil)
+				rec := hs.do(p, http.MethodGet, cmp.Or(c.path, "/"), nil)
 				if rec.Code != http.StatusOK {
 					t.Fatalf("list = %d %s", rec.Code, rec.Body.String())
 				}
@@ -101,19 +109,26 @@ func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testin
 	}
 }
 
-// trips counts the batches a pool sends: the list is sent as one.
+// trips counts the lists of dashboards a pool sends, alone or in a batch.
 type trips struct{ lists atomic.Int64 }
 
-func (c *trips) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+func (c *trips) sql(s string) {
+	if strings.Contains(s, "dash_dashboards.id LIMIT") {
+		c.lists.Add(1)
+	}
+}
+func (c *trips) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
+	c.sql(d.SQL)
 	return ctx
 }
 func (c *trips) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 func (c *trips) TraceBatchStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceBatchStartData) context.Context {
-	c.lists.Add(1)
 	return ctx
 }
-func (c *trips) TraceBatchQuery(context.Context, *pgx.Conn, pgx.TraceBatchQueryData) {}
-func (c *trips) TraceBatchEnd(context.Context, *pgx.Conn, pgx.TraceBatchEndData)     {}
+func (c *trips) TraceBatchQuery(_ context.Context, _ *pgx.Conn, d pgx.TraceBatchQueryData) {
+	c.sql(d.SQL)
+}
+func (c *trips) TraceBatchEnd(context.Context, *pgx.Conn, pgx.TraceBatchEndData) {}
 
 // An empty answer is asked once while no folder has a list; with one, the list is asked again, held to the lists.
 func TestPostgres_AnEmptyListIsNotAskedTwiceWithoutFolderLists(t *testing.T) {
