@@ -43,7 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- Resource Graph: several people opening large graphs at once could run k8s-service out of memory; two large graphs are now read and built at a time while the others wait, and only what the graph uses of each ReplicaSet is held.
+- Resource Graph: several people opening large graphs at once could run k8s-service out of memory; at most two large graphs are read and built at a time, one while memory is short, and the others wait. Only what the graph uses of each ReplicaSet is held, what was read is let go before the answer is encoded, and the answer is encoded once: a cached graph is sent as it was stored.
 - Resource Graph: the legend says that yellow is **Pending / Warning**, so a suspended CronJob's border is in it.
 - Infra Map: the words of **Open Cluster View**, in the header and in the box of a selected node, are level with those of the controls beside it.
 - Infra Map: in the list beside the map each object's state stands at the end of its row, also where the name is long.

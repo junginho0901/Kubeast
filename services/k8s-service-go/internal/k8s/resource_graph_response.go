@@ -11,16 +11,7 @@ import "github.com/junginho0901/kubeast/services/pkg/gitops"
 // final response payload. Edges are deduplicated by (source, target, type)
 // triple; node fields are emitted only when non-empty to keep the JSON compact.
 func buildResourceGraphResponse(nodeMap map[string]rgNode, edges []rgEdge) map[string]interface{} {
-	// ========== DEDUPLICATE EDGES ==========
-	edgeSet := make(map[string]bool)
-	uniqueEdges := make([]rgEdge, 0, len(edges))
-	for _, e := range edges {
-		key := e.Source + "|" + e.Target + "|" + e.Type
-		if !edgeSet[key] {
-			edgeSet[key] = true
-			uniqueEdges = append(uniqueEdges, e)
-		}
-	}
+	uniqueEdges := dedupeEdges(edges)
 
 	// ========== BUILD RESPONSE ==========
 	nodeList := make([]map[string]interface{}, 0, len(nodeMap))
@@ -89,6 +80,20 @@ func buildResourceGraphResponse(nodeMap map[string]rgNode, edges []rgEdge) map[s
 		"nodes": nodeList,
 		"edges": edgeList,
 	}
+}
+
+// dedupeEdges keeps the first edge of each source, target and type.
+func dedupeEdges(edges []rgEdge) []rgEdge {
+	edgeSet := make(map[string]bool)
+	uniqueEdges := make([]rgEdge, 0, len(edges))
+	for _, e := range edges {
+		key := e.Source + "|" + e.Target + "|" + e.Type
+		if !edgeSet[key] {
+			edgeSet[key] = true
+			uniqueEdges = append(uniqueEdges, e)
+		}
+	}
+	return uniqueEdges
 }
 
 // graphGroupNames says once what each application's key stands for, from the boxes of the answer only. Where the

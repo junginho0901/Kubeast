@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -299,11 +300,10 @@ type rgResources struct {
 
 // GetResourceGraph returns a comprehensive resource graph for given namespaces.
 // If namespaces is empty, it fetches across all namespaces, or a limited grant's.
+// For a caller that reads the answer's parts; one that only sends it takes GetResourceGraphJSON.
 func (s *Service) GetResourceGraph(ctx context.Context, namespaces []string, opts ResourceGraphOptions) (map[string]interface{}, error) {
-	if len(namespaces) == 0 {
-		namespaces = scopeFromCtx(ctx)
-	}
-	cacheKey := s.clusterCacheKey(ctx, fmt.Sprintf("resource-graph|%s%s", strings.Join(namespaces, ","), opts.cacheKey()))
+	namespaces = graphNamespaces(ctx, namespaces)
+	cacheKey := s.clusterCacheKey(ctx, resourceGraphEntry(namespaces, opts))
 	var cached map[string]interface{}
 	if s.cache.Get(ctx, cacheKey, &cached) {
 		return cached, nil
@@ -312,21 +312,79 @@ func (s *Service) GetResourceGraph(ctx context.Context, namespaces []string, opt
 	// kept until the answer is built and cached
 	var place graphPlace
 	defer place.done()
-	res, err := s.readResourceGraph(ctx, namespaces, &place)
+	nodeMap, edges, forbidden, err := s.resourceGraphParts(ctx, namespaces, opts, &place)
 	if err != nil {
 		return nil, err
 	}
-	nodeMap, edges := buildResourceGraph(res, namespaces, opts)
 	result := buildResourceGraphResponse(nodeMap, edges)
 	if opts.GroupBy == "app" {
 		result["group_names"] = graphGroupNames(nodeMap)
 	}
-	if len(res.forbidden) > 0 {
-		result["forbidden_kinds"] = res.forbidden
+	if len(forbidden) > 0 {
+		result["forbidden_kinds"] = forbidden
+	}
+	s.cache.Set(ctx, cacheKey, result, resourceGraphTTL)
+	return result, nil
+}
+
+// GetResourceGraphJSON is GetResourceGraph's answer as JSON, encoded once: the bytes kept in the cache are the ones
+// answered, and a kept answer is not decoded. A large graph's decoded answer and second encoding were held by every
+// reader of it, outside any place.
+func (s *Service) GetResourceGraphJSON(ctx context.Context, namespaces []string, opts ResourceGraphOptions) ([]byte, error) {
+	namespaces = graphNamespaces(ctx, namespaces)
+	cacheKey := s.clusterCacheKey(ctx, resourceGraphEntry(namespaces, opts))
+	if body, ok := s.cache.GetEncoded(ctx, cacheKey); ok {
+		return body, nil
 	}
 
-	s.cache.Set(ctx, cacheKey, result, 30*time.Second)
-	return result, nil
+	// kept until the answer is encoded and cached
+	var place graphPlace
+	defer place.done()
+	nodeMap, edges, forbidden, err := s.resourceGraphParts(ctx, namespaces, opts, &place)
+	if err != nil {
+		return nil, err
+	}
+	answer := buildResourceGraphAnswer(nodeMap, edges)
+	if opts.GroupBy == "app" {
+		answer.GroupNames = graphGroupNames(nodeMap)
+	}
+	answer.ForbiddenKinds = forbidden
+	body, err := json.Marshal(answer)
+	place.doneBuilding()
+	if err != nil {
+		return nil, fmt.Errorf("encode the resource graph: %w", err)
+	}
+	s.cache.SetEncoded(ctx, cacheKey, body, resourceGraphTTL)
+	return body, nil
+}
+
+const resourceGraphTTL = 30 * time.Second
+
+// graphNamespaces is the namespaces a graph reads: those asked, else a limited grant's.
+func graphNamespaces(ctx context.Context, namespaces []string) []string {
+	if len(namespaces) == 0 {
+		return scopeFromCtx(ctx)
+	}
+	return namespaces
+}
+
+// resourceGraphEntry names a graph's answer in the cache, before clusterCacheKey says who asked.
+func resourceGraphEntry(namespaces []string, opts ResourceGraphOptions) string {
+	return fmt.Sprintf("resource-graph|%s%s", strings.Join(namespaces, ","), opts.cacheKey())
+}
+
+// resourceGraphParts reads what the graph is made of and draws its boxes and lines, in the graph's turn when it has a
+// place. What was read does not leave it, so it is not held while the answer is made and encoded.
+func (s *Service) resourceGraphParts(ctx context.Context, namespaces []string, opts ResourceGraphOptions, place *graphPlace) (map[string]rgNode, []rgEdge, []string, error) {
+	res, err := s.readResourceGraph(ctx, namespaces, place)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := place.build(ctx); err != nil {
+		return nil, nil, nil, err
+	}
+	nodeMap, edges := buildResourceGraph(res, namespaces, opts)
+	return nodeMap, edges, res.forbidden, nil
 }
 
 // buildResourceGraph draws the nodes and edges of what was fetched, the pods grouped when opts asks.

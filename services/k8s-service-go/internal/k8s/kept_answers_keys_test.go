@@ -40,7 +40,7 @@ func TestEveryKeyOfAnAnswerInTheCacheSaysWhoAsked(t *testing.T) {
 					}
 				case *ast.CallExpr:
 					set, ok := n.Fun.(*ast.SelectorExpr)
-					if !ok || set.Sel.Name != "Set" || len(n.Args) != 4 || !strings.HasSuffix(strings.TrimSuffix(strings.ToLower(types.ExprString(set.X)), "()"), "cache") {
+					if !ok || (set.Sel.Name != "Set" && set.Sel.Name != "SetEncoded") || len(n.Args) != 4 || !strings.HasSuffix(strings.TrimSuffix(strings.ToLower(types.ExprString(set.X)), "()"), "cache") {
 						return true
 					}
 					found++
@@ -56,8 +56,8 @@ func TestEveryKeyOfAnAnswerInTheCacheSaysWhoAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found < 9 {
-		t.Errorf("%d places that keep an answer in the cache found, want at least 9", found)
+	if found < 11 {
+		t.Errorf("%d places that keep an answer in the cache found, want at least 11", found)
 	}
 }
 
