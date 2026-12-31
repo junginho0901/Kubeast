@@ -194,6 +194,8 @@ type Dashboard struct {
 	// Recent are the administrators' accesses and the transfers of the last RecentDays days, the ended ones too: what
 	// the owner is told.
 	Recent []Grant
+	// NoFolderLists, on a dashboard Get read, says that no folder had a list then; false says nothing.
+	NoFolderLists bool
 	// ExpiresAt is when a temporary dashboard ends; nil for any other. A create sets it, a save leaves it as it is.
 	ExpiresAt *time.Time
 	// Provision is set for a dashboard kept from files, nil for any other; no create or save of a person writes it.

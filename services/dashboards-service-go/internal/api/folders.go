@@ -140,12 +140,12 @@ type folderlessLister interface {
 	ListWithoutFolders(context.Context, store.ListQuery) ([]store.Summary, string, error)
 }
 
-// listWithoutFolders is q's list when the store can say by its rows that no folder has a list: the request then
-// remembers that there is none, and the folder lists are not read on their own. answered is false when the caller has
-// to read them and ask the list. It is asked before anything of the request reads the lists.
+// listWithoutFolders is q's list when no folder has a list: rows say it themselves, and the request then remembers that
+// there is none; with no row the lists are read, and the list is not asked again. answered is false when there are lists
+// and the caller has to ask the list held to them. It is asked before anything of the request reads the lists.
 func (a *API) listWithoutFolders(ctx context.Context, p auth.TokenPayload, q store.ListQuery) (rows []store.Summary, next string, answered bool, err error) {
 	s, can := a.Store.(folderlessLister)
-	m, ok := ctx.Value(folderMemoKey{}).(*folderMemo)
+	_, ok := ctx.Value(folderMemoKey{}).(*folderMemo)
 	if !can || !ok || a.Folders == nil {
 		return nil, "", false, nil
 	}
@@ -154,10 +154,20 @@ func (a *API) listWithoutFolders(ctx context.Context, p auth.TokenPayload, q sto
 		return nil, "", true, err
 	}
 	if len(rows) == 0 {
-		return nil, "", false, nil
+		// no row does not say whether there is a list: the lists say it, and with none the answer stands
+		lists, ok := a.folderLists(ctx, p)
+		return nil, "", ok && len(lists) == 0, nil
 	}
-	m.once.Do(func() { m.viewer, m.lists = p.UserID, []store.Folder{} })
+	noFolderLists(ctx, p)
 	return rows, next, true, nil
+}
+
+// noFolderLists remembers for the request that no folder had a list when its dashboard was read, in the same statement:
+// folderLists then asks nothing.
+func noFolderLists(ctx context.Context, p auth.TokenPayload) {
+	if m, ok := ctx.Value(folderMemoKey{}).(*folderMemo); ok {
+		m.once.Do(func() { m.viewer, m.lists = p.UserID, []store.Folder{} })
+	}
 }
 
 // folderTexts is what a list's SQL needs to hold to the folder lists: the folder texts of shared dashboards whose list

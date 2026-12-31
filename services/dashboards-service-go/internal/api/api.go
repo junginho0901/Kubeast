@@ -769,6 +769,9 @@ func (a *API) readOne(w http.ResponseWriter, r *http.Request, p auth.TokenPayloa
 		response.InternalError(w, r, err)
 		return store.Dashboard{}, false
 	}
+	if d.NoFolderLists {
+		noFolderLists(r.Context(), p)
+	}
 	if refusedRead(w, p, a.seen(r.Context(), p, dashboardFacts(d)), d.Doc.Metadata.Scope.Cluster) {
 		return store.Dashboard{}, false
 	}

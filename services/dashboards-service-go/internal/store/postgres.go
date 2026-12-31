@@ -31,7 +31,7 @@ var _ Store = PG{}
 
 var columns = `id::text, slug, title, description, tags, folder, scope_cluster, scope_namespaces, owner_user_id,
 	` + visibilityColumns("") + `, api_version, spec, source, version, created_at, updated_at, expires_at,
-	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards") + `, ` + grantsColumn("dash_dashboards") + `, ` + recentColumn("dash_dashboards")
+	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards") + `, ` + givenColumn("dash_dashboards")
 
 // live is what a row must be to be read: not deleted, and not a temporary dashboard whose time has passed (a read
 // leaves such a dashboard out before the sweep marks it deleted).
@@ -39,25 +39,23 @@ const live = `deleted_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
 
 type scanner interface{ Scan(dest ...any) error }
 
-func scanDashboard(row scanner) (Dashboard, error) {
+// scanDashboard reads columns, and what a statement reads after them into more.
+func scanDashboard(row scanner, more ...any) (Dashboard, error) {
 	var d Dashboard
-	var spec, source, teams, grants, recent []byte
+	var spec, source, teams, given []byte
 	m := &d.Doc.Metadata
 	var from *string
 	var missing bool
-	if err := row.Scan(&m.ID, &m.Name, &m.Title, &m.Description, &m.Tags, &m.Folder, &m.Scope.Cluster,
+	if err := row.Scan(append([]any{&m.ID, &m.Name, &m.Title, &m.Description, &m.Tags, &m.Folder, &m.Scope.Cluster,
 		&m.Scope.Namespaces, &d.Owner, &d.Visibility, &d.InFolder, &d.Doc.APIVersion, &spec, &source, &m.Version, &d.CreatedAt,
-		&d.UpdatedAt, &d.ExpiresAt, &from, &missing, &d.EditAccess, &teams, &grants, &recent); err != nil {
+		&d.UpdatedAt, &d.ExpiresAt, &from, &missing, &d.EditAccess, &teams, &given}, more...)...); err != nil {
 		return Dashboard{}, err
 	}
 	var err error
 	if d.Teams, err = teamsRead(teams); err != nil {
 		return Dashboard{}, err
 	}
-	if d.Grants, err = grantsRead(grants); err != nil {
-		return Dashboard{}, err
-	}
-	if d.Recent, err = grantsRead(recent); err != nil {
+	if d.Grants, d.Recent, err = givenRead(given); err != nil {
 		return Dashboard{}, err
 	}
 	d.Provision = provisionOf(from, missing)
@@ -240,7 +238,9 @@ func (s PG) Get(ctx context.Context, id string) (Dashboard, error) {
 	if !validID(id) {
 		return Dashboard{}, ErrNotFound
 	}
-	d, err := scanDashboard(s.Pool.QueryRow(ctx, `SELECT `+columns+` FROM dash_dashboards WHERE id = $1 AND `+live, id))
+	var free bool
+	d, err := scanDashboard(s.Pool.QueryRow(ctx, `SELECT `+columns+`, NOT EXISTS (SELECT 1 FROM dash_folders) FROM dash_dashboards WHERE id = $1 AND `+live, id), &free)
+	d.NoFolderLists = free
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Dashboard{}, ErrNotFound
 	}

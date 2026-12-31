@@ -10,22 +10,30 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// sent keeps the statements a pool sends, and runs after once after the first that reads dashboards.
+// sent counts the trips and the statements a pool sends, a batch being one trip, and runs after once when the answers
+// of the next batch are read.
 type sent struct {
-	sql   []string
-	after func()
+	trips, statements int
+	after             func()
 }
 
-type sentKey struct{}
-
-func (s *sent) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
-	s.sql = append(s.sql, d.SQL)
-	return context.WithValue(ctx, sentKey{}, d.SQL)
+func (s *sent) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	s.trips++
+	s.statements++
+	return ctx
 }
 
-func (s *sent) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
-	if sql, _ := ctx.Value(sentKey{}).(string); s.after != nil && strings.Contains(sql, "FROM dash_dashboards WHERE") {
-		f := s.after
+func (s *sent) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func (s *sent) TraceBatchStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceBatchStartData) context.Context {
+	s.trips++
+	return ctx
+}
+
+func (s *sent) TraceBatchQuery(context.Context, *pgx.Conn, pgx.TraceBatchQueryData) { s.statements++ }
+
+func (s *sent) TraceBatchEnd(context.Context, *pgx.Conn, pgx.TraceBatchEndData) {
+	if f := s.after; f != nil {
 		s.after = nil
 		f()
 	}
@@ -44,8 +52,9 @@ func onePool(t *testing.T, from *pgxpool.Pool, tracer pgx.QueryTracer) PG {
 	return PG{Pool: pool}
 }
 
-// What names the viewer and the teams of team rows are read once for a page, and only when there is something to read.
-func TestPostgres_AListSendsOneStatementAndOneMoreForEachThingItsRowsNeed(t *testing.T) {
+// The rows of a list and the grants that name the viewer are asked in one trip. Only the teams of team rows, and the
+// grants of a viewer given more than are asked ahead, take another.
+func TestPostgres_AListTakesOneTripAndOneMoreForEachThingItsRowsNeed(t *testing.T) {
 	ctx := context.Background()
 	base := PG{Pool: freshMigratedDatabase(t)}
 	for i := range 3 {
@@ -55,57 +64,99 @@ func TestPostgres_AListSendsOneStatementAndOneMoreForEachThingItsRowsNeed(t *tes
 	tracer := &sent{}
 	s := onePool(t, base.Pool, tracer)
 	q := ListQuery{Viewer: "u2", Clusters: Clusters{Every: true}, Limit: 10}
-	list := func() (int, []Summary) {
+	list := func() []Summary {
 		t.Helper()
-		tracer.sql = nil
+		tracer.trips, tracer.statements = 0, 0
 		rows, _, err := s.List(ctx, q)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(tracer.sql), rows
+		return rows
 	}
-	if n, rows := list(); n != 1 || len(rows) != 3 {
-		t.Fatalf("a viewer given nothing = %d statements %d rows", n, len(rows))
+	sends := func(what string, trips, statements, rows int) {
+		t.Helper()
+		got := list()
+		if tracer.trips != trips || tracer.statements != statements || len(got) != rows {
+			t.Fatalf("%s = %d trips %d statements %d rows", what, tracer.trips, tracer.statements, len(got))
+		}
 	}
+	sends("a viewer given nothing", 1, 2, 3)
 	if _, err := base.GrantPut(ctx, given, Grant{Kind: GrantUser, Principal: "u2", Level: LevelView, CreatedBy: "u1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if n, rows := list(); n != 2 || len(rows) != 4 {
-		t.Fatalf("a viewer given one = %d statements %d rows", n, len(rows))
-	}
+	sends("a viewer given one", 1, 2, 4)
 	if _, err := base.Pool.Exec(ctx, `UPDATE dash_dashboards SET visibility = 'team', owner_user_id = 'u2' WHERE id = $1`, given); err != nil {
 		t.Fatal(err)
 	}
-	n, rows := list()
-	if n != 3 || len(rows) != 4 {
-		t.Fatalf("with a team row = %d statements %d rows", n, len(rows))
-	}
-	for _, row := range rows {
+	sends("with a team row", 2, 3, 4)
+	for _, row := range list() {
 		if (row.Visibility == Team) != (row.Teams != nil) || row.Visibility == Team && len(row.Teams) != 0 {
 			t.Errorf("teams of a %s row with no team left = %#v", row.Visibility, row.Teams)
 		}
 	}
 }
 
-// A grant taken back between the list's statement and the read of what names the viewer is on no row.
-func TestPostgres_AGrantTakenBackWhileAListIsReadIsOnNoRow(t *testing.T) {
+// A viewer given as many grants as are asked ahead, or more, has them on every row of the page; one taken back between
+// the list and the second read of the grants is on no row.
+func TestPostgres_AListHasEveryGrantOfAViewerGivenMany(t *testing.T) {
+	ctx := context.Background()
+	for _, n := range []int{givenAhead, givenAhead + 1} {
+		base := PG{Pool: freshMigratedDatabase(t)}
+		if _, err := base.Pool.Exec(ctx, `WITH d AS (INSERT INTO dash_dashboards (id, slug, title, scope_cluster, owner_user_id, visibility, api_version, spec)
+			SELECT gen_random_uuid(), 'd' || i, 'd' || i, 'c1', 'u1', 'private', 'v1', '{}' FROM generate_series(1, $1::int) i RETURNING id)
+			INSERT INTO dash_dashboard_grants (dashboard_id, kind, principal, origin, level, created_by) SELECT id, 'user', 'u2', 'share', 'view', 'u1' FROM d`, n); err != nil {
+			t.Fatal(err)
+		}
+		tracer := &sent{}
+		s := onePool(t, base.Pool, tracer)
+		q := ListQuery{Viewer: "u2", Clusters: Clusters{Every: true}, Limit: 1000}
+		check := func(trips, grants int) {
+			t.Helper()
+			tracer.trips = 0
+			rows, _, err := s.List(ctx, q)
+			if err != nil || len(rows) != n || tracer.trips != trips {
+				t.Fatalf("given %d: %d rows %d trips %v", n, len(rows), tracer.trips, err)
+			}
+			for _, row := range rows {
+				if len(row.Grants) != grants {
+					t.Fatalf("given %d: a row with %d grants, want %d", n, len(row.Grants), grants)
+				}
+			}
+		}
+		if n <= givenAhead {
+			check(1, 1)
+			continue
+		}
+		check(2, 1)
+		tracer.after = func() {
+			if _, err := base.Pool.Exec(ctx, `DELETE FROM dash_dashboard_grants`); err != nil {
+				t.Error(err)
+			}
+		}
+		check(2, 0)
+	}
+}
+
+// Opening a dashboard says with its row, in one statement, whether any folder has a list.
+func TestPostgres_AnOpenSaysInItsOneStatementWhetherAFolderHasAList(t *testing.T) {
 	ctx := context.Background()
 	base := PG{Pool: freshMigratedDatabase(t)}
-	id := create(t, base, testDoc("given", ""), "u1", Private).Doc.Metadata.ID
-	if _, err := base.GrantPut(ctx, id, Grant{Kind: GrantUser, Principal: "u2", Level: LevelEdit, CreatedBy: "u1"}, nil); err != nil {
-		t.Fatal(err)
-	}
+	id := create(t, base, testDoc("d", ""), "u1", Shared).Doc.Metadata.ID
 	tracer := &sent{}
 	s := onePool(t, base.Pool, tracer)
-	tracer.after = func() {
-		if _, err := base.Pool.Exec(ctx, `DELETE FROM dash_dashboard_grants WHERE dashboard_id = $1`, id); err != nil {
-			t.Error(err)
+	open := func(free bool) {
+		t.Helper()
+		tracer.trips = 0
+		d, err := s.Get(ctx, id)
+		if err != nil || d.NoFolderLists != free || tracer.trips != 1 {
+			t.Fatalf("open = no lists %v, %d trips %v, want %v", d.NoFolderLists, tracer.trips, err, free)
 		}
 	}
-	rows, _, err := s.List(ctx, ListQuery{Viewer: "u2", Clusters: Clusters{Every: true}, Limit: 10})
-	if err != nil || len(rows) != 1 || len(rows[0].Grants) != 0 {
-		t.Fatalf("list = %+v %v", rows, err)
+	open(true)
+	if _, err := base.Pool.Exec(ctx, `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'a', 'u1')`); err != nil {
+		t.Fatal(err)
 	}
+	open(false)
 }
 
 // The list's plan is kept for any viewer, a page stops at its own size in the index's order, and a caller's limit makes
@@ -150,7 +201,7 @@ func TestPostgres_AListKeepsItsPlanAndStopsAtItsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan.WriteString(strings.Join(lines, "\n"))
-	if !strings.Contains(plan.String(), "Index Scan using dash_dashboards_list on dash_dashboards") || strings.Contains(plan.String(), "rows=5000") {
+	if !strings.Contains(plan.String(), "Index Scan using dash_dashboards_list on dash_dashboards") || strings.Contains(plan.String(), "Sort Key") || strings.Contains(plan.String(), "rows=5000") {
 		t.Errorf("a page of 50 does not stop at its size:\n%s", plan.String())
 	}
 	for limit := 1; limit <= 1000; limit += 13 {
