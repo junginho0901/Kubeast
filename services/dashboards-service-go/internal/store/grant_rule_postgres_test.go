@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math/rand/v2"
@@ -8,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // grantRuleWithExists is the rule of grantClause written the plain way, one probe of a row's grants each: the answer
@@ -50,7 +53,11 @@ func TestPostgres_ListsKeepTheRuleOfGrants(t *testing.T) {
 	}
 	teams = append(teams, sso)
 
-	people := []string{"p1", "p2", "p3", "p4", "nobody"}
+	// a person whose id is a team's number: only the kind of a row tells them apart
+	namesake := teams[1]
+	exec(`INSERT INTO auth_users (id, name, email, team, password_hash) VALUES ($1, 'Namesake', 'n@x', NULL, '')`, namesake)
+	people := []string{"p1", "p2", "p3", "p4", namesake, "nobody"}
+	named := people[:5]
 	r := rand.New(rand.NewPCG(1, 2))
 	pick := func(of ...string) string { return of[r.IntN(len(of))] }
 	var ids []string
@@ -61,7 +68,7 @@ func TestPostgres_ListsKeepTheRuleOfGrants(t *testing.T) {
 			pick("private", "private", "shared", "team", dbFolder), pick("c1", "c2"), pick("", "open", "hidden"), pick("owner", "inherit"))
 		exec(`INSERT INTO dash_dashboard_teams (dashboard_id, team_id) VALUES ($1, $2::int)`, id, pick(teams...))
 		for range r.IntN(4) {
-			kind, principal := "user", pick(people[:4]...)
+			kind, principal := "user", pick(named...)
 			if r.IntN(2) == 0 {
 				kind, principal = "team", pick(teams...)
 			}
@@ -72,6 +79,13 @@ func TestPostgres_ListsKeepTheRuleOfGrants(t *testing.T) {
 	}
 	// a third of the live rows end never
 	exec(`UPDATE dash_dashboard_grants SET expires_at = NULL WHERE expires_at > now() AND level = 'view'`)
+	// rows changed at one time, for pages that end between them; and what each viewer starred
+	exec(`UPDATE dash_dashboards SET updated_at = '2026-06-01' WHERE right(id::text, 1) < '8'`)
+	for i, viewer := range people {
+		for j := i; j < len(ids); j += 7 {
+			exec(`INSERT INTO dash_stars (user_id, dashboard_id) VALUES ($1, $2)`, viewer, ids[j])
+		}
+	}
 
 	read := func(sql string, args ...any) []string {
 		t.Helper()
@@ -96,8 +110,16 @@ func TestPostgres_ListsKeepTheRuleOfGrants(t *testing.T) {
 	managers := []Clusters{{}, {Every: true}, {Only: []string{"c1"}}, {Every: true, Except: []string{"c1"}}}
 	matched := 0
 	for _, viewer := range people {
+		of, err := s.UserTeams(ctx, viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mine []string
+		for _, id := range of {
+			mine = append(mine, strconv.Itoa(id))
+		}
 		for _, manage := range managers {
-			m := manageArgs(ListQuery{Manage: manage})
+			m := []any{manage.Every, textArray(manage.Except), textArray(manage.Only)}
 			for _, byTeam := range []bool{false, true} {
 				for _, sync := range []bool{false, true} {
 					for _, level := range []string{"", LevelEdit} {
@@ -118,35 +140,77 @@ func TestPostgres_ListsKeepTheRuleOfGrants(t *testing.T) {
 			for _, folders := range [][2][]string{{nil, nil}, {{"hidden"}, {"open"}}} {
 				q := ListQuery{Viewer: viewer, Clusters: Clusters{Every: true}, Manage: manage, ByTeam: true, Limit: 500,
 					FolderHidden: folders[0], FolderOpen: folders[1]}
-				rows, _, err := s.List(ctx, q)
-				if err != nil {
-					t.Fatal(err)
+				var args, again sqlArgs
+				rule := listFilter(q, true, &args)
+				again.add(viewer)
+				held := clustersSQL(manage, &again)
+				if !strings.Contains(rule, grantClause(true, true, "$1::text", held, "")) {
+					t.Fatalf("the list's rule holds no grantClause: %s", rule)
 				}
-				rule := strings.Replace(listFilter(true, true), grantClause(true, true, "$1", manageSQL(15), ""),
-					grantRuleWithExists(true, true, "$1", manageSQL(15), ""), 1)
-				args := []any{viewer, true, []string{}, []string{}, []string{}, []string{}, []string{}, []string{}, false,
-					"", "", "", "", false}
-				args = append(append(args, m...), textArray(q.FolderHidden), textArray(q.FolderOpen))
-				// $9 to $12 are the page's, which this read of the whole rule names only to type them
-				want := read(`SELECT id::text FROM dash_dashboards WHERE `+rule+
-					` AND concat($9::bool, $10::text, $11::text, $12::text) IS NOT NULL ORDER BY updated_at DESC, id`, args...)
-				var got []string
-				for _, row := range rows {
-					got = append(got, row.ID)
-					all, err := grantsOf(ctx, s.Pool, row.ID)
+				rule = strings.Replace(rule, grantClause(true, true, "$1::text", held, ""), grantRuleWithExists(true, true, "$1::text", held, ""), 1)
+				want := read(`SELECT id::text FROM dash_dashboards WHERE `+rule+` ORDER BY updated_at DESC, id`, args...)
+				listed := func(rows []Summary) (got []string) {
+					t.Helper()
+					for _, row := range rows {
+						got = append(got, row.ID)
+						all, err := grantsOf(ctx, s.Pool, row.ID)
+						if err != nil {
+							t.Fatal(err)
+						}
+						all = slices.DeleteFunc(all, func(g Grant) bool {
+							return g.Kind == GrantUser && g.Principal != viewer || g.Kind == GrantTeam && !slices.Contains(mine, g.Principal)
+						})
+						same := func(a, b Grant) bool {
+							return a.Kind == b.Kind && a.Principal == b.Principal && a.Origin == b.Origin && a.Level == b.Level
+						}
+						if !slices.EqualFunc(row.Grants, all, same) {
+							t.Fatalf("%s reads grants %+v of a row, want %+v", viewer, row.Grants, all)
+						}
+					}
+					return got
+				}
+				// the same rows, the starred ones first
+				starred := read(`SELECT dashboard_id::text FROM dash_stars WHERE user_id = $1`, viewer)
+				first := slices.Clone(want)
+				slices.SortStableFunc(first, func(a, b string) int {
+					return cmp.Compare(btoi(slices.Contains(starred, b)), btoi(slices.Contains(starred, a)))
+				})
+				for _, stars := range []bool{false, true} {
+					order := want
+					if stars {
+						order = first
+					}
+					q.StarsFirst, q.Limit, q.After = stars, 500, ""
+					all, _, err := s.List(ctx, q)
 					if err != nil {
 						t.Fatal(err)
 					}
-					all = slices.DeleteFunc(all, func(g Grant) bool { return g.Kind == GrantUser && g.Principal != viewer })
-					same := func(a, b Grant) bool {
-						return a.Kind == b.Kind && a.Principal == b.Principal && a.Origin == b.Origin && a.Level == b.Level
+					if got := listed(all); !slices.Equal(got, order) {
+						t.Fatalf("%s manage %+v folders %v stars %v lists %d rows, want %d", viewer, manage, folders, stars, len(got), len(order))
 					}
-					if !slices.EqualFunc(row.Grants, all, same) {
-						t.Fatalf("%s reads grants %+v of a row, want %+v", viewer, row.Grants, all)
+					// page by page to the end: the same rows, each once
+					limits := []int{3, 7}
+					if viewer == "p1" {
+						limits = append(limits, 1)
 					}
-				}
-				if !slices.Equal(got, want) {
-					t.Fatalf("%s manage %+v folders %v lists %d rows, want %d", viewer, manage, folders, len(got), len(want))
+					for _, limit := range limits {
+						var got []string
+						q.Limit, q.After = limit, ""
+						for {
+							page, next, err := s.List(ctx, q)
+							if err != nil {
+								t.Fatal(err)
+							}
+							got = append(got, listed(page)...)
+							if next == "" || len(got) > len(order) {
+								break
+							}
+							q.After = next
+						}
+						if !slices.Equal(got, order) {
+							t.Fatalf("%s manage %+v folders %v stars %v pages of %d list %d rows, want %d", viewer, manage, folders, stars, limit, len(got), len(order))
+						}
+					}
 				}
 			}
 		}
@@ -176,5 +240,55 @@ func TestPostgres_ListsKeepTheRuleOfGrants(t *testing.T) {
 			t.Fatal("not listed once given")
 		}
 		exec(`DELETE FROM dash_dashboard_grants WHERE dashboard_id = $1 AND principal = 'nobody'`, id)
+	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// clustersSQL keeps the rows Clusters.Has keeps, in each of its forms.
+func TestPostgres_ClustersInSQLAreThoseHasHolds(t *testing.T) {
+	ctx := context.Background()
+	s := PG{Pool: freshMigratedDatabase(t)}
+	for _, c := range []Clusters{{Every: true}, {Every: true, Except: []string{"b"}}, {Only: []string{"b"}}, {Only: []string{"a", "c"}}, {}} {
+		var a sqlArgs
+		rows, err := s.Pool.Query(ctx, `SELECT scope_cluster FROM (VALUES ('a'), ('b'), ('c')) v(scope_cluster) WHERE `+clustersSQL(c, &a)+` ORDER BY 1`, a...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := slices.DeleteFunc([]string{"a", "b", "c"}, func(name string) bool { return !c.Has(name) })
+		if !slices.Equal(got, want) {
+			t.Errorf("%+v keeps %v, want %v", c, got, want)
+		}
+	}
+}
+
+// A list asked as one of an installation with no folder list answers List's rows while there is none, and no row once
+// there is one.
+func TestPostgres_AListWithoutFoldersAnswersNoRowOnceAFolderHasAList(t *testing.T) {
+	ctx := context.Background()
+	s := PG{Pool: freshMigratedDatabase(t)}
+	create(t, s, testDoc("web", "team/a"), "u1", Shared)
+	q := ListQuery{Viewer: "u2", Clusters: Clusters{Every: true}, Limit: 10}
+	rows, _, err := s.ListWithoutFolders(ctx, q)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("with no folder list = %d rows %v", len(rows), err)
+	}
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'other', 'u1')`); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _, err = s.ListWithoutFolders(ctx, q); err != nil || len(rows) != 0 {
+		t.Fatalf("with a folder list = %d rows %v", len(rows), err)
+	}
+	if rows, _, err = s.List(ctx, q); err != nil || len(rows) != 1 {
+		t.Fatalf("List = %d rows %v", len(rows), err)
 	}
 }

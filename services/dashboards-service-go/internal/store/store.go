@@ -81,6 +81,8 @@ type ListQuery struct {
 	// login-group sync on, auth_user_teams), read in the same query. False leaves a team dashboard to its owner, as the
 	// list was before team sharing.
 	ByTeam bool
+	// noFolders answers no row once a folder list exists (ListWithoutFolders).
+	noFolders bool
 }
 
 // Held is a dashboard's row as a write holds it, locked until the write ends: what its check reads.

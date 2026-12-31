@@ -107,19 +107,11 @@ type GrantStore interface {
 var _ GrantStore = PG{}
 
 // grantsColumn reads the live rows of a dashboard of the table (or alias) named, with the row itself.
-func grantsColumn(table string) string { return grantsOfColumn(table, "") }
-
-// viewerGrantsColumn is grantsColumn without the rows of other people: a row's rules look for the viewer (the argument
-// user names) and their teams alone, and a list reads it for each of its rows.
-func viewerGrantsColumn(table, user string) string {
-	return grantsOfColumn(table, ` AND (dg.kind = 'team' OR dg.principal = `+user+`)`)
-}
-
-func grantsOfColumn(table, only string) string {
+func grantsColumn(table string) string {
 	return `(SELECT coalesce(json_agg(json_build_object('kind', dg.kind, 'principal', dg.principal, 'origin', dg.origin,
 		'level', dg.level, 'expires_at', dg.expires_at, 'created_by', dg.created_by, 'created_at', dg.created_at)
 		ORDER BY dg.kind, dg.principal, dg.origin), '[]'::json) FROM dash_dashboard_grants dg
-		WHERE dg.dashboard_id = ` + table + `.id AND (dg.expires_at IS NULL OR dg.expires_at > now())` + only + `)`
+		WHERE dg.dashboard_id = ` + table + `.id AND (dg.expires_at IS NULL OR dg.expires_at > now()))`
 }
 
 // RecentDays is how long the owner is told of an administrator's access and of a transfer over the title.
@@ -168,15 +160,23 @@ func grantsOf(ctx context.Context, q queryer, id string) ([]Grant, error) {
 	return out, rows.Err()
 }
 
+// namesViewer are the two conditions on a grant g that names the viewer (the argument user names) or, with byTeam, one
+// of their teams. The teams are compared as an array and the viewer as a value read once, so that each condition is
+// read from the index by its principals alone: the grants of other teams are not walked through.
+func namesViewer(byTeam, sync bool, user string) []string {
+	names := []string{`g.kind = 'user' AND g.principal = (SELECT ` + user + `)`}
+	if byTeam {
+		names = append(names, `g.kind = 'team' AND g.principal = ANY(ARRAY(SELECT mine.id::text FROM (`+viewerTeamIDs(sync, user)+`) mine))`)
+	}
+	return names
+}
+
 // grantClause is the part of a list's rule that adds the dashboards given to the viewer (the argument user names) or,
 // with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone. level
 // keeps the rows of one level ("" any). Written as IN rather than EXISTS: the same rows, with less to plan and run
 // for each list.
 func grantClause(byTeam, sync bool, user, manage, level string) string {
-	to := `(g.kind = 'user' AND g.principal = ` + user + `)`
-	if byTeam {
-		to += ` OR (g.kind = 'team' AND g.principal IN (SELECT mine.id::text FROM (` + viewerTeamIDs(sync, user) + `) mine))`
-	}
+	to := strings.Join(namesViewer(byTeam, sync, user), ` OR `)
 	q := ` OR (dash_dashboards.id IN (SELECT g.dashboard_id FROM dash_dashboard_grants g
 		WHERE (g.expires_at IS NULL OR g.expires_at > now()) AND (` + to + `) AND g.origin <> 'admin'`
 	admin := strings.Replace(q, `g.origin <> 'admin'`, `g.origin = 'admin'`, 1)

@@ -118,67 +118,6 @@ func searchColumns(doc model.Dashboard) (title string, metrics []string) {
 	return search.TitleKey(doc.Metadata.Title), textArray(names)
 }
 
-// List filters in SQL, before its limit, on what the list shows: the visibility, the clusters, the search (the title,
-// tags, folders and metric names of their own columns), and pages by the newest change, then the id. It reads no spec
-// or source of a row; a question about a Grafana uid (UID) looks at the uid of the source, through its index.
-func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
-	if q.StarsFirst {
-		return s.listStarsFirst(ctx, q)
-	}
-	after, err := cursorOf(q.After)
-	if err != nil {
-		return nil, "", err
-	}
-	text := search.Patterns(q.Search.Text)
-	args := []any{q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text,
-		textArray(q.Search.Tags), textArray(q.Search.Folders), textArray(q.Search.Metrics),
-		after.set, after.at, after.id, q.Limit + 1, q.Author, q.Starred}
-	args = append(args, manageArgs(q)...)
-	args = append(args, textArray(q.FolderHidden), textArray(q.FolderOpen))
-	// a question about a Grafana uid adds its condition, the index's own (migration 00060: uids up to MaxSourceUID), so the
-	// plan can use the index; any other question has no condition on the source
-	byUID := ""
-	if q.UID != "" {
-		byUID = fmt.Sprintf(` AND length(source->>'uid') <= %d AND source->>'uid' = $20`, model.MaxSourceUID)
-		args = append(args, q.UID)
-	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+listColumns+`, `+starredColumn+` FROM dash_dashboards
-		WHERE `+listFilter(q.ByTeam, s.TeamSync)+`
-		AND (NOT $9 OR updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))`+byUID+`
-		ORDER BY updated_at DESC, id LIMIT $12`, args...)
-	if err != nil {
-		return nil, "", err
-	}
-	out, err := scanSummaries(rows)
-	if err != nil {
-		return nil, "", err
-	}
-	if len(out) <= q.Limit {
-		return out, "", nil
-	}
-	out = out[:q.Limit]
-	last := out[len(out)-1]
-	return out, cursor{set: true, at: last.UpdatedAt, id: last.ID}.String(), nil
-}
-
-// listFilter is what a list keeps before its order and its page: $1 the viewer, $2 to $4 the clusters, $5 the title
-// patterns (search.Patterns), $6 to $8 the tags, folders and metrics, $13 the author ("" is any), $14 whether only the viewer's starred
-// ones and $15 to $17 the clusters of manageArgs, $18 and $19 the folder texts hidden and opened. $9 to $12 are the page's cursor and limit, which the list adds; so is
-// $20, the Grafana uid, when one is asked (the stars-first list's group).
-func listFilter(byTeam, teamSync bool) string {
-	admins := ""
-	if byTeam {
-		admins = ` OR (visibility = 'team' AND edit_access = 'owner' AND ` + manageSQL(15) + `)`
-	}
-	return live + ` AND (` + folderClause("$18", "$19", manageSQL(15)) + ` OR owner_user_id = $1` + teamClause(byTeam, teamSync, "$1") + admins +
-		grantClause(byTeam, teamSync, "$1", manageSQL(15), "") + `)
-		AND (($2 AND scope_cluster <> ALL($3)) OR (NOT $2 AND scope_cluster = ANY($4)))
-		AND ` + search.TitleSQL("search_title", "$5") + `
-		AND tags @> $6 AND (cardinality($7::text[]) = 0 OR folder = ANY($7)) AND metrics @> $8
-		AND ($13 = '' OR owner_user_id = $13)
-		AND (NOT $14 OR EXISTS (SELECT 1 FROM dash_stars m WHERE m.user_id = $1 AND m.dashboard_id = dash_dashboards.id))`
-}
-
 // folderClause is a list's rule of a shared row: its folder is not one hidden from the viewer, or it is stored as
 // "folder" and its folder is one opened to them; the managers of its cluster (manage) see both.
 func folderClause(hidden, open, manage string) string {
@@ -190,66 +129,6 @@ func folderClause(hidden, open, manage string) string {
 func manageSQL(first int) string {
 	return fmt.Sprintf(`(($%d::bool AND scope_cluster <> ALL($%d::text[])) OR (NOT $%d::bool AND scope_cluster = ANY($%d::text[])))`,
 		first, first+1, first, first+2)
-}
-
-// manageArgs are the arguments of manageSQL for a list.
-func manageArgs(q ListQuery) []any {
-	c := q.Manage
-	return []any{c.Every, textArray(c.Except), textArray(c.Only)}
-}
-
-// starredColumn is the viewer's mark on the row; the viewer's marks are read only when the list asked for them.
-const starredColumn = `($14 AND EXISTS (SELECT 1 FROM dash_stars m WHERE m.user_id = $1 AND m.dashboard_id = dash_dashboards.id))`
-
-func scanSummaries(rows pgx.Rows) ([]Summary, error) {
-	defer rows.Close()
-	var out []Summary
-	for rows.Next() {
-		var starred bool
-		d, err := scanSummary(rows, &starred)
-		if err != nil {
-			return nil, err
-		}
-		d.Starred = starred
-		out = append(out, d)
-	}
-	return out, rows.Err()
-}
-
-// listStarsFirst is the list with the viewer's starred dashboards before the others, each group the newest change first.
-// Its cursor holds the group, so it is read by this list alone.
-func (s PG) listStarsFirst(ctx context.Context, q ListQuery) ([]Summary, string, error) {
-	after, err := starsCursorOf(q.After)
-	if err != nil {
-		return nil, "", err
-	}
-	text := search.Patterns(q.Search.Text)
-	args := []any{q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), text,
-		textArray(q.Search.Tags), textArray(q.Search.Folders), textArray(q.Search.Metrics),
-		after.set, after.at, after.id, q.Limit + 1, q.Author, q.Starred}
-	args = append(append(args, manageArgs(q)...), textArray(q.FolderHidden), textArray(q.FolderOpen), after.group)
-	rows, err := s.Pool.Query(ctx, `SELECT `+listColumns+`, starred FROM (
-		SELECT *, EXISTS (SELECT 1 FROM dash_stars m WHERE m.user_id = $1 AND m.dashboard_id = dash_dashboards.id) AS starred
-		FROM dash_dashboards WHERE `+listFilter(q.ByTeam, s.TeamSync)+`) dash_dashboards
-		WHERE (NOT $9 OR starred::int < $20 OR (starred::int = $20 AND (updated_at < $10 OR (updated_at = $10 AND id > $11::uuid))))
-		ORDER BY starred DESC, updated_at DESC, id LIMIT $12`, args...)
-	if err != nil {
-		return nil, "", err
-	}
-	out, err := scanSummaries(rows)
-	if err != nil {
-		return nil, "", err
-	}
-	if len(out) <= q.Limit {
-		return out, "", nil
-	}
-	out = out[:q.Limit]
-	last := out[len(out)-1]
-	group := 0
-	if last.Starred {
-		group = 1
-	}
-	return out, starsCursor{cursor: cursor{set: true, at: last.UpdatedAt, id: last.ID}, group: group}.String(), nil
 }
 
 // starsCursor is where a stars-first page ended: the group (1 starred, 0 the others) and the last row.
@@ -287,16 +166,10 @@ func starsCursorOf(s string) (starsCursor, error) {
 	return starsCursor{cursor: cursor{set: true, at: at, id: parts[2]}, group: int(parts[0][0] - '0')}, nil
 }
 
-// summaryColumns are what a list's row and a Head read: the metadata, never the spec or the source.
-var summaryColumns = summaryFields + `, ` + grantsColumn("dash_dashboards")
-
-// listColumns is summaryColumns for the rows of a list, whose viewer is $1: their grants are those that can name them.
-var listColumns = summaryFields + `, ` + viewerGrantsColumn("dash_dashboards", "$1")
-
-// summaryFields is summaryColumns before the grants.
-var summaryFields = `id::text, slug, title, tags, folder, scope_cluster, scope_namespaces, owner_user_id, ` + visibilityColumns("") + `, version,
+// summaryColumns are what a row of the trash or of the recent ones and a Head read: the metadata, never the spec or the source.
+var summaryColumns = `id::text, slug, title, tags, folder, scope_cluster, scope_namespaces, owner_user_id, ` + visibilityColumns("") + `, version,
 	updated_at, expires_at, left(description, ` + strconv.Itoa(SummaryDescriptionMax) + `),
-	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards")
+	provision_source, provision_missing_since IS NOT NULL, edit_access, ` + teamsColumn("dash_dashboards") + `, ` + grantsColumn("dash_dashboards")
 
 func scanSummary(row scanner, extra ...any) (Summary, error) {
 	var d Summary
