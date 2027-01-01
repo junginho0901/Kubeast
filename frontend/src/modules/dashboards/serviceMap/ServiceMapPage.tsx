@@ -9,6 +9,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { Network, RefreshCw } from '@/components/ui/icons'
 
 import { api, isForbiddenError } from '@/services/api'
+import { GRAPH_TIMEOUT_MS } from '@/services/api/topology'
 import { useCluster } from '@/contexts/ClusterContext'
 import Select from '@/components/ui/Select'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -47,7 +48,7 @@ export default function ServiceMapPage() {
   const askable = namespace !== '' && !!cluster
   const read = useQuery<CallsAnswer | null>({
     queryKey: ['dashboards', 'servicemap', cluster, namespace, range, window.start, window.end],
-    queryFn: ({ signal }) => readCalls(cluster, namespace, window, signal),
+    queryFn: ({ signal }) => readCalls(cluster, namespace, window, signal, GRAPH_TIMEOUT_MS),
     enabled: askable,
     retry: false,
     staleTime: GRAPH_EVERY_MS,
