@@ -518,7 +518,7 @@ test.describe('drain progress in the database (PR #858)', () => {
           : 'the install runs no postgres Deployment and E2E_FAULT_PG_DOCKER names no container of the external database'
       test.skip(typeof target === 'string', typeof target === 'string' ? target : '')
       const t = target as FreezeTarget
-      test.setTimeout(Math.max(600_000, (seconds + 570) * 1000))
+      test.setTimeout(Math.max(660_000, (seconds + 630) * 1000))
       const token = await login(request)
       const headers = bearer(token)
       const ns = `e2e-w6-pgfreeze${seconds}-${STAMP}`
@@ -568,7 +568,8 @@ test.describe('drain progress in the database (PR #858)', () => {
         // the health check writes clusters.health_status again (the replica holding its lock still does)
         let healthAt = 0
         if (interval > 0 && sql) {
-          while (Date.now() - thawAt < (interval + 30) * 1000) {
+          // two intervals: a sweep that finds the lock's connection dead writes nothing, the next one does
+          while (Date.now() - thawAt < (2 * interval + 30) * 1000) {
             if (Number(psql(`SELECT count(*) FROM clusters WHERE last_healthcheck_at > '${dbThaw}'::timestamp`)) > 0) { healthAt = Date.now(); break }
             await sleep(2_000)
           }

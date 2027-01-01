@@ -129,10 +129,12 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - Q-52 (20 s, then 30 s, with a drain open through the gateway): the drain never reads `interrupted` while or after
   PostgreSQL is frozen and ends `success` once its PDB is removed; restarts 0 (PostgreSQL included); every read 200
   within 30 s of the thaw; no read still unanswered 10 s after the thaw (a first line, to be set again from the first
-  run); `clusters.last_healthcheck_at` written after the thaw within the health check interval + 30 s.
+  run); `clusters.last_healthcheck_at` written after the thaw within two health check intervals + 30 s (150 s by
+  default: a sweep that finds the lock's connection dead writes nothing, so the first write can come one interval later).
   `E2E_FAULT_FREEZE_SECONDS` replaces 20 and 30 with its own seconds, comma-separated, whole, 1 to 180 (e.g. `45`, past
   the 30 s `statement_timeout` of `postgresql.sessionLimits`); a freeze longer than 180 s would outlast the drain's
-  5 minutes before the case removes its PDB.
+  5 minutes before the case removes its PDB, and so can a freeze past about 145 s when the health check's write comes
+  late in its 150 s.
 - Depends on: `node_drains` (migration 00025 of #858), the 5 s heartbeat / 20 s stale rule, `cordoned_nodes` in
   `GET /api/v1/nodes/{name}/drain/status`, `audit.failClosed` (refused writes while the audit store is down); for
   W6-1 the recording heartbeat of #851, the `k8s.session.end` row and k8s-service's SIGTERM log line; for Q-52 the
