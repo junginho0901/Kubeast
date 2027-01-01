@@ -286,7 +286,7 @@ func TestAWatchListIsNotCurrentUntilItsEnd(t *testing.T) {
 	podWatchSettle = 0
 	var p podWatch
 	inner := watch.NewFake()
-	w := p.follow(inner, true)
+	w := p.follow(inner, true, 0)
 	end := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{metav1.InitialEventsAnnotationKey: "true"}}}
 	go inner.Add(&corev1.Pod{})
 	<-w.ResultChan()
@@ -305,12 +305,12 @@ func TestAWatchListIsNotCurrentUntilItsEnd(t *testing.T) {
 	// after a break, and only then, the rows are given their time
 	podWatchSettle = time.Hour
 	p.ended = time.Now()
-	p.follow(watch.NewFake(), false)
+	p.follow(watch.NewFake(), false, 0)
 	if !p.current() {
 		t.Error("a watch that follows at once waits")
 	}
 	p.ended = time.Now().Add(-time.Second)
-	p.follow(watch.NewFake(), false)
+	p.follow(watch.NewFake(), false, 0)
 	if p.current() {
 		t.Error("current right after a break")
 	}
@@ -349,5 +349,90 @@ func TestTheGPURowsAreInTheTrailAsTheCaches(t *testing.T) {
 		return r.Source == "cache" && r.Cache == "pod rows (watched as "+overviewCacheUser+")"
 	}) {
 		t.Errorf("trail %+v", rec.Snapshot().Requests)
+	}
+}
+
+// A watch that says nothing is not current for ever: once it has had two bookmarks, after podWatchQuiet; and in any case
+// once it is past the timeout it asked for.
+func TestASilentPodWatchIsNotCurrent(t *testing.T) {
+	was := podWatchSettle
+	t.Cleanup(func() { podWatchSettle = was })
+	podWatchSettle = time.Hour
+	var p podWatch
+	age := func(d time.Duration) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.heard = p.heard.Add(-d)
+		if !p.overdue.IsZero() {
+			p.overdue = p.overdue.Add(-d)
+		}
+	}
+	n := p.opened(false, 5*time.Minute)
+	p.said(n, false)
+	p.said(n, true)
+	age(4 * time.Minute)
+	if !p.current() {
+		t.Error("one bookmark: a quiet cluster gets no more, and is not current")
+	}
+	age(2 * time.Minute)
+	if p.current() {
+		t.Error("current past the timeout it asked for")
+	}
+	n = p.opened(false, time.Hour)
+	p.said(n, true)
+	p.said(n, true)
+	age(podWatchQuiet - time.Second)
+	if !p.current() {
+		t.Error("not current before podWatchQuiet")
+	}
+	age(2 * time.Second)
+	if p.current() {
+		t.Error("current after podWatchQuiet of nothing")
+	}
+	p.said(n, false)
+	if p.current() {
+		t.Error("current at the first word after a silence")
+	}
+	podWatchSettle = 0
+	if !p.current() {
+		t.Error("not current a while after it")
+	}
+}
+
+// The watch list says what the reflector asked it to be ended after.
+func TestThePodWatchIsOverdueByTheTimeoutAsked(t *testing.T) {
+	_, b, _ := watchedService(t, &watchedAuthz{allow: true})
+	watchPods(t, b)
+	w := &b.syncedInformers().podWatch
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	// the reflector asks 5 to 10 minutes
+	if d := w.overdue.Sub(w.since) - podWatchOverrun; d < 5*time.Minute || d > 10*time.Minute {
+		t.Errorf("overdue %v after it opened", d)
+	}
+}
+
+// A watch stopped while it holds an event ends, and so does its goroutine.
+func TestAStoppedWatchHoldsNothing(t *testing.T) {
+	for name, wrap := range map[string]func(watch.Interface) watch.Interface{
+		"the pods'":  func(w watch.Interface) watch.Interface { return new(podWatch).follow(w, true, 0) },
+		"the nodes'": markInitialEvents,
+	} {
+		inner := watch.NewFakeWithChanSize(1, false)
+		w := wrap(inner)
+		inner.Add(&corev1.Pod{})
+		if !eventually(t, 5*time.Second, func() bool { return len(inner.ResultChan()) == 0 }) {
+			t.Fatal("not taken")
+		}
+		w.Stop()
+		time.Sleep(100 * time.Millisecond)
+		select {
+		case _, held := <-w.ResultChan():
+			if held {
+				t.Errorf("%s watch still hands an event after Stop", name)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s watch did not end", name)
+		}
 	}
 }
