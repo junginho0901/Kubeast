@@ -5,7 +5,7 @@
 // is a route of the dashboards module, and a failure stays the panel's (listStatus false) and out of the list status.
 
 import { client } from '@/services/api/client'
-import { GRAPH_TIMEOUT_MS, TIMELINE_TIMEOUT_MS } from '@/services/api/topology'
+import { TIMELINE_TIMEOUT_MS } from '@/services/api/topology'
 import type { ClusterIssuesResponse, TimelineResult } from '@/services/api/types'
 
 export async function readTimeline(cluster: string, hours: number, limit: number, type: string, signal?: AbortSignal): Promise<TimelineResult> {
@@ -69,8 +69,9 @@ export interface CallsAnswer {
   warnings?: string[]
 }
 
-export async function readCalls(cluster: string, namespace: string, window: { start: string; end: string }, signal?: AbortSignal): Promise<CallsAnswer | null> {
-  const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/resource-graph`, { params: { include: 'calls', start: window.start, end: window.end, cluster }, listStatus: false as const, signal, timeout: GRAPH_TIMEOUT_MS })
+// timeout: the caller's, where it does not read again by itself; left out, the client's limit ends the read
+export async function readCalls(cluster: string, namespace: string, window: { start: string; end: string }, signal?: AbortSignal, timeout?: number): Promise<CallsAnswer | null> {
+  const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/resource-graph`, { params: { include: 'calls', start: window.start, end: window.end, cluster }, listStatus: false as const, signal, timeout })
   const calls = (data as { calls?: Partial<CallsAnswer> } | null)?.calls
   if (!calls) return null
   return { available: !!calls.available, reason: calls.reason, range: calls.range, sources: calls.sources ?? [], paths: calls.paths ?? [], suspects: calls.suspects ?? [], edges: calls.edges ?? [], edges_total: calls.edges_total ?? (calls.edges ?? []).length, truncated: calls.truncated, warnings: calls.warnings }
