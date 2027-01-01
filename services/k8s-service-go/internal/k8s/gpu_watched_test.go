@@ -440,6 +440,58 @@ func TestAWatchOpenedAfterASilentOneSettlesFirst(t *testing.T) {
 	}
 }
 
+// A break lasts until a watch has stayed open for podWatchSettle, however many short ones follow it.
+func TestAShortWatchDoesNotEndABreak(t *testing.T) {
+	was := podWatchSettle
+	t.Cleanup(func() { podWatchSettle = was })
+	podWatchSettle = time.Hour
+	stay := func(p *podWatch) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.since = p.since.Add(-2 * time.Hour)
+	}
+	// reopen ends watch n and opens the next at once
+	reopen := func(p *podWatch, n uint64) uint64 {
+		p.closed(n)
+		return p.opened(false, time.Hour)
+	}
+
+	p := &podWatch{}
+	n := p.opened(false, time.Hour)
+	// short watches with no break behind them change nothing
+	n = reopen(p, reopen(p, n))
+	if !p.current() {
+		t.Error("not current after short watches with no break")
+	}
+	p.said(n, true)
+	p.said(n, true)
+	ageWatch(p, podWatchQuiet+time.Second)
+	n = reopen(p, n)
+	for range 3 {
+		n = reopen(p, n)
+		if p.current() {
+			t.Fatal("current at a watch that follows a short one after a silence")
+		}
+	}
+	stay(p)
+	if !p.current() {
+		t.Error("not current once a watch has stayed")
+	}
+	reopen(p, n)
+	if !p.current() {
+		t.Error("not current at the watch after one that stayed")
+	}
+
+	// a watch list that ended before its list did
+	p = &podWatch{}
+	p.closed(p.opened(false, time.Hour))
+	n = p.opened(true, time.Hour)
+	reopen(p, n)
+	if p.current() {
+		t.Error("current at the watch after a list that did not end")
+	}
+}
+
 // The watch list says what the reflector asked it to be ended after.
 func TestThePodWatchIsOverdueByTheTimeoutAsked(t *testing.T) {
 	_, b, _ := watchedService(t, &watchedAuthz{allow: true})
