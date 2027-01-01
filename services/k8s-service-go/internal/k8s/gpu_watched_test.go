@@ -436,3 +436,15 @@ func TestAStoppedWatchHoldsNothing(t *testing.T) {
 		}
 	}
 }
+
+// The watch the informers open is noted with the timeout they asked of it.
+func TestTheInformersPodWatchIsNotedWithItsTimeout(t *testing.T) {
+	_, b, _ := watchedService(t, &watchedAuthz{allow: true})
+	watchPods(t, b)
+	p := &b.syncedInformers().podWatch
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if left := time.Until(p.overdue); left < 5*time.Minute || left > 10*time.Minute+podWatchOverrun {
+		t.Errorf("overdue in %s", left)
+	}
+}
