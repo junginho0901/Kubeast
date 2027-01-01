@@ -16,10 +16,11 @@ interface MarkdownNode {
 function addressesIn(parent: MarkdownNode) {
   if (!parent.children) return
   parent.children = parent.children.flatMap((child) => {
+    // taken first: an <address> at the end of a link's words becomes letters with no position
+    const words = child.children?.at(-1)
     addressesIn(child)
     if (child.type !== 'link') return [child]
     const end = child.position?.end.offset
-    const words = child.children?.at(-1)
     const after = words ? (end ?? NaN) - (words.position?.end.offset ?? NaN) : Infinity
     if (end !== undefined && after > 1) return [child]
     if (after !== 1) return child.children ?? []

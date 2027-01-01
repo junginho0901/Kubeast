@@ -67,6 +67,16 @@ describe.each(DRAWN)('an address written as letters in %s', (_, draw) => {
     expect(anchors(box)).toEqual(['https://r.example', 'https://r.example', 'https://t.example', 'https://e.example', 'https://i.example/p.png', 'https://o.example'])
   })
 
+  it.each([
+    ['[<https://a.example/x>](https://a.example/x)', 'https://a.example/x', '<https://a.example/x>'],
+    ['[docs <https://b.example>](https://a.example)', 'https://a.example', 'docs <https://b.example>'],
+    ['[<a@b.example>](mailto:a@b.example)', 'mailto:a@b.example', '<a@b.example>'],
+  ])('keeps a link whose words end in <address>: %s', (text, href, written) => {
+    const box = draw(text)
+    expect(anchors(box)).toEqual([href])
+    expect(words(box)).toContain(written)
+  })
+
   it('keeps console links, written either way', () => {
     const box = draw('[web](kubest://pod?name=web&namespace=a) <kubest://pod?name=db&namespace=a>')
     expect(anchors(box)).toEqual(['kubest://pod?name=web&namespace=a', 'kubest://pod?name=db&namespace=a'])
