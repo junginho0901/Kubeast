@@ -379,7 +379,8 @@ func (l *turnLimiter) oldest(q *[]*turnWaiter, classes ...turnClass) *[]*turnWai
 	return q
 }
 
-// next takes, of the front, the oldest request atHead, unless a check asked again waited passOverLimit; else the oldest
+// next takes, of the front, the oldest request atHead, or before it the oldest check asked again that came first and
+// waited passOverLimit; with none atHead the oldest
 // request not asked again, unless the oldest check asked again came first and waited passOverLimit; one behind when the front does not wait or one is due: the applications' or, one in
 // appsPerGraph+1, the large graphs'.
 // l.mu held.
@@ -402,8 +403,11 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 			q, l.checkNext, l.appTurns = apps, apps == pages, min(l.appTurns+1, appsPerGraph)
 		}
 		l.passed = 0
-	} else if len(l.head) > 0 && (len(l.again) == 0 || now.Sub(l.again[0].since) < passOverLimit) {
+	} else if len(l.head) > 0 {
 		q = &l.head
+		if len(l.again) > 0 && now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before(l.head[0].since) {
+			q = &l.again
+		}
 		if l.waitingBack() > 0 {
 			l.passed++
 		}

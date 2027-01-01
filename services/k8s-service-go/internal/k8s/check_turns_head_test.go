@@ -260,3 +260,48 @@ func TestACheckAskedAgainPassedByTheHeadIsCounted(t *testing.T) {
 		t.Errorf("%d counted as passed over, want the 1 check asked again", passed)
 	}
 }
+
+// With the front waiting longer than the bound too, a check at the head does not wait for the front's other requests:
+// only a check asked again that came before it and waited the bound goes first.
+func TestTheHeadDoesNotWaitWithTheLineWhenAChecksAskedAgainWaitedTheBound(t *testing.T) {
+	withPassOverLimit(t, time.Second)
+	for _, againFirst := range []bool{true, false} {
+		s := newLineSim(100, 1)
+		s.ask(turnFront, false)
+		var line, head []*turnWaiter
+		var again *turnWaiter
+		for range 50 {
+			line = append(line, s.ask(turnFront, false))
+		}
+		askAgain := func() { again = s.ask(turnFront, true) }
+		askHeads := func() {
+			for range 4 {
+				head = append(head, s.askHead(turnFront, false))
+			}
+		}
+		first, second := askAgain, askHeads
+		if !againFirst {
+			first, second = askHeads, askAgain
+		}
+		s.now = s.now.Add(time.Millisecond)
+		first()
+		s.now = s.now.Add(time.Millisecond)
+		second()
+		s.now = s.now.Add(2 * time.Second)
+		s.run(time.Minute)
+		want := append([]*turnWaiter{again}, head...)
+		if !againFirst {
+			want = head
+		}
+		if !slices.Equal(s.order[:len(want)], want) {
+			at := []int{}
+			for _, w := range head {
+				at = append(at, slices.Index(s.order, w))
+			}
+			t.Errorf("the check asked again first %v: the checks at the head had tokens %v, the check asked again %d", againFirst, at, slices.Index(s.order, again))
+		}
+		if len(s.order) != len(line)+5 {
+			t.Errorf("%d given, want %d", len(s.order), len(line)+5)
+		}
+	}
+}
