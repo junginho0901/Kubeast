@@ -184,6 +184,8 @@ interface Plan {
   sa?: string; env?: Obj[]; envFrom?: Obj[]; volumes?: Obj[]; mounts?: Obj[]; claims?: Array<[string, string, string, string]>
   app?: [string, string]; helm?: [string, number]; pull?: boolean; tolerations?: Obj[]; args?: string[]; service?: [string, string]
   sidecar?: { name: string; image: string; log: LogStyle; res: string; mounts?: Obj[] }
+  // the app.kubernetes.io/ label of a workload no Helm release made: what Applications tells it by
+  mark?: ['part-of' | 'name', string]
 }
 const cm = (name: string, volume = 'config') => ({ name: volume, configMap: { name, defaultMode: 420 } })
 const mount = (name: string, mountPath: string, readOnly?: boolean) => ({ name, mountPath, ...(readOnly ? { readOnly } : {}) })
@@ -194,17 +196,17 @@ const plans: Plan[] = [
     env: [{ name: 'LOG_LEVEL', value: 'info' }, { name: 'SESSION_STORE_URL', value: 'redis://session-store:6379' }], pods: [{ node: 'a', ip: 20, state: 'crash', name: 'checkout-api-7b9bc96fc8-8vn4z', at: iso(incident) }] },
   { kind: 'Deployment', ns: 'commerce', name: 'storefront', image: 'commerce/storefront:1.4.2', prev: '1.4.1', rollout: storefrontUpgraded, log: 'web', ports: HTTP, hash: '659cc69bb7', helm: ['1.3.0', 8], volumes: [cm('storefront-config')], mounts: [mount('config', '/etc/nginx/conf.d', true)],
     pods: [{ node: 'a', ip: 21, name: 'storefront-659cc69bb7-srlrk', at: storefrontUpgraded }, { node: 'b', ip: 12, name: 'storefront-659cc69bb7-zhk8s', at: iso(Date.parse(storefrontUpgraded) + 14_000) }] },
-  { kind: 'Deployment', ns: 'commerce', name: 'recommendations', image: 'commerce/recommendations:3.1.0', log: 'api', ports: HTTP, hash: '7d85d6f674', res: '500m/7Gi/2/8Gi',
+  { kind: 'Deployment', ns: 'commerce', name: 'recommendations', mark: ['part-of', 'discovery'], image: 'commerce/recommendations:3.1.0', log: 'api', ports: HTTP, hash: '7d85d6f674', res: '500m/7Gi/2/8Gi',
     volumes: [{ name: 'model-cache', persistentVolumeClaim: { claimName: 'recommendations-model-cache' } }], mounts: [mount('model-cache', '/models')], pods: [{ node: '', ip: 0, state: 'pending', name: 'recommendations-7d85d6f674-7c9qk', at: ago(25) }] },
   { kind: 'Deployment', ns: 'commerce', name: 'catalog', image: 'commerce/catalog:2.8.3', prev: '2.8.2', log: 'api', ports: HTTP, helm: ['2.0.1', 4], pods: [{ node: 'c', ip: 22 }, { node: 'd', ip: 23 }] },
-  { kind: 'Deployment', ns: 'commerce', name: 'search', image: 'commerce/search:1.9.0', log: 'api', ports: [[9200, 'http']], res: '250m/1Gi/1/2Gi', pods: [{ node: 'e', ip: 24 }] },
+  { kind: 'Deployment', ns: 'commerce', name: 'search', mark: ['part-of', 'discovery'], image: 'commerce/search:1.9.0', log: 'api', ports: [[9200, 'http']], res: '250m/1Gi/1/2Gi', pods: [{ node: 'e', ip: 24 }] },
   { kind: 'StatefulSet', ns: 'commerce', name: 'session-store', image: 'mirror/valkey:8.1.3', container: 'valkey', log: 'valkey', ports: [[6379, 'redis']], res: '100m/256Mi/500m/512Mi', claims: [['data', '5Gi', 'fast-ssd', '/data']],
     env: [{ name: 'VALKEY_PASSWORD', valueFrom: { secretKeyRef: { name: 'session-store-auth', key: 'password' } } }], pods: [{ node: 'e', ip: 25 }] },
   { kind: 'Deployment', ns: 'payments', name: 'payment-api', image: 'payments/payment-api:3.2.0', prev: '3.1.4', log: 'api', ports: HTTP, pull: true, helm: ['1.6.0', 6], envFrom: [{ secretRef: { name: 'payment-api-credentials' } }], pods: [{ node: 'b', ip: 30 }] },
   { kind: 'StatefulSet', ns: 'payments', name: 'ledger', image: 'mirror/postgres:17.2', container: 'postgres', log: 'postgres', ports: [[5432, 'postgres']], res: '250m/1Gi/1/2Gi', helm: ['0.9.2', 3], claims: [['data', '20Gi', 'fast-ssd', '/var/lib/postgresql/data']],
     env: [{ name: 'POSTGRES_USER', valueFrom: { secretKeyRef: { name: 'ledger-db-credentials', key: 'username' } } }, { name: 'POSTGRES_PASSWORD', valueFrom: { secretKeyRef: { name: 'ledger-db-credentials', key: 'password' } } }], pods: [{ node: 'b', ip: 31 }] },
   { kind: 'Deployment', ns: 'platform', name: 'argocd', image: 'mirror/argocd:v3.1.2', log: 'argocd', ports: HTTP, sa: 'argocd', helm: ['8.3.0', 6], envFrom: [{ secretRef: { name: 'argocd-secret' } }], pods: [{ node: 'f', ip: 40 }] },
-  { kind: 'Deployment', ns: 'platform', name: 'notifications', image: 'platform/notifications:1.6.0', log: 'api', ports: HTTP, pods: [{ node: 'c', ip: 41 }] },
+  { kind: 'Deployment', ns: 'platform', name: 'notifications', mark: ['name', 'notifications'], image: 'platform/notifications:1.6.0', log: 'api', ports: HTTP, pods: [{ node: 'c', ip: 41 }] },
   { kind: 'Deployment', ns: 'platform', name: 'policy-reporter', image: 'mirror/policy-reporter:3.0.4', log: 'api', ports: HTTP, pods: [{ node: 'd', ip: 42 }] },
   { kind: 'StatefulSet', ns: 'observability', name: 'prometheus', image: 'mirror/prometheus:v3.5.0', container: 'prometheus', log: 'prometheus', ports: [[9090, 'web']], res: '500m/2Gi/2/4Gi', sa: 'prometheus', helm: ['27.3.0', 9],
     claims: [['storage', '50Gi', 'fast-ssd', '/prometheus']], volumes: [cm('prometheus-config')], mounts: [mount('config', '/etc/prometheus', true)],
@@ -214,14 +216,14 @@ const plans: Plan[] = [
   { kind: 'Deployment', ns: 'observability', name: 'tempo', image: 'mirror/tempo:2.8.1', container: 'tempo', log: 'tempo', ports: [[3200, 'http']], helm: ['1.21.0', 3], pods: [{ node: 'e', ip: 52 }] },
   { kind: 'Deployment', ns: 'observability', name: 'grafana', image: 'mirror/grafana:12.1.0', container: 'grafana', log: 'grafana', ports: [[3000, 'http']], helm: ['9.3.0', 7], envFrom: [{ secretRef: { name: 'grafana-admin' } }], pods: [{ node: 'f', ip: 53 }] },
   { kind: 'Deployment', ns: 'observability', name: 'opencost', image: 'mirror/opencost:1.115.0', container: 'opencost', log: 'opencost', ports: [[9003, 'http']], sa: 'opencost', helm: ['2.1.6', 2], pods: [{ node: 'a', ip: 54 }] },
-  { kind: 'DaemonSet', ns: 'observability', name: 'metrics-agent', image: 'mirror/node-exporter:v1.9.1', container: 'node-exporter', log: 'agent', ports: [[9100, 'metrics']], res: '50m/64Mi/200m/128Mi', sa: 'metrics-agent',
+  { kind: 'DaemonSet', ns: 'observability', name: 'metrics-agent', mark: ['name', 'metrics-agent'], image: 'mirror/node-exporter:v1.9.1', container: 'node-exporter', log: 'agent', ports: [[9100, 'metrics']], res: '50m/64Mi/200m/128Mi', sa: 'metrics-agent',
     tolerations: [{ operator: 'Exists' }], pods: LETTERS.map((l) => ({ node: l, ip: 60, state: l === 'g' || l === 'h' ? 'notready' : 'ok' })) },
-  { kind: 'Deployment', ns: 'data', name: 'analytics', image: 'data/analytics:4.0.2', log: 'api', ports: HTTP, pods: [{ node: 'h', ip: 70, state: 'lost' }, { node: 'e', ip: 72, at: ago(LOST - 5) }] },
-  { kind: 'Deployment', ns: 'data', name: 'cache', image: 'mirror/valkey:8.1.3', container: 'valkey', log: 'valkey', ports: [[6379, 'redis']], res: '100m/256Mi/500m/512Mi', pods: [{ node: 'f', ip: 71 }] },
+  { kind: 'Deployment', ns: 'data', name: 'analytics', mark: ['part-of', 'insights'], image: 'data/analytics:4.0.2', log: 'api', ports: HTTP, pods: [{ node: 'h', ip: 70, state: 'lost' }, { node: 'e', ip: 72, at: ago(LOST - 5) }] },
+  { kind: 'Deployment', ns: 'data', name: 'cache', mark: ['part-of', 'insights'], image: 'mirror/valkey:8.1.3', container: 'valkey', log: 'valkey', ports: [[6379, 'redis']], res: '100m/256Mi/500m/512Mi', pods: [{ node: 'f', ip: 71 }] },
   { kind: 'Deployment', ns: 'edge', name: 'ingress-controller', image: 'mirror/ingress-controller:v1.13.0', container: 'controller', log: 'ingress', ports: [[80, 'http'], [443, 'https']], sa: 'ingress-controller', helm: ['4.13.0', 5], pods: [{ node: 'a', ip: 80 }, { node: 'b', ip: 81 }] },
-  { kind: 'Deployment', ns: 'edge', name: 'event-router', image: 'edge/event-router:0.9.4', log: 'api', ports: HTTP, pods: [{ node: 'h', ip: 82, state: 'lost' }, { node: 'c', ip: 83, at: ago(LOST - 5) }] },
-  { kind: 'Deployment', ns: 'batch', name: 'image-worker', image: 'batch/image-worker:2.2.0', log: 'worker', pods: [{ node: 'c', ip: 92 }] },
-  { kind: 'Deployment', ns: 'batch', name: 'checkout-worker', image: 'batch/checkout-worker:2.4.1', log: 'worker', pods: [{ node: 'e', ip: 94 }] },
+  { kind: 'Deployment', ns: 'edge', name: 'event-router', mark: ['name', 'event-router'], image: 'edge/event-router:0.9.4', log: 'api', ports: HTTP, pods: [{ node: 'h', ip: 82, state: 'lost' }, { node: 'c', ip: 83, at: ago(LOST - 5) }] },
+  { kind: 'Deployment', ns: 'batch', name: 'image-worker', mark: ['part-of', 'workers'], image: 'batch/image-worker:2.2.0', log: 'worker', pods: [{ node: 'c', ip: 92 }] },
+  { kind: 'Deployment', ns: 'batch', name: 'checkout-worker', mark: ['part-of', 'workers'], image: 'batch/checkout-worker:2.4.1', log: 'worker', pods: [{ node: 'e', ip: 94 }] },
   { kind: 'Deployment', ns: 'kube-system', name: 'coredns', image: 'mirror/coredns:v1.12.1', container: 'coredns', log: 'coredns', ports: [[53, 'dns', 'UDP'], [53, 'dns-tcp'], [9153, 'metrics']], hash: '7d6b8f9d58',
     app: ['k8s-app', 'kube-dns'], sa: 'coredns', res: '100m/70Mi/500m/170Mi', volumes: [cm('coredns', 'config-volume')], mounts: [mount('config-volume', '/etc/coredns', true)], args: ['-conf', '/etc/coredns/Corefile'], service: ['kube-dns', '10.96.0.10'], pods: [{ node: 'a', ip: 3, name: 'coredns-7d6b8f9d58-k4f72' }] },
 ]
@@ -360,7 +362,7 @@ function buildWorkload(p: Plan) {
   const helmMeta = p.helm ? {
     labels: { [key]: value, 'app.kubernetes.io/managed-by': 'Helm', 'helm.sh/chart': p.name + '-' + p.helm[0] },
     annotations: { 'meta.helm.sh/release-name': p.name, 'meta.helm.sh/release-namespace': p.ns },
-  } : { labels: { [key]: value } }
+  } : { labels: { [key]: value, ...(p.mark ? { ['app.kubernetes.io/' + p.mark[0]]: p.mark[1] } : {}) } }
   if (p.helm) helmCharts.push({ name: p.name, namespace: p.ns, chartVersion: p.helm[0], revision: p.helm[1], kind: p.kind })
   const replicas = p.replicas ?? p.pods.filter((x) => x.state !== 'lost').length
   const at = p.ns === 'kube-system' ? installed : rolledOut
@@ -1072,7 +1074,7 @@ type Level = 'ok' | 'warn' | 'error'
 const ERROR_REASONS = ['CrashLoopBackOff', 'ImagePullBackOff', 'ErrImagePull', 'CreateContainerConfigError', 'CreateContainerError', 'RunContainerError', 'ContainerCannotRun', 'InvalidImageName', 'ImageInspectError', 'RegistryUnavailable', 'ErrImageNeverPull', 'OOMKilled', 'Error']
 const WARN_REASONS = ['ContainerCreating', 'PodInitializing', 'Pending', 'NotReady']
 const pickReason = (reasons: string[], priority: string[]) => priority.find((r) => reasons.includes(r)) ?? reasons[0] ?? ''
-function cardHealth(p: Obj): { level: Level; reason: string } {
+export function cardHealth(p: Obj): { level: Level; reason: string } {
   const phase = p.status.phase || podStatusText(p)
   if (p.metadata.deletionTimestamp) return { level: 'warn', reason: 'Terminating' }
   const statuses: Obj[] = p.status.containerStatuses || []
@@ -1106,10 +1108,11 @@ const ownedBy = (p: Obj, owner: string) => {
   if (kind === 'CronJob' && r.kind === 'Job') return ownerOf(find('Job', p.metadata.namespace, r.name) ?? { metadata: {} })?.name === name
   return false
 }
-export function podPage(params: URLSearchParams) {
+export function podPage(params: URLSearchParams, keep?: (p: Obj) => boolean) {
   const ns = params.get('namespace') || '', several = (params.get('namespaces') || '').split(',').filter(Boolean)
   const filters: Obj = {}
   let scoped = all('Pod', ns || undefined)
+  if (keep) { filters.app = params.get('app'); scoped = scoped.filter(keep) }
   if (ns) filters.namespace = ns
   if (several.length) { filters.namespaces = several; scoped = scoped.filter((p) => several.includes(p.metadata.namespace)) }
   const owner = params.get('owner'), sa = params.get('service_account'), cmName = params.get('config_map'), secret = params.get('secret'), selector = params.get('label_selector')

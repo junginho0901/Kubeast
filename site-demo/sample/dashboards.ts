@@ -30,7 +30,7 @@ export const documents: Row[] = [podHealth, workloads, serviceOverview].map((fil
 })
 const envelope = (dashboard: Row) => ({ dashboard, visibility: 'shared', owner_user_id: 'platform-operator', created_at: created, updated_at: created })
 const stars = new Set<string>(['k8s-pod-health'])
-const summary = (d: Row) => ({ id: d.metadata.id, name: d.metadata.name, title: d.metadata.title, description: d.metadata.description, folder: '', tags: d.metadata.tags, scope: d.metadata.scope, visibility: 'shared', owner_user_id: 'platform-operator', version: 1, updated_at: created })
+const summary = (d: Row) => ({ id: d.metadata.id, name: d.metadata.name, title: d.metadata.title, description: d.metadata.description, folder: d.metadata.id === 'service-overview' ? 'Commerce' : 'Platform/Kubernetes', tags: d.metadata.tags, scope: d.metadata.scope, visibility: 'shared', owner_user_id: 'platform-operator', version: 1, updated_at: created })
 
 // ---- The samples each query sums
 
