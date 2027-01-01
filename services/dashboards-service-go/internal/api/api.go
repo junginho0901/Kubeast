@@ -671,6 +671,12 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, EditAccess: d.EditAccess, CanEdit: l >= levelEdit && on.write, Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
 	}
 	answer := map[string]any{"items": items, "total": len(items), "more": next != ""}
+	// no folder has a list, which the request already knows: GET /folders would answer the same, and is not asked
+	if a.Folders != nil && a.Grants != nil {
+		if lists, ok := a.folderLists(r.Context(), p); ok && len(lists) == 0 {
+			answer["folders"] = []folderSummary{}
+		}
+	}
 	if teamsUnread(r.Context()) {
 		answer["teams_unread"] = true
 	}
@@ -811,6 +817,9 @@ func (a *API) scope(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
+	}
+	if s.NoFolderLists {
+		noFolderLists(r.Context(), p)
 	}
 	if refusedRead(w, p, a.seen(r.Context(), p, summaryFacts(s)), s.Scope.Cluster) {
 		return

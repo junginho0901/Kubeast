@@ -297,7 +297,8 @@ export async function readList(params: Omit<ListParams, 'after'>, signal?: Abort
     unread ||= page.teams_unread === true
     // a next the service gave twice would read the same page again
     if (!page.next || page.next === after || items.length >= LIST_ROWS_READ) {
-      return { items, total: items.length, more: !!page.next, ...(page.next ? { next: page.next } : {}), ...(unread ? { teams_unread: true } : {}) }
+      // folders is of the last page read, the newest word on whether any folder has a list
+      return { items, total: items.length, more: !!page.next, ...(page.next ? { next: page.next } : {}), ...(unread ? { teams_unread: true } : {}), ...(page.folders ? { folders: page.folders } : {}) }
     }
     after = page.next
   }

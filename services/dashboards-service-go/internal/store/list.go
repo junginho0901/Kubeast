@@ -30,15 +30,20 @@ func (a *sqlArgs) add(v any) string {
 // StarsFirst puts the viewer's starred dashboards before the others, each group the newest change first; its cursor
 // holds the group.
 func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
+	rows, next, _, err := s.list(ctx, q)
+	return rows, next, err
+}
+
+// list is List; free says, of a q with noFolders, that no folder had a list when the rows had been read.
+func (s PG) list(ctx context.Context, q ListQuery) (out []Summary, next string, free bool, err error) {
 	var after starsCursor
-	var err error
 	if q.StarsFirst {
 		after, err = starsCursorOf(q.After)
 	} else {
 		after.cursor, err = cursorOf(q.After)
 	}
 	if err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
 	var a sqlArgs
 	where := listFilter(q, s.TeamSync, &a)
@@ -81,34 +86,33 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 	read := pageRows(q.Limit + 1)
 	conn, err := s.Pool.Acquire(ctx)
 	if err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
 	defer conn.Release()
 	batch := &pgx.Batch{}
 	batch.Queue(with+`SELECT `+listFields+`, `+starred+` AS starred
 		FROM dash_dashboards WHERE `+where+` ORDER BY `+order+`updated_at DESC, dash_dashboards.id LIMIT `+strconv.Itoa(read), a...)
-	batch.Queue(givenSQL(q.ByTeam, s.TeamSync, "", givenAhead+1), q.Viewer) // after the rows (scanGiven)
+	batch.Queue(givenSQL(q.ByTeam, s.TeamSync, "", givenAhead+1, q.noFolders), q.Viewer) // after the rows (scanGiven)
 	both := conn.SendBatch(ctx, batch)
 	defer func() { _ = both.Close() }()
 	rows, err := both.Query()
 	if err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
-	out, err := scanListed(rows)
-	if err != nil {
-		return nil, "", err
+	if out, err = scanListed(rows); err != nil {
+		return nil, "", false, err
 	}
 	if rows, err = both.Query(); err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
-	by, given, err := scanGiven(rows)
+	by, given, lists, err := scanGiven(rows)
 	if err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
+	free = q.noFolders && !lists
 	if err := both.Close(); err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
-	next := ""
 	if len(out) > q.Limit {
 		out = out[:q.Limit]
 		last := out[len(out)-1]
@@ -123,18 +127,18 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 		}
 	}
 	if err := fillTeams(ctx, conn, out); err != nil {
-		return nil, "", err
+		return nil, "", false, err
 	}
 	if given > givenAhead {
 		ids := make([]string, len(out))
 		for i, d := range out {
 			ids[i] = d.ID
 		}
-		if rows, err = conn.Query(ctx, givenSQL(q.ByTeam, s.TeamSync, ` AND g.dashboard_id = ANY($2::uuid[])`, 0), q.Viewer, ids); err != nil {
-			return nil, "", err
+		if rows, err = conn.Query(ctx, givenSQL(q.ByTeam, s.TeamSync, ` AND g.dashboard_id = ANY($2::uuid[])`, 0, false), q.Viewer, ids); err != nil {
+			return nil, "", false, err
 		}
-		if by, given, err = scanGiven(rows); err != nil {
-			return nil, "", err
+		if by, given, _, err = scanGiven(rows); err != nil {
+			return nil, "", false, err
 		}
 	}
 	if given > 0 {
@@ -142,7 +146,7 @@ func (s PG) List(ctx context.Context, q ListQuery) ([]Summary, string, error) {
 			out[i].Grants = by[out[i].ID]
 		}
 	}
-	return out, next, nil
+	return out, next, free, nil
 }
 
 // narrowed says that q holds the list to some clusters, words, tags, folders, metrics or an author: it finds one row or
@@ -161,12 +165,12 @@ func plannedEachTime(a *sqlArgs) string {
 	return ` AND (` + a.add(0) + `::int = 0 OR (SELECT count(*) FROM generate_series(1, 1000000000)) = 0)`
 }
 
-// ListWithoutFolders is List of an installation with no folder list, asked in one statement: q names no folder texts,
-// and no row is answered once a folder list exists. A row answered therefore says there was none when it was read; no
-// row says nothing, and the caller reads the lists.
-func (s PG) ListWithoutFolders(ctx context.Context, q ListQuery) ([]Summary, string, error) {
+// ListWithoutFolders is List of an installation with no folder list, asked in one trip: q names no folder texts, and no
+// row is answered once a folder list exists. free says that none existed after the rows were read, with or without rows;
+// without it the caller reads the lists.
+func (s PG) ListWithoutFolders(ctx context.Context, q ListQuery) (rows []Summary, next string, free bool, err error) {
 	q.noFolders, q.FolderHidden, q.FolderOpen = true, nil, nil
-	return s.List(ctx, q)
+	return s.list(ctx, q)
 }
 
 // pageRows is the LIMIT a page of n rows is read with, the next of a few steps: the limit is written in the statement,
@@ -273,19 +277,24 @@ func scanListed(rows pgx.Rows) (out []Summary, err error) {
 			&d.UpdatedAt, &d.ExpiresAt, &d.Description, &from, &missing, &d.EditAccess, &d.Starred); err != nil {
 			return nil, err
 		}
-		if d.Visibility == dbFolder {
-			d.Visibility, d.InFolder = Shared, true
-		}
-		d.Provision = provisionOf(from, missing)
-		if len(d.Tags) == 0 {
-			d.Tags = nil
-		}
-		if len(d.Scope.Namespaces) == 0 {
-			d.Scope.Namespaces = nil
-		}
+		d.asListed(from, missing)
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// asListed finishes a row read by listFields, whose visibility is as stored.
+func (d *Summary) asListed(from *string, missing bool) {
+	if d.Visibility == dbFolder {
+		d.Visibility, d.InFolder = Shared, true
+	}
+	d.Provision = provisionOf(from, missing)
+	if len(d.Tags) == 0 {
+		d.Tags = nil
+	}
+	if len(d.Scope.Namespaces) == 0 {
+		d.Scope.Namespaces = nil
+	}
 }
 
 // fillTeams reads the teams of the rows of visibility team in one query, when there are any: [] for a row no team of
@@ -324,30 +333,41 @@ func fillTeams(ctx context.Context, q queryer, out []Summary) error {
 // less than another trip. A viewer given more has those of the page read by its ids.
 const givenAhead = 200
 
+// folderMark is the kind of givenSQL's row that says there is a folder list: no grant is of that kind.
+const folderMark = "folders"
+
 // givenSQL reads the live grants that name the viewer ($1) or, with byTeam, a team of theirs, held to of; most is a
-// LIMIT, 0 for none.
-func givenSQL(byTeam, sync bool, of string, most int) string {
+// LIMIT, 0 for none. With folders it reads one row more, of kind folderMark, when there is a folder list.
+func givenSQL(byTeam, sync bool, of string, most int, folders bool) string {
 	one := `SELECT g.dashboard_id::text, g.kind, g.principal, g.origin, g.level, g.expires_at, g.created_by, g.created_at
 		FROM dash_dashboard_grants g WHERE (g.expires_at IS NULL OR g.expires_at > now())` + of + ` AND `
 	q := one + strings.Join(namesViewer(byTeam, sync, "$1::text"), ` UNION ALL `+one)
 	if most > 0 {
 		q += ` LIMIT ` + strconv.Itoa(most)
 	}
-	return `SELECT * FROM (` + q + `) given ORDER BY 2, 3, 4`
+	q = `SELECT * FROM (` + q + `) given`
+	if folders {
+		q += ` UNION ALL SELECT '', '` + folderMark + `', '', '', '', NULL, '', now() WHERE EXISTS (SELECT 1 FROM dash_folders)`
+	}
+	return q + ` ORDER BY 2, 3, 4`
 }
 
 // scanGiven reads givenSQL's rows by their dashboard, and counts them. They are read after the page: one taken back in
 // between is gone, and the API's rule, which looks at them, then leaves the row out.
-func scanGiven(rows pgx.Rows) (by map[string][]Grant, n int, err error) {
+func scanGiven(rows pgx.Rows) (by map[string][]Grant, n int, lists bool, err error) {
 	defer rows.Close()
 	by = map[string][]Grant{}
 	for rows.Next() {
 		var id string
 		var g Grant
 		if err := rows.Scan(&id, &g.Kind, &g.Principal, &g.Origin, &g.Level, &g.ExpiresAt, &g.CreatedBy, &g.CreatedAt); err != nil {
-			return nil, 0, err
+			return nil, 0, false, err
+		}
+		if g.Kind == folderMark {
+			lists = true
+			continue
 		}
 		by[id], n = append(by[id], g), n+1
 	}
-	return by, n, rows.Err()
+	return by, n, lists, rows.Err()
 }

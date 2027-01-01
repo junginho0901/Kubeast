@@ -278,14 +278,14 @@ func TestPostgres_AListWithoutFoldersAnswersNoRowOnceAFolderHasAList(t *testing.
 	s := PG{Pool: freshMigratedDatabase(t)}
 	create(t, s, testDoc("web", "team/a"), "u1", Shared)
 	q := ListQuery{Viewer: "u2", Clusters: Clusters{Every: true}, Limit: 10}
-	rows, _, err := s.ListWithoutFolders(ctx, q)
-	if err != nil || len(rows) != 1 {
+	rows, _, free, err := s.ListWithoutFolders(ctx, q)
+	if err != nil || !free || len(rows) != 1 {
 		t.Fatalf("with no folder list = %d rows %v", len(rows), err)
 	}
 	if _, err := s.Pool.Exec(ctx, `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'other', 'u1')`); err != nil {
 		t.Fatal(err)
 	}
-	if rows, _, err = s.ListWithoutFolders(ctx, q); err != nil || len(rows) != 0 {
+	if rows, _, free, err = s.ListWithoutFolders(ctx, q); err != nil || free || len(rows) != 0 {
 		t.Fatalf("with a folder list = %d rows %v", len(rows), err)
 	}
 	if rows, _, err = s.List(ctx, q); err != nil || len(rows) != 1 {

@@ -34,12 +34,11 @@ func between(t *testing.T, pool *pgxpool.Pool, change string) {
 }
 
 // Access taken back between the list's statement and the read of the viewer's grants leaves the dashboard out of that
-// answer. A folder list made then holds from the next request: the answer in flight is of when its statement began.
+// answer, and so does a folder list made then: the read after the rows says there is one, and the list is asked again.
 func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testing.T) {
 	const viewer = "u-between"
 	for name, c := range map[string]struct {
 		kind, change string
-		inFlight     bool
 		every        bool   // sees every cluster
 		path         string // a search: the list is planned for its arguments
 	}{
@@ -48,7 +47,7 @@ func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testin
 		"their leaving a team":                               {kind: "team", change: `UPDATE auth_users SET team = NULL`},
 		"a grant to the person of a viewer of every cluster": {kind: "user", change: `DELETE FROM dash_dashboard_grants`, every: true},
 		"a grant to the person, the list searched by title":  {kind: "user", change: `DELETE FROM dash_dashboard_grants`, path: "/?q=between"},
-		"a folder list made":                                 {change: `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'f', 'x'); INSERT INTO dash_folder_grants (folder_id, kind, principal, level, created_by) SELECT id, 'user', 'x', 'edit', 'x' FROM dash_folders`, inFlight: true},
+		"a folder list made":                                 {change: `INSERT INTO dash_folders (id, path, created_by) VALUES (gen_random_uuid(), 'f', 'x'); INSERT INTO dash_folder_grants (folder_id, kind, principal, level, created_by) SELECT id, 'user', 'x', 'edit', 'x' FROM dash_folders`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pool := freshMigratedDatabase(t)
@@ -92,8 +91,8 @@ func TestPostgres_AccessTakenBackBetweenTheStatementsOfAListIsNotShown(t *testin
 				t.Fatal("not listed, or not opened, before the change")
 			}
 			between(t, pool, c.change)
-			if got := shown(); got != c.inFlight {
-				t.Errorf("listed by the request the change came into = %v", got)
+			if shown() {
+				t.Error("listed by the request the change came into")
 			}
 			var armed bool
 			if err := pool.QueryRow(t.Context(), `SELECT armed FROM between_once`).Scan(&armed); err != nil || armed {

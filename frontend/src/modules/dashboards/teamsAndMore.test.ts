@@ -21,6 +21,11 @@ describe('lists that left something out', () => {
     const list = vi.fn().mockResolvedValueOnce(page('a', true)).mockResolvedValueOnce(page())
     expect((await readList({}, undefined, list)).teams_unread).toBe(true)
     expect((await readList({}, undefined, vi.fn().mockResolvedValue(page()))).teams_unread).toBeUndefined()
+    // folders is the last page's word, absent when that page has none
+    const none = vi.fn().mockResolvedValueOnce(page('a')).mockResolvedValueOnce({ ...page(), folders: [] })
+    expect((await readList({}, undefined, none)).folders).toEqual([])
+    const made = vi.fn().mockResolvedValueOnce({ ...page('a'), folders: [] }).mockResolvedValueOnce(page())
+    expect((await readList({}, undefined, made)).folders).toBeUndefined()
     const shown = { q: '', tags: [], total: 0, more: false, page: 1, pages: 1, rows: [] }
     expect(listLayer({ ...shown, teamsUnread: true }).summary).toContain('teams could not be read')
     expect(listLayer(shown).summary).not.toContain('teams')

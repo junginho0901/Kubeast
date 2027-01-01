@@ -21,7 +21,7 @@ func TestPostgres_HeadIsTheDashboardAsTheListShowsIt(t *testing.T) {
 	}
 	m := d.Doc.Metadata
 	want := Summary{ID: m.ID, Name: m.Name, Title: m.Title, Folder: m.Folder, Tags: m.Tags, Scope: m.Scope, Owner: "u1",
-		Visibility: Shared, Version: 1, UpdatedAt: d.UpdatedAt, EditAccess: EditInherit}
+		Visibility: Shared, Version: 1, UpdatedAt: d.UpdatedAt, EditAccess: EditInherit, NoFolderLists: true}
 	if !reflect.DeepEqual(head, want) {
 		t.Fatalf("Head = %+v, want %+v", head, want)
 	}

@@ -84,7 +84,10 @@ func TestPostgres_GrantsAreReadWithEveryRow(t *testing.T) {
 	if err != nil || len(recent) != 1 {
 		t.Fatalf("recent = %v %v", recent, err)
 	}
-	check("RecentList", recent[0].Grants)
+	// as a list's row: the lines that name its reader, no other's
+	if g := recent[0].Grants; len(g) != 1 || g[0].Principal != "u2" || g[0].Level != LevelEdit || g[0].Origin != OriginShare {
+		t.Errorf("RecentList reads grants %+v", g)
+	}
 	heads, err := s.PlaylistHeads(ctx, []string{id})
 	if err != nil {
 		t.Fatal(err)

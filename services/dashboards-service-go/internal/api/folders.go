@@ -137,26 +137,23 @@ func (a *API) folderLists(ctx context.Context, p auth.TokenPayload) ([]store.Fol
 
 // folderlessLister is a store that answers a list of an installation with no folder list in one statement.
 type folderlessLister interface {
-	ListWithoutFolders(context.Context, store.ListQuery) ([]store.Summary, string, error)
+	ListWithoutFolders(context.Context, store.ListQuery) ([]store.Summary, string, bool, error)
 }
 
-// listWithoutFolders is q's list when no folder has a list: rows say it themselves, and the request then remembers that
-// there is none; with no row the lists are read, and the list is not asked again. answered is false when there are lists
-// and the caller has to ask the list held to them. It is asked before anything of the request reads the lists.
+// listWithoutFolders is q's list when no folder has a list: the store says it in the same trip, and the request then
+// remembers that there is none. answered is false when there are lists and the caller has to ask the list held to them. It is asked before anything of the request reads the lists.
 func (a *API) listWithoutFolders(ctx context.Context, p auth.TokenPayload, q store.ListQuery) (rows []store.Summary, next string, answered bool, err error) {
 	s, can := a.Store.(folderlessLister)
 	_, ok := ctx.Value(folderMemoKey{}).(*folderMemo)
 	if !can || !ok || a.Folders == nil {
 		return nil, "", false, nil
 	}
-	rows, next, err = s.ListWithoutFolders(ctx, q)
+	rows, next, free, err := s.ListWithoutFolders(ctx, q)
 	if err != nil {
 		return nil, "", true, err
 	}
-	if len(rows) == 0 {
-		// no row does not say whether there is a list: the lists say it, and with none the answer stands
-		lists, ok := a.folderLists(ctx, p)
-		return nil, "", ok && len(lists) == 0, nil
+	if !free {
+		return nil, "", false, nil
 	}
 	noFolderLists(ctx, p)
 	return rows, next, true, nil

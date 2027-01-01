@@ -37,6 +37,12 @@ var columns = `id::text, slug, title, description, tags, folder, scope_cluster, 
 // leaves such a dashboard out before the sweep marks it deleted).
 const live = `deleted_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
 
+// oneDashboard and oneSummary are columns and summaryColumns for a read of one dashboard: nameTeams follows.
+var (
+	oneDashboard = strings.Replace(columns, teamsColumn("dash_dashboards"), teamIDsColumn("dash_dashboards"), 1)
+	oneSummary   = strings.Replace(summaryColumns, teamsColumn("dash_dashboards"), teamIDsColumn("dash_dashboards"), 1)
+)
+
 type scanner interface{ Scan(dest ...any) error }
 
 // scanDashboard reads columns, and what a statement reads after them into more.
@@ -199,10 +205,16 @@ func (s PG) Head(ctx context.Context, id string) (Summary, error) {
 	if !validID(id) {
 		return Summary{}, ErrNotFound
 	}
-	d, err := scanSummary(s.Pool.QueryRow(ctx, `SELECT `+summaryColumns+` FROM dash_dashboards WHERE id = $1 AND `+live, id))
+	var free bool
+	d, err := scanSummary(s.Pool.QueryRow(ctx, `SELECT `+oneSummary+`, NOT EXISTS (SELECT 1 FROM dash_folders) FROM dash_dashboards WHERE id = $1 AND `+live, id), &free)
+	d.NoFolderLists = free
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Summary{}, ErrNotFound
 	}
+	if err != nil {
+		return Summary{}, err
+	}
+	d.Teams, err = nameTeams(ctx, s.Pool, d.Teams)
 	return d, err
 }
 
@@ -239,11 +251,15 @@ func (s PG) Get(ctx context.Context, id string) (Dashboard, error) {
 		return Dashboard{}, ErrNotFound
 	}
 	var free bool
-	d, err := scanDashboard(s.Pool.QueryRow(ctx, `SELECT `+columns+`, NOT EXISTS (SELECT 1 FROM dash_folders) FROM dash_dashboards WHERE id = $1 AND `+live, id), &free)
+	d, err := scanDashboard(s.Pool.QueryRow(ctx, `SELECT `+oneDashboard+`, NOT EXISTS (SELECT 1 FROM dash_folders) FROM dash_dashboards WHERE id = $1 AND `+live, id), &free)
 	d.NoFolderLists = free
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Dashboard{}, ErrNotFound
 	}
+	if err != nil {
+		return Dashboard{}, err
+	}
+	d.Teams, err = nameTeams(ctx, s.Pool, d.Teams)
 	return d, err
 }
 

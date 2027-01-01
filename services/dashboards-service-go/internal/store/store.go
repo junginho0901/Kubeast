@@ -140,6 +140,8 @@ type Summary struct {
 	Version                 int
 	UpdatedAt               time.Time
 	EditAccess              string
+	// NoFolderLists, on a row Head or RecentList read, says that no folder had a list then; false says nothing.
+	NoFolderLists bool
 	// Starred is set by a list that asked for the marks of its viewer (ListQuery Starred or StarsFirst).
 	Starred bool
 	// Teams are the teams a row of visibility team is shared with, nil for any other.
