@@ -96,6 +96,8 @@ An Applications screen and application filters, view-only and shared dashboards 
 - A Timeline answered from a list kept from just before ends its `summary.time_range` at the time that list was read, and the AI is told what `summary.read_at` means.
 - AI help in the panel editor: on a metrics store that is slow to list a namespace's names, asking the same question again no longer reads the names from the store each time, which leaves more reads for other questions, and names already read are still used when reading them again fails for a reason other than your permissions.
 - Sidebar: with reduced motion turned on in the operating system, its links and group headings now change colour at once.
+- The Resource Graph, the App map and the Service map wait up to 60 seconds for a large graph instead of showing an error after 10, and the Resource Graph ends the request it leaves behind when you choose other namespaces or leave the screen.
+- Known limit: a dashboard's node graph panel still gives up after 10 seconds, so in namespaces whose graph takes longer it shows an error, as in 0.9.2.
 
 ### Security
 
