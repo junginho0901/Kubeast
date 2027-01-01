@@ -60,9 +60,11 @@ func (p *podWatch) silent() bool {
 func (p *podWatch) opened(initial bool, timeout time.Duration) uint64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	// read before the last watch's marks are dropped: one that fell silent left changes behind, however soon this one opens
+	lost := p.silent()
 	p.n++
 	p.open, p.initial, p.since = true, initial, time.Now()
-	p.behind = !p.ended.IsZero() && p.since.Sub(p.ended) > podWatchGap
+	p.behind = lost || !p.ended.IsZero() && p.since.Sub(p.ended) > podWatchGap
 	p.heard, p.bookmarks, p.overdue = p.since, 0, time.Time{}
 	if timeout > 0 {
 		p.overdue = p.since.Add(timeout + podWatchOverrun)

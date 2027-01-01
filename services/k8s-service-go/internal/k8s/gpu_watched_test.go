@@ -358,15 +358,8 @@ func TestASilentPodWatchIsNotCurrent(t *testing.T) {
 	was := podWatchSettle
 	t.Cleanup(func() { podWatchSettle = was })
 	podWatchSettle = time.Hour
-	var p podWatch
-	age := func(d time.Duration) {
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		p.heard = p.heard.Add(-d)
-		if !p.overdue.IsZero() {
-			p.overdue = p.overdue.Add(-d)
-		}
-	}
+	p := &podWatch{}
+	age := func(d time.Duration) { ageWatch(p, d) }
 	n := p.opened(false, 5*time.Minute)
 	p.said(n, false)
 	p.said(n, true)
@@ -378,6 +371,7 @@ func TestASilentPodWatchIsNotCurrent(t *testing.T) {
 	if p.current() {
 		t.Error("current past the timeout it asked for")
 	}
+	p = &podWatch{}
 	n = p.opened(false, time.Hour)
 	p.said(n, true)
 	p.said(n, true)
@@ -396,6 +390,53 @@ func TestASilentPodWatchIsNotCurrent(t *testing.T) {
 	podWatchSettle = 0
 	if !p.current() {
 		t.Error("not current a while after it")
+	}
+}
+
+// ageWatch is d passing with nothing said on p.
+func ageWatch(p *podWatch, d time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.heard = p.heard.Add(-d)
+	if !p.overdue.IsZero() {
+		p.overdue = p.overdue.Add(-d)
+	}
+}
+
+// A silent watch that ends is a break however soon the next one opens: what it did not say is still to come.
+func TestAWatchOpenedAfterASilentOneSettlesFirst(t *testing.T) {
+	was := podWatchSettle
+	t.Cleanup(func() { podWatchSettle = was })
+	for _, c := range []struct {
+		name      string
+		bookmarks int
+		quiet     time.Duration
+		current   bool
+	}{
+		{"ended in its time", 2, time.Second, true},
+		{"quiet after two bookmarks", 2, podWatchQuiet + time.Second, false},
+		{"past the timeout it asked for", 0, 6 * time.Minute, false},
+	} {
+		for _, watchList := range []bool{false, true} {
+			podWatchSettle = time.Hour
+			p := &podWatch{}
+			n := p.opened(false, 5*time.Minute)
+			for range c.bookmarks {
+				p.said(n, true)
+			}
+			ageWatch(p, c.quiet)
+			p.closed(n)
+			n = p.opened(watchList, 5*time.Minute)
+			p.told(n)
+			// a watch list is a break after any watch that ended
+			if want := c.current && !watchList; p.current() != want {
+				t.Errorf("%s, watch list %t: current %t", c.name, watchList, !want)
+			}
+			podWatchSettle = 0
+			if !p.current() {
+				t.Errorf("%s, watch list %t: not current a while after", c.name, watchList)
+			}
+		}
 	}
 }
 

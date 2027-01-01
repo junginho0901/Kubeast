@@ -330,6 +330,21 @@ func TestTheGraphReadsNoRowsItShouldNot(t *testing.T) {
 	ci.podWatch.open, ci.podWatch.behind, ci.podWatch.since = true, false, time.Now()
 	ci.podWatch.mu.Unlock()
 
+	// a silent watch ended and the next one opened at once: its rows are not caught up yet
+	settle := podWatchSettle
+	t.Cleanup(func() { podWatchSettle = settle })
+	podWatchSettle = time.Hour
+	ci.podWatch.mu.Lock()
+	ci.podWatch.bookmarks, ci.podWatch.heard = 2, time.Now().Add(-podWatchQuiet)
+	n = ci.podWatch.n
+	ci.podWatch.mu.Unlock()
+	ci.podWatch.closed(n)
+	ci.podWatch.opened(false, 0)
+	lists("a watch opened after a silent one", context.Background(), 0)
+	ci.podWatch.mu.Lock()
+	ci.podWatch.behind = false
+	ci.podWatch.mu.Unlock()
+
 	// a wait for the place outlives the yes: asked again, and a no then is a list
 	wait := graphAskAgainAfter
 	graphAskAgainAfter = 0
