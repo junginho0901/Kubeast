@@ -53,7 +53,7 @@ func runTurns(l *turnLimiter, start time.Time, requests []turnRequest, gap time.
 		for len(queue) > 0 && queue[0].at <= until {
 			p := queue[0]
 			queue = queue[1:]
-			if w := l.arrive(start.Add(p.at), p.req.again); w != nil {
+			if w := l.arrive(start.Add(p.at), p.req.again, false, turnFront); w != nil {
 				waiting[w] = p
 			} else {
 				granted(p, p.at)
@@ -72,7 +72,7 @@ func runTurns(l *turnLimiter, start time.Time, requests []turnRequest, gap time.
 			}
 			continue
 		}
-		r, delay, _ := l.reserve(start.Add(now))
+		r, delay, _ := l.take(start.Add(now))
 		admit(now + delay)
 		now += delay
 		w := l.give(r, start.Add(now))

@@ -633,12 +633,14 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "author is longer than a user id")
 		return
 	}
-	var err error
-	if lq.FolderHidden, lq.FolderOpen, err = a.folderTexts(r.Context(), p, levelView, false); err != nil {
-		response.InternalError(w, r, err)
-		return
+	rows, next, answered, err := a.listWithoutFolders(r.Context(), p, lq)
+	if !answered {
+		if lq.FolderHidden, lq.FolderOpen, err = a.folderTexts(r.Context(), p, levelView, false); err != nil {
+			response.InternalError(w, r, err)
+			return
+		}
+		rows, next, err = a.Store.List(r.Context(), lq)
 	}
-	rows, next, err := a.Store.List(r.Context(), lq)
 	if errors.Is(err, store.ErrBadCursor) {
 		writeError(w, http.StatusBadRequest, "after is not a next a list answered")
 		return
@@ -648,19 +650,33 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := []summary{}
+	holds := map[string]clusterHold{}
 	for _, d := range rows {
-		if !a.mayList(r.Context(), p, d) {
-			continue // the store's filter is the rule's; this is the rule itself
+		on, ok := holds[d.Scope.Cluster]
+		if !ok {
+			on = holdOn(p, d.Scope.Cluster)
+			holds[d.Scope.Cluster] = on
+		}
+		facts := summaryFacts(d)
+		l := a.levelOf(r.Context(), p, facts)
+		if l == levelNone || !on.read {
+			continue // the store's filter is the rule's; this is the rule itself (mayList)
 		}
 		tags := d.Tags
 		if tags == nil {
 			tags = []string{}
 		}
-		given := a.givenTo(r.Context(), p, summaryFacts(d))
-		items = append(items, summary{Given: &given, ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags, Scope: d.Scope,
-			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, EditAccess: d.EditAccess, CanEdit: a.canEdit(r.Context(), p, summaryFacts(d)), Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
+		named := a.givenTo(r.Context(), p, facts)
+		items = append(items, summary{Given: &named, ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags, Scope: d.Scope,
+			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, EditAccess: d.EditAccess, CanEdit: l >= levelEdit && on.write, Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
 	}
 	answer := map[string]any{"items": items, "total": len(items), "more": next != ""}
+	// no folder has a list, which the request already knows: GET /folders would answer the same, and is not asked
+	if a.Folders != nil && a.Grants != nil {
+		if lists, ok := a.folderLists(r.Context(), p); ok && len(lists) == 0 {
+			answer["folders"] = []folderSummary{}
+		}
+	}
 	if teamsUnread(r.Context()) {
 		answer["teams_unread"] = true
 	}
@@ -724,6 +740,15 @@ func readableClusters(p auth.TokenPayload) store.Clusters {
 	return c
 }
 
+// clusterHold is what p holds on one cluster, the same for each of a list's rows there: read is the cluster's part of
+// mayList, write that of canEdit.
+type clusterHold struct{ read, write bool }
+
+func holdOn(p auth.TokenPayload, cluster string) clusterHold {
+	read := may(p, PermRead, cluster) && !limitedToNone(p, cluster)
+	return clusterHold{read: read, write: read && refusalOf(p, PermWrite, cluster) == nil}
+}
+
 // mayList says whether p may read a row of the list: shared, theirs or shared with their team, read on its cluster and a
 // grant there that is not limited to no namespace.
 func (a *API) mayList(ctx context.Context, p auth.TokenPayload, d store.Summary) bool {
@@ -749,6 +774,9 @@ func (a *API) readOne(w http.ResponseWriter, r *http.Request, p auth.TokenPayloa
 	if err != nil {
 		response.InternalError(w, r, err)
 		return store.Dashboard{}, false
+	}
+	if d.NoFolderLists {
+		noFolderLists(r.Context(), p)
 	}
 	if refusedRead(w, p, a.seen(r.Context(), p, dashboardFacts(d)), d.Doc.Metadata.Scope.Cluster) {
 		return store.Dashboard{}, false
@@ -789,6 +817,9 @@ func (a *API) scope(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
+	}
+	if s.NoFolderLists {
+		noFolderLists(r.Context(), p)
 	}
 	if refusedRead(w, p, a.seen(r.Context(), p, summaryFacts(s)), s.Scope.Cluster) {
 		return

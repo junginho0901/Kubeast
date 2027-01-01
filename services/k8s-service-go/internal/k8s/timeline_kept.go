@@ -96,7 +96,10 @@ func newKeptBudget(places int, most int64) *keptBudget {
 
 // take is a place and size bytes, dropping the reads longest past their time while there is no room; false when there
 // is still none. Called with no keptWindows' mu held, as a drop takes the one of the read it drops.
-func (b *keptBudget) take(size int64) (*keptPlace, bool) {
+func (b *keptBudget) take(size int64) (*keptPlace, bool) { return b.takeFrom(size, false) }
+
+// takeFrom is take; with pagesOnly, only room held by lists of one page is taken from.
+func (b *keptBudget) takeFrom(size int64, pagesOnly bool) (*keptPlace, bool) {
 	// one that could never fit drops nothing
 	if size > b.most {
 		b.refused(&b.nextBytesLog, "bytes", size)
@@ -107,7 +110,7 @@ func (b *keptBudget) take(size int64) (*keptPlace, bool) {
 		if p != nil {
 			return p, true
 		}
-		if !b.dropLate() {
+		if !b.dropLate(pagesOnly) {
 			b.refused(next, why, size)
 			return nil, false
 		}
@@ -146,13 +149,14 @@ func (b *keptBudget) free(p *keptPlace) {
 	p.give()
 }
 
-// dropLate drops the read longest past its time; false when none is past it.
-func (b *keptBudget) dropLate() bool {
+// dropLate drops the read longest past its time; false when none is past it. A list of one page is held with no time,
+// so it goes before any other; with pagesOnly only such a one goes.
+func (b *keptBudget) dropLate(pagesOnly bool) bool {
 	now := keptNow()
 	b.mu.Lock()
 	at := -1
 	for i, p := range b.held {
-		if !now.Before(p.until) && (at < 0 || p.until.Before(b.held[at].until)) {
+		if !now.Before(p.until) && (!pagesOnly || p.until.IsZero()) && (at < 0 || p.until.Before(b.held[at].until)) {
 			at = i
 		}
 	}
@@ -181,9 +185,11 @@ type heldRead[T any] struct {
 	// lateUntil is the later of until and keptLateAge after readAt: between the two only a late reader gets it
 	lateUntil time.Time
 	notBefore time.Time // when the next read again may start, after one that failed; under the windows' mu
-	room      *keptBudget
-	place     *keptPlace
-	stop      func() bool
+	// page is a list of one page: it answers no one as new, only a late reader while the next one takes long
+	page  bool
+	room  *keptBudget
+	place *keptPlace
+	stop  func() bool
 }
 
 // readAgain is a read made again for a kept one past its time: got and err are set once done is closed.
@@ -204,6 +210,8 @@ type readAgain[T any] struct {
 // nothing: a caller of those gets no answer older than its question. Its zero value is ready.
 type keptWindows[T any] struct {
 	reads flight.Group[keptRead[T]]
+	// keepPage says whether to keep a list of one page for late readers (nil: none is); set as the bundle is built
+	keepPage func() bool
 
 	mu    sync.Mutex
 	held  map[string]*heldRead[T]
@@ -223,12 +231,28 @@ func (k *keptWindows[T]) get(key string) (keptRead[T], bool) {
 	return keptRead[T]{}, false
 }
 
+// peek is what is held for key and when it was read, while a late reader may still be given it; nothing is read.
+func (k *keptWindows[T]) peek(key string) (v T, readAt time.Time, ok bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	h := k.held[key]
+	if h == nil || !keptNow().Before(h.lateUntil) {
+		return v, readAt, false
+	}
+	return h.v, h.readAt, true
+}
+
 // put keeps v, read since readAt, when there is room; else what it gives says nothing is kept. What was kept before
 // goes first, whether v gets a place or not.
 func (k *keptWindows[T]) put(key string, v T, readAt time.Time, size int64) keptRead[T] {
+	return k.putAs(key, v, readAt, size, false)
+}
+
+// putAs is put; a page is past its time as it is put, and takes no room from a list of more.
+func (k *keptWindows[T]) putAs(key string, v T, readAt time.Time, size int64, page bool) keptRead[T] {
 	k.forget(key)
 	room := keptRoom
-	place, ok := room.take(size) // with no windows' mu held
+	place, ok := room.takeFrom(size, page) // with no windows' mu held
 	if !ok {
 		return keptRead[T]{v: v}
 	}
@@ -236,7 +260,11 @@ func (k *keptWindows[T]) put(key string, v T, readAt time.Time, size int64) kept
 	defer k.mu.Unlock()
 	k.forgetLocked(key)
 	now := keptNow()
-	h := &heldRead[T]{keptRead: keptRead[T]{v: v, readAt: readAt, until: now.Add(keptWindowFor)}, room: room, place: place}
+	until, held := now.Add(keptWindowFor), now.Add(keptWindowFor)
+	if page {
+		until, held = now, time.Time{}
+	}
+	h := &heldRead[T]{keptRead: keptRead[T]{v: v, readAt: readAt, until: until}, room: room, place: place, page: page}
 	h.lateUntil = h.until
 	if late := readAt.Add(keptLateAge); late.After(h.lateUntil) {
 		h.lateUntil = late
@@ -246,7 +274,7 @@ func (k *keptWindows[T]) put(key string, v T, readAt time.Time, size int64) kept
 		k.held = map[string]*heldRead[T]{}
 	}
 	k.held[key] = h
-	room.hold(place, h.until, func() { k.drop(key, h) })
+	room.hold(place, held, func() { k.drop(key, h) })
 	return h.keptRead
 }
 
@@ -284,10 +312,13 @@ func (k *keptWindows[T]) do(ctx context.Context, key string, size func(T) int64,
 		r, ok, err = k.late(ctx, key, size, read)
 	}
 	if age := readAgeOf(ctx); !ok && err == nil && age != nil && age.progress {
-		r, ok, err = k.first(ctx, age, key, size, read)
+		if r, ok, err = k.first(ctx, age, key, size, read); ok {
+			age.fresh(r.readAt, err)
+		}
 	}
 	if !ok && err == nil {
 		r, _, err = k.reads.Do(ctx, key, k.reader(key, false, size, read))
+		readAgeOf(ctx).fresh(r.readAt, err)
 	}
 	if err != nil {
 		var none T
@@ -337,7 +368,11 @@ func (k *keptWindows[T]) reader(key string, again bool, size func(T) int64, read
 			return keptRead[T]{}, err
 		}
 		if !paged.Load() {
-			k.forget(key)
+			if k.keepPage != nil && k.keepPage() {
+				k.putAs(key, v, start, size(v), true)
+			} else {
+				k.forget(key)
+			}
 			return keptRead[T]{v: v}, nil
 		}
 		r := k.put(key, v, start, size(v))
@@ -388,8 +423,12 @@ func (k *keptWindows[T]) late(ctx context.Context, key string, size func(T) int6
 		if a.started.Before(from) {
 			from = a.started
 		}
+		wait := keptLateWait
+		if h.page && age.progress { // the screen would be told the list is being read
+			wait = keptFirstWait
+		}
 		waited := make(chan struct{})
-		if d := from.Add(keptLateWait).Sub(now); d > 0 {
+		if d := from.Add(wait).Sub(now); d > 0 {
 			defer keptAfter(d, func() { close(waited) })()
 		} else {
 			close(waited)
@@ -402,6 +441,7 @@ func (k *keptWindows[T]) late(ctx context.Context, key string, size func(T) int6
 		}
 		select { // the new one before the old when both are there
 		case <-a.done:
+			age.fresh(a.got.readAt, a.err)
 			if a.err == nil {
 				return a.got, true, nil
 			}
@@ -457,7 +497,11 @@ func (k *keptWindows[T]) readAgain(ctx context.Context, key string, a *readAgain
 		}
 		dropped := a.dropped
 		if h := k.held[key]; a.err != nil && !dropped && h != nil {
-			h.notBefore = keptNow().Add(keptWindowFor)
+			again := keptWindowFor
+			if h.page {
+				again = keptFirstWait
+			}
+			h.notBefore = keptNow().Add(again)
 		}
 		if a.first && !dropped {
 			k.endFirstLocked(key, a, took)
@@ -528,6 +572,31 @@ type readAge struct {
 	readAt, until time.Time
 	anew, older   bool
 	live          bool // it holds a followed list, made anew at every asking
+	reached       bool // the cluster answered one of its reads while it waited
+}
+
+// answered notes a list the cluster gave while this asking waited for it. An error says nothing: one from in front of
+// the API server looks like its own (checkTarget tells them apart).
+func (a *readAge) answered(err error) {
+	if a == nil || err != nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.reached = true
+}
+
+// fresh is answered for what a shared read gave: one kept from before this asking says nothing of the cluster now.
+func (a *readAge) fresh(readAt time.Time, err error) {
+	if a != nil && (readAt.IsZero() || !readAt.Before(a.asked)) {
+		a.answered(err)
+	}
+}
+
+func (a *readAge) wasReached() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.reached
 }
 
 // followed notes a followed list: as of now with a zero readAt, else as of when its watch broke off.
@@ -557,12 +626,10 @@ func WithLateReads(ctx context.Context) context.Context {
 }
 
 func withReadAge(ctx context.Context) (context.Context, *readAge) {
-	a := &readAge{}
-	if ctx.Value(lateReadsKey{}) != nil {
-		a.takesLate, a.asked = true, keptNow()
-	}
+	a := &readAge{asked: keptNow()}
+	a.takesLate = ctx.Value(lateReadsKey{}) != nil
 	if ctx.Value(progressReadsKey{}) != nil {
-		a.progress, a.asked, a.wait = true, keptNow(), keptFirstWait
+		a.progress, a.wait = true, keptFirstWait
 	}
 	return context.WithValue(ctx, readAgeKey{}, a), a
 }

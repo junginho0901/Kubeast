@@ -123,16 +123,14 @@ func (s *Service) newestEventsSince(ctx context.Context, namespace string, opts 
 // are (one namespace, or the cluster, read so): they are that read's own, for the caller to read, not to change, since
 // a crowd woken by one read answers at once.
 func (s *Service) newestEventsRead(ctx context.Context, namespace string, opts metav1.ListOptions, cutoff time.Time, limit int, eventType string) ([]corev1.Event, eventCounts, *eventWindow, error) {
-	keep := newestEvents{limit: limit}
-	var counts eventCounts
-	var from *eventWindow
-	var fromEvents []corev1.Event
+	var merge *windowMerge
 	scope := scopeFromCtx(ctx)
 	one := namespace != "" || len(scope) == 0
 	namespaces := []string{namespace}
 	if !one {
 		namespaces = scope
 	}
+	merge = newWindowMerge(limit, one)
 	may := s.eventReviews(ctx, namespaces, limit)
 	err := eachCallerNamespace(ctx, namespace, func(ns string) error {
 		w, shared, err := s.eventWindowFor(ctx, ns, opts, limit, eventType, may[ns])
@@ -140,43 +138,71 @@ func (s *Service) newestEventsRead(ctx context.Context, namespace string, opts m
 			return err
 		}
 		if shared {
-			newest, c := w.since(cutoff)
-			// a kept read holds a page's worth for every limit under it
-			if limit > 0 && len(newest) > limit {
-				newest = newest[:limit:limit]
-			}
-			counts.Total += c.Total
-			counts.Warning += c.Warning
-			if one {
-				from, fromEvents = w, newest
-				return nil
-			}
-			for i := range newest {
-				keep.add(&newest[i])
-			}
+			merge.add(w, cutoff)
 			return nil
 		}
 		readAgeOf(ctx).readAnew()
-		return eachEventPage(ctx, s.clientsetCtx(ctx), ns, opts, func(e *corev1.Event) {
+		err = eachEventPage(ctx, s.clientsetCtx(ctx), ns, opts, func(e *corev1.Event) {
 			if !cutoff.IsZero() && eventTimestamp(*e).Before(cutoff) {
 				return
 			}
-			counts.Total++
+			merge.counts.Total++
 			if e.Type == corev1.EventTypeWarning {
-				counts.Warning++
+				merge.counts.Warning++
 			}
 			if eventType == "" || e.Type == eventType {
-				keep.add(e)
+				merge.keep.add(e)
 			}
 		})
+		readAgeOf(ctx).answered(err)
+		return err
 	})
 	if err != nil {
 		return nil, eventCounts{}, nil, err
 	}
-	if from != nil {
-		return fromEvents, counts, from, nil
+	if merge.from != nil {
+		return merge.fromEvents, merge.counts, merge.from, nil
 	}
-	return keep.newest(), counts, nil, nil
+	return merge.keep.newest(), merge.counts, nil, nil
+}
+
+// windowMerge puts the reads of one or several namespaces together: the newest limit and the counts. With one read the
+// events are that read's own (from), for its rows to be made once.
+type windowMerge struct {
+	one        bool
+	keep       newestEvents
+	counts     eventCounts
+	from       *eventWindow
+	fromEvents []corev1.Event
+}
+
+func newWindowMerge(limit int, one bool) *windowMerge {
+	return &windowMerge{one: one, keep: newestEvents{limit: limit}}
+}
+
+func (m *windowMerge) add(w *eventWindow, cutoff time.Time) {
+	newest, c := w.since(cutoff)
+	// a kept read holds a page's worth for every limit under it
+	if limit := m.keep.limit; limit > 0 && len(newest) > limit {
+		newest = newest[:limit:limit]
+	}
+	m.counts.Total += c.Total
+	m.counts.Warning += c.Warning
+	if m.one {
+		m.from, m.fromEvents = w, newest
+		return
+	}
+	for i := range newest {
+		m.keep.add(&newest[i])
+	}
+}
+
+// rows is the events as the Timeline lists them.
+func (m *windowMerge) rows() []map[string]interface{} {
+	if m.from != nil {
+		return windowRows(m.from, len(m.fromEvents))
+	}
+	return eventRows(m.keep.newest())
 }
 
 // eventWindow is one read of the events of a namespace (or the cluster) that a selector picks: the newest limit of a
@@ -319,7 +345,7 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 		return nil, false, &StillReading{}
 	}
 	// an allow asked before the reads is asked again, so its kept answer still ends within the minute (accessCheckTTL)
-	if ok, err := s.mayList(ctx, b, "events", namespace); err != nil || !ok {
+	if ok, err := s.mayList(atHead(ctx), b, "events", namespace); err != nil || !ok {
 		return nil, false, nil
 	}
 	// the Timeline's list with no selector is made of the followed events where they are (follow.go)
@@ -340,6 +366,7 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 	} else {
 		readAgeOf(ctx).readAnew()
 		w, err = s.sharedEventWindow(ctx, b, namespace, opts, limit, eventType)
+		readAgeOf(ctx).answered(err)
 	}
 	if apierrors.IsForbidden(err) {
 		b.eventsRefused.Store(namespace, time.Now().Add(accessCheckTTL()))

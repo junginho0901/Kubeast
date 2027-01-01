@@ -184,15 +184,22 @@ func toRGPod(p *corev1.Pod) rgPod {
 	for _, cs := range p.Status.ContainerStatuses {
 		out.restarts += cs.RestartCount
 	}
+	out.refs = podRefs(p)
+	return out
+}
+
+// podRefs is what p mounts, reads env from or pulls with, in the order the graph adds its edges.
+func podRefs(p *corev1.Pod) []rgPodRef {
+	var refs []rgPodRef
 	// one ref per object: a second one would count a group's edge twice
 	add := func(kind, name string, optional *bool) {
-		for i := range out.refs {
-			if out.refs[i].kind == kind && out.refs[i].name == name {
-				out.refs[i].optional = out.refs[i].optional && isTrue(optional)
+		for i := range refs {
+			if refs[i].kind == kind && refs[i].name == name {
+				refs[i].optional = refs[i].optional && isTrue(optional)
 				return
 			}
 		}
-		out.refs = append(out.refs, rgPodRef{kind: kind, name: name, optional: isTrue(optional)})
+		refs = append(refs, rgPodRef{kind: kind, name: name, optional: isTrue(optional)})
 	}
 	required := false
 	for _, vol := range p.Spec.Volumes {
@@ -218,7 +225,7 @@ func toRGPod(p *corev1.Pod) rgPod {
 		}
 		if vol.Ephemeral != nil {
 			add("PersistentVolumeClaim", p.Name+"-"+vol.Name, &required)
-			out.refs[len(out.refs)-1].ephemeral = vol.Name
+			refs[len(refs)-1].ephemeral = vol.Name
 		}
 	}
 	for _, containers := range [][]corev1.Container{p.Spec.InitContainers, p.Spec.Containers} {
@@ -249,7 +256,7 @@ func toRGPod(p *corev1.Pod) rgPod {
 	for _, ref := range p.Spec.ImagePullSecrets {
 		add("Secret", ref.Name, &optional)
 	}
-	return out
+	return refs
 }
 
 // ResourceGraphOptions: GroupPods folds the healthy pods of an owner with more than podGroupMin pods into

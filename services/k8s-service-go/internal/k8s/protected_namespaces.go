@@ -94,6 +94,16 @@ func (g *guardedNamespaces) get() (rules protectedns.Namespaces) {
 	return rules
 }
 
+// now is get without asking: the rules as they stand, still guarded while the cluster could not be told apart.
+func (g *guardedNamespaces) now() protectedns.Namespaces {
+	if g == nil {
+		return protectedns.Namespaces{}
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.rules
+}
+
 // guardedTransport holds each request to the rules of the moment, which a later ask may narrow.
 type guardedTransport struct {
 	base      http.RoundTripper
@@ -187,6 +197,9 @@ func (s *Service) ProtectedNamespaces(ctx context.Context) protectedns.Namespace
 		return protectedns.Namespaces{}
 	}
 	if b := s.bundleForCtx(ctx); b != nil {
+		if TimelineFromMemoryOnly(ctx) {
+			return b.protected.now()
+		}
 		return b.protected.get()
 	}
 	return protectedns.Namespaces{NodeShell: nodeShellNamespace}

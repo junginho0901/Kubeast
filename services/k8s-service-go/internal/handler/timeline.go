@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -32,6 +33,17 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 	hours, limit, err := timelineWindow(r)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if k8s.TimelineFromMemoryOnly(ctx) {
+		result, ok := h.svc.TimelineFromMemory(ctx, namespace, hours, limit, timelineEventType(r), queryParamBool(r, "late_ok", false))
+		if !ok { // a right or a list was lost since the middleware looked
+			id, _ := cluster.FromContext(ctx)
+			response.Error(w, http.StatusServiceUnavailable, "cluster "+string(id)+" is currently unreachable")
+			return
+		}
+		response.JSON(w, http.StatusOK, result) // not kept for the person: their rights are asked again each time
 		return
 	}
 
@@ -71,12 +83,27 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 	withEnded := queryParamBool(r, "with_ended", false)
 	if withEnded {
 		h.svc.MarkTimelineEnded(ctx, result, time.Now())
+		result.SayAsOf()
 	}
 
 	if keep := timelineKeepFor(result, withEnded, time.Now()); keep > 0 {
 		h.svc.Cache().Set(ctx, cacheKey, result, keep)
 	}
 	response.JSON(w, http.StatusOK, result)
+}
+
+// timelineFromMemory says whether r is a Timeline of a cluster marked unreachable that what is held answers. Its
+// parameters are read as serveNamespaceTimeline reads them.
+func (h *Handler) timelineFromMemory(r *http.Request, id cluster.ID) bool {
+	if r.Method != http.MethodGet || !h.svc.ClusterDown(id) || queryParamBool(r, "shared", false) {
+		return false
+	}
+	pattern := routePattern(r)
+	if pattern != "/api/v1/timeline" && pattern != "/api/v1/namespaces/{namespace}/timeline" {
+		return false
+	}
+	_, limit, err := timelineWindow(r)
+	return err == nil && h.svc.TimelineInMemory(r.Context(), chi.URLParam(r, "namespace"), limit, queryParamBool(r, "late_ok", false))
 }
 
 // timelineKeepFor is how long a person's timeline answer is kept (0: not at all): 30 s with no kept read in it
@@ -112,6 +139,7 @@ func (h *Handler) sharedTimeline(w http.ResponseWriter, r *http.Request, namespa
 		if err != nil {
 			return nil, false, err
 		}
+		result.SayAsOf()
 		return result, result.Summary["rollouts_error"] == nil && result.Summary["not_read_in"] == nil, nil
 	})
 }
@@ -143,6 +171,7 @@ func (h *Handler) GetResourceTimeline(w http.ResponseWriter, r *http.Request) {
 	}
 	if queryParamBool(r, "with_ended", false) {
 		h.svc.MarkTimelineEnded(ctx, result, time.Now())
+		result.SayAsOf()
 	}
 
 	h.svc.Cache().Set(ctx, cacheKey, result, 30*time.Second)

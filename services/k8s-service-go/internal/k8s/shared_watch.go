@@ -63,22 +63,17 @@ func markListedObject(o metav1.Object) {
 // markInitialEvents marks the objects a watch list (sendInitialEvents) opens with, up to the bookmark that ends them.
 func markInitialEvents(w watch.Interface) watch.Interface {
 	opening := true
-	return watch.Filter(w, func(e watch.Event) (watch.Event, bool) {
+	return passWatch(w, func(e watch.Event) {
 		if !opening {
-			return e, true
+			return
 		}
-		switch e.Type {
-		case watch.Added:
+		if e.Type == watch.Added {
 			if o, err := meta.Accessor(e.Object); err == nil {
 				markListedObject(o)
 			}
-		case watch.Bookmark:
-			if m, err := meta.Accessor(e.Object); err == nil && m.GetAnnotations()[metav1.InitialEventsAnnotationKey] == "true" {
-				opening = false
-			}
 		}
-		return e, true
-	})
+		opening = !endsInitialEvents(e)
+	}, nil)
 }
 
 // FollowNodes (sharedwatch.NodeFeeds) tells h the node events of the cluster in ctx from the overview informers, which

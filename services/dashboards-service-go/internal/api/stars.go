@@ -117,6 +117,9 @@ func (a *API) recent(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 		return
 	}
+	if len(rows) > 0 && rows[0].NoFolderLists {
+		noFolderLists(r.Context(), p)
+	}
 	items := []recentEnvelope{}
 	for _, v := range rows {
 		d := v.Summary

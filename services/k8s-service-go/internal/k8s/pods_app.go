@@ -123,7 +123,9 @@ func (s *Service) appPodPageJSON(ctx context.Context, q PodPageQuery) ([]byte, e
 }
 
 func (s *Service) appPodPageOnce(ctx context.Context, q PodPageQuery, chosen []string, namespace string, deadline time.Time) ([]byte, error) {
-	table, key, view, err := s.appTableOf(ctx, namespace, q.AppRefresh, deadline)
+	// what only the filter needs waits behind the screens on the line to the cluster; the pod rows do not
+	asked := behind(ctx, turnBehind)
+	table, key, view, err := s.appTableOf(asked, namespace, q.AppRefresh, deadline)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +143,7 @@ func (s *Service) appPodPageOnce(ctx context.Context, q PodPageQuery, chosen []s
 	if set.revision != "" {
 		set.revision += suffix
 	}
-	defer s.fetchPending(ctx, key, namespace)
+	defer s.fetchPending(asked, key, namespace)
 	filtered := func(q PodPageQuery) PodPageQuery {
 		apps := s.newPodApps(table, func(o gitops.Owner) { s.appTables.want(key, table, o) })
 		q.appKeep = func(r *podRow) bool {
@@ -161,7 +163,7 @@ func (s *Service) appPodPageOnce(ctx context.Context, q PodPageQuery, chosen []s
 		}
 	}
 	// asked after the wait for a place of pod rows
-	if err := unchangedSince(ctx, view); err != nil {
+	if err := unchangedSince(asked, view); err != nil {
 		return nil, err
 	}
 	return out, nil

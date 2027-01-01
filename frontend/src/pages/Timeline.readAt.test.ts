@@ -22,13 +22,13 @@ beforeAll(async () => {
 })
 beforeEach(() => { layers.length = 0 })
 
-function open(readAt?: string, notReadIn?: { events?: string }) {
+function open(readAt?: string, notReadIn?: { events?: string }, more?: Partial<TimelineResult['summary']>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   qc.setQueryData(['namespaces'], [{ name: 'shop' }])
   const data: TimelineResult = {
     events: [],
     rollout_history: [],
-    summary: { total_events: 0, normal_count: 0, warning_count: 0, time_range: { start: '', end: '' }, read_at: readAt, not_read_in: notReadIn },
+    summary: { total_events: 0, normal_count: 0, warning_count: 0, time_range: { start: '', end: '' }, read_at: readAt, not_read_in: notReadIn, ...more },
   }
   qc.setQueryData(['timeline', '*', 24, 'all'], data)
   const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(Timeline))))
@@ -46,6 +46,14 @@ describe('Change History read time', () => {
   it('says nothing without one', () => {
     expect(open().html).not.toContain('timeline-read-at')
     expect(open().html).not.toContain('timeline-not-read-in')
+  })
+
+  it('says the cluster cannot be reached, with the rollouts line beside it', () => {
+    const { html, layer } = open('2026-12-25T07:31:05Z', undefined, { newer_not_ready: true, cluster_unreachable: true, rollouts_error: 'not held' })
+    expect(html).toContain('The cluster cannot be reached now')
+    expect(html).not.toContain('A newer list is not ready')
+    expect(html).toContain('timeline-rollouts-error')
+    expect(layer?.data?.stats).toMatchObject({ cluster_unreachable: true })
   })
 
   it('says which namespaces of a limited grant are not counted, on the page and to the chat', () => {
