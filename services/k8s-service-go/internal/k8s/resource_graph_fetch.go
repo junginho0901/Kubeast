@@ -105,6 +105,14 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 				known()
 			}
 		}()
+		if rows, ok, err := s.watchedGraphPods(podCtx, ns, place); err != nil {
+			return err
+		} else if ok {
+			mu.Lock()
+			res.pods = append(res.pods, rows...)
+			mu.Unlock()
+			return nil
+		}
 		// podListChunk at a time, each page cut to rgPod, so a large cluster is never held whole
 		var pods []rgPod
 		client := s.clientsetCtx(podCtx).CoreV1().Pods(ns)

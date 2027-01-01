@@ -73,7 +73,7 @@ func (s *Service) watchedGPUPods(ctx context.Context) (rows []*podRow, ok bool, 
 	if ci == nil || !ci.podWatch.current() {
 		return nil, false, nil
 	}
-	allowed, err := s.mayListPodsNow(ctx, b)
+	allowed, err := s.mayListPodsNow(ctx, b, "")
 	if err != nil {
 		return nil, false, nil
 	}
@@ -96,10 +96,10 @@ func (s *Service) watchedGPUPods(ctx context.Context) (rows []*podRow, ok bool, 
 	return rows, true, nil
 }
 
-// mayListPodsNow asks the cluster, as the caller, whether it may list every namespace's pods: never a kept answer, nor
-// another request's.
-func (s *Service) mayListPodsNow(ctx context.Context, b *clientBundle) (bool, error) {
-	_, attrs := listCheck("", "pods", "")
+// mayListPodsNow asks the cluster, as the caller, whether it may list the pods of namespace ("" = every one): never a
+// kept answer, nor another request's.
+func (s *Service) mayListPodsNow(ctx context.Context, b *clientBundle, namespace string) (bool, error) {
+	_, attrs := listCheck("", "pods", namespace)
 	accessReviews.asPerson.Inc()
 	review, err := b.authz.SelfSubjectAccessReviews().Create(ctx, &authorizationv1.SelfSubjectAccessReview{
 		Spec: authorizationv1.SelfSubjectAccessReviewSpec{ResourceAttributes: &attrs},
