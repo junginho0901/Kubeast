@@ -224,8 +224,8 @@ func TestLargeGraphsAreNotSlowerWithNoScreenWaiting(t *testing.T) {
 	}
 }
 
-// While the screens keep the line full, those behind still get one token in backEvery, their two classes taking turns
-// and each in the order it came.
+// While the screens keep the line full, those behind still get one token in backEvery, the applications' and the large
+// graphs' as behind any line (appsPerGraph to one) and each in the order it came.
 func TestRequestsBehindEndUnderAFullLine(t *testing.T) {
 	s := newLineSim(100, 1)
 	s.appsBusy()
@@ -251,7 +251,7 @@ func TestRequestsBehindEndUnderAFullLine(t *testing.T) {
 			}
 		}
 	}
-	want := []turnClass{turnGraphPages, turnBehind, turnGraphPages, turnBehind, turnGraphPages, turnBehind, turnGraphPages, turnBehind}
+	want := []turnClass{turnBehind, turnBehind, turnBehind, turnGraphPages, turnBehind, turnGraphPages, turnGraphPages, turnGraphPages}
 	if !slices.Equal(got, want) {
 		t.Fatalf("turns behind went to %v", got)
 	}
@@ -992,4 +992,47 @@ func TestAGraphsPlaceFollowsTheLineAsItIsNow(t *testing.T) {
 	}
 	held.done()
 	next.wg.Wait()
+}
+
+// Behind, the applications' requests get appsPerGraph tokens for each of the large graphs', their checks and pages
+// taking turns; either side alone gets every token.
+func TestBehindTheApplicationsGetThreeTokensForEachOfTheGraphs(t *testing.T) {
+	s := newLineSim(100, 1)
+	s.appsBusy()
+	s.ask(turnFront, false)
+	came := func(class turnClass, n int) {
+		for range n {
+			s.now = s.now.Add(time.Microsecond)
+			if s.ask(class, false) == nil {
+				t.Fatalf("class %d went at once", class)
+			}
+		}
+	}
+	// the graphs' requests came first: the split is not by arrival
+	came(turnGraphLists, 20)
+	came(turnGraphPages, 20)
+	came(turnBehind, 45)
+	came(turnAppPages, 45)
+	s.run(2 * time.Second)
+	count := map[turnClass]int{}
+	for i, w := range s.order {
+		count[w.class]++
+		if (i+1)%4 == 0 && i < 120 {
+			if graph := count[turnGraphLists] + count[turnGraphPages]; graph != (i+1)/4 {
+				t.Fatalf("after %d tokens the graphs had %d", i+1, graph)
+			}
+			if d := count[turnBehind] - count[turnAppPages]; d < -1 || d > 1 {
+				t.Fatalf("after %d tokens: %d checks, %d pages", i+1, count[turnBehind], count[turnAppPages])
+			}
+		}
+	}
+	// the applications' 90 took 30 of the graphs'; the graphs' other 10 follow
+	if len(s.order) != 130 || count[turnGraphLists] != 20 || count[turnGraphPages] != 20 {
+		t.Fatalf("%d given, %v", len(s.order), count)
+	}
+	for _, w := range s.order[120:] {
+		if w.class != turnGraphLists && w.class != turnGraphPages {
+			t.Fatalf("class %d after the applications' last", w.class)
+		}
+	}
 }

@@ -29,7 +29,8 @@ func isAskedAgain(ctx context.Context) bool {
 // applications' access checks (turnBehind) and the pages past the first of a list they read as a person (turnAppPages)
 // always wait behind it, so a screen does not wait behind the hundreds of them. A large graph's pods' pages and other
 // lists wait behind too only while those of the applications fill the line (standsBehind); else they are in the front,
-// all in the order they came. Behind, the pages read holding a place and the rest take turns.
+// all in the order they came. Behind, the applications' requests get appsPerGraph tokens for each of the large graphs',
+// their pages and their checks taking turns.
 type turnClass int
 
 const (
@@ -40,6 +41,9 @@ const (
 	turnBehind
 	turnClasses
 )
+
+// appsPerGraph is the tokens the applications' requests get behind for each one the large graphs' get, while both wait.
+const appsPerGraph = 3
 
 // appsOn and appsOff: large graphs stand behind once the applications' requests come at more than appsOn a second to the
 // cluster on the mean of the last appsWindow seconds, and until they come at less than appsOff.
@@ -85,10 +89,11 @@ type turnLimiter struct {
 	apps      [appsWindow + 1]int
 	sec       int64
 	behindNow bool
-	// backNext is the group behind whose turn it is, the pages or the rest; passed, the tokens the front got while one
-	// behind waited.
-	backNext int
-	passed   int
+	// appTurns counts the applications' tokens behind since the large graphs' last one; checkNext says their check's
+	// turn comes before their page's; passed, the tokens the front got while one behind waited.
+	appTurns  int
+	checkNext bool
+	passed    int
 	// reserveUntil is until when reserve tokens are left for the front.
 	reserveUntil time.Time
 	reserve      int
@@ -359,23 +364,28 @@ func (l *turnLimiter) oldest(q *[]*turnWaiter, classes ...turnClass) *[]*turnWai
 }
 
 // next takes, of the front, the oldest request not asked again, unless the oldest check asked again came first and
-// waited passOverLimit; one behind when the front does not wait or one is due, its pages and the rest taking turns.
+// waited passOverLimit; one behind when the front does not wait or one is due: the applications' or, one in
+// appsPerGraph+1, the large graphs'.
 // l.mu held.
 func (l *turnLimiter) next(now time.Time) *turnWaiter {
 	var q *[]*turnWaiter
 	behind := l.standsBehind(now)
 	if l.waitingBack() > 0 && (l.waitingFront() == 0 || l.backDue()) {
-		var two [2]*[]*turnWaiter
+		pages, checks := l.oldest(nil, turnAppPages), l.oldest(nil, turnBehind)
+		apps := pages
+		if pages == nil || checks != nil && l.checkNext {
+			apps = checks
+		}
+		var graph *[]*turnWaiter
 		if behind {
-			two = [2]*[]*turnWaiter{l.oldest(nil, turnGraphPages, turnAppPages), l.oldest(nil, turnGraphLists, turnBehind)}
+			graph = l.oldest(nil, turnGraphPages, turnGraphLists)
+		}
+		if graph != nil && (apps == nil || l.appTurns >= appsPerGraph) {
+			q, l.appTurns = graph, 0
 		} else {
-			two = [2]*[]*turnWaiter{l.oldest(nil, turnAppPages), l.oldest(nil, turnBehind)}
+			q, l.checkNext, l.appTurns = apps, apps == pages, min(l.appTurns+1, appsPerGraph)
 		}
-		i := l.backNext
-		if two[i] == nil {
-			i = 1 - i
-		}
-		q, l.backNext, l.passed = two[i], 1-i, 0
+		l.passed = 0
 	} else {
 		q = &l.first
 		if !behind {
