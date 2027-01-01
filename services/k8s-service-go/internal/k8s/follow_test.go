@@ -53,6 +53,19 @@ type followAPI struct {
 	hangWatch  bool     // watches are not answered at all
 
 	onList func(user, namespace string) // called as a list is asked from its start
+
+	silent   chan struct{} // while set no request is answered; closed, they are dropped
+	bigApps  bool          // the apps lists take two pages, so they are followed, and may be listed by everyone
+	anyApps  bool          // the apps lists may be listed by everyone, of one page
+	appsCode int           // the apps lists are answered with it while set
+	ownCode  bool          // appsCode as from in front of the API server: without its Audit-ID
+	noRight  string        // the resource the reviews refuse to everyone
+	slow     time.Duration // lists of one item wait it
+	checks   int           // lists of one item (checkTarget)
+	asked    int           // requests received
+	selected []string      // who sent a list with a field selector
+	noReview bool          // events reviews are answered 500
+	mute     bool          // the open watches give nothing, without closing
 }
 
 type followChange struct {
@@ -147,6 +160,21 @@ func (a *followAPI) counts() (first, watches int) {
 func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	user := r.Header.Get(auth.HeaderImpersonateUser)
 	w.Header().Set("Content-Type", "application/json")
+	a.mu.Lock()
+	a.asked++
+	silent := a.silent
+	if strings.HasSuffix(r.URL.Path, "/controllerrevisions") && r.URL.Query().Get("limit") == "1" {
+		a.checks++
+	}
+	a.mu.Unlock()
+	if silent != nil {
+		select {
+		case <-silent:
+			panic(http.ErrAbortHandler)
+		case <-r.Context().Done():
+			return
+		}
+	}
 	if strings.HasSuffix(r.URL.Path, "/selfsubjectaccessreviews") {
 		body, _ := io.ReadAll(r.Body)
 		review := &authorizationv1.SelfSubjectAccessReview{}
@@ -157,22 +185,48 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ra := review.Spec.ResourceAttributes
 		review.APIVersion, review.Kind = "authorization.k8s.io/v1", "SelfSubjectAccessReview"
 		a.mu.Lock()
-		may := a.may
+		may, noRight, failed := a.may, a.noRight, a.noReview
 		a.reviews = append(a.reviews, strings.Join([]string{user, ra.Verb, ra.Group, ra.Resource, ra.Namespace}, " "))
 		a.mu.Unlock()
-		review.Status.Allowed = ra.Resource == "events" && may(user, ra.Namespace)
+		if failed {
+			writeStatus(w, http.StatusInternalServerError, "InternalError", "the review could not be answered")
+			return
+		}
+		a.mu.Lock()
+		apps := (a.bigApps || a.anyApps) && ra.Group == "apps"
+		a.mu.Unlock()
+		review.Status.Allowed = (ra.Resource == "events" || apps) && ra.Resource != noRight && may(user, ra.Namespace)
 		writeJSON(w, review)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/apis/apps/") {
 		a.mu.Lock()
-		refused := a.noApps
+		refused, big, code, front, slow := a.noApps, a.bigApps, a.appsCode, a.ownCode, a.slow
 		a.mu.Unlock()
+		if slow > 0 && r.URL.Query().Get("limit") == "1" {
+			time.Sleep(slow)
+		}
+		if code != 0 {
+			if !front {
+				w.Header().Set("Audit-Id", "1")
+			}
+			writeStatus(w, code, "InternalError", "apps failed")
+			return
+		}
 		if refused {
 			writeStatus(w, http.StatusForbidden, "Forbidden", "apps is forbidden")
 			return
 		}
-		writeJSON(w, map[string]any{"metadata": map[string]string{}, "items": []any{}})
+		meta := map[string]string{"resourceVersion": "1"}
+		switch q := r.URL.Query(); {
+		case big && q.Get("watch") == "true":
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		case big && q.Get("continue") == "" && q.Get("limit") != "1":
+			meta["continue"] = "more"
+		}
+		writeJSON(w, map[string]any{"metadata": meta, "items": []any{}})
 		return
 	}
 	namespace := ""
@@ -181,6 +235,9 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	a.mu.Lock()
+	if q.Get("fieldSelector") != "" {
+		a.selected = append(a.selected, user)
+	}
 	onList := a.onList
 	a.mu.Unlock()
 	if onList != nil && q.Get("watch") != "true" && q.Get("continue") == "" {
@@ -199,6 +256,7 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	token := q.Get("continue")
+	selector := q.Get("fieldSelector")
 	a.mu.Lock()
 	var items []corev1.Event
 	version := a.version
@@ -210,7 +268,8 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
-			if e := a.now[k]; namespace == "" || e.Namespace == namespace {
+			if e := a.now[k]; (namespace == "" || e.Namespace == namespace) &&
+				(selector == "" || selector == "involvedObject.name="+e.InvolvedObject.Name+",involvedObject.kind="+e.InvolvedObject.Kind) {
 				items = append(items, e)
 			}
 		}
@@ -271,8 +330,10 @@ func (a *followAPI) watch(w http.ResponseWriter, r *http.Request, from string) {
 	for {
 		a.mu.Lock()
 		changed := a.changed
-		log := a.log[sent:]
-		sent = len(a.log)
+		var log []followChange
+		if !a.mute {
+			log, sent = a.log[sent:], len(a.log)
+		}
 		a.mu.Unlock()
 		for _, c := range log {
 			if c.version > since {
@@ -326,6 +387,9 @@ func following(t *testing.T, events int) *followSetup {
 	cfg := &rest.Config{Host: srv.URL, QPS: -1}
 	cache, person := rest.CopyConfig(cfg), rest.CopyConfig(cfg)
 	cache.Impersonate = rest.ImpersonationConfig{UserName: overviewCacheUser}
+	cache.Wrap(func(rt http.RoundTripper) http.RoundTripper {
+		return answerNotice{base: rt, id: clusterOf(wideCaller("x@example.com"))}
+	})
 	wrapPerson(person, "test")
 	clientOf := func(c *rest.Config) *kubernetes.Clientset {
 		k, err := kubernetes.NewForConfig(c)
@@ -338,6 +402,7 @@ func following(t *testing.T, events int) *followSetup {
 		p := clientOf(person)
 		b := &clientBundle{clientset: p, authz: p.AuthorizationV1(), cacheClient: clientOf(cache)}
 		b.follows.on = on
+		b.keepPagesWhileFollowing()
 		s := &Service{}
 		s.defaultBundle.Store(b)
 		return s
@@ -712,12 +777,12 @@ func TestTheFollowedTableHasOneCallerBehindTheReview(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, call := range []string{".followedEventWindow(", ".follows.ask("} {
+		for _, call := range []string{".followedEventWindow(", ".follows.ask(", ".follows.eventsNow("} {
 			calls[call] += strings.Count(string(src), call)
 		}
 	}
-	if calls[".followedEventWindow("] != 1 || calls[".follows.ask("] != 2 {
-		t.Errorf("calls %v, want 1 of followedEventWindow and 2 of follows.ask: a new one needs its review", calls)
+	if calls[".followedEventWindow("] != 1 || calls[".follows.ask("] != 2 || calls[".follows.eventsNow("] != 1 {
+		t.Errorf("calls %v, want 1 of followedEventWindow, 2 of follows.ask and 1 of follows.eventsNow: a new one needs its review", calls)
 	}
 }
 
@@ -901,6 +966,7 @@ func TestATableOfAHundredThousandEventsHoldsFiftyMiBAtMost(t *testing.T) {
 		e.ResourceVersion = strconv.Itoa(i + 1)
 		e.Namespace = "ns-" + strconv.Itoa(i%300)
 		e.InvolvedObject.Namespace = e.Namespace
+		e.InvolvedObject.UID = types.UID(fmt.Sprintf("%08d-aaaa-bbbb-cccc-dddddddddddd", i))
 		e.Message = strconv.Itoa(i) + strings.Repeat("m", 100)
 		table.put(&e)
 	}

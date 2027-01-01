@@ -58,7 +58,7 @@ function ItemLink({ item, className, testId, onClick }: { item: SideNavigationIt
       title={item.name}
       aria-current={item.current ? 'page' : undefined}
       onClick={onClick}
-      className={`relative flex items-center gap-2 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus-ring ${className} ${item.current ? 'bg-bg-neutral-weak text-fg-neutral sidebar-selected' : 'text-fg-neutral-muted hover:bg-bg-neutral-weak/50 hover:text-fg-neutral'}`}
+      className={`relative flex items-center gap-2 rounded-lg text-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus-ring ${className} ${item.current ? 'bg-bg-neutral-weak text-fg-neutral sidebar-selected' : 'text-fg-neutral-muted hover:bg-bg-neutral-weak/50 hover:text-fg-neutral'}`}
     >
       {/* shrink-0: a long name squeezed the icon; a long kind name wraps at its word joins instead of running out of the bar */}
       {Icon && <Icon className="h-5 w-5 shrink-0" />}
@@ -331,7 +331,7 @@ export default function SideNavigation({ brand, title, tagline, top, footer, gro
                   aria-expanded={!!openGroups[group.id]}
                   aria-controls={`sidenav-group-${group.id}`}
                   onClick={() => onToggleGroup(group.id)}
-                  className={`flex w-full items-center rounded-lg px-4 py-1.5 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus-ring ${openGroups[group.id] ? 'text-fg-neutral-muted' : 'text-fg-neutral-subtle hover:text-fg-neutral-muted'}`}
+                  className={`flex w-full items-center rounded-lg px-4 py-1.5 text-[13px] font-bold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus-ring ${openGroups[group.id] ? 'text-fg-neutral-muted' : 'text-fg-neutral-subtle hover:text-fg-neutral-muted'}`}
                 >
                   <span>{group.label}</span>
                   {group.tag && <span className="ml-2"><BetaTag label={group.tag} /></span>}

@@ -114,23 +114,66 @@ func (s PG) RecentTouch(ctx context.Context, user, id string) error {
 	return tx.Commit(ctx)
 }
 
+// RecentList asks for the rows and for the grants that name the person in one trip, as a list does, and says with each
+// row whether any folder had a list.
 func (s PG) RecentList(ctx context.Context, user string) ([]Recent, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, v.viewed_at FROM dash_recent_views v
-		JOIN dash_dashboards ON dash_dashboards.id = v.dashboard_id
-		WHERE v.user_id = $1 AND dash_dashboards.deleted_at IS NULL AND (dash_dashboards.expires_at IS NULL OR dash_dashboards.expires_at > now()) ORDER BY v.viewed_at DESC, v.dashboard_id LIMIT $2`,
-		user, MaxRecentPerUser)
+	conn, err := s.Pool.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []Recent
-	for rows.Next() {
-		var at time.Time
-		d, err := scanSummary(rows, &at)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, Recent{Summary: d, ViewedAt: at})
+	defer conn.Release()
+	batch := &pgx.Batch{}
+	batch.Queue(`SELECT `+listFields+`, v.viewed_at, NOT EXISTS (SELECT 1 FROM dash_folders) FROM dash_recent_views v
+		JOIN dash_dashboards ON dash_dashboards.id = v.dashboard_id
+		WHERE v.user_id = $1 AND dash_dashboards.deleted_at IS NULL AND (dash_dashboards.expires_at IS NULL OR dash_dashboards.expires_at > now()) ORDER BY v.viewed_at DESC, v.dashboard_id LIMIT $2`,
+		user, MaxRecentPerUser)
+	// after the rows (scanGiven)
+	batch.Queue(givenSQL(true, s.TeamSync, ` AND g.dashboard_id IN (SELECT r.dashboard_id FROM dash_recent_views r WHERE r.user_id = $1::text)`, 0, false), user)
+	both := conn.SendBatch(ctx, batch)
+	defer func() { _ = both.Close() }()
+	rows, err := both.Query()
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	of, at, err := scanRecent(rows)
+	if err != nil {
+		return nil, err
+	}
+	if rows, err = both.Query(); err != nil {
+		return nil, err
+	}
+	by, _, _, err := scanGiven(rows)
+	if err != nil {
+		return nil, err
+	}
+	if err := both.Close(); err != nil {
+		return nil, err
+	}
+	if err := fillTeams(ctx, conn, of); err != nil {
+		return nil, err
+	}
+	var out []Recent
+	for i, d := range of {
+		d.Grants = by[d.ID]
+		out = append(out, Recent{Summary: d, ViewedAt: at[i]})
+	}
+	return out, nil
+}
+
+// scanRecent reads listFields, the time of the last open and whether no folder has a list.
+func scanRecent(rows pgx.Rows) (out []Summary, at []time.Time, err error) {
+	defer rows.Close()
+	for rows.Next() {
+		var d Summary
+		var from *string
+		var missing bool
+		var viewed time.Time
+		if err := rows.Scan(&d.ID, &d.Name, &d.Title, &d.Tags, &d.Folder, &d.Scope.Cluster, &d.Scope.Namespaces, &d.Owner, &d.Visibility, &d.Version,
+			&d.UpdatedAt, &d.ExpiresAt, &d.Description, &from, &missing, &d.EditAccess, &viewed, &d.NoFolderLists); err != nil {
+			return nil, nil, err
+		}
+		d.asListed(from, missing)
+		out, at = append(out, d), append(at, viewed)
+	}
+	return out, at, rows.Err()
 }

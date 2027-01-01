@@ -153,6 +153,10 @@ func (s *Service) DescribeResourceClaim(ctx context.Context, namespace, name str
 		}
 	}
 
+	// read right after the object, before the pods: taken of a followed table, events read later could outlast a cluster
+	// that has since fallen silent
+	s.setObjectEvents(ctx, result, namespace, "ResourceClaim", name, about(obj.GetUID()))
+
 	// the namespace's pods that refer to the claim, by name or as the claim made for them from a template
 	using := []map[string]interface{}{}
 	err = eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), namespace, metav1.ListOptions{}, func(p *corev1.Pod) {
@@ -166,8 +170,6 @@ func (s *Service) DescribeResourceClaim(ctx context.Context, namespace, name str
 	} else {
 		result["using_pods"] = using
 	}
-	s.setObjectEvents(ctx, result, namespace, "ResourceClaim", name, about(obj.GetUID()))
-
 	return result, nil
 }
 
@@ -238,6 +240,10 @@ func (s *Service) DescribeResourceClaimTemplate(ctx context.Context, namespace, 
 		}
 	}
 
+	// read right after the object, before the pods: taken of a followed table, events read later could outlast a cluster
+	// that has since fallen silent
+	s.setObjectEvents(ctx, result, namespace, "ResourceClaimTemplate", name, about(obj.GetUID()))
+
 	// the claims made from the template: the namespace's pods name them in status.resourceClaimStatuses (a claim made
 	// from a template is owned by its pod and does not name the template)
 	related := []map[string]interface{}{}
@@ -251,8 +257,6 @@ func (s *Service) DescribeResourceClaimTemplate(ctx context.Context, namespace, 
 	} else {
 		result["related_claims"] = related
 	}
-	s.setObjectEvents(ctx, result, namespace, "ResourceClaimTemplate", name, about(obj.GetUID()))
-
 	return result, nil
 }
 

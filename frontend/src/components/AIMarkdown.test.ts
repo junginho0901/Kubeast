@@ -18,8 +18,10 @@ describe('AIMarkdown', () => {
     expect(html).toContain('rel="noopener noreferrer"')
   })
 
-  it('a bare address opens in a new tab too', () => {
-    expect(render('see https://example.test/page')).toContain('target="_blank"')
+  it('a bare address stays letters', () => {
+    const html = render('see https://example.test/page')
+    expect(html).not.toContain('href=')
+    expect(html).toContain('see https://example.test/page')
   })
 
   it('does not link to a script', () => {

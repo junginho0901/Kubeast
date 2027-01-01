@@ -77,45 +77,59 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly, publication bool) 
 	go func() {
 		defer wg.Done()
 		// a page at a time, keeping the pods that ask for a GPU (every pod in one list took k8s-service past 512 Mi)
+		add := func(name, namespace, node, status, phase, created string, byVendor map[string]int) {
+			// in use = kubectl describe node's "Allocated resources": the pods on a node that have not ended; a pod
+			// no node has taken yet waits for one and is counted apart
+			if phase != string(corev1.PodSucceeded) && phase != string(corev1.PodFailed) {
+				for vendor, n := range byVendor {
+					if node != "" {
+						if usedByNode[node] == nil {
+							usedByNode[node] = map[string]int{}
+						}
+						usedByNode[node][vendor] += n
+					} else {
+						waitingByVendor[vendor] += n
+					}
+				}
+			}
+			requested := make([]map[string]interface{}, 0, len(byVendor))
+			for _, vendor := range gpuVendorOrder(byVendor) {
+				requested = append(requested, map[string]interface{}{"vendor": vendor, "requested": byVendor[vendor]})
+			}
+			row := map[string]interface{}{
+				"name":          name,
+				"namespace":     namespace,
+				"gpu_requested": sumVendors(byVendor),
+				"gpu_vendors":   requested,
+				"status":        status,
+				"phase":         phase,
+				"created_at":    created,
+			}
+			if node != "" {
+				row["node_name"] = node
+			}
+			gpuPods = append(gpuPods, row)
+		}
+		watched, ok, err := s.watchedGPUPods(neededCtx)
+		if ok || err != nil {
+			for _, r := range watched {
+				created := ""
+				if r.created != 0 {
+					created = time.Unix(r.created, 0).UTC().Format(time.RFC3339)
+				}
+				add(r.name, r.namespace, r.node, r.status, r.phase, created, r.common().gpus.byVendor())
+			}
+			podErr = err
+			return
+		}
 		podErr = eachCallerNamespace(ctx, "", func(ns string) error {
 			return eachPod(neededCtx, s.clientsetCtx(ctx).CoreV1(), ns, metav1.ListOptions{}, func(pod *corev1.Pod) {
 				byVendor := getPodGPURequests(pod)
-				gpuReq := sumVendors(byVendor)
-				if gpuReq == 0 {
+				if sumVendors(byVendor) == 0 {
 					return
 				}
-				// in use = kubectl describe node's "Allocated resources": the pods on a node that have not ended; a pod
-				// no node has taken yet waits for one and is counted apart
-				if pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed {
-					for vendor, n := range byVendor {
-						if pod.Spec.NodeName != "" {
-							if usedByNode[pod.Spec.NodeName] == nil {
-								usedByNode[pod.Spec.NodeName] = map[string]int{}
-							}
-							usedByNode[pod.Spec.NodeName][vendor] += n
-						} else {
-							waitingByVendor[vendor] += n
-						}
-					}
-				}
 				status, _, _, _ := podListView(pod)
-				requested := make([]map[string]interface{}, 0, len(byVendor))
-				for _, vendor := range gpuVendorOrder(byVendor) {
-					requested = append(requested, map[string]interface{}{"vendor": vendor, "requested": byVendor[vendor]})
-				}
-				row := map[string]interface{}{
-					"name":          pod.Name,
-					"namespace":     pod.Namespace,
-					"gpu_requested": gpuReq,
-					"gpu_vendors":   requested,
-					"status":        status,
-					"phase":         string(pod.Status.Phase),
-					"created_at":    toISO(&pod.CreationTimestamp),
-				}
-				if pod.Spec.NodeName != "" {
-					row["node_name"] = pod.Spec.NodeName
-				}
-				gpuPods = append(gpuPods, row)
+				add(pod.Name, pod.Namespace, pod.Spec.NodeName, status, string(pod.Status.Phase), toISO(&pod.CreationTimestamp), byVendor)
 			})
 		})
 	}()

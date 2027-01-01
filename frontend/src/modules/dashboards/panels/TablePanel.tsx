@@ -378,7 +378,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                           {!st.hideValue && text}
                         </span>
                       ) : st.kind === 'markdown' && text !== undefined && text !== '-' ? (
-                        <div className="prose prose-invert prose-sm max-w-none" data-testid="table-cell-markdown"><AIMarkdown>{text}</AIMarkdown></div>
+                        <div className="prose prose-invert prose-sm max-w-none" data-testid="table-cell-markdown"><AIMarkdown linkAddresses>{text}</AIMarkdown></div>
                       ) : st.kind === 'pill' && text !== undefined && text !== '-' ? (
                         <Badge data-testid="table-cell-pill" style={token ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : undefined}>{text}</Badge>
                       ) : st.kind === 'json-view' && text !== undefined && text.startsWith('{') ? (

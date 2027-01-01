@@ -15,10 +15,14 @@ import Timeline from './Timeline'
 // A list the server is still reading is asked for again until it is whole.
 
 // how far the read has come, as the page's state holds it, for the render below
-const shown = vi.hoisted(() => ({ reading: null as object | null }))
+const shown = vi.hoisted(() => ({ reading: null as object | null, set: [] as unknown[] }))
 vi.mock('react', async (original) => {
   const react = await original<typeof import('react')>()
-  return { ...react, useState: (initial: unknown) => react.useState(initial === null && shown.reading ? shown.reading : initial) }
+  const useState = (initial: unknown) => {
+    const [value, set] = react.useState(initial === null && shown.reading ? shown.reading : initial)
+    return initial === null ? [value, (next: unknown) => { shown.set.push(next); set(next) }] : [value, set]
+  }
+  return { ...react, useState }
 })
 vi.mock('@/components/ui/LoadingSection', () => ({ LoadingSection: ({ label }: { label?: string }) => label ?? 'Loading…' }))
 vi.mock('@/services/api/client', async (original) => ({ ...(await original<object>()), client: { get: vi.fn() } }))
@@ -122,6 +126,28 @@ describe('Change History while the server reads', () => {
     const { html } = open()
     expect(html).toContain('Loading…')
     expect(html).not.toContain('Reading the events')
+  })
+
+  it('never says fewer are read than before in one read, and counts anew in the next', async () => {
+    const answer = (events_read: number) => ({ data: { reading: { events_read, events_of: 900 } } })
+    const held = { events: [], rollout_history: [], summary: { total_events: 7, normal_count: 7, warning_count: 0, time_range: { start: '', end: '' } } }
+    for (const hours of [24, 1]) {
+      const { qc } = open(held)
+      const query = qc.getQueryCache().find({ queryKey: ['timeline', '*', 24, 'all'], exact: true })!
+      const observer = new QueryObserver(qc, query.options as ConstructorParameters<typeof QueryObserver>[1])
+      const stop = observer.subscribe(() => {})
+      shown.set.length = 0
+      const counts = hours === 24 ? [500, 300, 700] : [100]
+      get.mockReset()
+      for (const n of counts) get.mockResolvedValueOnce(answer(n))
+      get.mockResolvedValueOnce(whole)
+      const again = observer.refetch()
+      await vi.advanceTimersByTimeAsync(5000)
+      await again
+      stop()
+      const said = shown.set.flatMap((s) => (s as { reading?: { events_read?: number } } | null)?.reading?.events_read ?? [])
+      expect(said).toEqual(hours === 24 ? [500, 500, 700] : [100])
+    }
   })
 
   it('keeps the list it had while a newer one is read', async () => {

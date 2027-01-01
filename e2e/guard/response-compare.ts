@@ -185,9 +185,10 @@ export function addsRow(d: Difference, row: string): boolean {
 // (cluster), why, and the PR that made it. A rule with no reason or PR is refused; the file's changes show in the diff of
 // whichever PR adds to it. A rule whose cells take in `$status` names the status the new build answers (newStatus), so a
 // server error is never a known difference. A rule with rowsLeftOut takes its cells only from an answer rowsLeftOut holds,
-// one with tailCopies only the cells tailCopies names, and one with addedRow only the differences addsRow takes.
+// one with tailCopies only the cells tailCopies names, one with addedRow only the differences addsRow takes, and one
+// with kind only the differences of that kind.
 export type IgnoreRule = {
-  route: string; cell: string; user?: string; cluster?: string; newStatus?: string; rowsLeftOut?: boolean; tailCopies?: boolean; addedRow?: string; why: string; pr: string
+  route: string; cell: string; user?: string; cluster?: string; newStatus?: string; rowsLeftOut?: boolean; tailCopies?: boolean; addedRow?: string; kind?: Difference['kind']; why: string; pr: string
 }
 export function compileRules(rules: IgnoreRule[]): ((route: string, cell: string, user?: string, newStatus?: string, cluster?: string, leftOut?: boolean, tailCopy?: boolean, difference?: Difference) => IgnoreRule | null) {
   const compiled = rules.map((r) => {
@@ -200,6 +201,7 @@ export function compileRules(rules: IgnoreRule[]): ((route: string, cell: string
   return (route, cell, user = '', newStatus = '', cluster = '', leftOut = false, tailCopy = false, difference) => compiled.find((c) => c.route.test(route)
     && c.cell.test(cell) && (!c.user || c.user.test(user)) && (!c.cluster || c.cluster.test(cluster)) && (!c.newStatus || c.newStatus.test(newStatus))
     && (!c.rule.rowsLeftOut || leftOut) && (!c.rule.tailCopies || tailCopy)
+    && (c.rule.kind === undefined || difference?.kind === c.rule.kind)
     && (c.rule.addedRow === undefined || (!!difference && addsRow(difference, c.rule.addedRow))))?.rule ?? null
 }
 

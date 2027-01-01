@@ -81,7 +81,15 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 			response.Error(w, http.StatusNotFound, "cluster not found")
 			return
 		}
-		admitted, trial := h.svc.AdmitToCluster(id)
+		// the Timeline of a cluster marked unreachable is answered from what is held, with no request of the cluster
+		memory := h.timelineFromMemory(r, id)
+		if memory {
+			r = r.WithContext(k8s.WithTimelineFromMemory(r.Context()))
+		}
+		admitted, trial := true, time.Time{}
+		if !memory {
+			admitted, trial = h.svc.AdmitToCluster(id)
+		}
 		start := time.Now()
 		if !admitted {
 			response.Error(w, http.StatusServiceUnavailable, "cluster "+c+" is currently unreachable")
@@ -103,9 +111,11 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 			sr.trail = &accesstrail.Recorder{}
 			r = r.WithContext(accesstrail.NewContext(r.Context(), sr.trail))
 		}
-		ctx, done := h.clusterCalls(r.Context(), id, trial, start)
-		r = r.WithContext(ctx)
-		defer done()
+		if !memory {
+			ctx, done := h.clusterCalls(r.Context(), id, trial, start)
+			r = r.WithContext(ctx)
+			defer done()
+		}
 		next.ServeHTTP(sr, r)
 	})
 }
