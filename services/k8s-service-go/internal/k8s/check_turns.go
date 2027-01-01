@@ -11,8 +11,12 @@ import (
 )
 
 // passOverLimit is the longest an access check asked again lets other screens' later requests go first: 1 000 first checks
-// at 100 a second. It goes before a large graph's requests that came after it.
+// at 100 a second. It goes before a large graph's requests that came after it, but for graphLeastShare.
 var passOverLimit = 10 * time.Second
+
+// graphLeastShare: a large graph's waiting request passes checks asked again that came first once no other has had a token
+// this long.
+const graphLeastShare = 50 * time.Millisecond
 
 type askedAgainKey struct{}
 
@@ -27,7 +31,7 @@ func isAskedAgain(ctx context.Context) bool {
 }
 
 // turnClass is what a request is in the line. The front is every screen's request, a check asked again among them: that
-// one lets only other screens' first requests pass it, and no request of a large graph that came after it. The
+// one lets only other screens' first requests pass it, and of a large graph's requests that came after it only one in graphLeastShare. The
 // applications' access checks (turnBehind) and the pages past the first of a list they read as a person (turnAppPages)
 // always wait behind it, so a screen does not wait behind the hundreds of them. A large graph's pods' pages and other
 // lists wait behind too only while those of the applications fill the line (standsBehind); else they are in the front,
@@ -119,6 +123,8 @@ type turnLimiter struct {
 	waits   turnWaits
 	// lastFirst is when the last request not asked again that waited for its token came: a check asked again that came before it was passed over.
 	lastFirst time.Time
+	// graphTurn is when a large graph's waiting request last got a token.
+	graphTurn time.Time
 }
 
 type turnWaiter struct {
@@ -425,8 +431,8 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 			q = &l.again
 		case now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before((*q)[0].since):
 			q = &l.again
-		case (*q)[0].class != turnFront && l.again[0].since.Before((*q)[0].since):
-			// a large graph's request does not go before a check that came first; the screens' new requests go before both
+		case (*q)[0].class != turnFront && l.again[0].since.Before((*q)[0].since) && now.Sub(l.graphTurn) < graphLeastShare:
+			// within graphLeastShare of the last a large graph's request does not go before a check that came first
 			if q = &l.first; len(*q) == 0 {
 				q = &l.again
 			}
@@ -439,6 +445,9 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 		}
 	}
 	w := (*q)[0]
+	if w.class == turnGraphPages || w.class == turnGraphLists {
+		l.graphTurn = now
+	}
 	(*q)[0] = nil
 	*q = (*q)[1:]
 	return w

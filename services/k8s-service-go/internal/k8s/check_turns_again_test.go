@@ -24,12 +24,17 @@ func fullLine() *lineSim {
 	return s
 }
 
+// graphServed is the line as just after a large graph's request got a token.
+func (s *lineSim) graphServed() { s.l.graphTurn = s.now }
+
 var graphClasses = []turnClass{turnGraphPages, turnGraphLists}
 
-// A check asked again keeps its turn against a large graph's requests that came after it, without waiting passOverLimit.
+// Within graphLeastShare of a large graph's turn a check asked again keeps its turn against the graph's requests that came
+// after it, without waiting passOverLimit.
 func TestACheckAskedAgainGoesBeforeALargeGraphsLaterRequests(t *testing.T) {
 	for _, class := range graphClasses {
 		s := fullLine()
+		s.graphServed()
 		want := []*turnWaiter{came(t, s, turnFront, true)}
 		for range 5 {
 			want = append(want, came(t, s, class, false))
@@ -69,6 +74,7 @@ func TestALargeGraphIsNotStarvedByChecksAskedAgain(t *testing.T) {
 func TestAScreensFirstRequestPassesACheckAskedAgainAheadOfAGraph(t *testing.T) {
 	for _, class := range graphClasses {
 		s := fullLine()
+		s.graphServed()
 		again := came(t, s, turnFront, true)
 		first := came(t, s, turnFront, false)
 		graph := came(t, s, class, false)
@@ -83,6 +89,7 @@ func TestAScreensFirstRequestPassesACheckAskedAgainAheadOfAGraph(t *testing.T) {
 func TestAScreensLaterFirstRequestPassesACheckAskedAgainBehindAGraph(t *testing.T) {
 	for _, class := range graphClasses {
 		s := fullLine()
+		s.graphServed()
 		again := came(t, s, turnFront, true)
 		graph := came(t, s, class, false)
 		first := came(t, s, turnFront, false)
@@ -100,13 +107,14 @@ func TestAScreensLaterFirstRequestPassesACheckAskedAgainBehindAGraph(t *testing.
 	}
 }
 
-// While first requests keep the line full a check asked again goes after passOverLimit, and then the graph's behind it.
+// While first requests keep the line full a check asked again goes after passOverLimit; the graph's behind it go before
+// it one in graphLeastShare, the rest after it.
 func TestALargeGraphBehindACheckAskedAgainGoesAfterPassOverLimit(t *testing.T) {
 	for _, class := range graphClasses {
 		s := fullLine()
 		again := came(t, s, turnFront, true)
 		var graph []*turnWaiter
-		for range 20 {
+		for range 400 {
 			graph = append(graph, came(t, s, class, false))
 		}
 		// more first requests a second than the line gives
@@ -118,10 +126,78 @@ func TestALargeGraphBehindACheckAskedAgainGoesAfterPassOverLimit(t *testing.T) {
 		if at, ok := s.given[again]; !ok || at < passOverLimit || at > passOverLimit+time.Second {
 			t.Errorf("class %d: the check went at %v (%t)", class, at, ok)
 		}
+		var last time.Duration
+		before := 0
 		for i, w := range graph {
-			if at, ok := s.given[w]; !ok || at < s.given[again] || at > time.Minute {
+			at, ok := s.given[w]
+			if !ok || at > time.Minute {
 				t.Fatalf("class %d: request %d of the graph went at %v (%t)", class, i, at, ok)
 			}
+			if at < s.given[again] {
+				if i > 0 && at-last < graphLeastShare {
+					t.Fatalf("class %d: request %d passed the check %v after the one before it", class, i, at-last)
+				}
+				before++
+			}
+			last = at
+		}
+		if most := int(s.given[again]/graphLeastShare) + 1; before > most || before < most*3/4 {
+			t.Errorf("class %d: %d requests of the graph went before the check, want about %d", class, before, most)
+		}
+	}
+}
+
+// With checks asked again that came first never running out a large graph's requests still get a token in each
+// graphLeastShare.
+func TestALargeGraphKeepsItsLeastShareAheadOfEarlierChecksAskedAgain(t *testing.T) {
+	for _, class := range graphClasses {
+		s := fullLine()
+		for range 1000 {
+			came(t, s, turnFront, true)
+		}
+		var graph []*turnWaiter
+		for range 100 {
+			graph = append(graph, came(t, s, class, false))
+		}
+		s.run(2 * time.Second)
+		var last time.Duration
+		for i, w := range graph[:30] {
+			at, ok := s.given[w]
+			// a token each 10 ms: the share is due at the fifth or, by the bucket's rounding, the sixth
+			if !ok || at-last > graphLeastShare+11*time.Millisecond {
+				t.Fatalf("class %d: request %d of the graph went at %v (%t), the one before it at %v", class, i, at, ok, last)
+			}
+			last = at
+		}
+	}
+}
+
+// Between a large graph's turns every token goes to the checks asked again that came first.
+func TestChecksAskedAgainGoFirstBetweenALargeGraphsTurns(t *testing.T) {
+	for _, class := range graphClasses {
+		s := fullLine()
+		s.graphServed()
+		for range 20 {
+			came(t, s, turnFront, true)
+		}
+		var graph []*turnWaiter
+		for range 3 {
+			graph = append(graph, came(t, s, class, false))
+		}
+		s.run(time.Second)
+		checks, turns := 0, 0
+		for _, w := range s.order {
+			if !slices.Contains(graph, w) {
+				checks++
+				continue
+			}
+			if checks < 4 {
+				t.Errorf("class %d: a turn of the graph after %d checks", class, checks)
+			}
+			checks, turns = 0, turns+1
+		}
+		if turns != 3 {
+			t.Errorf("class %d: %d turns of the graph", class, turns)
 		}
 	}
 }

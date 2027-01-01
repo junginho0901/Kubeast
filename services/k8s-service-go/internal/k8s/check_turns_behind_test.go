@@ -818,18 +818,40 @@ func TestAReadBehindGivesItsPlaceUpByTime(t *testing.T) {
 }
 
 // With no request of the applications' screens, a large graph's requests are given their tokens in the order of a line
-// with no classes, as 0.9.2 gave them, but for checks asked again: none of the graph's goes before one that came first,
-// as some do in a line with no classes.
+// with no classes, as 0.9.2 gave them, but for checks asked again: one of the graph's goes before one that came first only
+// graphLeastShare after the graph's last turn, and in a line with no classes at any time.
 func TestWithNoApplicationsScreensTheLineIsAsWithoutClasses(t *testing.T) {
 	// againAt is whether the request i is a check asked again: some of the screens' own requests are.
 	againAt := func(i int) bool { return i%3 == 0 && i%7 == 3 }
+	// early counts the graph's waiting requests given before a check asked again that came first, within graphLeastShare of
+	// the graph's last turn.
+	var early int
 	order := func(classes [3]turnClass, again func(int) bool) (got []int) {
+		early = 0
 		s := newLineSim(100, 5)
-		came := map[*turnWaiter]int{}
+		came, waiting := map[*turnWaiter]int{}, map[int]bool{}
+		var turn time.Time
+		given := func(w *turnWaiter, at time.Time) {
+			i := came[w]
+			got = append(got, i)
+			delete(waiting, i)
+			if i%3 == 0 {
+				return
+			}
+			if at.Sub(turn) < graphLeastShare {
+				for j := range waiting {
+					if j < i && againAt(j) {
+						early++
+						break
+					}
+				}
+			}
+			turn = at
+		}
 		for i := range 600 {
 			s.now = s.now.Add(time.Microsecond) // no two come at once
 			if w := s.ask(classes[i%3], again(i)); w != nil {
-				came[w] = i
+				came[w], waiting[i] = i, true
 			} else {
 				got = append(got, i)
 			}
@@ -837,14 +859,14 @@ func TestWithNoApplicationsScreensTheLineIsAsWithoutClasses(t *testing.T) {
 				s.now = s.now.Add(20 * time.Millisecond)
 				for s.l.waiting() > 0 && s.l.hold(s.now) == 0 && s.l.bucket.TokensAt(s.now) >= 1 {
 					r, _, _ := s.l.take(s.now)
-					got = append(got, came[s.l.give(r, s.now)])
+					given(s.l.give(r, s.now), s.now)
 				}
 			}
 		}
 		s.order = nil
 		s.run(time.Hour)
 		for _, w := range s.order {
-			got = append(got, came[w])
+			given(w, s.start.Add(s.given[w]))
 		}
 		if len(got) != 600 {
 			t.Fatalf("%d given", len(got))
@@ -859,20 +881,13 @@ func TestWithNoApplicationsScreensTheLineIsAsWithoutClasses(t *testing.T) {
 		t.Fatal("not in the order of a line with no classes")
 	}
 
-	// passed counts the graph's requests given before a check asked again that came before them
-	passed := func(got []int) (n int) {
-		for at, i := range got {
-			if i%3 != 0 && slices.ContainsFunc(got[at+1:], func(j int) bool { return j < i && againAt(j) }) {
-				n++
-			}
-		}
-		return n
+	order(classed, againAt)
+	if early != 0 {
+		t.Errorf("%d of the graph's requests went before a check asked again that came first, within graphLeastShare", early)
 	}
-	if n := passed(order(classed, againAt)); n != 0 {
-		t.Errorf("%d of the graph's requests went before a check asked again that came first", n)
-	}
-	if passed(order(oneLine, againAt)) == 0 {
-		t.Error("nothing went before a check asked again in a line with no classes: the order tells nothing")
+	order(oneLine, againAt)
+	if early == 0 {
+		t.Error("no early request in a line with no classes: the order tells nothing")
 	}
 }
 
