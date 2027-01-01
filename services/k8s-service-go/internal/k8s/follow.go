@@ -50,6 +50,7 @@ var (
 	followSettle     = time.Second      // open again: still broken off while what it missed comes
 	followKeepAsked  = time.Minute      // asked for longer ago: may give its room to another
 	followTooOldSoon = time.Minute      // a version too old this soon after its read: the next one waits, then none
+	followQuiet      = 30 * time.Second // the events' watch gave nothing for longer: a drawer lists
 	followMost       = int64(64 << 20)  // of one table
 	followMostAll    = int64(64 << 20)  // of every table of the process
 )
@@ -107,6 +108,7 @@ type follower struct {
 	waiting  int           // waiting for a first read without asking again
 	stopIdle func() bool
 	heard    atomic.Int64 // when the watch last gave a change
+	resumed  atomic.Int64 // when it last gave one after followQuiet without
 }
 
 // ask is the followed table of src's kind, only for a caller whose review of that list has passed. start starts one
@@ -235,6 +237,22 @@ func (f *followers) peek(kind string) (followTable, time.Time, bool) {
 		at = w.broken
 	}
 	return w.table, at, true
+}
+
+// eventsNow is the followed events while their watch is on and speaking, else nil. It starts no follow and is no asking
+// for one: the table goes when it would have. Nil too where the tables leave no room for the index a drawer's asking
+// makes, at most two fifths of what they count.
+func (f *followers) eventsNow() *eventTable {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w := f.kinds[followEventsKind]
+	now := keptNow()
+	if w == nil || w.table == nil || !joined(w.broken, w.healed, now) || !w.speaking(now) ||
+		w.held*7/5 > followMost || followHeld.Load()*7/5 > followMostAll {
+		return nil
+	}
+	t, _ := w.table.(*eventTable)
+	return t
 }
 
 // underWay is the first read of kind, if one is being made: closed once it ended, and how far it is.
@@ -730,7 +748,7 @@ func (f *followers) follow(ctx context.Context, src followSource, w *follower, t
 			up()
 			since := keptNow()
 			clean, gone := f.take(ctx, events, table, &version, &lastHeard, func() {
-				w.heard.Store(keptNow().UnixNano())
+				w.noteHeard()
 				u, ok := table.(interface{ unusable() bool })
 				if seen++; (seen%1000 == 0 || ok && u.unusable()) && !f.size(src.kind, w, table) {
 					f.end(src.kind, w, "too_large", followTooLargeFor)
@@ -787,6 +805,27 @@ func (f *followers) follow(ctx context.Context, src followSource, w *follower, t
 		}
 	}
 	return false
+}
+
+// noteHeard notes a change of the watch; resumed first, so no one sees the new heard of a quiet watch without it.
+func (w *follower) noteHeard() {
+	now := keptNow()
+	if last := w.heard.Load(); last == 0 || now.Sub(time.Unix(0, last)) >= followQuiet {
+		w.resumed.Store(now.UnixNano())
+	}
+	w.heard.Store(now.UnixNano())
+}
+
+// speaking says the watch gave a change within followQuiet, and not first just now after that long: a watch that goes
+// silent without closing is not known to be off for a while, and what it missed comes all at once.
+func (w *follower) speaking(now time.Time) bool {
+	heard := w.heard.Load()
+	if heard == 0 {
+		return false
+	}
+	since := now.Sub(time.Unix(0, heard))
+	resumed := w.resumed.Load() // after heard, which noteHeard stores last
+	return since >= 0 && since < followQuiet && (resumed == 0 || now.Sub(time.Unix(0, resumed)) >= followSettle)
 }
 
 // take puts a watch's changes into table until it closes: clean when the server closed it without an error.

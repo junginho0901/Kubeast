@@ -63,6 +63,9 @@ type followAPI struct {
 	slow     time.Duration // lists of one item wait it
 	checks   int           // lists of one item (checkTarget)
 	asked    int           // requests received
+	selected []string      // who sent a list with a field selector
+	noReview bool          // events reviews are answered 500
+	mute     bool          // the open watches give nothing, without closing
 }
 
 type followChange struct {
@@ -182,9 +185,13 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ra := review.Spec.ResourceAttributes
 		review.APIVersion, review.Kind = "authorization.k8s.io/v1", "SelfSubjectAccessReview"
 		a.mu.Lock()
-		may, noRight := a.may, a.noRight
+		may, noRight, failed := a.may, a.noRight, a.noReview
 		a.reviews = append(a.reviews, strings.Join([]string{user, ra.Verb, ra.Group, ra.Resource, ra.Namespace}, " "))
 		a.mu.Unlock()
+		if failed {
+			writeStatus(w, http.StatusInternalServerError, "InternalError", "the review could not be answered")
+			return
+		}
 		a.mu.Lock()
 		apps := (a.bigApps || a.anyApps) && ra.Group == "apps"
 		a.mu.Unlock()
@@ -228,6 +235,9 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	a.mu.Lock()
+	if q.Get("fieldSelector") != "" {
+		a.selected = append(a.selected, user)
+	}
 	onList := a.onList
 	a.mu.Unlock()
 	if onList != nil && q.Get("watch") != "true" && q.Get("continue") == "" {
@@ -246,6 +256,7 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	token := q.Get("continue")
+	selector := q.Get("fieldSelector")
 	a.mu.Lock()
 	var items []corev1.Event
 	version := a.version
@@ -257,7 +268,8 @@ func (a *followAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
-			if e := a.now[k]; namespace == "" || e.Namespace == namespace {
+			if e := a.now[k]; (namespace == "" || e.Namespace == namespace) &&
+				(selector == "" || selector == "involvedObject.name="+e.InvolvedObject.Name+",involvedObject.kind="+e.InvolvedObject.Kind) {
 				items = append(items, e)
 			}
 		}
@@ -318,8 +330,10 @@ func (a *followAPI) watch(w http.ResponseWriter, r *http.Request, from string) {
 	for {
 		a.mu.Lock()
 		changed := a.changed
-		log := a.log[sent:]
-		sent = len(a.log)
+		var log []followChange
+		if !a.mute {
+			log, sent = a.log[sent:], len(a.log)
+		}
 		a.mu.Unlock()
 		for _, c := range log {
 			if c.version > since {
@@ -763,12 +777,12 @@ func TestTheFollowedTableHasOneCallerBehindTheReview(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, call := range []string{".followedEventWindow(", ".follows.ask("} {
+		for _, call := range []string{".followedEventWindow(", ".follows.ask(", ".follows.eventsNow("} {
 			calls[call] += strings.Count(string(src), call)
 		}
 	}
-	if calls[".followedEventWindow("] != 1 || calls[".follows.ask("] != 2 {
-		t.Errorf("calls %v, want 1 of followedEventWindow and 2 of follows.ask: a new one needs its review", calls)
+	if calls[".followedEventWindow("] != 1 || calls[".follows.ask("] != 2 || calls[".follows.eventsNow("] != 1 {
+		t.Errorf("calls %v, want 1 of followedEventWindow, 2 of follows.ask and 1 of follows.eventsNow: a new one needs its review", calls)
 	}
 }
 
@@ -952,6 +966,7 @@ func TestATableOfAHundredThousandEventsHoldsFiftyMiBAtMost(t *testing.T) {
 		e.ResourceVersion = strconv.Itoa(i + 1)
 		e.Namespace = "ns-" + strconv.Itoa(i%300)
 		e.InvolvedObject.Namespace = e.Namespace
+		e.InvolvedObject.UID = types.UID(fmt.Sprintf("%08d-aaaa-bbbb-cccc-dddddddddddd", i))
 		e.Message = strconv.Itoa(i) + strings.Repeat("m", 100)
 		table.put(&e)
 	}
