@@ -212,6 +212,7 @@ test.describe('Redis users per service (PR #866)', () => {
         let nodes: string[] = []
         await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
         const pods = readyPods('tool-server').map((p) => p.name)
+        expect(pods.length, 'ready tool-server pods to call on their own').toBeGreaterThan(0)
         const apis = new Map<string, APIRequestContext>()
         for (const pod of pods) {
           const f = await forwardTo(pod, TOOL_PORT)
@@ -253,7 +254,7 @@ test.describe('Redis users per service (PR #866)', () => {
   // PATCH's answer. With Redis stopped, every replica but the one auth-service called must also answer from the admin
   // kubeconfig after the PATCH's answer; with Redis on, the notice reaches every replica and that line is not held.
   for (const redisDown of [true, false]) {
-    test(`tool-server keep alone, per replica: ${redisDown ? 'with Redis stopped, each replica auth-service did not call answers from the old kubeconfig after the change and from the new one within 10 s' : 'with Redis on (the change notice), each replica answers from the new kubeconfig within 10 s of the change'}`, async ({ request }) => {
+    test(`tool-server keep alone, per replica: ${redisDown ? 'with Redis stopped, each replica auth-service did not call answers from the old kubeconfig after the change and from the new one within 10 s' : 'with Redis on, each replica answers from the new kubeconfig within 10 s of the change'}`, async ({ request }) => {
       test.setTimeout(300_000)
       test.skip(!deploymentExists('tool-server'), 'the install runs no tool-server (ai.enabled false)')
       test.skip(readyPods('tool-server').length < 2, 'needs two ready tool-server pods (shape s2): with one, auth-service\'s call reaches it and no keep is left to run out')
@@ -272,6 +273,7 @@ test.describe('Redis users per service (PR #866)', () => {
       let nodes: string[] = []
       let outage: { offAt: number; onAt: number } | null = null
       try {
+        expect(pods.length, 'ready tool-server pods to call').toBeGreaterThanOrEqual(2)
         await assertRotationPrepared(request, token, id)
         await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
         const apis = new Map<string, APIRequestContext>()

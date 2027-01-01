@@ -52,7 +52,8 @@ const LIST_READS = [
 // the 30 s statement_timeout); every read 200 within 30 s of the thaw; no request still waiting 10 s after it (a first
 // line, to be set again from the first run).
 // The drain gives up 5 min after it starts (node_drain.go) and the case removes its PDB only after the freeze, 30 s and
-// the health check's write, so a freeze longer than FREEZE_MAX_SECONDS would end the drain before that.
+// the health check's write, so a freeze longer than FREEZE_MAX_SECONDS would end the drain before that, and so can a
+// freeze past about 145 s when the health check's write comes late in its 150 s.
 const FREEZE_MAX_SECONDS = 180
 const FREEZE_SECONDS = freezeSecondsOf(process.env.E2E_FAULT_FREEZE_SECONDS)
 

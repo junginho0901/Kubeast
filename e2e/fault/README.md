@@ -181,6 +181,7 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
   every call after 10 s (more than four each), and none lists nodes again after it did. With Redis stopped, all pods but
   one — the one auth-service called — also list nodes after the PATCH's answer; with Redis on the change notice reaches
   every pod, so that line is not held (`tool-answers-per-replica.json`: `firstNew`, `lastOld` and `keptOld` per pod).
+  The Redis-on case also passes when the notice never arrives, since the 10 s keep runs out by itself.
 - F-8: every screen read answers 200 while Redis is off for 60 s (from the moment its last pod is gone) and while it
   comes back, no restart of the pods that stayed, and a read of the Helm release list puts a
   `kubeast:cache:helm|releases|` key in Redis within 20 s, before the outage and after it. A k8s-service connected to
