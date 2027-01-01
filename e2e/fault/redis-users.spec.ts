@@ -206,12 +206,23 @@ test.describe('Redis users per service (PR #866)', () => {
       const got: { change?: Change } = {}
       let outage: { offAt: number; onAt: number } | null = null
       let redisAtPatch: { pods: number; endpoints: number } | null = null
+      const forwards: Forward[] = []
       try {
         await assertRotationPrepared(request, token, id)
         let nodes: string[] = []
         await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
+        const pods = readyPods('tool-server').map((p) => p.name)
+        const apis = new Map<string, APIRequestContext>()
+        for (const pod of pods) {
+          const f = await forwardTo(pod, TOOL_PORT)
+          forwards.push(f)
+          apis.set(pod, await onPod(f, token))
+        }
         // every tool-server replica keeps the admin kubeconfig: as many calls as replicas and more, through the Service
         for (let i = 0; i < replicas * 4; i++) expect(await nodesByTool(request, token, id), 'the tool reads with the admin credential').toContain(nodes[0])
+        // the Service may give all of those to one replica: each one is called on its own once, all at the same moment
+        const first = await Promise.all(pods.map(async (pod) => [pod, await nodesByToolOn(apis.get(pod)!, id)] as const))
+        for (const [pod, answer] of first) expect(answer, `${pod} reads with the admin credential`).toContain(nodes[0])
         const follow = async () => {
           // what could answer as Redis right before the change: its pods (terminating ones too) and ready endpoints
           if (redisDown) redisAtPatch = { pods: podsOf(REDIS).length, endpoints: readyEndpoints(REDIS) }
@@ -221,6 +232,7 @@ test.describe('Redis users per service (PR #866)', () => {
         if (redisDown) outage = await stopFor(REDIS, 0, async () => { await sleep(3_000); await follow() })
         else await follow()
       } finally {
+        forwards.forEach((f) => f.close())
         await request.delete(`/api/v1/clusters/${id}`, { headers: admin, failOnStatusCode: false })
       }
       const change = got.change!

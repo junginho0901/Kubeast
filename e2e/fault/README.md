@@ -168,7 +168,8 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - tool-server answers from the new kubeconfig (kubectl's Forbidden naming the ServiceAccount) on every call later than
   10 s after the change, with the change notice and with Redis stopped (no notice): right before the change
   Redis has no pod, terminating ones included, and no ready endpoint. Before the change every call lists a node the
-  API lists with the admin kubeconfig. The calls start when the PATCH is sent; `tool-answers.json` has when it was sent
+  API lists with the admin kubeconfig, and so does one call to each tool-server pod through a port-forward of its own
+  (the Service may give all its calls to one pod). The calls start when the PATCH is sent; `tool-answers.json` has when it was sent
   and answered.
 - These two cases call through the Service, and ai-service keeps its connection, so they may reach one replica only;
   on one replica (shape `s1`) auth-service's call drops the kubeconfig at once, also with Redis stopped. The keep per
