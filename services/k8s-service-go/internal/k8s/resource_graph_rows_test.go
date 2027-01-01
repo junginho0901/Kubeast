@@ -380,6 +380,45 @@ func TestTheGraphReadsNoRowsItShouldNot(t *testing.T) {
 	a.on = nil
 }
 
+// A question that is long in being answered is not asked a second time when the place is free.
+func TestTheGraphAsksOnceWhenOnlyTheAnswerIsSlow(t *testing.T) {
+	a := &graphAuthz{}
+	s, b, _ := graphCluster(t, a)
+	watchPods(t, b)
+	wait := graphAskAgainAfter
+	graphAskAgainAfter = 500 * time.Millisecond
+	t.Cleanup(func() { graphAskAgainAfter = wait })
+	a.on = func() { time.Sleep(700 * time.Millisecond) }
+	graphAnswer(t, s, context.Background(), []string{"big", "big-b"}, ResourceGraphOptions{})
+	if got := a.questions(); !slices.Equal(got, []string{"big", "big-b"}) {
+		t.Errorf("asked %q", got)
+	}
+}
+
+// The other kinds are read once the graph has its place, not after the last namespace's rows.
+func TestTheGraphReadsTheOtherKindsBesideTheNamespacesRows(t *testing.T) {
+	a := &graphAuthz{}
+	s, b, api := graphCluster(t, a)
+	watchPods(t, b)
+	podListsOf(api)
+	services := func() bool {
+		api.mu.Lock()
+		defer api.mu.Unlock()
+		return slices.ContainsFunc(api.paths, func(p string) bool { return strings.HasSuffix(p, "/services") })
+	}
+	questions, beside := 0, false
+	// the second namespace's question is answered only once Services have been asked for, or after a while
+	a.on = func() {
+		if questions++; questions == 2 {
+			beside = eventually(t, 5*time.Second, services)
+		}
+	}
+	graphAnswer(t, s, context.Background(), []string{"big", "big-b"}, ResourceGraphOptions{})
+	if !beside {
+		t.Error("Services were not asked for before the last namespace's rows")
+	}
+}
+
 // A grant of namespaces reads the rows of its own, each asked for, and none of another's.
 func TestTheGraphOfAGrantOfNamespacesReadsItsOwnRows(t *testing.T) {
 	a := &graphAuthz{}

@@ -161,10 +161,11 @@ func (s *Service) watchedGraphPods(ctx context.Context, namespace string, place 
 	if ci == nil || !ci.podWatch.current() || len(ci.rowKeys(namespace)) <= int(podListChunk) {
 		return nil, false, nil
 	}
-	asked := time.Now()
 	if allowed, err := s.mayListPodsNow(ctx, b, namespace); err != nil || !allowed {
 		return nil, false, nil
 	}
+	// from the answer: a question that waited its turn in the line is not an old one
+	asked := time.Now()
 	if err := place.take(ctx); err != nil {
 		return nil, false, err
 	}

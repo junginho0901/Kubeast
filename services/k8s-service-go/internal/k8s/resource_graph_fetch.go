@@ -108,6 +108,10 @@ func (s *Service) readResourceGraph(ctx context.Context, namespaces []string, pl
 		if rows, ok, err := s.watchedGraphPods(podCtx, ns, place); err != nil {
 			return err
 		} else if ok {
+			// it has its place: the other kinds need not wait for the namespaces after this one
+			if place.release != nil {
+				known()
+			}
 			mu.Lock()
 			res.pods = append(res.pods, rows...)
 			mu.Unlock()
