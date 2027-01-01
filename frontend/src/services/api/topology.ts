@@ -10,6 +10,8 @@ export const TIMELINE_TIMEOUT_MS = 60_000
 // How long a screen keeps asking for a list the server is still reading, and the least time from one ask to the next.
 export const TIMELINE_READ_LIMIT_MS = 300_000
 const TIMELINE_ASK_GAP_MS = 1_000
+// A large cluster's graph, asked for by several at once, takes longer than the client's 10 s; 60 s is what the gateway waits.
+export const GRAPH_TIMEOUT_MS = 60_000
 
 /** A screen that waits for a list being read: signal stops the asking, onReading is given each still-reading answer. */
 export interface TimelineWatch {
@@ -71,7 +73,7 @@ export const topologyApi = {
   },
 
   // Resource Graph
-  getResourceGraph: async (namespaces?: string[], opts: ResourceGraphOptions = {}): Promise<ResourceGraphResponse> => {
+  getResourceGraph: async (namespaces?: string[], opts: ResourceGraphOptions = {}, signal?: AbortSignal): Promise<ResourceGraphResponse> => {
     const params: Record<string, string> = {}
     if (namespaces?.length) params.namespaces = namespaces.join(',')
     if (opts.groupBy && opts.groupBy !== 'none') params.group_by = opts.groupBy
@@ -79,12 +81,12 @@ export const topologyApi = {
       params.group_pods = '1'
       if (opts.expand?.length) params.expand = opts.expand.join(',')
     }
-    const { data } = await client.get('/resource-graph', { params })
+    const { data } = await client.get('/resource-graph', { params, signal, timeout: GRAPH_TIMEOUT_MS })
     return data
   },
 
   getNamespaceResourceGraph: async (namespace: string): Promise<ResourceGraphResponse> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/resource-graph`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/resource-graph`, { timeout: GRAPH_TIMEOUT_MS })
     return data
   },
 }

@@ -16,6 +16,7 @@ import { Info, ShieldAlert } from '@/components/ui/icons'
 import { api, isForbiddenError, ResourceGraphNode, type TrafficEnd, type TrafficLine, type TrafficResult } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useConfirm } from '@/services/confirm'
+import { retryUnlessTimedOut } from '@/services/queryDefaults'
 import NetworkPolicyCheckModal from '@/components/resource-detail/NetworkPolicyCheckModal'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -267,15 +268,17 @@ export default function ResourceGraph() {
   const graphKey = ['resource-graph', nsArray, groupPods, serverGroupBy, expanded]
   const { data: graphData, isLoading, error: graphError, refetch: refetchGraph } = useQuery({
     queryKey: graphKey,
-    queryFn: async () => {
+    // with the signal, choosing other namespaces or leaving the screen ends the request, which the server works on till then
+    queryFn: async ({ signal }) => {
       const t0 = now()
-      const read = await api.getResourceGraph(nsArray, { groupPods, groupBy: serverGroupBy, expand: expanded })
+      const read = await api.getResourceGraph(nsArray, { groupPods, groupBy: serverGroupBy, expand: expanded }, signal)
       recordTiming('read', now() - t0, { nodes: read.nodes?.length ?? 0, edges: read.edges?.length ?? 0 })
       // the answer keeps what it was asked with: it may still be on screen after another basis is chosen
       return { ...read, groupedBy: serverGroupBy }
     },
     enabled: hasSelection,
     placeholderData: keepSameRead(graphKey, [2, 3, 4]),
+    retry: retryUnlessTimedOut(1),
   })
   const lastDrawn = useRef<GroupBy>('none')
   const drawnBy = drawnGroupBy(groupBy, graphData?.groupedBy, lastDrawn.current)
