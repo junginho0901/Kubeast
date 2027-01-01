@@ -2,9 +2,43 @@ import i18next from 'i18next'
 import remarkGfm from 'remark-gfm'
 import { defaultUrlTransform, type Options } from 'react-markdown'
 
-// GFM for AI answers and reports, striking text out only between ~~two tildes~~: answers write ranges as 10~14%, and
-// the default (one tilde) struck out everything between two such ranges.
-export const REMARK_PLUGINS = [[remarkGfm, { singleTilde: false }]] satisfies NonNullable<Options['remarkPlugins']>
+interface MarkdownNode {
+  type: string
+  value?: string
+  url?: string
+  position?: { end: { offset?: number } }
+  children?: MarkdownNode[]
+}
+
+// A link somebody wrote as one has `](…)` after its words. A bare address ends where its words end and <address> one
+// character later; one GFM found in the text afterwards has no position. The positions alone tell them apart, so this
+// holds where the parser read other letters than the file's (chatMarkdown readOpenHtmlAsWords).
+function addressesIn(parent: MarkdownNode) {
+  if (!parent.children) return
+  parent.children = parent.children.flatMap((child) => {
+    addressesIn(child)
+    if (child.type !== 'link') return [child]
+    const end = child.position?.end.offset
+    const words = child.children?.at(-1)
+    const after = words ? (end ?? NaN) - (words.position?.end.offset ?? NaN) : Infinity
+    if (end !== undefined && after > 1) return [child]
+    if (after !== 1) return child.children ?? []
+    // a console link opens a window here and leaves nowhere
+    if (child.url?.startsWith('kubest://')) return [child]
+    return [{ type: 'text', value: '<' }, ...(child.children ?? []), { type: 'text', value: '>' }]
+  })
+}
+
+// An address a model wrote as letters or as <address> stays letters: it may be one it read in the cluster and is warning
+// about, and GFM would make it a link to press.
+const plainAddresses = () => (tree: MarkdownNode) => addressesIn(tree)
+
+// GFM striking text out only between ~~two tildes~~: answers write ranges as 10~14%, and the default (one tilde) struck
+// out everything between two such ranges. Alone it is for text a person wrote or chose to draw (dashboard panels).
+export const GFM_PLUGINS = [[remarkGfm, { singleTilde: false }]] satisfies NonNullable<Options['remarkPlugins']>
+
+// For AI answers and reports.
+export const REMARK_PLUGINS = [...GFM_PLUGINS, plainAddresses] satisfies NonNullable<Options['remarkPlugins']>
 
 const hostOf = (host: string) => host.replace(/\.$/, '')
 
