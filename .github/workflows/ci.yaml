@@ -106,7 +106,7 @@ jobs:
   go-race-others:
     name: go race, the other packages
     runs-on: ubuntu-latest
-    # 12 minutes on the runner (internal/k8s 7)
+    # about 6 minutes on the runner
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,19 +138,58 @@ jobs:
       - name: internal/alertengine
         working-directory: services/k8s-service-go
         run: go test -race ./internal/alertengine/
-      # -short leaves out the three tests that measure a pod row's heap bytes over 50 000 to 100 000 rows
-      # (TestPodRowMemory*), which the go job runs: under -race the runtime turns its tiny allocator off.
-      - name: internal/k8s and internal/flight
+      - name: internal/flight
         working-directory: services/k8s-service-go
-        run: go test -race -short -timeout 20m ./internal/k8s/ ./internal/flight/
+        run: go test -race -short -timeout 20m ./internal/flight/
       - name: services/pkg/audit and services/pkg/githubapp
         working-directory: services/pkg
         run: go test -race ./audit/ ./githubapp/
 
-  # The check main requires: both jobs above passed.
+  # internal/k8s in two halves, every other name of its own test list in each: as one process it took 18 minutes on
+  # the runner and passed the 20 minute limit on a slower one.
+  go-race-k8s:
+    name: go race, internal/k8s
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [0, 1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # the go job's Go
+          go-version: "1.27"
+          check-latest: true
+          cache-dependency-path: services/k8s-service-go/go.sum
+      # -short leaves out the three tests that measure a pod row's heap bytes over 50 000 to 100 000 rows
+      # (TestPodRowMemory*), which the go job runs: under -race the runtime turns its tiny allocator off.
+      - name: internal/k8s, one half of its tests
+        working-directory: services/k8s-service-go
+        shell: bash
+        env:
+          HALF: ${{ matrix.half }}
+        run: |
+          go test -race -short -list '^(Test|Example|Fuzz)' ./internal/k8s/ > "$RUNNER_TEMP/list"
+          grep -E '^(Test|Example|Fuzz)' "$RUNNER_TEMP/list" > "$RUNNER_TEMP/names"
+          awk -v dir="$RUNNER_TEMP" '{ print > (dir "/half" (NR - 1) % 2) }' "$RUNNER_TEMP/names"
+          total=$(wc -l < "$RUNNER_TEMP/names")
+          first=$(wc -l < "$RUNNER_TEMP/half0")
+          second=$(wc -l < "$RUNNER_TEMP/half1")
+          echo "$total tests: $first + $second"
+          test "$first" -gt 0
+          test "$second" -gt 0
+          test "$((first + second))" -eq "$total"
+          run="^($(paste -sd'|' "$RUNNER_TEMP/half$HALF"))\$"
+          # one argument of a command holds 128 KiB at most
+          test "${#run}" -lt 131000
+          go test -race -short -timeout 20m -run "$run" ./internal/k8s/
+
+  # The check main requires: every job above passed.
   go-race:
     name: go race (k8s-service ws + handler)
-    needs: [go-race-handler, go-race-others]
+    needs: [go-race-handler, go-race-others, go-race-k8s]
     # without always() a failed job leaves this one skipped, which a required check counts as passed
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -159,7 +198,7 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          test "$RESULTS" = "success success"
+          test "$RESULTS" = "success success success"
 
   # Every Go test that needs PostgreSQL, found rather than listed (scripts/postgres-tests.sh):
   # each package whose tests read DBMIGRATE_TEST_DATABASE_URL runs whole against this server —
