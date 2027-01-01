@@ -106,11 +106,13 @@ export default function DashboardListPage() {
   const recent = useQuery({ queryKey: ['dashboards', 'recent'], queryFn: ({ signal }) => starsApi.recent(signal), retry: false, staleTime: 15_000 })
   const starred = stars.data
   // the folders with a permission list the person is told of: the marks and the button, the service judges
-  const folderLists = useQuery({ queryKey: foldersKey, queryFn: ({ signal }) => foldersApi.list(signal), retry: false, staleTime: 30_000 })
-  const listed = useMemo(() => new Set((folderLists.data ?? []).map((f) => f.path)), [folderLists.data])
+  // a list answered with folders says there is none, and they are not asked for
+  const folderLists = useQuery({ queryKey: foldersKey, queryFn: ({ signal }) => foldersApi.list(signal), enabled: !!list.data && !list.data.folders, retry: false, staleTime: 30_000 })
+  const folders = list.data?.folders ?? folderLists.data
+  const listed = useMemo(() => new Set((folders ?? []).map((f) => f.path)), [folders])
   const folderAdmin = managesOn(me.data, '*')
   // an administrator always, one who keeps a folder's list where it has one; not where the service serves no lists
-  const mayOpenFolder = !!folder && folderLists.data !== null && (folderAdmin || !!folderLists.data?.some((f) => f.path === canonicalFolder(folder) && f.can_change))
+  const mayOpenFolder = !!folder && folders !== null && (folderAdmin || !!folders?.some((f) => f.path === canonicalFolder(folder) && f.can_change))
   const toggleStar = useMutation({
     mutationFn: ({ id, on }: { id: string; on: boolean }) => (on ? starsApi.star(id) : starsApi.unstar(id)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['dashboards', 'starred'] }),
@@ -278,7 +280,7 @@ export default function DashboardListPage() {
         )}
       </div>
 
-      {folderLists.isError && <p role="alert" className="text-xs text-fg-warning-contrast" data-testid="dashboards-folders-unread">{t('dashboards.folders.unread', { reason: errorText(folderLists.error) })}</p>}
+      {folderLists.isError && !list.data?.folders && <p role="alert" className="text-xs text-fg-warning-contrast" data-testid="dashboards-folders-unread">{t('dashboards.folders.unread', { reason: errorText(folderLists.error) })}</p>}
       {list.data && list.error && status !== 403 && status !== 404 && <RefreshFailure failure={failureOf(list.error, list.errorUpdatedAt)} />}
       {status === 403 || status === 404 ? (
         <ResultSection

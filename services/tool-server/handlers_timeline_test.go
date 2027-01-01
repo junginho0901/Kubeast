@@ -211,6 +211,47 @@ func TestTimeline_SaysTheListHoldsTheNewestOfAll(t *testing.T) {
 	}
 }
 
+func TestTimeline_AListOfBeforeSaysSoAndNothingOfAnEmptyWindow(t *testing.T) {
+	for _, c := range []struct {
+		unreached bool
+		first     string
+	}{{true, "The cluster cannot be reached now."}, {false, "A newer list could not be read in time."}} {
+		summary := timelineSummary(0, 0, 0, 0)
+		summary["read_at"], summary["newer_not_ready"] = "2026-12-31T10:00:00Z", true
+		if c.unreached {
+			summary["cluster_unreachable"] = true
+		}
+		fakeK8sService(t, func(*http.Request) (int, string) {
+			return 200, timelineReply(t, []timelineRow{}, []timelineRow{}, summary)
+		})
+		out, err := handleTimeline(ctxFor("c1"), args{"namespace": "shop"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := decode(t, out)
+		want := c.first + " This is what was read until 2026-12-31T10:00:00Z: what happened after it is not in the events, the counts or the rollouts, and is not known."
+		if m["read_note"] != want {
+			t.Errorf("read_note = %v", m["read_note"])
+		}
+		if hint, has := m["hint"]; has {
+			t.Errorf("hint = %v", hint)
+		}
+		if at, next := strings.Index(out, `"summary"`), strings.Index(out, `"read_note"`); at < 0 || next < at {
+			t.Errorf("read_note not after the summary: %s", out)
+		}
+	}
+	fakeK8sService(t, func(*http.Request) (int, string) {
+		return 200, timelineReply(t, []timelineRow{}, []timelineRow{}, timelineSummary(0, 0, 0, 0))
+	})
+	out, err := handleTimeline(ctxFor("c1"), args{"namespace": "shop"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := decode(t, out); m["read_note"] != nil || m["hint"] == nil {
+		t.Errorf("a list of now: %s", out)
+	}
+}
+
 func TestTimeline_RolloutsThatCouldNotBeReadAreNotNone(t *testing.T) {
 	summary := timelineSummary(0, 0, 0, 0)
 	summary["rollouts_error"] = "list deployments for timeline: forbidden"

@@ -12,6 +12,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	corev1client "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/rest"
 
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
@@ -46,9 +47,31 @@ type pageWeightKey struct{}
 
 type yieldKey struct{}
 
+type placeGivenKey struct{}
+
+// graphPagesPlace marks a large graph's pods: their place is given up by time, and only while rc's line has large
+// graphs behind (turnLimiter.standsBehind), asked before each page; else it is kept to the end.
+func graphPagesPlace(ctx context.Context, rc rest.Interface) context.Context {
+	ctx = yielding(behind(ctx, turnGraphPages))
+	if l, ok := rc.GetRateLimiter().(*turnLimiter); ok {
+		ctx = context.WithValue(ctx, placeGivenKey{}, l.graphsBehind)
+	}
+	return ctx
+}
+
+// yieldHeld is how long a yielding read behind the screens on the request line (a large graph's pods, an
+// applications' list as a person) holds its place before the next in line has its turn, whatever it read; yieldClock
+// is the time it is measured by. Its pages are slow only while the line is full, and giving the place up sooner costs it
+// a turn in the line of places for nothing.
+var (
+	yieldHeld  = 5 * time.Second
+	yieldClock = time.Now
+)
+
 // yielding marks a read that takes turns for its place: the Timeline's read made again of the whole cluster and the
-// applications' read of it, both made once for everyone. The Timeline's first read, and a read of a namespace or as a
-// person, keeps its place to its end.
+// applications' read of it, both made once for everyone, a large graph's pods, and an applications' list as a person past
+// its first page. The Timeline's first read keeps its place to its end, as does any other read of a namespace or as a
+// person.
 func yielding(ctx context.Context) context.Context { return context.WithValue(ctx, yieldKey{}, true) }
 
 type placeWaitKey struct{}
@@ -73,9 +96,11 @@ var placeTaken func()
 type pagedRead struct {
 	release func()
 	pages   int // asked with the place held, by weight
+	since   time.Time
 }
 
-// nextPage waits for the read's place, which it keeps until done or, for a yielding read, for yieldPages pages; the
+// nextPage waits for the read's place, which it keeps until done or, for a yielding read, for yieldPages pages
+// (for yieldHeld behind the screens on the request line); the
 // wait is observed whether it got a place or its context ended first.
 func (r *pagedRead) nextPage(ctx context.Context) error {
 	id := clusterOf(ctx)
@@ -84,14 +109,26 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 		weight = 1
 	}
 	if r.release != nil {
-		if r.pages < yieldPages || ctx.Value(yieldKey{}) == nil {
+		keep := ctx.Value(yieldKey{}) == nil || r.pages < yieldPages
+		byTime := ctx.Value(yieldKey{}) != nil && (classOf(ctx) == turnGraphPages || classOf(ctx) == turnAppPages)
+		if byTime {
+			keep = yieldClock().Sub(r.since) < yieldHeld
+			if behind, ok := ctx.Value(placeGivenKey{}).(func() bool); ok && !behind() {
+				keep = true
+			}
+		}
+		if keep {
 			r.pages += weight
 			return nil
 		}
+		since := r.since
 		r.done()
 		// none in line: taken back at once, and no wait to observe
 		if release, ok := bigReadShare.tryTake(id); ok {
 			r.took(release)
+			if byTime {
+				r.since = since // still held: one that comes to wait now has it before the next page
+			}
 			r.pages = weight
 			return nil
 		}
@@ -125,7 +162,7 @@ func (r *pagedRead) nextPage(ctx context.Context) error {
 }
 
 func (r *pagedRead) took(release func()) {
-	r.release, r.pages = release, 1
+	r.release, r.pages, r.since = release, 1, yieldClock()
 	if placeTaken != nil {
 		placeTaken()
 	}

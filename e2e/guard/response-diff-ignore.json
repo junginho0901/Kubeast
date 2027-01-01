@@ -54,6 +54,7 @@
     {"route": "^/api/v1/auth/admin/access-review$", "cell": "^\\$\\.cluster_roles\\[[^\\]]+\\]\\.addons\\.\\$length$", "why": "The access review lists the add-on permissions of each cluster role.", "pr": "56a4cc3a43"},
     {"route": "^/api/v1/cluster/hygiene$", "cell": "^\\$\\.report\\.checks\\[upgrade\\.deprecated-api\\.requests\\]\\.refs$", "why": "The deprecated API request check says whose count it reads.", "pr": "b039335f89"},
     {"route": "^/api/v1/cluster/hygiene$", "cell": "^\\$\\.report\\.findings\\[API/[^\\]]*\\]\\.message$", "why": "The deprecated API findings say whose requests were counted.", "pr": "939f90755b"},
-    {"route": "^/api/v1/cluster/features$", "cell": "^\\$\\.multiCluster\\.maxClustersPerPanel$", "why": "The features answer says how many clusters one panel may read.", "pr": "2c433a153b"}
+    {"route": "^/api/v1/cluster/features$", "cell": "^\\$\\.multiCluster\\.maxClustersPerPanel$", "why": "The features answer says how many clusters one panel may read.", "pr": "2c433a153b"},
+    {"route": "^/api/v1/cluster/timeline$", "cell": "^\\$\\.summary\\.read_at$", "kind": "removed", "why": "An answer made from followed lists is as of the request and says no read time; one the new build adds or changes is still compared.", "pr": "#1448"}
   ]
 }

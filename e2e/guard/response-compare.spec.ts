@@ -137,6 +137,13 @@ test.describe('the response comparison', () => {
     expect(clusterOf('/api/v1/cluster/metrics/pods?namespace=web&cluster=self')).toBe('self')
   })
 
+  test('a rule with kind takes only the differences of that kind', () => {
+    const match = compileRules([{ route: '^/x$', cell: '^\\$\\.a$', kind: 'removed', why: 'because', pr: '#1' }])
+    const of = (kind: Difference['kind']) => match('/x', '$.a', '', '', '', false, false, { cell: '$.a', kind, old: '1', new: null })
+    expect(of('removed')?.pr).toBe('#1')
+    expect(of('changed')).toBeNull()
+  })
+
   test('a rule with rowsLeftOut takes an answer that is the old one with rows left out, and no other', () => {
     const event = (reason: string, count = 1) => ({ type: 'Normal', reason, message: `${reason} m`, source: 'kubelet', count })
     const old = answer([event('RegisteredNode'), event('Starting'), event('Rebooted'), event('NodeHasSufficientMemory', 8)])
@@ -225,6 +232,16 @@ test.describe('the response comparison', () => {
     const match = compileRules([{ route: '^/x$', cell: '^\\$\\.l', addedRow: 'b', why: 'a new row', pr: '#1' }])
     expect(match('/x', '$.l[b].key', '', '200', '', false, false, difference('$.l[b].key', 'added', null, '"b"'))?.pr).toBe('#1')
     expect(match('/x', '$.l[b].key'), 'nothing said of the difference').toBeNull()
+  })
+
+  test('the Timeline rule takes only a read_at the new build no longer gives', () => {
+    const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'response-diff-ignore.json'), 'utf8')) as { rules: IgnoreRule[] }
+    const match = compileRules(file.rules)
+    const taken = (cell: string, kind: Difference['kind']) => !!match('/api/v1/cluster/timeline', cell, '', '200', '', false, false, { cell, kind, old: 'a', new: 'b' })
+    expect(taken('$.summary.read_at', 'removed')).toBe(true)
+    expect(taken('$.summary.read_at', 'changed')).toBe(false)
+    expect(taken('$.summary.read_at', 'added')).toBe(false)
+    expect(taken('$.summary.newer_not_ready', 'added')).toBe(false)
   })
 
   test('a rule that takes in $status names the status the new build answers, or it is refused', () => {

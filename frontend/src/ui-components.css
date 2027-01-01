@@ -198,6 +198,10 @@
     @apply shrink-0 text-fg-neutral-muted;
   }
   /* a search field: a field box holding <Search />, the input and the clear button, parted by gaps, so none lies over the words */
+  /* a long hint ends in an ellipsis, not in half a letter */
+  .search-field > .field-input {
+    text-overflow: ellipsis;
+  }
   .search-field > svg {
     @apply h-4 w-4 shrink-0 text-fg-neutral-muted;
   }

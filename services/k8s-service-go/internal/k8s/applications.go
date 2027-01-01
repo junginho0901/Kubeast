@@ -98,6 +98,8 @@ func (s *Service) readApplications(ctx context.Context, chosen []string, detail 
 	if detail != nil {
 		asked = *detail
 	}
+	// the applications' screens ask hundreds of access checks: the other screens' requests go first (turnClass)
+	ctx = behind(ctx, turnBehind)
 	out, err := s.readApplicationsOnce(ctx, chosen, detail, refresh)
 	if errors.Is(err, errAppAccessChanged) {
 		if detail != nil {

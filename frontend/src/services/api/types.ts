@@ -133,10 +133,12 @@ export interface TimelineResult {
     time_range: { start: string; end: string }
     /** the rollout lists could not be read: why (the rollouts are then none, not zero) */
     rollouts_error?: string
-    /** when the earliest kept read in the answer started; only with a read of more than one page */
+    /** when the earliest kept read in the answer started, or since when a followed list is known; absent from an answer as of the request */
     read_at?: string
     /** a kept read in the answer was past its time and a newer one was not ready (asked with late_ok) */
     newer_not_ready?: boolean
+    /** the cluster is marked unreachable: this is what was held, as of read_at */
+    cluster_unreachable?: boolean
     /** a limited grant: the parts some of its namespaces did not give, each saying which and why */
     not_read_in?: { events?: string; rollouts?: string }
   }

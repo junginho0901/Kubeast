@@ -81,6 +81,8 @@ type ListQuery struct {
 	// login-group sync on, auth_user_teams), read in the same query. False leaves a team dashboard to its owner, as the
 	// list was before team sharing.
 	ByTeam bool
+	// noFolders answers no row once a folder list exists (ListWithoutFolders).
+	noFolders bool
 }
 
 // Held is a dashboard's row as a write holds it, locked until the write ends: what its check reads.
@@ -138,11 +140,14 @@ type Summary struct {
 	Version                 int
 	UpdatedAt               time.Time
 	EditAccess              string
+	// NoFolderLists, on a row Head or RecentList read, says that no folder had a list then; false says nothing.
+	NoFolderLists bool
 	// Starred is set by a list that asked for the marks of its viewer (ListQuery Starred or StarsFirst).
 	Starred bool
 	// Teams are the teams a row of visibility team is shared with, nil for any other.
 	Teams []TeamRef
-	// Grants are the live rows that give the dashboard to people and teams, nil for none.
+	// Grants are the live rows that give the dashboard to people and teams, nil for none; a row of List has those of
+	// teams and of its viewer alone, what a list's rules ask.
 	Grants []Grant
 	// ExpiresAt is when a temporary dashboard ends; nil for any other.
 	ExpiresAt *time.Time
@@ -191,6 +196,8 @@ type Dashboard struct {
 	// Recent are the administrators' accesses and the transfers of the last RecentDays days, the ended ones too: what
 	// the owner is told.
 	Recent []Grant
+	// NoFolderLists, on a dashboard Get read, says that no folder had a list then; false says nothing.
+	NoFolderLists bool
 	// ExpiresAt is when a temporary dashboard ends; nil for any other. A create sets it, a save leaves it as it is.
 	ExpiresAt *time.Time
 	// Provision is set for a dashboard kept from files, nil for any other; no create or save of a person writes it.

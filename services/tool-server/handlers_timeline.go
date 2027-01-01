@@ -256,11 +256,21 @@ func handleTimeline(ctx context.Context, args map[string]interface{}, headers ht
 		}
 		result["narrowed"] = block
 	}
-	if partly := notReadIn(result, summary); len(kept) == 0 && noRollouts && inRange != nil && !partly {
+	older, _ := summary["newer_not_ready"].(bool)
+	if older {
+		why := "A newer list could not be read in time."
+		if unreached, _ := summary["cluster_unreachable"].(bool); unreached {
+			why = "The cluster cannot be reached now."
+		}
+		readAt, _ := summary["read_at"].(string)
+		result["read_note"] = why + " This is what was read until " + readAt + ": what happened after it is not in the events, the counts or the rollouts, and is not known."
+	}
+	// an older list with nothing in it says nothing of an empty window
+	if partly := notReadIn(result, summary); len(kept) == 0 && noRollouts && inRange != nil && !partly && !older {
 		result["hint"] = "Nothing in this window. Kubernetes events typically have a ~1 hour TTL, so an older window can be empty though things happened."
 	}
 	return marshalOrdered(result,
-		[]string{"namespace", "object", "event_type", "window_note", "default_window", "summary", "events_note", "not_read_in_note", "narrowed", "rollouts_total", "rollouts_note", "hint"},
+		[]string{"namespace", "object", "event_type", "window_note", "default_window", "summary", "read_note", "events_note", "not_read_in_note", "narrowed", "rollouts_total", "rollouts_note", "hint"},
 		[]string{"rollout_history", "events"})
 }
 

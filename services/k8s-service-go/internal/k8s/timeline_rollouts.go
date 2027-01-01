@@ -199,7 +199,9 @@ func (s *Service) rolloutDeployments(ctx context.Context, namespace string) (map
 		return keys, err
 	}
 	readAgeOf(ctx).readAnew()
-	return readRolloutDeployments(ctx, s.clientsetCtx(ctx), namespace)
+	keys, err = readRolloutDeployments(ctx, s.clientsetCtx(ctx), namespace)
+	readAgeOf(ctx).answered(err)
+	return keys, err
 }
 
 // rolloutReplicaSets is readRolloutReplicaSets for the caller, cut from one read for everyone whose identity may list
@@ -218,7 +220,9 @@ func (s *Service) rolloutReplicaSets(ctx context.Context, namespace string, cuto
 		return since(all, func(rs *rolloutRS) time.Time { return rs.created.Time }, cutoff), nil
 	}
 	readAgeOf(ctx).readAnew()
-	return readRolloutReplicaSets(ctx, s.clientsetCtx(ctx), namespace, cutoff)
+	all, err = readRolloutReplicaSets(ctx, s.clientsetCtx(ctx), namespace, cutoff)
+	readAgeOf(ctx).answered(err)
+	return all, err
 }
 
 // rolloutRevisions is readRolloutRevisions for the caller, cut from one read for everyone whose identity may list them
@@ -237,7 +241,9 @@ func (s *Service) rolloutRevisions(ctx context.Context, namespace string, cutoff
 		return since(all, func(cr *rolloutCR) time.Time { return cr.created.Time }, cutoff), nil
 	}
 	readAgeOf(ctx).readAnew()
-	return readRolloutRevisions(ctx, s.clientsetCtx(ctx), namespace, cutoff)
+	all, err = readRolloutRevisions(ctx, s.clientsetCtx(ctx), namespace, cutoff)
+	readAgeOf(ctx).answered(err)
+	return all, err
 }
 
 func (b *clientBundle) deploymentWindowsOf() (*flight.Group[map[string]bool], *keptWindows[map[string]bool]) {

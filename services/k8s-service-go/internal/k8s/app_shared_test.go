@@ -169,7 +169,8 @@ func (a *appShare) serve(w http.ResponseWriter, r *http.Request) {
 	a.asked = append(a.asked, user+" "+r.URL.Path)
 	a.mu.Unlock()
 	refused := user == overviewCacheUser && resource == a.refuses
-	if refused || user != overviewCacheUser && a.may != nil && !a.may(user, resource, namespace) {
+	discovery := r.URL.Path == "/api" || r.URL.Path == "/apis" // an API server tells anyone which kinds it has
+	if refused || user != overviewCacheUser && !discovery && a.may != nil && !a.may(user, resource, namespace) {
 		writeStatus(w, http.StatusForbidden, "Forbidden", "no")
 		return
 	}
