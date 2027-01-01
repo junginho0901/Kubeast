@@ -174,10 +174,11 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - These two cases call through the Service, and ai-service keeps its connection, so they may reach one replica only;
   on one replica (shape `s1`) auth-service's call drops the kubeconfig at once, also with Redis stopped. The keep per
   replica (shape `s2`) calls each tool-server pod's `/tools/call` through a port-forward of its own, its first call
-  right before the change (the cluster is new to it, so it fetches the admin kubeconfig and keeps it 10 s), with Redis
-  stopped: every pod answers as the ServiceAccount within 10 s of the PATCH's answer and on every call after 10 s (more
-  than four each), none lists nodes again after it did, and all pods but one — the one auth-service called — list nodes
-  after the PATCH's answer (`tool-answers-per-replica.json`: `firstNew`, `lastOld` and `keptOld` per pod).
+  right before the change (the cluster is new to it, so it fetches the admin kubeconfig and keeps it 10 s), once with
+  Redis stopped and once with Redis on: every pod answers as the ServiceAccount within 10 s of the PATCH's answer and on
+  every call after 10 s (more than four each), and none lists nodes again after it did. With Redis stopped, all pods but
+  one — the one auth-service called — also list nodes after the PATCH's answer; with Redis on the change notice reaches
+  every pod, so that line is not held (`tool-answers-per-replica.json`: `firstNew`, `lastOld` and `keptOld` per pod).
 - F-8: every screen read answers 200 while Redis is off for 60 s (from the moment its last pod is gone) and while it
   comes back, no restart of the pods that stayed, and a read of the Helm release list puts a
   `kubeast:cache:helm|releases|` key in Redis within 20 s, before the outage and after it. A k8s-service connected to
