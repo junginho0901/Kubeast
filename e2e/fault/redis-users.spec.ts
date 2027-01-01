@@ -19,7 +19,7 @@ import { expectProbeKeptSending, kubectlAsync, podLogAsync, readyPodsAsync, roll
 // line. Each case skips with the reason: no Redis, the users off (redis.acl.enabled false or an existingSecret without
 // the keys), MCP off for the tool-server case, no cluster for the credential change (E2E_FAULT_ROTATE_*: the change is
 // a cluster's admin kubeconfig replaced with the same cluster's ServiceAccount, which may not list nodes), fewer than two
-// tool-server pods for the case of the keep per replica (shape s2).
+// tool-server pods for the cases of the keep per replica (shape s2).
 
 const REDIS = 'redis'
 const K8S = 'k8s-service'
@@ -206,12 +206,24 @@ test.describe('Redis users per service (PR #866)', () => {
       const got: { change?: Change } = {}
       let outage: { offAt: number; onAt: number } | null = null
       let redisAtPatch: { pods: number; endpoints: number } | null = null
+      const forwards: Forward[] = []
       try {
         await assertRotationPrepared(request, token, id)
         let nodes: string[] = []
         await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
+        const pods = readyPods('tool-server').map((p) => p.name)
+        expect(pods.length, 'ready tool-server pods to call on their own').toBeGreaterThan(0)
+        const apis = new Map<string, APIRequestContext>()
+        for (const pod of pods) {
+          const f = await forwardTo(pod, TOOL_PORT)
+          forwards.push(f)
+          apis.set(pod, await onPod(f, token))
+        }
         // every tool-server replica keeps the admin kubeconfig: as many calls as replicas and more, through the Service
         for (let i = 0; i < replicas * 4; i++) expect(await nodesByTool(request, token, id), 'the tool reads with the admin credential').toContain(nodes[0])
+        // the Service may give all of those to one replica: each one is called on its own once, all at the same moment
+        const first = await Promise.all(pods.map(async (pod) => [pod, await nodesByToolOn(apis.get(pod)!, id)] as const))
+        for (const [pod, answer] of first) expect(answer, `${pod} reads with the admin credential`).toContain(nodes[0])
         const follow = async () => {
           // what could answer as Redis right before the change: its pods (terminating ones too) and ready endpoints
           if (redisDown) redisAtPatch = { pods: podsOf(REDIS).length, endpoints: readyEndpoints(REDIS) }
@@ -221,6 +233,7 @@ test.describe('Redis users per service (PR #866)', () => {
         if (redisDown) outage = await stopFor(REDIS, 0, async () => { await sleep(3_000); await follow() })
         else await follow()
       } finally {
+        forwards.forEach((f) => f.close())
         await request.delete(`/api/v1/clusters/${id}`, { headers: admin, failOnStatusCode: false })
       }
       const change = got.change!
@@ -237,71 +250,82 @@ test.describe('Redis users per service (PR #866)', () => {
   // auth-service tells one tool-server replica of the change (the one the Service gives it) and the others hear it from
   // Redis, so with one replica, or through the Service (ai-service keeps its connection), the 10 s keep is not what the
   // case above sees. Here each replica is called through a port-forward of its own, its first call made right before the
-  // change so its keep holds the admin kubeconfig, and Redis is stopped: every replica but the one auth-service called
-  // must answer from the admin kubeconfig after the PATCH's answer, then as the ServiceAccount within 10 s of it.
-  test('tool-server keep alone, per replica: with Redis stopped, each replica auth-service did not call answers from the old kubeconfig after the change and from the new one within 10 s', async ({ request }) => {
-    test.setTimeout(300_000)
-    test.skip(!deploymentExists('tool-server'), 'the install runs no tool-server (ai.enabled false)')
-    test.skip(readyPods('tool-server').length < 2, 'needs two ready tool-server pods (shape s2): with one, auth-service\'s call reaches it and no keep is left to run out')
-    test.skip(!deploymentExists(REDIS), 'the install runs no Redis')
-    test.skip(!rotation, ROTATION_NEEDS)
-    const token = await login(request)
-    const { admin: adminKc, limited, limitedUser } = rotation!
-    const asLimited = (text: string) => /forbidden/i.test(text) && text.includes(limitedUser)
-    const admin = bearer(token)
-    const reg = await request.post('/api/v1/clusters', { headers: admin, data: { mode: 'external', display_name: `e2e-w6-keep-${STAMP}`, kubeconfig: adminKc }, timeout: 60_000 })
-    expect(reg.status(), await reg.text()).toBe(201)
-    const id = (await reg.json()).id as string
-    const pods = readyPods('tool-server').map((p) => p.name)
-    const forwards: Forward[] = []
-    const got: { change?: Change; first?: Record<string, string>; redisAtPatch?: { pods: number; endpoints: number } } = {}
-    let nodes: string[] = []
-    let outage: { offAt: number; onAt: number } | null = null
-    try {
-      await assertRotationPrepared(request, token, id)
-      await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
-      const apis = new Map<string, APIRequestContext>()
-      for (const pod of pods) {
-        const f = await forwardTo(pod, TOOL_PORT)
-        forwards.push(f)
-        apis.set(pod, await onPod(f, token))
+  // change so its keep holds the admin kubeconfig. Every replica must answer as the ServiceAccount within 10 s of the
+  // PATCH's answer. With Redis stopped, every replica but the one auth-service called must also answer from the admin
+  // kubeconfig after the PATCH's answer; with Redis on, the notice reaches every replica and that line is not held.
+  for (const redisDown of [true, false]) {
+    test(`tool-server keep alone, per replica: ${redisDown ? 'with Redis stopped, each replica auth-service did not call answers from the old kubeconfig after the change and from the new one within 10 s' : 'with Redis on, each replica answers from the new kubeconfig within 10 s of the change'}`, async ({ request }) => {
+      test.setTimeout(300_000)
+      test.skip(!deploymentExists('tool-server'), 'the install runs no tool-server (ai.enabled false)')
+      test.skip(readyPods('tool-server').length < 2, 'needs two ready tool-server pods (shape s2): with one, auth-service\'s call reaches it and no keep is left to run out')
+      test.skip(!deploymentExists(REDIS), 'the install runs no Redis')
+      test.skip(!rotation, ROTATION_NEEDS)
+      const token = await login(request)
+      const { admin: adminKc, limited, limitedUser } = rotation!
+      const asLimited = (text: string) => /forbidden/i.test(text) && text.includes(limitedUser)
+      const admin = bearer(token)
+      const reg = await request.post('/api/v1/clusters', { headers: admin, data: { mode: 'external', display_name: `e2e-w6-keep-${STAMP}-${redisDown ? 'r' : 'n'}`, kubeconfig: adminKc }, timeout: 60_000 })
+      expect(reg.status(), await reg.text()).toBe(201)
+      const id = (await reg.json()).id as string
+      const pods = readyPods('tool-server').map((p) => p.name)
+      const forwards: Forward[] = []
+      const got: { change?: Change; first?: Record<string, string>; redisAtPatch?: { pods: number; endpoints: number } } = {}
+      let nodes: string[] = []
+      let outage: { offAt: number; onAt: number } | null = null
+      try {
+        expect(pods.length, 'ready tool-server pods to call').toBeGreaterThanOrEqual(2)
+        await assertRotationPrepared(request, token, id)
+        await expect.poll(async () => (nodes = await listedNodes(request, token, id)).length, { message: 'the API lists the nodes with the admin credential', timeout: 30_000 }).toBeGreaterThan(0)
+        const apis = new Map<string, APIRequestContext>()
+        for (const pod of pods) {
+          const f = await forwardTo(pod, TOOL_PORT)
+          forwards.push(f)
+          apis.set(pod, await onPod(f, token))
+        }
+        const follow = async () => {
+          // the cluster is new to every replica: this call fetches its kubeconfig, which the replica then keeps 10 s
+          got.first = Object.fromEntries(await Promise.all(pods.map(async (pod) => [pod, await nodesByToolOn(apis.get(pod)!, id)] as const)))
+          expect(pods.filter((pod) => !got.first![pod].includes(nodes[0])), 'replicas whose first call did not list the nodes with the admin kubeconfig').toEqual([])
+          got.change = await changeAndCall(request, admin, id, limited, Object.fromEntries(pods.map((pod) => [pod, () => nodesByToolOn(apis.get(pod)!, id)])))
+        }
+        if (redisDown) {
+          outage = await stopFor(REDIS, 0, async () => {
+            await sleep(3_000)
+            got.redisAtPatch = { pods: podsOf(REDIS).length, endpoints: readyEndpoints(REDIS) }
+            await follow()
+          })
+        } else {
+          await follow()
+        }
+      } finally {
+        forwards.forEach((f) => f.close())
+        await request.delete(`/api/v1/clusters/${id}`, { headers: admin, failOnStatusCode: false })
       }
-      outage = await stopFor(REDIS, 0, async () => {
-        await sleep(3_000)
-        got.redisAtPatch = { pods: podsOf(REDIS).length, endpoints: readyEndpoints(REDIS) }
-        // the cluster is new to every replica: this call fetches its kubeconfig, which the replica then keeps 10 s
-        got.first = Object.fromEntries(await Promise.all(pods.map(async (pod) => [pod, await nodesByToolOn(apis.get(pod)!, id)] as const)))
-        expect(pods.filter((pod) => !got.first![pod].includes(nodes[0])), 'replicas whose first call did not list the nodes with the admin kubeconfig').toEqual([])
-        got.change = await changeAndCall(request, admin, id, limited, Object.fromEntries(pods.map((pod) => [pod, () => nodesByToolOn(apis.get(pod)!, id)])))
+      const change = got.change!
+      const fromOld = (text: string) => !asLimited(text) && text.includes(nodes[0])
+      const callsOf = (pod: string) => change.calls.filter((c) => c.target === pod)
+      const firstNew = Object.fromEntries(pods.map((pod) => [pod, callsOf(pod).find((c) => asLimited(c.text))?.at ?? null]))
+      const lastOld = Object.fromEntries(pods.map((pod) => [pod, callsOf(pod).filter((c) => fromOld(c.text)).pop()?.at ?? null]))
+      const keptOld = pods.filter((pod) => callsOf(pod).some((c) => c.at > 0 && fromOld(c.text)))
+      const oldAfter = change.calls.filter((c) => firstNew[c.target] !== null && c.at > firstNew[c.target]! && fromOld(c.text))
+      const late = change.calls.filter((c) => c.at > 10_000 && !asLimited(c.text))
+      test.info().attach('tool-answers-per-replica.json', {
+        body: JSON.stringify({ patchSent: iso(change.sentAt), patched: iso(change.answeredAt), patchMs: change.answeredAt - change.sentAt, firstNew, lastOld, keptOld, first: got.first, calls: change.calls }),
+        contentType: 'application/json',
       })
-    } finally {
-      forwards.forEach((f) => f.close())
-      await request.delete(`/api/v1/clusters/${id}`, { headers: admin, failOnStatusCode: false })
-    }
-    const change = got.change!
-    const fromOld = (text: string) => !asLimited(text) && text.includes(nodes[0])
-    const callsOf = (pod: string) => change.calls.filter((c) => c.target === pod)
-    const firstNew = Object.fromEntries(pods.map((pod) => [pod, callsOf(pod).find((c) => asLimited(c.text))?.at ?? null]))
-    const lastOld = Object.fromEntries(pods.map((pod) => [pod, callsOf(pod).filter((c) => fromOld(c.text)).pop()?.at ?? null]))
-    const keptOld = pods.filter((pod) => callsOf(pod).some((c) => c.at > 0 && fromOld(c.text)))
-    const oldAfter = change.calls.filter((c) => firstNew[c.target] !== null && c.at > firstNew[c.target]! && fromOld(c.text))
-    const late = change.calls.filter((c) => c.at > 10_000 && !asLimited(c.text))
-    test.info().attach('tool-answers-per-replica.json', {
-      body: JSON.stringify({ patchSent: iso(change.sentAt), patched: iso(change.answeredAt), patchMs: change.answeredAt - change.sentAt, firstNew, lastOld, keptOld, first: got.first, calls: change.calls }),
-      contentType: 'application/json',
+      if (outage) test.info().attach('timeline.json', { body: JSON.stringify({ redisGone: iso(outage.offAt), patchSent: iso(change.sentAt), patched: iso(change.answeredAt), redisBack: iso(outage.onAt), redisAtPatch: got.redisAtPatch }, null, 2), contentType: 'application/json' })
+      if (redisDown) expect(got.redisAtPatch, 'Redis pods and ready endpoints right before the change').toEqual({ pods: 0, endpoints: 0 })
+      for (const pod of pods) {
+        expect(firstNew[pod], `${pod} answered as ${limitedUser} (ms after the PATCH's answer)`).not.toBeNull()
+        expect(firstNew[pod]!, `${pod}: ms from the PATCH's answer to its first answer as ${limitedUser}`).toBeLessThanOrEqual(10_000)
+        expect(callsOf(pod).filter((c) => c.at > 10_000).length, `${pod}: calls after the first 10 s`).toBeGreaterThan(4)
+      }
+      expect(oldAfter.map((c) => `${c.target} +${c.at}ms`), 'answers from the admin kubeconfig on a replica after it had answered as the ServiceAccount').toEqual([])
+      expect(late.map((c) => `${c.target} +${c.at}ms ${c.text.slice(0, 80)}`), `answers not refused as ${limitedUser} later than 10 s after the change`).toEqual([])
+      // what the Redis-stopped case is for: auth-service's call drops one replica's keep, and no notice reaches the others
+      if (redisDown) expect(keptOld.length, `replicas that answered from the admin kubeconfig after the PATCH's answer (${keptOld.join(', ')}): all but the one auth-service called`).toBe(pods.length - 1)
     })
-    test.info().attach('timeline.json', { body: JSON.stringify({ redisGone: iso(outage!.offAt), patchSent: iso(change.sentAt), patched: iso(change.answeredAt), redisBack: iso(outage!.onAt), redisAtPatch: got.redisAtPatch }, null, 2), contentType: 'application/json' })
-    expect(got.redisAtPatch, 'Redis pods and ready endpoints right before the change').toEqual({ pods: 0, endpoints: 0 })
-    for (const pod of pods) {
-      expect(firstNew[pod], `${pod} answered as ${limitedUser} (ms after the PATCH's answer)`).not.toBeNull()
-      expect(firstNew[pod]!, `${pod}: ms from the PATCH's answer to its first answer as ${limitedUser}`).toBeLessThanOrEqual(10_000)
-      expect(callsOf(pod).filter((c) => c.at > 10_000).length, `${pod}: calls after the first 10 s`).toBeGreaterThan(4)
-    }
-    expect(oldAfter.map((c) => `${c.target} +${c.at}ms`), 'answers from the admin kubeconfig on a replica after it had answered as the ServiceAccount').toEqual([])
-    expect(late.map((c) => `${c.target} +${c.at}ms ${c.text.slice(0, 80)}`), `answers not refused as ${limitedUser} later than 10 s after the change`).toEqual([])
-    // what this case is for: auth-service's call drops one replica's keep, and no notice reaches the others
-    expect(keptOld.length, `replicas that answered from the admin kubeconfig after the PATCH's answer (${keptOld.join(', ')}): all but the one auth-service called`).toBe(pods.length - 1)
-  })
+  }
 
   test('F-8: Redis off for 60 s, then on — screen reads answer 200 throughout, no server restarts, the cache is in Redis again', async ({ request }) => {
     test.skip(!deploymentExists(REDIS), 'the install runs no Redis (redis.enabled false)')

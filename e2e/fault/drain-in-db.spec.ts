@@ -52,7 +52,8 @@ const LIST_READS = [
 // the 30 s statement_timeout); every read 200 within 30 s of the thaw; no request still waiting 10 s after it (a first
 // line, to be set again from the first run).
 // The drain gives up 5 min after it starts (node_drain.go) and the case removes its PDB only after the freeze, 30 s and
-// the health check's write, so a freeze longer than FREEZE_MAX_SECONDS would end the drain before that.
+// the health check's write, so a freeze longer than FREEZE_MAX_SECONDS would end the drain before that, and so can a
+// freeze past about 145 s when the health check's write comes late in its 150 s.
 const FREEZE_MAX_SECONDS = 180
 const FREEZE_SECONDS = freezeSecondsOf(process.env.E2E_FAULT_FREEZE_SECONDS)
 
@@ -518,7 +519,7 @@ test.describe('drain progress in the database (PR #858)', () => {
           : 'the install runs no postgres Deployment and E2E_FAULT_PG_DOCKER names no container of the external database'
       test.skip(typeof target === 'string', typeof target === 'string' ? target : '')
       const t = target as FreezeTarget
-      test.setTimeout(Math.max(600_000, (seconds + 570) * 1000))
+      test.setTimeout(Math.max(660_000, (seconds + 630) * 1000))
       const token = await login(request)
       const headers = bearer(token)
       const ns = `e2e-w6-pgfreeze${seconds}-${STAMP}`
@@ -568,7 +569,8 @@ test.describe('drain progress in the database (PR #858)', () => {
         // the health check writes clusters.health_status again (the replica holding its lock still does)
         let healthAt = 0
         if (interval > 0 && sql) {
-          while (Date.now() - thawAt < (interval + 30) * 1000) {
+          // two intervals: a sweep that finds the lock's connection dead writes nothing, the next one does
+          while (Date.now() - thawAt < (2 * interval + 30) * 1000) {
             if (Number(psql(`SELECT count(*) FROM clusters WHERE last_healthcheck_at > '${dbThaw}'::timestamp`)) > 0) { healthAt = Date.now(); break }
             await sleep(2_000)
           }

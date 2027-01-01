@@ -129,10 +129,12 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - Q-52 (20 s, then 30 s, with a drain open through the gateway): the drain never reads `interrupted` while or after
   PostgreSQL is frozen and ends `success` once its PDB is removed; restarts 0 (PostgreSQL included); every read 200
   within 30 s of the thaw; no read still unanswered 10 s after the thaw (a first line, to be set again from the first
-  run); `clusters.last_healthcheck_at` written after the thaw within the health check interval + 30 s.
+  run); `clusters.last_healthcheck_at` written after the thaw within two health check intervals + 30 s (150 s by
+  default: a sweep that finds the lock's connection dead writes nothing, so the first write can come one interval later).
   `E2E_FAULT_FREEZE_SECONDS` replaces 20 and 30 with its own seconds, comma-separated, whole, 1 to 180 (e.g. `45`, past
   the 30 s `statement_timeout` of `postgresql.sessionLimits`); a freeze longer than 180 s would outlast the drain's
-  5 minutes before the case removes its PDB.
+  5 minutes before the case removes its PDB, and so can a freeze past about 145 s when the health check's write comes
+  late in its 150 s.
 - Depends on: `node_drains` (migration 00025 of #858), the 5 s heartbeat / 20 s stale rule, `cordoned_nodes` in
   `GET /api/v1/nodes/{name}/drain/status`, `audit.failClosed` (refused writes while the audit store is down); for
   W6-1 the recording heartbeat of #851, the `k8s.session.end` row and k8s-service's SIGTERM log line; for Q-52 the
@@ -168,15 +170,18 @@ the gateway `E2E_BASE_URL` (default `http://localhost:30080`).
 - tool-server answers from the new kubeconfig (kubectl's Forbidden naming the ServiceAccount) on every call later than
   10 s after the change, with the change notice and with Redis stopped (no notice): right before the change
   Redis has no pod, terminating ones included, and no ready endpoint. Before the change every call lists a node the
-  API lists with the admin kubeconfig. The calls start when the PATCH is sent; `tool-answers.json` has when it was sent
+  API lists with the admin kubeconfig, and so does one call to each tool-server pod through a port-forward of its own
+  (the Service may give all its calls to one pod). The calls start when the PATCH is sent; `tool-answers.json` has when it was sent
   and answered.
 - These two cases call through the Service, and ai-service keeps its connection, so they may reach one replica only;
   on one replica (shape `s1`) auth-service's call drops the kubeconfig at once, also with Redis stopped. The keep per
   replica (shape `s2`) calls each tool-server pod's `/tools/call` through a port-forward of its own, its first call
-  right before the change (the cluster is new to it, so it fetches the admin kubeconfig and keeps it 10 s), with Redis
-  stopped: every pod answers as the ServiceAccount within 10 s of the PATCH's answer and on every call after 10 s (more
-  than four each), none lists nodes again after it did, and all pods but one — the one auth-service called — list nodes
-  after the PATCH's answer (`tool-answers-per-replica.json`: `firstNew`, `lastOld` and `keptOld` per pod).
+  right before the change (the cluster is new to it, so it fetches the admin kubeconfig and keeps it 10 s), once with
+  Redis stopped and once with Redis on: every pod answers as the ServiceAccount within 10 s of the PATCH's answer and on
+  every call after 10 s (more than four each), and none lists nodes again after it did. With Redis stopped, all pods but
+  one — the one auth-service called — also list nodes after the PATCH's answer; with Redis on the change notice reaches
+  every pod, so that line is not held (`tool-answers-per-replica.json`: `firstNew`, `lastOld` and `keptOld` per pod).
+  The Redis-on case also passes when the notice never arrives, since the 10 s keep runs out by itself.
 - F-8: every screen read answers 200 while Redis is off for 60 s (from the moment its last pod is gone) and while it
   comes back, no restart of the pods that stayed, and a read of the Helm release list puts a
   `kubeast:cache:helm|releases|` key in Redis within 20 s, before the outage and after it. A k8s-service connected to
