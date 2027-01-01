@@ -345,7 +345,7 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 		return nil, false, &StillReading{}
 	}
 	// an allow asked before the reads is asked again, so its kept answer still ends within the minute (accessCheckTTL)
-	if ok, err := s.mayList(ctx, b, "events", namespace); err != nil || !ok {
+	if ok, err := s.mayList(atHead(ctx), b, "events", namespace); err != nil || !ok {
 		return nil, false, nil
 	}
 	// the Timeline's list with no selector is made of the followed events where they are (follow.go)

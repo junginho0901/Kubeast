@@ -156,7 +156,7 @@ func (s *Service) mayListAsked(ctx context.Context, b *clientBundle, group, reso
 			return false, err.(error)
 		}
 	}
-	return s.mayListGroup(ctx, b, group, resource, namespace)
+	return s.mayListGroup(atHead(ctx), b, group, resource, namespace)
 }
 
 // askTimelineChecks asks, all at once, the access checks the reads of a limited grant's namespaces make for each of

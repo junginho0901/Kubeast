@@ -42,7 +42,7 @@ func newLineSim(qps float32, burst int) *lineSim {
 
 // ask is a request coming now: nil when it went at once.
 func (s *lineSim) ask(class turnClass, again bool) *turnWaiter {
-	return s.l.arrive(s.now, again, class)
+	return s.l.arrive(s.now, again, false, class)
 }
 
 // screenWaited is the line as after a screen's request waited in it.
