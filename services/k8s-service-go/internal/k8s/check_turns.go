@@ -67,7 +67,8 @@ func classOf(ctx context.Context) turnClass {
 
 var (
 	// backEvery: while the front keeps the line full, one token in this many still goes behind it, so that nothing
-	// waits for ever. At 100 a second that is 2 a second: a graph's 160 requests take 80 s at the very worst.
+	// waits for ever. At 100 a second that is 2 a second, 0.5 of them a large graph's while the applications' requests
+	// wait too (appsPerGraph): one graph's 160 requests then take 320 s.
 	backEvery = 50
 	// Once a request of the front waited longer than reserveAfterWait, those behind leave it half the burst for reserveFor.
 	// A line with room for everyone holds nothing back.
