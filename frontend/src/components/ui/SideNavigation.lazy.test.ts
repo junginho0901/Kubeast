@@ -70,3 +70,15 @@ describe('a lazy line under a sidebar entry', () => {
     expect(m!.find('the-page')).not.toBeNull()
   })
 })
+
+describe('with reduced motion', () => {
+  it('turns the colour transition off on an entry and on a group heading', async () => {
+    await draw(1440)
+    const heading = m!.findAll((n) => n.attributes?.['aria-controls'] === 'sidenav-group-observability' && n.attributes?.['aria-expanded'] !== undefined)[0]
+    for (const node of [m!.find('nav-dashboards')!, heading]) {
+      const classes = String(m!.props(node).className).split(' ')
+      expect(classes).toContain('transition-colors')
+      expect(classes).toContain('motion-reduce:transition-none')
+    }
+  })
+})

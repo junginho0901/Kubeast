@@ -232,6 +232,11 @@ describe('logs', () => {
 })
 
 describe('text', () => {
+  it('links an address a person wrote as letters in a text panel', () => {
+    const html = draw(TextPanel, { kind: 'text', options: { mode: 'markdown', content: 'see www.a.example' } }, result([]))
+    expect(html).toContain('href="http://www.a.example"')
+  })
+
   it('draws Markdown with the variables written in, and nothing that acts from HTML or a script address', () => {
     const content = '**$ns** status\n\n<script>globalThis.hit = 1</script>\n\n<img src=x onerror="globalThis.hit=1">\n\n[run](javascript:alert(1)) [docs](https://example.test/d)'
     const scope = { variables: [{ name: 'ns', kind: 'custom', value: ['web'], text: ['web'], options: ['web'] }], fromMs: FROM, toMs: TO, interval: '', intervalMs: 0 }

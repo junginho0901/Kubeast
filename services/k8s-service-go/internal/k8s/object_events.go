@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -55,15 +56,16 @@ func eventListConcurrency() int {
 }
 
 // objectEvents lists the events about an object as kubectl describe finds them (name and kind, namespace "" when cluster-scoped): one read as kubeast:cache for everyone whose identity may list events there, else as the caller, in its turn: a review that refuses or fails, or kubeast:cache refused there within the last minute.
+// Where the Timeline follows the cluster's events, those of a namespaced object are taken of that table instead of the
+// read, behind the same review.
 func (s *Service) objectEvents(ctx context.Context, namespace, kind, name string) (*corev1.EventList, error) {
 	b := s.bundleForCtx(ctx)
 	if b == nil || b.clientset == nil {
 		return nil, errNotLoaded
 	}
-	selector := fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=%s", name, kind)
 	limited, cancel := context.WithTimeout(ctx, eventsWait)
 	defer cancel()
-	list, err := s.listObjectEvents(limited, b, namespace, selector)
+	list, err := s.listObjectEvents(limited, b, namespace, kind, name)
 	// a request that has ended itself keeps the words of its own end
 	if err != nil && ctx.Err() == nil && limited.Err() != nil {
 		return nil, ErrEventsNotRead
@@ -72,10 +74,15 @@ func (s *Service) objectEvents(ctx context.Context, namespace, kind, name string
 }
 
 // listObjectEvents is objectEvents' list within ctx.
-func (s *Service) listObjectEvents(ctx context.Context, b *clientBundle, namespace, selector string) (*corev1.EventList, error) {
+func (s *Service) listObjectEvents(ctx context.Context, b *clientBundle, namespace, kind, name string) (*corev1.EventList, error) {
+	selector := fmt.Sprintf("involvedObject.name=%s,involvedObject.kind=%s", name, kind)
 	if b.cacheClient != nil && !eventsRefusedTo(b, namespace) {
 		// a review the cluster did not answer says nothing of the caller's rights: its own list answers, as before the review
 		if ok, err := s.mayList(ctx, b, "events", namespace); err == nil && ok {
+			if t := b.follows.eventsNow(); t != nil && tableAnswers(namespace, kind, name) {
+				accesstrail.Cached(ctx, "events of the object (read as "+overviewCacheUser+")")
+				return &corev1.EventList{Items: t.about(namespace, kind, name)}, nil
+			}
 			list, err := s.sharedObjectEvents(ctx, b, namespace, selector)
 			if !apierrors.IsForbidden(err) {
 				return list, err
@@ -89,6 +96,12 @@ func (s *Service) listObjectEvents(ctx context.Context, b *clientBundle, namespa
 	}
 	defer release()
 	return b.clientset.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{FieldSelector: selector})
+}
+
+// tableAnswers says whether the followed events answer as the list would: a namespaced object (the table is by
+// namespace), with a name and kind a field selector takes as they are.
+func tableAnswers(namespace, kind, name string) bool {
+	return namespace != "" && !strings.ContainsAny(name+kind, `,=\`)
 }
 
 // eventsRefusedTo says whether kubeast:cache was refused namespace's events within the last minute.

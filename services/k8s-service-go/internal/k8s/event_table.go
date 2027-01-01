@@ -8,6 +8,7 @@ import (
 	"time"
 	"unique"
 
+	"github.com/google/uuid"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -16,26 +17,53 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/eventtime"
 )
 
-// followedRowBytes is about what one row holds beside its names and message.
-const followedRowBytes = 216
+// followedRowBytes is about what one row holds beside its text. The index the drawers ask is not counted: they ask
+// only where it has room (eventsNow).
+const followedRowBytes = 248
 
 // eventMadeFor is how long an answer made of the table is given to everyone.
 var eventMadeFor = time.Second
 
-// followedRow is what of an event the Timeline reads, short: an event held whole is about five times as large.
+// followedRow is what of an event the Timeline and a drawer read, short: an event held whole is about five times as
+// large.
 type followedRow struct {
 	version                  uint64
 	first, last, created     int64 // seenAt; created only with no last
 	count                    int32
 	nameLen, objectLen       uint16
-	text                     string // the event's name, the object's name and the message
+	uidLen                   uint16    // of the UID in text; 0: id holds it, or there is none
+	id                       uuid.UUID // the involved object's UID where it is one as written
+	text                     string    // the event's name, the object's name, the message and the object's UID
 	typ, reason, source      unique.Handle[string]
 	kind, apiVersion, object unique.Handle[string] // object: the involved object's namespace
+	fieldPath                unique.Handle[string]
 }
 
 func (r *followedRow) bytes() int64 { return followedRowBytes + int64(len(r.text)) }
 
 func (r *followedRow) name() string { return r.text[:r.nameLen] }
+
+func (r *followedRow) objectName() string { return r.text[r.nameLen : int(r.nameLen)+int(r.objectLen)] }
+
+func (r *followedRow) message() string {
+	return r.text[int(r.nameLen)+int(r.objectLen) : len(r.text)-int(r.uidLen)]
+}
+
+// uid is the involved object's.
+func (r *followedRow) uid() types.UID {
+	if r.id != uuid.Nil {
+		return types.UID(r.id.String())
+	}
+	return types.UID(r.text[len(r.text)-int(r.uidLen):])
+}
+
+// splitUID holds a UID written as a UUID prints in 16 bytes, and any other as text.
+func splitUID(uid string) (uuid.UUID, string) {
+	if id, err := uuid.Parse(uid); err == nil && id != uuid.Nil && id.String() == uid {
+		return id, ""
+	}
+	return uuid.Nil, uid
+}
 
 // at is when the event was last seen (eventTimestamp).
 func (r *followedRow) at() int64 {
@@ -57,12 +85,11 @@ func timeOf(at int64) metav1.Time {
 
 // event is the event as far as the Timeline reads one (timelineEventRow, eventTimestamp).
 func (r *followedRow) event() corev1.Event {
-	end := int(r.nameLen) + int(r.objectLen)
 	e := corev1.Event{
-		InvolvedObject: corev1.ObjectReference{Kind: r.kind.Value(), Namespace: r.object.Value(), APIVersion: r.apiVersion.Value(), Name: r.text[r.nameLen:end]},
+		InvolvedObject: corev1.ObjectReference{Kind: r.kind.Value(), Namespace: r.object.Value(), APIVersion: r.apiVersion.Value(), Name: r.objectName()},
 		Type:           r.typ.Value(),
 		Reason:         r.reason.Value(),
-		Message:        r.text[end:],
+		Message:        r.message(),
 		Source:         corev1.EventSource{Component: r.source.Value()},
 		FirstTimestamp: timeOf(r.first),
 		LastTimestamp:  timeOf(r.last),
@@ -91,6 +118,21 @@ type eventTable struct {
 type followedRows struct {
 	rows map[types.UID]*followedRow
 	made madeWindow
+	// byObject is rows by what they are about, made at most once a second, when a drawer asks (about)
+	byObject map[objectKey][]*followedRow
+	byAt     time.Time
+}
+
+type objectKey struct {
+	kind unique.Handle[string]
+	name string
+}
+
+// dropStaleIndex lets go of an index that would be made again anyway, so it does not keep the rows replaced or removed.
+func (n *followedRows) dropStaleIndex() {
+	if n.byObject != nil && keptNow().Sub(n.byAt) >= eventMadeFor {
+		n.byObject = nil
+	}
 }
 
 type madeWindow struct {
@@ -128,16 +170,18 @@ func (t *eventTable) put(o runtime.Object) {
 	}
 	first, last, count := eventtime.Seen(e)
 	name, object := e.Name, e.InvolvedObject.Name
+	id, uid := splitUID(string(e.InvolvedObject.UID))
 	r := &followedRow{
 		version: version, first: seenAt(first), last: seenAt(last), created: noTime, count: count,
-		nameLen: uint16(len(name)), objectLen: uint16(len(object)),
-		text:       strings.Join([]string{name, object, e.Message}, ""),
+		nameLen: uint16(len(name)), objectLen: uint16(len(object)), uidLen: uint16(len(uid)), id: id,
+		text:       strings.Join([]string{name, object, e.Message, uid}, ""),
 		typ:        unique.Make(e.Type),
 		reason:     unique.Make(e.Reason),
 		source:     unique.Make(e.Source.Component),
 		kind:       unique.Make(e.InvolvedObject.Kind),
 		apiVersion: unique.Make(e.InvolvedObject.APIVersion),
 		object:     unique.Make(e.InvolvedObject.Namespace),
+		fieldPath:  unique.Make(e.InvolvedObject.FieldPath),
 	}
 	if last.IsZero() {
 		r.created = seenAt(e.CreationTimestamp.Time)
@@ -149,6 +193,7 @@ func (t *eventTable) put(o runtime.Object) {
 	}
 	t.held += r.bytes()
 	ns.rows[e.UID] = r
+	ns.dropStaleIndex()
 }
 
 func (t *eventTable) drop(o runtime.Object) {
@@ -169,6 +214,7 @@ func (t *eventTable) drop(o runtime.Object) {
 		delete(ns.rows, e.UID)
 		t.rows--
 		t.held -= old.bytes()
+		ns.dropStaleIndex()
 		if len(ns.rows) == 0 {
 			delete(t.namespaces, e.Namespace)
 		}
@@ -292,4 +338,34 @@ func windowOfRows(names []string, namespaces []*followedRows) *eventWindow {
 		corev1.EventTypeWarning: {newest: warning.events(), seen: w.seen, warnings: w.warnings},
 	}
 	return w
+}
+
+// about is the events of namespace about the object of kind and name, in the order a list of them has (by name), with
+// what a drawer reads of them.
+func (t *eventTable) about(namespace, kind, name string) []corev1.Event {
+	key := objectKey{unique.Make(kind), name}
+	t.mu.Lock()
+	var rows []*followedRow
+	if ns := t.namespaces[namespace]; ns != nil {
+		ns.dropStaleIndex()
+		if ns.byObject == nil {
+			ns.byObject, ns.byAt = map[objectKey][]*followedRow{}, keptNow()
+			for _, r := range ns.rows {
+				of := objectKey{r.kind, r.objectName()}
+				ns.byObject[of] = append(ns.byObject[of], r)
+			}
+		}
+		rows = ns.byObject[key]
+	}
+	t.mu.Unlock()
+	// a row is never changed once in the table, only replaced
+	rows = slices.Clone(rows)
+	slices.SortFunc(rows, func(a, b *followedRow) int { return strings.Compare(a.name(), b.name()) })
+	out := make([]corev1.Event, 0, len(rows))
+	for _, r := range rows {
+		e := r.event()
+		e.InvolvedObject.UID, e.InvolvedObject.FieldPath = r.uid(), r.fieldPath.Value()
+		out = append(out, e)
+	}
+	return out
 }

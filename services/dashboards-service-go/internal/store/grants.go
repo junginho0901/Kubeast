@@ -4,6 +4,7 @@ package store
 // dashboard's own, like its teams; what they open is the API's rule (api/access.go).
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -106,31 +107,60 @@ type GrantStore interface {
 
 var _ GrantStore = PG{}
 
-// grantsColumn reads the live rows of a dashboard of the table (or alias) named, with the row itself.
+// grantsColumn reads the live rows of a dashboard of the table (or alias) named, with the row itself. ARRAY, not
+// json_agg: an aggregate is set up at every read, of a dashboard with no row too.
 func grantsColumn(table string) string {
-	return `(SELECT coalesce(json_agg(json_build_object('kind', dg.kind, 'principal', dg.principal, 'origin', dg.origin,
+	return `array_to_json(ARRAY(SELECT json_build_object('kind', dg.kind, 'principal', dg.principal, 'origin', dg.origin,
 		'level', dg.level, 'expires_at', dg.expires_at, 'created_by', dg.created_by, 'created_at', dg.created_at)
-		ORDER BY dg.kind, dg.principal, dg.origin), '[]'::json) FROM dash_dashboard_grants dg
-		WHERE dg.dashboard_id = ` + table + `.id AND (dg.expires_at IS NULL OR dg.expires_at > now()))`
+		FROM dash_dashboard_grants dg WHERE dg.dashboard_id = ` + table + `.id AND (dg.expires_at IS NULL OR dg.expires_at > now())
+		ORDER BY dg.kind, dg.principal, dg.origin))`
 }
 
 // RecentDays is how long the owner is told of an administrator's access and of a transfer over the title.
 const RecentDays = 30
 
-// recentColumn reads the rows of RecentDays that say who opened or transferred the dashboard, ended or not.
-// coalesce keeps origin out of the index condition: with it there PostgreSQL 18 can pick the principal index and search it once per person.
-func recentColumn(table string) string {
-	return `(SELECT coalesce(json_agg(json_build_object('kind', dr.kind, 'principal', dr.principal, 'origin', dr.origin,
-		'level', dr.level, 'expires_at', dr.expires_at, 'created_by', dr.created_by, 'created_at', dr.created_at)
-		ORDER BY dr.created_at DESC, dr.principal), '[]'::json) FROM dash_dashboard_grants dr
-		WHERE dr.dashboard_id = ` + table + `.id AND coalesce(dr.origin, '') IN ('admin', 'transfer')
-		AND dr.created_at > now() - interval '` + fmt.Sprint(RecentDays) + ` days')`
+// givenColumn reads the rows of a dashboard of the table (or alias) named once, in the order of grantsColumn, each
+// saying whether it is live and whether the owner is told of it (RecentDays): givenRead makes its two lists of them.
+func givenColumn(table string) string {
+	return `array_to_json(ARRAY(SELECT json_build_object('kind', dg.kind, 'principal', dg.principal, 'origin', dg.origin,
+		'level', dg.level, 'expires_at', dg.expires_at, 'created_by', dg.created_by, 'created_at', dg.created_at,
+		'live', dg.expires_at IS NULL OR dg.expires_at > now(),
+		'told', dg.origin IN ('admin', 'transfer') AND dg.created_at > now() - interval '` + fmt.Sprint(RecentDays) + ` days')
+		FROM dash_dashboard_grants dg WHERE dg.dashboard_id = ` + table + `.id ORDER BY dg.kind, dg.principal, dg.origin))`
+}
+
+// givenRead is what givenColumn read: the live rows, and those the owner is told of, the newest first, ended or not;
+// each nil when it holds no row.
+func givenRead(raw []byte) (live, recent []Grant, err error) {
+	if len(raw) == 0 || string(raw) == "[]" {
+		return nil, nil, nil
+	}
+	var rows []struct {
+		Grant
+		Live bool `json:"live"`
+		Told bool `json:"told"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, nil, fmt.Errorf("grants of a dashboard: %w", err)
+	}
+	for _, r := range rows {
+		if r.Live {
+			live = append(live, r.Grant)
+		}
+		if r.Told {
+			recent = append(recent, r.Grant)
+		}
+	}
+	slices.SortStableFunc(recent, func(a, b Grant) int {
+		return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), strings.Compare(a.Principal, b.Principal))
+	})
+	return live, recent, nil
 }
 
 // grantsRead is what grantsColumn read: nil for a row nobody is given.
 func grantsRead(raw []byte) ([]Grant, error) {
 	var out []Grant
-	if len(raw) > 0 {
+	if len(raw) > 0 && string(raw) != "[]" {
 		if err := json.Unmarshal(raw, &out); err != nil {
 			return nil, fmt.Errorf("grants of a dashboard: %w", err)
 		}
@@ -160,20 +190,32 @@ func grantsOf(ctx context.Context, q queryer, id string) ([]Grant, error) {
 	return out, rows.Err()
 }
 
-// grantClause is the part of a list's rule that adds the dashboards given to the viewer (the argument user names) or,
-// with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone. level
-// keeps the rows of one level ("" any).
-func grantClause(byTeam, sync bool, user, manage, level string) string {
-	to := `(g.kind = 'user' AND g.principal = ` + user + `)`
+// namesViewer are the two conditions on a grant g that names the viewer (the argument user names) or, with byTeam, one
+// of their teams. The teams are compared as an array and the viewer as a value read once, so that each condition is
+// read from the index by its principals alone: the grants of other teams are not walked through.
+func namesViewer(byTeam, sync bool, user string) []string {
+	names := []string{`g.kind = 'user' AND g.principal = (SELECT ` + user + `)`}
 	if byTeam {
-		to += ` OR (g.kind = 'team' AND g.principal IN (SELECT mine.id::text FROM (` + viewerTeamIDs(sync, user) + `) mine))`
+		names = append(names, `g.kind = 'team' AND g.principal = ANY(ARRAY(SELECT mine.id::text FROM (`+viewerTeamIDs(sync, user)+`) mine))`)
 	}
-	q := ` OR (EXISTS (SELECT 1 FROM dash_dashboard_grants g WHERE g.dashboard_id = dash_dashboards.id
-		AND (g.expires_at IS NULL OR g.expires_at > now()) AND (` + to + `) AND g.origin <> 'admin'`
+	return names
+}
+
+// grantClause is the part of a list's rule that adds the dashboards given to the viewer (the argument user names) or,
+// with byTeam, to one of their teams; an administrator's own access counts on the clusters manage holds alone, so there is
+// none with a manage of "false". level keeps the rows of one level ("" any). Written as IN rather than EXISTS: the same
+// rows, with less to plan and run for each list.
+func grantClause(byTeam, sync bool, user, manage, level string) string {
+	to := strings.Join(namesViewer(byTeam, sync, user), ` OR `)
+	q := ` OR (dash_dashboards.id IN (SELECT g.dashboard_id FROM dash_dashboard_grants g
+		WHERE (g.expires_at IS NULL OR g.expires_at > now()) AND (` + to + `) AND g.origin <> 'admin'`
 	admin := strings.Replace(q, `g.origin <> 'admin'`, `g.origin = 'admin'`, 1)
 	if level != "" {
 		q += ` AND g.level = '` + level + `'`
 		admin += ` AND g.level = '` + level + `'`
+	}
+	if manage == "false" {
+		return q + `))`
 	}
 	return q + `))` + admin + `) AND ` + manage + `)`
 }

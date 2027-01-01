@@ -52,7 +52,7 @@ export default function TextPanel({ panel, writeText }: PanelProps) {
       {mode === 'html' && <p className="mb-1 text-xs text-fg-neutral-muted">{t('dashboards.panel.htmlAsText')}</p>}
       {mode === 'html'
         ? <pre className="whitespace-pre-wrap font-mono text-xs text-fg-neutral">{putValues(text, values)}</pre>
-        : <div className="prose prose-invert prose-sm max-w-none"><AIMarkdown rehypeAfter={[valuesAsWords(values)]}>{text}</AIMarkdown></div>}
+        : <div className="prose prose-invert prose-sm max-w-none"><AIMarkdown linkAddresses rehypeAfter={[valuesAsWords(values)]}>{text}</AIMarkdown></div>}
     </div>
   )
 }

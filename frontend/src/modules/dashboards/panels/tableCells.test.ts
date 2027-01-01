@@ -63,6 +63,12 @@ describe('the Markdown cell', () => {
     expect(html).not.toContain('javascript:')
     expect(html).toContain('table-cell-markdown')
   })
+
+  it('links an address written as letters in a cell a person chose to draw', () => {
+    const cell: Table = { fields: table().fields.map((f) => (f.name === 'note' ? { ...f, values: ['see www.a.example', 'plain'] } : f)) }
+    const html = drawWith(base({ overrides: over('note', { 'custom.cellOptions': { type: 'markdown' } }) }), { ...tables(), tables: [cell] })
+    expect(html).toContain('href="http://www.a.example"')
+  })
 })
 
 describe('tooltip from field', () => {

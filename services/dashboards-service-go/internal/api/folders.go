@@ -135,6 +135,38 @@ func (a *API) folderLists(ctx context.Context, p auth.TokenPayload) ([]store.Fol
 	return m.lists, !m.failed
 }
 
+// folderlessLister is a store that answers a list of an installation with no folder list in one statement.
+type folderlessLister interface {
+	ListWithoutFolders(context.Context, store.ListQuery) ([]store.Summary, string, bool, error)
+}
+
+// listWithoutFolders is q's list when no folder has a list: the store says it in the same trip, and the request then
+// remembers that there is none. answered is false when there are lists and the caller has to ask the list held to them. It is asked before anything of the request reads the lists.
+func (a *API) listWithoutFolders(ctx context.Context, p auth.TokenPayload, q store.ListQuery) (rows []store.Summary, next string, answered bool, err error) {
+	s, can := a.Store.(folderlessLister)
+	_, ok := ctx.Value(folderMemoKey{}).(*folderMemo)
+	if !can || !ok || a.Folders == nil {
+		return nil, "", false, nil
+	}
+	rows, next, free, err := s.ListWithoutFolders(ctx, q)
+	if err != nil {
+		return nil, "", true, err
+	}
+	if !free {
+		return nil, "", false, nil
+	}
+	noFolderLists(ctx, p)
+	return rows, next, true, nil
+}
+
+// noFolderLists remembers for the request that no folder had a list when its dashboard was read, in the same statement:
+// folderLists then asks nothing.
+func noFolderLists(ctx context.Context, p auth.TokenPayload) {
+	if m, ok := ctx.Value(folderMemoKey{}).(*folderMemo); ok {
+		m.once.Do(func() { m.viewer, m.lists = p.UserID, []store.Folder{} })
+	}
+}
+
 // folderTexts is what a list's SQL needs to hold to the folder lists: the folder texts of shared dashboards whose list
 // gives p less than need (hidden), and those under a narrowed list that gives need, whose rows stored as "folder" open
 // (open). Nothing is read while no list narrows.

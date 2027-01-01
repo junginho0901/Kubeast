@@ -55,6 +55,7 @@ type clusterInformers struct {
 	waits   atomic.Int64 // waits for the sync that began, counted for tests
 
 	pods                                                cache.Indexer
+	podWatch                                            podWatch // whether pods is being kept up now
 	namespaces, services, deployments, pvcs, pvs, nodes cache.Store
 	// nodeInformer is the node informer, which the shared node lists follow (FollowNodes), and namespaceInformer the
 	// namespace informer, which the shared namespace lists follow (FollowNamespaces)
@@ -101,6 +102,9 @@ func newClusterInformers(client kubernetes.Interface, idle time.Duration, onStop
 	if sharedNamespaceFeed {
 		f.InformerFor(&corev1.Namespace{}, listedNamespaceInformer)
 	}
+
+	// made first, so the factory's pod informer is this one
+	f.InformerFor(&corev1.Pod{}, followedPodInformer(&ci.podWatch))
 
 	infs := []cache.SharedIndexInformer{
 		f.Core().V1().Pods().Informer(),

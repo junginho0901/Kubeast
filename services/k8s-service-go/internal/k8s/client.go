@@ -520,6 +520,7 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		b.cacheConfig, b.listClient, b.listDynamic = cacheCfg, cacheClient, listOnlyDynamic{d: listDyn}
 	}
 	b.sharesChecks = sharesChecksOn(info.ID)
+	b.keepPagesWhileFollowing()
 	return b, nil
 }
 

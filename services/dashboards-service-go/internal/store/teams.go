@@ -124,9 +124,43 @@ func teamsOf(ctx context.Context, q queryer, id string) ([]TeamRef, error) {
 // teamsColumn reads the teams of a row of the table (or alias) named, with the row itself: NULL for a row not of
 // visibility team, [] for a team one no team of which is left.
 func teamsColumn(table string) string {
-	return `CASE WHEN ` + table + `.visibility = 'team' THEN (SELECT coalesce(json_agg(json_build_object('id', o.id, 'name', o.name, 'type', o.type)
-		ORDER BY o.name, o.id), '[]'::json) FROM dash_dashboard_teams dt JOIN organizations o ON o.id = dt.team_id
-		WHERE dt.dashboard_id = ` + table + `.id) END`
+	return `CASE WHEN ` + table + `.visibility = 'team' THEN array_to_json(ARRAY(SELECT json_build_object('id', o.id, 'name', o.name, 'type', o.type)
+		FROM dash_dashboard_teams dt JOIN organizations o ON o.id = dt.team_id WHERE dt.dashboard_id = ` + table + `.id ORDER BY o.name, o.id)) END`
+}
+
+// teamIDsColumn is teamsColumn with the ids alone, which are what the rules ask: a join is planned at every read, of a
+// dashboard of no team too. nameTeams reads the names.
+func teamIDsColumn(table string) string {
+	return `CASE WHEN ` + table + `.visibility = 'team' THEN array_to_json(ARRAY(SELECT json_build_object('id', dt.team_id)
+		FROM dash_dashboard_teams dt WHERE dt.dashboard_id = ` + table + `.id)) END`
+}
+
+// nameTeams is teams, whose ids were read with their dashboard, with their names, in name order: one that is no longer
+// there is not in it, and none is added.
+func nameTeams(ctx context.Context, q queryer, teams []TeamRef) ([]TeamRef, error) {
+	if len(teams) == 0 {
+		return teams, nil
+	}
+	ids := make([]int, len(teams))
+	for i, t := range teams {
+		ids[i] = t.ID
+	}
+	rows, err := q.Query(ctx, `SELECT id, name, type FROM organizations WHERE id = ANY($1) ORDER BY name, id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TeamRef{}
+	for rows.Next() {
+		var t TeamRef
+		var kind string
+		if err := rows.Scan(&t.ID, &t.Name, &kind); err != nil {
+			return nil, err
+		}
+		t.Source = sourceOf(kind)
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }
 
 // teamsRead is what teamsColumn read: nil for NULL, else the teams, never nil.

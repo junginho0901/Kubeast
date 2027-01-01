@@ -334,6 +334,8 @@ func parseAppNames(k appMemberKind, names []string) ([]memberRef, error) {
 
 // GetAppMembers is which application each object of the list is in.
 func (s *Service) GetAppMembers(ctx context.Context, q AppMembersQuery) (*AppMembers, error) {
+	// as the applications' screens (turnClass)
+	ctx = behind(ctx, turnBehind)
 	kind, ok := appMemberKinds[q.Resource]
 	if !ok {
 		return nil, badInput("resource is not one the application filter is on")

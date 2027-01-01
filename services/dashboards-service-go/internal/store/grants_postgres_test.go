@@ -70,8 +70,13 @@ func TestPostgres_GrantsAreReadWithEveryRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("Head", head.Grants)
-	rows, _, _ := s.List(ctx, ListQuery{Viewer: "u1", Clusters: every, Limit: 10})
-	check("List", rows[0].Grants)
+	// a list's row holds the lines that name its viewer or a team of theirs, no other's
+	for _, viewer := range []struct{ id, principal string }{{"u2", "u2"}, {"m1", infra}} {
+		rows, _, err := s.List(ctx, ListQuery{Viewer: viewer.id, Clusters: every, Limit: 10, ByTeam: true})
+		if err != nil || len(rows) != 1 || len(rows[0].Grants) != 1 || rows[0].Grants[0].Principal != viewer.principal {
+			t.Errorf("the list of %s = %+v %v", viewer.id, rows, err)
+		}
+	}
 	if err := s.RecentTouch(ctx, "u2", id); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +84,10 @@ func TestPostgres_GrantsAreReadWithEveryRow(t *testing.T) {
 	if err != nil || len(recent) != 1 {
 		t.Fatalf("recent = %v %v", recent, err)
 	}
-	check("RecentList", recent[0].Grants)
+	// as a list's row: the lines that name its reader, no other's
+	if g := recent[0].Grants; len(g) != 1 || g[0].Principal != "u2" || g[0].Level != LevelEdit || g[0].Origin != OriginShare {
+		t.Errorf("RecentList reads grants %+v", g)
+	}
 	heads, err := s.PlaylistHeads(ctx, []string{id})
 	if err != nil {
 		t.Fatal(err)

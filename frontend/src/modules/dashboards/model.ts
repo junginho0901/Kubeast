@@ -3,6 +3,7 @@
 // optional where the Go field is omitempty. What the screens do not read stays in the document as it came.
 
 import type { EditAccess, EditFacts } from './access'
+import type { FolderSummary } from './folders'
 
 export const API_VERSION = 'kubeast.io/dashboards/v1alpha1'
 export const GRID_COLUMNS = 24
@@ -351,6 +352,8 @@ export interface DashboardList {
   next?: string
   // the service could not read the person's teams: team dashboards are not in the list
   teams_unread?: boolean
+  // [] when no folder has a permission list: GET /folders is then not asked
+  folders?: FolderSummary[]
 }
 
 // A problem the service found in a document, at its JSON path (spec.panels.cpu.queries[0].expr).
