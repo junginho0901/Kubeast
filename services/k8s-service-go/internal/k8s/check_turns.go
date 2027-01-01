@@ -10,7 +10,8 @@ import (
 	"k8s.io/client-go/util/flowcontrol"
 )
 
-// passOverLimit is the longest an access check asked again lets later requests go first: 1 000 first checks at 100 a second.
+// passOverLimit is the longest an access check asked again lets other screens' later requests go first: 1 000 first checks
+// at 100 a second. It goes before a large graph's requests that came after it.
 var passOverLimit = 10 * time.Second
 
 type askedAgainKey struct{}
@@ -25,7 +26,8 @@ func isAskedAgain(ctx context.Context) bool {
 	return again
 }
 
-// turnClass is what a request is in the line. The front is every screen's request, a check asked again among them. The
+// turnClass is what a request is in the line. The front is every screen's request, a check asked again among them: that
+// one lets only other screens' first requests pass it, and no request of a large graph that came after it. The
 // applications' access checks (turnBehind) and the pages past the first of a list they read as a person (turnAppPages)
 // always wait behind it, so a screen does not wait behind the hundreds of them. A large graph's pods' pages and other
 // lists wait behind too only while those of the applications fill the line (standsBehind); else they are in the front,
@@ -87,7 +89,8 @@ var (
 	reserveFor       = 3 * time.Minute
 )
 
-// turnLimiter is client-go's token bucket at the same rate and burst that gives a token to checks asked again only when nothing else waits or they waited passOverLimit,
+// turnLimiter is client-go's token bucket at the same rate and burst that gives a token to checks asked again only when no
+// screen's first request waits, no large graph's request that came before them does, or they waited passOverLimit,
 // and to the requests behind (turnClass) when the front does not wait. Of the front, those atHead go first.
 type turnLimiter struct {
 	qps    float32
@@ -422,6 +425,11 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 			q = &l.again
 		case now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before((*q)[0].since):
 			q = &l.again
+		case (*q)[0].class != turnFront && l.again[0].since.Before((*q)[0].since):
+			// a large graph's request does not go before a check that came first; the screens' new requests go before both
+			if q = &l.first; len(*q) == 0 {
+				q = &l.again
+			}
 		}
 		if len(*q) == 0 {
 			return nil

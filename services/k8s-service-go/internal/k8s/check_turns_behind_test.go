@@ -818,15 +818,17 @@ func TestAReadBehindGivesItsPlaceUpByTime(t *testing.T) {
 }
 
 // With no request of the applications' screens, a large graph's requests are given their tokens in the order of a line
-// with no classes, as 0.9.2 gave them.
+// with no classes, as 0.9.2 gave them, but for checks asked again: none of the graph's goes before one that came first,
+// as some do in a line with no classes.
 func TestWithNoApplicationsScreensTheLineIsAsWithoutClasses(t *testing.T) {
-	order := func(classes [3]turnClass) (got []int) {
+	// againAt is whether the request i is a check asked again: some of the screens' own requests are.
+	againAt := func(i int) bool { return i%3 == 0 && i%7 == 3 }
+	order := func(classes [3]turnClass, again func(int) bool) (got []int) {
 		s := newLineSim(100, 5)
 		came := map[*turnWaiter]int{}
 		for i := range 600 {
 			s.now = s.now.Add(time.Microsecond) // no two come at once
-			// of the screens' own requests some are checks asked again
-			if w := s.ask(classes[i%3], i%3 == 0 && i%7 == 3); w != nil {
+			if w := s.ask(classes[i%3], again(i)); w != nil {
 				came[w] = i
 			} else {
 				got = append(got, i)
@@ -844,12 +846,33 @@ func TestWithNoApplicationsScreensTheLineIsAsWithoutClasses(t *testing.T) {
 		for _, w := range s.order {
 			got = append(got, came[w])
 		}
+		if len(got) != 600 {
+			t.Fatalf("%d given", len(got))
+		}
 		return got
 	}
-	want := order([3]turnClass{turnFront, turnFront, turnFront})
-	got := order([3]turnClass{turnFront, turnGraphPages, turnGraphLists})
-	if len(want) != 600 || !slices.Equal(got, want) {
-		t.Fatalf("%d and %d given, or not in the order of a line with no classes", len(got), len(want))
+	oneLine := [3]turnClass{turnFront, turnFront, turnFront}
+	classed := [3]turnClass{turnFront, turnGraphPages, turnGraphLists}
+
+	never := func(int) bool { return false }
+	if !slices.Equal(order(classed, never), order(oneLine, never)) {
+		t.Fatal("not in the order of a line with no classes")
+	}
+
+	// passed counts the graph's requests given before a check asked again that came before them
+	passed := func(got []int) (n int) {
+		for at, i := range got {
+			if i%3 != 0 && slices.ContainsFunc(got[at+1:], func(j int) bool { return j < i && againAt(j) }) {
+				n++
+			}
+		}
+		return n
+	}
+	if n := passed(order(classed, againAt)); n != 0 {
+		t.Errorf("%d of the graph's requests went before a check asked again that came first", n)
+	}
+	if passed(order(oneLine, againAt)) == 0 {
+		t.Error("nothing went before a check asked again in a line with no classes: the order tells nothing")
 	}
 }
 
