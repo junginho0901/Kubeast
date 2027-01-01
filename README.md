@@ -25,7 +25,7 @@ With Kubeast you can:
 ## Quick start
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.2 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.3 \
   --namespace kubeast --create-namespace
 ```
 
@@ -38,6 +38,7 @@ The default k8s-service memory limit is 768 Mi. If hundreds of accounts will use
 | Document | Contents |
 | --- | --- |
 | [Installation and first setup](docs/getting-started.md) | 3 install methods, uninstall, first access, connecting a cluster, turning on AI |
+| [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) | What to check beforehand, the database from schema 68 to 79, what changes and rolling back |
 | [Upgrading from 0.9.x to 0.9.2](docs/upgrade-0.9.2.md) | What to do, the target cluster RBAC to re-apply, changed answers for scripts and MCP clients, hidden ConfigMap values, the Helm hook time limit, the database from schema 61 to 68, rolling back |
 | [Upgrading from 0.9.0 to 0.9.1](docs/upgrade-0.9.1.md) | No value and no database change; what to check in saved dashboards, silences and log label names, and rollback |
 | [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) | The dashboards module (off by default), turning it on, the database from schema 43 to 61, the roles, rolling back |
