@@ -374,8 +374,10 @@ func TestASilentWatchLeavesTheTableToTheTimeline(t *testing.T) {
 		t.Errorf("a second on: listed %v, %s", lists, got)
 	}
 
-	// a clock set back
-	l.clock.advance(-time.Minute)
+	// a clock set back behind the last change, long after the watch spoke up again
+	l.clock.advance(10 * time.Second)
+	l.beat(t)
+	l.clock.advance(-5 * time.Second)
 	if _, lists := ask(); len(lists) != 1 {
 		t.Errorf("the last change ahead of the clock: listed %v", lists)
 	}
