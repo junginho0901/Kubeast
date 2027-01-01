@@ -61,6 +61,22 @@ func New(pool *pgxpool.Pool, key int64) *Lock {
 // held lock is checked with a ping of its connection; a connection that fails
 // is closed, which gives the lock up, and the next call tries again.
 func (l *Lock) Held(ctx context.Context) bool {
+	held, _ := l.try(ctx)
+	return held
+}
+
+// HeldRejoining is Held, but a call that finds its connection dead connects again and tries the lock once more.
+// The server grants it only while no other session holds it.
+func (l *Lock) HeldRejoining(ctx context.Context) bool {
+	held, lost := l.try(ctx)
+	if lost {
+		held, _ = l.try(ctx)
+	}
+	return held
+}
+
+// try is one call of Held; lost says it had a connection and found it dead.
+func (l *Lock) try(ctx context.Context) (held, lost bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
@@ -70,7 +86,7 @@ func (l *Lock) Held(ctx context.Context) bool {
 		c, err := l.connect(ctx)
 		if err != nil {
 			slog.Debug("pglock: connect", "key", l.key, "err", err)
-			return false
+			return false, false
 		}
 		l.conn = c
 	}
@@ -78,18 +94,18 @@ func (l *Lock) Held(ctx context.Context) bool {
 		if err := l.conn.Ping(ctx); err != nil {
 			slog.Warn("pglock: lost the lock's connection", "key", l.key, "err", err)
 			l.drop()
-			return false
+			return false, true
 		}
-		return true
+		return true, false
 	}
 	var ok bool
 	if err := l.conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, l.key).Scan(&ok); err != nil {
 		slog.Debug("pglock: try", "key", l.key, "err", err)
 		l.drop()
-		return false
+		return false, true
 	}
 	l.held = ok
-	return ok
+	return ok, false
 }
 
 // Close gives the lock up and closes its connection.

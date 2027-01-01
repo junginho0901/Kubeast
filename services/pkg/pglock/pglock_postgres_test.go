@@ -91,3 +91,58 @@ func TestPostgresTheLockConnectionHasKeepalives(t *testing.T) {
 		t.Fatalf("keepalives idle %s, interval %s, count %s; want 10, 5, 3", idle, interval, count)
 	}
 }
+
+// end ends the server's session of l's connection, as a database restart does, and waits until it is gone.
+func end(t *testing.T, p *pgxpool.Pool, l *Lock) {
+	t.Helper()
+	var ended bool
+	if err := p.QueryRow(context.Background(), `SELECT pg_terminate_backend($1, 5000)`, int32(l.conn.PgConn().PID())).
+		Scan(&ended); err != nil || !ended {
+		t.Fatalf("the lock's session was not ended: %v %v", ended, err)
+	}
+}
+
+// A holder whose connection died takes the lock again in the same call.
+func TestPostgresAHolderThatLostItsConnectionTakesTheLockAtOnce(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	const key int64 = 0x6b62746573747261
+	a, b := New(p, key), New(p, key)
+	t.Cleanup(a.Close)
+	t.Cleanup(b.Close)
+	if !a.HeldRejoining(ctx) || b.HeldRejoining(ctx) {
+		t.Fatal("of two processes the first did not hold the lock alone")
+	}
+	end(t, p, a)
+	if !a.HeldRejoining(ctx) {
+		t.Fatal("the call that found the connection dead did not take the lock again")
+	}
+	if b.HeldRejoining(ctx) {
+		t.Fatal("two processes hold the lock")
+	}
+	// the other's own connection dies: it connects again and is still refused
+	end(t, p, b)
+	if b.HeldRejoining(ctx) || !a.HeldRejoining(ctx) {
+		t.Fatal("the lock moved to a process whose connection died while it was held")
+	}
+}
+
+// A holder that lost the lock to another process is told it does not hold it.
+func TestPostgresAHolderWhoseLockWasTakenDoesNotHoldIt(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	const key int64 = 0x6b62746573747262
+	a, b := New(p, key), New(p, key)
+	t.Cleanup(a.Close)
+	t.Cleanup(b.Close)
+	if !a.HeldRejoining(ctx) {
+		t.Fatal("a process alone did not take the lock")
+	}
+	end(t, p, a)
+	if !b.HeldRejoining(ctx) {
+		t.Fatal("the other did not take the lock its holder lost")
+	}
+	if a.HeldRejoining(ctx) {
+		t.Fatal("the old holder says it holds a lock the other has")
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
@@ -29,7 +30,7 @@ func (h *healthRows) UpdateHealth(_ context.Context, id cluster.ID, status strin
 
 type lockAnswer bool
 
-func (l lockAnswer) Held(context.Context) bool { return bool(l) }
+func (l lockAnswer) HeldRejoining(context.Context) bool { return bool(l) }
 
 // Every replica probes each cluster for its own breaker; only the one holding the writer's lock
 // writes clusters.health_status, and a checker with no lock (one replica, as before) always writes.
@@ -130,5 +131,73 @@ func TestASweepThatCannotListKeepsTheVerdictsAndSaysSoOnce(t *testing.T) {
 	hc.sweep(context.Background())
 	if n := count(logs.take(), "cannot list the clusters"); n != 1 {
 		t.Errorf("%d lines for a second outage, want one", n)
+	}
+}
+
+// listCounting fails its first fail lists (every one when fail is negative) and counts them all.
+type listCounting struct {
+	healthRows
+	fail, lists int
+}
+
+func (l *listCounting) ListMeta(context.Context) ([]cluster.Meta, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.lists++
+	if l.fail < 0 || l.lists <= l.fail {
+		return nil, errors.New("database down")
+	}
+	return l.metas, nil
+}
+
+func (l *listCounting) counts() (lists, writes int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.lists, len(l.written)
+}
+
+// runChecker runs a checker over rows for d and returns once it has stopped.
+func runChecker(t *testing.T, rows *listCounting, interval, d time.Duration) {
+	t.Helper()
+	svc := breakerService(t, &mockRegistry{clusters: map[cluster.ID]cluster.Info{}}, 5)
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	NewHealthChecker(svc, rows, interval).Run(ctx)
+}
+
+// A sweep that could not list the clusters runs again soon, not a whole interval later, and then no more often.
+func TestASweepThatCouldNotListRunsAgainSoon(t *testing.T) {
+	rows := &listCounting{healthRows: healthRows{metas: []cluster.Meta{{ID: "a"}}, written: map[cluster.ID]string{}}, fail: 1}
+	runChecker(t, rows, time.Hour, 8*time.Second)
+	if lists, writes := rows.counts(); lists != 2 || writes != 1 {
+		t.Errorf("%d lists and %d statuses written in 8 s, want the failed list, one more and its write", lists, writes)
+	}
+}
+
+// With the database staying down the short waits end after listRetries and the checker is back on its interval.
+func TestTheShortWaitsAfterAFailedListAreBounded(t *testing.T) {
+	defer func(d time.Duration) { listRetryWait = d }(listRetryWait)
+	listRetryWait = 10 * time.Millisecond
+	rows := &listCounting{healthRows: healthRows{written: map[cluster.ID]string{}}, fail: -1}
+	runChecker(t, rows, time.Hour, 500*time.Millisecond)
+	if lists, _ := rows.counts(); lists != 1+listRetries {
+		t.Errorf("%d lists while the database stayed down, want the first and %d more", lists, listRetries)
+	}
+	rows.lists = 0
+	runChecker(t, rows, 300*time.Millisecond, time.Second)
+	// the first and its retries in 60 ms, then one a 300 ms
+	if lists, _ := rows.counts(); lists <= 1+listRetries || lists > 1+listRetries+4 {
+		t.Errorf("%d lists in 1 s at an interval of 300 ms", lists)
+	}
+}
+
+// A list that succeeds gives the next failure its short waits again, and the interval is back after it.
+func TestAListThatSucceedsRenewsTheShortWaits(t *testing.T) {
+	defer func(d time.Duration) { listRetryWait = d }(listRetryWait)
+	listRetryWait = 10 * time.Millisecond
+	rows := &listCounting{healthRows: healthRows{written: map[cluster.ID]string{}}, fail: 3}
+	runChecker(t, rows, time.Hour, 500*time.Millisecond)
+	if lists, _ := rows.counts(); lists != 4 {
+		t.Errorf("%d lists, want three failed, one that succeeded and no more before the interval", lists)
 	}
 }
