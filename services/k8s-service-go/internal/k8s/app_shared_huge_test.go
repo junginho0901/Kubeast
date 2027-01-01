@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -12,17 +14,35 @@ import (
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 )
 
-// appAsk takes the large places of a cut of n in a goroutine and hands over the function that gives them back.
-func appAsk(ctx context.Context, n int) (got chan func(), failed chan error) {
+// appAsk takes the large places of a cut of n in a goroutine and hands over the function that gives them back. At the
+// end of the test the ask leaves, its goroutine is waited for and what it still holds is given back.
+func appAsk(ctx context.Context, t *testing.T, n int) (got chan func(), failed chan error) {
 	got, failed = make(chan func(), 1), make(chan error, 1)
+	ctx, leave := context.WithCancel(ctx)
+	done := make(chan struct{})
+	var held func()
 	go func() {
+		defer close(done)
 		give, err := takeLargeView(ctx, n)
 		if err != nil {
 			failed <- err
 			return
 		}
-		got <- give
+		held = sync.OnceFunc(give)
+		got <- held
 	}()
+	t.Cleanup(func() {
+		leave()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Error("an ask for places does not end")
+			return
+		}
+		if held != nil {
+			held()
+		}
+	})
 	return got, failed
 }
 
@@ -37,9 +57,21 @@ func appGot(t *testing.T, got chan func()) func() {
 	}
 }
 
+// appInLine waits until n goroutines stand in the line of takeLargeView: waiting in Take's select, not on the way into
+// it and not with the place already theirs.
 func appInLine(t *testing.T, n int) {
 	t.Helper()
-	appWaiting(t, n, []string{".takeLargeView", ".(*Slots).Take"})
+	buf := make([]byte, 16<<20)
+	appUntil(t, "in the line of the large places", func() bool {
+		found := 0
+		for _, stack := range strings.Split(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+			head, _, _ := strings.Cut(stack, "\n")
+			if strings.Contains(head, "[select") && strings.Contains(stack, ".takeLargeView(") && strings.Contains(stack, ".(*Slots).Take(") {
+				found++
+			}
+		}
+		return found >= n
+	})
 }
 
 func appPlacesAre(t *testing.T, what string, large, huge int) {
@@ -96,16 +128,16 @@ func TestAppSharedHugeAndLargeCutsDoNotHoldEachOther(t *testing.T) {
 	appPlacesAre(t, "after", 0, 0)
 }
 
-// A cut past 10,000 standing in line waits only for the smaller large ones that asked before it did: later ones do
-// not pass it.
+// A cut past 10,000 stands in line once for each of the two large places. Smaller large cuts in line when it asks go
+// before it, also those that came between its two asks; those that come after its second ask do not pass it.
 func TestAppSharedHugeCutIsNotPassedBy(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	first := appGot(t, appAskGot(ctx, 2001))
-	second := appGot(t, appAskGot(ctx, 2001))
-	huge := appAskGot(ctx, 10001)
+	first := appGot(t, appAskGot(ctx, t, 2001))
+	second := appGot(t, appAskGot(ctx, t, 2001))
+	huge := appAskGot(ctx, t, 10001)
 	appInLine(t, 1)
-	waited := appAskGot(ctx, 2001)
+	waited := appAskGot(ctx, t, 2001)
 	appInLine(t, 2)
 	first() // to the huge one, which then asks for its second place behind the cut already in line
 	appInLine(t, 2)
@@ -114,7 +146,7 @@ func TestAppSharedHugeCutIsNotPassedBy(t *testing.T) {
 	}
 	second()
 	before := appGot(t, waited)
-	after := appAskGot(ctx, 2001) // came after the huge one's second ask
+	after := appAskGot(ctx, t, 2001) // came after the huge one's second ask
 	appInLine(t, 2)
 	before()
 	give := appGot(t, huge)
@@ -127,8 +159,8 @@ func TestAppSharedHugeCutIsNotPassedBy(t *testing.T) {
 	appPlacesAre(t, "after", 0, 0)
 }
 
-func appAskGot(ctx context.Context, n int) chan func() {
-	got, _ := appAsk(ctx, n)
+func appAskGot(ctx context.Context, t *testing.T, n int) chan func() {
+	got, _ := appAsk(ctx, t, n)
 	return got
 }
 
@@ -140,7 +172,7 @@ func TestAppSharedHugeCutLeavesNoPlace(t *testing.T) {
 		t.Helper()
 		mine, leave := context.WithCancel(ctx)
 		defer leave()
-		got, failed := appAsk(mine, n)
+		got, failed := appAsk(mine, t, n)
 		appInLine(t, 1)
 		leave()
 		select {
@@ -154,21 +186,21 @@ func TestAppSharedHugeCutLeavesNoPlace(t *testing.T) {
 		appPlacesAre(t, "left", large, huge)
 	}
 	t.Run("holding one large place", func(t *testing.T) {
-		one := appGot(t, appAskGot(ctx, 2001))
+		one := appGot(t, appAskGot(ctx, t, 2001))
 		leaves(t, 10001, 1, 0)
-		other := appGot(t, appAskGot(ctx, 2001))
+		other := appGot(t, appAskGot(ctx, t, 2001))
 		one()
 		other()
 	})
 	t.Run("holding none of the large places", func(t *testing.T) {
-		one, two := appGot(t, appAskGot(ctx, 2001)), appGot(t, appAskGot(ctx, 2001))
+		one, two := appGot(t, appAskGot(ctx, t, 2001)), appGot(t, appAskGot(ctx, t, 2001))
 		leaves(t, 10001, 2, 0)
 		leaves(t, 2001, 2, 0)
 		one()
 		two()
 	})
 	t.Run("behind another huge one", func(t *testing.T) {
-		give := appGot(t, appAskGot(ctx, 10001))
+		give := appGot(t, appAskGot(ctx, t, 10001))
 		leaves(t, 10001, 2, 1)
 		leaves(t, 2001, 2, 1)
 		give()
