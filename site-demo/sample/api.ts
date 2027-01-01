@@ -1,8 +1,9 @@
 // Answers the demo's API requests from the sample data, in the page. A write changes only that data and says so; what the
 // demo has not prepared answers "not in the demo" instead of an error from a server.
 import { release } from '../release.json'
+import { applicationList, applicationObjects, appMembers, inApp, resourceGraph } from './apps'
 import { chatRoute, type Answer } from './chat'
-import { advance, clusterRead, clusterWrite, optimization } from './cluster'
+import { advance, clusterRead, clusterWrite, optimization, podPage } from './cluster'
 import { unifiedDiff } from './diff'
 import { auditCsv, auditList, cost, created, features, findRelease, helmRead, manifestOf, me, newRevision, readValues, releases, revisionText, type Release } from './fixtures'
 import { lang, notice } from './notice'
@@ -115,6 +116,11 @@ function readRoute(route: string, params: URLSearchParams): Reply {
   if (route === '/cluster/prometheus/status') return ok({ available: true, source: 'proxy' })
   if (route === '/cluster/prometheus/query' || route === '/cluster/prometheus/query_range') return ok({ available: false, results: [] })
   if (/^\/cluster\/namespaces\/[^/]+\/networkdrops$/.test(route)) return ok({ available: false, reason: 'not_in_demo' })
+  if (route === '/cluster/applications') return ok(applicationList(params))
+  if (route === '/cluster/applications/objects') return ok(applicationObjects(params))
+  if (route === '/cluster/applications/members') return ok(appMembers(params))
+  if (route === '/resource-graph') return ok(resourceGraph(params))
+  if (route === '/cluster/pods/page' && params.get('app')) return ok(podPage(params, inApp(params.get('app')!)))
   const cluster = clusterRead(route, params)
   if (cluster) return { status: cluster.status, data: cluster.data }
   return unsupported(false)
