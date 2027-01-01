@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -44,13 +45,36 @@ func TestASilentClusterIsAnsweredWithItsOnePageLists(t *testing.T) {
 	}
 }
 
-func TestAClusterWithNoTableKeepsNoOnePageList(t *testing.T) {
+// A cluster whose lists are all of one page is answered with them too; with following off none is kept.
+func TestAClusterWithNoTableIsAnsweredWithItsOnePageLists(t *testing.T) {
 	l := following(t, 10)
+	keptLateAge = 2 * time.Minute // following puts it back
 	l.api.anyApps = true
-	l.read(t, l.s, wideCaller("f@example.com"), "", 24)
-	l.read(t, l.s, wideCaller("f@example.com"), "", 24)
+	l.read(t, l.fresh(false), wideCaller("f@example.com"), "", 24)
 	if n := keptRoom.places.InUse(); n != 0 {
-		t.Errorf("%d places held", n)
+		t.Errorf("%d places held with following off", n)
+	}
+	for range 2 { // the first asking starts following: its own read of the list is not kept
+		l.read(t, l.s, wideCaller("f@example.com"), "", 24)
+		l.clock.advance(time.Second)
+	}
+	l.clock.advance(11 * time.Second)
+	l.silence(t)
+	for range 3 {
+		res, err := l.askClock(t, WithProgressReads(WithLateReads(wideCaller("f@example.com"))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Summary["read_at"] == nil || res.Summary["newer_not_ready"] != true || res.Summary["rollouts_error"] != nil {
+			t.Fatalf("summary %v", res.Summary)
+		}
+		l.clock.advance(4 * time.Second)
+	}
+	// one never asked about: nothing of the kept lists
+	stranger, cancel := context.WithTimeout(wideCaller("g@example.com"), 3*time.Second)
+	defer cancel()
+	if res, err := l.s.GetNamespaceTimeline(WithProgressReads(WithLateReads(stranger)), "", 24, 500, ""); err == nil {
+		t.Fatalf("a caller the cluster never allowed was answered: %d events", len(res.Events))
 	}
 }
 
