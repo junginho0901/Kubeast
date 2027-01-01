@@ -11,7 +11,7 @@ export const TIMELINE_TIMEOUT_MS = 60_000
 export const TIMELINE_READ_LIMIT_MS = 300_000
 const TIMELINE_ASK_GAP_MS = 1_000
 // A large cluster's graph, asked for by several at once, takes longer than the client's 10 s; 60 s is what the gateway waits.
-const GRAPH_TIMEOUT_MS = 60_000
+export const GRAPH_TIMEOUT_MS = 60_000
 
 /** A screen that waits for a list being read: signal stops the asking, onReading is given each still-reading answer. */
 export interface TimelineWatch {

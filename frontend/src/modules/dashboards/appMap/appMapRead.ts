@@ -1,6 +1,7 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
 import { client } from '@/services/api/client'
+import { GRAPH_TIMEOUT_MS } from '@/services/api/topology'
 import type { ResourceGraphEdge, ResourceGraphNode } from '@/services/api/types'
 import type { CallsAnswer } from '../panels/consoleReads'
 import { GRAPH_EVERY_MS } from '../panels/listKinds'
@@ -15,6 +16,7 @@ export async function readAppMap(cluster: string, namespace: string, window: { s
     params: { include: 'calls', group_pods: '1', group_by: 'node', start: window.start, end: window.end, cluster },
     listStatus: false as const,
     signal,
+    timeout: GRAPH_TIMEOUT_MS,
   })
   const answer = (data ?? {}) as { nodes?: ResourceGraphNode[]; edges?: ResourceGraphEdge[]; forbidden_kinds?: string[]; calls?: Partial<CallsAnswer> }
   const c = answer.calls
