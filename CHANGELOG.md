@@ -46,6 +46,7 @@ An Applications screen and application filters, view-only and shared dashboards 
 - Pods: the label selector box is now **Filter by label** beside the search box: label names and values are picked from the pods of the chosen namespaces, conditions show as chips and are kept in the address (`?labels=`), and typed text is checked only on **Add** ([Features](docs/features.md)). API: `GET /api/v1/cluster/pods/labels`.
 - GPU screens: for a person who, as the cluster answers at each open, may list the pods of every namespace, k8s-service answers from the pods it already watches instead of listing them again. A Resource Graph reads the pods of a namespace with more than 500 of them the same way, once the cluster says the person may list them. Otherwise, and where nothing is watched or the watch is not keeping up, the pods are listed as before; these screens start no watch. After a connection to a cluster breaks without an error they can show pods as they were before for a while, for some minutes behind a proxy that holds the connection.
 - Dashboards: the list reads whether any folder has a permission list together with the person's grants. Where none has, its answer carries `folders: []` and the list screen does not ask for the folder lists.
+- AI answers and reports: an address written as plain text or in angle brackets stays text instead of becoming a link. A link written as a link, and a link to a console object, works as before, and so do addresses in dashboard text and table panels.
 
 ### Fixed
 
