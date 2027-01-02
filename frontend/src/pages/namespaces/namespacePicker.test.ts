@@ -138,6 +138,25 @@ describe('the picker opened after the Namespaces screen', () => {
     expect(await picker()).toBe('alpha')
   })
 
+  it('no longer has a name that went while the names were being read', async () => {
+    const answer = client.defaults.adapter as (c: InternalAxiosRequestConfig) => Promise<unknown>
+    let open = () => {}
+    const gate = new Promise<void>((r) => { open = r })
+    let first = true
+    client.defaults.adapter = (async (config: InternalAxiosRequestConfig) => {
+      const late = first && (config.params as { names_only?: number }).names_only
+      if (late) first = false
+      const reply = await answer(config)
+      if (late) await gate
+      return reply
+    }) as never
+    await start()
+    await gone('beta')
+    open()
+    await wait()
+    expect(await picker()).toBe('alpha')
+  })
+
   it('reads the names once when it next opens, however many went', async () => {
     const many = Array.from({ length: 50 }, (_, i) => `ns${i}`)
     many.forEach((n) => held.add(n))
