@@ -6,7 +6,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
-- The dashboard list of a person who sees only some clusters, with no search or author filter, keeps its database query plan instead of planning it on every request. This costs the database less CPU; a person whose clusters hold only a few of many dashboards can wait slightly longer.
+- The dashboard list of a person who sees only some clusters, asked without a search, tag, folder, metric or author filter, keeps its database query plan instead of planning it on every request. This costs the database less CPU.
+- Known limit: where there are very many dashboards and a person's clusters hold only a few of them, that person's dashboard list takes longer than in 0.9.3. Measured on a laptop with 50,000 dashboards, when 500 people whose clusters hold 50 of them opened the list at the same moment, 95% had it within 5.75 seconds, against 3.25 in 0.9.2 and 3.21 in 0.9.3.
 
 ## [0.9.3] - 2027-01-01
 

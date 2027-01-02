@@ -275,7 +275,10 @@ func TestPostgres_AFolderFilterDoesNotReadEveryRow(t *testing.T) {
 
 // narrowedLists are the ways a list is held to some rows, over the data of manyDashboards.
 var narrowedLists = map[string]func(q *ListQuery, author string){
-	"folder":          func(q *ListQuery, _ string) { q.Search.Folders = []string{"rare"} },
+	"folder": func(q *ListQuery, _ string) { q.Search.Folders = []string{"rare"} },
+	"folder of a cluster": func(q *ListQuery, _ string) {
+		q.Search.Folders, q.Clusters = []string{"rare"}, Clusters{Only: []string{"c1"}}
+	},
 	"tag":             func(q *ListQuery, _ string) { q.Search.Tags = []string{"t"} },
 	"text":            func(q *ListQuery, _ string) { q.Search.Text = "d1" },
 	"metric":          func(q *ListQuery, _ string) { q.Search.Metrics = []string{"up"} },
@@ -335,6 +338,9 @@ func TestPostgres_ANarrowedListIsPlannedForItsValues(t *testing.T) {
 		if err := s.Pool.QueryRow(ctx, `SELECT coalesce(sum(generic_plans), 0), coalesce(sum(custom_plans), 0) FROM pg_prepared_statements WHERE statement LIKE '%FROM dash_dashboards WHERE%'`,
 			pgx.QueryExecModeSimpleProtocol).Scan(&generic, &custom); err != nil {
 			t.Fatal(name, err)
+		}
+		if strings.Contains(tracer.list.SQL, "generate_series") == clustersAlone[name] {
+			t.Errorf("%s: planned for its values: %v", name, !clustersAlone[name])
 		}
 		if clustersAlone[name] {
 			if generic == 0 {
