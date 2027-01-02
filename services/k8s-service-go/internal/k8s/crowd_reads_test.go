@@ -22,7 +22,7 @@ func firstScreens(s *Service, b *clientBundle, ctx context.Context, nodes []stri
 		wg.Add(1)
 		go func() { defer wg.Done(); f() }()
 	}
-	run(func() { _, _ = s.GetNamespaces(ctx) })
+	run(func() { _, _ = s.GetNamespaceNames(ctx) })
 	run(func() { _, _ = s.GetClusterOverview(ctx) })
 	run(func() { _, _ = s.GetPodPageJSON(ctx, PodPageQuery{Sort: "name", Limit: 50}) })
 	run(func() { _, _ = s.GetNodesJSON(ctx) })
@@ -57,16 +57,15 @@ func TestFirstScreensOfOnePersonListNoPodsAsThatPerson(t *testing.T) {
 	}
 	grants := map[string][]string{"wide@example.com": {""}, "five@example.com": namespaces[:5], "twenty@example.com": namespaces}
 	// what is left is a question per thing shown (7 for the overview, the can-i); a grant asks per namespace about the
-	// kinds it holds there (pods, a Deployment) and reading it, once about each kind none holds (Services, PVCs), and
-	// lists the nodes
+	// kinds it holds there (pods, a Deployment), once about each kind none holds (Services, PVCs), and lists the nodes
 	people := []struct {
 		user    string
 		ctx     context.Context
 		n, want int
 	}{
 		{"wide@example.com", wideCaller("wide@example.com"), 0, 8},
-		{"five@example.com", grantCaller("five@example.com", namespaces[:5]...), 5, 3*5 + 4},
-		{"twenty@example.com", grantCaller("twenty@example.com", namespaces...), 20, 3*20 + 4},
+		{"five@example.com", grantCaller("five@example.com", namespaces[:5]...), 5, 2*5 + 4},
+		{"twenty@example.com", grantCaller("twenty@example.com", namespaces...), 20, 2*20 + 4},
 	}
 	var table []string
 	for _, p := range people {

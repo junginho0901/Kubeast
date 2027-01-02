@@ -18,9 +18,9 @@ type Refusal = { segment: string; label: string; namespace: string | null; list:
 // answer to that refusal; a read of another (another namespace, a description, a YAML) is not.
 // What the query says is part of the read — which namespace, kind, object or filter it asks for — unless it only
 // says which part or version of the same read to take. So the address keeps every query value but those of this
-// list (the ones that page, order, narrow by text, bypass the cache, carry the revision held or say the time window of a range read): a value added
-// later is part of the address until it is named here.
-const SAME_READ_PARAMS = new Set(['cluster', 'force_refresh', 'refresh', 'start', 'end', 'step', 'revision', 'offset', 'limit', 'sort', 'dir', 'q', 'page', 'page_size', 'continue', '_'])
+// list (the ones that page, order, narrow by text, bypass the cache, carry the revision held, say the time window of a range read or ask for
+// names only): a value added later is part of the address until it is named here.
+const SAME_READ_PARAMS = new Set(['cluster', 'force_refresh', 'refresh', 'names_only', 'start', 'end', 'step', 'revision', 'offset', 'limit', 'sort', 'dir', 'q', 'page', 'page_size', 'continue', '_'])
 
 const queryOf = (url: string): URLSearchParams => new URLSearchParams(url.split('?')[1] ?? '')
 

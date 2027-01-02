@@ -82,7 +82,7 @@ export function useDashboardQueries({
   // 네임스페이스 목록
   const { data: namespaces, isLoading: isLoadingNamespaces, error: namespacesError } = useQuery({
     queryKey: ['namespaces', ck],
-    queryFn: () => api.getNamespaces(),
+    queryFn: () => api.getNamespaceRows(),
     enabled: selectedResourceType === 'namespaces',
   })
 

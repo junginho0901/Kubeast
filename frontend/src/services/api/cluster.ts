@@ -70,7 +70,16 @@ export const clusterApi = {
     return data
   },
 
-  getNamespaces: async (forceRefresh = false): Promise<NamespaceInfo[]> => {
+  // A picker's read: names only, which a grant limited to namespaces is answered without asking the cluster.
+  getNamespaces: async (forceRefresh = false): Promise<Pick<NamespaceInfo, 'name'>[]> => {
+    const { data } = await client.get('/cluster/namespaces', {
+      params: { force_refresh: forceRefresh, names_only: 1 },
+    })
+    return data
+  },
+
+  // With each namespace's status, age and labels, for a screen that shows them. Kept under a query key of its own.
+  getNamespaceRows: async (forceRefresh = false): Promise<NamespaceInfo[]> => {
     const { data } = await client.get('/cluster/namespaces', {
       params: { force_refresh: forceRefresh },
     })

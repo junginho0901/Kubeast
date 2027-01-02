@@ -64,6 +64,24 @@ func (s *Service) GetNamespaces(ctx context.Context) ([]map[string]interface{}, 
 	return result, nil
 }
 
+// GetNamespaceNames is GetNamespaces for a picker, which shows names only. A namespace-scoped grant's names are the
+// grant itself, which GetNamespaces gives whatever the cluster answers, so the cluster is not asked about them; anyone
+// else gets GetNamespaces' answer, as which names there are is the cluster's to say.
+func (s *Service) GetNamespaceNames(ctx context.Context) ([]map[string]interface{}, error) {
+	scope := scopeFromCtx(ctx)
+	if len(scope) == 0 {
+		return s.GetNamespaces(ctx)
+	}
+	if s.clientsetCtx(ctx) == nil {
+		return nil, errNotLoaded
+	}
+	rows := make([]map[string]interface{}, len(scope))
+	for i, name := range scope {
+		rows[i] = map[string]interface{}{"name": name}
+	}
+	return rows, nil
+}
+
 // namespaceUnreadable is the status of a grant's namespace the cluster gave nothing for. A refused read hides whether
 // it exists, so a refused, missing and failed read say the same.
 const namespaceUnreadable = "Unreadable"

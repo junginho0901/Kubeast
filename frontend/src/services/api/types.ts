@@ -689,8 +689,9 @@ export interface GPUDashboardData {
   dra_publication?: { not_read?: boolean; total?: number; unpublished?: { driver: string; pool: string; devices: number }[] }
   mig_enabled: boolean
   // null: a ConfigMap that could turn it on could not be read, and no node label says
-  time_slicing_enabled: boolean | null
-  time_slicing_config: Record<string, any> | null
+  // (these two and device_plugins are not in the answer to a read without_setup)
+  time_slicing_enabled?: boolean | null
+  time_slicing_config?: Record<string, any> | null
 }
 
 export interface GPUDeviceMetric {
