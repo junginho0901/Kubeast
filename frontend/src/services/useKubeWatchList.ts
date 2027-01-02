@@ -242,17 +242,20 @@ export function applyWatchFrames(
 export function frameHolder(deliver: (message: any) => void, everyMs: number, deliverAll?: (messages: any[]) => void) {
   let held: any[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    if (timer === undefined) return
+    clearTimeout(timer)
+    timer = undefined
+    const frames = held
+    held = []
+    notifyManager.batch(() => (deliverAll ? deliverAll(frames) : frames.forEach(deliver)))
+  }
   return {
     push(message: any) {
       held.push(message)
-      if (timer !== undefined) return
-      timer = setTimeout(() => {
-        timer = undefined
-        const frames = held
-        held = []
-        notifyManager.batch(() => (deliverAll ? deliverAll(frames) : frames.forEach(deliver)))
-      }, everyMs)
+      if (timer === undefined) timer = setTimeout(flush, everyMs)
     },
+    flush,
     stop() {
       if (timer !== undefined) clearTimeout(timer)
       timer = undefined
@@ -344,6 +347,10 @@ export function framesDuringReads<E = WatchEvent>(queryClient: QueryClient, quer
         return
       }
       for (const event of events) held.push(event)
+    },
+    // The watch started over: an object deleted while it was gone has no frame to take back what was held of it.
+    startOver() {
+      held = []
     },
     stop() {
       stopCache()
@@ -445,6 +452,10 @@ export function followList(
     poll.onFrame(message)
     if (message?.type === 'DATA' || message?.type === 'RESYNC') answering(true)
     else if (message?.type === 'ERROR') answering(false)
+    if (message?.type === 'RESYNC') {
+      holder?.flush()
+      reads?.startOver()
+    }
     if (firstRows) {
       firstRows.frame(message)
       if (isFirstRowsFrame(message)) return

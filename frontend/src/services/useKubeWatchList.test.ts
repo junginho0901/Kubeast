@@ -1030,6 +1030,45 @@ describe('frames that come while a list is read', () => {
     list.stop()
   })
 
+  // The watch was gone while the list was read: a row deleted then has no DELETED frame to take it away again.
+  it('a frame from before a RESYNC does not bring a deleted row back with the first answer', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const list = open()
+    await list.send('MODIFIED', pod('worker', 'Running'))
+    listener!(frame('RESYNC', { path }))
+    await sleep(5)
+    await list.answer([pod('web')])
+    expect(names(list.rows())).toEqual(['web'])
+    expect(list.queryFn).toHaveBeenCalledTimes(1)
+    list.stop()
+  })
+
+  it('a frame after a RESYNC is applied to the answer, and one before it is not', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const list = open()
+    await list.answer([pod('web'), pod('worker')])
+    await list.readAgain()
+    await list.send('MODIFIED', pod('worker', 'Terminating'))
+    listener!(frame('RESYNC', { path }))
+    await list.send('ADDED', pod('cache'))
+    await list.answer([pod('web')])
+    expect(names(list.rows())).toEqual(['cache', 'web'])
+    list.stop()
+  })
+
+  it('a list that gathers its frames leaves out those still gathered when the RESYNC comes', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const list = open(50)
+    await list.answer([pod('web'), pod('worker')])
+    await list.readAgain()
+    listener!(frame('DATA', { path, data: { type: 'MODIFIED', object: pod('worker', 'Terminating') } }))
+    listener!(frame('RESYNC', { path }))
+    listener!(frame('DATA', { path, data: { type: 'ADDED', object: pod('cache') } }))
+    await list.answer([pod('web')])
+    expect(names(list.rows())).toEqual(['cache', 'web'])
+    list.stop()
+  })
+
   it('frames that come before the first answer are applied to it', async () => {
     const list = open()
     await list.send('MODIFIED', pod('web', 'Running'))
