@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { forbiddenLabels, forgetRefusedAt, forgetRefusedElsewhere, isListForbidden, recordForbidden, resetForbidden } from './forbiddenStore'
+import { forbiddenLabels, forgetRefusedAt, forgetRefusedElsewhere, isListForbidden, recordForbidden, resetForbidden, withParams } from './forbiddenStore'
 
 // Codex QA Q11: a namespace the page refused, then one it may read — the list shows its rows and the banner still
 // said "no permission to view ConfigMap". A refusal in a namespace goes when the page reads the kind where it now is.
@@ -70,5 +70,13 @@ describe('forbiddenStore', () => {
     recordForbidden('/cluster/namespaces/a/configmaps')
     forgetRefusedAt('/cluster/namespaces/b/configmaps')
     expect(forbiddenLabels()).toEqual(['ConfigMap'])
+  })
+
+  // A picker asks for names only and a screen for the whole rows: one list of namespaces, so one answers the other.
+  it('the namespace list that answers clears the refusal of the picker too', () => {
+    recordForbidden(withParams('/cluster/namespaces', { force_refresh: false, names_only: 1 }))
+    recordForbidden(withParams('/cluster/namespaces', { force_refresh: false }))
+    forgetRefusedAt(withParams('/cluster/namespaces', { force_refresh: false }))
+    expect(forbiddenLabels()).toEqual([])
   })
 })
