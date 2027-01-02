@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The Deployments, ConfigMaps, PVC and Pods list reads ask the API server for protobuf and decode only the fields a row shows; a server or proxy that answers in JSON is read as before. The requests, who they are sent as and the answers are the same. Measured on a laptop kind cluster with the Deployments list of 2,103 Deployments: k8s-service's CPU for one read went from 608 ms to 126 ms, the API server's CPU to about half, and the bytes it sent from 4.5 MB to 2.7 MB.
+
 ## [0.9.3] - 2027-01-01
 
 An Applications screen and application filters, view-only and shared dashboards with folder permissions, temporary passwords and a switch for the built-in admin, a Resources tab in Fleet, and fixes for 0.9.2. Read [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) before you upgrade.
