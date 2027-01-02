@@ -59,6 +59,11 @@ export default function Namespaces() {
       if (name) {
         describes.changedFollowed(['namespace-describe', name])
       }
+      // the pickers keep their names apart: one that went leaves them too, with no read
+      if (event.type === 'DELETED') {
+        queryClient.setQueryData(['namespaces'], (prev: { name: string }[] | undefined) =>
+          prev?.some((n) => n.name === name) ? prev.filter((n) => n.name !== name) : undefined)
+      }
     },
   })
 
