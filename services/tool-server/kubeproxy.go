@@ -325,7 +325,8 @@ func serveDiscovery(w http.ResponseWriter, r *http.Request, h http.Handler) {
 	body := a.body.Bytes()
 	var status struct{ Kind, Message string }
 	if w.Header().Get("Content-Encoding") == "" && json.Unmarshal(body, &status) == nil && status.Kind == "Status" && status.Message != "" {
-		body = []byte(status.Message[:min(len(status.Message), refusalWordsMax)])
+		said := response.Public(errors.New(status.Message))
+		body = []byte(said[:min(len(said), refusalWordsMax)])
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	}
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))

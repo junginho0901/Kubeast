@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -118,6 +119,23 @@ func TestKubeconfigHeldByAFailingCallIsRemovedAtItsEnd(t *testing.T) {
 	gone(t, held)
 }
 
+// A second call within the TTL takes the file from the cache, and holds it as the first did.
+func TestKubeconfigHeldFromTheCacheOutlivesTheNotice(t *testing.T) {
+	call := heldCalls(t, func(n int64) string { return fmt.Sprintf("kc-%d", n) })
+	if code := call(func(path string) error { return holds(path, "kc-1") }); code != http.StatusOK {
+		t.Fatalf("first call: status %d", code)
+	}
+	var held string
+	if code := call(func(path string) error {
+		held = path
+		invalidateClusterKubeconfig("prod")
+		return holds(path, "kc-1")
+	}); code != http.StatusOK {
+		t.Errorf("cached call: status %d", code)
+	}
+	gone(t, held)
+}
+
 // A notice that arrives while the kubeconfig is being fetched: what was fetched is the old one, so it is fetched again.
 func TestKubeconfigHeldFetchUnderANoticeIsReadAgain(t *testing.T) {
 	call := heldCalls(t, func(n int64) string {
@@ -143,4 +161,28 @@ func TestKubeconfigHeldFileIsRemovedAtTheExit(t *testing.T) {
 		gone(t, path)
 		return nil
 	})
+}
+
+// A restarted container finds what the process before it wrote, under any generation's name: the start removes it.
+func TestKubeconfigHeldFilesLeftBehindAreRemovedAtTheStart(t *testing.T) {
+	dir := t.TempDir()
+	left := []string{"tool-server-kubeconfig-prod", "tool-server-kubeconfig-prod.1", "tool-server-kubeconfig-prod.tmp-7"}
+	others := []string{"kubectl-run-7.yaml", "my-tool-server-kubeconfig-prod"}
+	for _, name := range append(append([]string{}, left...), others...) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("kc"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const listening = "tool-server listening"
+	if lines, refused := startServer(t, listening, "TMPDIR="+dir); refused || !strings.Contains(strings.Join(lines, "\n"), listening) {
+		t.Fatalf("the server did not start:\n%s", strings.Join(lines, "\n"))
+	}
+	for _, name := range left {
+		gone(t, filepath.Join(dir, name))
+	}
+	for _, name := range others {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 }

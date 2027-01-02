@@ -56,6 +56,7 @@ func main() {
 	if err := sharedSecretsError(approvalSecret, internalAPIToken); err != nil {
 		log.Fatalf("invalid shared secret: %v", err)
 	}
+	removeLeftKubeconfigs()
 	memlimit.Set(kubectlReservedBytes(kubectlSlots.Cap()))
 	port := envOrDefault("PORT", "8086")
 

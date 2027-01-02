@@ -145,9 +145,21 @@ func removeHeldKubeconfigs() {
 	}
 }
 
+const kubeconfigFilePrefix = "tool-server-kubeconfig-"
+
+// removeLeftKubeconfigs is for the start: a restarted container keeps /tmp, and no call holds what was written before.
+func removeLeftKubeconfigs() {
+	files, _ := os.ReadDir(os.TempDir())
+	for _, file := range files {
+		if !file.IsDir() && strings.HasPrefix(file.Name(), kubeconfigFilePrefix) {
+			_ = os.Remove(filepath.Join(os.TempDir(), file.Name()))
+		}
+	}
+}
+
 // kubeconfigFilePath is where cluster clusterID's kubeconfig is written now; the caller holds kcCacheMu.
 func kubeconfigFilePath(clusterID string) string {
-	path := filepath.Join(os.TempDir(), "tool-server-kubeconfig-"+sanitizeID(clusterID))
+	path := filepath.Join(os.TempDir(), kubeconfigFilePrefix+sanitizeID(clusterID))
 	if n := kcGeneration[clusterID]; n > 0 {
 		path += "." + strconv.Itoa(n)
 	}

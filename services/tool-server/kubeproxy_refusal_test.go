@@ -38,26 +38,40 @@ func refusalStatus(user string) string {
 	return string(b)
 }
 
-// discoveryRefusal is what client-go (the read its discovery makes first) makes of a refused first read of the resource list, through the proxy.
-func discoveryRefusal(t *testing.T, p *kubeProxy, api, user string) string {
-	path, done, err := p.prepare("prod", clusterKubeconfig(t, api), rest.ImpersonationConfig{UserName: user}, &accesstrail.Recorder{}, nil)
+// proxiedConfig is a client's configuration of one run through the proxy; done ends the run.
+func proxiedConfig(t *testing.T, p *kubeProxy, api, user string, opts ...func(*proxyRun)) (*rest.Config, func()) {
+	path, done, err := p.prepare("prod", clusterKubeconfig(t, api), rest.ImpersonationConfig{UserName: user}, &accesstrail.Recorder{}, nil, opts...)
 	if err != nil {
 		t.Error(err)
+		return nil, nil
+	}
+	cfg, err := clientcmd.BuildConfigFromFlags("", path)
+	if err != nil {
+		done()
+		t.Error(err)
+		return nil, nil
+	}
+	return cfg, done
+}
+
+// discoveryRefusal is what client-go (the read its discovery makes first) makes of a refused first read of the resource list, through the proxy.
+func discoveryRefusal(t *testing.T, p *kubeProxy, api, user string) string {
+	return refusedRead(t, p, api, user, "/api")
+}
+
+func refusedRead(t *testing.T, p *kubeProxy, api, user, at string, opts ...func(*proxyRun)) string {
+	cfg, done := proxiedConfig(t, p, api, user, opts...)
+	if cfg == nil {
 		return ""
 	}
 	defer done()
-	cfg, err := clientcmd.BuildConfigFromFlags("", path)
-	if err != nil {
-		t.Error(err)
-		return ""
-	}
 	cfg.NegotiatedSerializer = serializer.NewCodecFactory(runtime.NewScheme()).WithoutConversion()
 	client, err := rest.UnversionedRESTClientFor(cfg)
 	if err != nil {
 		t.Error(err)
 		return ""
 	}
-	_, err = client.Get().AbsPath("/api").Do(context.Background()).Raw()
+	_, err = client.Get().AbsPath(at).Do(context.Background()).Raw()
 	if err == nil {
 		t.Error("the refused read answered")
 		return ""
@@ -91,10 +105,49 @@ func TestKubeProxyKeepsTheWordsOfARefusedResourceList(t *testing.T) {
 	if got := discoveryRefusal(t, p, long.URL, "a@example.com"); len(got) != refusalWordsMax {
 		t.Errorf("long message: %d bytes", len(got))
 	}
+	// the proxy cuts too, not the client alone
+	cfg, done := proxiedConfig(t, p, long.URL, "a@example.com")
+	defer done()
+	client, err := rest.HTTPClientFor(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Get(cfg.Host + "/api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if body, err := io.ReadAll(resp.Body); err != nil || len(body) != refusalWordsMax {
+		t.Errorf("long message from the proxy: %d bytes, %v", len(body), err)
+	}
 	// what is no Status is not passed on as words
-	other := refusingAPIServer(t, "application/json", func(string) string { return `{"token":"secret"}` })
+	other := refusingAPIServer(t, "application/json", func(string) string { return `{"message":"secret"}` })
 	if got := discoveryRefusal(t, p, other.URL, "a@example.com"); strings.Contains(got, "secret") || !strings.Contains(got, "unknown") {
 		t.Errorf("no Status: %q", got)
+	}
+}
+
+// The group list is read as /api is, a run that masks answers keeps the words too, and an address in them is not told.
+func TestKubeProxyRefusedResourceListOnEveryWayIn(t *testing.T) {
+	p, err := startKubeProxy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := refusingAPIServer(t, "application/json", refusalStatus)
+	want := `nodes is forbidden: User "a@example.com" cannot list resource`
+	if got := refusedRead(t, p, api.URL, "a@example.com", "/apis"); got != want {
+		t.Errorf("/apis: %q", got)
+	}
+	masking := func(run *proxyRun) { run.mask = func(b []byte) ([]byte, bool) { return b, true } }
+	if got := refusedRead(t, p, api.URL, "a@example.com", "/api", masking); got != want {
+		t.Errorf("a masking run: %q", got)
+	}
+	addressed := refusingAPIServer(t, "application/json", func(string) string {
+		return `{"kind":"Status","apiVersion":"v1","code":403,"message":"forbidden: Get \"https://policy.corp.example:8443/authorize\": dial tcp 10.1.2.3:8443: connect: connection refused"}`
+	})
+	if got := discoveryRefusal(t, p, addressed.URL, "a@example.com"); !strings.HasPrefix(got, "forbidden: ") ||
+		strings.Contains(got, "policy.corp.example") || strings.Contains(got, "10.1.2.3") {
+		t.Errorf("words with an address: %q", got)
 	}
 }
 
