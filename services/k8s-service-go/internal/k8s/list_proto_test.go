@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/iotest"
 
@@ -174,8 +175,10 @@ func TestAProtobufListLengthThatLiesTakesNoRoom(t *testing.T) {
 		t.Errorf("%d bytes taken for it", got)
 	}
 	past := append(append([]byte{}, protoMagic...), 0x12, 2, 0x12, 100) // an item longer than its list
-	if _, _, err := readBody(bytes.NewReader(past), "deployments"); err == nil {
-		t.Error("an item past its list read with no error")
+	// enough follows for the item to be read, so only the list's own length says it is wrong
+	past = append(past, make([]byte, 200)...)
+	if _, _, err := readBody(bytes.NewReader(past), "deployments"); !errors.Is(err, errNotAProtoList) {
+		t.Errorf("an item past its list: %v", err)
 	}
 }
 
@@ -237,7 +240,9 @@ func TestAScreenListRefusalReadsAsBefore(t *testing.T) {
 				mediaType = kruntime.ContentTypeJSON
 			}
 			body := encodeAs(t, status, corev1.SchemeGroupVersion, mediaType)
+			var asked atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				asked.Add(1)
 				if form == "" {
 					w.Header()["Content-Type"] = nil
 				} else {
@@ -257,6 +262,10 @@ func TestAScreenListRefusalReadsAsBefore(t *testing.T) {
 				var api apierrors.APIStatus
 				if !c.is(err) || !errors.As(err, &api) || api.Status().Message != c.message {
 					t.Errorf("%d in %q, %s: %v", c.code, form, resource, err)
+				}
+				// a refusal is not asked again
+				if n := asked.Swap(0); n != 1 {
+					t.Errorf("%d in %q, %s: %d requests", c.code, form, resource, n)
 				}
 			}
 			srv.Close()
