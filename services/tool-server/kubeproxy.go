@@ -289,8 +289,11 @@ func (p *kubeProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.UseLocationHost = true
 	sw := &statusWriter{ResponseWriter: w}
 	start := time.Now()
+	root, _, _ := strings.Cut(apiPath, "/")
 	if run.mask != nil && entry.Resource != "" && !httpstream.IsUpgradeRequest(r) {
 		serveMasked(sw, r, h, run.mask)
+	} else if entry.Resource == "" && (root == "api" || root == "apis") && !httpstream.IsUpgradeRequest(r) {
+		serveDiscovery(sw, r, h)
 	} else {
 		h.ServeHTTP(sw, r)
 	}
@@ -305,6 +308,56 @@ func (p *kubeProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// kubectl's discovery reads (/api, /apis, /openapi) are not the tool's requests.
 	if entry.Resource != "" {
 		run.recorder.Add(entry)
+	}
+}
+
+// refusalWordsMax bounds the words of a refused resource-list read that are passed on.
+const refusalWordsMax = 2048
+
+// serveDiscovery passes a read of the resource list on, a refusal as the words of its Status in plain text: client-go
+// drops a refusal's body there unless it is text, and kubectl then said "Forbidden: unknown".
+func serveDiscovery(w http.ResponseWriter, r *http.Request, h http.Handler) {
+	a := &refusedAnswer{ResponseWriter: w}
+	h.ServeHTTP(a, r)
+	if !a.refused {
+		return
+	}
+	body := a.body.Bytes()
+	var status struct{ Kind, Message string }
+	if w.Header().Get("Content-Encoding") == "" && json.Unmarshal(body, &status) == nil && status.Kind == "Status" && status.Message != "" {
+		body = []byte(status.Message[:min(len(status.Message), refusalWordsMax)])
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusForbidden)
+	_, _ = w.Write(body)
+}
+
+// refusedAnswer holds a 403 back, at most 64 KiB of it; every other answer goes straight through.
+type refusedAnswer struct {
+	http.ResponseWriter
+	refused bool
+	body    bytes.Buffer
+}
+
+func (a *refusedAnswer) WriteHeader(code int) {
+	if a.refused = code == http.StatusForbidden; !a.refused {
+		a.ResponseWriter.WriteHeader(code)
+	}
+}
+
+func (a *refusedAnswer) Write(b []byte) (int, error) {
+	if !a.refused {
+		return a.ResponseWriter.Write(b)
+	}
+	a.body.Write(b[:min(len(b), 64<<10-a.body.Len())])
+	return len(b), nil
+}
+
+// Flush sends nothing of a held refusal: its headers are not written yet.
+func (a *refusedAnswer) Flush() {
+	if f, ok := a.ResponseWriter.(http.Flusher); ok && !a.refused {
+		f.Flush()
 	}
 }
 
