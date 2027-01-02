@@ -175,3 +175,16 @@ describe('the labels a row asks the AI about', () => {
     expect(askLabelsOf({})).toBe('')
   })
 })
+
+describe('asking about a value kube-state-metrics measured', () => {
+  it('sends the object\'s labels, not the exporter\'s', () => {
+    const asked: string[] = []
+    const items = valueItemsOf({
+      row: {} as never, labels: { job: 'kube-state-metrics', instance: '10.0.1.5:8080', namespace: 'shop', deployment: 'web', pod: 'kps-kube-state-metrics-6d8f9c7b5-x2x4k', service: 'kps-kube-state-metrics', container: 'kube-state-metrics' }, write: (t) => t, cluster: 'c', sameCluster: false,
+      access: { modules: { known: true, names: [] }, has: () => false, grant: () => null }, askAbout: (labels) => asked.push(labels),
+    })
+    items.ask?.()
+    expect(asked[0]).toContain('deployment=web')
+    expect(asked[0]).not.toMatch(/pod=|service=|container=/)
+  })
+})

@@ -24,6 +24,8 @@ export default function AdminAIModels() {
   const {
     configs,
     isLoading,
+    configsError,
+    refetchConfigs,
     editingId,
     isCreating,
     deleteMutation,
@@ -88,6 +90,9 @@ export default function AdminAIModels() {
       {/* ── model config list ── */}
       {isLoading ? (
         <LoadingSection />
+      ) : configsError && !configs ? (
+        // not read is not "none registered"
+        <ResultSection tone="critical" title={t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(configsError) })} action={<ActionButton size="small" onClick={() => void refetchConfigs()}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>} data-testid="ai-model-list-failed" />
       ) : !configs?.length && !isCreating ? (
         <ResultSection title={tr('admin.aiModels.empty', "No models registered. Add a model to answer with it. Until then, the AI uses the chart's ai.* values if they name a key or an address.")} />
       ) : (

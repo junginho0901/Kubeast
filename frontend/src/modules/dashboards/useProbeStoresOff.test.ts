@@ -8,7 +8,7 @@ const seen = vi.hoisted(() => ({
 }))
 
 vi.mock('@/hooks/useObsSources', () => ({
-  useObsSources: (...args: unknown[]) => { seen.args.push(args); return { logs: { state: seen.logs }, traces: { state: seen.traces } } },
+  useObsSources: (...args: unknown[]) => { seen.args.push(args); return { logs: { state: seen.logs, names: { namespace: 'n', pod: 'p', container: 'c' } }, traces: { state: seen.traces } } },
 }))
 
 import { createElement } from 'react'
@@ -44,18 +44,18 @@ const read = async () => {
 
 describe('the stores a data condition does not probe', () => {
   it('are those the cluster has not said it has: before its features are in, or when it has none', async () => {
-    expect(await read()).toEqual({ logs: true, traces: true })
+    expect(await read()).toMatchObject({ logs: true, traces: true })
     seen.logs = 'off'
     seen.traces = 'off'
-    expect(await read()).toEqual({ logs: true, traces: true })
+    expect(await read()).toMatchObject({ logs: true, traces: true })
   })
 
   it('leave a store free once the cluster says it is there, each apart from the other', async () => {
     seen.logs = 'on'
-    expect(await read()).toEqual({ logs: false, traces: true })
+    expect(await read()).toMatchObject({ logs: false, traces: true })
     seen.logs = 'off'
     seen.traces = 'on'
-    expect(await read()).toEqual({ logs: true, traces: false })
+    expect(await read()).toMatchObject({ logs: true, traces: false })
   })
 
   it('ask for the cluster\'s sources without its Prometheus status', async () => {

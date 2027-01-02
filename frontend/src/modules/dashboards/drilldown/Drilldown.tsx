@@ -151,6 +151,8 @@ function LogsGrid({ ctx, text, store, namespace }: { ctx: PanelContext; text: st
 
 function drillPanel(p: DrillPanel) {
   const panel = panelOf({ store: p.store, expr: p.expr, kind: 'timeseries' }, p.title, 300)
+  // as the templates do: a window of four minutes, wide enough for a store scraped every minute
+  if (p.expr.includes('$__rate_interval')) panel.queries = panel.queries?.map((q) => ({ ...q, minStep: '1m' }))
   return p.topSeries ? { ...panel, ext: { ...panel.ext, topSeries: p.topSeries } } : panel
 }
 

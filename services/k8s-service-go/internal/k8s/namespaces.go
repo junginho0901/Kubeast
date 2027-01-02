@@ -64,11 +64,15 @@ func (s *Service) GetNamespaces(ctx context.Context) ([]map[string]interface{}, 
 	return result, nil
 }
 
-// grantNamespaceRow is a grant's namespace as the user's read of it gave it, or with what the grant says when the
-// cluster gave nothing (nil: refused, missing or failed).
+// namespaceUnreadable is the status of a grant's namespace the cluster gave nothing for. A refused read hides whether
+// it exists, so a refused, missing and failed read say the same.
+const namespaceUnreadable = "Unreadable"
+
+// grantNamespaceRow is a grant's namespace as the user's read of it gave it, or with what the grant says and the
+// status namespaceUnreadable when the cluster gave nothing (nil).
 func grantNamespaceRow(name string, ns *corev1.Namespace) map[string]interface{} {
 	if ns == nil {
-		return map[string]interface{}{"name": name, "status": "Active", "created_at": "", "labels": map[string]string{}}
+		return map[string]interface{}{"name": name, "status": namespaceUnreadable, "created_at": "", "labels": map[string]string{}}
 	}
 	return map[string]interface{}{"name": name, "status": string(ns.Status.Phase), "created_at": toISO(&ns.CreationTimestamp), "labels": ns.Labels}
 }

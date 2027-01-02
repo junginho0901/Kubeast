@@ -852,7 +852,8 @@ async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str,
     """Each pending query variable read once (Prometheus' labels route, as the screens read a label_values or label_names
     variable, over the dashboard's time up to a day): at most plans.MAX_VARIABLE_CHECKS of them, one read
     each, none past the deadline. What it answered goes on the variable's check; it is a note on the plan, no problem."""
-    since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
+    span = max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))
+    since = f"{span}s"
 
     async def one(read: plans.VarCheck) -> None:
         left = deadline - time.monotonic()
@@ -874,6 +875,9 @@ async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str,
         if response.status_code == 429:
             read.check, read.message = "busy", "not checked: the query pool refused the read for the person's minute"
             return
+        if response.status_code == 403:
+            read.check, read.message = "forbidden", "the read was answered 403"
+            return
         if not 200 <= response.status_code < 300:
             read.check, read.message = "error", f"the read was answered {response.status_code}"
             return
@@ -884,10 +888,11 @@ async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str,
             return
         found = data.get("values") if read.fn == "label_values" else data.get("names")
         read.values = len(found) if isinstance(found, list) else 0
+        read.truncated = data.get("truncated") is True
         if not read.values and data.get("warnings"):  # an empty list from a part of the store says nothing about the rest
             read.check, read.message = "unchecked", "the store answered only in part, so it may still know values for it"
             return
-        read.check, read.message = ("ok", "") if read.values else ("empty", "the store knows no value for it in the dashboard's time")
+        read.check, read.message = ("ok", "") if read.values else ("empty", f"the store knows no value for it in the last {span_words(span)}")
 
     await asyncio.gather(*(one(r) for r in reads if r.check == "pending"))
 
@@ -1451,7 +1456,10 @@ async def supersede(db, *, session_id: str, user_id: str, keep_id: str, tool: st
 
 
 def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """What the model reads of a passed check beside its write's pending_approval: how much was checked, no document."""
+    """What the model reads of a passed check beside its write's pending_approval: how much was checked, and each
+    variable whose read did not answer in full (the card says so, so the model does not say all is well); no document."""
     if not isinstance(plan, dict) or not isinstance(plan.get("checked"), dict):
         return {}
-    return {"checked": plan["checked"]}
+    short = [{k: row[k] for k in ("name", "check", "message", "values", "truncated") if k in row}
+             for row in plan.get("variables") or [] if row.get("check", "ok") != "ok" or row.get("truncated")]
+    return {"checked": plan["checked"], **({"variables": short} if short else {})}

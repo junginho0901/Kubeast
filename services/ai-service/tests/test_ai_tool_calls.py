@@ -64,7 +64,7 @@ def test_nothing_is_made_before_a_call_and_an_unknown_outcome_counts_nothing():
     before = counts()
     tool_calls.counted("k8s_get_resources", "queued")
     assert added(before) == {}
-    assert tool_calls.REFUSAL_STATUSES == frozenset({"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy"})
+    assert tool_calls.REFUSAL_STATUSES == frozenset({"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy", "namespace_required"})
 
 
 @pytest.mark.asyncio

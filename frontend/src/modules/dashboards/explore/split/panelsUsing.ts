@@ -20,9 +20,10 @@ export function mayAsk(store: string, expr: string, cluster: string): boolean {
   return store === 'prometheus' && !!cluster && e.length > 0 && e.length <= EXPR_MAX
 }
 
-export async function readPanelsUsing(cluster: string, expr: string, signal?: AbortSignal): Promise<UsedPanel[]> {
+/** The panels the service found, or unread: it read no metric name from the query, so nothing was looked up. */
+export async function readPanelsUsing(cluster: string, expr: string, signal?: AbortSignal): Promise<{ items: UsedPanel[]; unread: boolean }> {
   const { data } = await client.get('/dashboards/panels', { params: { cluster, expr: expr.trim() }, signal })
-  return Array.isArray(data?.items) ? (data.items as UsedPanel[]) : []
+  return { items: Array.isArray(data?.items) ? (data.items as UsedPanel[]) : [], unread: data?.unread === true }
 }
 
 /** Where a panel opens: its dashboard, with the panel large as the view's own address writes it. */

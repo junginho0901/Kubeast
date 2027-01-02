@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { usePermission } from '@/hooks/usePermission'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function IngressClassDetail({ name, rawJson }: Props) {
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
   const { open: openDetail } = useResourceDetail()
   // every Ingress of the class (the server cut at 50 before), paged here
   const { data: usedByIngresses, error: usedByError } = useQuery({
@@ -72,7 +74,7 @@ export default function IngressClassDetail({ name, rawJson }: Props) {
       <InfoSection title={!Array.isArray(usedByIngresses) ? 'Used by Ingresses' : 'Used by Ingresses ({{n}})'} titleValues={{ n: usedList.length }}>
         <PodsReadNote pods={{ unread: !Array.isArray(usedByIngresses), error: usedByError }} list="Used by Ingresses" />
         {!Array.isArray(usedByIngresses) ? null : usedList.length === 0 ? (
-          <SectionEmpty><Tx>No Ingress in the cluster uses this IngressClass.</Tx></SectionEmpty>
+          <SectionEmpty>{limited ? <Tx>No Ingress in the namespaces you see uses this IngressClass.</Tx> : <Tx>No Ingress in the cluster uses this IngressClass.</Tx>}</SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
             <Table size="dense">

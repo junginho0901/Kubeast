@@ -12,7 +12,7 @@ import type { PanelProps } from './common'
 import { putValues } from '../variables'
 import { readIssues } from './consoleReads'
 import { ISSUES_EVERY_MS, issuesOptions, type SelfShown } from './listKinds'
-import { issueDetail, issueOpens, issuesRows } from './issuesList'
+import { issueDetail, issueOpens, issuesRows, issuesTold } from './issuesList'
 import { SelfNote } from './selfRead'
 import { listEvery, readState, useTell } from './selfState'
 
@@ -39,7 +39,7 @@ export default function IssuesPanel({ panel, cluster, active = false, live, writ
   })
   const shown = read.data ? issuesRows(read.data.issues, opts) : undefined
   const state: SelfShown = readState({ active, loading: read.isLoading, error: read.error, items: shown?.rows.length })
-  useTell(onSelf, state)
+  useTell(onSelf, issuesTold(state, read.data?.issues, shown?.rows))
   const { currentCluster } = useCluster()
   const { open } = useResourceDetail()
 

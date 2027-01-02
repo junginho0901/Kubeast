@@ -231,4 +231,8 @@ export interface SelfShown {
   graph_off?: string
   // the sources of a node graph's calls that were not read, with why, so that 0 calls is not told as "none"
   graph_unread?: string[]
+  // calls of same-named services of other namespaces are counted together
+  graph_merged_by_name?: boolean
+  // the lists a checks panel's read could not read, with why, so that they are not counted as issues
+  issues_unread?: string[]
 }

@@ -146,8 +146,9 @@ export default function GPUDashboard() {
   if (unread) {
     return <GPUDashboardError tr={tr} onRefetch={() => refetch()} forbidden={forbiddenText} />
   }
-  // empty only without GPUs and without pods asking for one (pods can wait for GPU nodes that are not there yet)
-  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0)) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} />
+  // empty only without GPUs, without pods asking for one (pods can wait for GPU nodes that are not there yet) and without
+  // a device plugin that has nodes to run on (one that is not ready leaves them with 0 GPUs)
+  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0 && !data.device_plugins?.some((p) => p.found && (p.desired ?? 0) > 0))) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} />
 
   const { ready: nodeReadyCount, notReady: nodeNotReadyCount } = gpuNodeCounts(data.gpu_nodes)
   const gpuPodKeys = gpuHolderPods(data)

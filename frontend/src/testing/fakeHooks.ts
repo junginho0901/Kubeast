@@ -57,6 +57,10 @@ export const fakeHooks = {
   useCallback<T>(fn: T, deps?: readonly unknown[]): T {
     return memoSlot(() => fn, deps)
   },
+  // no provider is drawn here: the context's default
+  useContext<T>(context: unknown): T {
+    return (context as { _currentValue: T })._currentValue
+  },
   useEffect: effectSlot,
   useLayoutEffect: effectSlot,
   // the store's value now: a test that changes it renders again itself (useColorMode)

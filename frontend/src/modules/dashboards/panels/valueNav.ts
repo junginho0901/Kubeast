@@ -1,10 +1,12 @@
 import { injectFilters, type AdhocFilter } from '../adhoc'
+import { PLAIN_LOG_NAMES, type LogNames } from '@/utils/logNames'
 import { metricSubject } from '../drilldown/model'
 import { correlationsFor, plainValue, type FieldName } from '../explore/correlate'
 import type { QueryStore } from '../explore/completion'
 import { exploreHref, normalizeTraceId } from '@/utils/signalLinks'
 import { METRICS_PATH } from '@/utils/dashboardLink'
 import type { LinkRow } from './dataLinks'
+import { measuredLabels } from '@/utils/scrapeLabels'
 
 // Where a value can lead: the same thing in another store (Explore), a trace it names, and the series taken apart by
 // its labels (Metrics). Everything is worked out from the row's labels and time and from what the view says is there;
@@ -12,6 +14,8 @@ import type { LinkRow } from './dataLinks'
 
 /** What the view gives a panel to lead from its values: the stores the cluster offers the person, the range, the filters in effect and the panel's own query. Set only where the console's addresses are drawn. */
 export interface NavEnv {
+  // the label names of the cluster's log store (logNames.ts); absent = the plain ones
+  logNames?: LogNames
   // the stores of this cluster the person may read (Explore's own list)
   offered: QueryStore[]
   // the store the panel itself reads (what the value is already from is not offered again)
@@ -76,13 +80,13 @@ export function navRange(row: LinkRow, nav: NavEnv): { fromMs: number; toMs: num
 }
 
 /** A correlation's query narrowed to the row's namespace when its field is not the namespace itself, so a pod name two namespaces share reads one pod. The queries are the ones `correlationsFor` writes; a namespace that is not a plain name narrows nothing. */
-function inNamespace(store: QueryStore, expr: string, field: FieldName, namespace: string | undefined): string {
+function inNamespace(store: QueryStore, expr: string, field: FieldName, namespace: string | undefined, names: LogNames): string {
   if (field === 'namespace' || !namespace || !plainValue(namespace)) return expr
   // a service name stands for itself in the traces, and a span of a setup with no Kubernetes attributes has no namespace to match
   if (store === 'tempo' && field === 'service') return expr
   if (store === 'tempo') return expr.replace(/ \}$/, ` && resource.k8s.namespace.name = "${namespace}" }`)
   if (store === 'prometheus') return expr.replace('{', `{namespace="${namespace}",`)
-  return expr.replace(/\}$/, `,namespace="${namespace}"}`)
+  return names.namespace ? expr.replace(/\}$/, `,${names.namespace}="${namespace}"}`) : expr
 }
 
 const quoted =(v: string): string => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -102,19 +106,20 @@ function breakdownHref(labels: Record<string, string>, nav: NavEnv, range: { fro
 }
 
 /** The entries a value's labels and time give: its logs, traces and CPU in Explore (the narrowest field of each store), the trace it names, and the series taken apart in Metrics. */
-export function navEntriesOf(labels: Record<string, string>, row: LinkRow, nav: NavEnv, cluster: string): NavEntry[] {
+export function navEntriesOf(all: Record<string, string>, row: LinkRow, nav: NavEnv, cluster: string): NavEntry[] {
+  const labels = measuredLabels(all)
   const range = navRange(row, nav)
   const out: NavEntry[] = []
   const seen = new Set<string>()
   for (const name of FIELD_ORDER) {
     const value = labels[name]
     if (!value) continue
-    for (const c of correlationsFor({ name, value }, nav.from, nav.offered)) {
+    for (const c of correlationsFor({ name, value }, nav.from, nav.offered, nav.logNames)) {
       if (seen.has(c.store)) continue
       seen.add(c.store)
       const id = STORE_ID[c.store]
       if (!id) continue
-      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace), nav.filters)
+      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace, nav.logNames ?? PLAIN_LOG_NAMES), nav.filters, nav.logNames)
       out.push({ id, field: name, href: exploreHref({ store: c.store, expr, kind: c.kind, from: range.fromMs, to: range.toMs, cluster }) })
     }
   }

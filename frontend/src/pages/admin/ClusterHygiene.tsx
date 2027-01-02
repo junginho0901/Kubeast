@@ -223,7 +223,7 @@ export default function ClusterHygiene() {
     summary: `cluster hygiene check — ${cluster}: ${failureText(scanFailed)}`,
     data: { cluster, tab, ...failureFields('report', scanFailed) },
   } : report ? {
-    summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: critical ${report.counts.critical}, warning ${report.counts.warning}, info ${report.counts.info}, exempt ${report.counts.exempt}`,
+    summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: critical ${report.counts.critical}, warning ${report.counts.warning}, info ${report.counts.info}, exempt ${report.counts.exempt}${report.collectors.length ? `; ${report.collectors.length} lists could not be read, so their checks were skipped` : ''}`,
     data: {
       cluster, tab, viewing_snapshot: !!viewId, generated_at: report.generated_at,
       server_version: report.server_version, target_version: report.target_version,
@@ -234,7 +234,9 @@ export default function ClusterHygiene() {
       ...(tab === 'history' && historyError ? failureFields('history', historyError) : {}),
       sign_offs_total: tab === 'history' && historyAnswer && !(historyError && !historyHasRows) ? historyTotal : undefined,
       sign_offs_page: tab === 'history' && historyAnswer && !(historyError && !historyHasRows) ? historyShownPage : undefined,
-      checks: report.checks.map((c) => ({ id: c.id, severity: c.severity, findings: c.findings, exempt: c.exempt, severities: c.severities })),
+      // a list that could not be read skipped its checks, and a check the target does not reach did not run: neither's 0 is "none found"
+      ...(report.collectors.length ? { lists_not_read: report.collectors } : {}),
+      checks: report.checks.map((c) => ({ id: c.id, severity: c.severity, findings: c.findings, exempt: c.exempt, severities: c.severities, ...(c.applies === false ? { applies: false } : {}) })),
       findings_total: total, listed_findings: report.findings.length, truncated: report.truncated || undefined,
       filters: { severity, check, search: search || undefined },
       findings: findings.slice(0, 30).map((f) => ({

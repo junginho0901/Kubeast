@@ -23,7 +23,7 @@ import ProfileLink from './ProfileLink'
 import { traceLayer, type SpanLinksState, type TraceViewState } from './traceLayer'
 import { TRACE_SPANS_ASKED } from './waterfallWindow'
 import type { PathState } from './criticalPath'
-import { traceClusterOf, traceIdOf, withoutTrace } from './traceParam'
+import { traceClusterOf, traceIdOf, traceSourceOf, withoutTrace } from './traceParam'
 import { traceReadView } from './traceReadView'
 import { formatTime } from '@/utils/time'
 import { addressNamespace } from '../explore/exploreAddress'
@@ -32,14 +32,14 @@ import { addressNamespace } from '../explore/exploreAddress'
  * One trace read on a cluster and drawn as a waterfall, or why it is not: the trace drawer's body. It reads through the
  * query routes as the person (the same namespaces as a traces panel), once, while it is drawn.
  */
-export function TraceView({ cluster, traceId, namespace }: { cluster: string; traceId: string; namespace?: string }) {
+export function TraceView({ cluster, traceId, namespace, source }: { cluster: string; traceId: string; namespace?: string; source?: string }) {
   const { t } = useTranslation()
   // a span's links lead to the console's screens (logs, metrics, a pod's drawer), which read the cluster selected in it: none for a trace of another
   const { currentCluster } = useCluster()
   const elsewhere = !!currentCluster && !!cluster && cluster !== currentCluster
   const read = useQuery({
-    queryKey: traceKey(cluster, traceId, undefined, namespace),
-    queryFn: ({ signal }) => dashboardQueries.run(() => queryApi.trace(cluster, traceId, signal, undefined, namespace)),
+    queryKey: traceKey(cluster, traceId, undefined, source, namespace),
+    queryFn: ({ signal }) => dashboardQueries.run(() => queryApi.trace(cluster, traceId, signal, undefined, namespace, undefined, source)),
     enabled: !!cluster,
     retry: false,
     staleTime: 30_000,
@@ -48,8 +48,8 @@ export function TraceView({ cluster, traceId, namespace }: { cluster: string; tr
   // "Read the rest" asks the same route once more for up to 2000 spans; it is made on the press only and ends with the drawer
   const [rest, setRest] = useState(false)
   const readRest = useQuery({
-    queryKey: [...traceKey(cluster, traceId, undefined, namespace), 'spans', TRACE_SPANS_ASKED],
-    queryFn: ({ signal }) => dashboardQueries.run(() => queryApi.trace(cluster, traceId, signal, undefined, namespace, undefined, undefined, TRACE_SPANS_ASKED)),
+    queryKey: [...traceKey(cluster, traceId, undefined, source, namespace), 'spans', TRACE_SPANS_ASKED],
+    queryFn: ({ signal }) => dashboardQueries.run(() => queryApi.trace(cluster, traceId, signal, undefined, namespace, undefined, source, TRACE_SPANS_ASKED)),
     enabled: !!cluster && rest,
     retry: false,
     staleTime: 30_000,
@@ -66,8 +66,8 @@ export function TraceView({ cluster, traceId, namespace }: { cluster: string; tr
   const trace = rest && readRest.data ? readRest.data : read.data
   const restCount = read.data && read.data.truncated && read.data.source !== 'file' ? Math.min(TRACE_SPANS_ASKED, read.data.total - read.data.hidden) - read.data.spans.length : 0
   const layer = useMemo(
-    () => traceLayer({ cluster, traceId, state, reason, trace, open, valueLinks, criticalPath: path, rest: rest ? (readRest.isFetching ? 'reading' : readRest.isError ? 'failed' : 'read') : undefined }),
-    [cluster, traceId, state, reason, trace, open, valueLinks, path, rest, readRest.isFetching, readRest.isError],
+    () => traceLayer({ cluster, traceId, source, state, reason, trace, open, valueLinks, criticalPath: path, rest: rest ? (readRest.isFetching ? 'reading' : readRest.isError ? 'failed' : 'read') : undefined }),
+    [cluster, traceId, source, state, reason, trace, open, valueLinks, path, rest, readRest.isFetching, readRest.isError],
   )
   useAIContext(layer, [layer])
   if (!cluster) return <ResultSection size="small" title={t('dashboards.traces.noCluster')} data-testid="trace-view-no-cluster" />
@@ -92,7 +92,7 @@ export function TraceView({ cluster, traceId, namespace }: { cluster: string; tr
         maxSpans={TRACE_SPANS_ASKED}
         onPath={setPath}
         cluster={cluster}
-        store={namespace ? { namespace } : undefined}
+        store={namespace || source ? { namespace, source } : undefined}
         renderSpanActions={elsewhere ? undefined : (span) => (
           <>
             <SpanLinks key={span.spanId} span={span} traceId={read.data.traceId} cluster={cluster} onState={setOpen} />
@@ -119,6 +119,7 @@ export default function TraceDrawer() {
   if (!id) return null
   // opened over Explore on a link of one namespace: the trace is read through that namespace's route, as the page's reads are
   const namespace = location.pathname === '/explore' ? addressNamespace(new URLSearchParams(location.search), 'tempo').namespace : ''
+  const source = traceSourceOf(location.search)
   const close = () => navigate({ pathname: location.pathname, search: withoutTrace(location.search), hash: location.hash })
   const clusterName = clusters.data?.find((c) => c.id === cluster)?.display_name || cluster
   return (
@@ -132,7 +133,7 @@ export default function TraceDrawer() {
       footer={<ActionButton size="small" className="hit-area-40" onClick={close} data-testid="trace-drawer-close">{t('dashboards.traces.close')}</ActionButton>}
       testId="trace-drawer"
     >
-      <TraceView key={`${cluster}/${id}/${namespace}`} cluster={cluster} traceId={id} namespace={namespace || undefined} />
+      <TraceView key={`${cluster}/${source ?? ''}/${id}/${namespace}`} cluster={cluster} traceId={id} namespace={namespace || undefined} source={source} />
     </Dialog>
   )
 }

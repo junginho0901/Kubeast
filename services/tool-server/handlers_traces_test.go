@@ -219,3 +219,29 @@ func TestTracesMetrics_PointsBeforeTheWindowAreCountedAndKept(t *testing.T) {
 		t.Fatalf("details off: %d points, %v", n, m["cut"])
 	}
 }
+
+// Matches left out for the scope are counted, not told as none.
+func TestTracesSearch_HiddenMatchesAreCounted(t *testing.T) {
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"traces":[],"hidden":4}` })
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{}", "namespace": "shop"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if m["hidden_spans"] != float64(4) || strings.Contains(m["hint"].(string), "No trace matched.") || m["empty_why"] != nil || !strings.Contains(m["note"].(string), "4 matched spans") {
+		t.Fatalf("result: %s", out)
+	}
+}
+
+// The count is told beside the traces that are shown, and is not worded as a refusal of the caller.
+func TestTracesSearch_HiddenBesideShownTraces(t *testing.T) {
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"traces":[{"traceId":"t1"}],"hidden":2}` })
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{}", "namespace": "shop"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if m["returned"] != float64(1) || m["hidden_spans"] != float64(2) || !strings.Contains(m["note"].(string), "searched scope") || strings.Contains(out, "your scope") {
+		t.Fatalf("result: %s", out)
+	}
+}

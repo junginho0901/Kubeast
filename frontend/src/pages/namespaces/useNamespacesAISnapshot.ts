@@ -25,14 +25,17 @@ export function useNamespacesAISnapshot({
     // a list read empty is 0 namespaces; only one not read (loading, refused, failed) registers nothing
     if (!Array.isArray(namespaces)) return null
     const total = namespaces.length
-    const inactive = namespaces.filter((n) => !/active/i.test(n.status)).length
-    const prefix = inactive > 0 ? '⚠️ ' : ''
+    // a namespace of a grant the cluster gave nothing for: not known to be there, active or not
+    const unreadable = namespaces.filter((n) => n.status === 'Unreadable').length
+    const inactive = namespaces.filter((n) => !/active/i.test(n.status)).length - unreadable
+    const prefix = inactive + unreadable > 0 ? '⚠️ ' : ''
+    const notes = [inactive ? `Inactive ${inactive}` : '', unreadable ? `Unreadable ${unreadable}` : ''].filter(Boolean)
     return {
       source: 'base' as const,
-      summary: `${prefix}Namespace: ${total}${inactive ? ` (Inactive ${inactive})` : ''}`,
+      summary: `${prefix}Namespace: ${total}${notes.length ? ` (${notes.join(', ')})` : ''}`,
       data: {
         filters: { search: searchQuery || undefined },
-        stats: { total, inactive },
+        stats: { total, inactive, ...(unreadable ? { unreadable } : {}) },
         ...summarizeList(pagedNamespaces as unknown as Record<string, unknown>[], {
           total: sortedNamespacesCount,
           currentPage,

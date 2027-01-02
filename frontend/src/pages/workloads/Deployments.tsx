@@ -199,6 +199,7 @@ export default function Deployments() {
         },
         ...summarizeList(pagedDeployments as unknown as Record<string, unknown>[], {
           total: sortedDeployments.length,
+          all: sortedDeployments as unknown as Record<string, unknown>[],
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
@@ -210,6 +211,7 @@ export default function Deployments() {
             const unavail = arr.filter((d) => classifyDeploymentStatus(d.status || '', d) === 'unavailable').length
             if (unavail > 0) out.push(`⚠️ ${unavail} Deployment(s) Unavailable`)
             const partial = arr.filter((d) => {
+              if (classifyDeploymentStatus(d.status || '', d) === 'unavailable') return false
               const ready = d.ready_replicas ?? 0
               const total = d.replicas ?? 0
               return total > 0 && ready < total
@@ -224,7 +226,7 @@ export default function Deployments() {
         }),
       },
     }
-  }, [deployments, pagedDeployments, sortedDeployments.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat])
+  }, [deployments, pagedDeployments, sortedDeployments, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 

@@ -34,7 +34,7 @@ func TestSummary(t *testing.T) {
 		want  string
 	}{
 		{c(cond("Accepted", "True"), cond("Programmed", "True")), []string{"Programmed", "Accepted"}, "Programmed"},
-		{c(cond("Programmed", "False"), cond("Accepted", "True")), []string{"Programmed", "Accepted"}, "Accepted"},
+		{c(cond("Programmed", "False"), cond("Accepted", "True")), []string{"Programmed", "Accepted"}, "Programmed(False)"},
 		{c(cond("Ready", "True")), []string{"Accepted"}, "Ready"},
 		{c(cond("Accepted", "False"), cond("Ready", "Unknown")), []string{"Accepted"}, "Accepted(False)"},
 		{c(), []string{"Accepted"}, "Unknown"},
@@ -81,7 +81,7 @@ func TestGatewayClass(t *testing.T) {
 	}
 }
 
-// A route's conditions are pooled over every parent it reports on: accepted and resolved refs hold when one does.
+// A route's conditions are pooled over every parent it reports on: accepted and resolved refs hold when one does and none denies.
 func TestRoute(t *testing.T) {
 	r := Route(obj("HTTPRoute",
 		map[string]interface{}{
@@ -97,7 +97,7 @@ func TestRoute(t *testing.T) {
 			map[string]interface{}{"parentRef": map[string]interface{}{"name": "gw-b"}, "conditions": []interface{}{cond("Accepted", "True"), cond("ResolvedRefs", "True")}},
 		}}))
 	for k, want := range map[string]interface{}{
-		"rule_count": 2, "parent_refs_count": 2, "backend_refs_count": 3, "accepted": true, "resolved_refs": true, "status": "Accepted",
+		"rule_count": 2, "parent_refs_count": 2, "backend_refs_count": 3, "accepted": false, "resolved_refs": true, "status": "Accepted(False)",
 		"hostnames": []string{"shop.example.com"},
 	} {
 		if !reflect.DeepEqual(r[k], want) {

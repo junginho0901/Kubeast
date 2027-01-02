@@ -19,14 +19,19 @@ describe('the dashboards using a metric', () => {
   })
   it('makes one call to the service route and keeps its items', async () => {
     get.mockResolvedValue({ data: { items: [{ dashboard_id: 'd1', dashboard_title: 'T', panel: 'p', panel_title: 'P' }] } })
-    const items = await readPanelsUsing('c', ' up ')
+    const { items, unread } = await readPanelsUsing('c', ' up ')
+    expect(unread).toBe(false)
     expect(get).toHaveBeenCalledTimes(1)
     expect(get).toHaveBeenCalledWith('/dashboards/panels', { params: { cluster: 'c', expr: 'up' }, signal: undefined })
     expect(items).toHaveLength(1)
   })
   it('takes an answer without items as none', async () => {
     get.mockResolvedValue({ data: {} })
-    expect(await readPanelsUsing('c', 'up')).toEqual([])
+    expect(await readPanelsUsing('c', 'up')).toEqual({ items: [], unread: false })
+  })
+  it('keeps that the service could not read the query', async () => {
+    get.mockResolvedValue({ data: { items: [], unread: true } })
+    expect(await readPanelsUsing('c', 'up{')).toEqual({ items: [], unread: true })
   })
   it('opens the panel large on its dashboard', () => {
     expect(panelHref({ dashboard_id: 'a/b', dashboard_title: '', panel: 'p 1', panel_title: '' })).toBe('/dashboards/a%2Fb?viewPanel=p%201')

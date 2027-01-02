@@ -108,6 +108,8 @@ export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule 
   const namespaces = useMemo(() => [...new Set(data.workloads.map((w) => w.namespace))].sort(), [data.workloads])
   // a rule's rows are covered ones, so the gaps-only choice does not apply while a rule is named
   const visible = rowsOfRule(rows, rule).filter((r) => (!namespace || r.workload.namespace === namespace) && (rule !== '' || !gapsOnly || r.gaps > 0))
+  // no row to show says "no gap" only when every cell it would have shown could be told
+  const untold = rows.some((r) => (!namespace || r.workload.namespace === namespace) && !!r.untold?.length)
   const signals = SIGNALS.filter((s) => columns[s])
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${visible.length}:${signals.length}` })
   const shown = pageOf(visible, page, rowsPerPage)
@@ -145,7 +147,7 @@ export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule 
         <Toggle on={gapsOnly} onChange={(on) => { setGapsOnly(on); setPage(1) }} testId="coverage-gaps-only">{t('dashboards.coverage.gapsOnly')}</Toggle>
       </div>
       {visible.length === 0 ? (
-        <ResultSection size="small" title={t(data.workloads.length === 0 ? 'dashboards.coverage.noWorkloads' : 'dashboards.coverage.noGaps')} data-testid="coverage-empty" />
+        <ResultSection size="small" title={t(data.workloads.length === 0 ? 'dashboards.coverage.noWorkloads' : untold ? 'dashboards.coverage.gapsUntold' : 'dashboards.coverage.noGaps')} data-testid="coverage-empty" />
       ) : (
         <Card ref={containerRef} fill padding="none" className="overflow-hidden">
           <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-auto">

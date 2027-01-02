@@ -297,5 +297,25 @@ func (h *Handler) logSearchFeature(ctx context.Context) map[string]interface{} {
 		}
 		out["stores"] = list
 	}
+	// The label names a screen writes a log query of this cluster with: names only, never a value. "" where no selector
+	// may be written with it (the cluster's settings cannot be read, or the pod is structured metadata, not a stream
+	// label). With the dashboards module off no screen writes such a query and the answer stays as it was.
+	if h.ModuleOn("dashboards") {
+		out["labels"] = h.logLabelNames(ctx, string(id))
+	}
 	return out
+}
+
+func (h *Handler) logLabelNames(ctx context.Context, id string) map[string]string {
+	names := map[string]string{"namespace": "", "pod": "", "container": ""}
+	if unreadable := h.logSearch.NamesUnreadable; unreadable != nil && unreadable(ctx, id) {
+		return names
+	}
+	l := h.logSearch.ConfigOf(ctx, id).Labels
+	names["namespace"] = l.Namespace
+	names["container"] = l.Container
+	if !l.PodInMetadata {
+		names["pod"] = l.Pod
+	}
+	return names
 }

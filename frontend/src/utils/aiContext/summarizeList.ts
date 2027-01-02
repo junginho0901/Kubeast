@@ -19,6 +19,10 @@ export interface SummarizeListOptions<T> {
   filterProblematic?: (item: T) => boolean
   /** 해석된 자연어 문장들. ⚠️ 이모지로 문제 강조 가능 */
   interpret?: (items: T[]) => string[]
+  // every row of the list, when `items` is one page of it
+  all?: T[]
+  // `interpret` itself says where a count is the page's alone
+  interpretsWholeList?: boolean
   /** 각 item 의 `kubest://` 링크 생성 (utils/resourceLink.ts#buildResourceLink) */
   linkBuilder?: (item: T) => string | null
 }
@@ -34,7 +38,12 @@ export interface SummarizeListResult<T> {
   visible_items: Array<Partial<T> & { _link?: string }>
   problematic_items?: Array<Partial<T> & { _link?: string }>
   interpretations?: string[]
+  // said of problematic_items: they are those of the page shown, or the first ones of problematic_total
+  problematic_scope?: string
+  problematic_total?: number
 }
+
+const MOST_PROBLEMS = 8
 
 export function summarizeList<T extends Record<string, unknown>>(
   items: T[],
@@ -61,12 +70,15 @@ export function summarizeList<T extends Record<string, unknown>>(
 
   const visibleItems = items.slice(0, topN).map(slim)
 
-  const problematicItems = options.filterProblematic
-    ? items.filter(options.filterProblematic).slice(0, topN).map(slim)
-    : undefined
+  // counts and problems are those of the whole list where the screen holds it; where it holds one page of a longer one, they say so
+  const whole = options.all ?? items
+  const pageOnly = !options.all && items.length < total
+  const problems = options.filterProblematic ? whole.filter(options.filterProblematic) : undefined
+  // problem rows of the whole list are held to eight: a page's worth of them would push the rows on screen out of the chat's cut
+  const problematicItems = problems?.slice(0, options.all ? Math.min(topN, MOST_PROBLEMS) : topN).map(slim)
 
   const interpretations = options.interpret
-    ? options.interpret(items).filter(Boolean)
+    ? options.interpret(whole).filter(Boolean).map((line) => (pageOnly && !options.interpretsWholeList ? `On this page: ${line}` : line))
     : undefined
 
   const result: SummarizeListResult<T> = {
@@ -82,6 +94,11 @@ export function summarizeList<T extends Record<string, unknown>>(
 
   if (problematicItems && problematicItems.length > 0) {
     result.problematic_items = problematicItems
+    if (pageOnly) result.problematic_scope = 'this page only'
+    else if (problems && problems.length > problematicItems.length) {
+      result.problematic_scope = `the first ${problematicItems.length} only`
+      result.problematic_total = problems.length
+    }
   }
   if (interpretations && interpretations.length > 0) {
     result.interpretations = interpretations

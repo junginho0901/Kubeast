@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AssistAnswer } from '../ai/assist'
-import { exploreAiBody, exploreAsk, mayAsk, queryOf, questionGroup, readReason, type ExploreAiInput } from './exploreAi'
+import { attributeNamesFor, exploreAiBody, exploreAsk, mayAsk, queryOf, questionGroup, readReason, type ExploreAiInput } from './exploreAi'
 
 // Explore's AI help: one request per press, the query box's text as query A, set_query the only action, and an answer
 // that holds a placeholder or another query gives no query.
@@ -23,6 +23,54 @@ describe('Explore AI request', () => {
     expect(body.panel.error).toBe('parse error')
     expect(body.dashboard_id).toBe('')
     expect(body.metrics).toEqual(['up'])
+    expect(body.labels).toEqual([])
+  })
+
+  it.each(['loki', 'victorialogs', 'tempo'] as const)('sends a %s store\'s own names and no metric name', (store) => {
+    const body = exploreAiBody({ ...input, store, names: [], labels: ['k8s_namespace_name', 'app'] })
+    expect(body.panel.queries[0].store).toBe(store)
+    expect(body.metrics).toEqual([])
+    expect(body.labels).toEqual(['k8s_namespace_name', 'app'])
+  })
+
+  it('ranks the names by the question, keeps 100, and sends none when they cannot be read', async () => {
+    const many = [...Array.from({ length: 150 }, (_, i) => `a${i}`), 'k8s_namespace_name']
+    const names = await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => many }, 'pods of the alpha namespace')
+    expect(names.names).toHaveLength(100)
+    expect(names.names[0]).toBe('k8s_namespace_name')
+    expect(await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => { throw new Error('refused') } }, 'x')).toEqual({ names: [], failed: 'refused' })
+    expect(await attributeNamesFor({ suggest: vi.fn() }, 'x')).toEqual({ names: [], failed: '' })
+  })
+
+  // a word most of the names hold must not cut the one name another word of the question means
+  const numbered = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i}`)
+  it.each([
+    ['spans in the alpha namespace', 'span.f', 'resource.k8s.namespace.name'],
+    ['logs of the alpha namespace', 'log.f', 'kubernetes.namespace_name'],
+    ['http request errors in the alpha namespace', 'http.request.error.f', 'kubernetes.namespace_name'],
+    ['{kubernetes.namespace_name="alpha" parse error at line 1, col 22', 'line.error.f', 'kubernetes.namespace_name'],
+  ])('puts the namespace name first for "%s"', async (question, prefix, wanted) => {
+    const many = [...numbered(prefix, 130), wanted]
+    expect((await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => many }, question)).names[0]).toBe(wanted)
+  })
+
+  // a question that does not say "namespace" still needs that label
+  it.each([
+    ['alpha에서 난 에러', 'a'],
+    ['errors in alpha', 'a'],
+    ['error logs of the checkout pod in alpha', 'kubernetes.pod_labels.'],
+  ])('keeps the common filter names of a cut list for "%s"', async (question, prefix) => {
+    const common = ['k8s_namespace_name', 'level', 'kubernetes.pod_name', 'resource.service.name', 'detected_level', 'severity_text', 'container']
+    const many = [...numbered(prefix, 130), ...common]
+    const { names } = await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => many }, question)
+    expect(names).toHaveLength(100)
+    expect(names).toEqual(expect.arrayContaining(common))
+  })
+
+  // the question of the report, on a store that holds more names than a press sends
+  it.each(['alpha 네임스페이스의 파드', 'alpha 네임스페이스의 로그'])('keeps the namespace label for "%s"', async (question) => {
+    const many = [...Array.from({ length: 150 }, (_, i) => `a${i}`), 'k8s_namespace_name']
+    expect((await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => many }, question)).names).toContain('k8s_namespace_name')
   })
 
   it('takes the query of the first set_query for A, trimmed', () => {

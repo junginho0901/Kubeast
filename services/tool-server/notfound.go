@@ -158,6 +158,9 @@ func prometheusConnected(ctx context.Context, headers http.Header) bool {
 	return json.Unmarshal(body, &reply) == nil && reply.Available
 }
 
+// defaultOnlyNote: kubectl given no -n reads "default" alone, which "not found" must not hide.
+const defaultOnlyNote = "no namespace was given, so only default was looked in: it may be in another namespace"
+
 // failureResult turns a classified kubectl failure into the tool's JSON
 // result. ok is false when the error is not one the model can act on.
 func failureResult(ctx context.Context, headers http.Header, err error, kind, name, namespace string) (string, bool) {
@@ -182,6 +185,8 @@ func failureResult(ctx context.Context, headers http.Header, err error, kind, na
 		}
 		if namespace != "" {
 			result["namespace_exists"] = namespaceExists(ctx, headers, namespace)
+		} else if typeScope(kind) == scopeNamespaced {
+			result["namespace"], result["note"] = "default", defaultOnlyNote
 		}
 		candidates, scope, truncated := listNames(ctx, headers, kind, scopedNamespaces(ctx), name)
 		result["similar"] = similarNames(name, candidates)

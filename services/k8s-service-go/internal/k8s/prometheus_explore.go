@@ -609,6 +609,8 @@ type PromTarget struct {
 	LastError  string `json:"last_error,omitempty"`
 	LastScrape string `json:"last_scrape,omitempty"`
 	ScrapePool string `json:"scrape_pool,omitempty"`
+	// ScrapeInterval is the targets API's ("1m"); `up` says none.
+	ScrapeInterval string `json:"scrape_interval,omitempty"`
 }
 
 // PrometheusTargets reports the scrape targets: the targets API of a
@@ -629,6 +631,7 @@ func (s *Service) PrometheusTargets(ctx context.Context) ([]PromTarget, string, 
 					Health     string            `json:"health"`
 					LastError  string            `json:"lastError"`
 					LastScrape string            `json:"lastScrape"`
+					Every      string            `json:"scrapeInterval"`
 				} `json:"activeTargets"`
 			}
 			if err := json.Unmarshal(data, &reply); err != nil {
@@ -640,7 +643,7 @@ func (s *Service) PrometheusTargets(ctx context.Context) ([]PromTarget, string, 
 				out := make([]PromTarget, 0, len(reply.ActiveTargets))
 				for _, t := range reply.ActiveTargets {
 					out = append(out, PromTarget{Job: t.Labels["job"], Instance: t.Labels["instance"], Health: t.Health,
-						LastError: t.LastError, LastScrape: t.LastScrape, ScrapePool: t.ScrapePool})
+						LastError: t.LastError, LastScrape: t.LastScrape, ScrapePool: t.ScrapePool, ScrapeInterval: t.Every})
 				}
 				return out, "targets_api", nil
 			}

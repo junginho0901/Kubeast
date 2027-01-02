@@ -86,7 +86,7 @@ async def test_a_chat_write_that_ran_keeps_its_answer(monkeypatch):
     monkeypatch.setenv("AI_WRITE_APPROVAL", "false")
     monkeypatch.setattr(permissions, "tool_refusal", lambda *a, **k: None)
     _chat_audit(monkeypatch, stored=False)
-    _events, _entry, llm_text = await _chat("k8s_scale", {"resource_type": "deployment", "resource_name": "web", "replicas": 2})
+    _events, _entry, llm_text = await _chat("k8s_scale", {"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "replicas": 2})
     assert FAKE_LOG in llm_text, "the change happened, so the model and the person must hear how it went"
 
 

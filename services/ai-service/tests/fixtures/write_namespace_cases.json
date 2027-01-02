@@ -1,0 +1,835 @@
+{
+ "cases": [
+  {
+   "name": "k8s_delete_resource without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "k8s_delete_resource in default, said",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default"
+   }
+  },
+  {
+   "name": "k8s_delete_resource of a node",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1"
+   }
+  },
+  {
+   "name": "k8s_scale without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_scale",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "replicas": 2
+   }
+  },
+  {
+   "name": "k8s_scale in default, said",
+   "outcome": "run",
+   "tool": "k8s_scale",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "replicas": 2
+   }
+  },
+  {
+   "name": "k8s_scale of a node",
+   "outcome": "run",
+   "tool": "k8s_scale",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "replicas": 2
+   }
+  },
+  {
+   "name": "k8s_rollout without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_rollout",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "action": "restart"
+   }
+  },
+  {
+   "name": "k8s_rollout in default, said",
+   "outcome": "run",
+   "tool": "k8s_rollout",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "action": "restart"
+   }
+  },
+  {
+   "name": "k8s_rollout of a node",
+   "outcome": "run",
+   "tool": "k8s_rollout",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "action": "restart"
+   }
+  },
+  {
+   "name": "k8s_patch_resource without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_patch_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "patch": {
+     "spec": {
+      "paused": true
+     }
+    }
+   }
+  },
+  {
+   "name": "k8s_patch_resource in default, said",
+   "outcome": "run",
+   "tool": "k8s_patch_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "patch": {
+     "spec": {
+      "paused": true
+     }
+    }
+   }
+  },
+  {
+   "name": "k8s_patch_resource of a node",
+   "outcome": "run",
+   "tool": "k8s_patch_resource",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "patch": {
+     "spec": {
+      "paused": true
+     }
+    }
+   }
+  },
+  {
+   "name": "k8s_annotate_resource without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_annotate_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "annotations": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "name": "k8s_annotate_resource in default, said",
+   "outcome": "run",
+   "tool": "k8s_annotate_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "annotations": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "name": "k8s_annotate_resource of a node",
+   "outcome": "run",
+   "tool": "k8s_annotate_resource",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "annotations": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "name": "k8s_remove_annotation without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_remove_annotation",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "keys": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "k8s_remove_annotation in default, said",
+   "outcome": "run",
+   "tool": "k8s_remove_annotation",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "keys": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "k8s_remove_annotation of a node",
+   "outcome": "run",
+   "tool": "k8s_remove_annotation",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "keys": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "k8s_label_resource without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_label_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "labels": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "name": "k8s_label_resource in default, said",
+   "outcome": "run",
+   "tool": "k8s_label_resource",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "labels": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "name": "k8s_label_resource of a node",
+   "outcome": "run",
+   "tool": "k8s_label_resource",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "labels": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "name": "k8s_remove_label without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_remove_label",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "keys": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "k8s_remove_label in default, said",
+   "outcome": "run",
+   "tool": "k8s_remove_label",
+   "args": {
+    "resource_type": "deployment",
+    "resource_name": "web",
+    "namespace": "default",
+    "keys": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "k8s_remove_label of a node",
+   "outcome": "run",
+   "tool": "k8s_remove_label",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "n1",
+    "keys": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "exec without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_execute_command",
+   "args": {
+    "pod_name": "web-1",
+    "command": [
+     "ls"
+    ]
+   }
+  },
+  {
+   "name": "exec in default, said",
+   "outcome": "run",
+   "tool": "k8s_execute_command",
+   "args": {
+    "pod_name": "web-1",
+    "namespace": "default",
+    "command": [
+     "ls"
+    ]
+   }
+  },
+  {
+   "name": "delete deploy without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deploy",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete po without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "po",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete svc without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "svc",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete Deployment without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "Deployment",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete deployments.apps without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deployments.apps",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete deployments.v1.apps without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deployments.v1.apps",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete ingress without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "ingress",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete networkpolicies.networking.k8s.io without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "networkpolicies.networking.k8s.io",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete all without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "all",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete secrets without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "secrets",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete roles without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "roles",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete namespaces,deployments without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "namespaces,deployments",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete node without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "node",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete no without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "no",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete ns without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "ns",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete pv without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "pv",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete clusterroles without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "clusterroles",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete crd without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "crd",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete storageclass without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "storageclass",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete clusterrolebindings.rbac.authorization.k8s.io without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "clusterrolebindings.rbac.authorization.k8s.io",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete nodes,namespaces without a namespace",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "nodes,namespaces",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete the custom widgets without a namespace",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "widgets",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete the custom widgets.example.com without a namespace",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "widgets.example.com",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete the custom services.serving.knative.dev without a namespace",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "services.serving.knative.dev",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete the custom clusterissuers without a namespace",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "clusterissuers",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete the custom nodes,widgets without a namespace",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "nodes,widgets",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete ipaddress, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "ipaddress",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete ipaddresses, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "ipaddresses",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete IPAddress, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "IPAddress",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete servicecidr, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "servicecidr",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete deviceclass, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deviceclass",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete resourceslice, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "resourceslice",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete clustertrustbundle, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "clustertrustbundle",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete volumeattributesclass, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "volumeattributesclass",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete vac, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "vac",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete validatingadmissionpolicy, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "validatingadmissionpolicy",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete mutatingadmissionpolicies, a word a custom kind may hold",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "mutatingadmissionpolicies",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "delete every deployment without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deployments",
+    "all": true
+   }
+  },
+  {
+   "name": "delete every deployment of default, said",
+   "outcome": "run",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "deployments",
+    "all": true,
+    "namespace": "default"
+   }
+  },
+  {
+   "name": "delete every custom object without a namespace",
+   "outcome": "probe",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "widgets",
+    "all": true
+   }
+  },
+  {
+   "name": "rollout status without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_rollout",
+   "args": {
+    "action": "status",
+    "resource_type": "deployment",
+    "resource_name": "web"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\"}}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest in default, said",
+   "outcome": "run",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\", \"namespace\": \"default\"}}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest as an object without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "resource_manifest": {
+     "apiVersion": "apps/v1",
+     "kind": "Deployment",
+     "metadata": {
+      "name": "web"
+     }
+    }
+   }
+  },
+  {
+   "name": "k8s_apply_manifest with one of two documents without",
+   "outcome": "refused",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"Service\", \"metadata\": {\"name\": \"web\", \"namespace\": \"shop\"}}\n---\n{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\"}}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest with a List item without",
+   "outcome": "refused",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"List\", \"items\": [{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\"}}]}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest of cluster kinds",
+   "outcome": "run",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"Namespace\", \"metadata\": {\"name\": \"shop\"}}\n---\n{\"apiVersion\": \"rbac.authorization.k8s.io/v1\", \"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest of a custom kind",
+   "outcome": "probe",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"example.com/v1\", \"kind\": \"Widget\", \"metadata\": {\"name\": \"w\"}}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest of a custom kind beside a namespace",
+   "outcome": "discovered",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"Service\", \"metadata\": {\"name\": \"web\", \"namespace\": \"shop\"}}\n---\n{\"apiVersion\": \"example.com/v1\", \"kind\": \"Widget\", \"metadata\": {\"name\": \"w\"}}"
+   }
+  },
+  {
+   "name": "k8s_apply_manifest of a custom kind named as a built-in",
+   "outcome": "probe",
+   "tool": "k8s_apply_manifest",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"serving.knative.dev/v1\", \"kind\": \"Service\", \"metadata\": {\"name\": \"w\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource in default, said",
+   "outcome": "run",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\", \"namespace\": \"default\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource as an object without a namespace",
+   "outcome": "refused",
+   "tool": "k8s_create_resource",
+   "args": {
+    "resource_manifest": {
+     "apiVersion": "apps/v1",
+     "kind": "Deployment",
+     "metadata": {
+      "name": "web"
+     }
+    }
+   }
+  },
+  {
+   "name": "k8s_create_resource with one of two documents without",
+   "outcome": "refused",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"Service\", \"metadata\": {\"name\": \"web\", \"namespace\": \"shop\"}}\n---\n{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource with a List item without",
+   "outcome": "refused",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"List\", \"items\": [{\"apiVersion\": \"apps/v1\", \"kind\": \"Deployment\", \"metadata\": {\"name\": \"web\"}}]}"
+   }
+  },
+  {
+   "name": "k8s_create_resource of cluster kinds",
+   "outcome": "run",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"Namespace\", \"metadata\": {\"name\": \"shop\"}}\n---\n{\"apiVersion\": \"rbac.authorization.k8s.io/v1\", \"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource of a custom kind",
+   "outcome": "probe",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"example.com/v1\", \"kind\": \"Widget\", \"metadata\": {\"name\": \"w\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource of a custom kind beside a namespace",
+   "outcome": "discovered",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"v1\", \"kind\": \"Service\", \"metadata\": {\"name\": \"web\", \"namespace\": \"shop\"}}\n---\n{\"apiVersion\": \"example.com/v1\", \"kind\": \"Widget\", \"metadata\": {\"name\": \"w\"}}"
+   }
+  },
+  {
+   "name": "k8s_create_resource of a custom kind named as a built-in",
+   "outcome": "probe",
+   "tool": "k8s_create_resource",
+   "args": {
+    "yaml_content": "{\"apiVersion\": \"serving.knative.dev/v1\", \"kind\": \"Service\", \"metadata\": {\"name\": \"w\"}}"
+   }
+  }
+ ]
+}

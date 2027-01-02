@@ -9,7 +9,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 )
@@ -22,15 +24,17 @@ func handleApplyManifest(ctx context.Context, args map[string]interface{}, heade
 	if err := admissionPolicyGateManifest(manifest); err != nil {
 		return "", err
 	}
-	if err := applyCreateGate(ctx, headers, manifest); err != nil {
-		return "", err
-	}
-	notice, err := gitopsGuardManifest(ctx, headers, manifest)
-	if err != nil {
-		return "", err
-	}
-	out, err := runKubectlWithInput(ctx, headers, manifest, "apply", "-f", "-")
-	return withGitopsNotice(notice, out), err
+	return inManifestNamespaces(ctx, headers, manifest, func(flags ...string) (string, error) {
+		if err := applyCreateGate(ctx, headers, manifest); err != nil {
+			return "", err
+		}
+		notice, err := gitopsGuardManifest(ctx, headers, manifest)
+		if err != nil {
+			return "", err
+		}
+		out, err := runKubectlWithInput(ctx, headers, manifest, append([]string{"apply", "-f", "-"}, flags...)...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleCreateResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -41,7 +45,9 @@ func handleCreateResource(ctx context.Context, args map[string]interface{}, head
 	if err := admissionPolicyGateManifest(manifest); err != nil {
 		return "", err
 	}
-	return runKubectlWithInput(ctx, headers, manifest, "create", "-f", "-")
+	return inManifestNamespaces(ctx, headers, manifest, func(flags ...string) (string, error) {
+		return runKubectlWithInput(ctx, headers, manifest, append([]string{"create", "-f", "-"}, flags...)...)
+	})
 }
 
 func handleDeleteResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -63,34 +69,36 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 	wait := argBool(args, "wait")
 	ignoreNotFound := argBool(args, "ignore_not_found")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"delete", resourceType}
-	if resourceName != "" {
-		cmdArgs = append(cmdArgs, resourceName)
-	}
-	if all {
-		cmdArgs = append(cmdArgs, "--all")
-	}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if grace >= 0 {
-		cmdArgs = append(cmdArgs, "--grace-period", strconv.Itoa(grace))
-	}
-	if force {
-		cmdArgs = append(cmdArgs, "--force")
-	}
-	if wait {
-		cmdArgs = append(cmdArgs, "--wait=true")
-	}
-	if ignoreNotFound {
-		cmdArgs = append(cmdArgs, "--ignore-not-found=true")
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"delete", resourceType}
+		if resourceName != "" {
+			cmdArgs = append(cmdArgs, resourceName)
+		}
+		if all {
+			cmdArgs = append(cmdArgs, "--all")
+		}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if grace >= 0 {
+			cmdArgs = append(cmdArgs, "--grace-period", strconv.Itoa(grace))
+		}
+		if force {
+			cmdArgs = append(cmdArgs, "--force")
+		}
+		if wait {
+			cmdArgs = append(cmdArgs, "--wait=true")
+		}
+		if ignoreNotFound {
+			cmdArgs = append(cmdArgs, "--ignore-not-found=true")
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handlePatchResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -109,19 +117,21 @@ func handlePatchResource(ctx context.Context, args map[string]interface{}, heade
 	namespace := argString(args, "namespace", "")
 	patchType := argString(args, "patch_type", "")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"patch", resourceType, resourceName, "-p", patchContent}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if patchType != "" {
-		cmdArgs = append(cmdArgs, "--type", patchType)
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"patch", resourceType, resourceName, "-p", patchContent}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if patchType != "" {
+			cmdArgs = append(cmdArgs, "--type", patchType)
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleAnnotateResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -140,22 +150,24 @@ func handleAnnotateResource(ctx context.Context, args map[string]interface{}, he
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"annotate", resourceType, resourceName}
-	for k, v := range annotations {
-		cmdArgs = append(cmdArgs, fmt.Sprintf("%s=%s", k, v))
-	}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if overwrite {
-		cmdArgs = append(cmdArgs, "--overwrite")
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"annotate", resourceType, resourceName}
+		for k, v := range annotations {
+			cmdArgs = append(cmdArgs, fmt.Sprintf("%s=%s", k, v))
+		}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if overwrite {
+			cmdArgs = append(cmdArgs, "--overwrite")
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleRemoveAnnotation(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -174,22 +186,24 @@ func handleRemoveAnnotation(ctx context.Context, args map[string]interface{}, he
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"annotate", resourceType, resourceName}
-	for _, k := range keys {
-		cmdArgs = append(cmdArgs, fmt.Sprintf("%s-", k))
-	}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if overwrite {
-		cmdArgs = append(cmdArgs, "--overwrite")
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"annotate", resourceType, resourceName}
+		for _, k := range keys {
+			cmdArgs = append(cmdArgs, fmt.Sprintf("%s-", k))
+		}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if overwrite {
+			cmdArgs = append(cmdArgs, "--overwrite")
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleLabelResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -208,22 +222,24 @@ func handleLabelResource(ctx context.Context, args map[string]interface{}, heade
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"label", resourceType, resourceName}
-	for k, v := range labels {
-		cmdArgs = append(cmdArgs, fmt.Sprintf("%s=%s", k, v))
-	}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if overwrite {
-		cmdArgs = append(cmdArgs, "--overwrite")
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"label", resourceType, resourceName}
+		for k, v := range labels {
+			cmdArgs = append(cmdArgs, fmt.Sprintf("%s=%s", k, v))
+		}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if overwrite {
+			cmdArgs = append(cmdArgs, "--overwrite")
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleRemoveLabel(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -242,22 +258,24 @@ func handleRemoveLabel(ctx context.Context, args map[string]interface{}, headers
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"label", resourceType, resourceName}
-	for _, k := range keys {
-		cmdArgs = append(cmdArgs, fmt.Sprintf("%s-", k))
-	}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if overwrite {
-		cmdArgs = append(cmdArgs, "--overwrite")
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"label", resourceType, resourceName}
+		for _, k := range keys {
+			cmdArgs = append(cmdArgs, fmt.Sprintf("%s-", k))
+		}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if overwrite {
+			cmdArgs = append(cmdArgs, "--overwrite")
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleScaleResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -275,16 +293,18 @@ func handleScaleResource(ctx context.Context, args map[string]interface{}, heade
 	}
 	namespace := argString(args, "namespace", "")
 
-	notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
-	if err != nil {
-		return "", err
-	}
-	cmdArgs := []string{"scale", resourceType, resourceName, "--replicas", strconv.Itoa(replicas)}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
+		if err != nil {
+			return "", err
+		}
+		cmdArgs := []string{"scale", resourceType, resourceName, "--replicas", strconv.Itoa(replicas)}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleRollout(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -301,28 +321,41 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 		return "", err
 	}
 	namespace := argString(args, "namespace", "")
-	revision := argInt(args, "revision", 0)
+	// a number that cannot be read is refused: dropping it would undo to the previous revision, not the one approved
+	revision := argInt(args, "revision", -1)
+	if raw := args["revision"]; raw == nil {
+		revision = 0
+	} else if f, ok := raw.(float64); revision < 0 || ok && (f != math.Trunc(f) || f > math.MaxInt32) {
+		given, _ := json.Marshal(raw)
+		return "", wrapBadRequest(fmt.Sprintf("revision must be a whole number of 0 or more, got %s; nothing was run", given))
+	}
 	timeout := argString(args, "timeout", "")
 
-	var notice string
-	if action != "status" && action != "history" {
-		var err error
-		if notice, err = gitopsGuard(ctx, headers, resourceType, resourceName, namespace); err != nil {
-			return "", err
+	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+		var notice string
+		if action != "status" && action != "history" {
+			var err error
+			if notice, err = gitopsGuard(ctx, headers, resourceType, resourceName, namespace); err != nil {
+				return "", err
+			}
 		}
-	}
-	cmdArgs := []string{"rollout", action, fmt.Sprintf("%s/%s", resourceType, resourceName)}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
-	if revision > 0 {
-		cmdArgs = append(cmdArgs, "--revision", strconv.Itoa(revision))
-	}
-	if timeout != "" {
-		cmdArgs = append(cmdArgs, "--timeout", timeout)
-	}
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	return withGitopsNotice(notice, out), err
+		cmdArgs := []string{"rollout", action, fmt.Sprintf("%s/%s", resourceType, resourceName)}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		if revision > 0 {
+			flag := "--revision"
+			if action == "undo" {
+				flag = "--to-revision"
+			}
+			cmdArgs = append(cmdArgs, flag, strconv.Itoa(revision))
+		}
+		if timeout != "" {
+			cmdArgs = append(cmdArgs, "--timeout", timeout)
+		}
+		out, err := runKubectl(ctx, headers, cmdArgs...)
+		return withGitopsNotice(notice, out), err
+	})
 }
 
 func handleExecuteCommand(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -330,7 +363,10 @@ func handleExecuteCommand(ctx context.Context, args map[string]interface{}, head
 	if podName == "" {
 		return "", wrapBadRequest("pod_name parameter is required")
 	}
-	namespace := argString(args, "namespace", "default")
+	namespace := argString(args, "namespace", "")
+	if namespace == "" {
+		return "", namespaceNeeded("pod " + podName)
+	}
 	container := argString(args, "container", "")
 	command := argStringSlice(args, "command")
 	if len(command) == 0 {

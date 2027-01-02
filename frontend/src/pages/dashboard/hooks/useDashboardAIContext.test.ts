@@ -58,10 +58,10 @@ describe("the Dashboard's summary numbers in the floating chat when their read d
   const failed = { response: { status: 500, data: { detail: 'listing namespaces timed out' } }, message: 'Request failed with status code 500' }
   const refused = { response: { status: 403, data: { detail: 'namespaces is forbidden: User "kubeast:user:7" cannot list resource "namespaces"' } }, message: 'Request failed with status code 403' }
 
-  function told(overview: unknown, overviewError: unknown) {
+  function told(overview: unknown, overviewError: unknown, nodes: Array<{ name: string; status: string }> = []) {
     chat.current = null
     function Probe() {
-      useDashboardAIContext({ overview, overviewError, nodes: [], topResources: { top_pods: [], top_nodes: [node] }, problemPods: undefined })
+      useDashboardAIContext({ overview, overviewError, nodes, topResources: { top_pods: [], top_nodes: [node] }, problemPods: undefined })
       return null
     }
     renderToStaticMarkup(createElement(Probe))
@@ -100,5 +100,55 @@ describe("the Dashboard's summary numbers in the floating chat when their read d
     expect(got?.data?.pod_status).toEqual({ Running: 40, Pending: 2 })
     expect(got?.data).not.toHaveProperty('cluster_failed')
     expect(got?.summary).toBe('⚠️ cluster — nodes: 4, Pod 40/42 Running, problem 2')
+  })
+
+  it('a namespace-limited answer counts no nodes or PVs: they go as not counted, not as zero', () => {
+    const got = told({ ...counted, scoped: true, node_count: 0, total_pvs: 0 }, null)
+    expect(got?.data?.cluster.node_count).toBeNull()
+    expect(got?.data?.cluster.total_pvs).toBeNull()
+    expect(got?.data?.cluster.not_counted).toContain('not zero')
+    expect(got?.data?.cluster.total_pvcs).toBe(3)
+    expect(got?.data).not.toHaveProperty('nodes', [])
+    expect(got?.summary).toBe('⚠️ cluster — nodes and PVs not counted (namespace-limited access), Pod 40/42 Running, problem 2')
+  })
+
+  it('a limited person who may read nodes is not told the node count is unknown beside the node list', () => {
+    const got = told({ ...counted, scoped: true, node_count: 0, total_pvs: 0 }, null, [{ name: 'n1', status: 'Ready' }, { name: 'n2', status: 'Ready' }])
+    expect(got?.data?.nodes_total).toBe(2)
+    expect(got?.data?.cluster.node_count).toBe(2)
+    expect(got?.data?.cluster.not_counted).toMatch(/^total_pvs:/)
+    expect(got?.summary).toContain('nodes: 2, PVs not counted (namespace-limited access)')
+    // the count is of every node read, not of the ten the chat is given
+    const many = told({ ...counted, scoped: true, node_count: 0, total_pvs: 0 }, null, Array.from({ length: 12 }, (_, i) => ({ name: `n${i}`, status: 'Ready' })))
+    expect(many?.data?.cluster.node_count).toBe(12)
+  })
+})
+
+describe("the Dashboard's problem pods in the floating chat", () => {
+  it("does not count a finished Job's pods as a problem", () => {
+    chat.current = null
+    function Probe() {
+      useDashboardAIContext({ overview: { pod_status: { Running: 3, Succeeded: 12 }, total_pods: 15, node_count: 1 }, nodes: [], topResources: { top_pods: [], top_nodes: [] }, problemPods: undefined })
+      return null
+    }
+    renderToStaticMarkup(createElement(Probe))
+    expect((chat.current as { summary?: string } | null)?.summary).toBe('cluster — nodes: 1, Pod 3/15 Running')
+  })
+})
+
+describe("the Dashboard's nodes in the floating chat", () => {
+  it('sends the ones not Ready first, with how many there are and how many are not Ready', () => {
+    const nodes = Array.from({ length: 14 }, (_, i) => ({ name: `n${i}`, status: i === 12 ? 'NotReady' : i === 13 ? 'Ready,SchedulingDisabled' : 'Ready' }))
+    chat.current = null
+    function Probe() {
+      useDashboardAIContext({ overview, nodes, topResources: { top_pods: [], top_nodes: [] }, problemPods: undefined })
+      return null
+    }
+    renderToStaticMarkup(createElement(Probe))
+    const data = (chat.current as Layer)?.data as { nodes: Array<{ name: string }>; nodes_total: number; nodes_not_ready: number }
+    expect(data.nodes.map((n) => n.name).slice(0, 3)).toEqual(['n12', 'n13', 'n0'])
+    expect(data.nodes).toHaveLength(10)
+    expect(data.nodes_total).toBe(14)
+    expect(data.nodes_not_ready).toBe(1)
   })
 })

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -359,5 +360,80 @@ func TestPatchIsAppliedToTheReadDocumentNotTheStoredLink(t *testing.T) {
 	after := panelOf(hs, writer, id, "lp")
 	if after.Title != before.Title || len(after.Queries) != len(before.Queries) || len(after.Queries) != 1 || after.Library != nil {
 		t.Fatalf("before %+v after %+v", before, after)
+	}
+}
+
+// A person who was given none of a library panel's content may not save its panel unlinked and empty: a screen of an
+// earlier build and the API both send that. Content of their own and removing the panel stay theirs to do.
+func TestAPanelWhoseLibraryPanelWasNotReadIsNotSavedUnlinkedAndEmpty(t *testing.T) {
+	hs := newHarness(t)
+	l := hs.createLibrary(writer, "shared-cpu", "shared", libPanel("up"))
+	d := hs.create(otherWriter, linkedDoc("d2", l.ID, "lp"), "shared")
+	id := d.Dashboard.Metadata.ID
+	if rec := hs.do(writer, http.MethodPut, "/library-panels/"+l.ID, map[string]any{"name": "shared-cpu", "cluster": "c1", "visibility": "private",
+		"panel": libPanel("up"), "version": l.Version}); rec.Code != http.StatusOK {
+		t.Fatalf("owner update = %d %s", rec.Code, rec.Body.String())
+	}
+	put := func(p model.Panel) int {
+		now := hs.get(otherWriter, id).Dashboard
+		now.Spec.Panels["lp"] = p
+		return hs.do(otherWriter, http.MethodPut, "/"+id, map[string]any{"dashboard": now, "visibility": "shared"}).Code
+	}
+	for name, empty := range map[string]model.Panel{
+		"kind alone":                      {Kind: "timeseries"},
+		"another kind that reads queries": {Kind: "stat"},
+		"a title":                         {Kind: "timeseries", Title: "CPU"},
+		"empty options":                   {Kind: "timeseries", Options: json.RawMessage(`{"mode":"markdown","content":""}`)},
+	} {
+		if code := put(empty); code != http.StatusBadRequest {
+			t.Errorf("%s: save = %d, want 400", name, code)
+		}
+	}
+	rec := hs.do(otherWriter, http.MethodPatch, "/"+id, fmt.Sprintf(
+		`{"version":%d,"operations":[{"op":"remove","path":"/spec/panels/lp/libraryPanel"}],"message":"m"}`, hs.get(otherWriter, id).Dashboard.Metadata.Version))
+	if rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), "shared-cpu") {
+		t.Fatalf("patch unlink = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = hs.do(otherWriter, http.MethodPatch, "/"+id, fmt.Sprintf(
+		`{"version":%d,"operations":[{"op":"replace","path":"/spec/panels/lp","value":{"kind":"stat"}}],"message":"m"}`, hs.get(otherWriter, id).Dashboard.Metadata.Version))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("patch into an empty stat = %d %s", rec.Code, rec.Body.String())
+	}
+	if p := panelOf(hs, writer, id, "lp"); p.Library == nil || len(p.Queries) != 1 {
+		t.Fatalf("the panel is now %+v", p)
+	}
+	if code := put(libPanel("my_own")); code != http.StatusOK {
+		t.Fatalf("unlinking with content of one's own = %d", code)
+	}
+}
+
+// One who reads the library panel unlinks it as before, into an empty panel too.
+func TestAReaderOfALibraryPanelStillUnlinksIt(t *testing.T) {
+	hs := newHarness(t)
+	l := hs.createLibrary(writer, "shared-cpu", "shared", libPanel("up"))
+	d := hs.create(writer, linkedDoc("d1", l.ID, "lp"), "shared")
+	now := hs.get(writer, d.Dashboard.Metadata.ID).Dashboard
+	now.Spec.Panels["lp"] = model.Panel{Kind: "timeseries"}
+	if rec := hs.do(writer, http.MethodPut, "/"+d.Dashboard.Metadata.ID, map[string]any{"dashboard": now, "visibility": "shared"}); rec.Code != http.StatusOK {
+		t.Fatalf("save = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// The editor gives the name of a removed panel to the next one added: a panel of another kind that needs no query and no
+// option is saved there, not taken for the unread one unlinked.
+func TestAPanelAddedUnderTheNameOfARemovedUnreadOneIsSaved(t *testing.T) {
+	for _, kind := range []string{"alertlist", "text"} {
+		hs := newHarness(t)
+		l := hs.createLibrary(writer, "shared-cpu", "shared", libPanel("up"))
+		id := hs.create(otherWriter, linkedDoc("d2", l.ID, "panel-1"), "shared").Dashboard.Metadata.ID
+		if rec := hs.do(writer, http.MethodPut, "/library-panels/"+l.ID, map[string]any{"name": "shared-cpu", "cluster": "c1", "visibility": "private",
+			"panel": libPanel("up"), "version": l.Version}); rec.Code != http.StatusOK {
+			t.Fatalf("owner update = %d %s", rec.Code, rec.Body.String())
+		}
+		now := hs.get(otherWriter, id).Dashboard
+		now.Spec.Panels["panel-1"] = model.Panel{Kind: kind}
+		if rec := hs.do(otherWriter, http.MethodPut, "/"+id, map[string]any{"dashboard": now, "visibility": "shared"}); rec.Code != http.StatusOK {
+			t.Fatalf("%s: save = %d %s", kind, rec.Code, rec.Body.String())
+		}
 	}
 }
