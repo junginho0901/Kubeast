@@ -92,6 +92,8 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 		}
 		start := time.Now()
 		if !admitted {
+			// The gateway keeps its connection to this pod; closed, the next try can reach a pod that reaches the cluster.
+			w.Header().Set("Connection", "close")
 			response.Error(w, http.StatusServiceUnavailable, "cluster "+c+" is currently unreachable")
 			return
 		}
