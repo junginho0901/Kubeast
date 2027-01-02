@@ -3,9 +3,11 @@ package k8s
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -191,13 +193,54 @@ func TestTheShortWaitsAfterAFailedListAreBounded(t *testing.T) {
 	}
 }
 
-// A list that succeeds gives the next failure its short waits again, and the interval is back after it.
+// listTimes lists no clusters; it fails left times, then succeeds once and fails fails times before the next success.
+// tried and listed are the times since start of every list and of those that succeeded.
+type listTimes struct {
+	healthRows
+	start         time.Time
+	fails, left   int
+	tried, listed []time.Duration
+}
+
+func (l *listTimes) ListMeta(context.Context) ([]cluster.Meta, error) {
+	l.tried = append(l.tried, time.Since(l.start))
+	if l.left > 0 {
+		l.left--
+		return nil, errors.New("database down")
+	}
+	l.left = l.fails
+	l.listed = append(l.listed, time.Since(l.start))
+	return nil, nil
+}
+
+// timesOfLists runs a checker over rows for d of a fake clock.
+func timesOfLists(t *testing.T, rows *listTimes, interval, d time.Duration) {
+	svc := breakerService(t, &mockRegistry{clusters: map[cluster.ID]cluster.Info{}}, 5)
+	synctest.Test(t, func(*testing.T) {
+		rows.start = time.Now()
+		ctx, cancel := context.WithTimeout(context.Background(), d)
+		defer cancel()
+		NewHealthChecker(svc, rows, interval).Run(ctx)
+	})
+}
+
+// A list that succeeds gives the next outage its short waits again, and the interval is back after it: of the outages of
+// four failed lists, each after a success, every one ends 20 s after its first.
 func TestAListThatSucceedsRenewsTheShortWaits(t *testing.T) {
-	defer func(d time.Duration) { listRetryWait = d }(listRetryWait)
-	listRetryWait = 10 * time.Millisecond
-	rows := &listCounting{healthRows: healthRows{written: map[cluster.ID]string{}}, fail: 3}
-	runChecker(t, rows, time.Hour, 500*time.Millisecond)
-	if lists, _ := rows.counts(); lists != 4 {
-		t.Errorf("%d lists, want three failed, one that succeeded and no more before the interval", lists)
+	rows := &listTimes{fails: 4}
+	timesOfLists(t, rows, time.Minute, 250*time.Second)
+	want := []time.Duration{0, 80 * time.Second, 160 * time.Second, 240 * time.Second}
+	if !slices.Equal(rows.listed, want) {
+		t.Errorf("listed at %v, want %v", rows.listed, want)
+	}
+}
+
+// An interval below the short wait is not made longer by it.
+func TestAShortIntervalKeepsItsOwnPaceAfterAFailedList(t *testing.T) {
+	rows := &listTimes{left: 1}
+	timesOfLists(t, rows, 3*time.Second, 7*time.Second)
+	want := []time.Duration{0, 3 * time.Second, 6 * time.Second}
+	if !slices.Equal(rows.tried, want) {
+		t.Errorf("tried at %v, want %v", rows.tried, want)
 	}
 }
