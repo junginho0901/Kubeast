@@ -7,6 +7,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Changed
 
 - The Deployments, ConfigMaps, PVC and Pods list reads ask the API server for protobuf and decode only the fields a row shows; a server or proxy that answers in JSON is read as before. The number of requests, who they are sent as and the answers are the same. Measured on a local kind cluster with the Deployments list of 2,103 Deployments: k8s-service's CPU for one read is about 0.2 times what it was, the API server's CPU about half, and the bytes the API server sends about 0.6 times.
+- The dashboard list of a person who sees only some clusters, asked without a search, tag, folder, metric or author filter, keeps its database query plan instead of planning it on every request. This costs the database less CPU.
+- Known limit: where there are very many dashboards and a person's clusters hold only a few of them, that person's dashboard list takes longer than in 0.9.3. Measured on a laptop with 50,000 dashboards, when 500 people whose clusters hold 50 of them opened the list at the same moment, 95% had it within 5.75 seconds, against 3.25 in 0.9.2 and 3.21 in 0.9.3.
 
 ## [0.9.3] - 2027-01-01
 

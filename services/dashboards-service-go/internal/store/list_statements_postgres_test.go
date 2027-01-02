@@ -275,7 +275,10 @@ func TestPostgres_AFolderFilterDoesNotReadEveryRow(t *testing.T) {
 
 // narrowedLists are the ways a list is held to some rows, over the data of manyDashboards.
 var narrowedLists = map[string]func(q *ListQuery, author string){
-	"folder":          func(q *ListQuery, _ string) { q.Search.Folders = []string{"rare"} },
+	"folder": func(q *ListQuery, _ string) { q.Search.Folders = []string{"rare"} },
+	"folder of a cluster": func(q *ListQuery, _ string) {
+		q.Search.Folders, q.Clusters = []string{"rare"}, Clusters{Only: []string{"c1"}}
+	},
 	"tag":             func(q *ListQuery, _ string) { q.Search.Tags = []string{"t"} },
 	"text":            func(q *ListQuery, _ string) { q.Search.Text = "d1" },
 	"metric":          func(q *ListQuery, _ string) { q.Search.Metrics = []string{"up"} },
@@ -284,6 +287,9 @@ var narrowedLists = map[string]func(q *ListQuery, author string){
 	"two clusters":    func(q *ListQuery, _ string) { q.Clusters = Clusters{Only: []string{"c1", "c2"}} },
 	"all but cluster": func(q *ListQuery, _ string) { q.Clusters.Except = []string{"c2"} },
 }
+
+// clustersAlone are those of narrowedLists that only the viewer's clusters hold.
+var clustersAlone = map[string]bool{"one cluster": true, "two clusters": true, "all but cluster": true}
 
 // manyDashboards holds 5,000 shared dashboards: one folder in a thousand is rare, and one owner has most of them.
 func manyDashboards(t *testing.T) PG {
@@ -310,7 +316,7 @@ func names(rows []Summary) (out string) {
 }
 
 // A narrowed list is planned for its arguments every time, so no plan made for common values reads every row for a rare
-// one; its rows and the viewer's grants take one trip. A list that does not narrow keeps its plan.
+// one; a list held to clusters alone keeps its plan. Either takes one trip for its rows and the viewer's grants.
 func TestPostgres_ANarrowedListIsPlannedForItsValues(t *testing.T) {
 	ctx := context.Background()
 	base := manyDashboards(t)
@@ -333,7 +339,14 @@ func TestPostgres_ANarrowedListIsPlannedForItsValues(t *testing.T) {
 			pgx.QueryExecModeSimpleProtocol).Scan(&generic, &custom); err != nil {
 			t.Fatal(name, err)
 		}
-		if generic != 0 || custom <= 5 {
+		if strings.Contains(tracer.list.SQL, "generate_series") == clustersAlone[name] {
+			t.Errorf("%s: planned for its values: %v", name, !clustersAlone[name])
+		}
+		if clustersAlone[name] {
+			if generic == 0 {
+				t.Errorf("%s: planned every time (%d)", name, custom)
+			}
+		} else if generic != 0 || custom <= 5 {
 			t.Errorf("%s: %d kept and %d planned", name, generic, custom)
 		}
 	}
