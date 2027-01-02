@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { client } from '@/services/api/client'
 import type { ObsSources } from '@/utils/obsSources'
 import { NAMESPACE_BYTES_MAX, otherSignals, queryScope, readNamespaceList } from './queryScope'
 
@@ -25,6 +26,13 @@ describe('the namespace list that is read and sent', () => {
     expect(scope.namespaces!.length).toBeLessThan(400)
     expect(new TextEncoder().encode(JSON.stringify(scope.namespaces)).length).toBeLessThanOrEqual(NAMESPACE_BYTES_MAX + 2)
     expect(scope.namespaces_truncated).toBe(true)
+  })
+
+  it('asks for names only', async () => {
+    const get = vi.spyOn(client, 'get').mockResolvedValue({ data: [] })
+    await readNamespaceList({ getQueryData: () => undefined, fetchQuery: ((q: { queryFn: () => unknown }) => q.queryFn()) as never }, 'c1')
+    expect(get.mock.calls.map((c) => (c[1] as { params: unknown }).params)).toEqual([{ cluster: 'c1', names_only: 1 }])
+    get.mockRestore()
   })
 
   it('reads again a list a screen has held for a minute or more', async () => {
