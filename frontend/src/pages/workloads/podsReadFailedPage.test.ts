@@ -84,6 +84,23 @@ const line = () => m.find('refresh-failed')
 const names = () => m.findAll((n) => n.nodeName === 'SPAN' && /^pod-\d+$/.test(n.textContent)).map((n) => n.textContent)
 
 describe('the failure line of the Pods list', () => {
+  it('keeps the time of the first failure while the reads go on failing', async () => {
+    await open()
+    server.fail = DOWN
+    await read()
+    const said = () => [line()!.textContent, m.props(line()!).title]
+    const first = said()
+    await wait(1100)
+    await read()
+    expect(said()).toEqual(first)
+    // a run that ended does not lend its time to the next
+    server.fail = null
+    await read()
+    server.fail = DOWN
+    await read()
+    expect(said()).not.toEqual(first)
+  })
+
   it('is not drawn where no row is: an older server answers every pod for an application', async () => {
     await open('/workloads/pods?app=old')
     server.fail = DOWN

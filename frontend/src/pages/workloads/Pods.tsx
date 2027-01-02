@@ -23,7 +23,8 @@ import { PodTable } from './pods/PodTable'
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { isFilterFailure, useAppFilter } from '@/hooks/useAppFilter'
 import { useSearchParams } from 'react-router-dom'
-import { failureOf, refreshList, useRefresh } from '@/hooks/useRefresh'
+import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -130,6 +131,8 @@ export default function Pods() {
     refetchInterval: (query) => unlessRefused(query.state.error, podPagePollEvery(query.state.data)),
   })
   settle(!!pageError, isFetching)
+  // the failure line keeps the time the reads began to fail
+  const pageRead = useHeldRead({ data: answer, error: pageError, isError: !!pageError, errorUpdatedAt: pageErrorAt }, pageKey)
   // A server from before app= answers every pod: not one of its rows is the application's, so none is shown or chosen
   const unfiltered = !!app && !!answer?.items && answer.unchanged !== true && answer.filters?.app !== app
   const page = answer?.items && !unfiltered && !badLabels ? answer : undefined
@@ -321,7 +324,7 @@ spec:
   // the screen read the conditions and the server did not
   const refusedLabels = !!labelSelector && labelSelectorRefused(pageError)
   // rows kept from before a read that failed say so, unless the application filter or the label line above them does
-  const readFailed = page && !isFilterFailure(pageError) && !refusedLabels ? failureOf(pageError, pageErrorAt) : null
+  const readFailed = page && !isFilterFailure(pageError) && !refusedLabels ? pageRead.failure : null
   const labelScope = [...selectedNamespaces].sort().join(',')
   const labelParams = selectedNamespaces.length > 1 ? { namespaces: labelScope } : { namespace: labelScope || undefined }
 
