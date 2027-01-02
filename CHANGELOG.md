@@ -14,6 +14,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - AI tools: when a cluster refuses to list its resource types, the answer gives the cluster's own reason; it said only `unknown`. This was so on the first read of a cluster after tool-server started, and every time for `k8s_get_available_api_resources`. An address in the reason is left out where it is part of a failed connection. With `TOOL_SERVER_KUBECTL_PROXY=false` the answer is still `unknown`.
 - AI tools: a tool call that is running while its cluster's registration changes no longer fails with HTTP 500. It keeps the kubeconfig it started with until it ends, also when the cluster is deleted, and the next call reads the new one. When it starts, tool-server removes the kubeconfig files an earlier run left in its temporary folder.
+- Pods: when a read of the list fails while earlier rows are shown, a line says when the reads began to fail and why, on the page and to the AI chat. Before, the rows stayed and nothing was said.
 
 ## [0.9.3] - 2027-01-01
 

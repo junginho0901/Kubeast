@@ -24,6 +24,7 @@ import { useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { isFilterFailure, useAppFilter } from '@/hooks/useAppFilter'
 import { useSearchParams } from 'react-router-dom'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -40,6 +41,7 @@ import { useLabelConditions } from '@/hooks/useLabelConditions'
 import { refocusIfDropped } from '@/utils/focusDrop'
 import { writeCondition } from '@/utils/labelSelector'
 import { Badge } from '@/components/ui/Badge'
+import { useFailedHold } from '@/pages/alerts/useFailedHold'
 
 const PAGE_BLOCK = 50
 /** the states the server's `state=` takes: the summary cards */
@@ -90,9 +92,10 @@ export default function Pods() {
     return () => clearTimeout(id)
   }, [searchQuery])
 
-  const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
+  const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage: fitted } = useAdaptiveTable({
     recalculationKey: totalRows,
   })
+  const { perPage: rowsPerPage, settle } = useFailedHold(fitted)
 
   // Rows are asked in blocks of PAGE_BLOCK, so the Fit row count settling while the
   // cards appear does not ask again; the page is cut from the block.
@@ -117,7 +120,7 @@ export default function Pods() {
   // A poll sends the revision it has; while nothing a row shows changed the server
   // answers "unchanged" and the page keeps what it has. The rows stay while another page or order of them loads;
   // another namespace or search waits for its own answer.
-  const { data: answer, isLoading: isLoadingPods, error: pageError } = useQuery({
+  const { data: answer, isLoading: isLoadingPods, isFetching, error: pageError, errorUpdatedAt: pageErrorAt } = useQuery({
     queryKey: pageKey,
     // a label condition that cannot be read is not the same as none: nothing is asked for it
     enabled: !badLabels,
@@ -127,6 +130,9 @@ export default function Pods() {
     placeholderData: keepSameRead(pageKey, ['offset', 'limit', 'sort', 'dir']),
     refetchInterval: (query) => unlessRefused(query.state.error, podPagePollEvery(query.state.data)),
   })
+  settle(!!pageError, isFetching)
+  // the failure line keeps the time the reads began to fail
+  const pageRead = useHeldRead({ data: answer, error: pageError, isError: !!pageError, errorUpdatedAt: pageErrorAt }, pageKey)
   // A server from before app= answers every pod: not one of its rows is the application's, so none is shown or chosen
   const unfiltered = !!app && !!answer?.items && answer.unchanged !== true && answer.filters?.app !== app
   const page = answer?.items && !unfiltered && !badLabels ? answer : undefined
@@ -317,6 +323,8 @@ spec:
   const takeOff = (next: typeof conditions) => { tookOff.current = true; setConditions(next) }
   // the screen read the conditions and the server did not
   const refusedLabels = !!labelSelector && labelSelectorRefused(pageError)
+  // rows kept from before a read that failed say so, unless the application filter or the label line above them does
+  const readFailed = page && !isFilterFailure(pageError) && !refusedLabels ? pageRead.failure : null
   const labelScope = [...selectedNamespaces].sort().join(',')
   const labelParams = selectedNamespaces.length > 1 ? { namespaces: labelScope } : { namespace: labelScope || undefined }
 
@@ -344,7 +352,7 @@ spec:
         </>}
       />
 
-      <RefreshFailure failure={refreshFailure} />
+      <RefreshFailure failure={refreshFailure ?? readFailed} />
       {readAt && (
         <p className="shrink-0 text-xs text-fg-warning" data-testid="pods-read-at" title={absoluteTitle(readAt)}>{stoppedText}</p>
       )}
