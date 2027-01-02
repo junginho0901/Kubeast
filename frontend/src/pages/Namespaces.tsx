@@ -48,6 +48,9 @@ export default function Namespaces() {
     staleTime: 30000,
   })
 
+  // the pickers keep their names apart: when one went, or the watch cannot say, names nobody shows are read again
+  const dropPickerNames = () => queryClient.removeQueries({ queryKey: ['namespaces'], exact: true, type: 'inactive' })
+
   useKubeWatchList({
     enabled: true,
     queryKey: ['namespaces', 'rows'],
@@ -59,12 +62,9 @@ export default function Namespaces() {
       if (name) {
         describes.changedFollowed(['namespace-describe', name])
       }
-      // the pickers keep their names apart: one that went leaves them too, with no read
-      if (event.type === 'DELETED') {
-        queryClient.setQueryData(['namespaces'], (prev: { name: string }[] | undefined) =>
-          prev?.some((n) => n.name === name) ? prev.filter((n) => n.name !== name) : undefined)
-      }
+      if (event.type === 'DELETED') dropPickerNames()
     },
+    onResync: dropPickerNames,
   })
 
   const isWriteRole = useCanCreate('resource.namespace.create', { group: '', resource: 'namespaces' })

@@ -8,7 +8,6 @@ import { srcSources } from '@/testing/srcFiles'
 
 const ALLOWED: Record<string, { count: number; why: string }> = {
   'pages/Login.tsx': { count: 1, why: 'the answer of the sign-in itself (/auth/me just read), no read that failed' },
-  'pages/Namespaces.tsx': { count: 1, why: 'a namespace a watch frame says is gone, out of the pickers\' names; nothing is written when the name is not held' },
   'pages/admin/ClusterAlerting.tsx': { count: 1, why: 'the answer of the save of a cluster\'s alerting targets, which ran' },
   'pages/alerts/IncidentList.tsx': { count: 1, why: 'the answer of a mutation (accept, reject, close), which ran' },
   'pages/alerts/AlertInbox.tsx': { count: 2, why: 'the answers of the mutations save and investigate, which ran' },
