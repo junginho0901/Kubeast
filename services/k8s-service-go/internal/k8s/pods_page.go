@@ -178,6 +178,8 @@ type PodPage struct {
 	Unchanged bool   `json:"unchanged,omitempty"` // the caller's Revision is current: nothing else is sent
 	Source    string `json:"source"`              // "index" or "list"
 	Passive   bool   `json:"passive,omitempty"`   // the server understood passive=1
+	// ReadAt is when the rows were last heard to be kept up, only while the watch behind them is not keeping them up
+	ReadAt string `json:"read_at,omitempty"`
 	// A passive page of every namespace for a grant limited to namespaces: how many were read and which the cluster
 	// would not let the caller read
 	NamespacesRead    int      `json:"namespaces_read,omitempty"`
@@ -200,9 +202,11 @@ func (s *Service) GetPodPage(ctx context.Context, q PodPageQuery) (*PodPage, err
 // podPageOf is q's page of set's rows, or the short answer when the caller's revision is current.
 func podPageOf(set *podRowSet, q PodPageQuery, now time.Time) *PodPage {
 	if set.unchanged {
-		return &PodPage{Filters: q.filters(), Items: []PodListItem{}, Stats: PodStats{TopReasons: []PodReasonCount{}}, Revision: set.revision, Unchanged: true, Source: set.source}
+		return &PodPage{Filters: q.filters(), Items: []PodListItem{}, Stats: PodStats{TopReasons: []PodReasonCount{}}, Revision: set.revision, Unchanged: true, Source: set.source, ReadAt: set.readAt}
 	}
-	return podPageFrom(set.rows, set.revision, set.source, q, now)
+	page := podPageFrom(set.rows, set.revision, set.source, q, now)
+	page.ReadAt = set.readAt
+	return page
 }
 
 // podPageFrom is q's page of rows under the revision rev.
@@ -374,6 +378,7 @@ type podRowSet struct {
 	all        bool
 	namespaces []string
 	refused    []string // a passive page's: the grant's namespaces left out
+	readAt     string   // since when the watch that keeps the rows has not been heard to keep them up, "" while it does
 }
 
 // done gives back the set's place; every caller defers it.
@@ -446,18 +451,22 @@ func (s *Service) callerPodRowsWithin(ctx context.Context, chosen []string, revi
 			return nil, err
 		}
 		rev := ci.podRevision() + "." + accessPrint(all, namespaces)
+		var readAt string
+		if at := ci.podWatch.staleSince(); !at.IsZero() {
+			readAt = at.UTC().Format(time.RFC3339)
+		}
 		if revision != "" && revision == rev {
-			return &podRowSet{revision: rev, unchanged: true, source: "index"}, nil
+			return &podRowSet{revision: rev, unchanged: true, source: "index", readAt: readAt}, nil
 		}
 		accesstrail.Cached(ctx, "pod rows (watched as "+overviewCacheUser+")")
 		if share {
-			return &podRowSet{revision: rev, source: "index", ci: ci, all: all, namespaces: namespaces}, nil
+			return &podRowSet{revision: rev, source: "index", ci: ci, all: all, namespaces: namespaces, readAt: readAt}, nil
 		}
 		release, err := takePodRowSlot(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return &podRowSet{rows: ci.podRows(all, namespaces), revision: rev, source: "index", release: release, all: all, namespaces: namespaces}, nil
+		return &podRowSet{rows: ci.podRows(all, namespaces), revision: rev, source: "index", release: release, all: all, namespaces: namespaces, readAt: readAt}, nil
 	}
 	cs := s.clientsetCtx(ctx)
 	if cs == nil {

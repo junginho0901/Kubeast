@@ -40,6 +40,7 @@ type podWatch struct {
 	heard     time.Time
 	bookmarks int
 	overdue   time.Time
+	kept      time.Time // when the rows were last heard to be kept up, of any watch
 }
 
 // current says whether the rows are being kept up now: a watch is open, past a watch list's opening, after a break open
@@ -48,7 +49,22 @@ type podWatch struct {
 func (p *podWatch) current() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.upToDate()
+}
+
+func (p *podWatch) upToDate() bool {
 	return p.open && !p.initial && (!p.behind || time.Since(p.since) >= podWatchSettle) && !p.silent()
+}
+
+// staleSince is when the rows were last heard to be kept up, and zero while they are: also zero between one watch and the
+// next within podWatchGap, and where none was heard yet.
+func (p *podWatch) staleSince() time.Time {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.upToDate() || !p.open && time.Since(p.ended) <= podWatchGap {
+		return time.Time{}
+	}
+	return p.kept
 }
 
 func (p *podWatch) silent() bool {
@@ -71,6 +87,9 @@ func (p *podWatch) opened(initial bool, timeout time.Duration) uint64 {
 	if timeout > 0 {
 		p.overdue = p.since.Add(timeout + podWatchOverrun)
 	}
+	if p.upToDate() {
+		p.kept = p.since
+	}
 	return p.n
 }
 
@@ -88,6 +107,9 @@ func (p *podWatch) said(n uint64, bookmark bool) {
 	if bookmark {
 		p.bookmarks++
 	}
+	if p.upToDate() {
+		p.kept = p.heard
+	}
 }
 
 func (p *podWatch) told(n uint64) {
@@ -96,6 +118,9 @@ func (p *podWatch) told(n uint64) {
 	if n == p.n && p.initial {
 		// the whole list is put into the rows from here: as after a break
 		p.initial, p.behind, p.since = false, p.behind || !p.ended.IsZero(), time.Now()
+		if p.upToDate() {
+			p.kept = p.since
+		}
 	}
 }
 

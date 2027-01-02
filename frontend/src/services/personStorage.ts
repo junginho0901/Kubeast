@@ -47,10 +47,11 @@ let tabPerson = ''
 /** The id of the person this tab last read, '' before that and after a sign-out. */
 export const heldPerson = (): string => tabPerson
 
-// what the tab lists by itself (the objects opened lately, components/goto/recent.ts; the receiver Secrets that may be
-// left, pages/alerts/receiverLeft.ts) goes when another person is read
+// what the tab lists by itself (components/goto/recent.ts, pages/alerts/receiverLeft.ts) and what it keeps while at the
+// identity provider (services/identityConfirm.ts) goes when another person is read
 const TAB_PERSON_KEY = 'kubeast:tab-person'
-const TAB_LISTS = ['kubeast.goto.recent', 'kubeast.alerts.receivers.left']
+const REAUTH_KEPT_KEY = 'kubeast:reauth-kept'
+const TAB_LISTS = ['kubeast.goto.recent', 'kubeast.alerts.receivers.left', REAUTH_KEPT_KEY]
 
 /** Whom this tab last read, kept over a reload and a session that ended; '' after a sign-out the person asked for. */
 export function lastTabPerson(): string {
@@ -113,6 +114,7 @@ export function forgetPerson(asked = false): void {
   if (asked) {
     try {
       window.sessionStorage.removeItem(TAB_PERSON_KEY)
+      window.sessionStorage.removeItem(REAUTH_KEPT_KEY)
     } catch {
       // storage off
     }

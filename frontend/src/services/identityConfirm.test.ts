@@ -4,6 +4,7 @@ import { SSO_ERROR_KEYS } from '@/utils/ssoErrors'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import { afterRefusal, confirmFailure, confirmFailureText, keepForReauth, keepReauthReturn, reauthReturn, sitePath, ssoNext, takeKept } from './identityConfirm'
+import { forgetPerson, holdPerson } from './personStorage'
 
 // Asking again who a person is (403 recent_sign_in_required): what the screens keep, send again and say.
 
@@ -103,6 +104,22 @@ describe('what is kept while at the provider', () => {
     keepForReauth('u1', 'apiKey', { name: 'ci' })
     expect(takeKept('u2', 'apiKey')).toBeNull()
     expect(takeKept('u1', 'apiKey')).toBeNull()
+  })
+
+  it('is dropped at a sign-out the person asks for, not at a session that ended, and when another person is read', () => {
+    const kept = () => window.sessionStorage.getItem('kubeast:reauth-kept')
+    holdPerson('u1')
+    keepForReauth('u1', 'adminCreateUser', { name: 'Kim', email: 'kim@example.com' })
+    holdPerson('u1')
+    forgetPerson()
+    expect(kept(), 'the session ended').toContain('kim@example.com')
+    forgetPerson(true)
+    expect(kept(), 'signed out').toBeNull()
+
+    holdPerson('u1')
+    keepForReauth('u1', 'adminCreateUser', { name: 'Kim', email: 'kim@example.com' })
+    holdPerson('u2')
+    expect(kept(), 'another person').toBeNull()
   })
 
   it('goes on to a path of this site only', () => {

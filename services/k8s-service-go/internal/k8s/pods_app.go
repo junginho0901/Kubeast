@@ -156,7 +156,9 @@ func (s *Service) appPodPageOnce(ctx context.Context, q PodPageQuery, chosen []s
 		out = ownPodAnswer(set, func() any { return podPageOf(set, filtered(q), s.podNow()) })
 	} else {
 		out, err = s.sharedPodAnswer(ctx, &set.ci.answers.page, podPageShareKey(set, q), set.ci.podRows, func(rows []*podRow, rev string, now time.Time) any {
-			return podPageFrom(rows, rev, "index", filtered(q), now)
+			page := podPageFrom(rows, rev, "index", filtered(q), now)
+			page.ReadAt = set.readAt
+			return page
 		})
 		if err != nil {
 			return nil, err
