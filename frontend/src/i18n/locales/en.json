@@ -753,6 +753,7 @@
   "pods": {
     "noSeveralNamespaces": "This server does not filter by several namespaces.",
     "noAppFilter": "This server does not filter by application.",
+    "readAtStopped": "Read up to {{time}}. Updates from the cluster have stopped, so what happened after that may not be here.",
     "labels": {
       "button": "Filter by label",
       "chosen": "{{count}} label filters",

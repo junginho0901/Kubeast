@@ -739,6 +739,7 @@
   "pods": {
     "noSeveralNamespaces": "이 서버는 Namespace 여러 개로 거르지 않습니다.",
     "noAppFilter": "이 서버는 앱으로 거르지 않습니다.",
+    "readAtStopped": "{{time}}까지 읽은 목록입니다. 클러스터의 갱신이 멈춰 그 뒤의 변화는 여기에 없을 수 있습니다.",
     "labels": {
       "button": "레이블로 거르기",
       "chosen": "레이블 조건 {{count}}개",

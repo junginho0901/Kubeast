@@ -10,6 +10,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { absoluteTitle, formatTime } from '@/utils/time'
 import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { podChatNotes, podNeedsALook } from '@/utils/aiContext/podCounts'
@@ -234,6 +235,10 @@ spec:
     reread: () => { void queryClient.invalidateQueries({ queryKey: ['workloads', 'pods-page'] }) },
   })
 
+  // the server's watch has stopped keeping the rows up: said on the page and to the floating chat
+  const readAt = page?.read_at
+  const stoppedText = readAt ? tr('pods.readAtStopped', 'Read up to {{time}}. Updates from the cluster have stopped, so what happened after that may not be here.', { time: formatTime(readAt) }) : undefined
+
   // 플로팅 AI 위젯용 스냅샷 — Pod 목록 요약 + 문제 항목 + interpretations
   const aiSnapshot = useMemo(() => {
     if (!page) return null
@@ -250,8 +255,9 @@ spec:
 
     return {
       source: 'base' as const,
-      summary,
+      summary: stoppedText ? `${summary}. ${stoppedText}` : summary,
       data: {
+        ...(readAt ? { rows_read_at: readAt, rows_stale: stoppedText } : {}),
         filters: {
           namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace,
           search: searchQuery || undefined,
@@ -291,7 +297,7 @@ spec:
         }),
       },
     }
-  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat, countsTheChoice, appFilter.ai])
+  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat, countsTheChoice, appFilter.ai, readAt, stoppedText])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -339,6 +345,9 @@ spec:
       />
 
       <RefreshFailure failure={refreshFailure} />
+      {readAt && (
+        <p className="shrink-0 text-xs text-fg-warning" data-testid="pods-read-at" title={absoluteTitle(readAt)}>{stoppedText}</p>
+      )}
 
       <PodFilters
         searchQuery={searchQuery}

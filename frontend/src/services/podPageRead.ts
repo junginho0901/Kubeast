@@ -7,7 +7,9 @@ import { untilRead } from './appReading'
 export async function readPodPageSince(client: QueryClient, key: QueryKey, params: PodPageParams, ofWindow = false, signal?: AbortSignal): Promise<PodPage> {
   const held = client.getQueryData<PodPage>(key)
   const next = await untilRead(() => api.getPodPage({ ...params, revision: held?.revision || undefined }, ofWindow), stillReading, signal)
-  return next.unchanged && held ? held : next
+  if (!next.unchanged || !held) return next
+  // the rows stand; only what the answer says of their age may have changed
+  return held.read_at === next.read_at ? held : { ...held, read_at: next.read_at }
 }
 
 // A 202 carries no rows and is never kept as a page: the ones on hand stay while the application filter's table is read.

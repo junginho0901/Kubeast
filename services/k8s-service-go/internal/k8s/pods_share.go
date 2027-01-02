@@ -28,6 +28,7 @@ type podShareKey struct {
 	Namespaces []string `json:"n"` // as podListAccess gave them, in their order, never a hash of them
 	Query      any      `json:"q"`
 	Refused    []string `json:"x,omitempty"` // a passive page's, which its answer names
+	ReadAt     string   `json:"t,omitempty"` // a page's, which its answer says
 }
 
 // text is the key as a flight key, its JSON. A key holding a string that is not UTF-8 is not shared: json.Marshal writes
@@ -84,7 +85,7 @@ func allUTF8(v reflect.Value, depth int) bool {
 func podPageShareKey(set *podRowSet, q PodPageQuery) podShareKey {
 	selector := q.LabelSelector != nil
 	q.Revision, q.LabelSelector, q.Namespaces = "", nil, sortedNames(q.Namespaces)
-	key := podShareKey{Revision: set.revision, All: set.all, Namespaces: set.namespaces, Query: struct {
+	key := podShareKey{Revision: set.revision, All: set.all, Namespaces: set.namespaces, ReadAt: set.readAt, Query: struct {
 		PodPageQuery
 		Selector bool
 	}{q, selector}}
@@ -118,7 +119,9 @@ func (s *Service) GetPodPageJSON(ctx context.Context, q PodPageQuery) ([]byte, e
 		return ownPodAnswer(set, func() any { return podPageOf(set, q, s.podNow()) }), nil
 	}
 	return s.sharedPodAnswer(ctx, &set.ci.answers.page, podPageShareKey(set, q), set.ci.podRows, func(rows []*podRow, rev string, now time.Time) any {
-		return podPageFrom(rows, rev, "index", q, now)
+		page := podPageFrom(rows, rev, "index", q, now)
+		page.ReadAt = set.readAt
+		return page
 	})
 }
 

@@ -34,7 +34,7 @@ func (s *Service) apiResources(ctx context.Context) ([]metav1.APIResourceList, t
 func (s *Service) discover(ctx context.Context) (discovered, error) {
 	cid := ctxClusterID(ctx)
 	s.apiResourcesMu.RLock()
-	if cached := s.apiResourcesCache[cid]; cached != nil && time.Since(s.apiResourcesAt[cid]) < apiResourcesTTL {
+	if cached := s.apiResourcesCache[cid]; cached != nil && !s.apiResourcesAgain[cid] && time.Since(s.apiResourcesAt[cid]) < apiResourcesTTL {
 		d := discovered{cached, s.apiResourcesRead[cid], s.apiResourcesFailed[cid]}
 		s.apiResourcesMu.RUnlock()
 		return d, nil
@@ -46,8 +46,9 @@ func (s *Service) discover(ctx context.Context) (discovered, error) {
 	v, err, _ := s.apiResourcesSF.Do(string(cid), func() (interface{}, error) {
 		s.apiResourcesMu.RLock()
 		cached, at, read, failed, gen := s.apiResourcesCache[cid], s.apiResourcesAt[cid], s.apiResourcesRead[cid], s.apiResourcesFailed[cid], s.apiResourcesGen
+		again := s.apiResourcesAgain[cid]
 		s.apiResourcesMu.RUnlock()
-		if cached != nil && time.Since(at) < apiResourcesTTL {
+		if cached != nil && !again && time.Since(at) < apiResourcesTTL {
 			return discovered{cached, read, failed}, nil
 		}
 		dc := s.discoveryCtx(ctx)
@@ -59,7 +60,12 @@ func (s *Service) discover(ctx context.Context) (discovered, error) {
 		// One aggregated API that does not answer leaves the others known, as kubectl goes on with them. A short cache:
 		// the kinds of that API come back when it does.
 		partial := discovery.IsGroupDiscoveryFailedError(err)
+		// answered or not, the read a miss asked for is done: lists kept from before stand for the rest of their time
 		if err != nil && !partial {
+			s.apiResourcesMu.Lock()
+			delete(s.apiResourcesAgain, cid)
+			s.apiResourcesMu.Unlock()
+			slog.Warn("API resources were not read", "cluster", cid, "error", err)
 			return nil, fmt.Errorf("discover API resources: %w", err)
 		}
 		result := discovered{lists: preferredFirst(groups, lists), read: time.Now()}
@@ -74,6 +80,8 @@ func (s *Service) discover(ctx context.Context) (discovered, error) {
 		}
 		s.apiResourcesMu.Lock()
 		defer s.apiResourcesMu.Unlock()
+		// under the lock that keeps the new lists: a miss in between would have them read once more
+		delete(s.apiResourcesAgain, cid)
 		// lists read from a bundle that was replaced meanwhile are not kept
 		if gen != s.apiResourcesGen {
 			return result, nil
@@ -144,7 +152,7 @@ const (
 )
 
 // newerAPIResources is asked when the lists read at read lack what a request names. It says whether there are newer
-// lists to look in: read since by another request, or forgotten here so the next read asks the cluster.
+// lists to look in: read since by another request, or marked here so the next read asks the cluster.
 func (s *Service) newerAPIResources(ctx context.Context, read time.Time) bool {
 	cid := ctxClusterID(ctx)
 	s.apiResourcesMu.Lock()
@@ -156,7 +164,10 @@ func (s *Service) newerAPIResources(ctx context.Context, read time.Time) bool {
 	if time.Since(last) < apiResourcesMissTTL || s.discoveryCtx(ctx) == nil {
 		return false
 	}
-	delete(s.apiResourcesCache, cid)
+	if s.apiResourcesAgain == nil {
+		s.apiResourcesAgain = map[cluster.ID]bool{}
+	}
+	s.apiResourcesAgain[cid] = true
 	return true
 }
 

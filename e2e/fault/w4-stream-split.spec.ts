@@ -157,6 +157,8 @@ test.describe('W4 stream server faults (PRs #823–#825, F-1 · F-2 · F-3)', ()
     } finally {
       rolledOut(STREAM, 300)
     }
+    const opened = (await auditRows(request, token, 'k8s.pod.exec', since)).filter((r) => r.TargetID === POD)
+    expect(opened.length, 'terminal opens of this pod recorded').toBeGreaterThan(0)
     const ends = (await auditRows(request, token, 'k8s.session.end', since)).filter((r) => r.TargetID === POD)
     expect(ends.filter((r) => r.After?.reason === 'server_shutdown').length, 'session ends of this pod recorded as server_shutdown').toBe(0)
   })

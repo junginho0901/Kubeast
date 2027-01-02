@@ -1996,6 +1996,8 @@ export interface PodPage {
   /** the revision sent is current: no rows came */
   unchanged?: boolean
   source: 'index' | 'list'
+  /** when the rows were last heard to be kept up; only while the server's watch is not keeping them up */
+  read_at?: string
   /** the server understood `passive=1`; a server from before it sends none */
   passive?: boolean
   /** a passive page of every namespace for a grant limited to namespaces: how many were read, and which the cluster refused */
