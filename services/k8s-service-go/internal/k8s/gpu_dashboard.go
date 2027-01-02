@@ -32,6 +32,12 @@ func (s *Service) GetGPUDashboard(ctx context.Context) (map[string]interface{}, 
 	return s.gpuDashboard(ctx, false, false)
 }
 
+// GetGPUDashboardWithoutSetup is GetGPUDashboard for the GPU Nodes and GPU Pods screens, which show neither the device
+// plugins nor time-slicing: it looks for no DaemonSet or ConfigMap and says nothing of either.
+func (s *Service) GetGPUDashboardWithoutSetup(ctx context.Context) (map[string]interface{}, error) {
+	return s.gpuDashboardRead(ctx, false, false, false)
+}
+
 // GetGPUDashboardAndDRAPublication is GetGPUDashboard with dra_publication, for the readers that show it (the GPU
 // Dashboard and the AI's GPU read): the GPU Nodes and GPU Pods screens do not, and list no ResourceSlice.
 func (s *Service) GetGPUDashboardAndDRAPublication(ctx context.Context) (map[string]interface{}, error) {
@@ -51,6 +57,11 @@ var (
 )
 
 func (s *Service) gpuDashboard(ctx context.Context, podsOnly, publication bool) (map[string]interface{}, error) {
+	return s.gpuDashboardRead(ctx, podsOnly, publication, true)
+}
+
+// gpuDashboardRead is the dashboard's read; setup: the device plugins and time-slicing are looked for and said.
+func (s *Service) gpuDashboardRead(ctx context.Context, podsOnly, publication, setup bool) (map[string]interface{}, error) {
 	// Use a bounded context so slow external calls don't block the whole request
 	dashCtx, cancel := context.WithTimeout(ctx, gpuSideBudget)
 	defer cancel()
@@ -136,18 +147,21 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly, publication bool) 
 	if podsOnly {
 		nodeList = &corev1.NodeList{}
 	} else {
-		wg.Add(4)
+		if setup {
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				devicePlugins = getDevicePlugins(dashCtx, s)
+			}()
+			go func() {
+				defer wg.Done()
+				timeSlicingConfig, timeSlicingUnread = getTimeSlicingConfig(dashCtx, s)
+			}()
+		}
+		wg.Add(2)
 		go func() {
 			defer wg.Done()
 			nodeList, nodeErr = s.clientsetCtx(ctx).CoreV1().Nodes().List(neededCtx, metav1.ListOptions{})
-		}()
-		go func() {
-			defer wg.Done()
-			devicePlugins = getDevicePlugins(dashCtx, s)
-		}()
-		go func() {
-			defer wg.Done()
-			timeSlicingConfig, timeSlicingUnread = getTimeSlicingConfig(dashCtx, s)
 		}()
 		go func() {
 			defer wg.Done()
@@ -321,6 +335,11 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly, publication bool) 
 	}
 	if draPublication != nil {
 		out["dra_publication"] = draPublication
+	}
+	if !setup {
+		delete(out, "device_plugins")
+		delete(out, "time_slicing_enabled")
+		delete(out, "time_slicing_config")
 	}
 	return out, nil
 }

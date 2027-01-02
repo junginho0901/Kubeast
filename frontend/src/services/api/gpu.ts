@@ -21,10 +21,12 @@ import type {
 export const gpuApi = {
   // GPU Dashboard
   // podsOnly: the pods the caller may see and nothing about the nodes, for whoever may not list those
-  // draPublication: for the screen that shows dra_publication, which the server lists ResourceSlices for only then
+  // draPublication: for the screen that shows dra_publication, which the server lists ResourceSlices for only then.
+  // That screen is also the one that shows the device plugins and time-slicing; the others (GPU Nodes, GPU Pods) say
+  // without_setup, and the server looks for neither.
   getGPUDashboard: async (podsOnly = false, draPublication = false): Promise<GPUDashboardData> => {
-    const params = podsOnly ? { pods_only: 1 } : draPublication ? { dra_publication: 1 } : undefined
-    const { data } = await client.get('/cluster/gpu/dashboard', params ? { params } : undefined)
+    const params = podsOnly ? { pods_only: 1 } : draPublication ? { dra_publication: 1 } : { without_setup: 1 }
+    const { data } = await client.get('/cluster/gpu/dashboard', { params })
     return data
   },
 

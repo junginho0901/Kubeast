@@ -35,6 +35,9 @@ func isDRAAPINotAvailable(err error) bool {
 func (h *Handler) GetGPUDashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	read := h.svc.GetGPUDashboard
+	if queryParam(r, "without_setup", "") == "1" {
+		read = h.svc.GetGPUDashboardWithoutSetup
+	}
 	if queryParam(r, "dra_publication", "") == "1" {
 		read = h.svc.GetGPUDashboardAndDRAPublication
 	}
