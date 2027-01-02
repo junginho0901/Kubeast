@@ -12,6 +12,12 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - GPU Nodes and GPU Pods no longer look for device plugins and the time-slicing configuration, which only the GPU Dashboard shows. API: `GET /api/v1/gpu/dashboard?without_setup=1` leaves out `device_plugins`, `time_slicing_enabled` and `time_slicing_config`, unless `dra_publication=1` or `pods_only=1` is given too.
 - Known limit: where there are very many dashboards and a person's clusters hold only a few of them, that person's dashboard list takes longer than in 0.9.3. Measured on a laptop with 50,000 dashboards, when 500 people whose clusters hold 50 of them opened the list at the same moment, 95% had it within 5.75 seconds, against 3.25 in 0.9.2 and 3.21 in 0.9.3.
 
+### Fixed
+
+- AI tools: when a cluster refuses to list its resource types, the answer gives the cluster's own reason; it said only `unknown`. This was so on the first read of a cluster after tool-server started, and every time for `k8s_get_available_api_resources`. An address in the reason is left out where it is part of a failed connection. With `TOOL_SERVER_KUBECTL_PROXY=false` the answer is still `unknown`.
+- AI tools: a tool call that is running while its cluster's registration changes no longer fails with HTTP 500. It keeps the kubeconfig it started with until it ends, also when the cluster is deleted, and the next call reads the new one. When it starts, tool-server removes the kubeconfig files an earlier run left in its temporary folder.
+- Pods: when a read of the list fails while earlier rows are shown, a line says when the reads began to fail and why, on the page and to the AI chat. Before, the rows stayed and nothing was said.
+
 ## [0.9.3] - 2027-01-01
 
 An Applications screen and application filters, view-only and shared dashboards with folder permissions, temporary passwords and a switch for the built-in admin, a Resources tab in Fleet, and fixes for 0.9.2. Read [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) before you upgrade.

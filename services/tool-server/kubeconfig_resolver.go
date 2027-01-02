@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -115,19 +116,70 @@ type cachedKubeconfig struct {
 var (
 	kcCacheMu sync.Mutex
 	kcCache   = map[string]cachedKubeconfig{}
+	// A call holds the file it resolved until it ends. A notice that finds the cluster's file held moves the cluster
+	// to a new name (kcGeneration), and the old file goes with its last call.
+	kcNotices, kcGeneration, kcHeld = map[string]int{}, map[string]int{}, map[string]int{}
 )
+
+// holdKubeconfig keeps cluster clusterID's file at path until release is called; the caller holds kcCacheMu.
+func holdKubeconfig(clusterID, path string) (release func()) {
+	kcHeld[path]++
+	return func() {
+		kcCacheMu.Lock()
+		defer kcCacheMu.Unlock()
+		if kcHeld[path]--; kcHeld[path] == 0 {
+			delete(kcHeld, path)
+			if path != kubeconfigFilePath(clusterID) {
+				_ = os.Remove(path)
+			}
+		}
+	}
+}
+
+// removeHeldKubeconfigs is for the exit: a call cut off by it releases nothing.
+func removeHeldKubeconfigs() {
+	kcCacheMu.Lock()
+	defer kcCacheMu.Unlock()
+	for path := range kcHeld {
+		_ = os.Remove(path)
+	}
+}
+
+const kubeconfigFilePrefix = "tool-server-kubeconfig-"
+
+// removeLeftKubeconfigs is for the start: a restarted container keeps /tmp, and no call holds what was written before.
+func removeLeftKubeconfigs() {
+	files, _ := os.ReadDir(os.TempDir())
+	for _, file := range files {
+		if !file.IsDir() && strings.HasPrefix(file.Name(), kubeconfigFilePrefix) {
+			_ = os.Remove(filepath.Join(os.TempDir(), file.Name()))
+		}
+	}
+}
+
+// kubeconfigFilePath is where cluster clusterID's kubeconfig is written now; the caller holds kcCacheMu.
+func kubeconfigFilePath(clusterID string) string {
+	path := filepath.Join(os.TempDir(), kubeconfigFilePrefix+sanitizeID(clusterID))
+	if n := kcGeneration[clusterID]; n > 0 {
+		path += "." + strconv.Itoa(n)
+	}
+	return path
+}
 
 // resolveClusterKubeconfig returns the --kubeconfig path for clusterID (""
 // = in-cluster SA), fetching + caching the registered kubeconfig. An empty
 // clusterID defaults to "default" (single-cluster / unspecified back-compat).
 func resolveClusterKubeconfig(ctx context.Context, clusterID string, headers http.Header) (string, error) {
-	path, _, err := resolveClusterAccess(ctx, clusterID, headers)
+	path, _, release, err := resolveClusterAccess(ctx, clusterID, headers)
+	if err == nil {
+		release()
+	}
 	return path, err
 }
 
 // resolveClusterAccess is resolveClusterKubeconfig with what k8s-service answers beside the kubeconfig: the namespaces
-// the call is held to on that cluster.
-func resolveClusterAccess(ctx context.Context, clusterID string, headers http.Header) (string, protectedns.Namespaces, error) {
+// the call is held to on that cluster. The file at path stays until release, which the caller calls when it ends.
+func resolveClusterAccess(ctx context.Context, clusterID string, headers http.Header) (string, protectedns.Namespaces, func(), error) {
 	if clusterID == "" {
 		clusterID = "default"
 	}
@@ -143,34 +195,46 @@ func resolveClusterAccess(ctx context.Context, clusterID string, headers http.He
 
 	kcCacheMu.Lock()
 	if c, ok := kcCache[key]; ok && kcNow().Before(c.expiry) {
+		release := holdKubeconfig(clusterID, c.path)
 		kcCacheMu.Unlock()
-		return c.path, c.protected, nil
+		return c.path, c.protected, release, nil
 	}
-	kcCacheMu.Unlock()
 
-	blob, inCluster, protected, err := fetchClusterKubeconfig(ctx, clusterID, headers)
-	if err != nil {
-		return "", protectedns.Namespaces{}, err
+	var blob string
+	var inCluster bool
+	var protected protectedns.Namespaces
+	// What was fetched while a notice arrived may be the old kubeconfig: fetch again.
+	for {
+		noticed := kcNotices[clusterID]
+		kcCacheMu.Unlock()
+		var err error
+		if blob, inCluster, protected, err = fetchClusterKubeconfig(ctx, clusterID, headers); err != nil {
+			return "", protectedns.Namespaces{}, nil, err
+		}
+		kcCacheMu.Lock()
+		if noticed == kcNotices[clusterID] {
+			break
+		}
 	}
+	defer kcCacheMu.Unlock()
 
 	// in-cluster clusters have no registered blob — kubectl can't talk to the
 	// API on its own (it has no in-cluster mode), so synthesize a kubeconfig from
 	// this pod's ServiceAccount mount (API server + CA). Auth still comes from the
 	// --token passthrough (the user's identity), so per-user RBAC is unchanged.
 	var path string
+	var err error
 	if inCluster {
 		path, err = writeKubeconfigFile(clusterID, inClusterKubeconfigYAML)
 	} else if blob != "" {
 		path, err = writeKubeconfigFile(clusterID, namespaceDefault(blob))
 	}
 	if err != nil {
-		return "", protectedns.Namespaces{}, err
+		return "", protectedns.Namespaces{}, nil, err
 	}
 
-	kcCacheMu.Lock()
 	kcCache[key] = cachedKubeconfig{path: path, protected: protected, expiry: kcNow().Add(kubeconfigTTL)}
-	kcCacheMu.Unlock()
-	return path, protected, nil
+	return path, protected, holdKubeconfig(clusterID, path), nil
 }
 
 // kcCacheKey scopes a cache entry to (cluster, caller). The kubeconfig blob is
@@ -196,15 +260,19 @@ func invalidateClusterKubeconfig(clusterID string) {
 		clusterID = "default"
 	}
 	kcCacheMu.Lock()
+	defer kcCacheMu.Unlock()
+	kcNotices[clusterID]++
 	for k := range kcCache { // drop every per-user entry for this cluster
 		if k == clusterID || strings.HasPrefix(k, clusterID+"|") {
 			delete(kcCache, k)
 		}
 	}
-	kcCacheMu.Unlock()
-	// The kubeconfig file is shared across users (named by cluster id), so remove
-	// it once by its deterministic path.
-	_ = os.Remove(filepath.Join(os.TempDir(), "tool-server-kubeconfig-"+sanitizeID(clusterID)))
+	// The kubeconfig file is shared across users (named by cluster id): removed now, or with the last call using it.
+	if path := kubeconfigFilePath(clusterID); kcHeld[path] > 0 {
+		kcGeneration[clusterID]++
+	} else {
+		_ = os.Remove(path)
+	}
 }
 
 func fetchClusterKubeconfig(ctx context.Context, clusterID string, headers http.Header) (blob string, inCluster bool, protected protectedns.Namespaces, err error) {
@@ -260,9 +328,9 @@ func namespaceDefault(blob string) string {
 
 // writeKubeconfigFile writes the kubeconfig to a new file in the same directory, mode 0600, and renames it over the
 // cluster's path, so a kubectl run reading that path gets the old file or the new one whole, never one being written.
-// The temporary name holds a dot, which sanitizeID never leaves, so it is no cluster's path.
+// The temporary name holds a dot, which sanitizeID never leaves, so it is no cluster's path. The caller holds kcCacheMu.
 func writeKubeconfigFile(clusterID, blob string) (string, error) {
-	path := filepath.Join(os.TempDir(), "tool-server-kubeconfig-"+sanitizeID(clusterID))
+	path := kubeconfigFilePath(clusterID)
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return "", err

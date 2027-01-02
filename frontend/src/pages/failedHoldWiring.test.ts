@@ -13,6 +13,7 @@ describe('lists keyed by their height hold the row count while the read fails', 
     ['pages/AdminAudit.tsx', /settle\(!!listError, isFetching\)/],
     ['pages/admin/Investigations.tsx', /settle\(!!listError, isFetching\)/],
     ['pages/admin/SessionRecordings.tsx', /settle\(!!listError, isFetching\)/],
+    ['pages/workloads/Pods.tsx', /settle\(!!pageError, isFetching\)/],
   ])('%s calls settle on its read error and uses the held count', (file, settle) => {
     const src = read(file)
     expect(src).toMatch(settle)

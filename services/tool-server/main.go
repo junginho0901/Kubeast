@@ -56,6 +56,7 @@ func main() {
 	if err := sharedSecretsError(approvalSecret, internalAPIToken); err != nil {
 		log.Fatalf("invalid shared secret: %v", err)
 	}
+	removeLeftKubeconfigs()
 	memlimit.Set(kubectlReservedBytes(kubectlSlots.Cap()))
 	port := envOrDefault("PORT", "8086")
 
@@ -116,6 +117,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	removeHeldKubeconfigs()
 }
 
 func buildToolRegistry() map[string]ToolDefinition {
