@@ -251,6 +251,7 @@ type Service struct {
 	apiResourcesRead  map[cluster.ID]time.Time // when the lists were read, which apiResourcesAt shortens for a partial answer
 	// apiResourcesFailed: the API groups of that read that did not answer (an aggregated API whose server is down)
 	apiResourcesFailed map[cluster.ID][]string
+	apiResourcesAgain  map[cluster.ID]bool // a request named what the lists lack: the next read asks the cluster
 	// apiResourcesSF is one discovery read per cluster at a time; apiResourcesGen moves when the caches are cleared, so
 	// a read that started before is not kept.
 	apiResourcesSF  singleflight.Group
