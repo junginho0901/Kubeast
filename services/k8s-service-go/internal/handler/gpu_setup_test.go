@@ -55,3 +55,23 @@ func TestGPUReadWithoutSetupLooksForNone(t *testing.T) {
 		t.Errorf("the rest\n got %s\nwant %s", got, want)
 	}
 }
+
+// The GPU Dashboard's read keeps the device plugins and time-slicing, also when without_setup is said beside it.
+func TestGPUDashboardReadKeepsTheSetup(t *testing.T) {
+	rig := newScopeRig(t, payloadFor(), nil)
+	for _, target := range []string{"/api/v1/gpu/dashboard?dra_publication=1", "/api/v1/gpu/dashboard?dra_publication=1&without_setup=1"} {
+		w := rig.do("GET", target, "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %.300s", target, w.Code, w.Body)
+		}
+		var out map[string]interface{}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"device_plugins", "time_slicing_enabled", "time_slicing_config"} {
+			if _, said := out[key]; !said {
+				t.Errorf("%s: no %s", target, key)
+			}
+		}
+	}
+}

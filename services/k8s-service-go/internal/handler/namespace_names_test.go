@@ -66,3 +66,17 @@ func TestUnscopedNamespaceNamesAreTheFullRead(t *testing.T) {
 		t.Errorf("%d calls, want the full read's %d", n, fullCalls)
 	}
 }
+
+// A grant that names namespaces of several clusters answers only the asked cluster's.
+func TestNamespaceNamesAreOfTheAskedClusterOnly(t *testing.T) {
+	payload := payloadFor(inside)
+	payload.Namespaces["d"] = []string{"secret-of-d"}
+	rig := newScopeRig(t, payload, nil)
+	w := rig.do("GET", "/api/v1/namespaces?cluster=c&names_only=1", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	if got := namespaceNames(t, w.Body.Bytes()); !slices.Equal(got, []string{inside}) {
+		t.Errorf("names %v, want %v", got, []string{inside})
+	}
+}
