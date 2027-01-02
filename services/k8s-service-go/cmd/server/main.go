@@ -231,11 +231,12 @@ func main() {
 	// A stream server leaves it to the API server: one writer of clusters.health_status.
 	if role.ServesAPI() && cfg.HealthcheckIntervalSec > 0 {
 		hcCtx, hcCancel := context.WithCancel(context.Background())
-		defer hcCancel()
 		hc := k8s.NewHealthChecker(k8sSvc, registry, time.Duration(cfg.HealthcheckIntervalSec)*time.Second)
 		// Every replica probes for its own breaker; the one holding this lock writes the column.
 		healthLock := pglock.New(pgPool, healthStatusLockKey)
 		defer healthLock.Close()
+		// Deferred after the Close, so run before it: Close waits for the checker's call in progress.
+		defer hcCancel()
 		hc.WriteStatusWhen(healthLock)
 		go hc.Run(hcCtx)
 	}

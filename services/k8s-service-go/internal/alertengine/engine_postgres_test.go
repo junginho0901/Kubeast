@@ -23,6 +23,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/turnlock"
 )
 
 // world is the store, the registry, auth-service and the audit log an engine under test talks to, and its clock.
@@ -764,5 +765,34 @@ func TestPostgresEngineRunOneAtATime(t *testing.T) {
 	}
 	stopFirst()
 	<-firstDone
+	wait(2)
+}
+
+// An evaluator whose lock connection died stops that epoch and takes the next one.
+func TestPostgresEngineTakesANewEpochAfterItsLockConnectionDied(t *testing.T) {
+	pool, w := testDB(t), newWorld(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	e := w.engine(pool)
+	e.lock = newTestLock(pool)
+	e.cfg.LeaderEvery, e.cfg.Status = 50*time.Millisecond, 50*time.Millisecond
+	done := make(chan struct{})
+	go func() { e.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	wait := func(want int64) {
+		t.Helper()
+		var n int64
+		for end := time.Now().Add(10 * time.Second); n != want; time.Sleep(20 * time.Millisecond) {
+			_ = pool.QueryRow(ctx, `SELECT epoch FROM alert_engine_status WHERE id = 1`).Scan(&n)
+			if time.Now().After(end) {
+				t.Fatalf("epoch %d, want %d", n, want)
+			}
+		}
+	}
+	wait(1)
+	tag, err := pool.Exec(ctx, `SELECT pg_terminate_backend(pid) FROM pg_locks
+		WHERE locktype = 'advisory' AND objsubid = 1 AND (classid::bigint << 32 | objid::bigint) = $1`, turnlock.AlertEngine)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("ended %d lock sessions: %v", tag.RowsAffected(), err)
+	}
 	wait(2)
 }
