@@ -261,8 +261,8 @@ func TestACheckAskedAgainPassedByTheHeadIsCounted(t *testing.T) {
 	}
 }
 
-// With the front waiting longer than the bound too, a check at the head does not wait for the front's other requests:
-// only a check asked again that came before it and waited the bound goes first.
+// With the front waiting longer than the bound too, a check at the head does not wait for the front's other requests,
+// nor for a check asked again that waited the bound while first requests that came before that one still wait.
 func TestTheHeadDoesNotWaitWithTheLineWhenAChecksAskedAgainWaitedTheBound(t *testing.T) {
 	withPassOverLimit(t, time.Second)
 	for _, againFirst := range []bool{true, false} {
@@ -289,10 +289,7 @@ func TestTheHeadDoesNotWaitWithTheLineWhenAChecksAskedAgainWaitedTheBound(t *tes
 		second()
 		s.now = s.now.Add(2 * time.Second)
 		s.run(time.Minute)
-		want := append([]*turnWaiter{again}, head...)
-		if !againFirst {
-			want = head
-		}
+		want := head
 		if !slices.Equal(s.order[:len(want)], want) {
 			at := []int{}
 			for _, w := range head {
@@ -302,6 +299,10 @@ func TestTheHeadDoesNotWaitWithTheLineWhenAChecksAskedAgainWaitedTheBound(t *tes
 		}
 		if len(s.order) != len(line)+5 {
 			t.Errorf("%d given, want %d", len(s.order), len(line)+5)
+		}
+		// every other first request came before it, so it keeps its place by arrival
+		if last := slices.Index(s.order, again); last != len(line)+4 {
+			t.Errorf("the check asked again first %v: it had token %d, want the last", againFirst, last)
 		}
 	}
 }

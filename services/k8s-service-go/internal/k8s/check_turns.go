@@ -10,8 +10,8 @@ import (
 	"k8s.io/client-go/util/flowcontrol"
 )
 
-// passOverLimit is the longest an access check asked again lets other screens' later requests go first: 1 000 first checks
-// at 100 a second. It goes before a large graph's requests that came after it, but for graphLeastShare.
+// passOverLimit is the longest an access check asked again lets other screens' later requests go first (1 000 at 100 a second), but for
+// checks atHead while a first request that came before it waits. It goes before a large graph's later requests, but for graphLeastShare.
 var passOverLimit = 10 * time.Second
 
 // graphLeastShare: a large graph's waiting request passes checks asked again that came first once no other has had a token
@@ -388,8 +388,8 @@ func (l *turnLimiter) oldest(q *[]*turnWaiter, classes ...turnClass) *[]*turnWai
 	return q
 }
 
-// next takes, of the front, the oldest request atHead, or before it the oldest check asked again that came first and
-// waited passOverLimit; with none atHead the oldest
+// next takes, of the front, the oldest request atHead, or before it the oldest check asked again that came before it and
+// every waiting first request and waited passOverLimit; with none atHead the oldest
 // request not asked again, unless the oldest check asked again came first and waited passOverLimit; one behind when the front does not wait or one is due: the applications' or, one in
 // appsPerGraph+1, the large graphs'.
 // l.mu held.
@@ -414,7 +414,8 @@ func (l *turnLimiter) next(now time.Time) *turnWaiter {
 		l.passed = 0
 	} else if len(l.head) > 0 {
 		q = &l.head
-		if len(l.again) > 0 && now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before(l.head[0].since) {
+		if len(l.again) > 0 && now.Sub(l.again[0].since) >= passOverLimit && l.again[0].since.Before(l.head[0].since) &&
+			(len(l.first) == 0 || l.again[0].since.Before(l.first[0].since)) {
 			q = &l.again
 		}
 		if l.waitingBack() > 0 {
