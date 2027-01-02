@@ -10,6 +10,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The dashboard list of a person who sees only some clusters, asked without a search, tag, folder, metric or author filter, keeps its database query plan instead of planning it on every request. This costs the database less CPU.
 - Known limit: where there are very many dashboards and a person's clusters hold only a few of them, that person's dashboard list takes longer than in 0.9.3. Measured on a laptop with 50,000 dashboards, when 500 people whose clusters hold 50 of them opened the list at the same moment, 95% had it within 5.75 seconds, against 3.25 in 0.9.2 and 3.21 in 0.9.3.
 
+### Fixed
+
+- Pods: when a read of the list fails while earlier rows are shown, a line says when the reads began to fail and why, on the page and to the AI chat. Before, the rows stayed and nothing was said.
+
 ## [0.9.3] - 2027-01-01
 
 An Applications screen and application filters, view-only and shared dashboards with folder permissions, temporary passwords and a switch for the built-in admin, a Resources tab in Fleet, and fixes for 0.9.2. Read [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) before you upgrade.
