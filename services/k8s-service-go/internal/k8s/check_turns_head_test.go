@@ -300,5 +300,9 @@ func TestTheHeadDoesNotWaitWithTheLineWhenAChecksAskedAgainWaitedTheBound(t *tes
 		if len(s.order) != len(line)+5 {
 			t.Errorf("%d given, want %d", len(s.order), len(line)+5)
 		}
+		// every other first request came before it, so it keeps its place by arrival
+		if last := slices.Index(s.order, again); last != len(line)+4 {
+			t.Errorf("the check asked again first %v: it had token %d, want the last", againFirst, last)
+		}
 	}
 }

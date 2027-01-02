@@ -5,6 +5,23 @@ import (
 	"time"
 )
 
+// A check asked again that waited the bound and came before every waiting first request goes before a check at the head.
+func TestACheckAskedAgainAheadOfLaterFirstRequestsGoesBeforeTheHead(t *testing.T) {
+	withPassOverLimit(t, time.Second)
+	s := newLineSim(100, 1)
+	s.ask(turnFront, false)
+	again := s.ask(turnFront, true)
+	s.now = s.now.Add(time.Millisecond)
+	s.ask(turnFront, false)
+	s.now = s.now.Add(2 * time.Second)
+	s.l.bucket.AllowN(s.now, 1) // the line is busy when it comes
+	s.askHead(turnFront, false)
+	s.run(time.Minute)
+	if s.order[0] != again {
+		t.Errorf("the check asked again did not have the first token")
+	}
+}
+
 // Four checks at the head cost the others four tokens, not the seconds of the checks asked again that waited the bound
 // behind first requests that came before them.
 func TestChecksAtHeadDoNotBringChecksAskedAgainForward(t *testing.T) {

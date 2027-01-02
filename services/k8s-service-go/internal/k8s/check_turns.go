@@ -10,8 +10,8 @@ import (
 	"k8s.io/client-go/util/flowcontrol"
 )
 
-// passOverLimit is the longest an access check asked again lets other screens' later requests go first: 1 000 first checks
-// at 100 a second. It goes before a large graph's requests that came after it, but for graphLeastShare.
+// passOverLimit is the longest an access check asked again lets other screens' later requests go first (1 000 at 100 a second), but for
+// checks atHead while a first request that came before it waits. It goes before a large graph's later requests, but for graphLeastShare.
 var passOverLimit = 10 * time.Second
 
 // graphLeastShare: a large graph's waiting request passes checks asked again that came first once no other has had a token
