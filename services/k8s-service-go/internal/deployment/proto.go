@@ -26,7 +26,9 @@ func RowOfProto(raw []byte) (map[string]interface{}, error) {
 		return row, nil
 	}
 	// a string that is not UTF-8: the row of the JSON the API server would have sent for it
-	asJSON, err := utiljson.Marshal(&d)
+	// a copy: handing d itself to the encoder would move every item's object to the heap
+	whole := d
+	asJSON, err := utiljson.Marshal(&whole)
 	if err != nil {
 		return nil, err
 	}
