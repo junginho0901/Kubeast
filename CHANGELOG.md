@@ -12,7 +12,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- Pods: when a read of the list fails while earlier rows are shown, a line says when the reads began to fail and why, on the page and to the AI chat. Before, the rows stayed and nothing was said. The page number and its rows stay while the reads fail.
+- Pods: when a read of the list fails while earlier rows are shown, a line says when the reads began to fail and why, on the page and to the AI chat. Before, the rows stayed and nothing was said.
 
 ## [0.9.3] - 2027-01-01
 
