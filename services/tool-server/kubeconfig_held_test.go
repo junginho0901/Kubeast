@@ -136,6 +136,34 @@ func TestKubeconfigHeldFromTheCacheOutlivesTheNotice(t *testing.T) {
 	gone(t, held)
 }
 
+// Two calls on one file, as two people asking one cluster do: the first to end leaves it to the other.
+func TestKubeconfigHeldByTwoCallsGoesWithTheLast(t *testing.T) {
+	call := heldCalls(t, func(n int64) string { return fmt.Sprintf("kc-%d", n) })
+	started, finish, done := make(chan string, 1), make(chan struct{}), make(chan int)
+	go func() {
+		done <- call(func(path string) error {
+			started <- path
+			<-finish
+			return holds(path, "kc-1")
+		})
+	}()
+	shared := <-started
+	if code := call(func(path string) error {
+		if path != shared {
+			t.Errorf("a file of its own: %s", path)
+		}
+		invalidateClusterKubeconfig("prod")
+		return nil
+	}); code != http.StatusOK {
+		t.Errorf("the call that ends first: status %d", code)
+	}
+	close(finish)
+	if code := <-done; code != http.StatusOK {
+		t.Errorf("the other call: status %d", code)
+	}
+	gone(t, shared)
+}
+
 // A notice that arrives while the kubeconfig is being fetched: what was fetched is the old one, so it is fetched again.
 func TestKubeconfigHeldFetchUnderANoticeIsReadAgain(t *testing.T) {
 	call := heldCalls(t, func(n int64) string {
@@ -161,6 +189,19 @@ func TestKubeconfigHeldFileIsRemovedAtTheExit(t *testing.T) {
 		gone(t, path)
 		return nil
 	})
+}
+
+// A jq program's child starts while calls hold their files: it must not do the start's removal.
+func TestKubeconfigHeldFileOutlivesAJQChildStarting(t *testing.T) {
+	dir := t.TempDir()
+	held := filepath.Join(dir, "tool-server-kubeconfig-prod")
+	if err := os.WriteFile(held, []byte("kc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	startServer(t, "", "TMPDIR="+dir, "KUBEAST_TEST_JQ_CHILD=1")
+	if err := holds(held, "kc"); err != nil {
+		t.Error(err)
+	}
 }
 
 // A restarted container finds what the process before it wrote, under any generation's name: the start removes it.

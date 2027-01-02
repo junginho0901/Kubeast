@@ -15,6 +15,9 @@ func TestServerProcess(t *testing.T) {
 		t.Skip("started by startServer")
 	}
 	os.Args = os.Args[:1]
+	if os.Getenv("KUBEAST_TEST_JQ_CHILD") == "1" {
+		os.Args = append(os.Args, jqWorkerArg)
+	}
 	main()
 }
 
