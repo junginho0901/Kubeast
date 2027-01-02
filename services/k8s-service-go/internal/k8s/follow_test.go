@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -783,6 +784,12 @@ func TestTheFollowedTableHasOneCallerBehindTheReview(t *testing.T) {
 	}
 	if calls[".followedEventWindow("] != 1 || calls[".follows.ask("] != 2 || calls[".follows.eventsNow("] != 1 {
 		t.Errorf("calls %v, want 1 of followedEventWindow, 2 of follows.ask and 1 of follows.eventsNow: a new one needs its review", calls)
+	}
+	// by name as well: follows taken into a variable or handed on matches none of the texts above
+	want := map[string]int{"type clientBundle": 1, "buildClientBundle": 1, "clientBundle.Close": 1, "clientBundle.keepPagesWhileFollowing": 1,
+		"asOf": 3, "awaitReading": 1, "eventWindowFor": 1, "followedEventWindow": 1, "heldFor": 1, "heldRows": 1, "listObjectEvents": 1, "rolloutWindow": 1, "sayWhen": 4}
+	if got := identUses(t, ".", "follows")["follows"]; !maps.Equal(got, want) {
+		t.Errorf("follows is used in %v, want %v: a new use needs its review", got, want)
 	}
 }
 

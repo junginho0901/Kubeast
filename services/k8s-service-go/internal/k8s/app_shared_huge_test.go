@@ -40,10 +40,25 @@ func appAsk(ctx context.Context, t *testing.T, n int) (got chan func(), failed c
 			return
 		}
 		if held != nil {
-			held()
+			appBack(t, held)
 		}
 	})
 	return got, failed
+}
+
+// appBack gives places back within a time limit: giving back more than were taken waits for ever.
+func appBack(t *testing.T, give func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		give()
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Error("giving places back does not end")
+	}
 }
 
 func appGot(t *testing.T, got chan func()) func() {
@@ -84,12 +99,14 @@ func appPlacesAre(t *testing.T, what string, large, huge int) {
 // A cut of up to 2,000 takes no large place, one of up to 10,000 takes one, one past it both.
 func TestAppSharedLargePlacesByTheSizeOfACut(t *testing.T) {
 	for _, tc := range []struct{ n, large, huge int }{{2000, 0, 0}, {2001, 1, 0}, {10000, 1, 0}, {10001, 2, 1}, {31200, 2, 1}} {
-		give, err := takeLargeView(context.Background(), tc.n)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		give, err := takeLargeView(ctx, tc.n)
+		cancel()
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("no places for a cut of %d: %v", tc.n, err)
 		}
 		appPlacesAre(t, "taken", tc.large, tc.huge)
-		give()
+		appBack(t, give)
 		appPlacesAre(t, "given back", 0, 0)
 	}
 }
@@ -182,6 +199,8 @@ func TestAppSharedHugeCutLeavesNoPlace(t *testing.T) {
 			}
 		case <-got:
 			t.Fatal("got places while they were taken")
+		case <-time.After(10 * time.Second):
+			t.Fatal("the ask that left the line does not end")
 		}
 		appPlacesAre(t, "left", large, huge)
 	}
