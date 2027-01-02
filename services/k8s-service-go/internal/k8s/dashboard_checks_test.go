@@ -16,11 +16,11 @@ import (
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 )
 
-// dashboard is what the Dashboard reads as it opens: the namespace list, the overview, the pod page and the node list.
+// dashboard is what the Dashboard reads as it opens: the picker's namespace names, the overview, the pod page and the node list.
 func dashboard(s *Service, ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, read := range []func(){
-		func() { _, _ = s.GetNamespaces(ctx) },
+		func() { _, _ = s.GetNamespaceNames(ctx) },
 		func() { _, _ = s.GetClusterOverview(ctx) },
 		func() { _, _ = s.GetPodPageJSON(ctx, PodPageQuery{Sort: "name", Limit: 50}) },
 		func() { _, _ = s.GetNodesJSON(ctx) },
@@ -73,9 +73,9 @@ func TestTheDashboardsRequestsAsThePerson(t *testing.T) {
 		firstWant, nextWant int
 	}{
 		{"wide@example.com", wideCaller("wide@example.com"), 7, 0},
-		// a question per namespace for pods, Deployments, Services and reading the namespace, two for the PVCs and the
-		// node list as the person (101 and 21 when every namespace was asked about every kind and read every time)
-		{"twenty@example.com", grantCaller("twenty@example.com", namespaces...), 4*20 + 2 + 1, 1},
+		// a question per namespace for pods, Deployments and Services, two for the PVCs and the node list as the person
+		// (101 and 21 when every namespace was asked about every kind and read every time)
+		{"twenty@example.com", grantCaller("twenty@example.com", namespaces...), 3*20 + 2 + 1, 1},
 	}
 	var table []string
 	for _, p := range people {

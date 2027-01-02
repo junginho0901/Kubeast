@@ -64,6 +64,7 @@ func TestWithTheSwitchOffTheChecksGoOutAsBefore(t *testing.T) {
 		api := &clusterAPI{pods: pods, namespaces: namespaces, review: rbac(grants)}
 		s, b := api.start(t, objs...)
 		firstScreens(s, b, p.ctx, nodes)
+		_, _ = s.GetNamespaces(p.ctx) // and the Namespaces screen, whose questions the recorded ones hold too
 		for _, c := range api.calls {
 			if c.verb != "review" {
 				continue
