@@ -61,10 +61,10 @@ func (s *Service) discover(ctx context.Context) (discovered, error) {
 		// the kinds of that API come back when it does.
 		partial := discovery.IsGroupDiscoveryFailedError(err)
 		// answered or not, the read a miss asked for is done: lists kept from before stand for the rest of their time
-		s.apiResourcesMu.Lock()
-		delete(s.apiResourcesAgain, cid)
-		s.apiResourcesMu.Unlock()
 		if err != nil && !partial {
+			s.apiResourcesMu.Lock()
+			delete(s.apiResourcesAgain, cid)
+			s.apiResourcesMu.Unlock()
 			slog.Warn("API resources were not read", "cluster", cid, "error", err)
 			return nil, fmt.Errorf("discover API resources: %w", err)
 		}
@@ -80,6 +80,8 @@ func (s *Service) discover(ctx context.Context) (discovered, error) {
 		}
 		s.apiResourcesMu.Lock()
 		defer s.apiResourcesMu.Unlock()
+		// under the lock that keeps the new lists: a miss in between would have them read once more
+		delete(s.apiResourcesAgain, cid)
 		// lists read from a bundle that was replaced meanwhile are not kept
 		if gen != s.apiResourcesGen {
 			return result, nil
