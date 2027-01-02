@@ -48,7 +48,7 @@ func (k Keep) field(whole reflect.Type, name string, listed reflect.Type) bool {
 		f := whole.Field(i)
 		_, tag, _ := strings.Cut(f.Tag.Get("protobuf"), ",")
 		tag, _, _ = strings.Cut(tag, ",")
-		n, err := strconv.Atoi(tag)
+		n, err := strconv.ParseInt(tag, 10, 32)
 		if err != nil {
 			continue // kind and apiVersion, which a list's items come without
 		}
