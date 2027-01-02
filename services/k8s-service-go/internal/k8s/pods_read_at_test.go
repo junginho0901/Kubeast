@@ -82,7 +82,45 @@ func TestAPodPageOfRowsNoWatchKeepsSaysWhenTheyWereRead(t *testing.T) {
 	if at, _ := answer(""); at != "" {
 		t.Errorf("heard again: read_at %q", at)
 	}
+	// an event heard moves the time: long after the watch opened, it is the event's that the page says
+	w.mu.Lock()
+	w.open, w.behind, w.initial, w.heard, w.kept = true, false, false, time.Now(), time.Now().Add(-time.Hour)
+	n = w.n
+	w.mu.Unlock()
+	w.said(n, false)
+	w.closed(n)
+	w.mu.Lock()
+	w.ended = time.Now().Add(-time.Minute)
+	w.mu.Unlock()
+	at, _ = answer("")
+	read(at)
 	if len(api.podAsks) != 0 {
 		t.Errorf("%d pod lists", len(api.podAsks))
+	}
+}
+
+// The page of the application filter says it too.
+func TestAPodPageOfOneApplicationSaysWhenItsRowsWereRead(t *testing.T) {
+	const user = "a@example.com"
+	c, pods := appTwoNamespaces(t)
+	s := appInformerService(t, c, &clusterAPI{review: rbac(map[string][]string{user: {""}})}, pods)
+	w := &s.defaultBundle.Load().inf.podWatch
+	if !eventually(t, 5*time.Second, w.current) {
+		t.Fatal("not watching")
+	}
+	kept := time.Now().Add(-time.Minute)
+	w.mu.Lock()
+	w.open, w.kept, w.ended = false, kept, kept
+	w.mu.Unlock()
+	raw, err := s.GetPodPageJSON(wideCaller(user), PodPageQuery{Limit: 10, App: "shop/web"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page PodPage
+	if err := json.Unmarshal(raw, &page); err != nil {
+		t.Fatal(err)
+	}
+	if want := kept.UTC().Format(time.RFC3339); page.Total == 0 || page.ReadAt != want {
+		t.Errorf("%d pods, read_at %q, want %q", page.Total, page.ReadAt, want)
 	}
 }
