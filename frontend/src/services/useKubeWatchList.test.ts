@@ -924,12 +924,12 @@ describe('frames that come while a list is read', () => {
   })
 
   // Each read waits for the answer the test gives it, so a frame can come while the read is on its way.
-  function open(gatherEveryMs?: number) {
+  function open(gatherEveryMs?: number, paths = [path]) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const answers: Array<{ resolve: (rows: unknown[]) => void; reject: (err: Error) => void }> = []
     const queryFn = vi.fn(() => new Promise<unknown[]>((resolve, reject) => answers.push({ resolve, reject })))
     const stopObserver = new QueryObserver(client, { queryKey: listKey, queryFn }).subscribe(() => {})
-    const stopList = followList(client, { clusterId: 'self', paths: [path], query: 'watch=1', queryKey: listKey, gatherEveryMs })
+    const stopList = followList(client, { clusterId: 'self', paths, query: 'watch=1', queryKey: listKey, gatherEveryMs })
     const settle = () => sleep(gatherEveryMs ? gatherEveryMs + 10 : 5)
     return {
       client,
@@ -1027,6 +1027,89 @@ describe('frames that come while a list is read', () => {
     await list.readAgain()
     await list.answer([pod('web')])
     expect(names(list.rows())).toEqual(['web'])
+    list.stop()
+  })
+
+  // A list still on its first read is not read again for a RESYNC: the frames held are all its answer gets. A row deleted
+  // while the watch was gone comes back with it, having no DELETED frame.
+  it('a RESYNC during the first read keeps the frames held, and they are applied to its answer', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const list = open()
+    await list.send('MODIFIED', pod('web', 'Running'))
+    await list.send('MODIFIED', pod('worker', 'Running'))
+    listener!(frame('RESYNC', { path }))
+    await sleep(5)
+    await list.answer([pod('web', 'Pending')])
+    expect(list.rows()).toEqual([pod('web', 'Running'), pod('worker', 'Running')])
+    expect(list.queryFn).toHaveBeenCalledTimes(1)
+    list.stop()
+  })
+
+  // A grant over several namespaces: one list, a watch for each, and each starts over on its own.
+  const otherPath = '/api/v1/namespaces/other/pods'
+  const otherPod = (status: string) => ({ name: 'api', namespace: 'other', status })
+  const sendFrom = (from: string, type: string, object: object) => listener!(frame('DATA', { path: from, data: { type, object } }))
+
+  it('during the first read, a RESYNC of one namespace keeps what another one changed', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const list = open(undefined, [path, otherPath])
+    sendFrom(otherPath, 'MODIFIED', otherPod('Running'))
+    listener!(frame('RESYNC', { path }))
+    await sleep(5)
+    await list.answer([pod('web'), otherPod('Pending')])
+    expect(list.rows()).toEqual([pod('web'), otherPod('Running')])
+    list.stop()
+  })
+
+  it('during the first read, the RESYNCs of two namespaces one after the other keep what the first one sent', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const list = open(undefined, [path, otherPath])
+    listener!(frame('RESYNC', { path }))
+    sendFrom(path, 'ADDED', pod('web', 'Running'))
+    listener!(frame('RESYNC', { path: otherPath }))
+    sendFrom(otherPath, 'ADDED', otherPod('Running'))
+    await sleep(5)
+    await list.answer([pod('web', 'Pending'), otherPod('Running')])
+    expect(list.rows()).toEqual([pod('web', 'Running'), otherPod('Running')])
+    list.stop()
+  })
+
+  it('on a list already read, a RESYNC of one namespace drops its own held frames and no other', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const list = open(undefined, [path, otherPath])
+    await list.answer([pod('web'), otherPod('Pending')])
+    await list.readAgain()
+    sendFrom(path, 'ADDED', pod('worker'))
+    sendFrom(otherPath, 'MODIFIED', otherPod('Running'))
+    listener!(frame('RESYNC', { path }))
+    await list.answer([pod('web'), otherPod('Pending')])
+    expect(list.rows()).toEqual([pod('web'), otherPod('Running')])
+    list.stop()
+  })
+
+  it('a frame after a RESYNC is applied to the answer, and one before it is not', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const list = open()
+    await list.answer([pod('web'), pod('worker')])
+    await list.readAgain()
+    await list.send('MODIFIED', pod('worker', 'Terminating'))
+    listener!(frame('RESYNC', { path }))
+    await list.send('ADDED', pod('cache'))
+    await list.answer([pod('web')])
+    expect(names(list.rows())).toEqual(['cache', 'web'])
+    list.stop()
+  })
+
+  it('a list that gathers its frames leaves out those still gathered when the RESYNC comes', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const list = open(50)
+    await list.answer([pod('web'), pod('worker')])
+    await list.readAgain()
+    listener!(frame('DATA', { path, data: { type: 'MODIFIED', object: pod('worker', 'Terminating') } }))
+    listener!(frame('RESYNC', { path }))
+    listener!(frame('DATA', { path, data: { type: 'ADDED', object: pod('cache') } }))
+    await list.answer([pod('web')])
+    expect(names(list.rows())).toEqual(['cache', 'web'])
     list.stop()
   })
 

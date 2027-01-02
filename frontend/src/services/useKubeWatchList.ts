@@ -242,17 +242,20 @@ export function applyWatchFrames(
 export function frameHolder(deliver: (message: any) => void, everyMs: number, deliverAll?: (messages: any[]) => void) {
   let held: any[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    if (timer === undefined) return
+    clearTimeout(timer)
+    timer = undefined
+    const frames = held
+    held = []
+    notifyManager.batch(() => (deliverAll ? deliverAll(frames) : frames.forEach(deliver)))
+  }
   return {
     push(message: any) {
       held.push(message)
-      if (timer !== undefined) return
-      timer = setTimeout(() => {
-        timer = undefined
-        const frames = held
-        held = []
-        notifyManager.batch(() => (deliverAll ? deliverAll(frames) : frames.forEach(deliver)))
-      }, everyMs)
+      if (timer === undefined) timer = setTimeout(flush, everyMs)
     },
+    flush,
     stop() {
       if (timer !== undefined) clearTimeout(timer)
       timer = undefined
@@ -345,6 +348,11 @@ export function framesDuringReads<E = WatchEvent>(queryClient: QueryClient, quer
       }
       for (const event of events) held.push(event)
     },
+    // The watch started over: an object deleted while it was gone has no frame to take back what was held of it.
+    // gone names the frames of the watch that did, and without it all held are that watch's.
+    startOver(gone?: (event: E) => boolean) {
+      held = gone ? held.filter((event) => !gone(event)) : []
+    },
     stop() {
       stopCache()
       held = []
@@ -423,7 +431,8 @@ export function followList(
   // what the frames did during a read, done again to its answer with the apply they had; onEvent is not told twice
   const reads = listensOnly
     ? undefined
-    : framesDuringReads(queryClient, queryKey, (events) => {
+    : framesDuringReads<{ path?: string; data: WatchEvent }>(queryClient, queryKey, (frames) => {
+        const events = frames.map((frame) => frame.data)
         const apply = options.applyEvent?.() ?? applyWatchEvent
         queryClient.setQueryData(queryKey, (prev: any) => {
           if (prev === undefined) return undefined
@@ -432,11 +441,11 @@ export function followList(
         })
       })
   const deliver = (message: any) => {
-    reads?.delivered(message?.type === 'DATA' ? [message.data] : [])
+    reads?.delivered(message?.type === 'DATA' ? [message] : [])
     applyWatchMessage(queryClient, queryKey, message, options.applyEvent?.(), options.onEvent?.(), options.onResync?.(), listensOnly, resync.later)
   }
   const deliverAll = (messages: any[]) => {
-    reads?.delivered(messages.filter((message) => message?.type === 'DATA').map((message) => message.data))
+    reads?.delivered(messages.filter((message) => message?.type === 'DATA'))
     applyWatchFrames(queryClient, queryKey, messages, options.applyEvent?.(), options.onEvent?.(), options.onResync?.(), listensOnly, resync.later)
   }
   const holder = gathers ? frameHolder(deliver, gatherEveryMs, deliverAll) : null
@@ -445,6 +454,11 @@ export function followList(
     poll.onFrame(message)
     if (message?.type === 'DATA' || message?.type === 'RESYNC') answering(true)
     else if (message?.type === 'ERROR') answering(false)
+    if (message?.type === 'RESYNC') {
+      holder?.flush()
+      // No other read follows a RESYNC during the first one, so its answer still needs the frames held.
+      if (queryClient.getQueryData(queryKey) !== undefined) reads?.startOver((frame) => frame.path === message.path)
+    }
     if (firstRows) {
       firstRows.frame(message)
       if (isFirstRowsFrame(message)) return
