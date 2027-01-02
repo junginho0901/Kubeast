@@ -10,6 +10,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The dashboard list of a person who sees only some clusters, asked without a search, tag, folder, metric or author filter, keeps its database query plan instead of planning it on every request. This costs the database less CPU.
 - Known limit: where there are very many dashboards and a person's clusters hold only a few of them, that person's dashboard list takes longer than in 0.9.3. Measured on a laptop with 50,000 dashboards, when 500 people whose clusters hold 50 of them opened the list at the same moment, 95% had it within 5.75 seconds, against 3.25 in 0.9.2 and 3.21 in 0.9.3.
 
+### Fixed
+
+- AI tools: when a cluster refuses to list its resource types, the answer gives the cluster's own reason; it said only `unknown`. This was so on the first read of a cluster after tool-server started, and every time for `k8s_get_available_api_resources`. An address in the reason is left out where it is part of a failed connection. With `TOOL_SERVER_KUBECTL_PROXY=false` the answer is still `unknown`.
+- AI tools: a tool call that is running while its cluster's registration changes no longer fails with HTTP 500. It keeps the kubeconfig it started with until it ends, also when the cluster is deleted, and the next call reads the new one. When it starts, tool-server removes the kubeconfig files an earlier run left in its temporary folder.
+
 ## [0.9.3] - 2027-01-01
 
 An Applications screen and application filters, view-only and shared dashboards with folder permissions, temporary passwords and a switch for the built-in admin, a Resources tab in Fleet, and fixes for 0.9.2. Read [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) before you upgrade.
