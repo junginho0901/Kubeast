@@ -41,7 +41,7 @@ export async function readNamespaceList(queryClient: Reader, cluster: string): P
   const rows = (at === undefined || Date.now() - at < LIST_MS ? queryClient.getQueryData<{ name: string }[]>(key) : undefined)
     ?? await queryClient.fetchQuery({
       queryKey: ['dashboards', 'ai', 'namespaces', cluster],
-      queryFn: async () => (await client.get<{ name: string }[]>('/cluster/namespaces', { ...toCluster(cluster), listStatus: false, timeout: READ_MS })).data,
+      queryFn: async () => (await client.get<{ name: string }[]>('/cluster/namespaces', { params: { ...toCluster(cluster)?.params, names_only: 1 }, listStatus: false, timeout: READ_MS })).data,
       staleTime: LIST_MS,
       retry: false,
     })

@@ -8,10 +8,14 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
-// GetNamespaces handles GET /api/v1/namespaces.
+// GetNamespaces handles GET /api/v1/namespaces. names_only=1 is a picker's read (k8s.GetNamespaceNames).
 func (h *Handler) GetNamespaces(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	data, err := h.svc.GetNamespaces(ctx)
+	read := h.svc.GetNamespaces
+	if queryParam(r, "names_only", "") == "1" {
+		read = h.svc.GetNamespaceNames
+	}
+	data, err := read(ctx)
 	if err != nil {
 		h.handleError(w, err)
 		return

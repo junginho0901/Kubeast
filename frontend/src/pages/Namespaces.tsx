@@ -43,14 +43,14 @@ export default function Namespaces() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
   const { data: namespaces, isLoading: isLoadingNs } = useQuery({
-    queryKey: ['namespaces'],
-    queryFn: () => api.getNamespaces(),
+    queryKey: ['namespaces', 'rows'],
+    queryFn: () => api.getNamespaceRows(),
     staleTime: 30000,
   })
 
   useKubeWatchList({
     enabled: true,
-    queryKey: ['namespaces'],
+    queryKey: ['namespaces', 'rows'],
     path: '/api/v1/namespaces',
     query: 'watch=1',
     gatherEveryMs: LIST_GATHER_MS,
