@@ -6,7 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
-- The Deployments, ConfigMaps, PVC and Pods list reads ask the API server for protobuf and decode only the fields a row shows; a server or proxy that answers in JSON is read as before. The requests, who they are sent as and the answers are the same. Measured on a laptop kind cluster with the Deployments list of 2,103 Deployments: k8s-service's CPU for one read went from 608 ms to 126 ms, the API server's CPU to about half, and the bytes it sent from 4.5 MB to 2.7 MB.
+- The Deployments, ConfigMaps, PVC and Pods list reads ask the API server for protobuf and decode only the fields a row shows; a server or proxy that answers in JSON is read as before. The number of requests, who they are sent as and the answers are the same. Measured on a local kind cluster with the Deployments list of 2,103 Deployments: k8s-service's CPU for one read is about 0.2 times what it was, the API server's CPU about half, and the bytes the API server sends about 0.6 times.
 
 ## [0.9.3] - 2027-01-01
 
