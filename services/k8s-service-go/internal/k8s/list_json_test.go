@@ -323,9 +323,10 @@ func randomList(r *rand.Rand, resource string, n int) runtime.Object {
 var screenListResources = []string{"deployments", "configmaps", "persistentvolumeclaims", "pods"}
 
 // Over random lists of each kind, every exported field filled (field managers, annotations, environment values, a
-// pod template's probes, a ConfigMap's values), the rows of the list GETs, read one item at a time as JSON and decoded
-// only as far as their rows read, are the rows of the typed client's whole decode of the same JSON, and of its
-// protobuf: a field Info starts to read fails here until the row package's listed reads it.
+// pod template's probes, a ConfigMap's values), the rows of the list GETs, read one item at a time and decoded only as
+// far as their rows read, from protobuf and from the JSON of a server that has none, are the rows of the typed client's
+// whole decode of the same JSON, and of its protobuf: a field Info starts to read fails here until the row package's
+// listed reads it.
 func TestTheScreenListRowsAreTheRowsOfTheWholeObjects(t *testing.T) {
 	r := rand.New(rand.NewSource(7))
 	api := &screenListAPI{}
@@ -337,6 +338,14 @@ func TestTheScreenListRowsAreTheRowsOfTheWholeObjects(t *testing.T) {
 			got, err := screenRows(s, resource, "demo")
 			if err != nil {
 				t.Fatalf("%s round %d: %v", resource, round, err)
+			}
+			api.jsonOnly = true
+			fromJSON, err := screenRows(s, resource, "demo")
+			if err != nil {
+				t.Fatalf("%s round %d from JSON: %v", resource, round, err)
+			}
+			if g, w := rowsJSON(t, fromJSON), rowsJSON(t, got); g != w {
+				t.Fatalf("%s round %d: the rows from JSON\n%s\nfrom protobuf\n%s", resource, round, g, w)
 			}
 			for _, jsonOnly := range []bool{true, false} {
 				api.jsonOnly = jsonOnly
@@ -373,16 +382,6 @@ func TestTheScreenListRowsAreTheRowsOfTheWholeObjects(t *testing.T) {
 			if seen[resource+"."+key] == 0 {
 				t.Errorf("%s rows never held %s filled", resource, key)
 			}
-		}
-	}
-	api.mu.Lock()
-	defer api.mu.Unlock()
-	for _, a := range api.accepts {
-		if strings.HasSuffix(a, runtime.ContentTypeProtobuf+",application/json") {
-			continue // the typed client's whole decode
-		}
-		if !strings.HasSuffix(a, " application/json") {
-			t.Fatalf("a list GET asked with Accept %q", a)
 		}
 	}
 }

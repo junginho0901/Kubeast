@@ -13,7 +13,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	dsrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/daemonset"
-	deployrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/deployment"
 )
 
 // deployments/page, statefulsets/page and daemonsets/page are pods/page's passive read for the other kinds of the
@@ -147,11 +146,7 @@ func listWorkloadItems(ctx context.Context, cs kubernetes.Interface, kind, names
 		var err error
 		switch kind {
 		case WorkloadDeployments:
-			meta, err = listJSON(ctx, cs.AppsV1().RESTClient(), namespace, "deployments", opts, func(raw []byte) error {
-				row, err := deployrow.RowOfJSON(raw)
-				if err != nil {
-					return err
-				}
+			meta, err = listItems(ctx, cs.AppsV1().RESTClient(), namespace, "deployments", opts, deploymentItem, func(row map[string]interface{}) error {
 				out = append(out, workloadItem(kind, row, "replicas", "ready_replicas", "updated_replicas", "available_replicas"))
 				return nil
 			})
