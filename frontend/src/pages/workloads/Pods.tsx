@@ -23,7 +23,7 @@ import { PodTable } from './pods/PodTable'
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { isFilterFailure, useAppFilter } from '@/hooks/useAppFilter'
 import { useSearchParams } from 'react-router-dom'
-import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { failureOf, refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -117,7 +117,7 @@ export default function Pods() {
   // A poll sends the revision it has; while nothing a row shows changed the server
   // answers "unchanged" and the page keeps what it has. The rows stay while another page or order of them loads;
   // another namespace or search waits for its own answer.
-  const { data: answer, isLoading: isLoadingPods, error: pageError } = useQuery({
+  const { data: answer, isLoading: isLoadingPods, error: pageError, errorUpdatedAt: pageErrorAt } = useQuery({
     queryKey: pageKey,
     // a label condition that cannot be read is not the same as none: nothing is asked for it
     enabled: !badLabels,
@@ -317,6 +317,8 @@ spec:
   const takeOff = (next: typeof conditions) => { tookOff.current = true; setConditions(next) }
   // the screen read the conditions and the server did not
   const refusedLabels = !!labelSelector && labelSelectorRefused(pageError)
+  // rows kept from before a read that failed say so, unless the application filter or the label line above them does
+  const readFailed = page && !isFilterFailure(pageError) && !refusedLabels ? failureOf(pageError, pageErrorAt) : null
   const labelScope = [...selectedNamespaces].sort().join(',')
   const labelParams = selectedNamespaces.length > 1 ? { namespaces: labelScope } : { namespace: labelScope || undefined }
 
@@ -344,7 +346,7 @@ spec:
         </>}
       />
 
-      <RefreshFailure failure={refreshFailure} />
+      <RefreshFailure failure={refreshFailure ?? readFailed} />
       {readAt && (
         <p className="shrink-0 text-xs text-fg-warning" data-testid="pods-read-at" title={absoluteTitle(readAt)}>{stoppedText}</p>
       )}
