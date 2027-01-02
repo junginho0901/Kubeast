@@ -150,6 +150,19 @@ describe('the Helm releases stream', () => {
     stop()
   })
 
+  it('a release uninstalled while the list is read and the stream is away does not come back with the answer, and a later frame is kept', async () => {
+    let answer: ((rows: HelmReleaseSummary[]) => void) | undefined
+    const client = new QueryClient()
+    const stop = page(client, () => new Promise<HelmReleaseSummary[]>((resolve) => (answer = resolve)))
+    latest().send('message', { type: 'MODIFIED', object: rel('db', 2) })
+    latest().send('resync', {})
+    latest().send('message', { type: 'ADDED', object: rel('cache', 1) })
+    answer!([rel('web', 3)])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(names(client)).toEqual(['web', 'cache'])
+    stop()
+  })
+
   it('a page that reads its list its own way reads it so, once, and the list is not invalidated beside it', async () => {
     const client = new QueryClient()
     const queryFn = vi.fn(async () => [rel('web', 3)])

@@ -205,6 +205,7 @@ export function followHelmReleases(
       recordWatchFrame(problemKey, { type: 'DATA' })
     })
     source.addEventListener('resync', () => {
+      held?.startOver()
       reads.later(() => {
         const readAgain = options.onResync?.()
         if (readAgain) readAgain()
