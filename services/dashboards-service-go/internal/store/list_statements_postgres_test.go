@@ -285,6 +285,9 @@ var narrowedLists = map[string]func(q *ListQuery, author string){
 	"all but cluster": func(q *ListQuery, _ string) { q.Clusters.Except = []string{"c2"} },
 }
 
+// clustersAlone are those of narrowedLists that only the viewer's clusters hold.
+var clustersAlone = map[string]bool{"one cluster": true, "two clusters": true, "all but cluster": true}
+
 // manyDashboards holds 5,000 shared dashboards: one folder in a thousand is rare, and one owner has most of them.
 func manyDashboards(t *testing.T) PG {
 	t.Helper()
@@ -310,7 +313,7 @@ func names(rows []Summary) (out string) {
 }
 
 // A narrowed list is planned for its arguments every time, so no plan made for common values reads every row for a rare
-// one; its rows and the viewer's grants take one trip. A list that does not narrow keeps its plan.
+// one; a list held to clusters alone keeps its plan. Either takes one trip for its rows and the viewer's grants.
 func TestPostgres_ANarrowedListIsPlannedForItsValues(t *testing.T) {
 	ctx := context.Background()
 	base := manyDashboards(t)
@@ -333,7 +336,11 @@ func TestPostgres_ANarrowedListIsPlannedForItsValues(t *testing.T) {
 			pgx.QueryExecModeSimpleProtocol).Scan(&generic, &custom); err != nil {
 			t.Fatal(name, err)
 		}
-		if generic != 0 || custom <= 5 {
+		if clustersAlone[name] {
+			if generic == 0 {
+				t.Errorf("%s: planned every time (%d)", name, custom)
+			}
+		} else if generic != 0 || custom <= 5 {
 			t.Errorf("%s: %d kept and %d planned", name, generic, custom)
 		}
 	}

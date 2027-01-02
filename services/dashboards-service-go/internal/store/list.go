@@ -149,10 +149,11 @@ func (s PG) list(ctx context.Context, q ListQuery) (out []Summary, next string, 
 	return out, next, free, nil
 }
 
-// narrowed says that q holds the list to some clusters, words, tags, folders, metrics or an author: it finds one row or
-// all of them.
+// narrowed says that q holds the list to some words, tags, folders, metrics or an author: it finds one row or all of
+// them. The viewer's clusters alone do not narrow it, and such a list keeps its plan: planning it again at every run costs
+// more than reading it, though a viewer whose clusters hold few of the rows is answered by a plan made for any clusters.
 func (q ListQuery) narrowed() bool {
-	return !q.Clusters.Every || len(q.Clusters.Except) > 0 || q.Author != "" ||
+	return q.Author != "" ||
 		len(q.Search.Text)+len(q.Search.Tags)+len(q.Search.Folders)+len(q.Search.Metrics) > 0
 }
 
@@ -185,8 +186,8 @@ func pageRows(n int) int {
 }
 
 // listFilter is what a list keeps before its order and its page; the viewer is $1. In a list that is not narrowed, the
-// clusters stand in coalesce(..., false), which every value of its argument is planned the same: the plan for one viewer
-// is that of the next, and is kept. A narrowed one is planned for its arguments (plannedEachTime).
+// viewer's clusters stand in coalesce(..., false), which every value of its argument is planned the same: the plan for one
+// viewer is that of the next, and is kept. A narrowed one is planned for its arguments (plannedEachTime).
 func listFilter(q ListQuery, teamSync bool, a *sqlArgs) string {
 	const me = "$1::text"
 	a.add(q.Viewer)

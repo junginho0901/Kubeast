@@ -4,6 +4,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard list of a person who sees only some clusters, with no search or author filter, keeps its database query plan instead of planning it on every request. This costs the database less CPU; a person whose clusters hold only a few of many dashboards can wait slightly longer.
+
 ## [0.9.3] - 2027-01-01
 
 An Applications screen and application filters, view-only and shared dashboards with folder permissions, temporary passwords and a switch for the built-in admin, a Resources tab in Fleet, and fixes for 0.9.2. Read [Upgrading from 0.9.x to 0.9.3](docs/upgrade-0.9.3.md) before you upgrade.
