@@ -72,8 +72,8 @@ func (s *Service) GetAllPods(ctx context.Context) ([]map[string]interface{}, err
 }
 
 // eachPodRow gives fn the row (podrow.Info) of every pod of namespace ("" for all) that opts selects, read as eachPod
-// reads them, podListChunk at a time with the same big read place after the first page, each page as JSON one pod at a
-// time and only what the row reads of it (listJSON, podrow.RowOfJSON); an error of fn stops the read.
+// reads them, podListChunk at a time with the same big read place after the first page, each page one pod at a time and
+// only what the row reads of it (listItems); an error of fn stops the read.
 func (s *Service) eachPodRow(ctx context.Context, namespace string, opts metav1.ListOptions, fn func(map[string]interface{}) error) error {
 	cs := s.clientsetCtx(ctx)
 	if cs == nil {
@@ -84,13 +84,7 @@ func (s *Service) eachPodRow(ctx context.Context, namespace string, opts metav1.
 	}
 	rc := cs.CoreV1().RESTClient()
 	return eachPage(ctx, opts, func(o metav1.ListOptions) (*metav1.ListMeta, error) {
-		meta, err := listJSON(ctx, rc, namespace, "pods", o, func(raw []byte) error {
-			row, err := podrow.RowOfJSON(raw)
-			if err != nil {
-				return err
-			}
-			return fn(row)
-		})
+		meta, err := listItems(ctx, rc, namespace, "pods", o, itemRow{podrow.RowOfProto, podrow.RowOfJSON}, fn)
 		return &meta, err
 	}, func(*metav1.ListMeta) {})
 }

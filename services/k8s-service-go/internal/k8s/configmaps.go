@@ -15,8 +15,8 @@ import (
 	secretrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/secret"
 )
 
-// GetConfigMaps lists configmaps in a namespace, each the row configmaprow.Info builds, read one at a time as JSON
-// with no value decoded (listJSON, configmaprow.RowOfJSON).
+// GetConfigMaps lists configmaps in a namespace, each the row configmaprow.Info builds, read one at a time with
+// no value decoded (listItems).
 func (s *Service) GetConfigMaps(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
 	rows, err := s.configMapRows(ctx, namespace)
 	if err != nil {
@@ -41,7 +41,7 @@ func (s *Service) configMapRows(ctx context.Context, namespace string) ([]map[st
 	if cs == nil {
 		return nil, errNotLoaded
 	}
-	return listRows(ctx, cs.CoreV1().RESTClient(), namespace, "configmaps", configmaprow.RowOfJSON)
+	return listRows(ctx, cs.CoreV1().RESTClient(), namespace, "configmaps", itemRow{configmaprow.RowOfProto, configmaprow.RowOfJSON})
 }
 
 // DescribeConfigMap returns detailed info about a configmap.

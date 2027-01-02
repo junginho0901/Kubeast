@@ -12,8 +12,10 @@ import (
 	deployrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/deployment"
 )
 
-// GetDeployments lists deployments in a namespace, each the row deployrow.Info builds, read one at a time as JSON
-// (listJSON, deployrow.RowOfJSON).
+var deploymentItem = itemRow{deployrow.RowOfProto, deployrow.RowOfJSON}
+
+// GetDeployments lists deployments in a namespace, each the row deployrow.Info builds, read one at a time
+// (listItems).
 func (s *Service) GetDeployments(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
 	rows, err := s.deploymentRows(ctx, namespace)
 	if err != nil {
@@ -38,7 +40,7 @@ func (s *Service) deploymentRows(ctx context.Context, namespace string) ([]map[s
 	if cs == nil {
 		return nil, errNotLoaded
 	}
-	return listRows(ctx, cs.AppsV1().RESTClient(), namespace, "deployments", deployrow.RowOfJSON)
+	return listRows(ctx, cs.AppsV1().RESTClient(), namespace, "deployments", deploymentItem)
 }
 
 // DescribeDeployment returns detailed info about a deployment.

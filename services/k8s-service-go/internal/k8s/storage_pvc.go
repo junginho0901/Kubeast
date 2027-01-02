@@ -16,8 +16,8 @@ import (
 
 // --- PersistentVolumeClaims ---
 
-// GetPVCs lists PVCs in a namespace, each the row pvcrow.Info builds, read one at a time as JSON (listJSON,
-// pvcrow.RowOfJSON).
+// GetPVCs lists PVCs in a namespace, each the row pvcrow.Info builds, read one at a time
+// (listItems).
 func (s *Service) GetPVCs(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
 	rows, err := s.pvcRows(ctx, namespace)
 	if err != nil {
@@ -42,7 +42,7 @@ func (s *Service) pvcRows(ctx context.Context, namespace string) ([]map[string]i
 	if cs == nil {
 		return nil, errNotLoaded
 	}
-	return listRows(ctx, cs.CoreV1().RESTClient(), namespace, "persistentvolumeclaims", pvcrow.RowOfJSON)
+	return listRows(ctx, cs.CoreV1().RESTClient(), namespace, "persistentvolumeclaims", itemRow{pvcrow.RowOfProto, pvcrow.RowOfJSON})
 }
 
 // DescribePVC returns detailed info about a PVC.
