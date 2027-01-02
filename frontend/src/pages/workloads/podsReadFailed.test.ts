@@ -51,6 +51,7 @@ describe('rows left from before a failed read', () => {
     expect(html).toContain('data-testid="refresh-failed"')
     expect(html).toContain('cluster did not answer')
     expect(JSON.stringify(told)).toContain('refresh_failed')
+    expect(JSON.stringify(told)).toContain('"failed_at":"2027-01-02T03:04:05.000Z"')
   })
 
   it('say nothing after a read that worked', () => {
