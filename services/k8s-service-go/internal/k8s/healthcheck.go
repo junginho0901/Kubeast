@@ -360,9 +360,9 @@ type HealthChecker struct {
 	listFailedAt time.Time
 }
 
-// statusWriter is pglock.Lock: true while this process holds the lock.
+// statusWriter is pglock.Lock: true while this process holds the lock, taken again at once when its connection died.
 type statusWriter interface {
-	Held(ctx context.Context) bool
+	HeldRejoining(ctx context.Context) bool
 }
 
 func NewHealthChecker(svc *Service, registry healthRegistry, interval time.Duration) *HealthChecker {
@@ -373,35 +373,54 @@ func NewHealthChecker(svc *Service, registry healthRegistry, interval time.Durat
 // sweeps where w says this replica holds the writer's lock.
 func (hc *HealthChecker) WriteStatusWhen(w statusWriter) { hc.writer = w }
 
+// A sweep that cannot list the clusters runs again after listRetryWait, at most listRetries times until one lists them.
+var listRetryWait = 5 * time.Second
+
+const listRetries = 6
+
 // Run blocks until ctx is cancelled, sweeping every interval (plus once up front).
 func (hc *HealthChecker) Run(ctx context.Context) {
-	hc.sweep(ctx)
+	listed := hc.sweep(ctx)
 	t := time.NewTicker(hc.interval)
 	defer t.Stop()
+	retries, short := 0, false
 	for {
+		if listed {
+			retries = 0
+		}
+		switch {
+		case !listed && retries < listRetries && listRetryWait < hc.interval:
+			retries++
+			short = true
+			t.Reset(listRetryWait)
+		case short:
+			short = false
+			t.Reset(hc.interval)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			hc.sweep(ctx)
+			listed = hc.sweep(ctx)
 		}
 	}
 }
 
-func (hc *HealthChecker) sweep(ctx context.Context) {
+// sweep says whether it could list the clusters.
+func (hc *HealthChecker) sweep(ctx context.Context) bool {
 	metas, err := hc.registry.ListMeta(ctx)
 	if err != nil {
 		if hc.listFailedAt.IsZero() && ctx.Err() == nil {
 			hc.listFailedAt = time.Now()
 			slog.Warn("healthcheck: cannot list the clusters; keeping the last verdicts", "err", err, "since", hc.listFailedAt)
 		}
-		return
+		return false
 	}
 	if !hc.listFailedAt.IsZero() {
 		slog.Info("healthcheck: listing the clusters again", "failed_for", time.Since(hc.listFailedAt).Round(time.Second))
 		hc.listFailedAt = time.Time{}
 	}
-	write := hc.writer == nil || hc.writer.Held(ctx)
+	write := hc.writer == nil || hc.writer.HeldRejoining(ctx)
 	var wg sync.WaitGroup
 	for _, m := range metas {
 		wg.Add(1)
@@ -428,6 +447,7 @@ func (hc *HealthChecker) sweep(ctx context.Context) {
 		}(m.ID)
 	}
 	wg.Wait()
+	return true
 }
 
 // probeBudget is how long the probe of one cluster waits for /version.
