@@ -116,6 +116,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	removeHeldKubeconfigs()
 }
 
 func buildToolRegistry() map[string]ToolDefinition {

@@ -146,11 +146,12 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 		return
 	}
 
-	kcPath, protected, err := resolveClusterAccess(ctx, clusterID, r.Header)
+	kcPath, protected, releaseKubeconfig, err := resolveClusterAccess(ctx, clusterID, r.Header)
 	if err != nil {
 		respondToolError(w, http.StatusBadGateway, "cluster kubeconfig: "+err.Error(), nil, nil, req.Masks)
 		return
 	}
+	defer releaseKubeconfig()
 	if err := protectedToolGate(payload, clusterID, protected, req.Name, req.Arguments); err != nil {
 		respondToolError(w, http.StatusForbidden, err.Error(), nil, nil, req.Masks)
 		return
